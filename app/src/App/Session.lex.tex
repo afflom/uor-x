@@ -3,6 +3,7 @@
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{UorXCore.Bits}
 \importmodule{UorXCore.Syntax}
+\importmodule{UorXFacets.Facets.Text}
 \title{Natural number addition}
 \begin{semanticmodule}
 inductive{
@@ -37,28 +38,12 @@ definition{
 }
 
 definition{
-  name: lesser,
-  parameters: [],
-  result: Ordering,
-  body: (prim compare_bytes 0x 0x01 : Ordering),
-  axioms: [propext]
-}
-
-definition{
-  name: before,
-  parameters: [left : Bytes, right : Bytes],
-  result: Bool,
-  body: (prim equal (prim compare_bytes left right : Ordering) (lesser) : Bool),
-  axioms: [propext]
-}
-
-definition{
   name: found,
   parameters: [shelf : Shelf, wanted : Bytes],
   result: (Option UorXCore.Syntax::Body),
   body: (match shelf
     | Shelf.empty => (ctor Option.none [UorXCore.Syntax::Body])
-    | Shelf.node key body below above => (if (prim equal wanted key : Bool) then (ctor Option.some [UorXCore.Syntax::Body] body) else (if (before wanted key) then (found below wanted) else (found above wanted)))),
+    | Shelf.node key body below above => (if (prim equal wanted key : Bool) then (ctor Option.some [UorXCore.Syntax::Body] body) else (if (UorXFacets.Facets.Text::before wanted key) then (found below wanted) else (found above wanted)))),
   recursive_argument: shelf,
   axioms: [propext]
 }
@@ -69,7 +54,7 @@ definition{
   result: Shelf,
   body: (match shelf
     | Shelf.empty => (ctor Shelf.node wanted body (ctor Shelf.empty) (ctor Shelf.empty))
-    | Shelf.node key held below above => (if (prim equal wanted key : Bool) then (ctor Shelf.node key held below above) else (if (before wanted key) then (ctor Shelf.node key held (shelve below wanted body) above) else (ctor Shelf.node key held below (shelve above wanted body))))),
+    | Shelf.node key held below above => (if (prim equal wanted key : Bool) then (ctor Shelf.node key held below above) else (if (UorXFacets.Facets.Text::before wanted key) then (ctor Shelf.node key held (shelve below wanted body) above) else (ctor Shelf.node key held below (shelve above wanted body))))),
   recursive_argument: shelf,
   axioms: [propext]
 }

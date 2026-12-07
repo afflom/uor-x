@@ -41,8 +41,7 @@ definition{
   name: extendsSetting,
   parameters: [config : (Option App.Read.Json::Json)],
   result: (List UorXCore.Structure::Setting),
-  body: (let base : Bytes := (App.Read.Json::textOf (App.Read.Json::field config (UorXCore.Bits::bytes "extends"))); (if ((prim length base : Nat) =? 0) then (nil UorXCore.Structure::Setting) else (cons (record UorXCore.Structure::Setting {key := (UorXCore.Bits::bytes "extends"), value := base}) (nil UorXCore.Structure::Setting)))),
-  axioms: [Quot.sound, propext]
+  body: (let base : Bytes := (App.Read.Json::textOf (App.Read.Json::field config (UorXCore.Bits::bytes "extends"))); (if ((prim length base : Nat) =? 0) then (nil UorXCore.Structure::Setting) else (cons (record UorXCore.Structure::Setting {key := (UorXCore.Bits::bytes "extends"), value := base}) (nil UorXCore.Structure::Setting))))
 }
 
 definition{
@@ -59,8 +58,7 @@ definition{
   name: target,
   parameters: [name : Bytes, config : (Option App.Read.Json::Json)],
   result: UorXCore.Structure::Target,
-  body: (record UorXCore.Structure::Target {name := name, kind := (UorXCore.Bits::bytes "typescript"), roots := (appendTexts (texts (App.Read.Json::itemsOf (App.Read.Json::field config (UorXCore.Bits::bytes "files")))) (texts (App.Read.Json::itemsOf (App.Read.Json::field config (UorXCore.Bits::bytes "include"))))), settings := (appendSettings (extendsSetting config) (settings (App.Read.Json::membersOf (App.Read.Json::field config (UorXCore.Bits::bytes "compilerOptions")))))}),
-  axioms: [Quot.sound, propext]
+  body: (record UorXCore.Structure::Target {name := name, kind := (UorXCore.Bits::bytes "typescript"), roots := (appendTexts (texts (App.Read.Json::itemsOf (App.Read.Json::field config (UorXCore.Bits::bytes "files")))) (texts (App.Read.Json::itemsOf (App.Read.Json::field config (UorXCore.Bits::bytes "include"))))), settings := (appendSettings (extendsSetting config) (settings (App.Read.Json::membersOf (App.Read.Json::field config (UorXCore.Bits::bytes "compilerOptions")))))})
 }
 
 \end{semanticmodule}

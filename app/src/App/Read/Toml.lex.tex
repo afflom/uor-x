@@ -187,8 +187,7 @@ definition{
   name: scalar,
   parameters: [text : Bytes],
   result: App.Read.Json::Json,
-  body: (if (UorXFacets.Facets.Text::same text (UorXCore.Bits::bytes "true")) then (ctor App.Read.Json::Json.boolean true) else (if (UorXFacets.Facets.Text::same text (UorXCore.Bits::bytes "false")) then (ctor App.Read.Json::Json.boolean false) else (ctor App.Read.Json::Json.number text))),
-  axioms: [Quot.sound, propext]
+  body: (if (UorXFacets.Facets.Text::same text (UorXCore.Bits::bytes "true")) then (ctor App.Read.Json::Json.boolean true) else (if (UorXFacets.Facets.Text::same text (UorXCore.Bits::bytes "false")) then (ctor App.Read.Json::Json.boolean false) else (ctor App.Read.Json::Json.number text)))
 }
 
 definition{
@@ -305,8 +304,7 @@ definition{
     | List.cons head tail => (let heldRight : (List Bytes) := right; (match heldRight
       | List.nil => false
       | List.cons other rest => (let ended : Bool := ((UorXFacets.Facets.Text::same head other) && (samePath tail rest)); ended)))),
-  recursive_argument: left,
-  axioms: [Quot.sound, propext]
+  recursive_argument: left
 }
 
 definition{
@@ -316,8 +314,7 @@ definition{
   body: (match document
     | List.nil => (nil (List (Bytes * App.Read.Json::Json)))
     | List.cons head tail => (if (samePath (project head path) path) then (cons (project head entries) (tables tail path)) else (tables tail path))),
-  recursive_argument: document,
-  axioms: [Quot.sound, propext]
+  recursive_argument: document
 }
 
 definition{
@@ -326,8 +323,7 @@ definition{
   result: (List (Bytes * App.Read.Json::Json)),
   body: (match (tables document path)
     | List.nil => (nil (Bytes * App.Read.Json::Json))
-    | List.cons head tail => head),
-  axioms: [Quot.sound, propext]
+    | List.cons head tail => head)
 }
 
 

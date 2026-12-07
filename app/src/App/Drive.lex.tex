@@ -206,8 +206,7 @@ definition{
   body: (match known
     | List.nil => false
     | List.cons head tail => ((UorXFacets.Facets.Text::same head path) || (listed tail path))),
-  recursive_argument: known,
-  axioms: [Quot.sound, propext]
+  recursive_argument: known
 }
 
 definition{
@@ -219,8 +218,7 @@ definition{
     | List.cons taken rest => (let later : (List Bytes) := (loads rest); (match (loadOf (project taken outcome))
       | Option.none => later
       | Option.some path => (let bytes : Bytes := (prim utf8_encode path : Bytes); (if (listed later bytes) then later else (cons bytes later)))))),
-  recursive_argument: runs,
-  axioms: [Quot.sound, propext]
+  recursive_argument: runs
 }
 
 definition{
@@ -229,8 +227,7 @@ definition{
   result: UorXCore.Census::TestRun,
   body: (match (loadOf (project taken outcome))
     | Option.none => taken
-    | Option.some path => (if (listed absent (prim utf8_encode path : Bytes)) then (record UorXCore.Census::TestRun {test := (project taken test), outcome := (ctor UorXCore.Syntax::Outcome.unlinked path)}) else taken)),
-  axioms: [Quot.sound, propext]
+    | Option.some path => (if (listed absent (prim utf8_encode path : Bytes)) then (record UorXCore.Census::TestRun {test := (project taken test), outcome := (ctor UorXCore.Syntax::Outcome.unlinked path)}) else taken))
 }
 
 definition{
@@ -240,8 +237,7 @@ definition{
   body: (match runs
     | List.nil => (nil UorXCore.Census::TestRun)
     | List.cons taken rest => (cons (settle absent taken) (settled absent rest))),
-  recursive_argument: runs,
-  axioms: [Quot.sound, propext]
+  recursive_argument: runs
 }
 
 definition{

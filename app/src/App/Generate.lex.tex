@@ -49,8 +49,7 @@ definition{
   name: parse,
   parameters: [mediaType : Bytes],
   result: (Option Facet),
-  body: (if (UorXFacets.Facets.Text::same mediaType (spelling (ctor Facet.behaviour))) then (ctor Option.some [Facet] (ctor Facet.behaviour)) else (if (UorXFacets.Facets.Text::same mediaType (spelling (ctor Facet.coverage))) then (ctor Option.some [Facet] (ctor Facet.coverage)) else (if (UorXFacets.Facets.Text::same mediaType (spelling (ctor Facet.spdx))) then (ctor Option.some [Facet] (ctor Facet.spdx)) else (if (UorXFacets.Facets.Text::same mediaType (spelling (ctor Facet.effects))) then (ctor Option.some [Facet] (ctor Facet.effects)) else (if (UorXFacets.Facets.Text::same mediaType (spelling (ctor Facet.vectors))) then (ctor Option.some [Facet] (ctor Facet.vectors)) else (if (UorXFacets.Facets.Text::same mediaType (spelling (ctor Facet.bundle))) then (ctor Option.some [Facet] (ctor Facet.bundle)) else (ctor Option.none [Facet]))))))),
-  axioms: [Quot.sound, propext]
+  body: (if (UorXFacets.Facets.Text::same mediaType (spelling (ctor Facet.behaviour))) then (ctor Option.some [Facet] (ctor Facet.behaviour)) else (if (UorXFacets.Facets.Text::same mediaType (spelling (ctor Facet.coverage))) then (ctor Option.some [Facet] (ctor Facet.coverage)) else (if (UorXFacets.Facets.Text::same mediaType (spelling (ctor Facet.spdx))) then (ctor Option.some [Facet] (ctor Facet.spdx)) else (if (UorXFacets.Facets.Text::same mediaType (spelling (ctor Facet.effects))) then (ctor Option.some [Facet] (ctor Facet.effects)) else (if (UorXFacets.Facets.Text::same mediaType (spelling (ctor Facet.vectors))) then (ctor Option.some [Facet] (ctor Facet.vectors)) else (if (UorXFacets.Facets.Text::same mediaType (spelling (ctor Facet.bundle))) then (ctor Option.some [Facet] (ctor Facet.bundle)) else (ctor Option.none [Facet])))))))
 }
 
 definition{
@@ -184,8 +183,7 @@ definition{
   body: (match tests
     | List.nil => (ctor Option.none [UorXCore.Structure::Test])
     | List.cons head tail => (if (UorXFacets.Facets.Text::same (prim utf8_encode (project head name) : Bytes) name) then (ctor Option.some [UorXCore.Structure::Test] head) else (findTest tail name))),
-  recursive_argument: tests,
-  axioms: [Quot.sound, propext]
+  recursive_argument: tests
 }
 
 definition{
@@ -214,8 +212,7 @@ definition{
       | Facet.spdx => false
       | Facet.effects => false
       | Facet.vectors => true
-      | Facet.bundle => true))),
-  axioms: [Quot.sound, propext]
+      | Facet.bundle => true)))
 }
 
 definition{

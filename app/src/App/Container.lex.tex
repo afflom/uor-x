@@ -60,8 +60,7 @@ definition{
   body: (match entries
     | List.nil => (ctor Option.none [Bytes])
     | List.cons entry tail => (if (UorXFacets.Facets.Text::same (first entry) tag) then (ctor Option.some [Bytes] (second entry)) else (firstOf tail tag))),
-  recursive_argument: entries,
-  axioms: [Quot.sound, propext]
+  recursive_argument: entries
 }
 
 definition{
@@ -71,16 +70,14 @@ definition{
   body: (match entries
     | List.nil => (nil Bytes)
     | List.cons entry tail => (if (UorXFacets.Facets.Text::same (first entry) tag) then (cons (second entry) (allOf tail tag)) else (allOf tail tag))),
-  recursive_argument: entries,
-  axioms: [Quot.sound, propext]
+  recursive_argument: entries
 }
 
 definition{
   name: loaded,
   parameters: [tag : Bytes],
   result: Bool,
-  body: (if (UorXFacets.Facets.Text::same tag (UorXCore.Bits::bytes "body")) then true else (UorXFacets.Facets.Text::same tag (UorXCore.Bits::bytes "absent"))),
-  axioms: [Quot.sound, propext]
+  body: (if (UorXFacets.Facets.Text::same tag (UorXCore.Bits::bytes "body")) then true else (UorXFacets.Facets.Text::same tag (UorXCore.Bits::bytes "absent")))
 }
 
 definition{
@@ -90,8 +87,7 @@ definition{
   body: (match entries
     | List.nil => 1
     | List.cons entry tail => (if (loaded (first entry)) then (ownLength tail) else ((prim length (second entry) : Nat) + (ownLength tail)))),
-  recursive_argument: entries,
-  axioms: [Quot.sound, propext]
+  recursive_argument: entries
 }
 
 definition{
@@ -100,8 +96,7 @@ definition{
   result: (Bytes * Bytes),
   body: (match (UorXFacets.Facets.Text::find payload (UorXCore.Bits::bytes "\n"))
     | Option.none => (payload, 0x)
-    | Option.some stop => ((UorXFacets.Facets.Text::piece payload 0 stop), (UorXFacets.Facets.Text::rest payload (stop + 1)))),
-  axioms: [Quot.sound, propext]
+    | Option.some stop => ((UorXFacets.Facets.Text::piece payload 0 stop), (UorXFacets.Facets.Text::rest payload (stop + 1))))
 }
 
 definition{
@@ -126,8 +121,7 @@ definition{
   body: (match payloads
     | List.nil => (nil App.Model::Manifest)
     | List.cons payload tail => (let parts : (Bytes * Bytes) := (splitLine payload); (cons (record App.Model::Manifest {path := (first parts), content := (second parts)}) (manifestsOf tail)))),
-  recursive_argument: payloads,
-  axioms: [Quot.sound, propext]
+  recursive_argument: payloads
 }
 
 definition{
@@ -238,8 +232,7 @@ definition{
   name: speaks,
   parameters: [ready : Prepared, language : Bytes],
   result: Bool,
-  body: (UorXFacets.Facets.Text::same (project ready language) language),
-  axioms: [Quot.sound, propext]
+  body: (UorXFacets.Facets.Text::same (project ready language) language)
 }
 
 definition{

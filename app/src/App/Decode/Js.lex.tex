@@ -21,8 +21,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [UorXJs.Js.Syntax::UnaryOp])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXJs.Js.Syntax::UnaryOp])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXJs.Js.Syntax::UnaryOp]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -39,8 +38,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [UorXJs.Js.Syntax::BinaryOp])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXJs.Js.Syntax::BinaryOp])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXJs.Js.Syntax::BinaryOp]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -57,8 +55,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [UorXJs.Js.Syntax::LogicalOp])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXJs.Js.Syntax::LogicalOp])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXJs.Js.Syntax::LogicalOp]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -75,8 +72,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [UorXJs.Js.Syntax::UpdateOp])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXJs.Js.Syntax::UpdateOp])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXJs.Js.Syntax::UpdateOp]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -129,8 +125,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [(List Nat)])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List Nat)])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List Nat)]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -181,8 +176,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [UorXJs.Js.Syntax::Key])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXJs.Js.Syntax::Key])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXJs.Js.Syntax::Key]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -198,8 +192,7 @@ definition{
       | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "value")))
       | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Property])
       | Option.some v1 => (ctor Option.some [UorXJs.Js.Syntax::Property] (record UorXJs.Js.Syntax::Property {key := v0, value := v1})))))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -218,8 +211,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [(Option Nat)])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(Option Nat)])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(Option Nat)]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -235,8 +227,7 @@ definition{
       | Option.some v0 => (match (decodeListNat env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "body")))
       | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Case])
       | Option.some v1 => (ctor Option.some [UorXJs.Js.Syntax::Case] (record UorXJs.Js.Syntax::Case {test := v0, body := v1})))))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -265,8 +256,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXJs.Js.Syntax::Property)])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXJs.Js.Syntax::Property)])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXJs.Js.Syntax::Property)]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -285,8 +275,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [(Option UorXJs.Js.Syntax::BinaryOp)])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(Option UorXJs.Js.Syntax::BinaryOp)])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(Option UorXJs.Js.Syntax::BinaryOp)]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -325,8 +314,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [(Option (List Nat))])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(Option (List Nat))])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(Option (List Nat))]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -355,8 +343,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXJs.Js.Syntax::Case)])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXJs.Js.Syntax::Case)])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXJs.Js.Syntax::Case)]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -548,8 +535,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [UorXJs.Js.Syntax::Capture])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXJs.Js.Syntax::Capture])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXJs.Js.Syntax::Capture]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -565,8 +551,7 @@ definition{
       | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "function")))
       | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Hoisted])
       | Option.some v1 => (ctor Option.some [UorXJs.Js.Syntax::Hoisted] (record UorXJs.Js.Syntax::Hoisted {slot := v0, function := v1})))))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -625,8 +610,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXJs.Js.Syntax::Capture)])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXJs.Js.Syntax::Capture)])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXJs.Js.Syntax::Capture)]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -655,8 +639,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXJs.Js.Syntax::Hoisted)])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXJs.Js.Syntax::Hoisted)])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXJs.Js.Syntax::Hoisted)]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{

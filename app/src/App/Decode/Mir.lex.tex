@@ -21,8 +21,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::BinOp])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::BinOp])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::BinOp]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -39,8 +38,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::UnOp])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::UnOp])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::UnOp]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -57,8 +55,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::CastKind])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::CastKind])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::CastKind]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -75,8 +72,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::BorrowKind])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::BorrowKind])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::BorrowKind]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -93,8 +89,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::RuntimeChecks])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::RuntimeChecks])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::RuntimeChecks]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -111,8 +106,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::AssertKind])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::AssertKind])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::AssertKind]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -128,8 +122,7 @@ definition{
       | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "magnitude")))
       | Option.none => (ctor Option.none [UorXRust.Mir::Signed])
       | Option.some v1 => (ctor Option.some [UorXRust.Mir::Signed] (record UorXRust.Mir::Signed {negative := v0, magnitude := v1})))))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -186,8 +179,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [(List Nat)])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List Nat)])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List Nat)]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -505,8 +497,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXRust.Mir::Signed)])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXRust.Mir::Signed)])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXRust.Mir::Signed)]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -1017,8 +1008,7 @@ definition{
       | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "target")))
       | Option.none => (ctor Option.none [UorXRust.Mir::Arm])
       | Option.some v1 => (ctor Option.some [UorXRust.Mir::Arm] (record UorXRust.Mir::Arm {value := v0, target := v1})))))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -1066,8 +1056,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXRust.Mir::Arm)])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXRust.Mir::Arm)])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXRust.Mir::Arm)]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -1086,8 +1075,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [(Option Nat)])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(Option Nat)])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(Option Nat)]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -1283,8 +1271,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [(Option Bool)])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(Option Bool)])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(Option Bool)]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{

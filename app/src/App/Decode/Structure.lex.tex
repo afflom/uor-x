@@ -23,8 +23,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [UorXCore.Structure::Ecosystem])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXCore.Structure::Ecosystem])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXCore.Structure::Ecosystem]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -47,8 +46,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [UorXCore.Structure::Checksum])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXCore.Structure::Checksum])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXCore.Structure::Checksum]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -77,8 +75,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [(List Nat)])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List Nat)])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List Nat)]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -106,8 +103,7 @@ definition{
       | Option.some v6 => (match (App.Decode.Term::boolOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "local")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Package])
       | Option.some v7 => (ctor Option.some [UorXCore.Structure::Package] (record UorXCore.Structure::Package {name := v0, version := v1, ecosystem := v2, source := v3, checksum := v4, license := v5, dependencies := v6, local := v7})))))))))))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -123,8 +119,7 @@ definition{
       | Option.some v0 => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "value")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Setting])
       | Option.some v1 => (ctor Option.some [UorXCore.Structure::Setting] (record UorXCore.Structure::Setting {key := v0, value := v1})))))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -153,8 +148,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [(List Bytes)])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List Bytes)])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List Bytes)]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -183,8 +177,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXCore.Structure::Setting)])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXCore.Structure::Setting)])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXCore.Structure::Setting)]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -204,8 +197,7 @@ definition{
       | Option.some v2 => (match (decodeListSetting env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "settings")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Target])
       | Option.some v3 => (ctor Option.some [UorXCore.Structure::Target] (record UorXCore.Structure::Target {name := v0, kind := v1, roots := v2, settings := v3})))))))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -321,8 +313,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXCore.Structure::Package)])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXCore.Structure::Package)])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXCore.Structure::Package)]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -351,8 +342,7 @@ definition{
       | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXCore.Structure::Target)])
       | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXCore.Structure::Target)])
       | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXCore.Structure::Target)]))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{

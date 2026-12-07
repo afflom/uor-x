@@ -211,8 +211,7 @@ definition{
   name: names,
   parameters: [word : Bytes, name : Bytes],
   result: Bool,
-  body: ((UorXFacets.Facets.Text::same word name) || (UorXFacets.Facets.Text::ends word (UorXFacets.Facets.Text::cat (UorXCore.Bits::bytes "::") name))),
-  axioms: [Quot.sound, propext]
+  body: ((UorXFacets.Facets.Text::same word name) || (UorXFacets.Facets.Text::ends word (UorXFacets.Facets.Text::cat (UorXCore.Bits::bytes "::") name)))
 }
 
 definition{
@@ -235,8 +234,7 @@ definition{
   result: Bool,
   body: (match (atomOf term)
     | Option.none => false
-    | Option.some word => (names word name)),
-  axioms: [Quot.sound, propext]
+    | Option.some word => (names word name))
 }
 
 definition{
@@ -276,24 +274,21 @@ definition{
   name: isConstructor,
   parameters: [items : (List Term), name : Bytes, arity : Nat],
   result: Bool,
-  body: (((itemCount (afterHead items)) =? arity) && ((isWord (argument items 0) (UorXCore.Bits::bytes "ctor")) && (isWord (argument items 1) name))),
-  axioms: [Quot.sound, propext]
+  body: (((itemCount (afterHead items)) =? arity) && ((isWord (argument items 0) (UorXCore.Bits::bytes "ctor")) && (isWord (argument items 1) name)))
 }
 
 definition{
   name: isHead,
   parameters: [items : (List Term), name : Bytes],
   result: Bool,
-  body: (isWord (argument items 0) name),
-  axioms: [Quot.sound, propext]
+  body: (isWord (argument items 0) name)
 }
 
 definition{
   name: isAppend,
   parameters: [items : (List Term)],
   result: Bool,
-  body: ((isWord (argument items 0) (UorXCore.Bits::bytes "prim")) && (isWord (argument items 1) (UorXCore.Bits::bytes "append"))),
-  axioms: [Quot.sound, propext]
+  body: ((isWord (argument items 0) (UorXCore.Bits::bytes "prim")) && (isWord (argument items 1) (UorXCore.Bits::bytes "append")))
 }
 
 definition{
@@ -304,8 +299,7 @@ definition{
     | Option.none => false
     | Option.some word => (match (UorXFacets.Facets.Text::find word (UorXCore.Bits::bytes "::append"))
       | Option.none => false
-      | Option.some offset => true))),
-  axioms: [Quot.sound, propext]
+      | Option.some offset => true)))
 }
 
 definition{
@@ -326,8 +320,7 @@ definition{
   name: boolOf,
   parameters: [term : Term],
   result: (Option Bool),
-  body: (if (isWord term (UorXCore.Bits::bytes "true")) then (ctor Option.some [Bool] true) else (if (isWord term (UorXCore.Bits::bytes "false")) then (ctor Option.some [Bool] false) else (ctor Option.none [Bool]))),
-  axioms: [Quot.sound, propext]
+  body: (if (isWord term (UorXCore.Bits::bytes "true")) then (ctor Option.some [Bool] true) else (if (isWord term (UorXCore.Bits::bytes "false")) then (ctor Option.some [Bool] false) else (ctor Option.none [Bool])))
 }
 
 definition{
@@ -351,8 +344,7 @@ definition{
   body: (match env
     | List.nil => (ctor Option.none [Term])
     | List.cons entry rest => (if (names word (first entry)) then (ctor Option.some [Term] (second entry)) else (lookup rest word))),
-  recursive_argument: env,
-  axioms: [Quot.sound, propext]
+  recursive_argument: env
 }
 
 definition{
@@ -390,16 +382,14 @@ definition{
       | Option.some word => (match (lookup env word)
         | Option.none => term
         | Option.some value => (resolveFrom env value more)))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
   name: resolve,
   parameters: [env : (List (Bytes * Term)), term : Term],
   result: Term,
-  body: (resolveFrom env term ((envSize env) + 1)),
-  axioms: [Quot.sound, propext]
+  body: (resolveFrom env term ((envSize env) + 1))
 }
 
 definition{
@@ -430,16 +420,14 @@ definition{
         | List.cons op rest => (match rest
           | List.nil => (ctor Term.atom 0x)
           | List.cons value after => (if (isWord head name) then value else (fieldFrom after name more))))))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
   name: fieldOf,
   parameters: [fields : (List Term), name : Bytes],
   result: Term,
-  body: (fieldFrom fields name (itemCount fields)),
-  axioms: [Quot.sound, propext]
+  body: (fieldFrom fields name (itemCount fields))
 }
 
 definition{
@@ -460,8 +448,7 @@ definition{
     | Term.text bytes => (ctor Option.none [(List Term)])
     | Term.number value => (ctor Option.none [(List Term)])
     | Term.hexBytes bytes => (ctor Option.none [(List Term)])
-    | Term.typeArgument text => (ctor Option.none [(List Term)])),
-  axioms: [Quot.sound, propext]
+    | Term.typeArgument text => (ctor Option.none [(List Term)]))
 }
 
 

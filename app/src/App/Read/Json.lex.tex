@@ -307,8 +307,7 @@ definition{
   body: (match members
     | List.nil => (ctor Option.none [Json])
     | List.cons head tail => (if (UorXFacets.Facets.Text::same (first head) key) then (ctor Option.some [Json] (second head)) else (lookup tail key))),
-  recursive_argument: members,
-  axioms: [Quot.sound, propext]
+  recursive_argument: members
 }
 
 definition{
@@ -321,8 +320,7 @@ definition{
     | Json.number digits => (ctor Option.none [Json])
     | Json.text content => (ctor Option.none [Json])
     | Json.array items => (ctor Option.none [Json])
-    | Json.object members => (lookup members key)),
-  axioms: [Quot.sound, propext]
+    | Json.object members => (lookup members key))
 }
 
 definition{
@@ -331,8 +329,7 @@ definition{
   result: (Option Json),
   body: (match value
     | Option.none => (ctor Option.none [Json])
-    | Option.some inner => (member inner key)),
-  axioms: [Quot.sound, propext]
+    | Option.some inner => (member inner key))
 }
 
 definition{

@@ -39,8 +39,7 @@ definition{
   name: sextet,
   parameters: [byte : Nat],
   result: Nat,
-  body: (UorXFacets.Facets.Text::digitValue (alphabet) byte),
-  axioms: [Quot.sound, propext]
+  body: (UorXFacets.Facets.Text::digitValue (alphabet) byte)
 }
 
 definition{
@@ -85,16 +84,14 @@ definition{
   body: (match fuel
     | Nat.zero => found
     | Nat.succ more => (if (UorXFacets.Facets.Text::beginsAt path (UorXCore.Bits::bytes "node_modules/") offset) then (lastModulesFrom path (offset + 1) more (ctor Option.some [Nat] offset)) else (lastModulesFrom path (offset + 1) more found))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
   name: lastModules,
   parameters: [path : Bytes],
   result: (Option Nat),
-  body: (lastModulesFrom path 0 (prim length path : Nat) (ctor Option.none [Nat])),
-  axioms: [Quot.sound, propext]
+  body: (lastModulesFrom path 0 (prim length path : Nat) (ctor Option.none [Nat]))
 }
 
 definition{
@@ -122,8 +119,7 @@ definition{
   result: Bytes,
   body: (let declared : Bytes := (App.Read.Json::textOf (App.Read.Json::field entry (UorXCore.Bits::bytes "name"))); (if ((prim length declared : Nat) =? 0) then (match (lastModules path)
       | Option.none => path
-      | Option.some offset => (UorXFacets.Facets.Text::rest path (offset + (prim length (UorXCore.Bits::bytes "node_modules/") : Nat)))) else declared)),
-  axioms: [Quot.sound, propext]
+      | Option.some offset => (UorXFacets.Facets.Text::rest path (offset + (prim length (UorXCore.Bits::bytes "node_modules/") : Nat)))) else declared))
 }
 
 definition{
@@ -132,8 +128,7 @@ definition{
   result: Bytes,
   body: (match (lastModules path)
     | Option.none => 0x
-    | Option.some offset => (if (offset =? 0) then 0x else (UorXFacets.Facets.Text::piece path 0 (prim subtract offset 1 : Nat)))),
-  axioms: [Quot.sound, propext]
+    | Option.some offset => (if (offset =? 0) then 0x else (UorXFacets.Facets.Text::piece path 0 (prim subtract offset 1 : Nat))))
 }
 
 definition{
@@ -143,8 +138,7 @@ definition{
   body: (match members
     | List.nil => (ctor Option.none [Nat])
     | List.cons head tail => (if (UorXFacets.Facets.Text::same (first head) key) then (ctor Option.some [Nat] index) else (keyIndex tail key (index + 1)))),
-  recursive_argument: members,
-  axioms: [Quot.sound, propext]
+  recursive_argument: members
 }
 
 definition{
@@ -163,8 +157,7 @@ definition{
     | Nat.succ more => (match (keyIndex members (candidate from name) 0)
       | Option.some index => (ctor Option.some [Nat] index)
       | Option.none => (if ((prim length from : Nat) =? 0) then (ctor Option.none [Nat]) else (locate members (parentOf from) name more)))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
@@ -176,8 +169,7 @@ definition{
     | List.cons head tail => (match (locate members from head ((prim length from : Nat) + 1))
       | Option.none => (resolve members from tail)
       | Option.some index => (cons index (resolve members from tail)))),
-  recursive_argument: names,
-  axioms: [Quot.sound, propext]
+  recursive_argument: names
 }
 
 definition{
@@ -194,8 +186,7 @@ definition{
   name: dependencyNames,
   parameters: [entry : (Option App.Read.Json::Json)],
   result: (List Bytes),
-  body: (appendNames (App.Read.Json::keys (App.Read.Json::membersOf (App.Read.Json::field entry (UorXCore.Bits::bytes "dependencies")))) (appendNames (App.Read.Json::keys (App.Read.Json::membersOf (App.Read.Json::field entry (UorXCore.Bits::bytes "optionalDependencies")))) (App.Read.Json::keys (App.Read.Json::membersOf (App.Read.Json::field entry (UorXCore.Bits::bytes "devDependencies")))))),
-  axioms: [Quot.sound, propext]
+  body: (appendNames (App.Read.Json::keys (App.Read.Json::membersOf (App.Read.Json::field entry (UorXCore.Bits::bytes "dependencies")))) (appendNames (App.Read.Json::keys (App.Read.Json::membersOf (App.Read.Json::field entry (UorXCore.Bits::bytes "optionalDependencies")))) (App.Read.Json::keys (App.Read.Json::membersOf (App.Read.Json::field entry (UorXCore.Bits::bytes "devDependencies"))))))
 }
 
 definition{
