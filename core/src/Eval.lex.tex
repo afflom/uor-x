@@ -1007,6 +1007,13 @@ definition{
 }
 
 definition{
+  name: readNothing,
+  parameters: [],
+  result: Evaluated,
+  body: (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a read of a place that holds no value"))
+}
+
+definition{
   name: readPlace,
   parameters: [store : Syntax::Store, target : Syntax::Place],
   result: Evaluated,
@@ -1014,7 +1021,47 @@ definition{
     | Located.stop outcome => (ctor Evaluated.stop outcome)
     | Located.found loc => (match (readAt store loc)
       | Option.some value => (ctor Evaluated.found value)
-      | Option.none => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a read of a place that holds no value"))))
+      | Option.none => (readNothing)))
+}
+
+definition{
+  name: stepsHere,
+  parameters: [projection : (List Syntax::Proj), locals : Syntax::Heap],
+  result: (Option (List Nat)),
+  body: (match projection
+    | List.nil => (ctor Option.some [(List Nat)] (nil Nat))
+    | List.cons step rest => (match step
+      | Syntax::Proj.field index => (match (stepsHere rest locals)
+        | Option.none => (ctor Option.none [(List Nat)])
+        | Option.some steps => (ctor Option.some [(List Nat)] (cons index steps)))
+      | Syntax::Proj.downcast variant => (stepsHere rest locals)
+      | Syntax::Proj.index base => (match (arrayGet locals base)
+        | Option.none => (ctor Option.none [(List Nat)])
+        | Option.some value => (match (scalarOf value)
+          | Option.none => (ctor Option.none [(List Nat)])
+          | Option.some offset => (match (stepsHere rest locals)
+            | Option.none => (ctor Option.none [(List Nat)])
+            | Option.some steps => (ctor Option.some [(List Nat)] (cons (project offset magnitude) steps)))))
+      | Syntax::Proj.constantIndex offset fromEnd => (if fromEnd then (ctor Option.none [(List Nat)]) else (match (stepsHere rest locals)
+        | Option.none => (ctor Option.none [(List Nat)])
+        | Option.some steps => (ctor Option.some [(List Nat)] (cons offset steps))))
+      | Syntax::Proj.deref => (ctor Option.none [(List Nat)])
+      | Syntax::Proj.subslice start finish fromEnd => (ctor Option.none [(List Nat)])
+      | Syntax::Proj.other kind text => (ctor Option.none [(List Nat)]))),
+  recursive_argument: projection
+}
+
+definition{
+  name: readHere,
+  parameters: [store : Syntax::Store, frame : Syntax::Frame, target : Syntax::Place],
+  result: Evaluated,
+  body: (let locals : Syntax::Heap := (project frame locals); (match (stepsHere (project target projection) locals)
+    | Option.none => (readPlace store target)
+    | Option.some steps => (match (arrayGet locals (project target base))
+      | Option.none => (readNothing)
+      | Option.some whole => (match (readSteps steps whole)
+        | Option.none => (readNothing)
+        | Option.some value => (ctor Evaluated.found value)))))
 }
 
 definition{
@@ -1035,36 +1082,25 @@ definition{
 }
 
 definition{
-  name: contextValue,
-  parameters: [store : Syntax::Store, index : Nat],
-  result: Syntax::Value,
-  body: (match (project store frames)
-    | List.nil => (ctor Syntax::Value.uninit)
-    | List.cons top rest => (match (nthValue (project top context) index)
-      | Option.none => (ctor Syntax::Value.uninit)
-      | Option.some value => value))
-}
-
-definition{
   name: evalOperand,
-  parameters: [store : Syntax::Store, op : Syntax::Operand],
+  parameters: [store : Syntax::Store, frame : Syntax::Frame, op : Syntax::Operand],
   result: Evaluated,
   body: (match op
-    | Syntax::Operand.copy source => (readPlace store source)
-    | Syntax::Operand.move source => (readPlace store source)
+    | Syntax::Operand.copy source => (readHere store frame source)
+    | Syntax::Operand.move source => (readHere store frame source)
     | Syntax::Operand.constant value => (evalConstant value)
-    | Syntax::Operand.context index => (ctor Evaluated.found (contextValue store index)))
+    | Syntax::Operand.context index => (ctor Evaluated.found (fieldAt (project frame context) index)))
 }
 
 definition{
   name: evalOperands,
-  parameters: [store : Syntax::Store, ops : (List Syntax::Operand)],
+  parameters: [store : Syntax::Store, frame : Syntax::Frame, ops : (List Syntax::Operand)],
   result: EvaluatedList,
   body: (match ops
     | List.nil => (ctor EvaluatedList.found (nil Syntax::Value))
-    | List.cons head rest => (match (evalOperand store head)
+    | List.cons head rest => (match (evalOperand store frame head)
       | Evaluated.stop outcome => (ctor EvaluatedList.stop outcome)
-      | Evaluated.found value => (match (evalOperands store rest)
+      | Evaluated.found value => (match (evalOperands store frame rest)
         | EvaluatedList.stop outcome => (ctor EvaluatedList.stop outcome)
         | EvaluatedList.found values => (ctor EvaluatedList.found (cons value values))))),
   recursive_argument: ops
@@ -1104,22 +1140,24 @@ definition{
 
 definition{
   name: evalRvalue,
-  parameters: [store : Syntax::Store, value : Syntax::Rvalue],
+  parameters: [store : Syntax::Store, frame : Syntax::Frame, value : Syntax::Rvalue],
   result: Evaluated,
   body: (match value
-    | Syntax::Rvalue.value op => (evalOperand store op)
-    | Syntax::Rvalue.address source => (match (placeOf store source)
-      | Located.stop outcome => (ctor Evaluated.stop outcome)
-      | Located.found loc => (pointerTo loc))
-    | Syntax::Rvalue.binary op left right => (match (evalOperand store left)
+    | Syntax::Rvalue.value op => (evalOperand store frame op)
+    | Syntax::Rvalue.address source => (match (stepsHere (project source projection) (project frame locals))
+      | Option.some steps => (ctor Evaluated.found (ctor Syntax::Value.pointer (ctor Syntax::Root.local (depthOf store) (project source base)) steps))
+      | Option.none => (match (placeOf store source)
+        | Located.stop outcome => (ctor Evaluated.stop outcome)
+        | Located.found loc => (pointerTo loc)))
+    | Syntax::Rvalue.binary op left right => (match (evalOperand store frame left)
       | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
-      | Evaluated.found a => (match (evalOperand store right)
+      | Evaluated.found a => (match (evalOperand store frame right)
         | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
         | Evaluated.found b => (evalBinary op a b)))
-    | Syntax::Rvalue.unary op inner => (match (evalOperand store inner)
+    | Syntax::Rvalue.unary op inner => (match (evalOperand store frame inner)
       | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
       | Evaluated.found a => (evalUnary op a))
-    | Syntax::Rvalue.discriminant source target => (match (readPlace store source)
+    | Syntax::Rvalue.discriminant source target => (match (readHere store frame source)
       | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
       | Evaluated.found whole => (match whole
         | Syntax::Value.adt variant discriminant fields => (match target
@@ -1140,34 +1178,34 @@ definition{
         | Syntax::Value.closure p q => (notEnum)
         | Syntax::Value.text p => (notEnum)
         | Syntax::Value.uninit => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a read of an uninitialized value"))))
-    | Syntax::Rvalue.aggregate kind ops => (match (evalOperands store ops)
+    | Syntax::Rvalue.aggregate kind ops => (match (evalOperands store frame ops)
       | EvaluatedList.stop outcome => (ctor Evaluated.stop outcome)
       | EvaluatedList.found values => (evalAggregate kind values))
-    | Syntax::Rvalue.convert inner target => (match (evalOperand store inner)
+    | Syntax::Rvalue.convert inner target => (match (evalOperand store frame inner)
       | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
       | Evaluated.found a => (evalConvert a target))
-    | Syntax::Rvalue.floatBinary e m op left right => (match (evalOperand store left)
+    | Syntax::Rvalue.floatBinary e m op left right => (match (evalOperand store frame left)
       | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
-      | Evaluated.found a => (match (evalOperand store right)
+      | Evaluated.found a => (match (evalOperand store frame right)
         | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
         | Evaluated.found b => (match (floatBitsOf a)
           | Option.none => (notFloat)
           | Option.some x => (match (floatBitsOf b)
             | Option.none => (notFloat)
             | Option.some y => (floatArith e m op x y)))))
-    | Syntax::Rvalue.floatNeg e m inner => (match (evalOperand store inner)
+    | Syntax::Rvalue.floatNeg e m inner => (match (evalOperand store frame inner)
       | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
       | Evaluated.found a => (match (floatBitsOf a)
         | Option.none => (notFloat)
         | Option.some x => (ctor Evaluated.found (floatValue e m (Float::floatNeg e m x)))))
-    | Syntax::Rvalue.numeric source target inner => (match (evalOperand store inner)
+    | Syntax::Rvalue.numeric source target inner => (match (evalOperand store frame inner)
       | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
       | Evaluated.found a => (evalNumeric source target a))
-    | Syntax::Rvalue.repeat inner count => (match (evalOperand store count)
+    | Syntax::Rvalue.repeat inner count => (match (evalOperand store frame count)
       | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
       | Evaluated.found n => (match (scalarOf n)
         | Option.none => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a repeat count that is not an integer"))
-        | Option.some times => (match (evalOperand store inner)
+        | Option.some times => (match (evalOperand store frame inner)
           | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
           | Evaluated.found a => (ctor Evaluated.found (ctor Syntax::Value.tuple (repeatValue (project times magnitude) a))))))
     | Syntax::Rvalue.allocate inner => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an allocation outside an assignment"))
@@ -1205,10 +1243,24 @@ definition{
 }
 
 definition{
-  name: replaceTop,
-  parameters: [frames : (List Syntax::Frame), frame : Syntax::Frame],
-  result: (List Syntax::Frame),
-  body: (match frames | List.nil => (nil Syntax::Frame) | List.cons head rest => (cons frame rest))
+  name: advanceWith,
+  parameters: [frame : Syntax::Frame, locals : Syntax::Heap],
+  result: Syntax::Frame,
+  body: (record Syntax::Frame {body := (project frame body), block := (project frame block), statement := ((project frame statement) + 1), locals := locals, destination := (project frame destination), target := (project frame target), unwind := (project frame unwind), onReturn := (project frame onReturn), context := (project frame context), caller := (project frame caller)})
+}
+
+definition{
+  name: landWith,
+  parameters: [frame : Syntax::Frame, block : Nat, locals : Syntax::Heap],
+  result: Syntax::Frame,
+  body: (record Syntax::Frame {body := (project frame body), block := block, statement := 0, locals := locals, destination := (project frame destination), target := (project frame target), unwind := (project frame unwind), onReturn := (project frame onReturn), context := (project frame context), caller := (project frame caller)})
+}
+
+definition{
+  name: jumpTo,
+  parameters: [store : Syntax::Store, frame : Syntax::Frame, rest : (List Syntax::Frame), block : Nat],
+  result: Syntax::Outcome,
+  body: (ctor Syntax::Outcome.running (withStack store (cons (moveTo frame block) rest) (project store height)))
 }
 
 definition{
@@ -1219,25 +1271,84 @@ definition{
 }
 
 definition{
-  name: assignValue,
+  name: writeNothing,
+  parameters: [],
+  result: Syntax::Outcome,
+  body: (ctor Syntax::Outcome.ub "a write to a place that holds no value")
+}
+
+inductive{
+  name: Landing,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: written, fields: [Syntax::Heap]}, {name: missing, fields: []}, {name: elsewhere, fields: []}]
+}
+
+definition{
+  name: writeLocals,
+  parameters: [frame : Syntax::Frame, target : Syntax::Place, value : Syntax::Value],
+  result: Landing,
+  body: (let locals : Syntax::Heap := (project frame locals); (match (stepsHere (project target projection) locals)
+    | Option.none => (ctor Landing.elsewhere)
+    | Option.some steps => (match (arrayGet locals (project target base))
+      | Option.none => (ctor Landing.missing)
+      | Option.some whole => (match (writeSteps steps whole value)
+        | Option.none => (ctor Landing.missing)
+        | Option.some updated => (ctor Landing.written (arraySet locals (project target base) updated))))))
+}
+
+definition{
+  name: assignPlace,
   parameters: [store : Syntax::Store, target : Syntax::Place, result : Syntax::Value],
   result: Syntax::Outcome,
   body: (match (placeOf store target)
     | Located.stop outcome => outcome
     | Located.found loc => (match (writeAt store loc result)
-      | Option.none => (ctor Syntax::Outcome.ub "a write to a place that holds no value")
+      | Option.none => (writeNothing)
       | Option.some written => (match (project written frames)
         | List.nil => (ctor Syntax::Outcome.ub "a write with no frame")
         | List.cons top rest => (running written (cons (advanceFrame top) rest)))))
 }
 
 definition{
+  name: assignHere,
+  parameters: [store : Syntax::Store, frame : Syntax::Frame, rest : (List Syntax::Frame), target : Syntax::Place, result : Syntax::Value],
+  result: Syntax::Outcome,
+  body: (match (writeLocals frame target result)
+    | Landing.written locals => (ctor Syntax::Outcome.running (withStack store (cons (advanceWith frame locals) rest) (project store height)))
+    | Landing.missing => (writeNothing)
+    | Landing.elsewhere => (assignPlace store target result))
+}
+
+definition{
+  name: assignValue,
+  parameters: [store : Syntax::Store, target : Syntax::Place, result : Syntax::Value],
+  result: Syntax::Outcome,
+  body: (match (project store frames)
+    | List.nil => (assignPlace store target result)
+    | List.cons top rest => (assignHere store top rest target result))
+}
+
+definition{
   name: assignEvaluated,
-  parameters: [store : Syntax::Store, target : Syntax::Place, evaluated : Evaluated],
+  parameters: [store : Syntax::Store, frame : Syntax::Frame, rest : (List Syntax::Frame), target : Syntax::Place, evaluated : Evaluated],
   result: Syntax::Outcome,
   body: (match evaluated
     | Evaluated.stop outcome => outcome
-    | Evaluated.found result => (assignValue store target result))
+    | Evaluated.found result => (assignHere store frame rest target result))
+}
+
+definition{
+  name: finishPlace,
+  parameters: [store : Syntax::Store, destination : Syntax::Place, block : Nat, value : Syntax::Value],
+  result: Syntax::Outcome,
+  body: (match (placeOf store destination)
+    | Located.stop outcome => outcome
+    | Located.found loc => (match (writeAt store loc value)
+      | Option.none => (writeNothing)
+      | Option.some written => (match (project written frames)
+        | List.nil => (ctor Syntax::Outcome.ub "a write with no frame")
+        | List.cons top rest => (running written (cons (moveTo top block) rest)))))
 }
 
 definition{
@@ -1246,13 +1357,12 @@ definition{
   result: Syntax::Outcome,
   body: (match target
     | Option.none => (ctor Syntax::Outcome.ub "a return from a call that does not return")
-    | Option.some block => (match (placeOf store destination)
-      | Located.stop outcome => outcome
-      | Located.found loc => (match (writeAt store loc value)
-        | Option.none => (ctor Syntax::Outcome.ub "a write to a place that holds no value")
-        | Option.some written => (match (project written frames)
-          | List.nil => (ctor Syntax::Outcome.ub "a write with no frame")
-          | List.cons top rest => (running written (cons (moveTo top block) rest))))))
+    | Option.some block => (match (project store frames)
+      | List.nil => (finishPlace store destination block value)
+      | List.cons top rest => (match (writeLocals top destination value)
+        | Landing.written locals => (ctor Syntax::Outcome.running (withStack store (cons (landWith top block locals) rest) (project store height)))
+        | Landing.missing => (writeNothing)
+        | Landing.elsewhere => (finishPlace store destination block value))))
 }
 
 definition{
@@ -1355,27 +1465,27 @@ definition{
 
 definition{
   name: evalCall,
-  parameters: [program : Syntax::Program, store : Syntax::Store, call : Syntax::Call, caller : (Option Syntax::Span)],
+  parameters: [program : Syntax::Program, store : Syntax::Store, frame : Syntax::Frame, call : Syntax::Call, caller : (Option Syntax::Span)],
   result: Syntax::Outcome,
-  body: (match (evalOperands store (project call context))
+  body: (match (evalOperands store frame (project call context))
     | EvaluatedList.stop outcome => outcome
     | EvaluatedList.found context => (match (project call callee)
       | Syntax::Callee.body path => (match (findBody (project program bodies) path)
         | Option.none => (loadBody path store)
-        | Option.some found => (match (evalOperands store (project call args))
+        | Option.some found => (match (evalOperands store frame (project call args))
           | EvaluatedList.stop outcome => outcome
           | EvaluatedList.found values => (enterBody store found values context call caller)))
-      | Syntax::Callee.value op => (match (evalOperand store op)
+      | Syntax::Callee.value op => (match (evalOperand store frame op)
         | Evaluated.stop outcome => outcome
         | Evaluated.found value => (match value
           | Syntax::Value.function path => (match (findBody (project program bodies) path)
             | Option.none => (loadBody path store)
-            | Option.some found => (match (evalOperands store (project call args))
+            | Option.some found => (match (evalOperands store frame (project call args))
               | EvaluatedList.stop outcome => outcome
               | EvaluatedList.found values => (enterBody store found values context call caller)))
           | Syntax::Value.closure path captures => (match (findBody (project program bodies) path)
             | Option.none => (loadBody path store)
-            | Option.some found => (match (evalOperands store (project call args))
+            | Option.some found => (match (evalOperands store frame (project call args))
               | EvaluatedList.stop outcome => outcome
               | EvaluatedList.found values => (enterBody store found (cons (ctor Syntax::Value.tuple captures) values) context call caller)))
           | Syntax::Value.int p q r => (notFunctionItem)
@@ -1392,13 +1502,13 @@ definition{
         | Option.none => (ctor Syntax::Outcome.unlinked name)
         | Option.some path => (match (findBody (project program bodies) path)
           | Option.none => (loadBody path store)
-          | Option.some found => (match (evalOperands store (project call args))
+          | Option.some found => (match (evalOperands store frame (project call args))
             | EvaluatedList.stop outcome => outcome
             | EvaluatedList.found values => (enterBody store found values context call caller))))
-      | Syntax::Callee.native name => (match (evalOperands store (project call args))
+      | Syntax::Callee.native name => (match (evalOperands store frame (project call args))
         | EvaluatedList.stop outcome => outcome
         | EvaluatedList.found values => (ctor Syntax::Outcome.native (ctor Syntax::Resumption.atCall) (nativeCall program name values (project call destination) (project call target) (project call unwind) caller 0 store)))
-      | Syntax::Callee.host operation => (match (evalOperands store (project call args))
+      | Syntax::Callee.host operation => (match (evalOperands store frame (project call args))
         | EvaluatedList.stop outcome => outcome
         | EvaluatedList.found values => (ctor Syntax::Outcome.effect operation values store))))
 }
@@ -1411,13 +1521,16 @@ definition{
     | List.nil => (ctor Syntax::Outcome.returned result)
     | List.cons caller below => (if (prim equal (project (project caller body) path) "" : Bool) then (ctor Syntax::Outcome.returned result) else (match (project top target)
       | Option.none => (ctor Syntax::Outcome.ub "a return from a call that does not return")
-      | Option.some block => (let back : Syntax::Store := (withStack store rest (prim subtract (project store height) 1 : Nat)); (match (placeOf back (project top destination))
-        | Located.stop outcome => outcome
-        | Located.found loc => (match (writeAt back loc result)
-          | Option.none => (ctor Syntax::Outcome.ub "a return into a place that holds no value")
-          | Option.some written => (match (project written frames)
-            | List.nil => (ctor Syntax::Outcome.ub "a return with no frame")
-            | List.cons again others => (running written (cons (moveTo again block) others)))))))))
+      | Option.some block => (let callerHeight : Nat := (prim subtract (project store height) 1 : Nat); (match (writeLocals caller (project top destination) result)
+        | Landing.written locals => (ctor Syntax::Outcome.running (withStack store (cons (landWith caller block locals) below) callerHeight))
+        | Landing.missing => (ctor Syntax::Outcome.ub "a return into a place that holds no value")
+        | Landing.elsewhere => (let back : Syntax::Store := (withStack store rest callerHeight); (match (placeOf back (project top destination))
+          | Located.stop outcome => outcome
+          | Located.found loc => (match (writeAt back loc result)
+            | Option.none => (ctor Syntax::Outcome.ub "a return into a place that holds no value")
+            | Option.some written => (match (project written frames)
+              | List.nil => (ctor Syntax::Outcome.ub "a return with no frame")
+              | List.cons again others => (running written (cons (moveTo again block) others)))))))))))
 }
 
 definition{
@@ -1442,22 +1555,22 @@ definition{
 
 definition{
   name: evalTerminator,
-  parameters: [program : Syntax::Program, store : Syntax::Store, frame : Syntax::Frame, terminator : Syntax::Terminator],
+  parameters: [program : Syntax::Program, store : Syntax::Store, frame : Syntax::Frame, rest : (List Syntax::Frame), terminator : Syntax::Terminator],
   result: Syntax::Outcome,
   body: (match terminator
-    | Syntax::Terminator.jump block => (running store (replaceTop (project store frames) (moveTo frame block)))
-    | Syntax::Terminator.switch op arms otherwise => (match (evalOperand store op)
+    | Syntax::Terminator.jump block => (jumpTo store frame rest block)
+    | Syntax::Terminator.switch op arms otherwise => (match (evalOperand store frame op)
       | Evaluated.stop outcome => outcome
       | Evaluated.found value => (match (scalarOf value)
         | Option.none => (ctor Syntax::Outcome.ub "a switch on a value that is not a scalar")
-        | Option.some number => (running store (replaceTop (project store frames) (moveTo frame (switchTarget arms number (reprOfValue value) otherwise))))))
+        | Option.some number => (jumpTo store frame rest (switchTarget arms number (reprOfValue value) otherwise))))
     | Syntax::Terminator.exit => (evalReturn program store)
     | Syntax::Terminator.unreachable => (ctor Syntax::Outcome.ub "an unreachable terminator reached")
-    | Syntax::Terminator.call call => (evalCall program store call (passedCaller frame (project call site)))
-    | Syntax::Terminator.check condition expected payload block => (match (evalOperand store condition)
+    | Syntax::Terminator.call call => (evalCall program store frame call (passedCaller frame (project call site)))
+    | Syntax::Terminator.check condition expected payload block => (match (evalOperand store frame condition)
       | Evaluated.stop outcome => outcome
       | Evaluated.found value => (match value
-        | Syntax::Value.boolean b => (if (Bits::sameBool b expected) then (running store (replaceTop (project store frames) (moveTo frame block))) else (match (evalOperand store payload)
+        | Syntax::Value.boolean b => (if (Bits::sameBool b expected) then (jumpTo store frame rest block) else (match (evalOperand store frame payload)
           | Evaluated.stop outcome => outcome
           | Evaluated.found raised => (raiseFrom store raised)))
         | Syntax::Value.int p q r => (notBool)
@@ -1471,7 +1584,7 @@ definition{
         | Syntax::Value.closure p q => (notBool)
         | Syntax::Value.text p => (notBool)
         | Syntax::Value.uninit => (ctor Syntax::Outcome.ub "a read of an uninitialized value")))
-    | Syntax::Terminator.raise op => (match (evalOperand store op)
+    | Syntax::Terminator.raise op => (match (evalOperand store frame op)
       | Evaluated.stop outcome => outcome
       | Evaluated.found payload => (raiseFrom store payload))
     | Syntax::Terminator.other kind text => (ctor Syntax::Outcome.undefined kind))
@@ -1486,36 +1599,36 @@ definition{
 
 definition{
   name: evalAssign,
-  parameters: [program : Syntax::Program, store : Syntax::Store, frame : Syntax::Frame, target : Syntax::Place, value : Syntax::Rvalue],
+  parameters: [program : Syntax::Program, store : Syntax::Store, frame : Syntax::Frame, rest : (List Syntax::Frame), target : Syntax::Place, value : Syntax::Rvalue],
   result: Syntax::Outcome,
   body: (match value
-    | Syntax::Rvalue.allocate inner => (match (evalOperand store inner)
+    | Syntax::Rvalue.allocate inner => (match (evalOperand store frame inner)
       | Evaluated.stop outcome => outcome
-      | Evaluated.found initial => (assignValue (allocate store initial) target (ctor Syntax::Value.pointer (ctor Syntax::Root.heap (heapSize store)) (nil Nat))))
-    | Syntax::Rvalue.native name ops => (match (evalOperands store ops)
+      | Evaluated.found initial => (assignHere (allocate store initial) frame rest target (ctor Syntax::Value.pointer (ctor Syntax::Root.heap (heapSize store)) (nil Nat))))
+    | Syntax::Rvalue.native name ops => (match (evalOperands store frame ops)
       | EvaluatedList.stop outcome => outcome
       | EvaluatedList.found values => (ctor Syntax::Outcome.native (ctor Syntax::Resumption.atAssign) (nativeCall program name values target (ctor Option.none [Nat]) (ctor Option.none [Nat]) (project frame caller) 0 store)))
-    | Syntax::Rvalue.value a => (assignEvaluated store target (evalRvalue store value))
-    | Syntax::Rvalue.address a => (assignEvaluated store target (evalRvalue store value))
-    | Syntax::Rvalue.binary a b c => (assignEvaluated store target (evalRvalue store value))
-    | Syntax::Rvalue.unary a b => (assignEvaluated store target (evalRvalue store value))
-    | Syntax::Rvalue.discriminant a b => (assignEvaluated store target (evalRvalue store value))
-    | Syntax::Rvalue.aggregate a b => (assignEvaluated store target (evalRvalue store value))
-    | Syntax::Rvalue.convert a b => (assignEvaluated store target (evalRvalue store value))
-    | Syntax::Rvalue.floatBinary a b c d f => (assignEvaluated store target (evalRvalue store value))
-    | Syntax::Rvalue.floatNeg a b c => (assignEvaluated store target (evalRvalue store value))
-    | Syntax::Rvalue.numeric a b c => (assignEvaluated store target (evalRvalue store value))
-    | Syntax::Rvalue.repeat a b => (assignEvaluated store target (evalRvalue store value))
-    | Syntax::Rvalue.other a b => (assignEvaluated store target (evalRvalue store value)))
+    | Syntax::Rvalue.value a => (assignEvaluated store frame rest target (evalRvalue store frame value))
+    | Syntax::Rvalue.address a => (assignEvaluated store frame rest target (evalRvalue store frame value))
+    | Syntax::Rvalue.binary a b c => (assignEvaluated store frame rest target (evalRvalue store frame value))
+    | Syntax::Rvalue.unary a b => (assignEvaluated store frame rest target (evalRvalue store frame value))
+    | Syntax::Rvalue.discriminant a b => (assignEvaluated store frame rest target (evalRvalue store frame value))
+    | Syntax::Rvalue.aggregate a b => (assignEvaluated store frame rest target (evalRvalue store frame value))
+    | Syntax::Rvalue.convert a b => (assignEvaluated store frame rest target (evalRvalue store frame value))
+    | Syntax::Rvalue.floatBinary a b c d f => (assignEvaluated store frame rest target (evalRvalue store frame value))
+    | Syntax::Rvalue.floatNeg a b c => (assignEvaluated store frame rest target (evalRvalue store frame value))
+    | Syntax::Rvalue.numeric a b c => (assignEvaluated store frame rest target (evalRvalue store frame value))
+    | Syntax::Rvalue.repeat a b => (assignEvaluated store frame rest target (evalRvalue store frame value))
+    | Syntax::Rvalue.other a b => (assignEvaluated store frame rest target (evalRvalue store frame value)))
 }
 
 definition{
   name: evalStatement,
-  parameters: [program : Syntax::Program, store : Syntax::Store, frame : Syntax::Frame, statement : Syntax::Statement],
+  parameters: [program : Syntax::Program, store : Syntax::Store, frame : Syntax::Frame, rest : (List Syntax::Frame), statement : Syntax::Statement],
   result: Syntax::Outcome,
   body: (match statement
-    | Syntax::Statement.assign target value => (evalAssign program store frame target value)
-    | Syntax::Statement.marker kind => (running store (replaceTop (project store frames) (advanceFrame frame)))
+    | Syntax::Statement.assign target value => (evalAssign program store frame rest target value)
+    | Syntax::Statement.marker kind => (ctor Syntax::Outcome.running (withStack store (cons (advanceFrame frame) rest) (project store height)))
     | Syntax::Statement.other kind text => (ctor Syntax::Outcome.undefined kind))
 }
 
@@ -1535,8 +1648,8 @@ definition{
     | List.cons frame rest => (match (nthBlock (project (project frame body) blocks) (project frame block))
       | Option.none => (ctor Syntax::Outcome.ub "a jump to a block the body does not have")
       | Option.some block => (match (nthStatement (project block statements) (project frame statement))
-        | Option.some statement => (evalStatement program store frame statement)
-        | Option.none => (evalTerminator program store frame (project block terminator)))))
+        | Option.some statement => (evalStatement program store frame rest statement)
+        | Option.none => (evalTerminator program store frame rest (project block terminator)))))
 }
 
 definition{
