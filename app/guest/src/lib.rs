@@ -555,6 +555,32 @@ fn bt_set(fuel: &V, t: &V, index: &V, value: &V, shapes: &Shapes) -> V {
     built
 }
 
+/// `find_body` (uor-x's jet of core's Eval.findBody, app/host/program.mjs JETS): the first body of the list whose
+/// `path` field, numbered `field` by the program, is `path`; none when no body has it.
+fn find_body(bodies: &V, path: &V, field: u32) -> V {
+    let mut rest = bodies.clone();
+    loop {
+        let next = match &rest {
+            V::Ctor(CONS, parts) => {
+                let found = match &parts[0] {
+                    V::Rec(fields) => match fields.iter().find(|f| f.0 == field) {
+                        Some(f) => equal(&f.1, path),
+                        None => trap(),
+                    },
+                    _ => trap(),
+                };
+                if found {
+                    return option(Some(parts[0].clone()));
+                }
+                parts[1].clone()
+            }
+            V::Ctor(NIL, _) => return option(None),
+            _ => trap(),
+        };
+        rest = next;
+    }
+}
+
 fn is_zero(v: &V) -> bool {
     matches!(v, V::Num(0))
 }
@@ -943,6 +969,7 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         32 => cells_set(&v[0], &v[1], &v[2], tag(&v[3])),
         33 => bt_get(&v[0], &v[1], &v[2], &Shapes::of(&v[3..])),
         34 => bt_set(&v[0], &v[1], &v[2], &v[3], &Shapes::of(&v[4..])),
+        35 => find_body(&v[0], &v[1], tag(&v[2])),
         _ => trap(),
     }
 }

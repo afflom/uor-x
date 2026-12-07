@@ -30,7 +30,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:de084fcd2c152377d5af955619fed8f70513c66a283cca421f2e63473852cb3a",
+  kappa: "blake3:b562f3442d6aecc938f0023a60b1a6611cc7ea1eb7ad803adef0ab487feb84bd",
 });
 
 /** The evaluator guest's bytes, admitted only when they have the pinned κ. */
@@ -57,7 +57,7 @@ const resultKind = (t) => {
 const refuse = (code, message) => { throw new ModelEvalRefused(code, message); };
 
 // The guest's primitives: prism-code's, then uor-x's own, numbered on from them.
-const OWN_PRIMITIVES = ["power", "bits", "cells_get", "cells_set", "bt_get", "bt_set"];
+const OWN_PRIMITIVES = ["power", "bits", "cells_get", "cells_set", "bt_get", "bt_set", "find_body"];
 const GUEST_PRIMITIVES = Object.freeze({ ...PRISM_PRIMITIVES, ...Object.fromEntries(OWN_PRIMITIVES.map((name, i) => [name, Object.keys(PRISM_PRIMITIVES).length + i])) });
 
 /**
@@ -70,6 +70,8 @@ const GUEST_PRIMITIVES = Object.freeze({ ...PRISM_PRIMITIVES, ...Object.fromEntr
  * constructors whose tags the program passes after the arguments (a node, which an empty tree cannot say).
  * `bt_get` and `bt_set` walk JavaScript's arrays and strings, Braun trees of `Value.tuple [value, odd, even]` nodes,
  * as Js.Values btGet and btSet do, one unit of fuel a level; they take the tags of a tuple and of the unit.
+ * `find_body` walks a program's bodies for the first with a path, as core's findBody does; it takes the number the
+ * program gives the field `path` (an `extra` entry `{ field }`).
  */
 export const JETS = Object.freeze({
   ...Object.fromEntries(Object.entries(PRISM_JETS).map(([digest, op]) => [digest, { op, order: [0] }])),
@@ -80,6 +82,7 @@ export const JETS = Object.freeze({
   "blake3:a24b9925637bcb10d647565d7c7f9d15b68fb15fb0c09ecdb98e6774370b65d8": { op: "cells_set", order: [0, 1, 2], extra: ["UorXCore.Syntax::Cells.node"], name: "UorXCore.Eval::cellsSet" },
   "blake3:e82cd0edbe6b3461f0ff54cf4be561bdd1f3aa8e871a85cf3486c77a9f10adc0": { op: "bt_get", order: [0, 1, 2], extra: ["UorXCore.Syntax::Value.tuple", "UorXCore.Syntax::Value.unit"], name: "UorXJs.Js.Values::btGet" },
   "blake3:263025126dc173b57fc95e7d975f71b4d64d70716b51f445d95142fad03391fe": { op: "bt_set", order: [0, 1, 2, 3], extra: ["UorXCore.Syntax::Value.tuple", "UorXCore.Syntax::Value.unit"], name: "UorXJs.Js.Values::btSet" },
+  "blake3:2046a9546be5b6fd2572b724c5ef1bea17b65575236ec5c80c52b3044a52071b": { op: "find_body", order: [0, 1], extra: [{ field: "path" }], name: "UorXCore.Eval::findBody" },
 });
 // The definitions uor-x's own jets name: a program that calls one whose closure no longer has its pinned digest is
 // refused, so a change to one is seen, held to `power`, and pinned again, never run slowly unnoticed.
@@ -192,7 +195,11 @@ export function encodeProgram(snapshot, { jets = JETS } = {}) {
           const parts = t.arguments.map(go);
           const callee = resolve(here, t.function), jet = jetted(callee);
           if (jet !== undefined) {
-            const extra = (jet.extra ?? []).map((c) => { const [module, name] = c.split("::"); return number(String(tagOf(constructorName(declared.get(callee).module, { module, name })))); });
+            const extra = (jet.extra ?? []).map((c) => {
+              if (typeof c === "object") return number(String(fieldId(c.field)));
+              const [module, name] = c.split("::");
+              return number(String(tagOf(constructorName(declared.get(callee).module, { module, name }))));
+            });
             const args = [...jet.order.map((i) => parts[i]), ...extra];
             return emit(KIND.primitive, GUEST_PRIMITIVES[jet.op] | (RESULT.nat << 16), list(args), args.length);
           }
