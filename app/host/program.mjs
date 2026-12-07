@@ -30,7 +30,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:e581e33838c85d2f894c330cd43b543cceb92e08ffe125be2d90943b534138f0",
+  kappa: "blake3:de084fcd2c152377d5af955619fed8f70513c66a283cca421f2e63473852cb3a",
 });
 
 /** The evaluator guest's bytes, admitted only when they have the pinned κ. */
@@ -57,7 +57,7 @@ const resultKind = (t) => {
 const refuse = (code, message) => { throw new ModelEvalRefused(code, message); };
 
 // The guest's primitives: prism-code's, then uor-x's own, numbered on from them.
-const OWN_PRIMITIVES = ["power", "bits", "cells_get", "cells_set"];
+const OWN_PRIMITIVES = ["power", "bits", "cells_get", "cells_set", "bt_get", "bt_set"];
 const GUEST_PRIMITIVES = Object.freeze({ ...PRISM_PRIMITIVES, ...Object.fromEntries(OWN_PRIMITIVES.map((name, i) => [name, Object.keys(PRISM_PRIMITIVES).length + i])) });
 
 /**
@@ -68,6 +68,8 @@ const GUEST_PRIMITIVES = Object.freeze({ ...PRISM_PRIMITIVES, ...Object.fromEntr
  * takes (value, fuel) and gives how many bits value takes, at most fuel, as floatBits does by halving.
  * `cells_get` and `cells_set` walk core's heap, a Braun tree of cells, as cellsGet and cellsSet do; `extra` names the
  * constructors whose tags the program passes after the arguments (a node, which an empty tree cannot say).
+ * `bt_get` and `bt_set` walk JavaScript's arrays and strings, Braun trees of `Value.tuple [value, odd, even]` nodes,
+ * as Js.Values btGet and btSet do, one unit of fuel a level; they take the tags of a tuple and of the unit.
  */
 export const JETS = Object.freeze({
   ...Object.fromEntries(Object.entries(PRISM_JETS).map(([digest, op]) => [digest, { op, order: [0] }])),
@@ -76,6 +78,8 @@ export const JETS = Object.freeze({
   "blake3:7fcdfbf5505e5dce69a44b79c08d04c4fad7cb97209a9e1cb3c3d947827fdc3b": { op: "bits", order: [1, 0], name: "UorXCore.Float::floatBits" },
   "blake3:fc2491374a7ba9649f1af97b5fab1b4f882234c796521cf97968425d16843f15": { op: "cells_get", order: [0, 1], name: "UorXCore.Eval::cellsGet" },
   "blake3:a24b9925637bcb10d647565d7c7f9d15b68fb15fb0c09ecdb98e6774370b65d8": { op: "cells_set", order: [0, 1, 2], extra: ["UorXCore.Syntax::Cells.node"], name: "UorXCore.Eval::cellsSet" },
+  "blake3:e82cd0edbe6b3461f0ff54cf4be561bdd1f3aa8e871a85cf3486c77a9f10adc0": { op: "bt_get", order: [0, 1, 2], extra: ["UorXCore.Syntax::Value.tuple", "UorXCore.Syntax::Value.unit"], name: "UorXJs.Js.Values::btGet" },
+  "blake3:263025126dc173b57fc95e7d975f71b4d64d70716b51f445d95142fad03391fe": { op: "bt_set", order: [0, 1, 2, 3], extra: ["UorXCore.Syntax::Value.tuple", "UorXCore.Syntax::Value.unit"], name: "UorXJs.Js.Values::btSet" },
 });
 // The definitions uor-x's own jets name: a program that calls one whose closure no longer has its pinned digest is
 // refused, so a change to one is seen, held to `power`, and pinned again, never run slowly unnoticed.

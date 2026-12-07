@@ -366,17 +366,9 @@ fn bits(value: &V, fuel: &V) -> V {
     }
 }
 
-/// A step down a Braun tree (core's Eval.cellsGet and cellsSet): position 0 is the node itself; an odd position goes
-/// to the left subtree at half of it, an even one to the right subtree at half of it less one. Answers whether the
-/// step goes left, and the position there.
-fn braun_step(index: &V) -> (bool, V) {
-    let two = V::Num(2);
-    let half = divide(index, &two, false);
-    if is_zero(&divide(index, &two, true)) { (false, minus(&half, &V::Num(1))) } else { (true, half) }
-}
-
 /// `cells_get` (uor-x's jet of core's Eval.cellsGet, app/host/program.mjs JETS): the value at `index` of a Braun tree
-/// of cells, a node holding its value and its two subtrees and an empty tree holding nothing.
+/// of cells, a node holding its value and its two subtrees and an empty tree holding nothing. Its steps are
+/// `branch_of`'s, as JavaScript's trees take them.
 fn cells_get(cells: &V, index: &V) -> V {
     let mut here = cells.clone();
     let mut at = index.clone();
@@ -386,11 +378,12 @@ fn cells_get(cells: &V, index: &V) -> V {
             V::Ctor(_, fields) if fields.is_empty() => return option(None),
             _ => trap(),
         };
-        if is_zero(&at) {
-            return option(Some(fields[0].clone()));
-        }
-        let (left, next) = braun_step(&at);
-        here = fields[if left { 1 } else { 2 }].clone();
+        let (side, next) = match branch_of(&at) {
+            Branch::Here => return option(Some(fields[0].clone())),
+            Branch::Odd(next) => (1, next),
+            Branch::Even(next) => (2, next),
+        };
+        here = fields[side].clone();
         at = next;
     }
 }
@@ -401,14 +394,10 @@ fn cells_get(cells: &V, index: &V) -> V {
 fn cells_set(cells: &V, index: &V, value: &V, node: u32) -> V {
     match cells {
         V::Ctor(tag, fields) if fields.len() == 3 => {
-            if is_zero(index) {
-                return ctor(*tag, alloc::vec![value.clone(), fields[1].clone(), fields[2].clone()]);
-            }
-            let (left, next) = braun_step(index);
-            if left {
-                ctor(*tag, alloc::vec![fields[0].clone(), cells_set(&fields[1], &next, value, node), fields[2].clone()])
-            } else {
-                ctor(*tag, alloc::vec![fields[0].clone(), fields[1].clone(), cells_set(&fields[2], &next, value, node)])
+            match branch_of(index) {
+                Branch::Here => ctor(*tag, alloc::vec![value.clone(), fields[1].clone(), fields[2].clone()]),
+                Branch::Odd(next) => ctor(*tag, alloc::vec![fields[0].clone(), cells_set(&fields[1], &next, value, node), fields[2].clone()]),
+                Branch::Even(next) => ctor(*tag, alloc::vec![fields[0].clone(), fields[1].clone(), cells_set(&fields[2], &next, value, node)]),
             }
         }
         V::Ctor(_, fields) if fields.is_empty() => {
@@ -424,6 +413,146 @@ fn tag(v: &V) -> u32 {
         Some(n) if n >= 0 && n <= u32::MAX as i128 => n as u32,
         _ => trap(),
     }
+}
+
+// ---- uor-x's jets of JavaScript's Braun trees (js/src/Js/Values.lex.tex btGet and btSet, app/host/program.mjs
+// JETS). A node is `Value.tuple [value, odd, even]`: index 0 is the node's value, an odd index `2k + 1` is `k` in
+// the odd subtree, an even one `2k + 2` is `k` in the even subtree. Any other value is a leaf. Each level spends one
+// unit of fuel, as the model's recursion does, so the jets give the model's value for every input.
+
+/// Where a node keeps its value and its two subtrees.
+const BT_VALUE: usize = 0;
+const BT_ODD: usize = 1;
+const BT_EVEN: usize = 2;
+
+/// The constructor tags of the values a Braun-tree jet reads and builds, which the program passes after the call's
+/// own arguments (app/host/program.mjs JETS `extra`): `Value.tuple`, a node, and `Value.unit`, the field a node
+/// lacks.
+struct Shapes {
+    tuple: u32,
+    unit: u32,
+}
+
+impl Shapes {
+    /// The tags passed after a jet's arguments, in the order its `extra` names them.
+    fn of(tags: &[V]) -> Shapes {
+        match tags {
+            [tuple, unit, ..] => Shapes { tuple: tag(tuple), unit: tag(unit) },
+            _ => trap(),
+        }
+    }
+
+    /// The fields of a node, the list its `Value.tuple` holds; none for a leaf.
+    fn fields<'a>(&self, t: &'a V) -> Option<&'a V> {
+        match t {
+            V::Ctor(tag, parts) if *tag == self.tuple => parts.first(),
+            _ => None,
+        }
+    }
+
+    /// Js.Values field: the item at `at` of a node's fields, `Value.unit` when they are shorter.
+    fn field(&self, fields: &V, at: usize) -> V {
+        item(fields, at).unwrap_or_else(|| ctor(self.unit, Vec::new()))
+    }
+
+    /// Js.Values btNode.
+    fn node(&self, value: V, odd: V, even: V) -> V {
+        ctor(self.tuple, alloc::vec![list(&[value, odd, even])])
+    }
+}
+
+/// The item at `at` of a list, as `prim index` gives it.
+fn item(list: &V, at: usize) -> Option<V> {
+    match from(list, at) {
+        Some(V::Ctor(CONS, parts)) => Some(parts[0].clone()),
+        _ => None,
+    }
+}
+
+/// Where a Braun-tree index leads from a node: to the node itself, or to an index in its odd or even subtree.
+enum Branch {
+    Here,
+    Odd(V),
+    Even(V),
+}
+
+fn branch_of(index: &V) -> Branch {
+    if is_zero(index) {
+        return Branch::Here;
+    }
+    let two = V::Num(2);
+    let half = divide(index, &two, false);
+    if is_zero(&divide(index, &two, true)) { Branch::Even(minus(&half, &V::Num(1))) } else { Branch::Odd(half) }
+}
+
+/// One unit of fuel spent: the fuel left, or none when there was none.
+fn spend(fuel: &V) -> Option<V> {
+    if is_zero(fuel) { None } else { Some(minus(fuel, &V::Num(1))) }
+}
+
+/// `bt_get` (uor-x's jet of Js.Values btGet): the value at `index` of the tree `t`, an option; none when the fuel
+/// runs out or the index reaches a leaf.
+fn bt_get(fuel: &V, t: &V, index: &V, shapes: &Shapes) -> V {
+    let (mut fuel, mut t, mut index) = (fuel.clone(), t.clone(), index.clone());
+    loop {
+        fuel = match spend(&fuel) {
+            Some(rest) => rest,
+            None => return option(None),
+        };
+        let fields = match shapes.fields(&t) {
+            Some(fields) => fields.clone(),
+            None => return option(None),
+        };
+        // A missing subtree is `Value.unit`, a leaf, where the walk ends in none whatever fuel is left.
+        let (at, next) = match branch_of(&index) {
+            Branch::Here => return option(item(&fields, BT_VALUE)),
+            Branch::Odd(next) => (BT_ODD, next),
+            Branch::Even(next) => (BT_EVEN, next),
+        };
+        t = match item(&fields, at) {
+            Some(subtree) => subtree,
+            None => return option(None),
+        };
+        index = next;
+    }
+}
+
+/// `bt_set` (uor-x's jet of Js.Values btSet): the tree `t` with `value` at `index`. A leaf at index 0 becomes a node
+/// holding `value`; a leaf elsewhere, or the tree where the fuel runs out, is kept as it is, and every node on the way
+/// to it is built again, as the model builds it.
+fn bt_set(fuel: &V, t: &V, index: &V, value: &V, shapes: &Shapes) -> V {
+    let (mut fuel, mut t, mut index) = (fuel.clone(), t.clone(), index.clone());
+    // The nodes walked through, each its value, the subtree not taken, and whether the odd one was taken.
+    let mut path: Vec<(V, V, bool)> = Vec::new();
+    let mut built = loop {
+        fuel = match spend(&fuel) {
+            Some(rest) => rest,
+            None => break t,
+        };
+        let fields = match shapes.fields(&t) {
+            Some(fields) => fields.clone(),
+            None if is_zero(&index) => break shapes.node(value.clone(), ctor(shapes.unit, Vec::new()), ctor(shapes.unit, Vec::new())),
+            None => break t,
+        };
+        let (here, odd, even) = (shapes.field(&fields, BT_VALUE), shapes.field(&fields, BT_ODD), shapes.field(&fields, BT_EVEN));
+        match branch_of(&index) {
+            Branch::Here => break shapes.node(value.clone(), odd, even),
+            Branch::Odd(next) => {
+                path.push((here, even, true));
+                t = odd;
+                index = next;
+            }
+            Branch::Even(next) => {
+                path.push((here, odd, false));
+                t = even;
+                index = next;
+            }
+        }
+    };
+    while let Some((here, other, odd)) = path.pop() {
+        built = if odd { shapes.node(here, built, other) } else { shapes.node(here, other, built) };
+    }
+    built
 }
 
 fn is_zero(v: &V) -> bool {
@@ -812,6 +941,8 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         30 => bits(&v[0], &v[1]),
         31 => cells_get(&v[0], &v[1]),
         32 => cells_set(&v[0], &v[1], &v[2], tag(&v[3])),
+        33 => bt_get(&v[0], &v[1], &v[2], &Shapes::of(&v[3..])),
+        34 => bt_set(&v[0], &v[1], &v[2], &v[3], &Shapes::of(&v[4..])),
         _ => trap(),
     }
 }
