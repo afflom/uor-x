@@ -22,7 +22,8 @@ export function string(text) {
 // LexLean's fixed-width numbers: the IR kind (or an integer literal's representation) and its type's spelling.
 const WIDTHS = { uint8: "UInt8", uint16: "UInt16", uint32: "UInt32", uint64: "UInt64", int8: "Int8", int16: "Int16", int32: "Int32", int64: "Int64" };
 const SIMPLE = { nat: "Nat", integer: "Int", bool: "Bool", string: "String", bytes: "Bytes", unit: "Unit", ...WIDTHS };
-const refuse = (what, t) => { throw new Error(`no spelling for the ${what} ${JSON.stringify(t).slice(0, 300)}`); };
+// A term is named by its kind and the fields it has, not printed whole: a term can be as large as a program.
+const refuse = (what, t) => { throw new Error(`no spelling for the ${what} of kind ${t?.kind} (fields ${Object.keys(t ?? {}).join(", ")})`); };
 const spaced = (items, print) => items.map((a) => " " + print(a)).join("");
 
 /** A type's spelling. */

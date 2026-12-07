@@ -29,4 +29,4 @@ __pycache__/
 *.key
 
 # The host reading a module an answer carries (app/host/model.mjs readModule)
-/app/host/lexlean/.reading/
+/app/host/lexlean/reading-*

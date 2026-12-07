@@ -42,12 +42,14 @@ function qualified(term, here, reach) {
     if (t.kind === "match") out.branches = out.branches.map((b, i) => ({ ...b, constructor: member(reach.constructorName(here, t.branches[i].constructor)) }));
     return out;
   };
+  // A resolved name as { module, name }: the module that declares it (prism-code's `declared`, keyed
+  // `<module>::<name>`), or the name alone for a built-in constructor, which no module declares.
+  const member = (resolved) => {
+    const at = reach.declared.get(resolved);
+    return at ? { module: at.module, name: resolved.slice(`${at.module}::`.length) } : { name: resolved };
+  };
   return walk(term);
 }
-const member = (name) => {
-  const at = name.indexOf("::");
-  return at < 0 ? { name } : { module: name.slice(0, at), name: name.slice(at + 2) };
-};
 const calls = (term) => {
   const found = new Set();
   const walk = (t) => {

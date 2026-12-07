@@ -2,13 +2,17 @@
 """Write a uor-x proof scope's LexLean project file from the project LexLean itself starts.
 
     python3 tools/project.py MEMBER PREFIX NAME [PACKAGE=PATH ...]
+    python3 tools/project.py --beside SCOPE.toml OUT.toml SOURCE_ROOT
 
-writes MEMBER/lexlean.toml with every MEMBER/src/**/*.lex.tex as an entrypoint (run from the workspace root).
-`write()` is the same for a scope of chosen entrypoints (rust's model, laws and fixtures scopes).
+The first writes MEMBER/lexlean.toml with every MEMBER/src/**/*.lex.tex as an entrypoint (run from the workspace
+root). `write()` is the same for a scope of chosen entrypoints (rust's model, laws and fixtures scopes). The second
+writes OUT.toml, a scope of SCOPE.toml's project that reads SOURCE_ROOT too, with its own lock file and build root:
+what app/host/model.mjs reads a module in, one scope per process, so no two readers share a file.
 
 Nothing in the file is a number or a version of ours. `lexlean init` (the LexLean tools/lexlean.sh gives)
 makes a project, and its file supplies the schema, the Lean toolchain and the names of the [limits] LexLean
-requires. Each limit is set to the widest value LexLean reads one as (an i64), so LexLean bounds no uor-x
+requires. LexLean requires every limit, positive (SPEC.md 10.2: no hidden defaults), so none can be left out;
+each is set to the widest integer TOML holds, which is the widest LexLean can be given, so LexLean bounds no uor-x
 model by a size of ours: every model is bounded by its own fuel. The language is 1.2, the language of
 source packages, which every scope but core's uses.
 """
@@ -16,7 +20,9 @@ import pathlib, subprocess, sys, tempfile, tomllib
 
 TOOLS = pathlib.Path(__file__).resolve().parent
 LANGUAGE = "1.2"
-WIDEST = 2 ** 63 - 1  # LexLean reads each [limits] value as an i64
+# TOML 1.0 (Integer): integers are 64-bit signed, so the widest is 2^63 - 1.
+TOML_INTEGER_BITS = 64
+WIDEST = 2 ** (TOML_INTEGER_BITS - 1) - 1
 
 
 def template():
@@ -32,12 +38,13 @@ def quoted(value):
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def write(path, name, prefix, entries, packages=(), build_root=".lexlean", lockfile="lexlean.lock"):
-    """Write the scope `path` in LexLean's canonical serialization. packages: (package, workspace path) pairs."""
+def write(path, name, prefix, entries, packages=(), build_root=".lexlean", lockfile="lexlean.lock", source_roots=("src",), lake=True):
+    """Write the scope `path` in LexLean's canonical serialization. packages: (package, workspace path) pairs.
+    `lake`: also write the Lean toolchain and Lake workspace beside it (a scope of a project that has them does not)."""
     made = template()
     lines = [
         f"spec = {quoted(made['spec'])}", f"name = {quoted(name)}", f"language = {quoted(LANGUAGE)}",
-        f"module_prefix = {quoted(prefix)}", 'source_roots = ["src"]',
+        f"module_prefix = {quoted(prefix)}", "source_roots = [" + ", ".join(quoted(r) for r in sorted(source_roots)) + "]",
         "entrypoints = [" + ", ".join(quoted(e) for e in sorted(entries)) + "]",
         f"build_root = {quoted(build_root)}", f"lockfile = {quoted(lockfile)}", 'lean_workspace = "."',
         f"lean_toolchain = {quoted(made['lean_toolchain'])}",
@@ -48,6 +55,8 @@ def write(path, name, prefix, entries, packages=(), build_root=".lexlean", lockf
         lines += ["", "[[source_package]]", f"package = {quoted(package)}", 'version = "0.1.0"', 'kind = "path"', f"path = {quoted(at)}"]
     lines += ["", "[limits]"] + [f"{key} = {WIDEST}" for key in made["limits"]]
     pathlib.Path(path).write_text("\n".join(lines) + "\n")
+    if not lake:
+        return
     root = pathlib.Path(path).parent
     (root / "lean-toolchain").write_text(made["lean_toolchain"] + "\n")
     # The Lake workspace LexLean builds in (lean_workspace = "."): one library, named by the module prefix.
@@ -61,5 +70,18 @@ def main(member, prefix, name, *packages):
     write(root / "lexlean.toml", name, prefix, entries, [tuple(p.split("=", 1)) for p in packages])
 
 
+def beside(scope, out, source_root):
+    """Write `out`: the scope `scope` with `source_root` read too, and a lock file and build root of its own."""
+    config = tomllib.loads(pathlib.Path(scope).read_text())
+    stem = pathlib.Path(out).name.removesuffix(".toml")
+    write(out, config["name"], config["module_prefix"], config["entrypoints"],
+          [(p["package"], p["path"]) for p in config.get("source_package", [])],
+          build_root=f"{config['build_root']}-{stem}", lockfile=f"{stem}.lock",
+          source_roots=[*config["source_roots"], source_root], lake=False)
+
+
 if __name__ == "__main__":
-    main(*sys.argv[1:])
+    if sys.argv[1:2] == ["--beside"]:
+        beside(*sys.argv[2:])
+    else:
+        main(*sys.argv[1:])

@@ -4,7 +4,7 @@
 // tools/lx.sh with the LexLean prism-code pins).
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { data, term } from "./term.mjs";
@@ -28,34 +28,41 @@ export function snapshot(member, scope = "lexlean.toml") {
 // The host's own LexLean project: the example units host/examples/checks.json runs, and the modules answers
 // carry, which it reads against core, facets and js.
 export const HOST = "app/host/lexlean";
-const HELD = join(WORKSPACE, HOST, ".reading");
-const WAIT = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT));
-const PAUSE = 50; // milliseconds between looks at a project another process is reading with
+
+// This process's own scope of the host's project (tools/project.py --beside): the project's sources and one source
+// root of its own, with its own lock file and build root, so readers in other processes share no file with it.
+const READER = `reading-${process.pid}`;
+let reader = null;
+function readerScope() {
+  if (!reader) {
+    const project = join(WORKSPACE, HOST);
+    const scope = `${READER}.toml`;
+    const files = [join(project, READER), join(project, scope), join(project, `${READER}.lock`), join(project, `.lexlean-${READER}`)];
+    process.on("exit", () => { for (const f of files) rmSync(f, { recursive: true, force: true }); });
+    mkdirSync(join(project, READER), { recursive: true });
+    execFileSync("python3", [join(WORKSPACE, "tools/project.py"), "--beside", join(project, "lexlean.toml"), join(project, scope), READER], { stdio: ["ignore", "ignore", "inherit"] });
+    reader = scope;
+  }
+  return reader;
+}
 
 /**
- * The module `name` that `bytes` hold (a LexLean module an answer carries), as LexLean reads it: written into the
- * host's project under its module path, snapshotted alone, and removed. One process reads at a time.
+ * The module `name` that `bytes` hold (a LexLean module an answer carries), as LexLean reads it: written under its
+ * module path into this process's own source root of the host's project, snapshotted alone, and removed.
  */
 export function readModule(name, bytes) {
-  for (;;) {
-    try { mkdirSync(HELD); break; } catch (error) { if (error.code !== "EEXIST") throw error; Atomics.wait(WAIT, 0, 0, PAUSE); }
-  }
-  const path = join("src", ...name.split(".")) + ".lex.tex";
+  const scope = readerScope();
+  const path = join(READER, ...name.split(".")) + ".lex.tex";
   const file = join(WORKSPACE, HOST, path);
   try {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, bytes);
-    const read = JSON.parse(lexlean(HOST, "lexlean.toml", ["snapshot", path]));
+    const read = JSON.parse(lexlean(HOST, scope, ["snapshot", path]));
     const module = read.modules.find((m) => m.name === name);
     if (!module) throw new Error(`LexLean read no module ${name}`);
     return module;
   } finally {
     rmSync(file, { force: true });
-    // and the folders made for it, up to the first one that holds anything else
-    for (let at = dirname(file); at !== join(WORKSPACE, HOST, "src"); at = dirname(at)) {
-      try { rmdirSync(at); } catch { break; }
-    }
-    rmSync(HELD, { recursive: true, force: true });
   }
 }
 
@@ -79,8 +86,8 @@ export function sourcesOf(snapshot, names, packages) {
   const out = [];
   for (const m of snapshot.modules.filter((m) => names.has(m.name))) {
     const { path, sha256 } = m.source;
-    const split = path.indexOf(":");
-    const file = split < 0 ? join(APP, path) : join(WORKSPACE, packages[path.slice(0, split)], path.slice(split + 1));
+    // A module of a source package names its package (`origin`), and its path is that package's, after `<origin>:`.
+    const file = m.origin ? join(WORKSPACE, packages[m.origin], path.slice(`${m.origin}:`.length)) : join(APP, path);
     const bytes = readFileSync(file);
     if (createHash("sha256").update(bytes).digest("hex") !== sha256) throw new Error(`${path} changed since LexLean read it`);
     out.push({ path, bytes });
