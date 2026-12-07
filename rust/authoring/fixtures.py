@@ -18,21 +18,23 @@ alone, never from module text, this writes:
   program, its cases and its unit tests), the one module the tally's runner
   reads. Units never carry it: a unit ships its Identity module, not this.
 - lexlean.toml (the model), laws.lexlean.toml (the model and RustLaws) and
-  fixtures.lexlean.toml (every module but the laws), by tools/project.py.
+  fixtures.lexlean.toml (every module but the laws), by tools/project.py. The
+  model is every module of src/ that no fixture's data names as written for it.
 """
 import json, pathlib, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC, FIX = ROOT / 'src', ROOT / 'fixtures'
 sys.path.insert(0, str(ROOT.parent / 'tools'))
-from project import write  # noqa: E402
+from project import TITLE, write  # noqa: E402
 
 HEAD = ('\\begin{lexlean}{%s}\n\\useglossary{lexlean.std.bool@1.2.0}\n\\useglossary{lexlean.std.nat@1.2.0}\n'
-        '%s\\title{Natural number addition}\n\\begin{semanticmodule}\n')
+        '%s\\title{' + TITLE + '}\n\\begin{semanticmodule}\n')
 TAIL = '\\end{semanticmodule}\n\\end{lexlean}\n'
 STRUCTURE = 'UorXCore.Structure::'
-MODEL = ['src/Lower.lex.tex', 'src/Mir.lex.tex', 'src/Natives.lex.tex', 'src/Prelude.lex.tex', 'src/Smoke.lex.tex', 'src/Testing.lex.tex']
-LAWS = 'src/RustLaws.lex.tex'
+# The laws of Rust's evaluation: proved in their own scope, not with the model or the fixtures.
+LAWS = 'RustLaws'
+INDEX = 'RustFixtures'
 CORE = [('core', 'core')]
 
 
@@ -54,6 +56,19 @@ def fixtures():
     """Every fixture the front end wrote, in name order."""
     found = [json.loads(p.read_text()) for p in FIX.glob('*/fixture.json')]
     return sorted(found, key=lambda f: f['name'])
+
+
+def entry(module):
+    """A module's file under src/, as a scope names its entrypoint."""
+    return str((SRC / (module.replace('.', '/') + '.lex.tex')).relative_to(ROOT))
+
+
+def written(fixture):
+    """The modules written for the fixture: by the front end (its bodies' files, its identity and unit modules)
+    and here (its theorems)."""
+    files = {str(pathlib.Path(SRC.name) / b['file']) for b in json.loads((FIX / fixture['name'] / 'bodies.json').read_text())}
+    unit = ['Unit'] if (FIX / fixture['name'] / 'structure.json').exists() else []
+    return files | {entry(fixture['module'] + kind) for kind in ['Identity', 'Theorems'] + unit}
 
 
 def cons(items, ty):
@@ -113,12 +128,14 @@ def main():
     for fixture in found:
         (SRC / (fixture['module'] + 'Theorems.lex.tex')).write_text(theorems(fixture, fuels, unmeasured))
     listed = cons([record(f) for f in found], 'Testing::Fixture')
-    (SRC / 'RustFixtures.lex.tex').write_text(module('RustFixtures', ['Testing', 'UorXCore.Structure'] + [f['module'] + 'Identity' for f in found], [
+    (SRC / (INDEX + '.lex.tex')).write_text(module(INDEX, ['Testing', 'UorXCore.Structure'] + [f['module'] + 'Identity' for f in found], [
         'definition{\n  name: fixtures,\n  parameters: [],\n  result: (List Testing::Fixture),\n  body: %s\n}' % listed]))
-    write(ROOT / 'lexlean.toml', 'uor-x-rust', 'UorXRust', MODEL, CORE)
-    write(ROOT / 'laws.lexlean.toml', 'uor-x-rust-laws', 'UorXRust', MODEL + [LAWS], CORE, '.lexlean-laws', 'laws.lexlean.lock')
-    every = [str(p.relative_to(ROOT)) for p in SRC.rglob('*.lex.tex')]
-    write(ROOT / 'fixtures.lexlean.toml', 'uor-x-rust-fixtures', 'UorXRust', [e for e in every if e != LAWS], CORE, '.lexlean-fixtures', 'fixtures.lexlean.lock')
+    every = sorted(str(p.relative_to(ROOT)) for p in SRC.rglob('*.lex.tex'))
+    generated = set().union({entry(INDEX)}, *map(written, found))
+    model = [e for e in every if e not in generated and e != entry(LAWS)]
+    write(ROOT / 'lexlean.toml', 'uor-x-rust', 'UorXRust', model, CORE)
+    write(ROOT / 'laws.lexlean.toml', 'uor-x-rust-laws', 'UorXRust', model + [entry(LAWS)], CORE, '.lexlean-laws', 'laws.lexlean.lock')
+    write(ROOT / 'fixtures.lexlean.toml', 'uor-x-rust-fixtures', 'UorXRust', [e for e in every if e != entry(LAWS)], CORE, '.lexlean-fixtures', 'fixtures.lexlean.lock')
     for fixture in found:
         print(fixture['name'], 'theorems written')
     if unmeasured:
