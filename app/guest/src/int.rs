@@ -36,7 +36,8 @@ impl Big {
 
     /// The number a constant spells: its magnitude's bytes, least significant first, and its sign.
     pub fn from_bytes(bytes: &[u8], neg: bool) -> Big {
-        let mag = bytes.chunks(4).map(|c| c.iter().enumerate().fold(0u32, |a, (i, b)| a | (*b as u32) << (8 * i))).collect();
+        let limb_bytes = core::mem::size_of::<u32>();
+        let mag = bytes.chunks(limb_bytes).map(|c| c.iter().enumerate().fold(0u32, |a, (i, b)| a | (*b as u32) << (u8::BITS as usize * i))).collect();
         let mag = trim(mag);
         Big { neg: neg && !mag.is_empty(), mag }
     }
@@ -223,7 +224,7 @@ fn mag_divrem(a: &[u32], b: &[u32]) -> (Vec<u32>, Vec<u32>) {
         for i in 0..n {
             let p = qhat * v[i] as u64 + carry;
             carry = p >> LIMB;
-            let t = u[i + j] as i64 - borrow - (p & 0xffff_ffff) as i64;
+            let t = u[i + j] as i64 - borrow - (p & u32::MAX as u64) as i64;
             u[i + j] = t as u32;
             borrow = if t < 0 { 1 } else { 0 };
         }

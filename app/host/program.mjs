@@ -30,7 +30,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:b562f3442d6aecc938f0023a60b1a6611cc7ea1eb7ad803adef0ab487feb84bd",
+  kappa: "blake3:ab4403576fb7e9f8760ae51c50e6d467fb8392d617ed3d5da8761967324da139",
 });
 
 /** The evaluator guest's bytes, admitted only when they have the pinned κ. */
@@ -43,7 +43,8 @@ export function evaluatorBytes() {
 const MAGIC = 0x32564555; // "UEV2", as app/guest reads it
 const KIND = Object.freeze({ var: 0, num: 1, bytes: 2, string: 3, bool: 4, unit: 5, constructor: 6, record: 7, project: 8, call: 9, if: 10, let: 11, match: 12, and: 13, or: 14, not: 15, add: 16, beq: 17, ble: 18, blt: 19, primitive: 20, first: 21, second: 22 });
 const TAG = Object.freeze({ "Option.none": 0, "Option.some": 1, "List.nil": 2, "List.cons": 3, "Nat.zero": 4, "Nat.succ": 5, "Bool.false": 6, "Bool.true": 7, "Ordering.lt": 8, "Ordering.eq": 9, "Ordering.gt": 10, "Prod.mk": 11 });
-const FIRST_OWN_TAG = 32;
+// A model's own constructors are numbered after the ones the guest knows.
+const FIRST_OWN_TAG = Object.keys(TAG).length;
 const RESULT = Object.freeze({ nat: 0, int: 1, uint8: 2, uint16: 3, uint32: 4, uint64: 5, int8: 6, int16: 7, int32: 8, int64: 9 });
 const FIXED_ONLY = new Set(["checked_add", "checked_subtract", "checked_multiply", "checked_negate", "checked_quotient", "checked_convert", "bit_and", "bit_or", "bit_xor", "bit_not", "shift_left", "shift_right"]);
 const OPTIONAL = new Set(["checked_add", "checked_subtract", "checked_multiply", "checked_negate", "checked_quotient", "checked_convert", "shift_left", "shift_right"]);
@@ -79,9 +80,9 @@ export const JETS = Object.freeze({
   "blake3:caa44d2c9595dc24b5435ff4e7f9f07334c15c535c34608d67cc85c045ace64a": { op: "power", order: [1, 2, 0], name: "UorXJs.Js.Number::powBy" },
   "blake3:7fcdfbf5505e5dce69a44b79c08d04c4fad7cb97209a9e1cb3c3d947827fdc3b": { op: "bits", order: [1, 0], name: "UorXCore.Float::floatBits" },
   "blake3:fc2491374a7ba9649f1af97b5fab1b4f882234c796521cf97968425d16843f15": { op: "cells_get", order: [0, 1], name: "UorXCore.Eval::cellsGet" },
-  "blake3:a24b9925637bcb10d647565d7c7f9d15b68fb15fb0c09ecdb98e6774370b65d8": { op: "cells_set", order: [0, 1, 2], extra: ["UorXCore.Syntax::Cells.node"], name: "UorXCore.Eval::cellsSet" },
-  "blake3:e82cd0edbe6b3461f0ff54cf4be561bdd1f3aa8e871a85cf3486c77a9f10adc0": { op: "bt_get", order: [0, 1, 2], extra: ["UorXCore.Syntax::Value.tuple", "UorXCore.Syntax::Value.unit"], name: "UorXJs.Js.Values::btGet" },
-  "blake3:263025126dc173b57fc95e7d975f71b4d64d70716b51f445d95142fad03391fe": { op: "bt_set", order: [0, 1, 2, 3], extra: ["UorXCore.Syntax::Value.tuple", "UorXCore.Syntax::Value.unit"], name: "UorXJs.Js.Values::btSet" },
+  "blake3:a24b9925637bcb10d647565d7c7f9d15b68fb15fb0c09ecdb98e6774370b65d8": { op: "cells_set", order: [0, 1, 2], extra: [{ module: "UorXCore.Syntax", name: "Cells.node" }], name: "UorXCore.Eval::cellsSet" },
+  "blake3:e82cd0edbe6b3461f0ff54cf4be561bdd1f3aa8e871a85cf3486c77a9f10adc0": { op: "bt_get", order: [0, 1, 2], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::btGet" },
+  "blake3:263025126dc173b57fc95e7d975f71b4d64d70716b51f445d95142fad03391fe": { op: "bt_set", order: [0, 1, 2, 3], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::btSet" },
   "blake3:2046a9546be5b6fd2572b724c5ef1bea17b65575236ec5c80c52b3044a52071b": { op: "find_body", order: [0, 1], extra: [{ field: "path" }], name: "UorXCore.Eval::findBody" },
 });
 // The definitions uor-x's own jets name: a program that calls one whose closure no longer has its pinned digest is
@@ -89,6 +90,13 @@ export const JETS = Object.freeze({
 const JETTED = new Set(Object.values(JETS).map((j) => j.name).filter(Boolean));
 const BYTE = 8n;
 const BYTE_MASK = (1n << BYTE) - 1n;
+// The program's words (u32, little-endian, as app/guest reads them), a function's words (parameters, slots, body),
+// a node's (kind, x, y, z), and the bits of a primitive node's x that hold the primitive: its low half, below the
+// result type.
+const WORD = Uint32Array.BYTES_PER_ELEMENT;
+const FUNCTION_WORDS = 3;
+const NODE_WORDS = 4;
+const PRIMITIVE_BITS = 8 * Uint16Array.BYTES_PER_ELEMENT;
 
 /** The program of a model, as uor-x's guest reads it. Returns `{ bytes, functions, nodes, names }`, `names` the functions' in table order. */
 export function encodeProgram(snapshot, { jets = JETS } = {}) {
@@ -132,8 +140,10 @@ export function encodeProgram(snapshot, { jets = JETS } = {}) {
   for (let i = 0; i < order.length; i += 1) { const at = declared.get(order[i]); visit(at.d.body, at.module); }
   if (uncovered.size) refuse("guest.uncovered", `the model uses ${[...uncovered].sort().join(", ")}, which the evaluator guest does not run yet`);
 
-  const HEADER = 10;
-  const auxBase = HEADER + 3 * order.length;
+  // The header's words: the magic, the number of functions, the entry, where each table starts, the total, and the
+  // session's step and initial state.
+  const HEADER = ["magic", "functions", "entry", "functionsAt", "nodesAt", "auxAt", "poolAt", "total", "step", "initial"].length;
+  const auxBase = HEADER + FUNCTION_WORDS * order.length;
   const aux = [];
   const nodes = [];
   const pool = [];
@@ -195,13 +205,10 @@ export function encodeProgram(snapshot, { jets = JETS } = {}) {
           const parts = t.arguments.map(go);
           const callee = resolve(here, t.function), jet = jetted(callee);
           if (jet !== undefined) {
-            const extra = (jet.extra ?? []).map((c) => {
-              if (typeof c === "object") return number(String(fieldId(c.field)));
-              const [module, name] = c.split("::");
-              return number(String(tagOf(constructorName(declared.get(callee).module, { module, name }))));
-            });
+            const extra = (jet.extra ?? []).map((c) =>
+              number(String(c.field !== undefined ? fieldId(c.field) : tagOf(constructorName(declared.get(callee).module, c)))));
             const args = [...jet.order.map((i) => parts[i]), ...extra];
-            return emit(KIND.primitive, GUEST_PRIMITIVES[jet.op] | (RESULT.nat << 16), list(args), args.length);
+            return emit(KIND.primitive, GUEST_PRIMITIVES[jet.op] | (RESULT.nat << PRIMITIVE_BITS), list(args), args.length);
           }
           return emit(KIND.call, indexOf.get(callee), list(parts), parts.length);
         }
@@ -219,7 +226,7 @@ export function encodeProgram(snapshot, { jets = JETS } = {}) {
           const slotLists = branches.map((b) => list(b.taken));
           return emit(KIND.match, scrutinee, list(branches.flatMap((b, i) => [b.tag, b.body, b.taken.length, slotLists[i]])), branches.length);
         }
-        case "primitive": { const parts = t.arguments.map(go); return emit(KIND.primitive, GUEST_PRIMITIVES[t.operation] | (RESULT[resultKind(t)] << 16), list(parts), parts.length); }
+        case "primitive": { const parts = t.arguments.map(go); return emit(KIND.primitive, GUEST_PRIMITIVES[t.operation] | (RESULT[resultKind(t)] << PRIMITIVE_BITS), list(parts), parts.length); }
         default: return refuse("guest.uncovered", `term ${t.kind} is not run by the evaluator guest`);
       }
     };
@@ -231,13 +238,13 @@ export function encodeProgram(snapshot, { jets = JETS } = {}) {
     if (jet === undefined && JETTED.has(name)) refuse("guest.jet", `${name} is called, but its closure is not the one its jet pins (${closureDigest(program.reach, name)}): hold it to the guest's primitive and pin its digest in JETS`);
   }
   const nodesAt = auxBase + aux.length;
-  const poolAt = 4 * (nodesAt + 4 * nodes.length);
+  const poolAt = WORD * (nodesAt + NODE_WORDS * nodes.length);
   const total = poolAt + pool.length;
   const sessionWords = session ? [indexOf.get(session.step) + 1, indexOf.get(session.initial) + 1] : [0, 0];
   const words = [MAGIC, order.length, 0, HEADER, nodesAt, auxBase, poolAt, total, ...sessionWords, ...functions.flat(), ...aux, ...nodes.flat()];
   const bytes = new Uint8Array(total);
   const view = new DataView(bytes.buffer);
-  words.forEach((w, i) => view.setUint32(4 * i, w >>> 0, true));
+  words.forEach((w, i) => view.setUint32(WORD * i, w >>> 0, true));
   bytes.set(pool, poolAt);
   return { bytes, functions: order.length, nodes: nodes.length, names: order, session };
 }
