@@ -1,13 +1,13 @@
 //! Integers as wide as their values: a sign and a magnitude of 32-bit limbs, least significant first.
 //!
-//! The evaluator keeps a number that fits 128 signed bits as `V::Num(i128)`, the fast path, and any other as a
+//! The evaluator keeps a number that fits 64 signed bits as `V::Num(i64)`, the fast path, and any other as a
 //! `Big`; every result is put back in the narrowest form (`norm`), so the two never hold the same value. Division
 //! rounds toward zero, as Lean's `Int.div` on the model's terms and the reference evaluator's BigInt do.
 
 use alloc::vec::Vec;
 use core::cmp::Ordering;
 
-/// A number outside `i128`, or one on its way there: `neg` is its sign, `mag` its magnitude with no zero limb on top.
+/// A number outside `i64`, or one on its way there: `neg` is its sign, `mag` its magnitude with no zero limb on top.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Big {
     pub neg: bool,

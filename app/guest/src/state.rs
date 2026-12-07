@@ -228,7 +228,7 @@ pub fn write(value: &V, program: &[u8; 32]) -> Vec<u8> {
         }
         key.clear();
         match &v {
-            V::Num(n) => number(&mut key, &Big::of(*n)),
+            V::Num(n) => number(&mut key, &Big::of(i128::from(*n))),
             V::Big(b) => number(&mut key, b),
             V::Bytes(b) | V::Str(b) => {
                 key.push(if matches!(v, V::Bytes(_)) { BYTES } else { STRING });

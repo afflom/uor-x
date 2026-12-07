@@ -44,12 +44,15 @@ any other path.
      checkpoint; every unit starts from it. A session's answer is the stateless entry's
      (`App.Export::run` is the step from the empty cache).
    * **Jets.** The root names a jet table by κ (`app/host/program.mjs` JETS): definitions whose closure has
-     a pinned digest run as one guest primitive (prism-code's sha256 and sha512; uor-x's `power` for
-     core's and JavaScript's powers by squaring, `bits` for core's bit length, and `cells_get` and `cells_set`
-     for core's heap, a Braun tree of cells, and `bt_get` and `bt_set` for JavaScript's arrays and strings,
-     Braun trees of tuples, and `find_body` for core's lookup of a body by path). A jet may name constructors whose tags, or fields whose numbers, the
-     program passes after the arguments (`extra`). A program that calls a
-     jetted definition whose digest changed is refused, so the change is seen and pinned again.
+     a pinned digest run as one guest primitive. prism-code's are sha256 and sha512. uor-x's are core's
+     powers and bit lengths, its heap (a Braun tree of cells) and its lookup of a body by path; core's IEEE
+     arithmetic (`float_add`, `float_sub`, `float_mul`, `float_div`, `float_round` and the format's constants,
+     generic in the format's `e` and `m`, `app/guest/src/float.rs`); and JavaScript's arrays and strings (Braun
+     trees of tuples), its ratio rounding, UTF-8 decoding and property-key matching. Each reproduces its
+     definition's value for every input, and is checked against the model on random inputs. A jet may take, after
+     the arguments, constructor tags, field numbers or the model's own constants (`extra`), so the guest holds
+     none of the model's numbers. A program that calls a jetted definition whose digest changed is refused, so
+     the change is seen and pinned again.
 4. **Bounded requests.** A program is converted one unit at a time and the host assembles the bag
    (`data/<unit>/<media type>`). A long evaluation runs on a fuel budget and resumes, so no single
    request has to hold a whole program.

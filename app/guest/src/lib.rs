@@ -16,6 +16,7 @@
 
 extern crate alloc;
 
+mod float;
 mod int;
 mod state;
 
@@ -156,8 +157,9 @@ static ALLOCATOR: Blocks = Blocks;
 
 #[derive(Clone)]
 enum V {
-    Num(i128),
-    /// An integer outside `i128`; never one inside it (`norm`).
+    /// An integer that fits 64 signed bits, so a value takes two words of memory, not four.
+    Num(i64),
+    /// An integer outside `i64`; never one inside it (`norm`).
     Big(Rc<Big>),
     Bool(bool),
     Unit,
@@ -311,10 +313,11 @@ fn children(v: &mut V, out: &mut Vec<V>) {
     }
 }
 
+/// An integer the primitives work on in 128 bits: one past them is refused.
 fn num(v: &V) -> i128 {
-    match v {
-        V::Num(n) => *n,
-        _ => trap(),
+    match small(v) {
+        Some(n) => n,
+        None => trap(),
     }
 }
 
@@ -339,48 +342,58 @@ fn exact(n: Option<i128>) -> i128 {
     }
 }
 
-// ---- Integers: `i128` while they fit, `Big` past it.
+// ---- Integers: `i64` while they fit, `Big` past it. Arithmetic runs on 64 bits while its result fits them, then on
+// 128, then as wide as it takes, so every result is exact whichever form its operands are in.
 
 fn big(v: &V) -> Big {
     match v {
-        V::Num(n) => Big::of(*n),
+        V::Num(n) => Big::of(i128::from(*n)),
         V::Big(b) => (**b).clone(),
         _ => trap(),
     }
 }
 
+/// An integer as a value, in the narrowest form that holds it.
+fn int(n: i128) -> V {
+    match i64::try_from(n) {
+        Ok(n) => V::Num(n),
+        Err(_) => V::Big(Rc::new(Big::of(n))),
+    }
+}
+
 fn norm(b: Big) -> V {
     match b.small() {
-        Some(n) => V::Num(n),
+        Some(n) => int(n),
         None => V::Big(Rc::new(b)),
     }
 }
 
-fn plus(a: &V, b: &V) -> V {
+/// An operation on two integers: `narrow` on 64 bits, else `middle` on 128, else `wide` on `Big`s, each when the one
+/// before has no exact result.
+fn arithmetic(a: &V, b: &V, narrow: fn(i64, i64) -> Option<i64>, middle: fn(i128, i128) -> Option<i128>, wide: impl FnOnce(Big, Big) -> V) -> V {
     if let (V::Num(x), V::Num(y)) = (a, b) {
-        if let Some(s) = x.checked_add(*y) {
-            return V::Num(s);
+        if let Some(r) = narrow(*x, *y) {
+            return V::Num(r);
         }
     }
-    norm(big(a).add(&big(b)))
+    if let (Some(x), Some(y)) = (small(a), small(b)) {
+        if let Some(r) = middle(x, y) {
+            return int(r);
+        }
+    }
+    wide(big(a), big(b))
+}
+
+fn plus(a: &V, b: &V) -> V {
+    arithmetic(a, b, i64::checked_add, i128::checked_add, |x, y| norm(x.add(&y)))
 }
 
 fn minus(a: &V, b: &V) -> V {
-    if let (V::Num(x), V::Num(y)) = (a, b) {
-        if let Some(s) = x.checked_sub(*y) {
-            return V::Num(s);
-        }
-    }
-    norm(big(a).sub(&big(b)))
+    arithmetic(a, b, i64::checked_sub, i128::checked_sub, |x, y| norm(x.sub(&y)))
 }
 
 fn times(a: &V, b: &V) -> V {
-    if let (V::Num(x), V::Num(y)) = (a, b) {
-        if let Some(s) = x.checked_mul(*y) {
-            return V::Num(s);
-        }
-    }
-    norm(big(a).mul(&big(b)))
+    arithmetic(a, b, i64::checked_mul, i128::checked_mul, |x, y| norm(x.mul(&y)))
 }
 
 fn negated(a: &V) -> V {
@@ -389,24 +402,32 @@ fn negated(a: &V) -> V {
             return V::Num(s);
         }
     }
+    if let Some(s) = small(a).and_then(i128::checked_neg) {
+        return int(s);
+    }
     norm(big(a).neg())
 }
 
 /// Quotient (or remainder) rounding toward zero; the divisor is not zero.
 fn divide(a: &V, b: &V, remainder: bool) -> V {
-    if let (V::Num(x), V::Num(y)) = (a, b) {
-        if let Some(s) = if remainder { x.checked_rem(*y) } else { x.checked_div(*y) } {
-            return V::Num(s);
-        }
+    let wide = |x: Big, y: Big| {
+        let (q, r) = x.divrem(&y);
+        norm(if remainder { r } else { q })
+    };
+    if remainder {
+        arithmetic(a, b, i64::checked_rem, i128::checked_rem, wide)
+    } else {
+        arithmetic(a, b, i64::checked_div, i128::checked_div, wide)
     }
-    let (q, r) = big(a).divrem(&big(b));
-    norm(if remainder { r } else { q })
 }
 
 fn order(a: &V, b: &V) -> Ordering {
     match (a, b) {
         (V::Num(x), V::Num(y)) => x.cmp(y),
-        _ => big(a).cmp(&big(b)),
+        _ => match (small(a), small(b)) {
+            (Some(x), Some(y)) => x.cmp(&y),
+            _ => big(a).cmp(&big(b)),
+        },
     }
 }
 
@@ -435,9 +456,9 @@ fn power(base: &V, exponent: &V, fuel: &V) -> V {
 /// `bits` (uor-x's jet of core's Float.floatBits, app/host/program.mjs JETS): how many bits the natural `value`
 /// takes, counting at most `fuel`, the value floatBits gives by halving once per bit with one unit of fuel.
 fn bits(value: &V, fuel: &V) -> V {
-    let length = match value {
-        V::Num(n) => (i128::BITS - n.leading_zeros()) as i128,
-        _ => {
+    let length = match small(value) {
+        Some(n) => (i128::BITS - n.leading_zeros()) as i128,
+        None => {
             let bytes = big(value).magnitude_bytes();
             let top = bytes.iter().rposition(|b| *b != 0).map_or(0, |i| i + 1);
             let byte = u8::BITS as usize;
@@ -445,8 +466,8 @@ fn bits(value: &V, fuel: &V) -> V {
         }
     };
     match small(fuel) {
-        Some(f) if f < length => V::Num(f),
-        _ => V::Num(length),
+        Some(f) if f < length => int(f),
+        _ => int(length),
     }
 }
 
@@ -671,6 +692,235 @@ fn find_body(bodies: &V, path: &V, field: u32) -> V {
     }
 }
 
+// ---- uor-x's jets of JavaScript's pure leaves (app/host/program.mjs JETS): Js.Number roundRatio, Js.Runtime
+// keyMatches and Js.Values utf8Units. Each follows its definition term by term on the guest's integers,
+// so it gives the model's value for every input. The constants each definition reads (Js.Constants) are not this
+// file's: the program passes them after the call's own arguments (JETS `extra`), in the order the jet names them.
+
+/// A constant the program passes, read where a jet takes it; a jet called with fewer traps.
+fn given(constants: &[V], at: usize) -> V {
+    match constants.get(at) {
+        Some(c) => c.clone(),
+        None => trap(),
+    }
+}
+
+/// `prim subtract a b : Nat`: a natural difference, zero when `b` is the larger.
+fn monus(a: &V, b: &V) -> V {
+    let d = minus(a, b);
+    if negative(&d) { V::Num(0) } else { d }
+}
+
+/// `prim quotient a b 0 : Nat` and `prim remainder a b 0 : Nat`: zero for a zero divisor, as the model states it.
+fn over(a: &V, b: &V, remainder: bool) -> V {
+    if is_zero(b) { V::Num(0) } else { divide(a, b, remainder) }
+}
+
+/// `a <=? b` and `a <? b` on naturals.
+fn at_most(a: &V, b: &V) -> bool {
+    order(a, b) != Ordering::Greater
+}
+
+fn below(a: &V, b: &V) -> bool {
+    order(a, b) == Ordering::Less
+}
+
+/// The binary64 constants Js.Number roundRatio reads, in the order JETS `extra` passes them.
+struct Binary64 {
+    sign_bit: V,
+    infinity_bits: V,
+    integral_exponent: V,
+    fraction_bits: V,
+    integer_bits: V,
+    two_pow52: V,
+    two_pow53: V,
+    max_biased_exponent: V,
+}
+
+impl Binary64 {
+    fn of(constants: &[V]) -> Binary64 {
+        Binary64 {
+            sign_bit: given(constants, 0),
+            infinity_bits: given(constants, 1),
+            integral_exponent: given(constants, 2),
+            fraction_bits: given(constants, 3),
+            integer_bits: given(constants, 4),
+            two_pow52: given(constants, 5),
+            two_pow53: given(constants, 6),
+            max_biased_exponent: given(constants, 7),
+        }
+    }
+}
+
+/// Js.Number pow2: two to `ex`, as powBy gives it with `ex + 1` units of fuel.
+fn pow2(ex: &V) -> V {
+    power(&V::Num(2), ex, &plus(ex, &V::Num(1)))
+}
+
+/// Js.Number roundHalfEven: `num / den` rounded to the nearest natural, a tie to the even one.
+fn round_half_even(num: &V, den: &V) -> V {
+    let qq = over(num, den, false);
+    let twice = times(&over(num, den, true), &V::Num(2));
+    let odd = equal(&over(&qq, &V::Num(2), true), &V::Num(1));
+    if below(den, &twice) || (equal(&twice, den) && odd) { plus(&qq, &V::Num(1)) } else { qq }
+}
+
+/// Js.Number ratioLevel: `lp`, the bit length of `p`, when `p / q` reaches two to `lp - lq`, else one less.
+fn ratio_level(p: &V, q: &V, lp: &V, lq: &V) -> V {
+    let reached = if at_most(lq, lp) { at_most(&times(q, &pow2(&monus(lp, lq))), p) } else { at_most(q, &times(p, &pow2(&monus(lq, lp)))) };
+    if reached { lp.clone() } else { monus(lp, &V::Num(1)) }
+}
+
+/// `round_ratio` (uor-x's jet of Js.Number roundRatio): the bits of the binary64 nearest `p / q`, negated when
+/// `negative` is true; a tie goes to the even significand, a value too small for a subnormal to zero of its sign,
+/// and `q` zero or a value past the largest finite one to the infinity of its sign.
+fn round_ratio(negative: &V, p: &V, q: &V, f: &Binary64) -> V {
+    let one = V::Num(1);
+    let sgn = if truth(negative) { f.sign_bit.clone() } else { V::Num(0) };
+    if is_zero(p) {
+        return sgn;
+    }
+    let infinite = plus(&sgn, &f.infinity_bits);
+    if is_zero(q) {
+        return infinite;
+    }
+    let lq = bits(q, q);
+    let level = ratio_level(p, q, &bits(p, p), &lq);
+    let under = monus(&f.integral_exponent, &one);
+    let top = plus(&lq, &f.fraction_bits);
+    if at_most(&plus(&lq, &plus(&f.integer_bits, &one)), &level) {
+        return infinite;
+    }
+    if below(&plus(&level, &plus(&f.integral_exponent, &one)), &lq) {
+        return sgn;
+    }
+    let reach = plus(&level, &under);
+    if at_most(&reach, &top) {
+        return plus(&sgn, &round_half_even(&times(p, &pow2(&under)), q));
+    }
+    let k = monus(&reach, &top);
+    let m0 = if at_most(&level, &top) {
+        round_half_even(&times(p, &pow2(&monus(&top, &level))), q)
+    } else {
+        round_half_even(p, &times(q, &pow2(&monus(&level, &top))))
+    };
+    let carry = equal(&m0, &f.two_pow53);
+    let m = if carry { f.two_pow52.clone() } else { m0 };
+    let be = plus(&plus(&k, &one), &V::Num(if carry { 1 } else { 0 }));
+    if at_most(&f.max_biased_exponent, &be) {
+        return infinite;
+    }
+    plus(&plus(&sgn, &times(&be, &f.two_pow52)), &monus(&m, &f.two_pow52))
+}
+
+/// `key_matches` (uor-x's jet of Js.Runtime keyMatches): whether the values `vs` are, one by one, `Value.int`s whose
+/// magnitudes are the codes of `key`, and as many. `int` is the tag of `Value.int`, whose magnitude is its third field.
+fn key_matches(vs: &V, key: &V, int: u32) -> V {
+    const MAGNITUDE: usize = 2;
+    let (mut vs, mut key) = (vs.clone(), key.clone());
+    loop {
+        let (v, k) = match (&vs, &key) {
+            (V::Ctor(NIL, _), V::Ctor(NIL, _)) => return V::Bool(true),
+            (V::Ctor(CONS, v), V::Ctor(CONS, k)) => (v.clone(), k.clone()),
+            (V::Ctor(NIL | CONS, _), V::Ctor(NIL | CONS, _)) => return V::Bool(false),
+            _ => trap(),
+        };
+        match &v[0] {
+            V::Ctor(tag, fields) if *tag == int && equal(&fields[MAGNITUDE], &k[0]) => {}
+            _ => return V::Bool(false),
+        }
+        vs = v[1].clone();
+        key = k[1].clone();
+    }
+}
+
+/// The UTF-8 constants Js.Values utf8Units reads, in the order JETS `extra` passes them.
+struct Utf8 {
+    ascii_limit: V,
+    two_lead: V,
+    three_lead: V,
+    four_lead: V,
+    two_bytes: V,
+    three_bytes: V,
+    four_bytes: V,
+    supplementary: V,
+    high_surrogate: V,
+    low_surrogate: V,
+    surrogate_span: V,
+}
+
+impl Utf8 {
+    fn of(constants: &[V]) -> Utf8 {
+        Utf8 {
+            ascii_limit: given(constants, 0),
+            two_lead: given(constants, 1),
+            three_lead: given(constants, 2),
+            four_lead: given(constants, 3),
+            two_bytes: given(constants, 4),
+            three_bytes: given(constants, 5),
+            four_bytes: given(constants, 6),
+            supplementary: given(constants, 7),
+            high_surrogate: given(constants, 8),
+            low_surrogate: given(constants, 9),
+            surrogate_span: given(constants, 10),
+        }
+    }
+
+    /// Js.Values utf8Byte: the byte at `i`, or the ASCII limit, a continuation's floor, past the end.
+    fn byte(&self, bytes: &[u8], i: &V) -> V {
+        match small(i).and_then(|i| usize::try_from(i).ok()).and_then(|i| bytes.get(i)) {
+            Some(b) => V::Num(i64::from(*b)),
+            None => self.ascii_limit.clone(),
+        }
+    }
+
+    /// A continuation byte's payload, `c - asciiLimit` stopping at zero, times `scale`.
+    fn payload(&self, c: &V, scale: &V) -> V {
+        times(&monus(c, &self.ascii_limit), scale)
+    }
+}
+
+/// `utf8_units` (uor-x's jet of Js.Values utf8Units): the UTF-16 code units of at most `fuel` characters of `bytes`
+/// from byte `i`, a supplementary one as its two surrogates. A lead byte reads three bytes after it, a missing one as
+/// the ASCII limit, and each payload is a natural difference, so malformed bytes give the model's units.
+fn utf8_units(fuel: &V, bytes: &[u8], i: &V, u: &Utf8) -> V {
+    let mut units = Vec::new();
+    let (mut fuel, mut i) = (fuel.clone(), i.clone());
+    loop {
+        fuel = match spend(&fuel) {
+            Some(rest) => rest,
+            None => break,
+        };
+        if !matches!(small(&i), Some(at) if at >= 0 && (at as u128) < bytes.len() as u128) {
+            break;
+        }
+        let c0 = u.byte(bytes, &i);
+        let at = |offset: i128| plus(&i, &int(offset));
+        if below(&c0, &u.ascii_limit) {
+            units.push(c0);
+            i = at(1);
+            continue;
+        }
+        let (c1, c2, c3) = (u.byte(bytes, &at(1)), u.byte(bytes, &at(2)), u.byte(bytes, &at(3)));
+        if below(&c0, &u.three_lead) {
+            units.push(plus(&times(&monus(&c0, &u.two_lead), &u.two_bytes), &monus(&c1, &u.ascii_limit)));
+            i = at(2);
+        } else if below(&c0, &u.four_lead) {
+            let lead = times(&monus(&c0, &u.three_lead), &u.three_bytes);
+            units.push(plus(&plus(&lead, &u.payload(&c1, &u.two_bytes)), &monus(&c2, &u.ascii_limit)));
+            i = at(3);
+        } else {
+            let lead = times(&monus(&c0, &u.four_lead), &u.four_bytes);
+            let cp = plus(&plus(&plus(&lead, &u.payload(&c1, &u.three_bytes)), &u.payload(&c2, &u.two_bytes)), &monus(&c3, &u.ascii_limit));
+            let off = monus(&cp, &u.supplementary);
+            units.push(plus(&u.high_surrogate, &over(&off, &u.surrogate_span, false)));
+            units.push(plus(&u.low_surrogate, &over(&off, &u.surrogate_span, true)));
+            i = at(4);
+        }
+    }
+    list(&units)
+}
+
 fn is_zero(v: &V) -> bool {
     matches!(v, V::Num(0))
 }
@@ -683,11 +933,11 @@ fn negative(v: &V) -> bool {
     }
 }
 
-/// A count or position: an integer past `i128` is past any list or byte string.
+/// An integer that fits 128 signed bits; none past them, which is past any count or position.
 fn small(v: &V) -> Option<i128> {
     match v {
-        V::Num(n) => Some(*n),
-        V::Big(_) => None,
+        V::Num(n) => Some(i128::from(*n)),
+        V::Big(b) => b.small(),
         _ => trap(),
     }
 }
@@ -877,14 +1127,14 @@ fn checked(kind: u32, value: Option<i128>) -> V {
     };
     let (least, greatest) = if signed { (-(1i128 << (bits - 1)), (1i128 << (bits - 1)) - 1) } else { (0, (1i128 << bits) - 1) };
     match value {
-        Some(n) if n >= least && n <= greatest => ctor(SOME, alloc::vec![V::Num(n)]),
+        Some(n) if n >= least && n <= greatest => ctor(SOME, alloc::vec![int(n)]),
         _ => ctor(NONE, Vec::new()),
     }
 }
 
 /// Arithmetic at a result type: Nat and Int are exact, a fixed width wraps.
 fn at(kind: u32, value: i128) -> V {
-    V::Num(if fixed(kind).is_some() { wrap(kind, value) } else { value })
+    int(if fixed(kind).is_some() { wrap(kind, value) } else { value })
 }
 
 fn items(v: &V) -> Vec<V> {
@@ -1011,6 +1261,20 @@ const P_CELLS_SET: u32 = 32;
 const P_BT_GET: u32 = 33;
 const P_BT_SET: u32 = 34;
 const P_FIND_BODY: u32 = 35;
+const P_FLOAT_ADD: u32 = 36;
+const P_FLOAT_SUB: u32 = 37;
+const P_FLOAT_MUL: u32 = 38;
+const P_FLOAT_DIV: u32 = 39;
+const P_FLOAT_ROUND: u32 = 40;
+const P_POW2: u32 = 41;
+const P_FLOAT_SIGN: u32 = 42;
+const P_FLOAT_EMAX: u32 = 43;
+const P_FLOAT_INF: u32 = 44;
+const P_FLOAT_MAG: u32 = 45;
+const P_FLOAT_FIELD: u32 = 46;
+const P_ROUND_RATIO: u32 = 47;
+const P_UTF8_UNITS: u32 = 48;
+const P_KEY_MATCHES: u32 = 49;
 
 fn primitive(op: u32, kind: u32, v: &[V]) -> V {
     match op {
@@ -1026,7 +1290,7 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         // A fixed width wraps, so a product past 127 bits is still exact once reduced; Nat and Int are exact.
         P_MULTIPLY => {
             if fixed(kind).is_some() {
-                V::Num(wrap(kind, num(&v[0]).wrapping_mul(num(&v[1]))))
+                int(wrap(kind, num(&v[0]).wrapping_mul(num(&v[1]))))
             } else {
                 times(&v[0], &v[1])
             }
@@ -1044,7 +1308,7 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
             }
             _ => before(&items(&v[0]), v[1].clone()),
         },
-        P_LENGTH => V::Num(match &v[0] {
+        P_LENGTH => int(match &v[0] {
             V::Bytes(b) => b.len() as i128,
             // String.length counts characters: every byte that does not continue one.
             V::Str(text) => text.iter().filter(|byte| (**byte & UTF8_TAIL_MASK) != UTF8_TAIL).count() as i128,
@@ -1053,7 +1317,7 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         P_INDEX => {
             let i = small(&v[1]).unwrap_or(-1);
             match &v[0] {
-                V::Bytes(b) => option(if i >= 0 && i < b.len() as i128 { Some(V::Num(b[i as usize] as i128)) } else { None }),
+                V::Bytes(b) => option(if i >= 0 && i < b.len() as i128 { Some(V::Num(i64::from(b[i as usize]))) } else { None }),
                 _ => option(match usize::try_from(i).ok().and_then(|i| from(&v[0], i)) {
                     Some(V::Ctor(CONS, parts)) => Some(parts[0].clone()),
                     _ => None,
@@ -1096,10 +1360,10 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         P_CHECKED_NEGATE => checked(kind, num(&v[0]).checked_neg()),
         P_CHECKED_QUOTIENT => checked(kind, if num(&v[1]) == 0 { None } else { num(&v[0]).checked_div(num(&v[1])) }),
         P_CHECKED_CONVERT => checked(kind, small(&v[0])),
-        P_BIT_AND => V::Num(wrap(kind, num(&v[0]) & num(&v[1]))),
-        P_BIT_OR => V::Num(wrap(kind, num(&v[0]) | num(&v[1]))),
-        P_BIT_XOR => V::Num(wrap(kind, num(&v[0]) ^ num(&v[1]))),
-        P_BIT_NOT => V::Num(wrap(kind, !num(&v[0]))),
+        P_BIT_AND => int(wrap(kind, num(&v[0]) & num(&v[1]))),
+        P_BIT_OR => int(wrap(kind, num(&v[0]) | num(&v[1]))),
+        P_BIT_XOR => int(wrap(kind, num(&v[0]) ^ num(&v[1]))),
+        P_BIT_NOT => int(wrap(kind, !num(&v[0]))),
         // A shift of the width or more is refused.
         P_SHIFT_LEFT | P_SHIFT_RIGHT => {
             let (bits, _) = match fixed(kind) {
@@ -1108,7 +1372,7 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
             };
             let amount = num(&v[1]);
             option(if amount >= 0 && amount < bits as i128 {
-                Some(V::Num(wrap(kind, if op == P_SHIFT_LEFT { num(&v[0]) << amount as u32 } else { num(&v[0]) >> amount as u32 })))
+                Some(int(wrap(kind, if op == P_SHIFT_LEFT { num(&v[0]) << amount as u32 } else { num(&v[0]) >> amount as u32 })))
             } else {
                 None
             })
@@ -1131,6 +1395,20 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         P_BT_GET => bt_get(&v[0], &v[1], &v[2], &Shapes::of(&v[3..])),
         P_BT_SET => bt_set(&v[0], &v[1], &v[2], &v[3], &Shapes::of(&v[4..])),
         P_FIND_BODY => find_body(&v[0], &v[1], tag(&v[2])),
+        P_FLOAT_ADD => float::arithmetic(float::Arithmetic::Add, v),
+        P_FLOAT_SUB => float::arithmetic(float::Arithmetic::Sub, v),
+        P_FLOAT_MUL => float::arithmetic(float::Arithmetic::Mul, v),
+        P_FLOAT_DIV => float::arithmetic(float::Arithmetic::Div, v),
+        P_FLOAT_ROUND => float::round(v),
+        P_POW2 => float::pow2(&v[0]),
+        P_FLOAT_SIGN => float::sign(&v[0], &v[1]),
+        P_FLOAT_EMAX => float::emax(&v[0]),
+        P_FLOAT_INF => float::inf(&v[0], &v[1]),
+        P_FLOAT_MAG => float::mag(&v[0], &v[1], &v[2]),
+        P_FLOAT_FIELD => float::field(&v[0], &v[1], &v[2]),
+        P_ROUND_RATIO => round_ratio(&v[0], &v[1], &v[2], &Binary64::of(&v[3..])),
+        P_UTF8_UNITS => utf8_units(&v[0], bytes(&v[1]), &v[2], &Utf8::of(&v[3..])),
+        P_KEY_MATCHES => key_matches(&v[0], &v[1], tag(&given(v, 2))),
         _ => trap(),
     }
 }
@@ -1340,7 +1618,7 @@ fn branch(n: &Node, value: V, env: &Env) -> u32 {
         let into = |b: usize, item: V| env.borrow_mut()[word(slots as usize + b) as usize] = item;
         match value {
             _ if binders == 0 => {}
-            // Nat.succ binds the predecessor; a Big is never 128-bit, so its predecessor is still a Big or Num.
+            // Nat.succ binds the predecessor, which `minus` puts back in its narrowest form.
             V::Num(k) if binders == 1 => into(0, V::Num(k - 1)),
             V::Big(_) if binders == 1 => into(0, minus(&value, &V::Num(1))),
             V::Ctor(_, mut items) if binders as usize <= items.len() => match Rc::get_mut(&mut items) {

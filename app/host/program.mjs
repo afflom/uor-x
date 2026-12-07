@@ -30,7 +30,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:2a8d000eb51353cdbabdfa7237e14d651d433268554c5ab3e6c8bd70cbf330d7",
+  kappa: "blake3:7370b7657fa154b3ee279d96704b7e1aa5fe1998366e07c00798da330726a0d4",
 });
 
 /** The evaluator guest's bytes, admitted only when they have the pinned κ. */
@@ -58,8 +58,15 @@ const resultKind = (t) => {
 const refuse = (code, message) => { throw new ModelEvalRefused(code, message); };
 
 // The guest's primitives: prism-code's, then uor-x's own, numbered on from them.
-const OWN_PRIMITIVES = ["power", "bits", "cells_get", "cells_set", "bt_get", "bt_set", "find_body"];
+const OWN_PRIMITIVES = ["power", "bits", "cells_get", "cells_set", "bt_get", "bt_set", "find_body", "float_add", "float_sub", "float_mul", "float_div", "float_round", "pow2", "float_sign", "float_emax", "float_inf", "float_mag", "float_field", "round_ratio", "utf8_units", "key_matches"];
 const GUEST_PRIMITIVES = Object.freeze({ ...PRISM_PRIMITIVES, ...Object.fromEntries(OWN_PRIMITIVES.map((name, i) => [name, Object.keys(PRISM_PRIMITIVES).length + i])) });
+
+/** `extra` entries `{ constant }` naming JavaScript's constants (Js.Constants), each by its name there. */
+const jsConstants = (...names) => names.map((name) => ({ constant: { module: "UorXJs.Js.Constants", name } }));
+/** The Js.Constants roundRatio reads, in the order the guest's `round_ratio` takes them. */
+const BINARY64 = jsConstants("signBit", "infinityBits", "integralExponent", "fractionBits", "integerBits", "twoPow52", "twoPow53", "maxBiasedExponent");
+/** The Js.Constants utf8Units reads, in the order the guest's `utf8_units` takes them. */
+const UTF8 = jsConstants("asciiLimit", "utf8TwoLead", "utf8ThreeLead", "utf8FourLead", "utf8TwoBytes", "utf8ThreeBytes", "utf8FourBytes", "supplementary", "highSurrogate", "lowSurrogate", "surrogateSpan");
 
 /**
  * The jets the guest runs, by the closure digest of the definition as a κ-root's objects hold it (its calls
@@ -73,6 +80,15 @@ const GUEST_PRIMITIVES = Object.freeze({ ...PRISM_PRIMITIVES, ...Object.fromEntr
  * as Js.Values btGet and btSet do, one unit of fuel a level; they take the tags of a tuple and of the unit.
  * `find_body` walks a program's bodies for the first with a path, as core's findBody does; it takes the number the
  * program gives the field `path` (an `extra` entry `{ field }`).
+ * `float_add`, `float_sub`, `float_mul`, `float_div` and `float_round` are core's IEEE binary arithmetic on bit
+ * patterns (Float floatAdd, floatSub, floatMul, floatDiv, floatRound), in the format their `e` and `m` arguments
+ * name, read term for term (app/guest/src/float.rs). `pow2` is floatPow2 (and floatUnit, which is it), and
+ * `float_sign`, `float_emax`, `float_inf`, `float_mag` and `float_field` the format's constants and fields of the
+ * same names.
+ * `round_ratio`, `utf8_units` and `key_matches` are JavaScript's pure leaves Js.Number roundRatio (the binary64
+ * nearest a ratio), Js.Values utf8Units (UTF-8 bytes as UTF-16 units) and Js.Runtime keyMatches (a property key's
+ * comparison with a tuple). The constants their definitions read are passed after the arguments as `extra` entries
+ * `{ constant }`, each the model's own value, so the guest holds none of them.
  */
 export const JETS = Object.freeze({
   ...Object.fromEntries(Object.entries(PRISM_JETS).map(([digest, op]) => [digest, { op, order: [0] }])),
@@ -84,6 +100,21 @@ export const JETS = Object.freeze({
   "blake3:e82cd0edbe6b3461f0ff54cf4be561bdd1f3aa8e871a85cf3486c77a9f10adc0": { op: "bt_get", order: [0, 1, 2], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::btGet" },
   "blake3:263025126dc173b57fc95e7d975f71b4d64d70716b51f445d95142fad03391fe": { op: "bt_set", order: [0, 1, 2, 3], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::btSet" },
   "blake3:2046a9546be5b6fd2572b724c5ef1bea17b65575236ec5c80c52b3044a52071b": { op: "find_body", order: [0, 1], extra: [{ field: "path" }], name: "UorXCore.Eval::findBody" },
+  "blake3:be51f234730b505b0201ff63b77ea71a28622817a36a60ddf3d138b56599ffa7": { op: "float_add", order: [0, 1, 2, 3], name: "UorXCore.Float::floatAdd" },
+  "blake3:c5d131caf00fc38473b75939d254b5014ca783de32e925e55c0dfa5b646efb28": { op: "float_sub", order: [0, 1, 2, 3], name: "UorXCore.Float::floatSub" },
+  "blake3:009e6ec3aa75647964259254ba5f9721187c3fa2bcc5a74c79091985fe8e49fe": { op: "float_mul", order: [0, 1, 2, 3], name: "UorXCore.Float::floatMul" },
+  "blake3:915dde0f7ea382d115029b63d8d4f5dfc910fc26143211979b746dc7400ec142": { op: "float_div", order: [0, 1, 2, 3], name: "UorXCore.Float::floatDiv" },
+  "blake3:7f2f1dfaf90066f41a1879d8c02771aeb71e8e72028a56fe62521fd079eef175": { op: "float_round", order: [0, 1, 2, 3, 4, 5, 6], name: "UorXCore.Float::floatRound" },
+  "blake3:d8fa14c84dea3a9754cdcb8906e5004ea78f6706636bfa69b354e449171e32cb": { op: "pow2", order: [0], name: "UorXCore.Float::floatPow2" },
+  "blake3:fc55d0f0a6dda3ef65f42b477cf510b8222b06ad00f9472c5ea4c0f6da53fadd": { op: "pow2", order: [0], name: "UorXCore.Float::floatUnit" },
+  "blake3:fb0f4b1a8de2a313fe09505a4412213c9819cd8fa4dd1017e4d37af0c58911c6": { op: "float_sign", order: [0, 1], name: "UorXCore.Float::floatSign" },
+  "blake3:d75e48db15b3205c7bd46bbf8aaa4923b5e25209c18444fef2a25be6b36d6099": { op: "float_emax", order: [0], name: "UorXCore.Float::floatEmax" },
+  "blake3:86b73a1c535b149ef6ae365a4e6d751027ef03876a2d5fc0bd40c232d0dca72b": { op: "float_inf", order: [0, 1], name: "UorXCore.Float::floatInf" },
+  "blake3:f1db6f01ed379de126410059c7db8b48eb2fbd95f5b61ecfcc8b51f1e79421a2": { op: "float_mag", order: [0, 1, 2], name: "UorXCore.Float::floatMag" },
+  "blake3:44105a46b2d38e195b0fe7f0ab76ef8bc05c347b996e0d620104094171b6f724": { op: "float_field", order: [0, 1, 2], name: "UorXCore.Float::floatField" },
+  "blake3:e113efada5d5a4792e4dc4fd9a141080d4f06e34c7277120d1127eb85103de35": { op: "round_ratio", order: [0, 1, 2], extra: BINARY64, name: "UorXJs.Js.Number::roundRatio" },
+  "blake3:6e33923291cbfa593384e0cc6a1b7aefa46f0010c928a62797b6e944958ad814": { op: "utf8_units", order: [0, 1, 2], extra: UTF8, name: "UorXJs.Js.Values::utf8Units" },
+  "blake3:ff4bf7eed838501cfdfc17351196d7ce16386f72a14fdca5d5fc82834cf26312": { op: "key_matches", order: [0, 1], extra: [{ module: "UorXCore.Syntax", name: "Value.int" }], name: "UorXJs.Js.Runtime::keyMatches" },
 });
 // The definitions uor-x's own jets name: a program that calls one whose closure no longer has its pinned digest is
 // refused, so a change to one is seen, held to `power`, and pinned again, never run slowly unnoticed.
@@ -179,6 +210,12 @@ export function encodeProgram(snapshot, { jets = JETS } = {}) {
     return emit(KIND.bytes, keep(bytes), bytes.length);
   };
 
+  // A constant definition a jet's `extra` names, `{ module, name }`, as its value: the model's, folded here.
+  const constantNamed = (definition, here) => {
+    const value = constantOf({ kind: "call", function: definition, arguments: [] }, here);
+    return value === undefined ? refuse("guest.program", `${definition.module}::${definition.name}, which a jet takes, is not a constant`) : constant(value);
+  };
+
   const functions = order.map((name) => {
     const { d, module: here } = declared.get(name);
     // A binder's slot is the first not held by a binder in scope, so a let's body or a branch frees its slots when it
@@ -209,8 +246,10 @@ export function encodeProgram(snapshot, { jets = JETS } = {}) {
           const parts = t.arguments.map(go);
           const callee = resolve(here, t.function), jet = jetted(callee);
           if (jet !== undefined) {
-            const extra = (jet.extra ?? []).map((c) =>
-              number(String(c.field !== undefined ? fieldId(c.field) : tagOf(constructorName(declared.get(callee).module, c)))));
+            const extra = (jet.extra ?? []).map((c) => {
+              if (c.constant !== undefined) return constantNamed(c.constant, declared.get(callee).module);
+              return number(String(c.field !== undefined ? fieldId(c.field) : tagOf(constructorName(declared.get(callee).module, c))));
+            });
             const args = [...jet.order.map((i) => parts[i]), ...extra];
             return emit(KIND.primitive, GUEST_PRIMITIVES[jet.op] | (RESULT.nat << PRIMITIVE_BITS), list(args), args.length);
           }
