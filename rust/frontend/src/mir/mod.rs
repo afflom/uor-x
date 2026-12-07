@@ -8,7 +8,6 @@ pub(crate) mod layout;
 pub(crate) mod link;
 pub(crate) mod lower;
 pub(crate) mod parse;
-pub(crate) mod prelude_eval;
 pub(crate) mod site;
 // Generated: its layout is the generator's.
 #[rustfmt::skip]

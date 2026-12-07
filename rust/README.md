@@ -154,8 +154,8 @@ unit's own bodies with those, so every case runs as a test of no arguments;
 library bodies load from the κ store as the run asks. The units' definitions
 are printed from LexLean's snapshot of the fixtures project, and LexLean reads
 each answer back (`app/host/unit.mjs`, `app/host/model.mjs`). A body is data: a
-float literal is its bit pattern, which the front end computes with the
-prelude's own definition (`frontend/src/mir/prelude_eval.rs`), and long
+float literal is its bit pattern, correctly rounded as IEEE 754 defines it,
+which the front end computes (`frontend/src/mir/float.rs`), and long
 lists are balanced `prim append` trees, since LexLean reads a module as JSON
 and bounds its nesting. It exits 1 when any case differs from the tally or a
 unit traps.

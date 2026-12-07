@@ -19,6 +19,8 @@ serde_json = "1.0.151"
 sha2 = "0.11.1"
 syn = { version = "3", features = ["full", "visit", "visit-mut", "extra-traits"] }
 toml = "1.2"
+num-bigint = "0.5.1"
+num-traits = "0.2.19"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(uorust_lift)"] }

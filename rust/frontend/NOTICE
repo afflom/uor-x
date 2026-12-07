@@ -23,9 +23,8 @@ Ported files (this crate <- UORust crates/uorust/...):
   src/error.rs        <- src/error.rs      unchanged
   src/expand.rs       <- src/expand.rs     unchanged
   src/lex.rs          <- src/lex.rs        trimmed to `pascal`
-  src/lift.rs         <- src/lift.rs       only PRELUDE, PRELUDE_SOURCE, and
-                                           a one-variant Residue (layout
-                                           refusals)
+  src/lift.rs         <- src/lift.rs       only PRELUDE and a one-variant
+                                           Residue (layout refusals)
   src/project.rs      <- src/project.rs    only MAX_FILE_BYTES and sha
   src/dump.rs         <- src/registry.rs   dump, dump_item, dump_module,
                                            ROOT_MODULE; write_target from
@@ -37,7 +36,9 @@ Ported files (this crate <- UORust crates/uorust/...):
                                            and numbered_allocations; the core
                                            register is left out
   src/mir/float.rs    <- src/mir/float.rs  without the lowering's tables
-                                           (INTRINSICS, Kind, METHODS)
+                                           (INTRINSICS, Kind, METHODS); a
+                                           literal is its bit pattern,
+                                           computed here
   src/mir/ir.rs       <- src/mir/ir.rs     unchanged but one test (coverage)
   src/mir/layout.rs   <- src/mir/layout.rs trimmed to DataLayout::parse and
                                            from_target_toml
@@ -51,8 +52,6 @@ Ported files (this crate <- UORust crates/uorust/...):
   assets/embed/src/Mir.lex.tex
                       <- assets/embed/src/Mir.lex.tex (read for the
                                            constructs the evaluator defines)
-  assets/project/src/Prelude.lex.tex
-                      <- assets/project/src/Prelude.lex.tex (float tests)
   tests/fixtures/core/, tests/fixtures/layouts/sample.json
                       <- tests/fixtures/core/, tests/fixtures/layouts/sample.json
   Cargo.lock          <- Cargo.lock (the workspace's, pruned by cargo)

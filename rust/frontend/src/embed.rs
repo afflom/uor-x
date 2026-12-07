@@ -1260,18 +1260,17 @@ impl Cx<'_> {
 
     /// A float literal as MIR prints it with its type's suffix (`1.0E+4f32`,
     /// `-0f64`, `+Inf_f16`), or a constant IEEE 754 fixes, by core's name
-    /// for it (`f32::<impl f32>::NAN`): the type, and the prelude's term for
-    /// its bits.
-    fn float_literal(&self, text: &str) -> Option<(String, String)> {
+    /// for it (`f32::<impl f32>::NAN`): the type, and its bit pattern.
+    fn float_literal(&self, text: &str) -> Option<(String, num_bigint::BigUint)> {
         self.floats.iter().find_map(|(name, f)| {
             let lit = text
                 .strip_suffix(name.as_str())
                 .map(|l| l.strip_suffix('_').unwrap_or(l));
             let named = text.strip_prefix(&format!("{name}::<impl {name}>::"));
-            let term = lit
+            let pattern = lit
                 .or(named)
                 .and_then(|l| crate::mir::float::literal(*f, l))?;
-            Some((name.clone(), term))
+            Some((name.clone(), pattern))
         })
     }
 
@@ -2429,12 +2428,14 @@ impl Cx<'_> {
             IrConstant::Other(text) | IrConstant::Path(text)
                 if self.float_literal(text).is_some() =>
             {
-                let (name, term) = self.float_literal(text).unwrap_or_default();
+                let (name, pattern) = self.float_literal(text).unwrap_or_default();
                 let bits = self.float(&name).map_or(0, |f| 1 + f.exp + f.frac);
-                // The literal's bit pattern itself, by the prelude's own
-                // definition: a body is data, with no term left to evaluate.
-                let pattern = crate::mir::prelude_eval::value_of(&term);
-                mir_ctor("Const.int", &[bits.to_string(), false.to_string(), pattern])
+                // The literal's bit pattern itself: a body is data, with no
+                // term left to evaluate.
+                mir_ctor(
+                    "Const.int",
+                    &[bits.to_string(), false.to_string(), pattern.to_string()],
+                )
             }
             IrConstant::Int(n, suffix) => match int_ty(suffix, self.width) {
                 Some((bits, s)) => mir_ctor(
