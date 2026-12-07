@@ -82,6 +82,6 @@ version = "0.1.0"
 kind = "path"
 source = "rust"
 module_prefix = "UorXRust"
-tree_sha256 = "346eb0b04171900443be23c37a26c07adb80f545be97f7ebf31a377708ac150c"
+tree_sha256 = "74b46531f815acc32a1fdc7dd1d3659fc20618f7b7ffa5fd109b5acecb59a61d"
 manifest_sha256 = "d33d89eeb070d2d21e1bdda8f4e5fa136911e4526cb136bcf857f5b3aa532480"
 imports = ["core@0.1.0"]

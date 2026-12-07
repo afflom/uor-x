@@ -50,5 +50,181 @@ definition{
     | List.cons head rest => (if (UorXCore.Census::passes head) then (failing rest) else (cons (project head test) (failing rest)))),
   recursive_argument: runs
 }
+
+definition{
+  name: firstFuel,
+  parameters: [],
+  result: Nat,
+  body: 1
+}
+
+definition{
+  name: spent,
+  parameters: [outcome : Mir::Outcome],
+  result: Bool,
+  body: (match outcome
+    | Mir::Outcome.running s => false
+    | Mir::Outcome.returned v => false
+    | Mir::Outcome.panicked k => false
+    | Mir::Outcome.ub r => false
+    | Mir::Outcome.undefined k => false
+    | Mir::Outcome.unlinked p => false
+    | Mir::Outcome.aborted => false
+    | Mir::Outcome.exhausted => true)
+}
+
+structure{
+  name: Loaded,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: outcome, type: Mir::Outcome}, {name: loads, type: Nat}]
+}
+
+definition{
+  name: stopped,
+  parameters: [loads : Nat, outcome : UorXCore.Syntax::Outcome],
+  result: Loaded,
+  body: (record Loaded {outcome := (Natives::observe outcome), loads := loads})
+}
+
+definition{
+  name: loading,
+  parameters: [budget : (List Mir::Body), fuel : Nat, full : Mir::Program, mir : Mir::Program, program : UorXCore.Syntax::Program, loads : Nat, outcome : UorXCore.Syntax::Outcome],
+  result: Loaded,
+  body: (match budget
+    | List.nil => (stopped loads outcome)
+    | List.cons spare rest => (match outcome
+      | UorXCore.Syntax::Outcome.effect operation args store => (match (Natives::effectOutcome operation args)
+        | Mir::Outcome.running s => (stopped loads outcome)
+        | Mir::Outcome.returned v => (stopped loads outcome)
+        | Mir::Outcome.panicked k => (stopped loads outcome)
+        | Mir::Outcome.ub r => (stopped loads outcome)
+        | Mir::Outcome.undefined k => (stopped loads outcome)
+        | Mir::Outcome.unlinked path => (match (Mir::findBody (project full bodies) path)
+          | Option.none => (stopped loads outcome)
+          | Option.some found => (let grown : Mir::Program := (Natives::withMirBody mir found); (loading rest fuel full grown (UorXCore.Eval::withBody program (Lower::bodyTo grown found)) (loads + 1) (Natives::continueLoad fuel mir program found store))))
+        | Mir::Outcome.aborted => (stopped loads outcome)
+        | Mir::Outcome.exhausted => (stopped loads outcome))
+      | UorXCore.Syntax::Outcome.native resumption call => (stopped loads outcome)
+      | UorXCore.Syntax::Outcome.running s => (stopped loads outcome)
+      | UorXCore.Syntax::Outcome.returned v => (stopped loads outcome)
+      | UorXCore.Syntax::Outcome.raised v => (stopped loads outcome)
+      | UorXCore.Syntax::Outcome.ub r => (stopped loads outcome)
+      | UorXCore.Syntax::Outcome.undefined k => (stopped loads outcome)
+      | UorXCore.Syntax::Outcome.unlinked p => (stopped loads outcome)
+      | UorXCore.Syntax::Outcome.aborted => (stopped loads outcome)
+      | UorXCore.Syntax::Outcome.exhausted => (stopped loads outcome))),
+  recursive_argument: budget
+}
+
+definition{
+  name: alone,
+  parameters: [full : Mir::Program, path : String],
+  result: Mir::Program,
+  body: (record Mir::Program {bodies := (match (Mir::findBody (project full bodies) path)
+      | Option.none => (nil Mir::Body)
+      | Option.some entry => (cons entry (nil Mir::Body))), dictionary := (project full dictionary), ubChecks := (project full ubChecks), contractChecks := (project full contractChecks), overflowChecks := (project full overflowChecks), pointerWidth := (project full pointerWidth), bigEndian := (project full bigEndian), globals := (project full globals)})
+}
+
+definition{
+  name: onDemand,
+  parameters: [fuel : Nat, full : Mir::Program, run : Case],
+  result: Loaded,
+  body: (let entry : Mir::Program := (alone full (project run body)); (loading (project full bodies) fuel full entry (Lower::lower entry) 0 (Natives::runRust fuel entry (project run body) (Lower::valuesTo (project run arguments)))))
+}
+
+inductive{
+  name: Trial,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: identity, fields: [Fixture, Case]},
+    {name: unit, fields: [Fixture, UorXCore.Structure::Test]}
+  ]
+}
+
+inductive{
+  name: Measured,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: spent, fields: []},
+    {name: identity, fields: [Mir::Outcome, Mir::Outcome, Loaded]},
+    {name: unit, fields: [Bool]}
+  ]
+}
+
+structure{
+  name: Tried,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: trial, type: Trial}, {name: fuel, type: Nat}, {name: measured, type: Measured}]
+}
+
+definition{
+  name: attempt,
+  parameters: [trial : Trial, fuel : Nat],
+  result: Measured,
+  body: (match trial
+    | Trial.identity fixture run => (let core : Mir::Outcome := (Natives::evaluate fuel (project fixture program) (project run body) (project run arguments)); (let mir : Mir::Outcome := (Mir::evaluate fuel (project fixture program) (project run body) (project run arguments)); (if ((spent core) || (spent mir)) then (ctor Measured.spent) else (ctor Measured.identity core mir (onDemand fuel (project fixture program) run)))))
+    | Trial.unit fixture test => (let run : UorXCore.Census::TestRun := (runOne fuel (project fixture program) test); (if (spent (Natives::observe (project run outcome))) then (ctor Measured.spent) else (ctor Measured.unit (UorXCore.Census::passes run)))))
+}
+
+definition{
+  name: tried,
+  parameters: [trial : Trial, fuel : Nat],
+  result: Tried,
+  body: (record Tried {trial := trial, fuel := fuel, measured := (attempt trial fuel)})
+}
+
+definition{
+  name: identities,
+  parameters: [fixture : Fixture, runs : (List Case)],
+  result: (List Tried),
+  body: (match runs
+    | List.nil => (nil Tried)
+    | List.cons run rest => (cons (tried (ctor Trial.identity fixture run) (firstFuel)) (identities fixture rest))),
+  recursive_argument: runs
+}
+
+definition{
+  name: units,
+  parameters: [fixture : Fixture, tests : (List UorXCore.Structure::Test)],
+  result: (List Tried),
+  body: (match tests
+    | List.nil => (nil Tried)
+    | List.cons test rest => (cons (tried (ctor Trial.unit fixture test) (firstFuel)) (units fixture rest))),
+  recursive_argument: tests
+}
+
+definition{
+  name: start,
+  parameters: [fixtures : (List Fixture)],
+  result: (List Tried),
+  body: (match fixtures
+    | List.nil => (nil Tried)
+    | List.cons fixture rest => (prim append (prim append (identities fixture (project fixture runs)) (units fixture (project fixture tests)) : (List Tried)) (start rest) : (List Tried))),
+  recursive_argument: fixtures
+}
+
+definition{
+  name: retry,
+  parameters: [trials : (List Tried)],
+  result: (List Tried),
+  body: (match trials
+    | List.nil => (nil Tried)
+    | List.cons head rest => (cons (match (project head measured)
+        | Measured.spent => (tried (project head trial) ((project head fuel) + (project head fuel)))
+        | Measured.identity core mir loaded => head
+        | Measured.unit passes => head) (retry rest))),
+  recursive_argument: trials
+}
+
+definition{
+  name: measure,
+  parameters: [trials : (List Tried), request : Bytes],
+  result: ((List Tried) * Bytes),
+  body: ((retry trials), request)
+}
 \end{semanticmodule}
 \end{lexlean}

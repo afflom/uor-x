@@ -10,13 +10,13 @@ alone, never from module text, this writes:
 
 - src/<Mod>Theorems.lex.tex: per case, core's evaluation of the case equals
   UORust's (`same<i>x<j>`), and per unit test, the test passes (`passes<i>`),
-  each at the fuel fixtures/tally.sh measured (fixtures/fuel.json). A case not
-  yet measured gets no theorem: run tally.sh, then this again. More fuel keeps
+  each at the fuel fixtures/tally.mjs measured (fixtures/fuel.json). A case not
+  yet measured gets no theorem: run tally.mjs, then this again. More fuel keeps
   core's outcome (core's Laws, and RustLaws for Rust), so the measured fuel is
   enough.
 - src/RustFixtures.lex.tex: `fixtures`, one Testing::Fixture per fixture (its
-  program, its cases and its unit tests), the one module the tally's runner
-  reads. Units never carry it: a unit ships its Identity module, not this.
+  program, its cases and its unit tests), the one module the tally
+  (fixtures/tally.mjs) runs. Units never carry it: a unit ships its Identity module, not this.
 - lexlean.toml (the model), laws.lexlean.toml (the model and RustLaws) and
   fixtures.lexlean.toml (every module but the laws), by tools/project.py. The
   model is every module of src/ that no fixture's data names as written for it.
@@ -139,7 +139,7 @@ def main():
     for fixture in found:
         print(fixture['name'], 'theorems written')
     if unmeasured:
-        print(len(unmeasured), 'cases not yet measured, so without theorems: run fixtures/tally.sh, then this again')
+        print(len(unmeasured), 'cases not yet measured, so without theorems: run fixtures/tally.mjs, then this again')
 
 
 main()

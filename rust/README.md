@@ -10,7 +10,7 @@ Rust enters as MIR (rustc's typed, lowered IR) and is lowered into `core`.
 | `UorXRust.Natives` | `natives mir call : Native`, Rust's answer to a core `Outcome.native` stop (first-order, and reading no fuel); `rustStep`, one step of Rust: core's `stepStore`, with a native stop answered at once; `runWith` and `runRust`, the run over that step; `observe` (core outcome back to a MIR outcome; a `uor.load` effect reads as `unlinked path`) and `evaluate`, the MIR evaluator through core; `continueLoad fuel mir program body store`, the answer to `uor.load [text path]`: the `Mir.Body` from the store joins both programs and the run goes on. A Mir step inside a native that misses a body stops with `uor.load` too. |
 | `UorXRust.Testing` | `runOne`, `runTests` and `failing`: a unit's `#[test]`s (`Structure.Test`) run through `runRust`, read by `UorXCore.Census.passes`; the records `Case` (name, body, arguments) and `Fixture` (name, program, cases, tests) that list the fixtures. |
 | `UorXRust.Smoke` | Three identity theorems on a small program, `Natives::evaluate f p path args = Mir::evaluate f p path args`, proved by `reflexivity{}` (kernel evaluation). |
-| fixtures | Per fixture, `<Mod>Mir/` (the crate's bodies), `<Mod>Identity` (its programs and cases), `<Mod>Unit` (a unit's tests and structure) and `<Mod>Theorems` (the identity theorems and the tests that pass); `RustLibrary/` (the library bodies they reach); `RustFixtures` (every fixture, as the runner reads them). See below. |
+| fixtures | Per fixture, `<Mod>Mir/` (the crate's bodies), `<Mod>Identity` (its programs and cases), `<Mod>Unit` (a unit's tests and structure) and `<Mod>Theorems` (the identity theorems and the tests that pass); `RustLibrary/` (the library bodies they reach); `RustFixtures` (every fixture, as the tally reads them). See below. |
 
 ## What lowers to core, and what stays Rust's
 
@@ -119,16 +119,17 @@ projects over the same `src/`:
 
 ## The tally
 
-`fixtures/tally.sh` runs every case and unit test by code instead.
-`fixtures/runner/setup.sh` builds the fixtures scope and the Lake project
-`fixtures/runner`, whose `RustRun.lean` imports only
-`UorXRust.RustFixtures` (which carries no theorems). Its `rustrun` runs each
-case through core and through UORust's `Mir.evaluate`, and again from its
-entry body alone with every other body loaded on demand, and runs each
-unit test. `fixtures/collect.py` writes `fixtures/outcomes.json` (each
-outcome, marking any case where the evaluators differ) and
-`fixtures/fuel.json`. `fixtures/report.py` writes `fixtures/REPORT.md` from
-`outcomes.json`.
+`node fixtures/tally.mjs [STORE_DIR]` runs every case and unit test on uor-x's
+evaluator guest. A session module's κ-root (`../app/host/kappa.mjs`
+`sessionModule`) starts from `Testing::start` of `RustFixtures::fixtures`,
+read from LexLean's snapshot of the fixtures scope: each case runs through
+core and through UORust's `Mir.evaluate`, and again from its entry body alone
+with every other body loaded on demand (`Testing::onDemand`); each unit test
+runs through core. Each session step (`Testing::measure`) runs again, at
+twice its fuel, every case an evaluator ran out of fuel on, until the state
+stays the same. It writes `fixtures/outcomes.json` (each outcome, marking any
+case where the evaluators differ) and `fixtures/fuel.json`.
+`fixtures/report.py` writes `fixtures/REPORT.md` from `outcomes.json`.
 
 ## Library bodies
 
@@ -146,7 +147,8 @@ the whole, which the identity cases compare against UORust's evaluator.
 
 `fixtures/guest.mjs CATALOG STORE` runs every fixture case on the evaluator
 guest through the rust κ-root (`tools/roots.sh STORE OUT rust` builds both)
-and compares each outcome with the tally's (`fixtures/outcomes.json`). The
+and compares each outcome with the tally's (`fixtures/outcomes.json`): its
+kind, and its detail when the tally has one. The
 fixtures are those with a `fixtures/<fx>/fixture.json`. Each `*Identity`
 module holds a case body per case (`case<i>x<j>`, path `uorx-case same<i>x<j>`: it calls the
 case's body on its arguments as constants) and the program `cases`, the
@@ -158,9 +160,10 @@ float literal is its bit pattern, correctly rounded as IEEE 754 defines it,
 which the front end computes (`frontend/src/mir/float.rs`), and long
 lists are balanced `prim append` trees, since LexLean reads a module as JSON
 and bounds its nesting. It exits 1 when any case differs from the tally or a
-unit traps.
-All 208 identity cases give the tally's outcome on the guest (the tally's
-other 6 rows are accept's unit tests).
+unit traps. A unit's own tests (`fixtures/<fx>/structure.json`) run with
+them, each expecting a panic or not, and each must pass exactly when the
+tally's does. All 208 identity cases and accept's 6 unit tests give the
+tally's outcome.
 
 ## Fuel
 
@@ -186,12 +189,13 @@ Every bound comes from the input or from a named, typed source:
 * LexLean's `[limits]` are the widest values LexLean reads (an i64), written by
   `../tools/project.py` from the project `lexlean init` makes: no scope is
   bounded by a size of ours.
-* Each case's fuel is measured. `fixtures/tally.sh` runs every case by code,
-  doubling from 1 until no evaluator is exhausted, and writes
+* Each case's fuel is measured. `fixtures/tally.mjs` runs every case on the
+  guest, doubling from `Testing::firstFuel` until no evaluator is exhausted,
+  and writes
   `fixtures/fuel.json`; `authoring/fixtures.py` states each theorem with
   that fuel, and leaves out a case not yet measured. Core's
   `steppedMoreFuelKeepsTheOutcome` makes more fuel give the same outcome.
-  Order: `fixtures/link.sh`, `build.sh`, `fixtures/tally.sh`, `build.sh`
+  Order: `fixtures/link.sh`, `build.sh`, `fixtures/tally.mjs`, `build.sh`
   (the theorems get the measured fuel), `fixtures/report.py`.
 
 ## Bodies on demand
@@ -201,4 +205,4 @@ core's `Outcome.effect "uor.load" [text path] store` at a call whose body it
 lacks; the host finds the `Mir.Body` for `path` through the library index
 (`fixtures/<fx>/library.json`; a body's κ is BLAKE3 of the term's bytes) and answers with
 `Natives.continueLoad fuel mir program body store`. A path the index lacks is
-answered `unlinked`. `fixtures/tally.sh` checks this on every case.
+answered `unlinked`. `fixtures/tally.mjs` checks this on every case.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""report.py: write REPORT.md from outcomes.json (written by tally.sh): the
+"""report.py: write REPORT.md from outcomes.json (written by tally.mjs): the
 prose below, the table of outcomes per fixture, and the outcomes other than
 returned, panicked or a passing test."""
 import collections, json, pathlib
@@ -11,12 +11,13 @@ HEAD = """# Fixture identity report
 Each case runs one MIR body twice: lowered to core and run by
 `UorXCore.Eval` through Rust's first-order natives (`Natives::evaluate`, via
 `runRust`), and by UORust's own evaluator (`Mir::evaluate`), both with the
-fuel the case was measured to need (`fuel.json`). `tally.sh` runs every case
-by code and writes `outcomes.json`, marking any case whose outcomes differ;
-`lexlean --project fixtures.lexlean.toml verify` proves the same equalities
-(the `<Mod>Theorems` modules) in Lean's kernel. `link.sh` embeds each
-fixture, its cases in `<fixture>/cases.json`; all but core-bool are embedded
-with Rust's `core` library linked, so calls into `core` run `core`'s own MIR.
+fuel the case was measured to need (`fuel.json`). `tally.mjs` runs every case
+on uor-x's evaluator guest and writes `outcomes.json`, marking any case whose
+outcomes differ; `lexlean --project fixtures.lexlean.toml verify` proves the
+same equalities (the `<Mod>Theorems` modules) in Lean's kernel. `link.sh`
+embeds each fixture, its cases in `<fixture>/cases.json`; all but core-bool
+are embedded with Rust's `core` library linked, so calls into `core` run
+`core`'s own MIR.
 
 * core-bool: UORust tests/fixtures/core (4 generic bool methods), which is
   core itself, run with no arguments.

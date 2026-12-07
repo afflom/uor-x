@@ -160,6 +160,49 @@ export function storeModel(snapshot, store, { name, sources = [], fold = true } 
   return { root: store.put(json(root)), objects: new Set(kappaOf.values()).size, kappaOf };
 }
 
+/** A LexLean list term of `items`, each of type `element`. */
+export const listTerm = (items, element) => items.reduceRight((tail, head) => ({ kind: "cons", head, tail }), { kind: "nil", element });
+
+// The definitions of a session module (names no LexLean declaration can have, so none of the modules it reads is
+// hidden by them): its initial state, its step and entry, and its application.
+const INITIAL = "session-initial";
+const STEP = "session-step";
+const RUN = "session-run";
+const APPLICATION = "session-application";
+
+/**
+ * A module of its own, `name` (Lean module `lean`), importing `imports`, whose root has a session: its initial state
+ * is the term `initial`, of type `state`, read with the names `imports` give; a step is the definition whose Lean name
+ * is `step` ((state, bytes) to (state, bytes)), or, with none, one that keeps the state. Its entry answers a request
+ * with the request. Its κ-root (storeModel) is evaluated on the guest: the session's state is the value of `initial`,
+ * then of each step.
+ */
+export function sessionModule({ name, lean, imports, state, initial, step = null }) {
+  const bytes = { kind: "bytes" };
+  const declarations = [
+    { kind: "definition", name: INITIAL, parameters: [], result: state, body: initial },
+    { kind: "definition", name: RUN, parameters: [{ name: "request", type: bytes }], result: bytes, body: { kind: "var", name: "request" } },
+    {
+      kind: "definition", name: APPLICATION, parameters: [], result: { kind: "named", member: { name: "TextApplication" }, arguments: [] },
+      body: {
+        kind: "record", type: { name: "TextApplication" }, fields: [
+          { field: "entryRoot", value: { kind: "string", value: `${lean}.${RUN}` } },
+          { field: "libraryRoots", value: listTerm([step ?? `${lean}.${STEP}`, `${lean}.${INITIAL}`].map((n) => ({ kind: "string", value: n })), { kind: "string" }) },
+          { field: "acceptanceVectors", value: listTerm([], { kind: "named", member: { name: "AcceptanceVector" }, arguments: [] }) },
+        ],
+      },
+    },
+  ];
+  if (!step) {
+    declarations.push({
+      kind: "definition", name: STEP, parameters: [{ name: "state", type: state }, { name: "request", type: bytes }],
+      result: { kind: "product", left: state, right: bytes },
+      body: { kind: "pair", left: { kind: "var", name: "state" }, right: { kind: "var", name: "request" } },
+    });
+  }
+  return { name, lean_module: lean, imports, semantic: { declarations } };
+}
+
 /** The objects `label` reaches, read from `store`, each checked by its κ. */
 function reachFrom(labels, store) {
   const seen = new Map();
@@ -277,4 +320,26 @@ export async function openRoot(label, store) {
     };
   };
   return { root: label, name: root.name, session: Boolean(root.session), dispatch, acceptance, open };
+}
+
+/**
+ * The state the session of the root `label` settles in: its initial state, stepped with an empty request until a
+ * step leaves it as it was (a session module's own step keeps it at once). The state is a pure function of the root,
+ * so it is kept by κ under the root, and a root whose state is kept is not run again.
+ */
+export async function settledState(label, store) {
+  const key = kappa(encoder.encode(`uor-x/settled-state/1\n${label}`));
+  const kept = store.bound(key);
+  const known = kept && store.get(kept);
+  if (known && kappa(known) === kept) return known;
+  const session = await (await openRoot(label, store)).open();
+  const none = new Uint8Array();
+  let state = session.state();
+  for (let previous = null; !previous || !Buffer.from(state).equals(Buffer.from(previous));) {
+    previous = state;
+    await session.step(none);
+    state = session.state();
+  }
+  store.bind(key, store.put(state));
+  return state;
 }

@@ -18,8 +18,7 @@
 // The state's bytes (app/guest/src/state.rs) write each distinct value once, so an equation holds exactly when its
 // two sides are written at one position: the guest's own equality of values. Every equation whose sides differ is
 // listed with both values (host/term.mjs value), and the command exits 1.
-import { kappa } from "prism-code";
-import { openRoot, programOf, storeModel } from "./kappa.mjs";
+import { listTerm, programOf, sessionModule, settledState, storeModel } from "./kappa.mjs";
 import { snapshot } from "./model.mjs";
 import { value } from "./term.mjs";
 import { folderStore } from "./verdant.mjs";
@@ -116,41 +115,11 @@ export function theoremsOf(model) {
   return out;
 }
 
-// The definitions of a theorem's own module (names no LexLean declaration can have, so none of the module it reads
-// is hidden by them): the session's initial state, holding the sides, its step and entry, and its application.
-const SIDES = "sides-initial";
-const STEP = "sides-step";
-const RUN = "sides-run";
-const APPLICATION = "sides-application";
-
 /** The module of theorem `t` of module `m`: it imports `m` and nothing else, so its sides read names as `m` does. */
 function sidesModule(m, t) {
-  const name = `${m.name}.${t.name}`;
-  const lean = `${m.lean_module}.${t.name}`;
-  const state = { kind: "named", member: { module: name, name: "Sides" }, arguments: [] };
-  const bytes = { kind: "bytes" };
-  const list = (items, element) => items.reduceRight((tail, head) => ({ kind: "cons", head, tail }), { kind: "nil", element });
+  const state = { kind: "named", member: { module: `${m.name}.${t.name}`, name: "Sides" }, arguments: [] };
   const pairs = t.equations.map((e) => ({ kind: "pair", left: e.left, right: e.right }));
-  const declarations = [
-    { kind: "definition", name: SIDES, parameters: [], result: state, body: list(pairs, state) },
-    {
-      kind: "definition", name: STEP, parameters: [{ name: "state", type: state }, { name: "request", type: bytes }],
-      result: { kind: "product", left: state, right: bytes },
-      body: { kind: "pair", left: { kind: "var", name: "state" }, right: { kind: "var", name: "request" } },
-    },
-    { kind: "definition", name: RUN, parameters: [{ name: "request", type: bytes }], result: bytes, body: { kind: "var", name: "request" } },
-    {
-      kind: "definition", name: APPLICATION, parameters: [], result: { kind: "named", member: { name: "TextApplication" }, arguments: [] },
-      body: {
-        kind: "record", type: { name: "TextApplication" }, fields: [
-          { field: "entryRoot", value: { kind: "string", value: `${lean}.${RUN}` } },
-          { field: "libraryRoots", value: list([STEP, SIDES].map((n) => ({ kind: "string", value: `${lean}.${n}` })), { kind: "string" }) },
-          { field: "acceptanceVectors", value: list([], { kind: "named", member: { name: "AcceptanceVector" }, arguments: [] }) },
-        ],
-      },
-    },
-  ];
-  return { name, lean_module: lean, imports: [m.name], semantic: { declarations } };
+  return sessionModule({ name: `${m.name}.${t.name}`, lean: `${m.lean_module}.${t.name}`, imports: [m.name], state, initial: listTerm(pairs, state) });
 }
 
 const isApplication = (d) => d.kind === "definition" && d.result?.kind === "named" && d.result.member.name === "TextApplication";
@@ -177,16 +146,12 @@ export async function checkEquations(model, store) {
       out.push({ ...t, refused: `it does not link: ${error.message}` });
       continue;
     }
-    const key = kappa(new TextEncoder().encode(`uor-x/equation-state/1\n${root}`));
-    let state = store.bound(key) && store.get(store.bound(key));
-    if (!state || kappa(state) !== store.bound(key)) {
-      try {
-        state = (await (await openRoot(root, store)).open()).state();
-      } catch (error) {
-        out.push({ ...t, root, trapped: error.message });
-        continue;
-      }
-      store.bind(key, store.put(state));
+    let state;
+    try {
+      state = await settledState(root, store);
+    } catch (error) {
+      out.push({ ...t, root, trapped: error.message });
+      continue;
     }
     // The state is the list of pairs, last; each pair's two positions are its sides.
     const layout = stateValues(state, { constructors: {}, fields: {} });
