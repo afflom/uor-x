@@ -1,0 +1,17 @@
+\begin{lexlean}{Facets.Spdx.Equations}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Facets.Spdx}
+\importmodule{Facets.Text}
+\importmodule{UorXCore.Structure}
+\importmodule{UorXCore.Bits}
+\title{Natural number addition}
+\begin{semanticmodule}
+theorem{
+  name: writes_a_tag_value_document,
+  parameters: [],
+  statement: ((Facets.Spdx::generate (Facets.Spdx::sample)) = (UorXCore.Bits::bytes "SPDXVersion: SPDX-2.3\nDataLicense: CC0-1.0\nSPDXID: SPDXRef-DOCUMENT\nDocumentName: demo-0.1.0\nDocumentNamespace: urn:uor-x:spdx:demo\nCreator: Tool: uor-x\nCreated: 1970-01-01T00:00:00Z\n\nPackageName: demo\nSPDXID: SPDXRef-Package-0\nPackageVersion: 0.1.0\nPackageDownloadLocation: NOASSERTION\nFilesAnalyzed: false\nPackageLicenseConcluded: NOASSERTION\nPackageLicenseDeclared: MIT\nPackageCopyrightText: NOASSERTION\nExternalRef: PACKAGE-MANAGER purl pkg:cargo/demo@0.1.0\n\nPackageName: @scope/left-pad\nSPDXID: SPDXRef-Package-1\nPackageVersion: 1.3.0\nPackageDownloadLocation: https://registry.npmjs.org/@scope/left-pad/-/left-pad-1.3.0.tgz\nFilesAnalyzed: false\nPackageChecksum: SHA256: 00ff\nPackageLicenseConcluded: NOASSERTION\nPackageLicenseDeclared: NOASSERTION\nPackageCopyrightText: NOASSERTION\nExternalRef: PACKAGE-MANAGER purl pkg:npm/\u002540scope/left-pad@1.3.0\n\nRelationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-0\nRelationship: SPDXRef-Package-0 DEPENDS_ON SPDXRef-Package-1\n")),
+  proof: reflexivity{}
+}
+\end{semanticmodule}
+\end{lexlean}

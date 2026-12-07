@@ -197,5 +197,12 @@ definition{
   body: (match signed | Bool.true => (not (reprLess bits true b a)) | Bool.false => (a <=? b))
 }
 
+definition{
+  name: bytes,
+  parameters: [text : String],
+  result: Bytes,
+  body: (prim utf8_encode text : Bytes)
+}
+
 \end{semanticmodule}
 \end{lexlean}

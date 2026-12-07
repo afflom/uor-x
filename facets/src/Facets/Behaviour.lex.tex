@@ -4,20 +4,21 @@
 \importmodule{UorXCore.Syntax}
 \importmodule{Facets.Text}
 \importmodule{Facets.Print}
+\importmodule{UorXCore.Bits}
 \title{Natural number addition}
 \begin{semanticmodule}
 definition{
   name: mediaType,
   parameters: [],
   result: Bytes,
-  body: 0x746578742f782d6c65786c65616e3b66616365743d6265686176696f7572
+  body: (UorXCore.Bits::bytes "text/x-lexlean;facet=behaviour")
 }
 
 definition{
   name: bodyName,
   parameters: [index : Nat],
   result: Bytes,
-  body: (Facets.Text::cat 0x626f6479 (Facets.Text::decimal index))
+  body: (Facets.Text::cat (UorXCore.Bits::bytes "body") (Facets.Text::decimal index))
 }
 
 definition{
@@ -26,7 +27,7 @@ definition{
   result: (List Bytes),
   body: (match bodies
     | List.nil => after
-    | List.cons head tail => (cons 0x646566696e6974696f6e7b0a20206e616d653a20 (cons (bodyName index) (cons 0x2c0a2020706172616d65746572733a205b5d2c0a2020726573756c743a20556f7258436f72652e53796e7461783a3a426f64792c0a2020626f64793a20 (Facets.Print::piecesBody head (cons 0x0a7d0a0a (bodyDefinitions tail (index + 1) after))))))),
+    | List.cons head tail => (cons (UorXCore.Bits::bytes "definition{\n  name: ") (cons (bodyName index) (cons (UorXCore.Bits::bytes ",\n  parameters: [],\n  result: UorXCore.Syntax::Body,\n  body: ") (Facets.Print::piecesBody head (cons (UorXCore.Bits::bytes "\n}\n\n") (bodyDefinitions tail (index + 1) after))))))),
   recursive_argument: bodies,
   axioms: [Quot.sound, propext]
 }
@@ -36,8 +37,8 @@ definition{
   parameters: [from : Nat, count : Nat, fuel : Nat],
   result: Bytes,
   body: (match fuel
-    | Nat.zero => 0x286e696c20556f7258436f72652e53796e7461783a3a426f647929
-    | Nat.succ more => (if (count =? 0) then 0x286e696c20556f7258436f72652e53796e7461783a3a426f647929 else (if (count =? 1) then (let ended : Bytes := (Facets.Text::join (cons 0x28636f6e732028 (cons (bodyName from) (cons 0x2920286e696c20556f7258436f72652e53796e7461783a3a426f64792929 (nil Bytes))))); ended) else (let half : Nat := (prim quotient count (Facets.Text::binaryBase) 0 : Nat); (let ended : Bytes := (Facets.Text::join (cons 0x287072696d20617070656e6420 (cons (bodyList from half more) (cons 0x20 (cons (bodyList (from + half) (prim subtract count half : Nat) more) (cons 0x203a20284c69737420556f7258436f72652e53796e7461783a3a426f64792929 (nil Bytes))))))); ended))))),
+    | Nat.zero => (UorXCore.Bits::bytes "(nil UorXCore.Syntax::Body)")
+    | Nat.succ more => (if (count =? 0) then (UorXCore.Bits::bytes "(nil UorXCore.Syntax::Body)") else (if (count =? 1) then (let ended : Bytes := (Facets.Text::join (cons (UorXCore.Bits::bytes "(cons (") (cons (bodyName from) (cons (UorXCore.Bits::bytes ") (nil UorXCore.Syntax::Body))") (nil Bytes))))); ended) else (let half : Nat := (prim quotient count (Facets.Text::binaryBase) 0 : Nat); (let ended : Bytes := (Facets.Text::join (cons (UorXCore.Bits::bytes "(prim append ") (cons (bodyList from half more) (cons (UorXCore.Bits::bytes " ") (cons (bodyList (from + half) (prim subtract count half : Nat) more) (cons (UorXCore.Bits::bytes " : (List UorXCore.Syntax::Body))") (nil Bytes))))))); ended))))),
   recursive_argument: fuel
 }
 
@@ -55,7 +56,7 @@ definition{
   name: programDefinition,
   parameters: [program : UorXCore.Syntax::Program],
   result: Bytes,
-  body: (let total : Nat := (bodyCount (project program bodies)); (Facets.Text::join (cons 0x646566696e6974696f6e7b0a20206e616d653a2070726f6772616d2c0a2020706172616d65746572733a205b5d2c0a2020726573756c743a20556f7258436f72652e53796e7461783a3a50726f6772616d2c0a2020626f64793a20287265636f726420556f7258436f72652e53796e7461783a3a50726f6772616d207b626f64696573203a3d20 (cons (bodyList 0 total total) (cons 0x2c2064696374696f6e617279203a3d20 (Facets.Print::piecesListBinding (project program dictionary) (cons 0x2c20706f696e7465725769647468203a3d20 (cons (Facets.Text::decimal (project program pointerWidth)) (cons 0x2c20626967456e6469616e203a3d20 (cons (if (project program bigEndian) then 0x74727565 else 0x66616c7365) (cons 0x2c20676c6f62616c73203a3d20 (cons (Facets.Text::decimal (project program globals)) (cons 0x7d290a7d0a (nil Bytes)))))))))))))),
+  body: (let total : Nat := (bodyCount (project program bodies)); (Facets.Text::join (cons (UorXCore.Bits::bytes "definition{\n  name: program,\n  parameters: [],\n  result: UorXCore.Syntax::Program,\n  body: (record UorXCore.Syntax::Program {bodies := ") (cons (bodyList 0 total total) (cons (UorXCore.Bits::bytes ", dictionary := ") (Facets.Print::piecesListBinding (project program dictionary) (cons (UorXCore.Bits::bytes ", pointerWidth := ") (cons (Facets.Text::decimal (project program pointerWidth)) (cons (UorXCore.Bits::bytes ", bigEndian := ") (cons (if (project program bigEndian) then (UorXCore.Bits::bytes "true") else (UorXCore.Bits::bytes "false")) (cons (UorXCore.Bits::bytes ", globals := ") (cons (Facets.Text::decimal (project program globals)) (cons (UorXCore.Bits::bytes "})\n}\n") (nil Bytes)))))))))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -63,30 +64,7 @@ definition{
   name: generate,
   parameters: [name : Bytes, program : UorXCore.Syntax::Program],
   result: Bytes,
-  body: (Facets.Text::join (cons 0x5c626567696e7b6c65786c65616e7d7b (cons name (cons 0x7d0a5c757365676c6f73736172797b6c65786c65616e2e7374642e626f6f6c40312e322e307d0a5c757365676c6f73736172797b6c65786c65616e2e7374642e6e617440312e322e307d0a5c696d706f72746d6f64756c657b556f7258436f72652e53796e7461787d0a5c7469746c657b4e61747572616c206e756d626572206164646974696f6e7d0a5c626567696e7b73656d616e7469636d6f64756c657d0a (bodyDefinitions (project program bodies) 0 (cons (programDefinition program) (cons 0x5c656e647b73656d616e7469636d6f64756c657d0a5c656e647b6c65786c65616e7d0a (nil Bytes)))))))),
-  axioms: [Quot.sound, propext]
-}
-
-theorem{
-  name: writes_an_empty_program,
-  parameters: [],
-  statement: ((generate 0x556e6974 (record UorXCore.Syntax::Program {bodies := (nil UorXCore.Syntax::Body), dictionary := (nil UorXCore.Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0})) = 0x5c626567696e7b6c65786c65616e7d7b556e69747d0a5c757365676c6f73736172797b6c65786c65616e2e7374642e626f6f6c40312e322e307d0a5c757365676c6f73736172797b6c65786c65616e2e7374642e6e617440312e322e307d0a5c696d706f72746d6f64756c657b556f7258436f72652e53796e7461787d0a5c7469746c657b4e61747572616c206e756d626572206164646974696f6e7d0a5c626567696e7b73656d616e7469636d6f64756c657d0a646566696e6974696f6e7b0a20206e616d653a2070726f6772616d2c0a2020706172616d65746572733a205b5d2c0a2020726573756c743a20556f7258436f72652e53796e7461783a3a50726f6772616d2c0a2020626f64793a20287265636f726420556f7258436f72652e53796e7461783a3a50726f6772616d207b626f64696573203a3d20286e696c20556f7258436f72652e53796e7461783a3a426f6479292c2064696374696f6e617279203a3d20286e696c20556f7258436f72652e53796e7461783a3a42696e64696e67292c20706f696e7465725769647468203a3d2036342c20626967456e6469616e203a3d2066616c73652c20676c6f62616c73203a3d20307d290a7d0a5c656e647b73656d616e7469636d6f64756c657d0a5c656e647b6c65786c65616e7d0a),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
-
-theorem{
-  name: lists_bodies_as_a_balanced_append,
-  parameters: [],
-  statement: ((bodyList 0 3 3) = 0x287072696d20617070656e642028636f6e732028626f6479302920286e696c20556f7258436f72652e53796e7461783a3a426f6479292920287072696d20617070656e642028636f6e732028626f6479312920286e696c20556f7258436f72652e53796e7461783a3a426f647929292028636f6e732028626f6479322920286e696c20556f7258436f72652e53796e7461783a3a426f64792929203a20284c69737420556f7258436f72652e53796e7461783a3a426f64792929203a20284c69737420556f7258436f72652e53796e7461783a3a426f64792929),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: writes_a_block_as_its_term,
-  parameters: [],
-  statement: ((Facets.Print::printBlock (record UorXCore.Syntax::Block {statements := (nil UorXCore.Syntax::Statement), terminator := (ctor UorXCore.Syntax::Terminator.exit), catch := (ctor Option.none [UorXCore.Syntax::Place])})) = 0x287265636f726420556f7258436f72652e53796e7461783a3a426c6f636b207b73746174656d656e7473203a3d20286e696c20556f7258436f72652e53796e7461783a3a53746174656d656e74292c207465726d696e61746f72203a3d202863746f7220556f7258436f72652e53796e7461783a3a5465726d696e61746f722e65786974292c206361746368203a3d202863746f72204f7074696f6e2e6e6f6e65205b556f7258436f72652e53796e7461783a3a506c6163655d297d29),
-  proof: reflexivity{},
+  body: (Facets.Text::join (cons (UorXCore.Bits::bytes "\\begin{lexlean}{") (cons name (cons (UorXCore.Bits::bytes "}\n\\useglossary{lexlean.std.bool@1.2.0}\n\\useglossary{lexlean.std.nat@1.2.0}\n\\importmodule{UorXCore.Syntax}\n\\title{Natural number addition}\n\\begin{semanticmodule}\n") (bodyDefinitions (project program bodies) 0 (cons (programDefinition program) (cons (UorXCore.Bits::bytes "\\end{semanticmodule}\n\\end{lexlean}\n") (nil Bytes)))))))),
   axioms: [Quot.sound, propext]
 }
 \end{semanticmodule}

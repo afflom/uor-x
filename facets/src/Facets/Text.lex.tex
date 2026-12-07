@@ -1,6 +1,7 @@
 \begin{lexlean}{Facets.Text}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Bits}
 \title{Natural number addition}
 \begin{semanticmodule}
 definition{
@@ -28,7 +29,7 @@ definition{
   name: decimalGlyphs,
   parameters: [],
   result: Bytes,
-  body: 0x30313233343536373839
+  body: (UorXCore.Bits::bytes "0123456789")
 }
 
 definition{
@@ -42,14 +43,14 @@ definition{
   name: hexGlyphs,
   parameters: [],
   result: Bytes,
-  body: 0x30313233343536373839616263646566
+  body: (UorXCore.Bits::bytes "0123456789abcdef")
 }
 
 definition{
   name: upperHexGlyphs,
   parameters: [],
   result: Bytes,
-  body: 0x30313233343536373839414243444546
+  body: (UorXCore.Bits::bytes "0123456789ABCDEF")
 }
 
 definition{
@@ -63,7 +64,7 @@ definition{
   name: binaryGlyphs,
   parameters: [],
   result: Bytes,
-  body: 0x3031
+  body: (UorXCore.Bits::bytes "01")
 }
 
 definition{
@@ -76,56 +77,56 @@ definition{
   name: newline,
   parameters: [],
   result: Bytes,
-  body: 0x0a
+  body: (UorXCore.Bits::bytes "\n")
 }
 
 definition{
   name: tab,
   parameters: [],
   result: Bytes,
-  body: 0x09
+  body: (UorXCore.Bits::bytes "\t")
 }
 
 definition{
   name: carriageReturn,
   parameters: [],
   result: Bytes,
-  body: 0x0d
+  body: (UorXCore.Bits::bytes "\r")
 }
 
 definition{
   name: space,
   parameters: [],
   result: Bytes,
-  body: 0x20
+  body: (UorXCore.Bits::bytes " ")
 }
 
 definition{
   name: quote,
   parameters: [],
   result: Bytes,
-  body: 0x22
+  body: (UorXCore.Bits::bytes "\"")
 }
 
 definition{
   name: backslash,
   parameters: [],
   result: Bytes,
-  body: 0x5c
+  body: (UorXCore.Bits::bytes "\\")
 }
 
 definition{
   name: percent,
   parameters: [],
   result: Bytes,
-  body: 0x25
+  body: (UorXCore.Bits::bytes "\u0025")
 }
 
 definition{
   name: deleteControl,
   parameters: [],
   result: Bytes,
-  body: 0x7f
+  body: (UorXCore.Bits::bytes "\u007f")
 }
 
 definition{
@@ -263,7 +264,7 @@ definition{
   name: field,
   parameters: [tag : Bytes, value : Bytes],
   result: Bytes,
-  body: (line (cat tag (cat 0x3a20 value)))
+  body: (line (cat tag (cat (UorXCore.Bits::bytes ": ") value)))
 }
 
 definition{
@@ -442,21 +443,21 @@ definition{
   name: escapePrefix,
   parameters: [],
   result: Nat,
-  body: (prim length 0x5c75 : Nat)
+  body: (prim length (UorXCore.Bits::bytes "\\u") : Nat)
 }
 
 definition{
   name: shortEscape,
   parameters: [],
   result: Bytes,
-  body: 0x5c7558585858
+  body: (UorXCore.Bits::bytes "\\uXXXX")
 }
 
 definition{
   name: longEscape,
   parameters: [],
   result: Bytes,
-  body: 0x5c555858585858585858
+  body: (UorXCore.Bits::bytes "\\UXXXXXXXX")
 }
 
 definition{
@@ -491,7 +492,7 @@ definition{
   name: utf8TrailMark,
   parameters: [],
   result: Bytes,
-  body: 0x3130
+  body: (UorXCore.Bits::bytes "10")
 }
 
 definition{
@@ -613,7 +614,7 @@ definition{
   result: (List Bytes),
   body: (match terms
     | List.nil => (cons ending after)
-    | List.cons head tail => (cons 0x28636f6e7320 (cons head (cons (space) (consTerms tail ending (cons 0x29 after)))))),
+    | List.cons head tail => (cons (UorXCore.Bits::bytes "(cons ") (cons head (cons (space) (consTerms tail ending (cons (UorXCore.Bits::bytes ")") after)))))),
   recursive_argument: terms
 }
 
@@ -635,30 +636,6 @@ definition{
 }
 
 theorem{
-  name: writes_lower_case_hex,
-  parameters: [],
-  statement: ((hex 0x00abff) = 0x303061626666),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
-
-theorem{
-  name: names_bytes_by_their_glyphs_1,
-  parameters: [],
-  statement: ((code 0x41) = 65),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
-
-theorem{
-  name: names_bytes_by_their_glyphs_2,
-  parameters: [],
-  statement: ((code (newline)) = 10),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
-
-theorem{
   name: names_bytes_by_their_glyphs_3,
   parameters: [],
   statement: ((byteCount) = 256),
@@ -671,91 +648,6 @@ theorem{
   statement: ((noByte) = (byteAt 0x 0)),
   proof: reflexivity{},
   axioms: [Quot.sound, propext]
-}
-
-theorem{
-  name: reads_hex_spellings_1,
-  parameters: [],
-  statement: ((hexOf 0x44383030) = 55296),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
-
-theorem{
-  name: reads_hex_spellings_2,
-  parameters: [],
-  statement: ((hexOf 0x3130303030) = 65536),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
-
-theorem{
-  name: reads_hex_spellings_3,
-  parameters: [],
-  statement: ((hexNumber 0x7a7a 0 2) = (ctor Option.none [Nat])),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
-
-theorem{
-  name: reads_hex_spellings_4,
-  parameters: [],
-  statement: ((hexValue (code 0x46)) = 15),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
-
-theorem{
-  name: reads_escaped_points_2,
-  parameters: [],
-  statement: ((escapedPoint 0x5c553030303146363030 0 (longEscape)) = (ctor Option.some [Nat] 128512)),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
-
-theorem{
-  name: writes_string_literals,
-  parameters: [],
-  statement: ((lexString 0x61225c0a257fc285c2a0) = 0x22615c225c5c5c75303030615c75303032355c75303037665c7530303835c2a022),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
-
-theorem{
-  name: pads_digits_1,
-  parameters: [],
-  statement: ((padded (hexGlyphs) 4 233) = 0x30306539),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: pads_digits_2,
-  parameters: [],
-  statement: ((padded (decimalGlyphs) 2 4096) = 0x34303936),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: reads_escaped_points_3,
-  parameters: [],
-  statement: ((byteDigits) = 2),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
-
-theorem{
-  name: orders_bytes_unsigned_and_prefix_first,
-  parameters: [],
-  statement: (((before 0x6162 0x6163) = true) /\ (((before 0x6163 0x6162) = false) /\ (((before 0x61 0x6162) = true) /\ (((before 0x6162 0x6162) = false) /\ ((before 0x7f 0x80) = true))))),
-  proof: decide{},
-  axioms: [Quot.sound, propext]
-}
-
-theorem{
-  name: joins_in_order,
-  parameters: [],
-  statement: ((join (cons 0x61 (cons 0x62 (cons 0x63 (cons 0x64 (cons 0x65 (nil Bytes))))))) = 0x6162636465),
-  proof: reflexivity{}
 }
 \end{semanticmodule}
 \end{lexlean}

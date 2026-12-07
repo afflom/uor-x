@@ -2,54 +2,153 @@
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{Facets.Text}
+\importmodule{UorXCore.Bits}
 \title{Natural number addition}
 \begin{semanticmodule}
 theorem{
   name: writes_decimals,
   parameters: [],
-  statement: ((Facets.Text::decimal 4096) = (prim utf8_encode "4096" : Bytes)),
+  statement: ((Facets.Text::decimal 4096) = (UorXCore.Bits::bytes "4096")),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: writes_lower_case_hex,
+  parameters: [],
+  statement: ((Facets.Text::hex 0x00abff) = (UorXCore.Bits::bytes "00abff")),
   proof: reflexivity{}
 }
 
 theorem{
   name: finds_and_bounds,
   parameters: [],
-  statement: (((Facets.Text::find (prim utf8_encode "name = x" : Bytes) (prim utf8_encode "=" : Bytes)) = (ctor Option.some [Nat] 5)) /\ (((Facets.Text::find (prim utf8_encode "abc" : Bytes) (prim utf8_encode "d" : Bytes)) = (ctor Option.none [Nat])) /\ (((Facets.Text::begins (prim utf8_encode "[[package]]" : Bytes) (prim utf8_encode "[[" : Bytes)) = true) /\ ((Facets.Text::ends (prim utf8_encode "x.json" : Bytes) (prim utf8_encode ".json" : Bytes)) = true)))),
+  statement: (((Facets.Text::find (UorXCore.Bits::bytes "name = x") (UorXCore.Bits::bytes "=")) = (ctor Option.some [Nat] 5)) /\ (((Facets.Text::find (UorXCore.Bits::bytes "abc") (UorXCore.Bits::bytes "d")) = (ctor Option.none [Nat])) /\ (((Facets.Text::begins (UorXCore.Bits::bytes "[[package]]") (UorXCore.Bits::bytes "[[")) = true) /\ ((Facets.Text::ends (UorXCore.Bits::bytes "x.json") (UorXCore.Bits::bytes ".json")) = true)))),
   proof: decide{}
+}
+
+theorem{
+  name: names_bytes_by_their_glyphs_1,
+  parameters: [],
+  statement: ((Facets.Text::code (UorXCore.Bits::bytes "A")) = 65),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: names_bytes_by_their_glyphs_2,
+  parameters: [],
+  statement: ((Facets.Text::code (Facets.Text::newline)) = 10),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: reads_hex_spellings_1,
+  parameters: [],
+  statement: ((Facets.Text::hexOf (UorXCore.Bits::bytes "D800")) = 55296),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: reads_hex_spellings_2,
+  parameters: [],
+  statement: ((Facets.Text::hexOf (UorXCore.Bits::bytes "10000")) = 65536),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: reads_hex_spellings_3,
+  parameters: [],
+  statement: ((Facets.Text::hexNumber (UorXCore.Bits::bytes "zz") 0 2) = (ctor Option.none [Nat])),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: reads_hex_spellings_4,
+  parameters: [],
+  statement: ((Facets.Text::hexValue (Facets.Text::code (UorXCore.Bits::bytes "F"))) = 15),
+  proof: reflexivity{}
 }
 
 theorem{
   name: encodes_utf8_by_rfc_3629_1,
   parameters: [],
-  statement: ((Facets.Text::utf8 65) = (prim utf8_encode "A" : Bytes)),
+  statement: ((Facets.Text::utf8 65) = (UorXCore.Bits::bytes "A")),
   proof: reflexivity{}
 }
 
 theorem{
   name: encodes_utf8_by_rfc_3629_2,
   parameters: [],
-  statement: ((Facets.Text::utf8 233) = (prim utf8_encode "é" : Bytes)),
+  statement: ((Facets.Text::utf8 233) = (UorXCore.Bits::bytes "é")),
   proof: reflexivity{}
 }
 
 theorem{
   name: encodes_utf8_by_rfc_3629_3,
   parameters: [],
-  statement: ((Facets.Text::utf8 8364) = (prim utf8_encode "€" : Bytes)),
+  statement: ((Facets.Text::utf8 8364) = (UorXCore.Bits::bytes "€")),
   proof: reflexivity{}
 }
 
 theorem{
   name: encodes_utf8_by_rfc_3629_4,
   parameters: [],
-  statement: ((Facets.Text::utf8 128512) = (prim utf8_encode "😀" : Bytes)),
+  statement: ((Facets.Text::utf8 128512) = (UorXCore.Bits::bytes "😀")),
   proof: reflexivity{}
 }
 
 theorem{
   name: reads_escaped_points_1,
   parameters: [],
-  statement: ((Facets.Text::escapedPoint (prim utf8_encode "\\u00e9" : Bytes) 0 (Facets.Text::shortEscape)) = (ctor Option.some [Nat] 233)),
+  statement: ((Facets.Text::escapedPoint (UorXCore.Bits::bytes "\\u00e9") 0 (Facets.Text::shortEscape)) = (ctor Option.some [Nat] 233)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: reads_escaped_points_2,
+  parameters: [],
+  statement: ((Facets.Text::escapedPoint (UorXCore.Bits::bytes "\\U0001F600") 0 (Facets.Text::longEscape)) = (ctor Option.some [Nat] 128512)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: writes_string_literals,
+  parameters: [],
+  statement: ((Facets.Text::lexString (UorXCore.Bits::bytes "a\"\\\n\u0025\u007f\u0085\u00a0")) = (UorXCore.Bits::bytes "\"a\\\"\\\\\\u000a\\u0025\\u007f\\u0085\u00a0\"")),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: pads_digits_1,
+  parameters: [],
+  statement: ((Facets.Text::padded (Facets.Text::hexGlyphs) 4 233) = (UorXCore.Bits::bytes "00e9")),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: pads_digits_2,
+  parameters: [],
+  statement: ((Facets.Text::padded (Facets.Text::decimalGlyphs) 2 4096) = (UorXCore.Bits::bytes "4096")),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: reads_escaped_points_3,
+  parameters: [],
+  statement: ((Facets.Text::byteDigits) = 2),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: orders_bytes_unsigned_and_prefix_first,
+  parameters: [],
+  statement: (((Facets.Text::before (UorXCore.Bits::bytes "ab") (UorXCore.Bits::bytes "ac")) = true) /\ (((Facets.Text::before (UorXCore.Bits::bytes "ac") (UorXCore.Bits::bytes "ab")) = false) /\ (((Facets.Text::before (UorXCore.Bits::bytes "a") (UorXCore.Bits::bytes "ab")) = true) /\ (((Facets.Text::before (UorXCore.Bits::bytes "ab") (UorXCore.Bits::bytes "ab")) = false) /\ ((Facets.Text::before 0x7f 0x80) = true))))),
+  proof: decide{}
+}
+
+theorem{
+  name: joins_in_order,
+  parameters: [],
+  statement: ((Facets.Text::join (cons (UorXCore.Bits::bytes "a") (cons (UorXCore.Bits::bytes "b") (cons (UorXCore.Bits::bytes "c") (cons (UorXCore.Bits::bytes "d") (cons (UorXCore.Bits::bytes "e") (nil Bytes))))))) = (UorXCore.Bits::bytes "abcde")),
   proof: reflexivity{}
 }
 \end{semanticmodule}

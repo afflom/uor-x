@@ -3,13 +3,14 @@
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{UorXCore.Structure}
 \importmodule{Facets.Text}
+\importmodule{UorXCore.Bits}
 \title{Natural number addition}
 \begin{semanticmodule}
 definition{
   name: mediaType,
   parameters: [],
   result: Bytes,
-  body: 0x746578742f782d6c65786c65616e3b66616365743d65666665637473
+  body: (UorXCore.Bits::bytes "text/x-lexlean;facet=effects")
 }
 
 definition{
@@ -250,7 +251,7 @@ definition{
   name: stringList,
   parameters: [items : (List Bytes)],
   result: Bytes,
-  body: (Facets.Text::join (Facets.Text::consTerms (literals items) 0x286e696c20537472696e6729 (nil Bytes))),
+  body: (Facets.Text::join (Facets.Text::consTerms (literals items) (UorXCore.Bits::bytes "(nil String)") (nil Bytes))),
   axioms: [Quot.sound, propext]
 }
 
@@ -258,7 +259,7 @@ definition{
   name: assetTerm,
   parameters: [operation : Nat, component : Nat],
   result: Bytes,
-  body: (Facets.Text::join (cons 0x287265636f726420556f72584661636574732e466f756e646174696f6e2e5365633a3a4173736574207b696e646578203a3d20 (cons (Facets.Text::decimal operation) (cons 0x2c20636f6d706f6e656e74496e646578203a3d20 (cons (Facets.Text::decimal component) (cons 0x7d29 (nil Bytes)))))))
+  body: (Facets.Text::join (cons (UorXCore.Bits::bytes "(record UorXFacets.Foundation.Sec::Asset {index := ") (cons (Facets.Text::decimal operation) (cons (UorXCore.Bits::bytes ", componentIndex := ") (cons (Facets.Text::decimal component) (cons (UorXCore.Bits::bytes "})") (nil Bytes)))))))
 }
 
 definition{
@@ -279,7 +280,7 @@ definition{
   name: assets,
   parameters: [effects : (List UorXCore.Structure::Effect)],
   result: Bytes,
-  body: (Facets.Text::join (Facets.Text::consTerms (assetTerms (ranks (operationsOf effects)) (ranks (componentsOf effects)) (firsts (sorted (ctor Order.byKey) (entriesFrom (pairsOf effects) 0))) 0) 0x286e696c20556f72584661636574732e466f756e646174696f6e2e5365633a3a417373657429 (nil Bytes))),
+  body: (Facets.Text::join (Facets.Text::consTerms (assetTerms (ranks (operationsOf effects)) (ranks (componentsOf effects)) (firsts (sorted (ctor Order.byKey) (entriesFrom (pairsOf effects) 0))) 0) (UorXCore.Bits::bytes "(nil UorXFacets.Foundation.Sec::Asset)") (nil Bytes))),
   axioms: [Quot.sound, propext]
 }
 
@@ -287,38 +288,14 @@ definition{
   name: generate,
   parameters: [name : Bytes, effects : (List UorXCore.Structure::Effect)],
   result: Bytes,
-  body: (let operations : (List Bytes) := (distinct (operationsOf effects)); (let components : (List Bytes) := (distinct (componentsOf effects)); (Facets.Text::join (cons 0x5c626567696e7b6c65786c65616e7d7b (cons name (cons 0x7d0a5c757365676c6f73736172797b6c65786c65616e2e7374642e626f6f6c40312e322e307d0a5c757365676c6f73736172797b6c65786c65616e2e7374642e6e617440312e322e307d0a5c696d706f72746d6f64756c657b556f72584661636574732e466f756e646174696f6e2e5365637d0a5c7469746c657b4e61747572616c206e756d626572206164646974696f6e7d0a5c626567696e7b73656d616e7469636d6f64756c657d0a646566696e6974696f6e7b0a20206e616d653a206f7065726174696f6e732c0a2020706172616d65746572733a205b5d2c0a2020726573756c743a20284c69737420537472696e67292c0a2020626f64793a20 (cons (stringList operations) (cons 0x0a7d0a0a646566696e6974696f6e7b0a20206e616d653a20636f6d706f6e656e74732c0a2020706172616d65746572733a205b5d2c0a2020726573756c743a20284c69737420537472696e67292c0a2020626f64793a20 (cons (stringList components) (cons 0x0a7d0a0a646566696e6974696f6e7b0a20206e616d653a206173736574732c0a2020706172616d65746572733a205b5d2c0a2020726573756c743a20284c69737420556f72584661636574732e466f756e646174696f6e2e5365633a3a4173736574292c0a2020626f64793a20 (cons (assets effects) (cons 0x0a7d0a5c656e647b73656d616e7469636d6f64756c657d0a5c656e647b6c65786c65616e7d0a (nil Bytes))))))))))))),
-  axioms: [Quot.sound, propext]
-}
-
-theorem{
-  name: keeps_each_operation_once_in_first_order,
-  parameters: [],
-  statement: ((distinct (cons 0x66732e72656164 (cons 0x636c6f636b2e6e6f77 (cons 0x66732e72656164 (nil Bytes))))) = (cons 0x66732e72656164 (cons 0x636c6f636b2e6e6f77 (nil Bytes)))),
-  proof: reflexivity{},
+  body: (let operations : (List Bytes) := (distinct (operationsOf effects)); (let components : (List Bytes) := (distinct (componentsOf effects)); (Facets.Text::join (cons (UorXCore.Bits::bytes "\\begin{lexlean}{") (cons name (cons (UorXCore.Bits::bytes "}\n\\useglossary{lexlean.std.bool@1.2.0}\n\\useglossary{lexlean.std.nat@1.2.0}\n\\importmodule{UorXFacets.Foundation.Sec}\n\\title{Natural number addition}\n\\begin{semanticmodule}\ndefinition{\n  name: operations,\n  parameters: [],\n  result: (List String),\n  body: ") (cons (stringList operations) (cons (UorXCore.Bits::bytes "\n}\n\ndefinition{\n  name: components,\n  parameters: [],\n  result: (List String),\n  body: ") (cons (stringList components) (cons (UorXCore.Bits::bytes "\n}\n\ndefinition{\n  name: assets,\n  parameters: [],\n  result: (List UorXFacets.Foundation.Sec::Asset),\n  body: ") (cons (assets effects) (cons (UorXCore.Bits::bytes "\n}\n\\end{semanticmodule}\n\\end{lexlean}\n") (nil Bytes))))))))))))),
   axioms: [Quot.sound, propext]
 }
 
 theorem{
   name: writes_no_asset_without_an_effect,
   parameters: [],
-  statement: ((assets (nil UorXCore.Structure::Effect)) = 0x286e696c20556f72584661636574732e466f756e646174696f6e2e5365633a3a417373657429),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
-
-theorem{
-  name: ranks_each_item_by_its_first_occurrence,
-  parameters: [],
-  statement: ((ranks (cons 0x66732e72656164 (cons 0x636c6f636b2e6e6f77 (cons 0x66732e72656164 (cons 0x6e65742e676574 (cons 0x636c6f636b2e6e6f77 (nil Bytes))))))) = (cons 0 (cons 1 (cons 0 (cons 2 (cons 1 (nil Nat))))))),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
-
-theorem{
-  name: keeps_first_occurrences_unsorted,
-  parameters: [],
-  statement: ((distinct (cons 0x66732e72656164 (cons 0x636c6f636b2e6e6f77 (cons 0x66732e72656164 (cons 0x6e65742e676574 (cons 0x636c6f636b2e6e6f77 (nil Bytes))))))) = (cons 0x66732e72656164 (cons 0x636c6f636b2e6e6f77 (cons 0x6e65742e676574 (nil Bytes))))),
+  statement: ((assets (nil UorXCore.Structure::Effect)) = (UorXCore.Bits::bytes "(nil UorXFacets.Foundation.Sec::Asset)")),
   proof: reflexivity{},
   axioms: [Quot.sound, propext]
 }

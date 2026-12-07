@@ -1,0 +1,32 @@
+\begin{lexlean}{Facets.Behaviour.Equations}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Facets.Behaviour}
+\importmodule{UorXCore.Syntax}
+\importmodule{Facets.Text}
+\importmodule{Facets.Print}
+\importmodule{UorXCore.Bits}
+\title{Natural number addition}
+\begin{semanticmodule}
+theorem{
+  name: writes_an_empty_program,
+  parameters: [],
+  statement: ((Facets.Behaviour::generate (UorXCore.Bits::bytes "Unit") (record UorXCore.Syntax::Program {bodies := (nil UorXCore.Syntax::Body), dictionary := (nil UorXCore.Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0})) = (UorXCore.Bits::bytes "\\begin{lexlean}{Unit}\n\\useglossary{lexlean.std.bool@1.2.0}\n\\useglossary{lexlean.std.nat@1.2.0}\n\\importmodule{UorXCore.Syntax}\n\\title{Natural number addition}\n\\begin{semanticmodule}\ndefinition{\n  name: program,\n  parameters: [],\n  result: UorXCore.Syntax::Program,\n  body: (record UorXCore.Syntax::Program {bodies := (nil UorXCore.Syntax::Body), dictionary := (nil UorXCore.Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0})\n}\n\\end{semanticmodule}\n\\end{lexlean}\n")),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: lists_bodies_as_a_balanced_append,
+  parameters: [],
+  statement: ((Facets.Behaviour::bodyList 0 3 3) = (UorXCore.Bits::bytes "(prim append (cons (body0) (nil UorXCore.Syntax::Body)) (prim append (cons (body1) (nil UorXCore.Syntax::Body)) (cons (body2) (nil UorXCore.Syntax::Body)) : (List UorXCore.Syntax::Body)) : (List UorXCore.Syntax::Body))")),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: writes_a_block_as_its_term,
+  parameters: [],
+  statement: ((Facets.Print::printBlock (record UorXCore.Syntax::Block {statements := (nil UorXCore.Syntax::Statement), terminator := (ctor UorXCore.Syntax::Terminator.exit), catch := (ctor Option.none [UorXCore.Syntax::Place])})) = (UorXCore.Bits::bytes "(record UorXCore.Syntax::Block {statements := (nil UorXCore.Syntax::Statement), terminator := (ctor UorXCore.Syntax::Terminator.exit), catch := (ctor Option.none [UorXCore.Syntax::Place])})")),
+  proof: reflexivity{}
+}
+\end{semanticmodule}
+\end{lexlean}

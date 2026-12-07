@@ -1,7 +1,7 @@
 spec = "lexlean/lock/2"
 language = "1.2"
 compiler_semantics = "4b3ed2378d6c43bb32a41d466cf140337e8b1cedc5e1f345aaf3395f488f63a9"
-project_config_sha256 = "cacb481d8fceea37c88cd307db895388ffc75f261a99f5197af24b326efdfe60"
+project_config_sha256 = "61579111caefd537ea9fe5e6fd3c4ff2cedcd8a2325f29d915fd3cf1822dd604"
 lean_toolchain = "leanprover/lean4:v4.32.2"
 
 [[workspace_file]]
@@ -52,6 +52,6 @@ version = "0.1.0"
 kind = "path"
 source = "core"
 module_prefix = "UorXCore"
-tree_sha256 = "f15e053382d8c294e02c32caab7325a5819dcb4ff5b1ecd90e1789a25178f420"
+tree_sha256 = "9638a5c452b4751ec81add1149c0a354e89c4acce6fa21737cf9a9b26b791599"
 manifest_sha256 = "509472e2aa04369cbe6c4dbb2aec5a04ccd588a3ce2119b04298f63b7e88b3f7"
 imports = []

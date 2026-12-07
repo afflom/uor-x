@@ -17,17 +17,14 @@ Shared modules:
 
 * `Facets.Text`: byte-string helpers (digits in any glyph table, hex,
   search, join, UTF-8, LexLean string literals `lexString`, byte order `before`).
-  Bytes are compared one byte at a time, because
-  `decide` cannot reduce `prim equal` or `prim slice` on `Bytes` in the pinned
-  Lean. Every number comes from a table: a base is the length of its glyph
+  `same` and `before` compare one byte at a time. Every number comes from a table: a base is the length of its glyph
   table (`binaryGlyphs`, `decimalGlyphs`, `hexGlyphs`), the byte count is the
   length of `everyByte`, UTF-8's lead and trailing marks come from the byte
   count and RFC 3629's trailing mark `10` (`utf8TrailMark`), a `\u` escape's
   width from its spelling (`shortEscape`), and the C0/C1 control ranges from
   ASCII (`controlCount` is the code of the space, `asciiCount` half the byte
   count). `before` orders bytes like `prim compare_bytes` (unsigned, with a prefix
-  first). It is written out byte by byte because the kernel cannot reduce
-  `compare_bytes`.
+  first).
 
   Output is built as a list of pieces and concatenated once by `join`. `join`
   appends adjacent pairs, halving the list each round, so every byte is copied
@@ -51,11 +48,16 @@ Shared modules:
 
 ## Authoring
 
-`src/**/*.lex.tex` is the source. Byte strings are written `0x...` (hex), so
-that the kernel can compute through them: `prim utf8_encode` of a string
-literal does not reduce under `rfl` or `decide`. A byte that logic tests for
-has a name in `Facets.Text` (`newline`, `tab`, `quote`, `percent`, ...).
-`Facets.Print` alone is generated (`tools/codecs.sh`).
+`src/**/*.lex.tex` is the source. Text is written as text: a byte string that
+is text is `(UorXCore.Bits::bytes "...")`, the UTF-8 encoding of a LexLean
+string literal (JSON escapes; `%` is written `\u0025`, since a raw `%` starts a
+TeX comment). The host folds those calls at link, so the guest pays nothing.
+Only bytes that are not text stay `0x...`: `everyByte` (the byte table), the
+empty string `0x`, the NUL that separates an effect's operation from its body
+in a sort key, and test inputs that are bytes rather than text (`0x00abff`,
+`0x7f`/`0x80`). A byte that logic tests for has a name in `Facets.Text`
+(`newline`, `tab`, `quote`, `percent`, ...). `Facets.Print` alone is generated
+(`tools/codecs.sh`).
 
 A closed equation that only computes (`reflexivity{}`, `decide{}`) is an equation
 check instead of a kernel theorem: it lives in `equations/Facets/<M>/Equations.lex.tex`
@@ -75,12 +77,17 @@ observes.
 
 ## What is proved and what is tested
 
-Evaluated on the guest (`equations/`): `Facets.Text`'s decimal, search and UTF-8
-facts (RFC 3629's four lengths) and an escape read back.
+Proved by Lean's kernel (`reflexivity{}`, in `src`): the facts that reduce
+without encoding text, such as the byte count, the empty-input outputs
+(`writes_the_header_row_first`, `writes_no_asset_without_an_effect`) and every
+axiom policy.
 
-Proved by Lean's kernel (`reflexivity{}`): each facet's output on a small
-fixed input (an SPDX document, a coverage table, the asset rows, an empty
-program's behaviour module, a body's printed term). Proofs of real-sized
-inputs are not attempted: the kernel's call-by-name reduction of fuelled
-recursion runs out of memory past a few dozen input bytes, so larger inputs
-are tested by running the exported code (see `app/README.md`).
+Checked on the Verdant guest (`equations/**/Equations.lex.tex`, run by
+`tools/equations.sh facets`): the facts that compute through text written as
+`UorXCore.Bits::bytes`, which Lean's kernel does not reduce: each facet's output
+on a small fixed input (an SPDX document, a coverage cell, the asset rows, an
+empty program's behaviour module, a body's printed term) and `Facets.Text`'s
+digits, hex, search, UTF-8, escapes, string literals, order and join. Verdant is
+the runtime, so these are evaluated by the evaluator guest, unfolded by nothing
+else. Larger inputs are tested by running the exported code (see
+`app/README.md`).

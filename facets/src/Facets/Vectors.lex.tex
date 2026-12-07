@@ -5,27 +5,28 @@
 \importmodule{UorXCore.Structure}
 \importmodule{UorXCore.Syntax}
 \importmodule{Facets.Text}
+\importmodule{UorXCore.Bits}
 \title{Natural number addition}
 \begin{semanticmodule}
 definition{
   name: mediaType,
   parameters: [],
   result: Bytes,
-  body: 0x746578742f782d6c65786c65616e3b66616365743d766563746f7273
+  body: (UorXCore.Bits::bytes "text/x-lexlean;facet=vectors")
 }
 
 definition{
   name: request,
   parameters: [run : UorXCore.Census::TestRun],
   result: Bytes,
-  body: (Facets.Text::cat 0x7465737420 (prim utf8_encode (project (project run test) name) : Bytes))
+  body: (Facets.Text::cat (UorXCore.Bits::bytes "test ") (prim utf8_encode (project (project run test) name) : Bytes))
 }
 
 definition{
   name: response,
   parameters: [run : UorXCore.Census::TestRun],
   result: Bytes,
-  body: (Facets.Text::cat (if (UorXCore.Census::passes run) then 0x7061737320 else 0x6661696c20) (prim utf8_encode (UorXCore.Census::renderOutcome (project run outcome)) : Bytes)),
+  body: (Facets.Text::cat (if (UorXCore.Census::passes run) then (UorXCore.Bits::bytes "pass ") else (UorXCore.Bits::bytes "fail ")) (prim utf8_encode (UorXCore.Census::renderOutcome (project run outcome)) : Bytes)),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -33,7 +34,7 @@ definition{
   name: vector,
   parameters: [run : UorXCore.Census::TestRun],
   result: Bytes,
-  body: (Facets.Text::join (cons 0x287265636f726420556f72584661636574732e466f756e646174696f6e2e566965772e546578742e56312e4d6f64656c3a3a416363657074616e6365566563746f72207b72657175657374203a3d20287072696d20757466385f656e636f646520 (cons (Facets.Text::lexString (request run)) (cons 0x203a204279746573292c20726573706f6e7365203a3d20287072696d20757466385f656e636f646520 (cons (Facets.Text::lexString (response run)) (cons 0x203a204279746573297d29 (nil Bytes))))))),
+  body: (Facets.Text::join (cons (UorXCore.Bits::bytes "(record UorXFacets.Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode ") (cons (Facets.Text::lexString (request run)) (cons (UorXCore.Bits::bytes " : Bytes), response := (prim utf8_encode ") (cons (Facets.Text::lexString (response run)) (cons (UorXCore.Bits::bytes " : Bytes)})") (nil Bytes))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -52,7 +53,7 @@ definition{
   name: vectors,
   parameters: [runs : (List UorXCore.Census::TestRun)],
   result: Bytes,
-  body: (Facets.Text::join (Facets.Text::consTerms (vectorTerms runs) 0x286e696c20556f72584661636574732e466f756e646174696f6e2e566965772e546578742e56312e4d6f64656c3a3a416363657074616e6365566563746f7229 (nil Bytes))),
+  body: (Facets.Text::join (Facets.Text::consTerms (vectorTerms runs) (UorXCore.Bits::bytes "(nil UorXFacets.Foundation.View.Text.V1.Model::AcceptanceVector)") (nil Bytes))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -60,7 +61,7 @@ definition{
   name: generate,
   parameters: [name : Bytes, runs : (List UorXCore.Census::TestRun)],
   result: Bytes,
-  body: (Facets.Text::join (cons 0x5c626567696e7b6c65786c65616e7d7b (cons name (cons 0x7d0a5c757365676c6f73736172797b6c65786c65616e2e7374642e626f6f6c40312e322e307d0a5c757365676c6f73736172797b6c65786c65616e2e7374642e6e617440312e322e307d0a5c696d706f72746d6f64756c657b556f72584661636574732e466f756e646174696f6e2e566965772e546578742e56312e4d6f64656c7d0a5c7469746c657b4e61747572616c206e756d626572206164646974696f6e7d0a5c626567696e7b73656d616e7469636d6f64756c657d0a646566696e6974696f6e7b0a20206e616d653a20616363657074616e6365566563746f72732c0a2020706172616d65746572733a205b5d2c0a2020726573756c743a20284c69737420556f72584661636574732e466f756e646174696f6e2e566965772e546578742e56312e4d6f64656c3a3a416363657074616e6365566563746f72292c0a2020626f64793a20 (cons (vectors runs) (cons 0x0a7d0a5c656e647b73656d616e7469636d6f64756c657d0a5c656e647b6c65786c65616e7d0a (nil Bytes))))))),
+  body: (Facets.Text::join (cons (UorXCore.Bits::bytes "\\begin{lexlean}{") (cons name (cons (UorXCore.Bits::bytes "}\n\\useglossary{lexlean.std.bool@1.2.0}\n\\useglossary{lexlean.std.nat@1.2.0}\n\\importmodule{UorXFacets.Foundation.View.Text.V1.Model}\n\\title{Natural number addition}\n\\begin{semanticmodule}\ndefinition{\n  name: acceptanceVectors,\n  parameters: [],\n  result: (List UorXFacets.Foundation.View.Text.V1.Model::AcceptanceVector),\n  body: ") (cons (vectors runs) (cons (UorXCore.Bits::bytes "\n}\n\\end{semanticmodule}\n\\end{lexlean}\n") (nil Bytes))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 \end{semanticmodule}
