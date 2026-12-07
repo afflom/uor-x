@@ -197,19 +197,6 @@ What a program needs and does, computed from its core syntax alone:
   are lifted. `effects` counts bodies that make host calls. `residueBodies`
   lists the residue (in the order it is found).
 
-Census's work is near-linear in the program. Names (body paths, dictionary
-names, constructs) are kept in `Index`, a red-black tree ordered by
-`less_than` on `String`, so a lookup or insert costs the log of its size.
-Call targets resolve through one index of body paths and one of the
-dictionary (first binding wins, as `Eval::findBinding`). `frontier` and
-`unlinked` tally each site once against an index of constructs and an index
-of (construct, body) pairs, then sort the ranks with a stable merge sort.
-The residue spreads by a worklist over the reversed call graph (callee to
-callers), marking each body once: O((bodies + calls + sites) log bodies)
-in all. Lean's `String` order brings `propext`, `Quot.sound` and
-`Classical.choice` into these definitions' axioms, and the kernel still
-reduces them: `CensusChecks` checks them by `reflexivity{}`. Rendering builds one list of parts and joins it once (`glue` is
-`join`), so text is linear in its length.
 - `renderValue : Value -> String`, `renderOutcome : Outcome -> String`: one
   text form for outcomes everywhere. Integers read as signed or unsigned
   decimal with a Rust-style suffix (`-5i8`, `7u32`); compound values are
@@ -221,6 +208,32 @@ reduces them: `CensusChecks` checks them by `reflexivity{}`. Rendering builds on
   bytes and no escaping is needed. These use `propext` (the string prelude does), and the kernel
   does not reduce them under `reflexivity{}`: check them by running the
   exported code, as the facets thread does for parsers.
+
+Census's work is near-linear in the program, in three layers:
+
+1. Extraction reads the syntax and gives strings: `undefinedSites` (one
+   `Site {body, construct}` per occurrence) and `blocksCalls` (one
+   `Call.path` / `Call.bound` per call target, in block order).
+2. Naming (`nameOf`) pairs each string with its UTF-8 bytes,
+   `Name {text, key}`. This is the only step that runs `utf8_encode`.
+3. Analysis works on names only: `ranked` (frontier and unlinked ranks),
+   `unlinkedNamed`, `residueNamed`, `liftNamed` over a `Graph {callers,
+   bounds}`. Names are kept in `Index`, a red-black tree ordered by key
+   bytes (`bytesOrder`, written with `prim index`), so a lookup or insert
+   costs the log of the index's size. Call targets resolve through one index
+   of body paths and one of the dictionary (first binding wins, as
+   `Eval::findBinding`). Ranks tally each site once against an index of
+   constructs and an index of (construct, body) pairs, then sort with a
+   stable merge sort. The residue spreads by a worklist over the reversed
+   call graph (callee to callers), marking each body once.
+
+That is O((bodies + calls + sites + bindings) log n) in all, using only
+primitives the guest runs and the kernel reduces. Lean's kernel does not
+reduce `utf8_encode` of a `String`, so `CensusChecks` checks layers 1 and 3
+by `reflexivity{}` (layer 3 on names written with their UTF-8 bytes), and
+layer 2 is the one-line `nameOf`. Rendering builds one list of parts,
+encodes each once and appends them pairwise in rounds (`glue`), so text
+costs its length times the log of its part count.
 
 Kernel-checked examples: `UorXCore.CensusChecks`.
 
@@ -256,7 +269,8 @@ their contents. Fuel is always the caller's. The decimal base is the length of
 `Float::floatPowTen`). `Float::floatIntegral` takes a `Rounding` mode
 (`towardZero`, `down`, `up`, `halfAway`, `tiesEven`), not a numeric code.
 Census's residue worklist is bounded by the program's body count (each
-body is marked at most once), its merge sort by the count of ranks, and
-`decimal` by its argument. The kernel checks run each example with its
+body is marked at most once), its merge sort and `glue`'s append rounds
+by the count of what they combine, a byte comparison by its left key's
+length, and `decimal` by its argument. The kernel checks run each example with its
 measured fuel: the fewest steps that finish it, with one fewer shown to
 exhaust (`Checks::fuelRunsOut`).

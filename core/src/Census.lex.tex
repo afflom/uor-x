@@ -35,61 +35,116 @@ structure{
   fields: [{name: bodies, type: Nat}, {name: lifted, type: Nat}, {name: residue, type: Nat}, {name: effects, type: Nat}]
 }
 
+structure{
+  name: Name,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: text, type: String}, {name: key, type: Bytes}]
+}
+
+inductive{
+  name: Order,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: earlier, fields: []}, {name: level, fields: []}, {name: later, fields: []}]
+}
+
+definition{
+  name: byteAt,
+  parameters: [value : Bytes, offset : Nat],
+  result: (Option Nat),
+  body: (match (prim index value offset : (Option UInt8))
+    | Option.none => (ctor Option.none [Nat])
+    | Option.some byte => (ctor Option.some [Nat] (prim to_nat byte : Nat))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: bytesOrderFrom,
+  parameters: [left : Bytes, right : Bytes, offset : Nat, fuel : Nat],
+  result: Order,
+  body: (match fuel
+    | Nat.zero => (ctor Order.level)
+    | Nat.succ more => (match (byteAt left offset)
+      | Option.none => (match (byteAt right offset)
+        | Option.none => (ctor Order.level)
+        | Option.some r => (ctor Order.earlier))
+      | Option.some l => (match (byteAt right offset)
+        | Option.none => (ctor Order.later)
+        | Option.some r => (if (l <? r) then (ctor Order.earlier) else (if (r <? l) then (ctor Order.later) else (bytesOrderFrom left right (offset + 1) more)))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: bytesOrder,
+  parameters: [left : Bytes, right : Bytes],
+  result: Order,
+  body: (bytesOrderFrom left right 0 ((prim length left : Nat) + 1)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: keyOrder,
+  parameters: [key : Bytes, sub : Bytes, otherKey : Bytes, otherSub : Bytes],
+  result: Order,
+  body: (match (bytesOrder key otherKey)
+    | Order.earlier => (ctor Order.earlier)
+    | Order.later => (ctor Order.later)
+    | Order.level => (bytesOrder sub otherSub)),
+  axioms: [Quot.sound, propext]
+}
+
 inductive{
   name: Index,
   type_parameters: [],
   parameters: [],
-  constructors: [{name: leaf, fields: []}, {name: node, fields: [Bool, Index, String, String, (List String), Index]}]
-}
-
-definition{
-  name: keyBefore,
-  parameters: [key : String, sub : String, otherKey : String, otherSub : String],
-  result: Bool,
-  body: ((prim less_than key otherKey : Bool) || ((prim equal key otherKey : Bool) && (prim less_than sub otherSub : Bool))),
-  axioms: [Classical.choice, Quot.sound, propext]
+  constructors: [{name: leaf, fields: []}, {name: node, fields: [Bool, Index, Bytes, Bytes, (List Name), Index]}]
 }
 
 definition{
   name: find,
-  parameters: [tree : Index, key : String, sub : String],
-  result: (Option (List String)),
+  parameters: [tree : Index, key : Bytes, sub : Bytes],
+  result: (Option (List Name)),
   body: (match tree
-    | Index.leaf => (ctor Option.none [(List String)])
-    | Index.node red left k s values right => (if (keyBefore key sub k s) then (find left key sub) else (if (keyBefore k s key sub) then (find right key sub) else (ctor Option.some [(List String)] values)))),
+    | Index.leaf => (ctor Option.none [(List Name)])
+    | Index.node red left k s values right => (match (keyOrder key sub k s)
+      | Order.earlier => (find left key sub)
+      | Order.later => (find right key sub)
+      | Order.level => (ctor Option.some [(List Name)] values))),
   recursive_argument: tree,
-  axioms: [Classical.choice, Quot.sound, propext]
+  axioms: [Quot.sound, propext]
 }
 
 definition{
   name: valuesOf,
-  parameters: [found : (Option (List String))],
-  result: (List String),
+  parameters: [found : (Option (List Name))],
+  result: (List Name),
   body: (match found
-    | Option.none => (nil String)
+    | Option.none => (nil Name)
     | Option.some values => values)
 }
 
 definition{
   name: holds,
-  parameters: [tree : Index, key : String, sub : String],
+  parameters: [tree : Index, key : Bytes, sub : Bytes],
   result: Bool,
   body: (match (find tree key sub)
     | Option.none => false
     | Option.some values => true),
-  axioms: [Classical.choice, Quot.sound, propext]
+  axioms: [Quot.sound, propext]
 }
 
 definition{
   name: blackNode,
-  parameters: [left : Index, key : String, sub : String, values : (List String), right : Index],
+  parameters: [left : Index, key : Bytes, sub : Bytes, values : (List Name), right : Index],
   result: Index,
   body: (ctor Index.node false left key sub values right)
 }
 
 definition{
   name: leftInner,
-  parameters: [outer : Index, key : String, sub : String, values : (List String), right : Index],
+  parameters: [outer : Index, key : Bytes, sub : Bytes, values : (List Name), right : Index],
   result: Index,
   body: (match outer
     | Index.leaf => (blackNode outer key sub values right)
@@ -100,7 +155,7 @@ definition{
 
 definition{
   name: balanceLeft,
-  parameters: [red : Bool, left : Index, key : String, sub : String, values : (List String), right : Index],
+  parameters: [red : Bool, left : Index, key : Bytes, sub : Bytes, values : (List Name), right : Index],
   result: Index,
   body: (if red then (ctor Index.node true left key sub values right) else (match left
     | Index.leaf => (blackNode left key sub values right)
@@ -111,7 +166,7 @@ definition{
 
 definition{
   name: rightInner,
-  parameters: [left : Index, key : String, sub : String, values : (List String), outer : Index],
+  parameters: [left : Index, key : Bytes, sub : Bytes, values : (List Name), outer : Index],
   result: Index,
   body: (match outer
     | Index.leaf => (blackNode left key sub values outer)
@@ -122,7 +177,7 @@ definition{
 
 definition{
   name: balanceRight,
-  parameters: [red : Bool, left : Index, key : String, sub : String, values : (List String), right : Index],
+  parameters: [red : Bool, left : Index, key : Bytes, sub : Bytes, values : (List Name), right : Index],
   result: Index,
   body: (if red then (ctor Index.node true left key sub values right) else (match right
     | Index.leaf => (blackNode left key sub values right)
@@ -133,23 +188,46 @@ definition{
 
 definition{
   name: grow,
-  parameters: [tree : Index, key : String, sub : String, values : (List String)],
+  parameters: [tree : Index, key : Bytes, sub : Bytes, values : (List Name)],
   result: Index,
   body: (match tree
     | Index.leaf => (ctor Index.node true (ctor Index.leaf) key sub values (ctor Index.leaf))
-    | Index.node red left k s held right => (if (keyBefore key sub k s) then (balanceLeft red (grow left key sub values) k s held right) else (if (keyBefore k s key sub) then (balanceRight red left k s held (grow right key sub values)) else (ctor Index.node red left k s values right)))),
+    | Index.node red left k s held right => (match (keyOrder key sub k s)
+      | Order.earlier => (balanceLeft red (grow left key sub values) k s held right)
+      | Order.later => (balanceRight red left k s held (grow right key sub values))
+      | Order.level => (ctor Index.node red left k s values right))),
   recursive_argument: tree,
-  axioms: [Classical.choice, Quot.sound, propext]
+  axioms: [Quot.sound, propext]
 }
 
 definition{
   name: put,
-  parameters: [tree : Index, key : String, sub : String, values : (List String)],
+  parameters: [tree : Index, key : Bytes, sub : Bytes, values : (List Name)],
   result: Index,
   body: (match (grow tree key sub values)
     | Index.leaf => (ctor Index.leaf)
     | Index.node red left k s held right => (blackNode left k s held right)),
-  axioms: [Classical.choice, Quot.sound, propext]
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: texts,
+  parameters: [names : (List Name)],
+  result: (List String),
+  body: (match names
+    | List.nil => (nil String)
+    | List.cons head rest => (cons (project head text) (texts rest))),
+  recursive_argument: names
+}
+
+definition{
+  name: countNames,
+  parameters: [names : (List Name)],
+  result: Nat,
+  body: (match names
+    | List.nil => 0
+    | List.cons head rest => ((countNames rest) + 1)),
+  recursive_argument: names
 }
 
 definition{
@@ -309,51 +387,126 @@ definition{
   body: (bodiesSites (project program bodies))
 }
 
+inductive{
+  name: Call,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: path, fields: [String]}, {name: bound, fields: [String]}]
+}
+
+definition{
+  name: operandCall,
+  parameters: [op : Syntax::Operand],
+  result: (List Call),
+  body: (match op
+    | Syntax::Operand.constant c => (match c
+      | Syntax::Const.function path => (cons (ctor Call.path path) (nil Call))
+      | Syntax::Const.other text => (nil Call)
+      | Syntax::Const.int a b d => (nil Call)
+      | Syntax::Const.boolean a => (nil Call)
+      | Syntax::Const.character a => (nil Call)
+      | Syntax::Const.text a => (nil Call)
+      | Syntax::Const.unit => (nil Call)
+      | Syntax::Const.variant a b => (nil Call)
+      | Syntax::Const.reference a => (nil Call)
+      | Syntax::Const.value a => (nil Call))
+    | Syntax::Operand.copy p => (nil Call)
+    | Syntax::Operand.move p => (nil Call)
+    | Syntax::Operand.context n => (nil Call))
+}
+
+definition{
+  name: terminatorCall,
+  parameters: [t : Syntax::Terminator],
+  result: (List Call),
+  body: (match t
+    | Syntax::Terminator.call call => (match (project call callee)
+      | Syntax::Callee.body path => (cons (ctor Call.path path) (nil Call))
+      | Syntax::Callee.bound name => (cons (ctor Call.bound name) (nil Call))
+      | Syntax::Callee.value op => (operandCall op)
+      | Syntax::Callee.native name => (nil Call)
+      | Syntax::Callee.host name => (nil Call))
+    | Syntax::Terminator.jump b => (nil Call)
+    | Syntax::Terminator.switch op arms otherwise => (nil Call)
+    | Syntax::Terminator.exit => (nil Call)
+    | Syntax::Terminator.unreachable => (nil Call)
+    | Syntax::Terminator.check c e p b => (nil Call)
+    | Syntax::Terminator.raise op => (nil Call)
+    | Syntax::Terminator.other kind text => (nil Call))
+}
+
+definition{
+  name: joinCalls,
+  parameters: [front : (List Call), back : (List Call)],
+  result: (List Call),
+  body: (match front
+    | List.nil => back
+    | List.cons head rest => (cons head (joinCalls rest back))),
+  recursive_argument: front
+}
+
+definition{
+  name: blocksCalls,
+  parameters: [blocks : (List Syntax::Block)],
+  result: (List Call),
+  body: (match blocks
+    | List.nil => (nil Call)
+    | List.cons head rest => (joinCalls (terminatorCall (project head terminator)) (blocksCalls rest))),
+  recursive_argument: blocks
+}
+
+structure{
+  name: Named,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: body, type: Name}, {name: construct, type: Name}]
+}
+
 structure{
   name: Tally,
   type_parameters: [],
   parameters: [],
-  fields: [{name: table, type: Index}, {name: seen, type: Index}, {name: order, type: (List String)}]
+  fields: [{name: table, type: Index}, {name: seen, type: Index}, {name: order, type: (List Name)}]
 }
 
 definition{
   name: tallySite,
-  parameters: [tally : Tally, construct : String, path : String],
+  parameters: [tally : Tally, site : Named],
   result: Tally,
-  body: (if (holds (project tally seen) construct path) then tally else (let seen : Index := (put (project tally seen) construct path (nil String)); (match (find (project tally table) construct "")
-    | Option.none => (record Tally {table := (put (project tally table) construct "" (cons path (nil String))), seen := seen, order := (cons construct (project tally order))})
-    | Option.some bodies => (record Tally {table := (put (project tally table) construct "" (cons path bodies)), seen := seen, order := (project tally order)})))),
-  axioms: [Classical.choice, Quot.sound, propext]
+  body: (let construct : Name := (project site construct); (let path : Name := (project site body); (if (holds (project tally seen) (project construct key) (project path key)) then tally else (let seen : Index := (put (project tally seen) (project construct key) (project path key) (nil Name)); (match (find (project tally table) (project construct key) 0x)
+    | Option.none => (record Tally {table := (put (project tally table) (project construct key) 0x (cons path (nil Name))), seen := seen, order := (cons construct (project tally order))})
+    | Option.some bodies => (record Tally {table := (put (project tally table) (project construct key) 0x (cons path bodies)), seen := seen, order := (project tally order)})))))),
+  axioms: [Quot.sound, propext]
 }
 
 definition{
   name: tallySites,
-  parameters: [tally : Tally, sites : (List Site)],
+  parameters: [tally : Tally, sites : (List Named)],
   result: Tally,
   body: (match sites
     | List.nil => tally
-    | List.cons head rest => (tallySites (tallySite tally (project head construct) (project head body)) rest)),
+    | List.cons head rest => (tallySites (tallySite tally head) rest)),
   recursive_argument: sites,
-  axioms: [Classical.choice, Quot.sound, propext]
+  axioms: [Quot.sound, propext]
 }
 
 definition{
   name: rankOf,
-  parameters: [table : Index, construct : String],
+  parameters: [table : Index, construct : Name],
   result: Rank,
-  body: (let bodies : (List String) := (valuesOf (find table construct "")); (record Rank {construct := construct, blocked := (prim length bodies : Nat), bodies := bodies})),
-  axioms: [Classical.choice, Quot.sound, propext]
+  body: (let bodies : (List Name) := (valuesOf (find table (project construct key) 0x)); (record Rank {construct := (project construct text), blocked := (countNames bodies), bodies := (texts bodies)})),
+  axioms: [Quot.sound, propext]
 }
 
 definition{
   name: ranksOf,
-  parameters: [table : Index, order : (List String), ranks : (List Rank)],
+  parameters: [table : Index, order : (List Name), ranks : (List Rank)],
   result: (List Rank),
   body: (match order
     | List.nil => ranks
     | List.cons head rest => (ranksOf table rest (cons (rankOf table head) ranks))),
   recursive_argument: order,
-  axioms: [Classical.choice, Quot.sound, propext]
+  axioms: [Quot.sound, propext]
 }
 
 definition{
@@ -461,18 +614,10 @@ definition{
 
 definition{
   name: ranked,
-  parameters: [sites : (List Site)],
+  parameters: [sites : (List Named)],
   result: (List Rank),
-  body: (let tally : Tally := (tallySites (record Tally {table := (ctor Index.leaf), seen := (ctor Index.leaf), order := (nil String)}) sites); (sortRanks (ranksOf (project tally table) (project tally order) (nil Rank)))),
-  axioms: [Classical.choice, Quot.sound, propext]
-}
-
-definition{
-  name: frontier,
-  parameters: [program : Syntax::Program],
-  result: (List Rank),
-  body: (ranked (undefinedSites program)),
-  axioms: [Classical.choice, Quot.sound, propext]
+  body: (let tally : Tally := (tallySites (record Tally {table := (ctor Index.leaf), seen := (ctor Index.leaf), order := (nil Name)}) sites); (sortRanks (ranksOf (project tally table) (project tally order) (nil Rank)))),
+  axioms: [Quot.sound, propext]
 }
 
 definition{
@@ -560,11 +705,88 @@ definition{
 }
 
 definition{
+  name: encodeParts,
+  parameters: [parts : (List String)],
+  result: (List Bytes),
+  body: (match parts
+    | List.nil => (nil Bytes)
+    | List.cons head rest => (cons (prim utf8_encode head : Bytes) (encodeParts rest))),
+  recursive_argument: parts
+}
+
+definition{
+  name: pairBytes,
+  parameters: [items : (List Bytes)],
+  result: (List Bytes),
+  body: (match items
+    | List.nil => (nil Bytes)
+    | List.cons head rest => (pairNext head rest)),
+  mutual: PairBytes,
+  recursive_argument: items
+}
+
+definition{
+  name: pairNext,
+  parameters: [item : Bytes, items : (List Bytes)],
+  result: (List Bytes),
+  body: (match items
+    | List.nil => (cons item (nil Bytes))
+    | List.cons head rest => (cons (prim append item head : Bytes) (pairBytes rest))),
+  mutual: PairBytes,
+  recursive_argument: items
+}
+
+definition{
+  name: catBytes,
+  parameters: [items : (List Bytes)],
+  result: Bytes,
+  body: (match items
+    | List.nil => 0x
+    | List.cons head rest => (prim append head (catBytes rest) : Bytes)),
+  recursive_argument: items
+}
+
+definition{
+  name: joinRounds,
+  parameters: [bound : (List Bytes), items : (List Bytes)],
+  result: Bytes,
+  body: (match bound
+    | List.nil => (catBytes items)
+    | List.cons spent fewer => (match items
+      | List.nil => 0x
+      | List.cons head rest => (match rest
+        | List.nil => head
+        | List.cons next more => (joinRounds fewer (pairBytes items))))),
+  recursive_argument: bound
+}
+
+definition{
   name: glue,
   parameters: [parts : (List String)],
   result: String,
-  body: (prim join parts "" : String),
-  axioms: [propext]
+  body: (let items : (List Bytes) := (encodeParts parts); (match (prim utf8_decode (joinRounds items items) : (Option String))
+    | Option.none => ""
+    | Option.some text => text)),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: spacedRest,
+  parameters: [parts : (List String)],
+  result: (List String),
+  body: (match parts
+    | List.nil => (nil String)
+    | List.cons head rest => (cons " " (cons head (spacedRest rest)))),
+  recursive_argument: parts
+}
+
+definition{
+  name: spaced,
+  parameters: [parts : (List String)],
+  result: (List String),
+  body: (match parts
+    | List.nil => (nil String)
+    | List.cons head rest => (cons head (spacedRest rest)))
 }
 
 definition{
@@ -582,7 +804,7 @@ definition{
   parameters: [n : Nat],
   result: String,
   body: (glue (decimalDigits (n + 1) n (nil String))),
-  axioms: [propext]
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
@@ -590,7 +812,7 @@ definition{
   parameters: [s : Syntax::Signed],
   result: String,
   body: (if (project s negative) then (glue (cons "-" (cons (decimal (project s magnitude)) (nil String)))) else (decimal (project s magnitude))),
-  axioms: [propext]
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
@@ -601,7 +823,7 @@ definition{
     | List.nil => (nil String)
     | List.cons head rest => (cons (decimal head) (natsText rest))),
   recursive_argument: ns,
-  axioms: [propext]
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
@@ -611,7 +833,7 @@ definition{
   body: (match root
     | Syntax::Root.local frame base => (glue (cons "local " (cons (decimal frame) (cons " " (cons (decimal base) (nil String))))))
     | Syntax::Root.heap n => (glue (cons "heap " (cons (decimal n) (nil String))))),
-  axioms: [propext]
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
@@ -625,7 +847,7 @@ definition{
     | Syntax::Value.unit => (cons "()" after)
     | Syntax::Value.tuple fields => (cons "(tuple" (valuesParts fields (cons ")" after)))
     | Syntax::Value.adt name discriminant fields => (cons "(adt " (cons name (cons " " (cons (signedText discriminant) (valuesParts fields (cons ")" after))))))
-    | Syntax::Value.pointer root steps => (cons "(pointer " (cons (rootText root) (cons " [" (cons (prim join (natsText steps) " " : String) (cons "])" after)))))
+    | Syntax::Value.pointer root steps => (cons "(pointer " (cons (rootText root) (cons " [" (cons (glue (spaced (natsText steps))) (cons "])" after)))))
     | Syntax::Value.reference target => (cons "(reference " (valueParts target (cons ")" after)))
     | Syntax::Value.function path => (cons "(function " (cons path (cons ")" after)))
     | Syntax::Value.closure path captures => (cons "(closure " (cons path (valuesParts captures (cons ")" after))))
@@ -633,7 +855,7 @@ definition{
     | Syntax::Value.uninit => (cons "uninit" after)),
   mutual: RenderValue,
   recursive_argument: v,
-  axioms: [propext]
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
@@ -645,7 +867,7 @@ definition{
     | List.cons head rest => (cons " " (valueParts head (valuesParts rest after)))),
   mutual: RenderValue,
   recursive_argument: vs,
-  axioms: [propext]
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
@@ -653,7 +875,7 @@ definition{
   parameters: [v : Syntax::Value],
   result: String,
   body: (glue (valueParts v (nil String))),
-  axioms: [propext]
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
@@ -661,7 +883,7 @@ definition{
   parameters: [vs : (List Syntax::Value)],
   result: String,
   body: (glue (valuesParts vs (nil String))),
-  axioms: [propext]
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
@@ -679,7 +901,35 @@ definition{
     | Syntax::Outcome.unlinked path => (glue (cons "unlinked " (cons path (nil String))))
     | Syntax::Outcome.aborted => "aborted"
     | Syntax::Outcome.exhausted => "exhausted"),
-  axioms: [propext]
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+inductive{
+  name: Target,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: path, fields: [Name]}, {name: bound, fields: [Name]}]
+}
+
+structure{
+  name: Caller,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: path, type: Name}, {name: targets, type: (List Target)}]
+}
+
+structure{
+  name: Bound,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: name, type: Name}, {name: path, type: Name}]
+}
+
+structure{
+  name: Graph,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: callers, type: (List Caller)}, {name: bounds, type: (List Bound)}]
 }
 
 structure{
@@ -690,304 +940,318 @@ structure{
 }
 
 definition{
-  name: indexBodies,
-  parameters: [tree : Index, bodies : (List Syntax::Body)],
+  name: indexCallers,
+  parameters: [tree : Index, callers : (List Caller)],
   result: Index,
-  body: (match bodies
+  body: (match callers
     | List.nil => tree
-    | List.cons head rest => (indexBodies (put tree (project head path) "" (nil String)) rest)),
-  recursive_argument: bodies,
-  axioms: [Classical.choice, Quot.sound, propext]
+    | List.cons head rest => (indexCallers (put tree (project (project head path) key) 0x (nil Name)) rest)),
+  recursive_argument: callers,
+  axioms: [Quot.sound, propext]
 }
 
 definition{
-  name: indexBindings,
-  parameters: [tree : Index, bindings : (List Syntax::Binding)],
+  name: indexBounds,
+  parameters: [tree : Index, bounds : (List Bound)],
   result: Index,
-  body: (match bindings
+  body: (match bounds
     | List.nil => tree
-    | List.cons head rest => (indexBindings (if (holds tree (project head name) "") then tree else (put tree (project head name) "" (cons (project head path) (nil String)))) rest)),
-  recursive_argument: bindings,
-  axioms: [Classical.choice, Quot.sound, propext]
+    | List.cons head rest => (indexBounds (if (holds tree (project (project head name) key) 0x) then tree else (put tree (project (project head name) key) 0x (cons (project head path) (nil Name)))) rest)),
+  recursive_argument: bounds,
+  axioms: [Quot.sound, propext]
 }
 
 definition{
   name: linksOf,
-  parameters: [program : Syntax::Program],
+  parameters: [graph : Graph],
   result: Links,
-  body: (record Links {paths := (indexBodies (ctor Index.leaf) (project program bodies)), names := (indexBindings (ctor Index.leaf) (project program dictionary))}),
-  axioms: [Classical.choice, Quot.sound, propext]
+  body: (record Links {paths := (indexCallers (ctor Index.leaf) (project graph callers)), names := (indexBounds (ctor Index.leaf) (project graph bounds))}),
+  axioms: [Quot.sound, propext]
 }
 
 definition{
   name: boundPath,
-  parameters: [links : Links, name : String],
-  result: (Option String),
-  body: (match (valuesOf (find (project links names) name ""))
-    | List.nil => (ctor Option.none [String])
-    | List.cons path rest => (ctor Option.some [String] path)),
-  axioms: [Classical.choice, Quot.sound, propext]
+  parameters: [links : Links, name : Name],
+  result: (Option Name),
+  body: (match (valuesOf (find (project links names) (project name key) 0x))
+    | List.nil => (ctor Option.none [Name])
+    | List.cons path rest => (ctor Option.some [Name] path)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: known,
+  parameters: [links : Links, path : Name],
+  result: Bool,
+  body: (holds (project links paths) (project path key) 0x),
+  axioms: [Quot.sound, propext]
 }
 
 definition{
   name: missingPath,
-  parameters: [links : Links, body : String, path : String],
-  result: (List Site),
-  body: (if (holds (project links paths) path "") then (nil Site) else (siteOf body path)),
-  axioms: [Classical.choice, Quot.sound, propext]
+  parameters: [links : Links, body : Name, path : Name],
+  result: (List Named),
+  body: (if (known links path) then (nil Named) else (cons (record Named {body := body, construct := path}) (nil Named))),
+  axioms: [Quot.sound, propext]
 }
 
 definition{
-  name: missingBound,
-  parameters: [links : Links, body : String, name : String],
-  result: (List Site),
-  body: (match (boundPath links name)
-    | Option.none => (siteOf body name)
-    | Option.some path => (missingPath links body path)),
-  axioms: [Classical.choice, Quot.sound, propext]
+  name: missing,
+  parameters: [links : Links, body : Name, target : Target],
+  result: (List Named),
+  body: (match target
+    | Target.path path => (missingPath links body path)
+    | Target.bound name => (match (boundPath links name)
+      | Option.none => (cons (record Named {body := body, construct := name}) (nil Named))
+      | Option.some path => (missingPath links body path))),
+  axioms: [Quot.sound, propext]
 }
 
 definition{
-  name: operandLinks,
-  parameters: [links : Links, body : String, op : Syntax::Operand],
-  result: (List Site),
-  body: (match op
-    | Syntax::Operand.constant c => (match c
-      | Syntax::Const.function path => (missingPath links body path)
-      | Syntax::Const.other text => (nil Site)
-      | Syntax::Const.int a b d => (nil Site)
-      | Syntax::Const.boolean a => (nil Site)
-      | Syntax::Const.character a => (nil Site)
-      | Syntax::Const.text a => (nil Site)
-      | Syntax::Const.unit => (nil Site)
-      | Syntax::Const.variant a b => (nil Site)
-      | Syntax::Const.reference a => (nil Site)
-      | Syntax::Const.value a => (nil Site))
-    | Syntax::Operand.copy p => (nil Site)
-    | Syntax::Operand.move p => (nil Site)
-    | Syntax::Operand.context n => (nil Site)),
-  axioms: [Classical.choice, Quot.sound, propext]
+  name: joinNamed,
+  parameters: [front : (List Named), back : (List Named)],
+  result: (List Named),
+  body: (match front
+    | List.nil => back
+    | List.cons head rest => (cons head (joinNamed rest back))),
+  recursive_argument: front
 }
 
 definition{
-  name: blocksLinks,
-  parameters: [links : Links, body : String, blocks : (List Syntax::Block)],
-  result: (List Site),
-  body: (match blocks
-    | List.nil => (nil Site)
-    | List.cons head rest => (joinSites (match (project head terminator)
-      | Syntax::Terminator.call call => (match (project call callee)
-        | Syntax::Callee.body path => (missingPath links body path)
-        | Syntax::Callee.bound name => (missingBound links body name)
-        | Syntax::Callee.value op => (operandLinks links body op)
-        | Syntax::Callee.native name => (nil Site)
-        | Syntax::Callee.host name => (nil Site))
-      | Syntax::Terminator.jump b => (nil Site)
-      | Syntax::Terminator.switch op arms otherwise => (nil Site)
-      | Syntax::Terminator.exit => (nil Site)
-      | Syntax::Terminator.unreachable => (nil Site)
-      | Syntax::Terminator.check c e p b => (nil Site)
-      | Syntax::Terminator.raise op => (nil Site)
-      | Syntax::Terminator.other kind text => (nil Site)) (blocksLinks links body rest))),
-  recursive_argument: blocks,
-  axioms: [Classical.choice, Quot.sound, propext]
+  name: targetsMissing,
+  parameters: [links : Links, body : Name, targets : (List Target)],
+  result: (List Named),
+  body: (match targets
+    | List.nil => (nil Named)
+    | List.cons head rest => (joinNamed (missing links body head) (targetsMissing links body rest))),
+  recursive_argument: targets,
+  axioms: [Quot.sound, propext]
 }
 
 definition{
-  name: bodiesLinks,
-  parameters: [links : Links, bodies : (List Syntax::Body)],
-  result: (List Site),
-  body: (match bodies
-    | List.nil => (nil Site)
-    | List.cons head rest => (joinSites (blocksLinks links (project head path) (project head blocks)) (bodiesLinks links rest))),
-  recursive_argument: bodies,
-  axioms: [Classical.choice, Quot.sound, propext]
+  name: callersMissing,
+  parameters: [links : Links, callers : (List Caller)],
+  result: (List Named),
+  body: (match callers
+    | List.nil => (nil Named)
+    | List.cons head rest => (joinNamed (targetsMissing links (project head path) (project head targets)) (callersMissing links rest))),
+  recursive_argument: callers,
+  axioms: [Quot.sound, propext]
 }
 
 definition{
-  name: unlinkedSites,
-  parameters: [program : Syntax::Program],
-  result: (List Site),
-  body: (bodiesLinks (linksOf program) (project program bodies)),
-  axioms: [Classical.choice, Quot.sound, propext]
+  name: unlinkedNamed,
+  parameters: [graph : Graph],
+  result: (List Named),
+  body: (callersMissing (linksOf graph) (project graph callers)),
+  axioms: [Quot.sound, propext]
 }
 
 definition{
-  name: unlinked,
-  parameters: [program : Syntax::Program],
-  result: (List Rank),
-  body: (ranked (unlinkedSites program)),
-  axioms: [Classical.choice, Quot.sound, propext]
-}
-
-definition{
-  name: resolvedPath,
-  parameters: [links : Links, path : String],
-  result: (List String),
-  body: (if (holds (project links paths) path "") then (cons path (nil String)) else (nil String)),
-  axioms: [Classical.choice, Quot.sound, propext]
-}
-
-definition{
-  name: operandCallee,
-  parameters: [links : Links, op : Syntax::Operand],
-  result: (List String),
-  body: (match op
-    | Syntax::Operand.constant c => (match c
-      | Syntax::Const.function path => (resolvedPath links path)
-      | Syntax::Const.other text => (nil String)
-      | Syntax::Const.int a b d => (nil String)
-      | Syntax::Const.boolean a => (nil String)
-      | Syntax::Const.character a => (nil String)
-      | Syntax::Const.text a => (nil String)
-      | Syntax::Const.unit => (nil String)
-      | Syntax::Const.variant a b => (nil String)
-      | Syntax::Const.reference a => (nil String)
-      | Syntax::Const.value a => (nil String))
-    | Syntax::Operand.copy p => (nil String)
-    | Syntax::Operand.move p => (nil String)
-    | Syntax::Operand.context n => (nil String)),
-  axioms: [Classical.choice, Quot.sound, propext]
-}
-
-definition{
-  name: calleeOf,
-  parameters: [links : Links, t : Syntax::Terminator],
-  result: (List String),
-  body: (match t
-    | Syntax::Terminator.call call => (match (project call callee)
-      | Syntax::Callee.body path => (resolvedPath links path)
-      | Syntax::Callee.bound name => (match (boundPath links name)
-        | Option.none => (nil String)
-        | Option.some path => (resolvedPath links path))
-      | Syntax::Callee.value op => (operandCallee links op)
-      | Syntax::Callee.native name => (nil String)
-      | Syntax::Callee.host name => (nil String))
-    | Syntax::Terminator.jump b => (nil String)
-    | Syntax::Terminator.switch op arms otherwise => (nil String)
-    | Syntax::Terminator.exit => (nil String)
-    | Syntax::Terminator.unreachable => (nil String)
-    | Syntax::Terminator.check c e p b => (nil String)
-    | Syntax::Terminator.raise op => (nil String)
-    | Syntax::Terminator.other kind text => (nil String)),
-  axioms: [Classical.choice, Quot.sound, propext]
+  name: resolved,
+  parameters: [links : Links, target : Target],
+  result: (Option Name),
+  body: (match target
+    | Target.path path => (if (known links path) then (ctor Option.some [Name] path) else (ctor Option.none [Name]))
+    | Target.bound name => (match (boundPath links name)
+      | Option.none => (ctor Option.none [Name])
+      | Option.some path => (if (known links path) then (ctor Option.some [Name] path) else (ctor Option.none [Name])))),
+  axioms: [Quot.sound, propext]
 }
 
 definition{
   name: addCaller,
-  parameters: [graph : Index, caller : String, callees : (List String)],
+  parameters: [links : Links, reversed : Index, caller : Name, targets : (List Target)],
   result: Index,
-  body: (match callees
-    | List.nil => graph
-    | List.cons head rest => (addCaller (put graph head "" (cons caller (valuesOf (find graph head "")))) caller rest)),
-  recursive_argument: callees,
-  axioms: [Classical.choice, Quot.sound, propext]
+  body: (match targets
+    | List.nil => reversed
+    | List.cons head rest => (addCaller links (match (resolved links head)
+      | Option.none => reversed
+      | Option.some callee => (put reversed (project callee key) 0x (cons caller (valuesOf (find reversed (project callee key) 0x))))) caller rest)),
+  recursive_argument: targets,
+  axioms: [Quot.sound, propext]
 }
 
 definition{
-  name: blocksCallers,
-  parameters: [links : Links, graph : Index, caller : String, blocks : (List Syntax::Block)],
+  name: reverseCalls,
+  parameters: [links : Links, reversed : Index, callers : (List Caller)],
   result: Index,
-  body: (match blocks
-    | List.nil => graph
-    | List.cons head rest => (blocksCallers links (addCaller graph caller (calleeOf links (project head terminator))) caller rest)),
-  recursive_argument: blocks,
-  axioms: [Classical.choice, Quot.sound, propext]
-}
-
-definition{
-  name: callers,
-  parameters: [links : Links, graph : Index, bodies : (List Syntax::Body)],
-  result: Index,
-  body: (match bodies
-    | List.nil => graph
-    | List.cons head rest => (callers links (blocksCallers links graph (project head path) (project head blocks)) rest)),
-  recursive_argument: bodies,
-  axioms: [Classical.choice, Quot.sound, propext]
+  body: (match callers
+    | List.nil => reversed
+    | List.cons head rest => (reverseCalls links (addCaller links reversed (project head path) (project head targets)) rest)),
+  recursive_argument: callers,
+  axioms: [Quot.sound, propext]
 }
 
 structure{
   name: Marks,
   type_parameters: [],
   parameters: [],
-  fields: [{name: seen, type: Index}, {name: names, type: (List String)}, {name: work, type: (List String)}]
+  fields: [{name: seen, type: Index}, {name: names, type: (List String)}, {name: work, type: (List Name)}]
 }
 
 definition{
   name: mark,
-  parameters: [marks : Marks, name : String],
+  parameters: [marks : Marks, name : Name],
   result: Marks,
-  body: (if (holds (project marks seen) name "") then marks else (record Marks {seen := (put (project marks seen) name "" (nil String)), names := (cons name (project marks names)), work := (cons name (project marks work))})),
-  axioms: [Classical.choice, Quot.sound, propext]
+  body: (if (holds (project marks seen) (project name key) 0x) then marks else (record Marks {seen := (put (project marks seen) (project name key) 0x (nil Name)), names := (cons (project name text) (project marks names)), work := (cons name (project marks work))})),
+  axioms: [Quot.sound, propext]
 }
 
 definition{
   name: markAll,
-  parameters: [marks : Marks, names : (List String)],
+  parameters: [marks : Marks, names : (List Name)],
   result: Marks,
   body: (match names
     | List.nil => marks
     | List.cons head rest => (markAll (mark marks head) rest)),
   recursive_argument: names,
-  axioms: [Classical.choice, Quot.sound, propext]
+  axioms: [Quot.sound, propext]
 }
 
 definition{
   name: markSites,
-  parameters: [marks : Marks, sites : (List Site)],
+  parameters: [marks : Marks, sites : (List Named)],
   result: Marks,
   body: (match sites
     | List.nil => marks
     | List.cons head rest => (markSites (mark marks (project head body)) rest)),
   recursive_argument: sites,
-  axioms: [Classical.choice, Quot.sound, propext]
-}
-
-definition{
-  name: markEffects,
-  parameters: [marks : Marks, effects : (List Structure::Effect)],
-  result: Marks,
-  body: (match effects
-    | List.nil => marks
-    | List.cons head rest => (markEffects (mark marks (project head body)) rest)),
-  recursive_argument: effects,
-  axioms: [Classical.choice, Quot.sound, propext]
+  axioms: [Quot.sound, propext]
 }
 
 definition{
   name: unmarked,
   parameters: [],
   result: Marks,
-  body: (record Marks {seen := (ctor Index.leaf), names := (nil String), work := (nil String)})
+  body: (record Marks {seen := (ctor Index.leaf), names := (nil String), work := (nil Name)})
 }
 
 definition{
   name: spread,
-  parameters: [bound : (List Syntax::Body), graph : Index, marks : Marks],
+  parameters: [bound : (List Caller), reversed : Index, marks : Marks],
   result: Marks,
   body: (match bound
     | List.nil => marks
     | List.cons spent fewer => (match (project marks work)
       | List.nil => marks
-      | List.cons head rest => (spread fewer graph (markAll (record Marks {seen := (project marks seen), names := (project marks names), work := rest}) (valuesOf (find graph head "")))))),
+      | List.cons head rest => (spread fewer reversed (markAll (record Marks {seen := (project marks seen), names := (project marks names), work := rest}) (valuesOf (find reversed (project head key) 0x)))))),
   recursive_argument: bound,
-  axioms: [Classical.choice, Quot.sound, propext]
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: residueNamed,
+  parameters: [graph : Graph, sites : (List Named)],
+  result: (List String),
+  body: (let links : Links := (linksOf graph); (project (spread (project graph callers) (reverseCalls links (ctor Index.leaf) (project graph callers)) (markSites (unmarked) (joinNamed sites (callersMissing links (project graph callers))))) names)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: liftNamed,
+  parameters: [graph : Graph, sites : (List Named), effects : (List Name)],
+  result: Lift,
+  body: (let total : Nat := (prim length (project graph callers) : Nat); (let residue : Nat := (prim length (residueNamed graph sites) : Nat); (record Lift {bodies := total, lifted := (prim subtract total residue : Nat), residue := residue, effects := (prim length (project (markAll (unmarked) effects) names) : Nat)}))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: nameOf,
+  parameters: [text : String],
+  result: Name,
+  body: (record Name {text := text, key := (prim utf8_encode text : Bytes)})
+}
+
+definition{
+  name: nameSites,
+  parameters: [sites : (List Site)],
+  result: (List Named),
+  body: (match sites
+    | List.nil => (nil Named)
+    | List.cons head rest => (cons (record Named {body := (nameOf (project head body)), construct := (nameOf (project head construct))}) (nameSites rest))),
+  recursive_argument: sites
+}
+
+definition{
+  name: nameCalls,
+  parameters: [calls : (List Call)],
+  result: (List Target),
+  body: (match calls
+    | List.nil => (nil Target)
+    | List.cons head rest => (cons (match head
+      | Call.path path => (ctor Target.path (nameOf path))
+      | Call.bound name => (ctor Target.bound (nameOf name))) (nameCalls rest))),
+  recursive_argument: calls
+}
+
+definition{
+  name: nameBodies,
+  parameters: [bodies : (List Syntax::Body)],
+  result: (List Caller),
+  body: (match bodies
+    | List.nil => (nil Caller)
+    | List.cons head rest => (cons (record Caller {path := (nameOf (project head path)), targets := (nameCalls (blocksCalls (project head blocks)))}) (nameBodies rest))),
+  recursive_argument: bodies
+}
+
+definition{
+  name: nameBindings,
+  parameters: [bindings : (List Syntax::Binding)],
+  result: (List Bound),
+  body: (match bindings
+    | List.nil => (nil Bound)
+    | List.cons head rest => (cons (record Bound {name := (nameOf (project head name)), path := (nameOf (project head path))}) (nameBindings rest))),
+  recursive_argument: bindings
+}
+
+definition{
+  name: nameEffects,
+  parameters: [effects : (List Structure::Effect)],
+  result: (List Name),
+  body: (match effects
+    | List.nil => (nil Name)
+    | List.cons head rest => (cons (nameOf (project head body)) (nameEffects rest))),
+  recursive_argument: effects
+}
+
+definition{
+  name: graphOf,
+  parameters: [program : Syntax::Program],
+  result: Graph,
+  body: (record Graph {callers := (nameBodies (project program bodies)), bounds := (nameBindings (project program dictionary))})
+}
+
+definition{
+  name: frontier,
+  parameters: [program : Syntax::Program],
+  result: (List Rank),
+  body: (ranked (nameSites (undefinedSites program))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: unlinked,
+  parameters: [program : Syntax::Program],
+  result: (List Rank),
+  body: (ranked (unlinkedNamed (graphOf program))),
+  axioms: [Quot.sound, propext]
 }
 
 definition{
   name: residueBodies,
   parameters: [program : Syntax::Program],
   result: (List String),
-  body: (let links : Links := (linksOf program); (project (spread (project program bodies) (callers links (ctor Index.leaf) (project program bodies)) (markSites (unmarked) (joinSites (undefinedSites program) (bodiesLinks links (project program bodies))))) names)),
-  axioms: [Classical.choice, Quot.sound, propext]
+  body: (residueNamed (graphOf program) (nameSites (undefinedSites program))),
+  axioms: [Quot.sound, propext]
 }
 
 definition{
   name: lift,
   parameters: [program : Syntax::Program],
   result: Lift,
-  body: (let total : Nat := (prim length (project program bodies) : Nat); (let residue : Nat := (prim length (residueBodies program) : Nat); (record Lift {bodies := total, lifted := (prim subtract total residue : Nat), residue := residue, effects := (prim length (project (markEffects (unmarked) (hostCalls program)) names) : Nat)}))),
-  axioms: [Classical.choice, Quot.sound, propext]
+  body: (liftNamed (graphOf program) (nameSites (undefinedSites program)) (nameEffects (hostCalls program))),
+  axioms: [Quot.sound, propext]
 }
 \end{semanticmodule}
 \end{lexlean}
