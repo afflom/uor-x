@@ -366,6 +366,66 @@ fn bits(value: &V, fuel: &V) -> V {
     }
 }
 
+/// A step down a Braun tree (core's Eval.cellsGet and cellsSet): position 0 is the node itself; an odd position goes
+/// to the left subtree at half of it, an even one to the right subtree at half of it less one. Answers whether the
+/// step goes left, and the position there.
+fn braun_step(index: &V) -> (bool, V) {
+    let two = V::Num(2);
+    let half = divide(index, &two, false);
+    if is_zero(&divide(index, &two, true)) { (false, minus(&half, &V::Num(1))) } else { (true, half) }
+}
+
+/// `cells_get` (uor-x's jet of core's Eval.cellsGet, app/host/program.mjs JETS): the value at `index` of a Braun tree
+/// of cells, a node holding its value and its two subtrees and an empty tree holding nothing.
+fn cells_get(cells: &V, index: &V) -> V {
+    let mut here = cells.clone();
+    let mut at = index.clone();
+    loop {
+        let fields = match &here {
+            V::Ctor(_, fields) if fields.len() == 3 => fields.clone(),
+            V::Ctor(_, fields) if fields.is_empty() => return option(None),
+            _ => trap(),
+        };
+        if is_zero(&at) {
+            return option(Some(fields[0].clone()));
+        }
+        let (left, next) = braun_step(&at);
+        here = fields[if left { 1 } else { 2 }].clone();
+        at = next;
+    }
+}
+
+/// `cells_set` (uor-x's jet of core's Eval.cellsSet): the tree with the value at `index` replaced, or placed when
+/// `index` is the empty tree it reaches at position 0; any other empty tree is left as it is. `node` is the tag of a
+/// node, which the program passes because an empty tree cannot say it.
+fn cells_set(cells: &V, index: &V, value: &V, node: u32) -> V {
+    match cells {
+        V::Ctor(tag, fields) if fields.len() == 3 => {
+            if is_zero(index) {
+                return ctor(*tag, alloc::vec![value.clone(), fields[1].clone(), fields[2].clone()]);
+            }
+            let (left, next) = braun_step(index);
+            if left {
+                ctor(*tag, alloc::vec![fields[0].clone(), cells_set(&fields[1], &next, value, node), fields[2].clone()])
+            } else {
+                ctor(*tag, alloc::vec![fields[0].clone(), fields[1].clone(), cells_set(&fields[2], &next, value, node)])
+            }
+        }
+        V::Ctor(_, fields) if fields.is_empty() => {
+            if is_zero(index) { ctor(node, alloc::vec![value.clone(), cells.clone(), cells.clone()]) } else { cells.clone() }
+        }
+        _ => trap(),
+    }
+}
+
+/// A constructor tag the program passes as a natural.
+fn tag(v: &V) -> u32 {
+    match small(v) {
+        Some(n) if n >= 0 && n <= u32::MAX as i128 => n as u32,
+        _ => trap(),
+    }
+}
+
 fn is_zero(v: &V) -> bool {
     matches!(v, V::Num(0))
 }
@@ -750,6 +810,8 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         28 => V::Bytes(Rc::new(sha512(bytes(&v[0])).to_vec())),
         29 => power(&v[0], &v[1], &v[2]),
         30 => bits(&v[0], &v[1]),
+        31 => cells_get(&v[0], &v[1]),
+        32 => cells_set(&v[0], &v[1], &v[2], tag(&v[3])),
         _ => trap(),
     }
 }

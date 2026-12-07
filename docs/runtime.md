@@ -45,7 +45,9 @@ any other path.
      (`App.Export::run` is the step from the empty cache).
    * **Jets.** The root names a jet table by κ (`app/host/program.mjs` JETS): definitions whose closure has
      a pinned digest run as one guest primitive (prism-code's sha256 and sha512; uor-x's `power` for
-     core's and JavaScript's powers by squaring, and `bits` for core's bit length). A program that calls a
+     core's and JavaScript's powers by squaring, `bits` for core's bit length, and `cells_get` and `cells_set`
+     for core's heap, a Braun tree of cells). A jet may name constructors whose tags the program passes after
+     the arguments (`extra`). A program that calls a
      jetted definition whose digest changed is refused, so the change is seen and pinned again.
 4. **Bounded requests.** A program is converted one unit at a time and the host assembles the bag
    (`data/<unit>/<media type>`). A long evaluation runs on a fuel budget and resumes, so no single

@@ -30,7 +30,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:ee2a5bdc9cbae8d4a1cfb3a7146e7dd0de779a7caeecab9796c4b60e0c349df4",
+  kappa: "blake3:e581e33838c85d2f894c330cd43b543cceb92e08ffe125be2d90943b534138f0",
 });
 
 /** The evaluator guest's bytes, admitted only when they have the pinned κ. */
@@ -57,7 +57,7 @@ const resultKind = (t) => {
 const refuse = (code, message) => { throw new ModelEvalRefused(code, message); };
 
 // The guest's primitives: prism-code's, then uor-x's own, numbered on from them.
-const OWN_PRIMITIVES = ["power", "bits"];
+const OWN_PRIMITIVES = ["power", "bits", "cells_get", "cells_set"];
 const GUEST_PRIMITIVES = Object.freeze({ ...PRISM_PRIMITIVES, ...Object.fromEntries(OWN_PRIMITIVES.map((name, i) => [name, Object.keys(PRISM_PRIMITIVES).length + i])) });
 
 /**
@@ -66,12 +66,16 @@ const GUEST_PRIMITIVES = Object.freeze({ ...PRISM_PRIMITIVES, ...Object.fromEntr
  * as the primitive's and the definition it stands for. `power` takes (base, exponent, fuel) and gives base to the
  * low `fuel` bits of exponent, as floatPowBy and powBy do: one squaring per bit, each with one unit of fuel. `bits`
  * takes (value, fuel) and gives how many bits value takes, at most fuel, as floatBits does by halving.
+ * `cells_get` and `cells_set` walk core's heap, a Braun tree of cells, as cellsGet and cellsSet do; `extra` names the
+ * constructors whose tags the program passes after the arguments (a node, which an empty tree cannot say).
  */
 export const JETS = Object.freeze({
   ...Object.fromEntries(Object.entries(PRISM_JETS).map(([digest, op]) => [digest, { op, order: [0] }])),
   "blake3:b5682587d3fcce9a07983aa81a16921c69e118d1384b34d41d585cbedbad2740": { op: "power", order: [0, 2, 1], name: "UorXCore.Float::floatPowBy" },
   "blake3:caa44d2c9595dc24b5435ff4e7f9f07334c15c535c34608d67cc85c045ace64a": { op: "power", order: [1, 2, 0], name: "UorXJs.Js.Number::powBy" },
   "blake3:7fcdfbf5505e5dce69a44b79c08d04c4fad7cb97209a9e1cb3c3d947827fdc3b": { op: "bits", order: [1, 0], name: "UorXCore.Float::floatBits" },
+  "blake3:fc2491374a7ba9649f1af97b5fab1b4f882234c796521cf97968425d16843f15": { op: "cells_get", order: [0, 1], name: "UorXCore.Eval::cellsGet" },
+  "blake3:a24b9925637bcb10d647565d7c7f9d15b68fb15fb0c09ecdb98e6774370b65d8": { op: "cells_set", order: [0, 1, 2], extra: ["UorXCore.Syntax::Cells.node"], name: "UorXCore.Eval::cellsSet" },
 });
 // The definitions uor-x's own jets name: a program that calls one whose closure no longer has its pinned digest is
 // refused, so a change to one is seen, held to `power`, and pinned again, never run slowly unnoticed.
@@ -89,7 +93,7 @@ export function encodeProgram(snapshot, { jets = JETS } = {}) {
     if (!jetOf.has(name)) {
       const { d } = declared.get(name);
       const kinds = [...(d.parameters ?? []).map((p) => p.type?.kind), d.result?.kind];
-      const candidate = Object.keys(jets).length > 0 && kinds.length > 1 && kinds.every((k) => k === kinds[0] && (k === "bytes" || k === "nat"));
+      const candidate = JETTED.has(name) || (Object.keys(jets).length > 0 && kinds.length > 1 && kinds.every((k) => k === kinds[0] && (k === "bytes" || k === "nat")));
       const jet = candidate ? jets[closureDigest(program.reach, name)] : undefined;
       if (jet !== undefined && (GUEST_PRIMITIVES[jet.op] === undefined || jet.order.length !== d.parameters.length)) refuse("guest.program", `the jet for ${name} names ${jet.op}, which the guest does not run as it is called`);
       jetOf.set(name, jet);
@@ -183,7 +187,11 @@ export function encodeProgram(snapshot, { jets = JETS } = {}) {
           if (folded !== undefined) return constant(folded);
           const parts = t.arguments.map(go);
           const callee = resolve(here, t.function), jet = jetted(callee);
-          if (jet !== undefined) return emit(KIND.primitive, GUEST_PRIMITIVES[jet.op] | (RESULT.nat << 16), list(jet.order.map((i) => parts[i])), parts.length);
+          if (jet !== undefined) {
+            const extra = (jet.extra ?? []).map((c) => { const [module, name] = c.split("::"); return number(String(tagOf(constructorName(declared.get(callee).module, { module, name })))); });
+            const args = [...jet.order.map((i) => parts[i]), ...extra];
+            return emit(KIND.primitive, GUEST_PRIMITIVES[jet.op] | (RESULT.nat << 16), list(args), args.length);
+          }
           return emit(KIND.call, indexOf.get(callee), list(parts), parts.length);
         }
         case "if": return emit(KIND.if, go(t.condition), go(t.then_value), go(t.else_value));
