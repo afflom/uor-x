@@ -188,11 +188,22 @@ Each one is derived from the input, or comes from a named source:
 * **A unit with no program.** A `none` unit's empty program states pointer width 0: it has no target, and no
   pointer to size.
 * **LexLean.** `tools/lexlean.sh` builds the LexLean commit prism-code pins (and so its Lean toolchain).
-  `tools/project.py` writes each project from the one `lexlean init` makes, with every `[limits]` key set to the
-  widest value LexLean reads (an i64): no model is bounded by a size of ours, only by its own fuel.
+  `tools/project.py` writes each project from the one `lexlean init` makes. LexLean requires every `[limits]` key
+  (no hidden defaults, its SPEC 10.2), so each is set to the widest integer TOML holds (64-bit signed, TOML 1.0):
+  no model is bounded by a size of ours, only by its own fuel.
+* **The guest.** `app/guest` holds integers as wide as their values. Its other numbers are the target's or a
+  spec's: positions and counts are `usize` (`try_from`, so one past every address is `none`, not a trap), the
+  allocator's classes are `usize::BITS + 1`, its least block `size_of::<usize>()`, its page WebAssembly's; the
+  fixed widths are the Rust types' `BITS`; SHA-256/512's block and length-field sizes are FIPS 180-4's; the
+  primitives and result types are numbered as prism-code's `GUEST_PRIMITIVES` and `RESULT`.
+* **The program.** `host/program.mjs` names the guest's word layout (a word is a `u32`, three per function, four per
+  node, the header's fields counted) and numbers a model's own constructors after the guest's built-in tags.
+* **Reading a module.** `host/model.mjs` reads a module an answer carries in a LexLean scope of its own process
+  (`tools/project.py --beside`), so no reader waits on another, and nothing is timed.
 * **Core.** Core fixes no width, size or fuel: widths and float formats are the program's types, the decimal
   base is the length of `UorXCore.Bits::decimalGlyphs`, and its checks run with measured fuel (core/INTERFACE.md).
 * **Runs.** `tools/verify.sh` runs until LexLean reports nothing but axiom policies to set, with no clock.
 * **ZIP.** `host/bag.mjs` writes and `host/same-bag.mjs` reads each record from a field-and-width table laid out as
-  APPNOTE.TXT does, so every offset is a sum of widths.
+  APPNOTE.TXT does, so every offset is a sum of widths. A field a value overflows is all ones, with its value in
+  APPNOTE's ZIP64 records, so no bag is too large for the format.
 

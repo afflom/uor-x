@@ -15,7 +15,7 @@ if [ ! -x "$home/bin/lexlean" ]; then
   git -C "$src" -c advice.detachedHead=false checkout --quiet "$commit" >&2
   (cd "$src" && cargo build --locked --release -p lexlean --bin lexlean >&2)
   toolchain=$(cat "$src/lean-toolchain")
-  elan toolchain list | grep -qF "$toolchain" || elan toolchain install "$toolchain" >&2
+  elan toolchain install "$toolchain" >&2   # elan does nothing for a toolchain it has
   mkdir -p "$home/bin" && cp "$src/target/release/lexlean" "$home/bin/lexlean"
 fi
 echo "$home/bin/lexlean"
