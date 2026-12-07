@@ -28,7 +28,7 @@ const END = 0x0b;
 const EXPORT_GLOBAL = 3;
 const HAS_MAXIMUM = 1;
 const ACTIVE_MEMORY_0 = 0;
-const PAGE = 65536;
+export const PAGE = 65536;
 
 const uleb = (n) => { const out = []; let v = n >>> 0; do { let b = v & LEB_LOW; v >>>= LEB_BITS; if (v) b |= LEB_MORE; out.push(b); } while (v); return out; };
 function reader(bytes, at = 0) {

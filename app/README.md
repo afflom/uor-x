@@ -223,7 +223,8 @@ Each one is derived from the input, or comes from a named source:
   no model is bounded by a size of ours, only by its own fuel.
 * **The guest.** `app/guest` holds integers as wide as their values. Its other numbers are the target's or a
   spec's: positions and counts are `usize` (`try_from`, so one past every address is `none`, not a trap), the
-  allocator's classes are `usize::BITS + 1`, its least block `size_of::<usize>()`, its page WebAssembly's; the
+  allocator's classes are `usize::BITS + 1`, its least block `size_of::<usize>()`, its page WebAssembly's, and so is its
+  Rust stack, one page (`tools/guest.sh`, from `host/link.mjs` PAGE: the machine's stacks are in the heap); the
   fixed widths are the Rust types' `BITS`; SHA-256/512's block and length-field sizes are FIPS 180-4's; the
   primitives and result types are numbered as prism-code's `GUEST_PRIMITIVES` and `RESULT`.
 * **The program.** `host/program.mjs` names the guest's word layout (a word is a `u32`, three per function, four per
