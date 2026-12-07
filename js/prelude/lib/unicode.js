@@ -5,7 +5,7 @@
 // are a host call to Intl.Collator).
 //
 // The data is in prelude/lib/unicode-tables.js (global __unicode_data),
-// generated from node by prelude/tests/gen-unicode-tables.mjs; load it
+// generated from node by prelude/tools/gen-unicode-tables.mjs; load it
 // BEFORE this file. Tables are decoded lazily, on first use.
 
 // ------------------------------------------------------------ decoding --
