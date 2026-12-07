@@ -21,7 +21,7 @@ each is set to the widest integer TOML holds, which is the widest LexLean can be
 model by a size of ours: every model is bounded by its own fuel. The language is 1.2, the language of
 source packages, which every scope but core's uses.
 """
-import pathlib, subprocess, sys, tempfile, tomllib
+import functools, pathlib, subprocess, sys, tempfile, tomllib
 
 TOOLS = pathlib.Path(__file__).resolve().parent
 LANGUAGE = "1.2"
@@ -59,23 +59,32 @@ def string_literal(text):
     return '"' + "".join(out) + '"'
 
 
+@functools.cache
 def template():
-    """LexLean's own new project file, parsed: spec, Lean toolchain and the [limits] it requires."""
+    """LexLean's own new project, parsed: its project file (spec, Lean toolchain, the [limits] it requires, and the
+    build root, lock file and source roots a project has unless it names others) and its Lake file (the version
+    LexLean gives a new package)."""
     lexlean = subprocess.run(["sh", str(TOOLS / "lexlean.sh")], check=True, capture_output=True, text=True).stdout.strip()
     with tempfile.TemporaryDirectory() as scratch:
         made = pathlib.Path(scratch) / "project"
         subprocess.run([lexlean, "init", "--name", "template", "--module-prefix", "Template", str(made)], check=True, capture_output=True)
-        return tomllib.loads((made / "lexlean.toml").read_text())
+        return tomllib.loads((made / "lexlean.toml").read_text()), tomllib.loads((made / "lakefile.toml").read_text())
 
 
 def quoted(value):
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def write(path, name, prefix, entries, packages=(), build_root=".lexlean", lockfile="lexlean.lock", source_roots=("src",), lake=True):
+def write(path, name, prefix, entries, packages=(), build_root=None, lockfile=None, source_roots=None, lake=True):
     """Write the scope `path` in LexLean's canonical serialization. packages: (package, workspace path) pairs.
+    `build_root`, `lockfile` and `source_roots` default to those of the project `lexlean init` makes. Every package
+    (a source package's `version`, the Lake package's) has the version `lexlean init` gives a new one.
     `lake`: also write the Lean toolchain and Lake workspace beside it (a scope of a project that has them does not)."""
-    made = template()
+    made, lakefile = template()
+    build_root = build_root or made["build_root"]
+    lockfile = lockfile or made["lockfile"]
+    source_roots = source_roots or made["source_roots"]
+    version = quoted(lakefile["version"])
     lines = [
         f"spec = {quoted(made['spec'])}", f"name = {quoted(name)}", f"language = {quoted(LANGUAGE)}",
         f"module_prefix = {quoted(prefix)}", "source_roots = [" + ", ".join(quoted(r) for r in sorted(source_roots)) + "]",
@@ -86,7 +95,7 @@ def write(path, name, prefix, entries, packages=(), build_root=".lexlean", lockf
     for source in made["lexicon_source"]:
         lines += ["", "[[lexicon_source]]"] + [f"{k} = {quoted(v)}" for k, v in source.items()]
     for package, at in sorted(packages):
-        lines += ["", "[[source_package]]", f"package = {quoted(package)}", 'version = "0.1.0"', 'kind = "path"', f"path = {quoted(at)}"]
+        lines += ["", "[[source_package]]", f"package = {quoted(package)}", f"version = {version}", 'kind = "path"', f"path = {quoted(at)}"]
     lines += ["", "[limits]"] + [f"{key} = {WIDEST}" for key in made["limits"]]
     pathlib.Path(path).write_text("\n".join(lines) + "\n")
     if not lake:
@@ -95,12 +104,12 @@ def write(path, name, prefix, entries, packages=(), build_root=".lexlean", lockf
     (root / "lean-toolchain").write_text(made["lean_toolchain"] + "\n")
     # The Lake workspace LexLean builds in (lean_workspace = "."): one library, named by the module prefix.
     (root / "lakefile.toml").write_text(
-        f'name = {quoted(prefix)}\nversion = "0.1.0"\ndefaultTargets = [{quoted(prefix)}]\n\n[[lean_lib]]\nname = {quoted(prefix)}\n')
+        f'name = {quoted(prefix)}\nversion = {version}\ndefaultTargets = [{quoted(prefix)}]\n\n[[lean_lib]]\nname = {quoted(prefix)}\n')
 
 
 def main(member, prefix, name, *packages):
     root = pathlib.Path(member)
-    entries = [str(p.relative_to(root)) for p in (root / "src").rglob("*.lex.tex")]
+    entries = [str(p.relative_to(root)) for source in template()[0]["source_roots"] for p in (root / source).rglob("*.lex.tex")]
     write(root / "lexlean.toml", name, prefix, entries, [tuple(p.split("=", 1)) for p in packages])
 
 
