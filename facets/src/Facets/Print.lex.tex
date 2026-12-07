@@ -499,7 +499,7 @@ definition{
   name: printStore,
   parameters: [value : UorXCore.Syntax::Store],
   result: Bytes,
-  body: (Facets.Text::cat 0x287265636f726420556f7258436f72652e53796e7461783a3a53746f7265207b (Facets.Text::cat 0x6672616d6573203a3d20 (Facets.Text::cat (printListFrame (project value frames)) (Facets.Text::cat 0x2c2068656170203a3d20 (Facets.Text::cat (printHeap (project value heap)) (Facets.Text::cat 0x2c207374617465203a3d20 (Facets.Text::cat (printListValue (project value state)) 0x7d29))))))),
+  body: (Facets.Text::cat 0x287265636f726420556f7258436f72652e53796e7461783a3a53746f7265207b (Facets.Text::cat 0x6672616d6573203a3d20 (Facets.Text::cat (printListFrame (project value frames)) (Facets.Text::cat 0x2c20686569676874203a3d20 (Facets.Text::cat (Facets.Text::decimal (project value height)) (Facets.Text::cat 0x2c2068656170203a3d20 (Facets.Text::cat (printHeap (project value heap)) (Facets.Text::cat 0x2c207374617465203a3d20 (Facets.Text::cat (printListValue (project value state)) 0x7d29))))))))),
   axioms: [Quot.sound, propext]
 }
 

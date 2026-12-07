@@ -188,11 +188,11 @@ definition{
 
 definition{
   name: framesTo,
-  parameters: [program : UorXCore.Syntax::Program, old : (List UorXCore.Syntax::Frame), frames : (List Mir::Frame)],
+  parameters: [program : UorXCore.Syntax::Program, old : (List UorXCore.Syntax::Frame), height : Nat, depth : Nat, frames : (List Mir::Frame)],
   result: (List UorXCore.Syntax::Frame),
   body: (match frames
     | List.nil => (nil UorXCore.Syntax::Frame)
-    | List.cons head rest => (cons (frameTo program (UorXCore.Eval::frameAt old (Mir::countFrames rest)) head) (framesTo program old rest))),
+    | List.cons head rest => (cons (frameTo program (UorXCore.Eval::frameAt old height depth) head) (framesTo program old height (prim subtract depth 1 : Nat) rest))),
   recursive_argument: frames
 }
 
@@ -200,7 +200,7 @@ definition{
   name: storeFrom,
   parameters: [program : UorXCore.Syntax::Program, store : UorXCore.Syntax::Store, frames : (List Mir::Frame)],
   result: UorXCore.Syntax::Store,
-  body: (record UorXCore.Syntax::Store {frames := (framesTo program (project store frames) frames), heap := (project store heap), state := (Lower::valuesTo (Mir::rootExposed frames))})
+  body: (let count : Nat := (prim length frames : Nat); (record UorXCore.Syntax::Store {frames := (framesTo program (project store frames) (project store height) (prim subtract count 1 : Nat) frames), height := count, heap := (project store heap), state := (Lower::valuesTo (Mir::rootExposed frames))}))
 }
 
 definition{

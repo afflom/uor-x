@@ -125,7 +125,7 @@ definition{
   name: fiveCells,
   parameters: [],
   result: Syntax::Store,
-  body: (project (Eval::heapAlloc (project (Eval::heapAlloc (project (Eval::heapAlloc (project (Eval::heapAlloc (project (Eval::heapAlloc (record Syntax::Store {frames := (nil Syntax::Frame), heap := (Eval::emptyHeap), state := (nil Syntax::Value)}) (ctor Syntax::Value.int 8 false 10)) store) (ctor Syntax::Value.int 8 false 11)) store) (ctor Syntax::Value.int 8 false 12)) store) (ctor Syntax::Value.int 8 false 13)) store) (ctor Syntax::Value.int 8 false 14)) store)
+  body: (project (Eval::heapAlloc (project (Eval::heapAlloc (project (Eval::heapAlloc (project (Eval::heapAlloc (project (Eval::heapAlloc (record Syntax::Store {frames := (nil Syntax::Frame), height := 0, heap := (Eval::emptyHeap), state := (nil Syntax::Value)}) (ctor Syntax::Value.int 8 false 10)) store) (ctor Syntax::Value.int 8 false 11)) store) (ctor Syntax::Value.int 8 false 12)) store) (ctor Syntax::Value.int 8 false 13)) store) (ctor Syntax::Value.int 8 false 14)) store)
 }
 
 theorem{
@@ -190,7 +190,7 @@ theorem{
 theorem{
   name: resumeNeedsAHostCall,
   parameters: [],
-  statement: ((Eval::resumeEffect 10 (timed) (record Syntax::Store {frames := (nil Syntax::Frame), heap := (Eval::emptyHeap), state := (nil Syntax::Value)}) (ctor Syntax::Value.unit)) = (ctor Syntax::Outcome.ub "a resume of a store that waits on no host call")),
+  statement: ((Eval::resumeEffect 10 (timed) (record Syntax::Store {frames := (nil Syntax::Frame), height := 0, heap := (Eval::emptyHeap), state := (nil Syntax::Value)}) (ctor Syntax::Value.unit)) = (ctor Syntax::Outcome.ub "a resume of a store that waits on no host call")),
   proof: reflexivity{}
 }
 

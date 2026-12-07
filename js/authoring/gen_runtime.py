@@ -343,7 +343,7 @@ D(definition("pushCall", [("call", Call), ("store", Store), ("fnv", V), ("this",
              lets([("o", "Obj", "(objAt store (addrOf fnv))")], match("(project o call)", V, {
                  "closure": (["path", "caps"], match(f"({E}findBody (project (project call program) bodies) path)", "Option", {
                      "none": ([], f"(ctor {Native}.stop ({E}loadBody path (project call store)))"),
-                     "some": (["body"], f"(ctor {Native}.resume ({E}withFrames store (cons ({E}enterFrame body (cons (ctor {V}.tuple caps) (cons this (cons (ctor {V}.tuple args) (nil {V})))) (project call destination) (project call target) (project call unwind) (ctor Option.none [String]) (nil {V}) (project call site)) (project store frames))))")}))},
+                     "some": (["body"], f"(ctor {Native}.resume ({E}pushFrame store ({E}enterFrame body (cons (ctor {V}.tuple caps) (cons this (cons (ctor {V}.tuple args) (nil {V})))) (project call destination) (project call target) (project call unwind) (ctor Option.none [String]) (nil {V}) (project call site))))")}))},
                  default=f"(typeError store {units('is not a function')})"))))
 
 # ---------------------------------------------------------- conversions --
@@ -401,8 +401,7 @@ D(definition("userConversion", [("store", Store), ("v", V)], "Bool",
 # of its depth and deeper, so a cached primitive never outlives the call that
 # asked for it. Hints: 0 default, 1 number, 2 string.
 D(definition("rawNat", [("n", "Nat")], V, f"(ctor {V}.int (Js.Constants::storedNatBits) false n)"))
-D(definition("countFrames", [("fs", f"(List {C}Frame)")], "Nat", "(prim length fs : Nat)"))
-D(definition("frameDepth", [("store", Store)], "Nat", "(countFrames (project store frames))"))
+D(definition("frameDepth", [("store", Store)], "Nat", "(project store height)"))
 D(definition("topBlock", [("store", Store)], "Nat",
              match("(project store frames)", "List", {"nil": ([], "0"), "cons": (["f", "t"], "(project f block)")})))
 D(definition("cacheEntries", [("store", Store)], LV, "(tupleOf (convCache store))"))
@@ -1147,7 +1146,7 @@ D(definition("enterJs", [("call", Call), ("store", Store), ("fname", "String"), 
                  "none": ([], f"(ctor {Native}.stop (ctor {C}Outcome.undefined (Js.Syntax::textAppend \"the prelude function \" fname)))"),
                  "some": (["clo"], match("clo", V, {"closure": (["path", "caps"], match(f"({E}findBody (project (project call program) bodies) path)", "Option", {
                      "none": ([], f"(ctor {Native}.stop ({E}loadBody path (project call store)))"),
-                     "some": (["body"], f"(ctor {Native}.resume ({E}withFrames store (cons ({E}enterFrame body (cons (ctor {V}.tuple caps) (cons this (cons (ctor {V}.tuple args) (nil {V})))) (project call destination) target (project call unwind) onReturn ctx (project call site)) (project store frames))))")}))}, default=f"(ctor {Native}.stop (ctor {C}Outcome.undefined (Js.Syntax::textAppend \"the prelude function \" fname)))"))})))
+                     "some": (["body"], f"(ctor {Native}.resume ({E}pushFrame store ({E}enterFrame body (cons (ctor {V}.tuple caps) (cons this (cons (ctor {V}.tuple args) (nil {V})))) (project call destination) target (project call unwind) onReturn ctx (project call site))))")}))}, default=f"(ctor {Native}.stop (ctor {C}Outcome.undefined (Js.Syntax::textAppend \"the prelude function \" fname)))"))})))
 HINTS = lst(V, [f"(jsString {units(h)})" for h in ("default", "number", "string")])
 D(definition("afterNative", [("call", Call), ("d", "Nat"), ("b", "Nat"), ("r", Native)], Native,
              match("r", Native, {

@@ -762,20 +762,10 @@ definition{
 }
 
 definition{
-  name: frameNth,
-  parameters: [frames : (List Syntax::Frame), index : Nat],
-  result: (Option Syntax::Frame),
-  body: (match frames
-    | List.nil => (ctor Option.none [Syntax::Frame])
-    | List.cons head rest => (if (index =? 0) then (ctor Option.some [Syntax::Frame] head) else (frameNth rest (prim subtract index 1 : Nat)))),
-  recursive_argument: frames
-}
-
-definition{
   name: frameAt,
-  parameters: [frames : (List Syntax::Frame), depth : Nat],
+  parameters: [frames : (List Syntax::Frame), height : Nat, depth : Nat],
   result: (Option Syntax::Frame),
-  body: (let count : Nat := (countFrames frames); (if (depth <? count) then (frameNth frames (prim subtract (prim subtract count 1 : Nat) depth : Nat)) else (ctor Option.none [Syntax::Frame])))
+  body: (if (depth <? height) then (prim index frames (prim subtract (prim subtract height 1 : Nat) depth : Nat) : (Option Syntax::Frame)) else (ctor Option.none [Syntax::Frame]))
 }
 
 definition{
@@ -804,30 +794,44 @@ definition{
 
 definition{
   name: setFrame,
-  parameters: [frames : (List Syntax::Frame), depth : Nat, base : Nat, value : Syntax::Value],
+  parameters: [frames : (List Syntax::Frame), height : Nat, depth : Nat, base : Nat, value : Syntax::Value],
   result: (List Syntax::Frame),
-  body: (let count : Nat := (countFrames frames); (if (depth <? count) then (setFrameNth frames (prim subtract (prim subtract count 1 : Nat) depth : Nat) base value) else frames))
+  body: (if (depth <? height) then (setFrameNth frames (prim subtract (prim subtract height 1 : Nat) depth : Nat) base value) else frames)
+}
+
+definition{
+  name: withStack,
+  parameters: [store : Syntax::Store, frames : (List Syntax::Frame), height : Nat],
+  result: Syntax::Store,
+  body: (record Syntax::Store {frames := frames, height := height, heap := (project store heap), state := (project store state)})
 }
 
 definition{
   name: withFrames,
   parameters: [store : Syntax::Store, frames : (List Syntax::Frame)],
   result: Syntax::Store,
-  body: (record Syntax::Store {frames := frames, heap := (project store heap), state := (project store state)})
+  body: (withStack store frames (project store height))
+}
+
+definition{
+  name: pushFrame,
+  parameters: [store : Syntax::Store, frame : Syntax::Frame],
+  result: Syntax::Store,
+  body: (withStack store (cons frame (project store frames)) ((project store height) + 1))
 }
 
 definition{
   name: withHeap,
   parameters: [store : Syntax::Store, heap : Syntax::Heap],
   result: Syntax::Store,
-  body: (record Syntax::Store {frames := (project store frames), heap := heap, state := (project store state)})
+  body: (record Syntax::Store {frames := (project store frames), height := (project store height), heap := heap, state := (project store state)})
 }
 
 definition{
   name: withState,
   parameters: [store : Syntax::Store, state : (List Syntax::Value)],
   result: Syntax::Store,
-  body: (record Syntax::Store {frames := (project store frames), heap := (project store heap), state := state})
+  body: (record Syntax::Store {frames := (project store frames), height := (project store height), heap := (project store heap), state := state})
 }
 
 definition{
@@ -878,7 +882,7 @@ definition{
   parameters: [store : Syntax::Store, root : Syntax::Root],
   result: (Option Syntax::Value),
   body: (match root
-    | Syntax::Root.local depth base => (match (frameAt (project store frames) depth)
+    | Syntax::Root.local depth base => (match (frameAt (project store frames) (project store height) depth)
       | Option.none => (ctor Option.none [Syntax::Value])
       | Option.some frame => (arrayGet (project frame locals) base))
     | Syntax::Root.heap address => (heapGet store address))
@@ -889,7 +893,7 @@ definition{
   parameters: [store : Syntax::Store, root : Syntax::Root, value : Syntax::Value],
   result: Syntax::Store,
   body: (match root
-    | Syntax::Root.local depth base => (withFrames store (setFrame (project store frames) depth base value))
+    | Syntax::Root.local depth base => (withFrames store (setFrame (project store frames) (project store height) depth base value))
     | Syntax::Root.heap address => (heapSet store address value))
 }
 
@@ -992,14 +996,14 @@ definition{
   name: depthOf,
   parameters: [store : Syntax::Store],
   result: Nat,
-  body: (prim subtract (countFrames (project store frames)) 1 : Nat)
+  body: (prim subtract (project store height) 1 : Nat)
 }
 
 definition{
   name: placeOf,
   parameters: [store : Syntax::Store, target : Syntax::Place],
   result: Located,
-  body: (locateSteps (project target projection) store (depthOf store) (localAt (depthOf store) (project target base)))
+  body: (let here : Nat := (depthOf store); (locateSteps (project target projection) store here (localAt here (project target base))))
 }
 
 definition{
@@ -1253,30 +1257,30 @@ definition{
 
 definition{
   name: landIn,
-  parameters: [store : Syntax::Store, caller : Syntax::Frame, below : (List Syntax::Frame), block : Nat, payload : Syntax::Value],
+  parameters: [store : Syntax::Store, caller : Syntax::Frame, below : (List Syntax::Frame), height : Nat, block : Nat, payload : Syntax::Value],
   result: Syntax::Outcome,
-  body: (let landed : (List Syntax::Frame) := (cons (moveTo caller block) below); (match (nthBlock (project (project caller body) blocks) block)
+  body: (let back : Syntax::Store := (withStack store (cons (moveTo caller block) below) height); (match (nthBlock (project (project caller body) blocks) block)
     | Option.none => (ctor Syntax::Outcome.ub "an unwind to a block the body does not have")
     | Option.some landing => (match (project landing catch)
-      | Option.none => (running store landed)
-      | Option.some place => (let back : Syntax::Store := (withFrames store landed); (match (placeOf back place)
+      | Option.none => (ctor Syntax::Outcome.running back)
+      | Option.some place => (match (placeOf back place)
         | Located.stop outcome => outcome
         | Located.found loc => (match (writeAt back loc payload)
           | Option.none => (ctor Syntax::Outcome.ub "a catch into a place that holds no value")
-          | Option.some written => (ctor Syntax::Outcome.running written)))))))
+          | Option.some written => (ctor Syntax::Outcome.running written))))))
 }
 
 definition{
   name: unwindTo,
-  parameters: [store : Syntax::Store, frames : (List Syntax::Frame), payload : Syntax::Value],
+  parameters: [store : Syntax::Store, frames : (List Syntax::Frame), height : Nat, payload : Syntax::Value],
   result: Syntax::Outcome,
   body: (match frames
     | List.nil => (ctor Syntax::Outcome.raised payload)
     | List.cons top rest => (match rest
       | List.nil => (ctor Syntax::Outcome.raised payload)
       | List.cons caller below => (if (prim equal (project (project caller body) path) "" : Bool) then (ctor Syntax::Outcome.raised payload) else (match (project top unwind)
-        | Option.none => (unwindTo store rest payload)
-        | Option.some block => (landIn store caller below block payload))))),
+        | Option.none => (unwindTo store rest (prim subtract height 1 : Nat) payload)
+        | Option.some block => (landIn store caller below (prim subtract height 1 : Nat) block payload))))),
   recursive_argument: frames
 }
 
@@ -1284,7 +1288,7 @@ definition{
   name: raiseFrom,
   parameters: [store : Syntax::Store, payload : Syntax::Value],
   result: Syntax::Outcome,
-  body: (unwindTo store (project store frames) payload)
+  body: (unwindTo store (project store frames) (project store height) payload)
 }
 
 definition{
@@ -1295,7 +1299,7 @@ definition{
     | Option.none => (raiseFrom store payload)
     | Option.some block => (match (project store frames)
       | List.nil => (ctor Syntax::Outcome.raised payload)
-      | List.cons top below => (landIn store top below block payload)))
+      | List.cons top below => (landIn store top below (project store height) block payload)))
 }
 
 definition{
@@ -1318,7 +1322,7 @@ definition{
   name: enterBody,
   parameters: [store : Syntax::Store, callee : Syntax::Body, args : (List Syntax::Value), context : (List Syntax::Value), call : Syntax::Call, caller : (Option Syntax::Span)],
   result: Syntax::Outcome,
-  body: (running store (cons (enterFrame callee args (project call destination) (project call target) (project call unwind) (project call onReturn) context caller) (project store frames)))
+  body: (ctor Syntax::Outcome.running (pushFrame store (enterFrame callee args (project call destination) (project call target) (project call unwind) (project call onReturn) context caller)))
 }
 
 definition{
@@ -1407,7 +1411,7 @@ definition{
     | List.nil => (ctor Syntax::Outcome.returned result)
     | List.cons caller below => (if (prim equal (project (project caller body) path) "" : Bool) then (ctor Syntax::Outcome.returned result) else (match (project top target)
       | Option.none => (ctor Syntax::Outcome.ub "a return from a call that does not return")
-      | Option.some block => (let back : Syntax::Store := (withFrames store rest); (match (placeOf back (project top destination))
+      | Option.some block => (let back : Syntax::Store := (withStack store rest (prim subtract (project store height) 1 : Nat)); (match (placeOf back (project top destination))
         | Located.stop outcome => outcome
         | Located.found loc => (match (writeAt back loc result)
           | Option.none => (ctor Syntax::Outcome.ub "a return into a place that holds no value")
@@ -1654,7 +1658,7 @@ definition{
   name: initialStore,
   parameters: [program : Syntax::Program, callee : Syntax::Body, args : (List Syntax::Value)],
   result: Syntax::Store,
-  body: (record Syntax::Store {frames := (cons (enterFrame callee args (record Syntax::Place {base := 0, projection := (nil Syntax::Proj)}) (ctor Option.none [Nat]) (ctor Option.none [Nat]) (ctor Option.none [String]) (nil Syntax::Value) (ctor Option.none [Syntax::Span])) (cons (globalsFrame (project program globals)) (nil Syntax::Frame))), heap := (emptyHeap), state := (nil Syntax::Value)})
+  body: (let frames : (List Syntax::Frame) := (cons (enterFrame callee args (record Syntax::Place {base := 0, projection := (nil Syntax::Proj)}) (ctor Option.none [Nat]) (ctor Option.none [Nat]) (ctor Option.none [String]) (nil Syntax::Value) (ctor Option.none [Syntax::Span])) (cons (globalsFrame (project program globals)) (nil Syntax::Frame))); (record Syntax::Store {frames := frames, height := (countFrames frames), heap := (emptyHeap), state := (nil Syntax::Value)}))
 }
 
 definition{

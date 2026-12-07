@@ -1214,7 +1214,7 @@ definition{
     | UorXCore.Syntax::Value.function u218 => (typeError store (Js.Values::textUnits "is not a function"))
     | UorXCore.Syntax::Value.closure path caps => (match (UorXCore.Eval::findBody (project (project call program) bodies) path)
     | Option.none => (ctor UorXCore.Syntax::Native.stop (UorXCore.Eval::loadBody path (project call store)))
-    | Option.some body => (ctor UorXCore.Syntax::Native.resume (UorXCore.Eval::withFrames store (cons (UorXCore.Eval::enterFrame body (cons (ctor UorXCore.Syntax::Value.tuple caps) (cons this (cons (ctor UorXCore.Syntax::Value.tuple args) (nil UorXCore.Syntax::Value)))) (project call destination) (project call target) (project call unwind) (ctor Option.none [String]) (nil UorXCore.Syntax::Value) (project call site)) (project store frames)))))
+    | Option.some body => (ctor UorXCore.Syntax::Native.resume (UorXCore.Eval::pushFrame store (UorXCore.Eval::enterFrame body (cons (ctor UorXCore.Syntax::Value.tuple caps) (cons this (cons (ctor UorXCore.Syntax::Value.tuple args) (nil UorXCore.Syntax::Value)))) (project call destination) (project call target) (project call unwind) (ctor Option.none [String]) (nil UorXCore.Syntax::Value) (project call site)))))
     | UorXCore.Syntax::Value.text u219 => (typeError store (Js.Values::textUnits "is not a function"))
     | UorXCore.Syntax::Value.uninit => (typeError store (Js.Values::textUnits "is not a function")))),
   axioms: [Quot.sound, propext]
@@ -1407,17 +1407,10 @@ definition{
 }
 
 definition{
-  name: countFrames,
-  parameters: [fs : (List UorXCore.Syntax::Frame)],
-  result: Nat,
-  body: (prim length fs : Nat)
-}
-
-definition{
   name: frameDepth,
   parameters: [store : UorXCore.Syntax::Store],
   result: Nat,
-  body: (countFrames (project store frames))
+  body: (project store height)
 }
 
 definition{
@@ -4260,7 +4253,7 @@ definition{
     | UorXCore.Syntax::Value.function u376 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname)))
     | UorXCore.Syntax::Value.closure path caps => (match (UorXCore.Eval::findBody (project (project call program) bodies) path)
     | Option.none => (ctor UorXCore.Syntax::Native.stop (UorXCore.Eval::loadBody path (project call store)))
-    | Option.some body => (ctor UorXCore.Syntax::Native.resume (UorXCore.Eval::withFrames store (cons (UorXCore.Eval::enterFrame body (cons (ctor UorXCore.Syntax::Value.tuple caps) (cons this (cons (ctor UorXCore.Syntax::Value.tuple args) (nil UorXCore.Syntax::Value)))) (project call destination) target (project call unwind) onReturn ctx (project call site)) (project store frames)))))
+    | Option.some body => (ctor UorXCore.Syntax::Native.resume (UorXCore.Eval::pushFrame store (UorXCore.Eval::enterFrame body (cons (ctor UorXCore.Syntax::Value.tuple caps) (cons this (cons (ctor UorXCore.Syntax::Value.tuple args) (nil UorXCore.Syntax::Value)))) (project call destination) target (project call unwind) onReturn ctx (project call site)))))
     | UorXCore.Syntax::Value.text u377 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname)))
     | UorXCore.Syntax::Value.uninit => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname))))),
   axioms: [Classical.choice, Quot.sound, propext]

@@ -125,7 +125,7 @@ definition{
   result: UorXCore.Syntax::Store,
   body: (match (project store frames)
     | List.nil => store
-    | List.cons f t => (record UorXCore.Syntax::Store {frames := (cons (record UorXCore.Syntax::Frame {body := main, block := (project f block), statement := (project f statement), locals := (project f locals), destination := (project f destination), target := (project f target), unwind := (project f unwind), onReturn := (project f onReturn), context := (project f context), caller := (project f caller)}) t), heap := (project store heap), state := (project store state)}))
+    | List.cons f t => (record UorXCore.Syntax::Store {frames := (cons (record UorXCore.Syntax::Frame {body := main, block := (project f block), statement := (project f statement), locals := (project f locals), destination := (project f destination), target := (project f target), unwind := (project f unwind), onReturn := (project f onReturn), context := (project f context), caller := (project f caller)}) t), height := (project store height), heap := (project store heap), state := (project store state)}))
 }
 
 definition{

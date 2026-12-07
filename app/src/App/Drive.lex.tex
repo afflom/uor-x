@@ -150,7 +150,7 @@ definition{
   result: UorXCore.Syntax::Store,
   body: (match (project store frames)
     | List.nil => store
-    | List.cons f t => (record UorXCore.Syntax::Store {frames := (cons (record UorXCore.Syntax::Frame {body := body, block := (project f block), statement := (project f statement), locals := (project f locals), destination := (project f destination), target := (project f target), unwind := (project f unwind), onReturn := (project f onReturn), context := (project f context), caller := (project f caller)}) t), heap := (project store heap), state := (project store state)}))
+    | List.cons f t => (record UorXCore.Syntax::Store {frames := (cons (record UorXCore.Syntax::Frame {body := body, block := (project f block), statement := (project f statement), locals := (project f locals), destination := (project f destination), target := (project f target), unwind := (project f unwind), onReturn := (project f onReturn), context := (project f context), caller := (project f caller)}) t), height := (project store height), heap := (project store heap), state := (project store state)}))
 }
 
 definition{
@@ -276,7 +276,7 @@ theorem{
 theorem{
   name: reads_the_path_a_load_names,
   parameters: [],
-  statement: ((loadOf (ctor UorXCore.Syntax::Outcome.effect "uor.load" (cons (ctor UorXCore.Syntax::Value.text "f") (nil UorXCore.Syntax::Value)) (record UorXCore.Syntax::Store {frames := (nil UorXCore.Syntax::Frame), heap := (record UorXCore.Syntax::Heap {cells := (ctor UorXCore.Syntax::Cells.empty), size := 0}), state := (nil UorXCore.Syntax::Value)}))) = (ctor Option.some [String] "f")),
+  statement: ((loadOf (ctor UorXCore.Syntax::Outcome.effect "uor.load" (cons (ctor UorXCore.Syntax::Value.text "f") (nil UorXCore.Syntax::Value)) (record UorXCore.Syntax::Store {frames := (nil UorXCore.Syntax::Frame), height := 0, heap := (record UorXCore.Syntax::Heap {cells := (ctor UorXCore.Syntax::Cells.empty), size := 0}), state := (nil UorXCore.Syntax::Value)}))) = (ctor Option.some [String] "f")),
   proof: reflexivity{}
 }
 

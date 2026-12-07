@@ -1153,11 +1153,13 @@ definition{
       | Option.none => (ctor Option.none [UorXCore.Syntax::Store])
       | Option.some fields => (match (decodeListFrame env more (App.Decode.Term::fieldOf fields 0x6672616d6573))
       | Option.none => (ctor Option.none [UorXCore.Syntax::Store])
-      | Option.some v0 => (match (decodeHeap env more (App.Decode.Term::fieldOf fields 0x68656170))
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields 0x686569676874))
       | Option.none => (ctor Option.none [UorXCore.Syntax::Store])
-      | Option.some v1 => (match (decodeListValue env more (App.Decode.Term::fieldOf fields 0x7374617465))
+      | Option.some v1 => (match (decodeHeap env more (App.Decode.Term::fieldOf fields 0x68656170))
       | Option.none => (ctor Option.none [UorXCore.Syntax::Store])
-      | Option.some v2 => (ctor Option.some [UorXCore.Syntax::Store] (record UorXCore.Syntax::Store {frames := v0, heap := v1, state := v2}))))))),
+      | Option.some v2 => (match (decodeListValue env more (App.Decode.Term::fieldOf fields 0x7374617465))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Store])
+      | Option.some v3 => (ctor Option.some [UorXCore.Syntax::Store] (record UorXCore.Syntax::Store {frames := v0, height := v1, heap := v2, state := v3})))))))),
   recursive_argument: fuel,
   axioms: [Classical.choice, Quot.sound, propext]
 }

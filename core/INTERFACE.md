@@ -86,8 +86,13 @@ A frame's locals are the same indexed array: `Frame.locals : Heap`. The
 array helpers work on any `Heap`: `arrayGet a i : Option Value`, `arraySet a
 i v` (no-op past the end), `arrayPush a v`, `arrayOf (List Value)` and
 `arrayList a : List Value` (in index order). A language that builds frames
-from a list wraps it in `arrayOf`. Locals are read and written in O(log n),
-and a frame is found by one count and one walk of the frame list.
+from a list wraps it in `arrayOf`. Locals are read and written in O(log n).
+`Store.height` is the number of frames, kept by core as frames are pushed
+and popped, so the frame at depth `d` (`Root.local d b`, 0 the bottom) is
+`height - 1 - d` frames from the top: the current frame is reached at once
+and an outer one by its distance, never by counting the list. A language
+that changes the frames goes through `withFrames store frames` (same
+height), `pushFrame store frame` or `withStack store frames height`.
 
 ## Host calls (resumable effects)
 
@@ -128,7 +133,8 @@ Native = done value store     -- write value to destination and continue
        | resume store         -- the native already advanced the machine
        | raised value store   -- raise; from a Call it lands in its unwind
        | stop outcome
-Store {frames, heap, state}   -- state: slots the language owns
+Store {frames, height, heap, state}   -- height: the number of frames;
+                                      -- state: slots the language owns
 ```
 
 A language answers with a plain function `call -> Native` and continues with
