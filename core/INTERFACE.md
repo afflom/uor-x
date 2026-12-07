@@ -87,6 +87,10 @@ array helpers work on any `Heap`: `arrayGet a i : Option Value`, `arraySet a
 i v` (no-op past the end), `arrayPush a v`, `arrayOf (List Value)` and
 `arrayList a : List Value` (in index order). A language that builds frames
 from a list wraps it in `arrayOf`. Locals are read and written in O(log n).
+A called body's locals are laid out uninit at once (`blankArray n`: the tree
+of `n` uninits shares its equal subtrees, so it takes O(log n) nodes) and the
+arguments are evaluated straight into their slots (`fillOperands`); the
+result equals `arrayOf` of the same list (checks `blankArray*IsPushed`).
 `Store.height` is the number of frames, kept by core as frames are pushed
 and popped, so the frame at depth `d` (`Root.local d b`, 0 the bottom) is
 `height - 1 - d` frames from the top: the current frame is reached at once
@@ -97,9 +101,13 @@ A statement is evaluated against the top frame it was stepped from: a place
 that is one of that frame's locals under field, downcast, index and
 constant-index-from-the-start projections (`stepsHere`) is read and written in its locals
 directly, and the store is rebuilt once with the advanced frame (a call's
-result lands in its caller's locals the same way); any other
-place (a deref, a subslice) goes through `placeOf`. Both reach the same
-value, so outcomes do not depend on which is taken.
+result lands in its caller's locals the same way); a local with no
+projection is read and written without building steps. A deref of one of the
+frame's locals (`*l` followed by such projections) takes its location from the
+pointer at once (`derefHere`, in `placeOf`), and a write through a pointer to
+the same frame's local lands in its locals; any other place (a deref of a deref,
+a subslice, a constant index from the end) goes through `locateSteps`. Every
+path reaches the same value, so outcomes do not depend on which is taken.
 
 ## Host calls (resumable effects)
 

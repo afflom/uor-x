@@ -118,7 +118,7 @@ D(definition("indexFrom", [("a", LN), ("p", LN), ("i", "Nat")], "(Option Nat)",
 D(definition("encodeProp", [("p", "JsProp")], V,
              f"(ctor {V}.tuple (cons (jsString (project p key)) (cons (project p value) (cons (jsBool (project p enumerable)) (cons (project p getter) (cons (project p setter) (cons (jsBool (project p writable)) (cons (jsBool (project p configurable)) (nil {V})))))))))"))
 D(definition("nthOr", [("vs", LV), ("i", "Nat")], V,
-             match(f"({E}nthValue vs i)", "Option", {"none": ([], UNDEF), "some": (["v"], "v")})))
+             match(f"(prim index vs i : (Option {V}))", "Option", {"none": ([], UNDEF), "some": (["v"], "v")})))
 # an entry found under key (its stored key is key's string, so not read back)
 D(definition("decodeEntry", [("v", V), ("key", LN)], "JsProp",
              f"(let fs : {LV} := (tupleOf v); (record JsProp {{key := key, value := (nthOr fs 1), enumerable := (boolOf (nthOr fs 2)), getter := (nthOr fs 3), setter := (nthOr fs 4), writable := (boolOf (nthOr fs 5)), configurable := (boolOf (nthOr fs 6))}}))"))

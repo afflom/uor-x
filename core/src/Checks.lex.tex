@@ -378,5 +378,18 @@ theorem{
   statement: ((Eval::arrayList (Eval::arraySet (Eval::arrayOf (cons (ctor Syntax::Value.unit) (nil Syntax::Value))) 1 (ctor Syntax::Value.boolean true))) = (cons (ctor Syntax::Value.unit) (nil Syntax::Value))),
   proof: reflexivity{}
 }
+theorem{
+  name: blankArrayEvenIsPushed,
+  parameters: [],
+  statement: ((Eval::blankArray 12) = (Eval::arrayOf (Eval::uninits 12))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: blankArrayOddIsPushed,
+  parameters: [],
+  statement: ((Eval::blankArray 13) = (Eval::arrayOf (Eval::uninits 13))),
+  proof: reflexivity{}
+}
 \end{semanticmodule}
 \end{lexlean}

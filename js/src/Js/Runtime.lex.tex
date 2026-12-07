@@ -339,7 +339,7 @@ definition{
   name: nthOr,
   parameters: [vs : (List UorXCore.Syntax::Value), i : Nat],
   result: UorXCore.Syntax::Value,
-  body: (match (UorXCore.Eval::nthValue vs i)
+  body: (match (prim index vs i : (Option UorXCore.Syntax::Value))
     | Option.none => (ctor UorXCore.Syntax::Value.unit)
     | Option.some v => v)
 }
