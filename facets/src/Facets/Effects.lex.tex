@@ -3,7 +3,6 @@
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{UorXCore.Structure}
 \importmodule{Facets.Text}
-\importmodule{Facets.Print}
 \title{Natural number addition}
 \begin{semanticmodule}
 definition{
@@ -97,7 +96,7 @@ definition{
   result: Bytes,
   body: (match items
     | List.nil => 0x286e696c20537472696e6729
-    | List.cons head tail => (let ended : Bytes := (Facets.Text::join (cons 0x28636f6e7320 (cons (Facets.Print::lexString head) (cons 0x20 (cons (stringList tail) (cons 0x29 (nil Bytes))))))); ended)),
+    | List.cons head tail => (let ended : Bytes := (Facets.Text::join (cons 0x28636f6e7320 (cons (Facets.Text::lexString head) (cons 0x20 (cons (stringList tail) (cons 0x29 (nil Bytes))))))); ended)),
   recursive_argument: items,
   axioms: [Quot.sound, propext]
 }

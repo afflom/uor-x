@@ -6,25 +6,6 @@
 \title{Natural number addition}
 \begin{semanticmodule}
 definition{
-  name: escapeFrom,
-  parameters: [value : Bytes, offset : Nat, fuel : Nat, out : Bytes],
-  result: Bytes,
-  body: (match fuel
-    | Nat.zero => out
-    | Nat.succ more => (let byte : Nat := (Facets.Text::byteAt value offset); (if (byte =? (Facets.Text::noByte)) then out else (if (byte =? (Facets.Text::code 0x22)) then (escapeFrom value (offset + 1) more (Facets.Text::cat out 0x5c22)) else (if (byte =? (Facets.Text::code 0x5c)) then (escapeFrom value (offset + 1) more (Facets.Text::cat out 0x5c5c)) else (if ((byte <? (Facets.Text::code 0x20)) || ((byte =? (Facets.Text::code 0x25)) || (byte =? (Facets.Text::code 0x7f)))) then (escapeFrom value (offset + 1) more (Facets.Text::cat out (Facets.Text::cat 0x5c753030 (Facets.Text::cat (Facets.Text::digitGlyph (prim quotient byte (Facets.Text::hexBase) 0 : Nat)) (Facets.Text::digitGlyph (prim remainder byte (Facets.Text::hexBase) 0 : Nat)))))) else (if ((byte =? (Facets.Text::code 0xc2)) && (((Facets.Text::code 0x80) <=? (Facets.Text::byteAt value (offset + 1))) && ((Facets.Text::byteAt value (offset + 1)) <=? (Facets.Text::code 0x9f)))) then (escapeFrom value (offset + 2) more (Facets.Text::cat out (Facets.Text::cat 0x5c753030 (Facets.Text::cat (Facets.Text::digitGlyph (prim quotient (Facets.Text::byteAt value (offset + 1)) (Facets.Text::hexBase) 0 : Nat)) (Facets.Text::digitGlyph (prim remainder (Facets.Text::byteAt value (offset + 1)) (Facets.Text::hexBase) 0 : Nat)))))) else (escapeFrom value (offset + 1) more (Facets.Text::cat out (Facets.Text::byteOf byte)))))))))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
-}
-
-definition{
-  name: lexString,
-  parameters: [value : Bytes],
-  result: Bytes,
-  body: (Facets.Text::cat 0x22 (Facets.Text::cat (escapeFrom value 0 (prim length value : Nat) 0x) 0x22)),
-  axioms: [Quot.sound, propext]
-}
-
-definition{
   name: printSigned,
   parameters: [value : UorXCore.Syntax::Signed],
   result: Bytes,
@@ -41,7 +22,7 @@ definition{
     | UorXCore.Syntax::Ty.character => 0x2863746f7220556f7258436f72652e53796e7461783a3a54792e63686172616374657229
     | UorXCore.Syntax::Ty.unit => 0x2863746f7220556f7258436f72652e53796e7461783a3a54792e756e697429
     | UorXCore.Syntax::Ty.float a0 a1 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a54792e666c6f6174 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::decimal a0) (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::decimal a1) 0x29)))))
-    | UorXCore.Syntax::Ty.other a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a54792e6f74686572 (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) 0x29)))),
+    | UorXCore.Syntax::Ty.other a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a54792e6f74686572 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) 0x29)))),
   axioms: [Quot.sound, propext]
 }
 
@@ -74,12 +55,12 @@ definition{
     | UorXCore.Syntax::Value.character a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e636861726163746572 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::decimal a0) 0x29)))
     | UorXCore.Syntax::Value.unit => 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e756e697429
     | UorXCore.Syntax::Value.tuple a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e7475706c65 (Facets.Text::cat 0x20 (Facets.Text::cat (printListValue a0) 0x29)))
-    | UorXCore.Syntax::Value.adt a0 a1 a2 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e616474 (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) (Facets.Text::cat 0x20 (Facets.Text::cat (printSigned a1) (Facets.Text::cat 0x20 (Facets.Text::cat (printListValue a2) 0x29)))))))
+    | UorXCore.Syntax::Value.adt a0 a1 a2 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e616474 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (Facets.Text::cat 0x20 (Facets.Text::cat (printSigned a1) (Facets.Text::cat 0x20 (Facets.Text::cat (printListValue a2) 0x29)))))))
     | UorXCore.Syntax::Value.pointer a0 a1 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e706f696e746572 (Facets.Text::cat 0x20 (Facets.Text::cat (printRoot a0) (Facets.Text::cat 0x20 (Facets.Text::cat (printListNat a1) 0x29)))))
     | UorXCore.Syntax::Value.reference a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e7265666572656e6365 (Facets.Text::cat 0x20 (Facets.Text::cat (printValue a0) 0x29)))
-    | UorXCore.Syntax::Value.function a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e66756e6374696f6e (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) 0x29)))
-    | UorXCore.Syntax::Value.closure a0 a1 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e636c6f73757265 (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) (Facets.Text::cat 0x20 (Facets.Text::cat (printListValue a1) 0x29)))))
-    | UorXCore.Syntax::Value.text a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e74657874 (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) 0x29)))
+    | UorXCore.Syntax::Value.function a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e66756e6374696f6e (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) 0x29)))
+    | UorXCore.Syntax::Value.closure a0 a1 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e636c6f73757265 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (Facets.Text::cat 0x20 (Facets.Text::cat (printListValue a1) 0x29)))))
+    | UorXCore.Syntax::Value.text a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e74657874 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) 0x29)))
     | UorXCore.Syntax::Value.uninit => 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e756e696e697429),
   mutual: PrintValue,
   recursive_argument: value,
@@ -106,13 +87,13 @@ definition{
     | UorXCore.Syntax::Const.int a0 a1 a2 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a436f6e73742e696e74 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::decimal a0) (Facets.Text::cat 0x20 (Facets.Text::cat (if a1 then 0x74727565 else 0x66616c7365) (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::decimal a2) 0x29)))))))
     | UorXCore.Syntax::Const.boolean a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a436f6e73742e626f6f6c65616e (Facets.Text::cat 0x20 (Facets.Text::cat (if a0 then 0x74727565 else 0x66616c7365) 0x29)))
     | UorXCore.Syntax::Const.character a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a436f6e73742e636861726163746572 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::decimal a0) 0x29)))
-    | UorXCore.Syntax::Const.text a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a436f6e73742e74657874 (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) 0x29)))
+    | UorXCore.Syntax::Const.text a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a436f6e73742e74657874 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) 0x29)))
     | UorXCore.Syntax::Const.unit => 0x2863746f7220556f7258436f72652e53796e7461783a3a436f6e73742e756e697429
-    | UorXCore.Syntax::Const.function a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a436f6e73742e66756e6374696f6e (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) 0x29)))
-    | UorXCore.Syntax::Const.variant a0 a1 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a436f6e73742e76617269616e74 (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) (Facets.Text::cat 0x20 (Facets.Text::cat (printSigned a1) 0x29)))))
+    | UorXCore.Syntax::Const.function a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a436f6e73742e66756e6374696f6e (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) 0x29)))
+    | UorXCore.Syntax::Const.variant a0 a1 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a436f6e73742e76617269616e74 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (Facets.Text::cat 0x20 (Facets.Text::cat (printSigned a1) 0x29)))))
     | UorXCore.Syntax::Const.reference a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a436f6e73742e7265666572656e6365 (Facets.Text::cat 0x20 (Facets.Text::cat (printValue a0) 0x29)))
     | UorXCore.Syntax::Const.value a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a436f6e73742e76616c7565 (Facets.Text::cat 0x20 (Facets.Text::cat (printValue a0) 0x29)))
-    | UorXCore.Syntax::Const.other a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a436f6e73742e6f74686572 (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) 0x29)))),
+    | UorXCore.Syntax::Const.other a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a436f6e73742e6f74686572 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) 0x29)))),
   axioms: [Quot.sound, propext]
 }
 
@@ -125,9 +106,9 @@ definition{
     | UorXCore.Syntax::Proj.field a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a50726f6a2e6669656c64 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::decimal a0) 0x29)))
     | UorXCore.Syntax::Proj.index a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a50726f6a2e696e646578 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::decimal a0) 0x29)))
     | UorXCore.Syntax::Proj.constantIndex a0 a1 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a50726f6a2e636f6e7374616e74496e646578 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::decimal a0) (Facets.Text::cat 0x20 (Facets.Text::cat (if a1 then 0x74727565 else 0x66616c7365) 0x29)))))
-    | UorXCore.Syntax::Proj.downcast a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a50726f6a2e646f776e63617374 (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) 0x29)))
+    | UorXCore.Syntax::Proj.downcast a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a50726f6a2e646f776e63617374 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) 0x29)))
     | UorXCore.Syntax::Proj.subslice a0 a1 a2 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a50726f6a2e737562736c696365 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::decimal a0) (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::decimal a1) (Facets.Text::cat 0x20 (Facets.Text::cat (if a2 then 0x74727565 else 0x66616c7365) 0x29)))))))
-    | UorXCore.Syntax::Proj.other a0 a1 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a50726f6a2e6f74686572 (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a1 : Bytes)) 0x29)))))),
+    | UorXCore.Syntax::Proj.other a0 a1 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a50726f6a2e6f74686572 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a1 : Bytes)) 0x29)))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -210,9 +191,9 @@ definition{
   result: Bytes,
   body: (match value
     | UorXCore.Syntax::Agg.tuple => 0x2863746f7220556f7258436f72652e53796e7461783a3a4167672e7475706c6529
-    | UorXCore.Syntax::Agg.adt a0 a1 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a4167672e616474 (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) (Facets.Text::cat 0x20 (Facets.Text::cat (printSigned a1) 0x29)))))
-    | UorXCore.Syntax::Agg.closure a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a4167672e636c6f73757265 (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) 0x29)))
-    | UorXCore.Syntax::Agg.other a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a4167672e6f74686572 (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) 0x29)))),
+    | UorXCore.Syntax::Agg.adt a0 a1 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a4167672e616474 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (Facets.Text::cat 0x20 (Facets.Text::cat (printSigned a1) 0x29)))))
+    | UorXCore.Syntax::Agg.closure a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a4167672e636c6f73757265 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) 0x29)))
+    | UorXCore.Syntax::Agg.other a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a4167672e6f74686572 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) 0x29)))),
   axioms: [Quot.sound, propext]
 }
 
@@ -244,8 +225,8 @@ definition{
     | UorXCore.Syntax::Rvalue.numeric a0 a1 a2 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a5276616c75652e6e756d65726963 (Facets.Text::cat 0x20 (Facets.Text::cat (printTy a0) (Facets.Text::cat 0x20 (Facets.Text::cat (printTy a1) (Facets.Text::cat 0x20 (Facets.Text::cat (printOperand a2) 0x29)))))))
     | UorXCore.Syntax::Rvalue.repeat a0 a1 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a5276616c75652e726570656174 (Facets.Text::cat 0x20 (Facets.Text::cat (printOperand a0) (Facets.Text::cat 0x20 (Facets.Text::cat (printOperand a1) 0x29)))))
     | UorXCore.Syntax::Rvalue.allocate a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a5276616c75652e616c6c6f63617465 (Facets.Text::cat 0x20 (Facets.Text::cat (printOperand a0) 0x29)))
-    | UorXCore.Syntax::Rvalue.native a0 a1 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a5276616c75652e6e6174697665 (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) (Facets.Text::cat 0x20 (Facets.Text::cat (printListOperand a1) 0x29)))))
-    | UorXCore.Syntax::Rvalue.other a0 a1 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a5276616c75652e6f74686572 (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a1 : Bytes)) 0x29)))))),
+    | UorXCore.Syntax::Rvalue.native a0 a1 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a5276616c75652e6e6174697665 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (Facets.Text::cat 0x20 (Facets.Text::cat (printListOperand a1) 0x29)))))
+    | UorXCore.Syntax::Rvalue.other a0 a1 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a5276616c75652e6f74686572 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a1 : Bytes)) 0x29)))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -255,8 +236,8 @@ definition{
   result: Bytes,
   body: (match value
     | UorXCore.Syntax::Statement.assign a0 a1 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a53746174656d656e742e61737369676e (Facets.Text::cat 0x20 (Facets.Text::cat (printPlace a0) (Facets.Text::cat 0x20 (Facets.Text::cat (printRvalue a1) 0x29)))))
-    | UorXCore.Syntax::Statement.marker a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a53746174656d656e742e6d61726b6572 (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) 0x29)))
-    | UorXCore.Syntax::Statement.other a0 a1 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a53746174656d656e742e6f74686572 (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a1 : Bytes)) 0x29)))))),
+    | UorXCore.Syntax::Statement.marker a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a53746174656d656e742e6d61726b6572 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) 0x29)))
+    | UorXCore.Syntax::Statement.other a0 a1 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a53746174656d656e742e6f74686572 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a1 : Bytes)) 0x29)))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -265,11 +246,11 @@ definition{
   parameters: [value : UorXCore.Syntax::Callee],
   result: Bytes,
   body: (match value
-    | UorXCore.Syntax::Callee.body a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a43616c6c65652e626f6479 (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) 0x29)))
+    | UorXCore.Syntax::Callee.body a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a43616c6c65652e626f6479 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) 0x29)))
     | UorXCore.Syntax::Callee.value a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a43616c6c65652e76616c7565 (Facets.Text::cat 0x20 (Facets.Text::cat (printOperand a0) 0x29)))
-    | UorXCore.Syntax::Callee.bound a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a43616c6c65652e626f756e64 (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) 0x29)))
-    | UorXCore.Syntax::Callee.native a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a43616c6c65652e6e6174697665 (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) 0x29)))
-    | UorXCore.Syntax::Callee.host a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a43616c6c65652e686f7374 (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) 0x29)))),
+    | UorXCore.Syntax::Callee.bound a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a43616c6c65652e626f756e64 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) 0x29)))
+    | UorXCore.Syntax::Callee.native a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a43616c6c65652e6e6174697665 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) 0x29)))
+    | UorXCore.Syntax::Callee.host a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a43616c6c65652e686f7374 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) 0x29)))),
   axioms: [Quot.sound, propext]
 }
 
@@ -277,7 +258,7 @@ definition{
   name: printSpan,
   parameters: [value : UorXCore.Syntax::Span],
   result: Bytes,
-  body: (Facets.Text::cat 0x287265636f726420556f7258436f72652e53796e7461783a3a5370616e207b (Facets.Text::cat 0x66696c65203a3d20 (Facets.Text::cat (lexString (prim utf8_encode (project value file) : Bytes)) (Facets.Text::cat 0x2c206c696e65203a3d20 (Facets.Text::cat (Facets.Text::decimal (project value line)) (Facets.Text::cat 0x2c20636f6c756d6e203a3d20 (Facets.Text::cat (Facets.Text::decimal (project value column)) 0x7d29))))))),
+  body: (Facets.Text::cat 0x287265636f726420556f7258436f72652e53796e7461783a3a5370616e207b (Facets.Text::cat 0x66696c65203a3d20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode (project value file) : Bytes)) (Facets.Text::cat 0x2c206c696e65203a3d20 (Facets.Text::cat (Facets.Text::decimal (project value line)) (Facets.Text::cat 0x2c20636f6c756d6e203a3d20 (Facets.Text::cat (Facets.Text::decimal (project value column)) 0x7d29))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -296,7 +277,7 @@ definition{
   result: Bytes,
   body: (match items
     | Option.none => 0x2863746f72204f7074696f6e2e6e6f6e65205b537472696e675d29
-    | Option.some inner => (Facets.Text::cat 0x2863746f72204f7074696f6e2e736f6d65205b537472696e675d20 (Facets.Text::cat (lexString (prim utf8_encode inner : Bytes)) 0x29))),
+    | Option.some inner => (Facets.Text::cat 0x2863746f72204f7074696f6e2e736f6d65205b537472696e675d20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode inner : Bytes)) 0x29))),
   axioms: [Quot.sound, propext]
 }
 
@@ -347,7 +328,7 @@ definition{
     | UorXCore.Syntax::Terminator.call a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a5465726d696e61746f722e63616c6c (Facets.Text::cat 0x20 (Facets.Text::cat (printCall a0) 0x29)))
     | UorXCore.Syntax::Terminator.check a0 a1 a2 a3 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a5465726d696e61746f722e636865636b (Facets.Text::cat 0x20 (Facets.Text::cat (printOperand a0) (Facets.Text::cat 0x20 (Facets.Text::cat (if a1 then 0x74727565 else 0x66616c7365) (Facets.Text::cat 0x20 (Facets.Text::cat (printOperand a2) (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::decimal a3) 0x29)))))))))
     | UorXCore.Syntax::Terminator.raise a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a5465726d696e61746f722e7261697365 (Facets.Text::cat 0x20 (Facets.Text::cat (printOperand a0) 0x29)))
-    | UorXCore.Syntax::Terminator.other a0 a1 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a5465726d696e61746f722e6f74686572 (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a1 : Bytes)) 0x29)))))),
+    | UorXCore.Syntax::Terminator.other a0 a1 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a5465726d696e61746f722e6f74686572 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a1 : Bytes)) 0x29)))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -415,7 +396,7 @@ definition{
   name: printBody,
   parameters: [value : UorXCore.Syntax::Body],
   result: Bytes,
-  body: (Facets.Text::cat 0x287265636f726420556f7258436f72652e53796e7461783a3a426f6479207b (Facets.Text::cat 0x70617468203a3d20 (Facets.Text::cat (lexString (prim utf8_encode (project value path) : Bytes)) (Facets.Text::cat 0x2c206172697479203a3d20 (Facets.Text::cat (Facets.Text::decimal (project value arity)) (Facets.Text::cat 0x2c206c6f63616c73203a3d20 (Facets.Text::cat (printListTy (project value locals)) (Facets.Text::cat 0x2c20626c6f636b73203a3d20 (Facets.Text::cat (printListBlock (project value blocks)) (Facets.Text::cat 0x2c20656e747279203a3d20 (Facets.Text::cat (Facets.Text::decimal (project value entry)) (Facets.Text::cat 0x2c20747261636b6564203a3d20 (Facets.Text::cat (printOptionBool (project value tracked)) 0x7d29))))))))))))),
+  body: (Facets.Text::cat 0x287265636f726420556f7258436f72652e53796e7461783a3a426f6479207b (Facets.Text::cat 0x70617468203a3d20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode (project value path) : Bytes)) (Facets.Text::cat 0x2c206172697479203a3d20 (Facets.Text::cat (Facets.Text::decimal (project value arity)) (Facets.Text::cat 0x2c206c6f63616c73203a3d20 (Facets.Text::cat (printListTy (project value locals)) (Facets.Text::cat 0x2c20626c6f636b73203a3d20 (Facets.Text::cat (printListBlock (project value blocks)) (Facets.Text::cat 0x2c20656e747279203a3d20 (Facets.Text::cat (Facets.Text::decimal (project value entry)) (Facets.Text::cat 0x2c20747261636b6564203a3d20 (Facets.Text::cat (printOptionBool (project value tracked)) 0x7d29))))))))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -423,7 +404,7 @@ definition{
   name: printBinding,
   parameters: [value : UorXCore.Syntax::Binding],
   result: Bytes,
-  body: (Facets.Text::cat 0x287265636f726420556f7258436f72652e53796e7461783a3a42696e64696e67207b (Facets.Text::cat 0x6e616d65203a3d20 (Facets.Text::cat (lexString (prim utf8_encode (project value name) : Bytes)) (Facets.Text::cat 0x2c2070617468203a3d20 (Facets.Text::cat (lexString (prim utf8_encode (project value path) : Bytes)) 0x7d29))))),
+  body: (Facets.Text::cat 0x287265636f726420556f7258436f72652e53796e7461783a3a42696e64696e67207b (Facets.Text::cat 0x6e616d65203a3d20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode (project value name) : Bytes)) (Facets.Text::cat 0x2c2070617468203a3d20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode (project value path) : Bytes)) 0x7d29))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -517,7 +498,7 @@ definition{
   name: printNativeCall,
   parameters: [value : UorXCore.Syntax::NativeCall],
   result: Bytes,
-  body: (Facets.Text::cat 0x287265636f726420556f7258436f72652e53796e7461783a3a4e617469766543616c6c207b (Facets.Text::cat 0x70726f6772616d203a3d20 (Facets.Text::cat (printProgram (project value program)) (Facets.Text::cat 0x2c206e616d65203a3d20 (Facets.Text::cat (lexString (prim utf8_encode (project value name) : Bytes)) (Facets.Text::cat 0x2c2061726773203a3d20 (Facets.Text::cat (printListValue (project value args)) (Facets.Text::cat 0x2c2064657374696e6174696f6e203a3d20 (Facets.Text::cat (printPlace (project value destination)) (Facets.Text::cat 0x2c20746172676574203a3d20 (Facets.Text::cat (printOptionNat (project value target)) (Facets.Text::cat 0x2c20756e77696e64203a3d20 (Facets.Text::cat (printOptionNat (project value unwind)) (Facets.Text::cat 0x2c2073697465203a3d20 (Facets.Text::cat (printOptionSpan (project value site)) (Facets.Text::cat 0x2c206675656c203a3d20 (Facets.Text::cat (Facets.Text::decimal (project value fuel)) (Facets.Text::cat 0x2c2073746f7265203a3d20 (Facets.Text::cat (printStore (project value store)) 0x7d29))))))))))))))))))),
+  body: (Facets.Text::cat 0x287265636f726420556f7258436f72652e53796e7461783a3a4e617469766543616c6c207b (Facets.Text::cat 0x70726f6772616d203a3d20 (Facets.Text::cat (printProgram (project value program)) (Facets.Text::cat 0x2c206e616d65203a3d20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode (project value name) : Bytes)) (Facets.Text::cat 0x2c2061726773203a3d20 (Facets.Text::cat (printListValue (project value args)) (Facets.Text::cat 0x2c2064657374696e6174696f6e203a3d20 (Facets.Text::cat (printPlace (project value destination)) (Facets.Text::cat 0x2c20746172676574203a3d20 (Facets.Text::cat (printOptionNat (project value target)) (Facets.Text::cat 0x2c20756e77696e64203a3d20 (Facets.Text::cat (printOptionNat (project value unwind)) (Facets.Text::cat 0x2c2073697465203a3d20 (Facets.Text::cat (printOptionSpan (project value site)) (Facets.Text::cat 0x2c206675656c203a3d20 (Facets.Text::cat (Facets.Text::decimal (project value fuel)) (Facets.Text::cat 0x2c2073746f7265203a3d20 (Facets.Text::cat (printStore (project value store)) 0x7d29))))))))))))))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -529,11 +510,11 @@ definition{
     | UorXCore.Syntax::Outcome.running a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a4f7574636f6d652e72756e6e696e67 (Facets.Text::cat 0x20 (Facets.Text::cat (printStore a0) 0x29)))
     | UorXCore.Syntax::Outcome.returned a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a4f7574636f6d652e72657475726e6564 (Facets.Text::cat 0x20 (Facets.Text::cat (printValue a0) 0x29)))
     | UorXCore.Syntax::Outcome.raised a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a4f7574636f6d652e726169736564 (Facets.Text::cat 0x20 (Facets.Text::cat (printValue a0) 0x29)))
-    | UorXCore.Syntax::Outcome.effect a0 a1 a2 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a4f7574636f6d652e656666656374 (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) (Facets.Text::cat 0x20 (Facets.Text::cat (printListValue a1) (Facets.Text::cat 0x20 (Facets.Text::cat (printStore a2) 0x29)))))))
+    | UorXCore.Syntax::Outcome.effect a0 a1 a2 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a4f7574636f6d652e656666656374 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (Facets.Text::cat 0x20 (Facets.Text::cat (printListValue a1) (Facets.Text::cat 0x20 (Facets.Text::cat (printStore a2) 0x29)))))))
     | UorXCore.Syntax::Outcome.native a0 a1 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a4f7574636f6d652e6e6174697665 (Facets.Text::cat 0x20 (Facets.Text::cat (printResumption a0) (Facets.Text::cat 0x20 (Facets.Text::cat (printNativeCall a1) 0x29)))))
-    | UorXCore.Syntax::Outcome.ub a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a4f7574636f6d652e7562 (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) 0x29)))
-    | UorXCore.Syntax::Outcome.undefined a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a4f7574636f6d652e756e646566696e6564 (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) 0x29)))
-    | UorXCore.Syntax::Outcome.unlinked a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a4f7574636f6d652e756e6c696e6b6564 (Facets.Text::cat 0x20 (Facets.Text::cat (lexString (prim utf8_encode a0 : Bytes)) 0x29)))
+    | UorXCore.Syntax::Outcome.ub a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a4f7574636f6d652e7562 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) 0x29)))
+    | UorXCore.Syntax::Outcome.undefined a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a4f7574636f6d652e756e646566696e6564 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) 0x29)))
+    | UorXCore.Syntax::Outcome.unlinked a0 => (Facets.Text::cat 0x2863746f7220556f7258436f72652e53796e7461783a3a4f7574636f6d652e756e6c696e6b6564 (Facets.Text::cat 0x20 (Facets.Text::cat (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) 0x29)))
     | UorXCore.Syntax::Outcome.aborted => 0x2863746f7220556f7258436f72652e53796e7461783a3a4f7574636f6d652e61626f7274656429
     | UorXCore.Syntax::Outcome.exhausted => 0x2863746f7220556f7258436f72652e53796e7461783a3a4f7574636f6d652e65786861757374656429),
   axioms: [Quot.sound, propext]

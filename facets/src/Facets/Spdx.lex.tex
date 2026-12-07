@@ -34,12 +34,27 @@ definition{
 }
 
 definition{
+  name: scopeMark,
+  parameters: [],
+  result: Bytes,
+  body: 0x40
+}
+
+definition{
+  name: percentEncoded,
+  parameters: [mark : Bytes],
+  result: Bytes,
+  body: (Facets.Text::cat (Facets.Text::percent) (Facets.Text::padded (Facets.Text::upperHexGlyphs) (Facets.Text::byteDigits) (Facets.Text::code mark))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
   name: purlName,
   parameters: [ecosystem : UorXCore.Structure::Ecosystem, name : Bytes],
   result: Bytes,
   body: (match ecosystem
     | UorXCore.Structure::Ecosystem.cargo => (Facets.Text::cat 0x706b673a636172676f2f name)
-    | UorXCore.Structure::Ecosystem.npm => (if (Facets.Text::begins name 0x40) then (Facets.Text::cat 0x706b673a6e706d2f253430 (Facets.Text::rest name 1)) else (Facets.Text::cat 0x706b673a6e706d2f name))),
+    | UorXCore.Structure::Ecosystem.npm => (if (Facets.Text::begins name (scopeMark)) then (Facets.Text::join (cons 0x706b673a6e706d2f (cons (percentEncoded (scopeMark)) (cons (Facets.Text::rest name (prim length (scopeMark) : Nat)) (nil Bytes))))) else (Facets.Text::cat 0x706b673a6e706d2f name))),
   axioms: [Quot.sound, propext]
 }
 

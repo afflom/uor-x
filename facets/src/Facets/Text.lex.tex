@@ -58,6 +58,76 @@ definition{
   result: Nat,
   body: (prim length (hexGlyphs) : Nat)
 }
+
+definition{
+  name: binaryGlyphs,
+  parameters: [],
+  result: Bytes,
+  body: 0x3031
+}
+
+definition{
+  name: binaryBase,
+  parameters: [],
+  result: Nat,
+  body: (prim length (binaryGlyphs) : Nat)
+}
+definition{
+  name: newline,
+  parameters: [],
+  result: Bytes,
+  body: 0x0a
+}
+
+definition{
+  name: tab,
+  parameters: [],
+  result: Bytes,
+  body: 0x09
+}
+
+definition{
+  name: carriageReturn,
+  parameters: [],
+  result: Bytes,
+  body: 0x0d
+}
+
+definition{
+  name: space,
+  parameters: [],
+  result: Bytes,
+  body: 0x20
+}
+
+definition{
+  name: quote,
+  parameters: [],
+  result: Bytes,
+  body: 0x22
+}
+
+definition{
+  name: backslash,
+  parameters: [],
+  result: Bytes,
+  body: 0x5c
+}
+
+definition{
+  name: percent,
+  parameters: [],
+  result: Bytes,
+  body: 0x25
+}
+
+definition{
+  name: deleteControl,
+  parameters: [],
+  result: Bytes,
+  body: 0x7f
+}
+
 definition{
   name: byteAt,
   parameters: [value : Bytes, offset : Nat],
@@ -70,9 +140,9 @@ definition{
 
 definition{
   name: code,
-  parameters: [glyph : Bytes],
+  parameters: [spelling : Bytes],
   result: Nat,
-  body: (byteAt glyph 0),
+  body: (byteAt spelling 0),
   axioms: [Quot.sound, propext]
 }
 
@@ -132,7 +202,7 @@ definition{
   name: line,
   parameters: [text : Bytes],
   result: Bytes,
-  body: (cat text 0x0a)
+  body: (cat text (newline))
 }
 
 definition{
@@ -193,20 +263,44 @@ definition{
 }
 
 definition{
-  name: decimalFrom,
-  parameters: [value : Nat, fuel : Nat, out : Bytes],
+  name: digitsFrom,
+  parameters: [glyphs : Bytes, value : Nat, fuel : Nat, out : Bytes],
   result: Bytes,
   body: (match fuel
     | Nat.zero => out
-    | Nat.succ more => (if (value <? (decimalBase)) then (let ended : Bytes := (cat (digitGlyph value) out); ended) else (decimalFrom (prim quotient value (decimalBase) 0 : Nat) more (cat (digitGlyph (prim remainder value (decimalBase) 0 : Nat)) out)))),
+    | Nat.succ more => (let base : Nat := (prim length glyphs : Nat); (if (value <? base) then (let ended : Bytes := (cat (piece glyphs value 1) out); ended) else (digitsFrom glyphs (prim quotient value base 0 : Nat) more (cat (piece glyphs (prim remainder value base 0 : Nat) 1) out))))),
   recursive_argument: fuel
+}
+
+definition{
+  name: digits,
+  parameters: [glyphs : Bytes, value : Nat],
+  result: Bytes,
+  body: (digitsFrom glyphs value (value + 1) 0x)
 }
 
 definition{
   name: decimal,
   parameters: [value : Nat],
   result: Bytes,
-  body: (decimalFrom value (value + 1) 0x)
+  body: (digits (decimalGlyphs) value)
+}
+
+definition{
+  name: paddedFrom,
+  parameters: [zero : Bytes, width : Nat, fuel : Nat, out : Bytes],
+  result: Bytes,
+  body: (match fuel
+    | Nat.zero => out
+    | Nat.succ more => (if (width <=? (prim length out : Nat)) then out else (paddedFrom zero width more (cat zero out)))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: padded,
+  parameters: [glyphs : Bytes, width : Nat, value : Nat],
+  result: Bytes,
+  body: (paddedFrom (piece glyphs 0 1) width width (digits glyphs value))
 }
 
 definition{
@@ -325,7 +419,7 @@ definition{
   result: Nat,
   body: (match times
     | Nat.zero => value
-    | Nat.succ more => (let ended : Nat := (halved (prim quotient value 2 0 : Nat) more); ended)),
+    | Nat.succ more => (let ended : Nat := (halved (prim quotient value (binaryBase) 0 : Nat) more); ended)),
   recursive_argument: times
 }
 
@@ -340,10 +434,17 @@ definition{
 }
 
 definition{
+  name: utf8TrailMark,
+  parameters: [],
+  result: Bytes,
+  body: 0x3130
+}
+
+definition{
   name: utf8Unit,
   parameters: [],
   result: Nat,
-  body: (halved (byteCount) 2)
+  body: (halved (byteCount) (prim length (utf8TrailMark) : Nat))
 }
 
 definition{
@@ -378,6 +479,71 @@ definition{
   parameters: [point : Nat],
   result: Bytes,
   body: (let count : Nat := (utf8Count point 1 (point + 1)); (let trail : Nat := (prim subtract count 1 : Nat); (let lead : Nat := (if (count <=? 1) then point else ((prim subtract (byteCount) (halved (byteCount) count) : Nat) + (prim quotient point (power (utf8Unit) trail) 0 : Nat))); (cat (byteOf lead) (utf8Trail point trail 0x)))))
+}
+
+definition{
+  name: asciiCount,
+  parameters: [],
+  result: Nat,
+  body: (halved (byteCount) 1)
+}
+
+definition{
+  name: controlCount,
+  parameters: [],
+  result: Nat,
+  body: (code (space)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: c1Encoding,
+  parameters: [],
+  result: Bytes,
+  body: (utf8 (asciiCount))
+}
+
+definition{
+  name: c1Width,
+  parameters: [],
+  result: Nat,
+  body: (prim length (c1Encoding) : Nat)
+}
+
+definition{
+  name: c1At,
+  parameters: [value : Bytes, offset : Nat],
+  result: (Option Nat),
+  body: (let final : Nat := (prim subtract (c1Width) 1 : Nat); (let floor : Nat := (byteAt (c1Encoding) final); (let byte : Nat := (byteAt value (offset + final)); (if ((beginsAt value (piece (c1Encoding) 0 final) offset) && ((floor <=? byte) && ((prim subtract byte floor : Nat) <? (controlCount)))) then (ctor Option.some [Nat] ((asciiCount) + (prim subtract byte floor : Nat))) else (ctor Option.none [Nat]))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: shortEscaped,
+  parameters: [point : Nat],
+  result: Bytes,
+  body: (cat (piece (shortEscape) 0 (escapePrefix)) (padded (hexGlyphs) (prim subtract (prim length (shortEscape) : Nat) (escapePrefix) : Nat) point))
+}
+
+definition{
+  name: escapeFrom,
+  parameters: [value : Bytes, offset : Nat, fuel : Nat, out : Bytes],
+  result: Bytes,
+  body: (match fuel
+    | Nat.zero => out
+    | Nat.succ more => (let byte : Nat := (byteAt value offset); (if (byte =? (noByte)) then out else (if (byte =? (code (quote))) then (escapeFrom value (offset + 1) more (cat out (cat (backslash) (quote)))) else (if (byte =? (code (backslash))) then (escapeFrom value (offset + 1) more (cat out (cat (backslash) (backslash)))) else (if ((byte <? (controlCount)) || ((byte =? (code (percent))) || (byte =? (code (deleteControl))))) then (escapeFrom value (offset + 1) more (cat out (shortEscaped byte))) else (match (c1At value offset)
+      | Option.some point => (escapeFrom value (offset + (c1Width)) more (cat out (shortEscaped point)))
+      | Option.none => (escapeFrom value (offset + 1) more (cat out (byteOf byte)))))))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: lexString,
+  parameters: [value : Bytes],
+  result: Bytes,
+  body: (cat (quote) (cat (escapeFrom value 0 (prim length value : Nat) 0x) (quote))),
+  axioms: [Quot.sound, propext]
 }
 
 definition{
@@ -444,7 +610,7 @@ theorem{
 theorem{
   name: names_bytes_by_their_glyphs_2,
   parameters: [],
-  statement: ((code 0x0a) = 10),
+  statement: ((code (newline)) = 10),
   proof: reflexivity{},
   axioms: [Quot.sound, propext]
 }
@@ -538,6 +704,28 @@ theorem{
   statement: ((escapedPoint 0x5c553030303146363030 0 (longEscape)) = (ctor Option.some [Nat] 128512)),
   proof: reflexivity{},
   axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: writes_string_literals,
+  parameters: [],
+  statement: ((lexString 0x61225c0a257fc285c2a0) = 0x22615c225c5c5c75303030615c75303032355c75303037665c7530303835c2a022),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: pads_digits_1,
+  parameters: [],
+  statement: ((padded (hexGlyphs) 4 233) = 0x30306539),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: pads_digits_2,
+  parameters: [],
+  statement: ((padded (decimalGlyphs) 2 4096) = 0x34303936),
+  proof: reflexivity{}
 }
 
 theorem{

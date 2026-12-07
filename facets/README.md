@@ -7,7 +7,7 @@ bytes, keyed by its media type. `app` routes requests to them.
 
 | Module | Media type | From | What it writes |
 | --- | --- | --- | --- |
-| `Facets.Behaviour` | `text/x-lexlean;facet=behaviour` | `Program` | The program as a LexLean module: one definition per body (`body0`, ...), bodies chunked 32 to a list so no term nests deeper than about n/32, and `program`. Checking that module with LexLean rebuilds the same core term. |
+| `Facets.Behaviour` | `text/x-lexlean;facet=behaviour` | `Program` | The program as a LexLean module: one definition per body (`body0`, ...) and `program`, whose body list is a balanced tree of `prim append` over one-body lists: halving at each level (`append` takes two lists), so no term nests deeper than about log2 n for n bodies. Checking that module with LexLean rebuilds the same core term. |
 | `Facets.Coverage` | `text/tab-separated-values` | `UorXCore.Census::frontier` | The coverage frontier: `rank construct blocked body`, one row per blocked body, the construct that blocks the most bodies first. Tabs and newlines in names become spaces. |
 | `Facets.Spdx` | `text/spdx` | `Structure` (from lock files) | An SPDX 2.3 tag-value document: one package per locked package, its purl, download location, checksum and declared licence (or `NOASSERTION`), `DESCRIBES` the root and `DEPENDS_ON` for every resolved dependency. |
 | `Facets.Effects` | `text/x-lexlean;facet=effects` | `UorXCore.Census::hostCalls` | A LexLean module of `Foundation.Sec::Asset` rows: one asset per distinct (host operation, body), indexing the module's `operations` and `components` lists. |
@@ -15,9 +15,16 @@ bytes, keyed by its media type. `app` routes requests to them.
 
 Shared modules:
 
-* `Facets.Text`: byte-string helpers (decimal, hex, search, join). Bytes are
-  compared one byte at a time, because `decide` cannot reduce `prim equal`
-  or `prim slice` on `Bytes` in the pinned Lean.
+* `Facets.Text`: byte-string helpers (digits in any glyph table, hex,
+  search, join, UTF-8, LexLean string literals `lexString`). Bytes are compared one byte at a time, because
+  `decide` cannot reduce `prim equal` or `prim slice` on `Bytes` in the pinned
+  Lean. Every number comes from a table: a base is the length of its glyph
+  table (`binaryGlyphs`, `decimalGlyphs`, `hexGlyphs`), the byte count is the
+  length of `everyByte`, UTF-8's lead and trailing marks come from the byte
+  count and RFC 3629's trailing mark `10` (`utf8TrailMark`), a `\u` escape's
+  width from its spelling (`shortEscape`), and the C0/C1 control ranges from
+  ASCII (`controlCount` is the code of the space, `asciiCount` half the byte
+  count).
 * `Facets.Print`: `print<T>` for every type of `UorXCore.Syntax`, writing a
   value as the LexLean term that denotes it. Generated from core's types as
   LexLean's semantic snapshot gives them (`tools/codecs.sh`); regenerate when
@@ -25,13 +32,16 @@ Shared modules:
 * `Foundation.Sec` (vendored from UORust `app/src/Foundation/Sec.lex.tex`) and
   `Foundation.View.Text.V1.Model` (the Prism template's text application
   model, vendored from Verdant Studio): the types the effects and vectors
-  facets write terms of.
+  facets write terms of. The text application record carries no request,
+  response or allocation maximum: Verdant's UInt32 bounds are not uor-x's.
 
 ## Authoring
 
-`src/**/*.lex.tex` is the source, in LexLean's own syntax: a byte constant is a
-`0x` literal, and a byte named by its glyph is `(Facets.Text::code 0x7b)`.
-Facets.Print is generated from LexLean's snapshot (tools/codecs.sh).
+`src/**/*.lex.tex` is the source. Byte strings are written `0x...` (hex), so
+that the kernel can compute through them: `prim utf8_encode` of a string
+literal does not reduce under `rfl` or `decide`. A byte that logic tests for
+has a name in `Facets.Text` (`newline`, `tab`, `quote`, `percent`, ...).
+`Facets.Print` alone is generated (`tools/codecs.sh`).
 
 ## Checking
 

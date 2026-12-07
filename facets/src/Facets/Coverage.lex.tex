@@ -18,7 +18,7 @@ definition{
   result: Bytes,
   body: (match fuel
     | Nat.zero => out
-    | Nat.succ more => (let byte : Nat := (Facets.Text::byteAt value offset); (if (byte =? (Facets.Text::noByte)) then out else (if ((byte =? (Facets.Text::code 0x09)) || ((byte =? (Facets.Text::code 0x0a)) || (byte =? (Facets.Text::code 0x0d)))) then (cleanFrom value (offset + 1) more (Facets.Text::cat out 0x20)) else (cleanFrom value (offset + 1) more (Facets.Text::cat out (Facets.Text::byteOf byte))))))),
+    | Nat.succ more => (let byte : Nat := (Facets.Text::byteAt value offset); (if (byte =? (Facets.Text::noByte)) then out else (if ((byte =? (Facets.Text::code (Facets.Text::tab))) || ((byte =? (Facets.Text::code (Facets.Text::newline))) || (byte =? (Facets.Text::code (Facets.Text::carriageReturn))))) then (cleanFrom value (offset + 1) more (Facets.Text::cat out (Facets.Text::space))) else (cleanFrom value (offset + 1) more (Facets.Text::cat out (Facets.Text::byteOf byte))))))),
   recursive_argument: fuel,
   axioms: [Quot.sound, propext]
 }
@@ -27,7 +27,7 @@ definition{
   name: cell,
   parameters: [value : String],
   result: Bytes,
-  body: (let bytes : Bytes := (prim utf8_encode value : Bytes); (cleanFrom bytes 0 (prim length bytes : Nat) 0x)),
+  body: (let encoded : Bytes := (prim utf8_encode value : Bytes); (cleanFrom encoded 0 (prim length encoded : Nat) 0x)),
   axioms: [Quot.sound, propext]
 }
 
@@ -64,7 +64,7 @@ definition{
 theorem{
   name: cleans_tabs_and_line_breaks_out_of_a_cell,
   parameters: [],
-  statement: ((cleanFrom 0x6109620a63 0 5 0x) = 0x6120622063),
+  statement: ((cleanFrom 0x6109620a63 0 (prim length 0x6109620a63 : Nat) 0x) = 0x6120622063),
   proof: reflexivity{},
   axioms: [Quot.sound, propext]
 }
