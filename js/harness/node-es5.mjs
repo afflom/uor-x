@@ -10,15 +10,12 @@ import { toES5 } from "../frontend/front.mjs";
 import { programText } from "../frontend/wire.mjs";
 import { preludeText } from "../frontend/prelude.mjs";
 import { escape } from "./expected.mjs";
+import { NUMBER_BITS } from "./node-run.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 // node stand-ins for the runtime's native helpers that the prelude uses
 const SHIM = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../prelude/tests/shim.js"), "utf8");
-
-const NUMBER_BITS = `function __numberBits(x) {
-  var f = new Float64Array(1); f[0] = x; return new BigUint64Array(f.buffer)[0].toString();
-}\n`;
 
 export function runES5(file) {
   const es5 = toES5(preludeText(), "prelude.js", { program: false }).text + "\n" + toES5(programText(fs.readFileSync(file, "utf8")), path.basename(file)).text;

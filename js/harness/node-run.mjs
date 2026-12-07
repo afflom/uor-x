@@ -23,7 +23,8 @@ export function eraseTypes(source, fileName) {
   }).outputText;
 }
 
-const NUMBER_BITS = `function __numberBits(x) {
+// node's stand-in for the runtime's native __numberBits (a binary64's bit pattern, as decimal text)
+export const NUMBER_BITS = `function __numberBits(x) {
   var f = new Float64Array(1); f[0] = x; return new BigUint64Array(f.buffer)[0].toString();
 }\n`;
 

@@ -12,7 +12,8 @@
 // CATALOG and STORE are what tools/roots.sh STORE OUT javascript writes.
 // Each program is given its measured fuel (corpus/fuel.tsv,
 // harness/runner/measure-fuel.sh).
-// UORX_TRACE=1 prints each request round; UORX_REQUESTS=DIR writes each
+// UORX_TRACE=1 prints each request round (its answer's first line: a load
+// round's, or the facet's header); UORX_REQUESTS=DIR writes each
 // program's request to DIR/<name>.request, for
 // app/host/profile.mjs CATALOG STORE PROFILE_GUEST javascript FILE.
 import fs from "node:fs";
@@ -34,7 +35,7 @@ const { vectorsOf } = await load("model.mjs");
 const [catalogFile, storeDir, ...files] = process.argv.slice(2);
 const root = await openCatalog(catalogFile, folderStore(storeDir)).rootFor("javascript");
 const round = process.env.UORX_TRACE
-  ? (request, answer, ms) => console.error(`  ${request.length} bytes in ${ms} ms -> ${new TextDecoder().decode(answer.subarray(0, 60)).replaceAll("\n", " ")}`)
+  ? (request, answer, ms) => console.error(`  ${request.length} bytes in ${ms} ms -> ${new TextDecoder().decode(answer).split("\n")[0]}`)
   : null;
 
 // The unit, in module form so that its vectors answer is the module
