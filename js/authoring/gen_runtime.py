@@ -53,9 +53,8 @@ D = decls.append
 
 
 def units(s):
-    """JS string literal code units (ASCII only in this generator)."""
-    inline, text = lst("Nat", [str(ord(c)) for c in s]), f"(Js.Values::textUnits {string(s)})"
-    return inline if len(inline) <= len(text) else text
+    """the UTF-16 code units of a fixed text, written as the text"""
+    return f"(Js.Values::textUnits {string(s)})"
 
 
 S0 = f"(record {C}Signed {{negative := false, magnitude := 0}})"

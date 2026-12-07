@@ -16,6 +16,7 @@ _ax = pathlib.Path(__file__).resolve().parent / "axioms.json"
 _root = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_root.parent / "tools"))
 from project import TITLE  # noqa: E402  (the title every uor-x module carries)
+from project import string_literal as string  # noqa: E402,F401  (a LexLean string literal of a text)
 
 CORE = "UorXCore.Syntax::"
 JS = "Js.Syntax::"
@@ -116,10 +117,6 @@ def nat_value(n):
     address, a code): Value.adt "nat" with the natural as its unbounded
     discriminant, so it carries no width"""
     return f'(ctor {CORE}Value.adt "nat" (record {CORE}Signed {{negative := false, magnitude := {n}}}) (nil {CORE}Value))'
-
-
-def string(s):
-    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
 # definition name -> axioms the verifier observes, which a definition must

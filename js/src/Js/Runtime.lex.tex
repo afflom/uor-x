@@ -1324,7 +1324,7 @@ definition{
   name: symbolText,
   parameters: [v : UorXCore.Syntax::Value],
   result: (List Nat),
-  body: (join2 (Js.Values::textUnits "Symbol(") (join2 (codesOf (symbolDescription v)) (cons 41 (nil Nat)))),
+  body: (join2 (Js.Values::textUnits "Symbol(") (join2 (codesOf (symbolDescription v)) (Js.Values::textUnits ")"))),
   axioms: [Quot.sound, propext]
 }
 
@@ -1559,7 +1559,7 @@ definition{
   result: (List Nat),
   body: (let k : Nat := (kindOf v); (join2 (Js.Values::textUnits "[object ") (join2 (if (k =? (Js.Constants::kindUndefined)) then (Js.Values::textUnits "Undefined") else (if (k =? (Js.Constants::kindNull)) then (Js.Values::textUnits "Null") else (if (k =? (Js.Constants::kindBoolean)) then (Js.Values::textUnits "Boolean") else (if (k =? (Js.Constants::kindNumber)) then (Js.Values::textUnits "Number") else (if (k =? (Js.Constants::kindString)) then (Js.Values::textUnits "String") else (match (stringTag store v)
       | Option.some tag => tag
-      | Option.none => (if ((addrOf v) =? (addrOf (mathObject store))) then (Js.Values::textUnits "Math") else (let c : Nat := (project (objAt store (addrOf v)) cls); (if (c =? (Js.Constants::classArray)) then (Js.Values::textUnits "Array") else (if (isFunctionClass c) then (Js.Values::textUnits "Function") else (if (c =? (Js.Constants::classError)) then (Js.Values::textUnits "Error") else (if (c =? (Js.Constants::classArguments)) then (Js.Values::textUnits "Arguments") else (Js.Values::textUnits "Object"))))))))))))) (cons 93 (nil Nat))))),
+      | Option.none => (if ((addrOf v) =? (addrOf (mathObject store))) then (Js.Values::textUnits "Math") else (let c : Nat := (project (objAt store (addrOf v)) cls); (if (c =? (Js.Constants::classArray)) then (Js.Values::textUnits "Array") else (if (isFunctionClass c) then (Js.Values::textUnits "Function") else (if (c =? (Js.Constants::classError)) then (Js.Values::textUnits "Error") else (if (c =? (Js.Constants::classArguments)) then (Js.Values::textUnits "Arguments") else (Js.Values::textUnits "Object"))))))))))))) (Js.Values::textUnits "]")))),
   axioms: [Quot.sound, propext]
 }
 
@@ -1607,7 +1607,7 @@ definition{
   name: toPrimitive,
   parameters: [store : UorXCore.Syntax::Store, v : UorXCore.Syntax::Value, hint : Nat],
   result: Prim,
-  body: (if (not ((kindOf v) =? (Js.Constants::kindObject))) then (ctor Prim.value v) else (if (userConversion store v) then (userPrim store v hint) else (if ((project (objAt store (addrOf v)) cls) =? (Js.Constants::classArray)) then (match (joinPrims (elemsList (project (objAt store (addrOf v)) elements)) (cons 44 (nil Nat)))
+  body: (if (not ((kindOf v) =? (Js.Constants::kindObject))) then (ctor Prim.value v) else (if (userConversion store v) then (userPrim store v hint) else (if ((project (objAt store (addrOf v)) cls) =? (Js.Constants::classArray)) then (match (joinPrims (elemsList (project (objAt store (addrOf v)) elements)) (Js.Values::textUnits ","))
       | Option.some cs => (ctor Prim.value (jsString cs))
       | Option.none => (userPrim store v hint)) else (objectPrim store v hint)))),
   axioms: [Quot.sound, propext]
@@ -2067,7 +2067,7 @@ definition{
   name: objectLabel,
   parameters: [store : UorXCore.Syntax::Store, addr : Nat],
   result: (List Nat),
-  body: (if ((project (objAt store addr) cls) =? (Js.Constants::classArray)) then (Js.Values::textUnits "[object Array]") else (join2 (Js.Values::textUnits "#<") (join2 (ctorName store addr) (cons 62 (nil Nat))))),
+  body: (if ((project (objAt store addr) cls) =? (Js.Constants::classArray)) then (Js.Values::textUnits "[object Array]") else (join2 (Js.Values::textUnits "#<") (join2 (ctorName store addr) (Js.Values::textUnits ">")))),
   axioms: [Quot.sound, propext]
 }
 
@@ -2091,7 +2091,7 @@ definition{
   result: UorXCore.Syntax::Native,
   body: (let addr : Nat := (addrOf a); (let o : Obj := (objAt store addr); (match (lookup (chainBound store) store addr key)
     | Option.none => (plainPut store addr o key v)
-    | Option.some p => (if (isAccessor p) then (if ((kindOf (project p setter)) =? (Js.Constants::kindUndefined)) then (typeError store (join2 (Js.Values::textUnits "Cannot set property ") (join2 key (Js.Values::textUnits " which has only a getter")))) else (pushCall call store (project p setter) a (cons v (nil UorXCore.Syntax::Value)))) else (if (project p writable) then (plainPut store addr o key v) else (typeError store (join2 (Js.Values::textUnits "Cannot assign to read only property '") (join2 key (join2 (Js.Values::textUnits "' of object '") (join2 (objectLabel store addr) (cons 39 (nil Nat)))))))))))),
+    | Option.some p => (if (isAccessor p) then (if ((kindOf (project p setter)) =? (Js.Constants::kindUndefined)) then (typeError store (join2 (Js.Values::textUnits "Cannot set property ") (join2 key (Js.Values::textUnits " which has only a getter")))) else (pushCall call store (project p setter) a (cons v (nil UorXCore.Syntax::Value)))) else (if (project p writable) then (plainPut store addr o key v) else (typeError store (join2 (Js.Values::textUnits "Cannot assign to read only property '") (join2 key (join2 (Js.Values::textUnits "' of object '") (join2 (objectLabel store addr) (Js.Values::textUnits "'"))))))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -2978,7 +2978,7 @@ definition{
   name: bArrayPrototypeJoin,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, this : UorXCore.Syntax::Value, args : (List UorXCore.Syntax::Value)],
   result: UorXCore.Syntax::Native,
-  body: (match (if ((kindOf (nthOr args 0)) =? (Js.Constants::kindUndefined)) then (ctor Codes.found (cons 44 (nil Nat))) else (toStringCodes store (nthOr args 0)))
+  body: (match (if ((kindOf (nthOr args 0)) =? (Js.Constants::kindUndefined)) then (ctor Codes.found (Js.Values::textUnits ",")) else (toStringCodes store (nthOr args 0)))
       | Codes.failed n => n
       | Codes.found sep => (match (joinPrims (elemsList (project (objAt store (addrOf this)) elements)) sep)
     | Option.none => (callJs store "__arrayJoin" this (cons (jsString sep) (nil UorXCore.Syntax::Value)))
@@ -2990,8 +2990,8 @@ definition{
   name: bArrayPrototypeTostring,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, this : UorXCore.Syntax::Value, args : (List UorXCore.Syntax::Value)],
   result: UorXCore.Syntax::Native,
-  body: (match (joinPrims (elemsList (project (objAt store (addrOf this)) elements)) (cons 44 (nil Nat)))
-    | Option.none => (callJs store "__arrayJoin" this (cons (jsString (cons 44 (nil Nat))) (nil UorXCore.Syntax::Value)))
+  body: (match (joinPrims (elemsList (project (objAt store (addrOf this)) elements)) (Js.Values::textUnits ","))
+    | Option.none => (callJs store "__arrayJoin" this (cons (jsString (Js.Values::textUnits ",")) (nil UorXCore.Syntax::Value)))
     | Option.some cs => (ctor UorXCore.Syntax::Native.done (jsString cs) store)),
   axioms: [Quot.sound, propext]
 }
