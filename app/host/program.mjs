@@ -152,7 +152,10 @@ export function encodeProgram(snapshot, { jets = JETS, fold = true } = {}) {
     return jetOf.get(name);
   };
 
-  const constantOf = fold ? folding(program.reach) : () => undefined;
+  // A jet's `extra` constants are the model's own values, which the guest's primitive takes, not a computation the
+  // program asks for: they are folded even when `fold` is false.
+  const valueOf = folding(program.reach);
+  const constantOf = fold ? valueOf : () => undefined;
 
   const session = sessionOf(snapshot, program);
   const order = [program.entry, ...(session ? [session.step, session.initial] : [])];
@@ -217,7 +220,7 @@ export function encodeProgram(snapshot, { jets = JETS, fold = true } = {}) {
 
   // A constant definition a jet's `extra` names, `{ module, name }`, as its value: the model's, folded here.
   const constantNamed = (definition, here) => {
-    const value = constantOf({ kind: "call", function: definition, arguments: [] }, here);
+    const value = valueOf({ kind: "call", function: definition, arguments: [] }, here);
     return value === undefined ? refuse("guest.program", `${definition.module}::${definition.name}, which a jet takes, is not a constant`) : constant(value);
   };
 
