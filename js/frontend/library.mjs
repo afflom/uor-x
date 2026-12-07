@@ -19,7 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { preludeArena } from "./prelude.mjs";
-import { emitScript, scriptTerm, natList, lexString, chunkedList } from "./emit-lex.mjs";
+import { emitScript, scriptTerm, natList, lexString, chunkedList, definition } from "./emit-lex.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "..");
@@ -240,11 +240,13 @@ const bodyTerm = (i, script, paths, loads) =>
   `(record Js.Syntax::Body {path := ${lexString(pathOf(i))}, script := ${script}, paths := ${paths}, loads := ${loads}})`;
 const listTerm = (type, items) => items.reduceRight((acc, x) => `(cons ${x} ${acc})`, `(nil ${type})`);
 
-const DEFINITION = "definition{\n  name: ";
-
 export function libraryModule() {
   const arena = preludeArena();
   if (arena.program !== 0) throw new Error("the prelude's top level is not its function 0");
+  // the axioms Lean observes for each lowered body (harness/runner/axioms.sh),
+  // which `lexlean verify` checks as its policy
+  const axiomsFile = path.join(root, "authoring/axioms.json");
+  const axioms = fs.existsSync(axiomsFile) ? JSON.parse(fs.readFileSync(axiomsFile, "utf8")) : {};
   const defs = [], objects = [];
   const owns = arena.functions.map((_, i) => ownNodes(arena, i));
   const callees = staticCallees(arena, owns, bindingsOf(arena, owns));
@@ -256,8 +258,8 @@ export function libraryModule() {
     defs.push(emitScript(`pf${i}Syntax`, unit));
     const paths = chunked(`pf${i}Paths`, "Nat", "Lines", unit.paths);
     const loadList = chunked(`pf${i}Loads`, "String", "Texts", loads);
-    defs.push(`definition{\n  name: pf${i}Source,\n  parameters: [],\n  result: Js.Syntax::Body,\n  body: ${bodyTerm(i, `(pf${i}Syntax)`, paths, loadList)}\n}\n`);
-    defs.push(`definition{\n  name: pf${i},\n  parameters: [],\n  result: UorXCore.Syntax::Body,\n  body: (Js.Lower::lowerLibrary (pf${i}Source))\n}\n`);
+    defs.push(definition(`pf${i}Source`, "Js.Syntax::Body", bodyTerm(i, `(pf${i}Syntax)`, paths, loadList)));
+    defs.push(definition(`pf${i}`, "UorXCore.Syntax::Body", `(Js.Lower::lowerLibrary (pf${i}Source))`, axioms[`pf${i}`]));
     objects.push({ file: `pf${i}.term`, path: pathOf(i), loads: callees[i].map(pathOf),
                    text: bodyTerm(i, scriptTerm(unit), natList(unit.paths), listTerm("String", loads)) });
   }
@@ -267,16 +269,7 @@ export function libraryModule() {
     "-- host's index gives them.\nimport UorXJs.Js.Library\nimport Std.Data.HashMap\n\n" +
     "def libraryTable : Std.HashMap String UorXCore.Syntax.Body := Std.HashMap.ofList [\n" +
     arena.functions.map((_, i) => `  ("js/pf${i}", UorXJs.Js.Library.pf${i})`).join(",\n") + "]\n";
-  // the axioms Lean observes for each definition (harness/runner/axioms.sh),
-  // which `lexlean verify` checks as its policy
-  const axiomsFile = path.join(root, "authoring/axioms.json");
-  const axioms = fs.existsSync(axiomsFile) ? JSON.parse(fs.readFileSync(axiomsFile, "utf8")) : {};
-  const body = defs.join("\n").split(DEFINITION).map((part, k) => {
-    if (k === 0) return part;
-    const name = part.slice(0, part.indexOf(","));
-    const end = part.lastIndexOf("\n}\n");
-    return axioms[name] ? `${part.slice(0, end)},\n  axioms: [${axioms[name].join(", ")}]${part.slice(end)}` : part;
-  }).join(DEFINITION);
+  const body = defs.join("\n");
   return { text: head + body + "\\end{semanticmodule}\n\\end{lexlean}\n", table, objects };
 }
 

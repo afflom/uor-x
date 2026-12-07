@@ -130,6 +130,11 @@ function fn(f) {
   return `(record ${q("Function")} {name := ${lexString(f.name)}, params := ${nats(f.params)}, bindings := ${bindings}, captures := ${captures}, selfSlot := ${opt("Nat", f.selfSlot)}, argumentsSlot := ${opt("Nat", f.argumentsSlot)}, hoisted := ${hoisted}, body := ${nats(f.body)}, line := ${f.line}, refused := ${opt("String", f.unsupported, lexString)}})`;
 }
 
+// A definition with no parameters; axioms, when given, are the ones Lean
+// observes for it (authoring/axioms.json), which `lexlean verify` checks
+export const definition = (name, result, body, axioms = null) =>
+  `definition{\n  name: ${name},\n  parameters: [],\n  result: ${result},\n  body: ${body}${axioms ? `,\n  axioms: [${axioms.join(", ")}]` : ""}\n}\n`;
+
 // A list as definitions `<name>0`, `<name>1`, ... of at most CHUNK items,
 // pushed to defs, joined by a balanced tree of Js.Syntax::append<appendKind>;
 // gives the term of the whole list.
@@ -137,7 +142,7 @@ export function chunkedList(defs, name, type, appendKind, items) {
   const parts = [];
   for (let i = 0; i < items.length || parts.length === 0; i += CHUNK) {
     const dn = `${name}${parts.length}`;
-    defs.push(`definition{\n  name: ${dn},\n  parameters: [],\n  result: (List ${type}),\n  body: ${list(type, items.slice(i, i + CHUNK))}\n}\n`);
+    defs.push(definition(dn, `(List ${type})`, list(type, items.slice(i, i + CHUNK))));
     parts.push(dn);
   }
   const join = (xs) => (xs.length === 1 ? `(${xs[0]})` : `(${q("append" + appendKind)} ${join(xs.slice(0, xs.length >> 1))} ${join(xs.slice(xs.length >> 1))})`);
@@ -157,8 +162,8 @@ export function emitScript(name, arena, loads = null) {
   const lines = chunked("Lines", "Nat", arena.nodes.map((n) => String(n.line || 0)));
   const functions = chunked("Functions", q("Function"), arena.functions.map(fn));
   if (loads !== null)
-    defs.push(`definition{\n  name: ${name}Loads,\n  parameters: [],\n  result: (List String),\n  body: ${chunked("LoadList", "String", loads.map(lexString), "Texts")}\n}\n`);
-  defs.push(`definition{\n  name: ${name},\n  parameters: [],\n  result: ${q("Script")},\n  body: (record ${q("Script")} {nodes := ${nodes}, lines := ${lines}, functions := ${functions}, entry := ${arena.program}, resultSlot := ${none("Nat")}})\n}\n`);
+    defs.push(definition(`${name}Loads`, "(List String)", chunked("LoadList", "String", loads.map(lexString), "Texts")));
+  defs.push(definition(name, q("Script"), `(record ${q("Script")} {nodes := ${nodes}, lines := ${lines}, functions := ${functions}, entry := ${arena.program}, resultSlot := ${none("Nat")}})`));
   hoistNats = null;
   hoistList = null;
   return defs.join("\n");

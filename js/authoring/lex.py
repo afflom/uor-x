@@ -161,43 +161,8 @@ def ordered(decls):
     return out
 
 
-def constants(text):
-    """Expand each @name to the Js.Constants definition of that name; the
-    numbers a module depends on are written only in gen_constants.py. A
-    reference is @ then a lower-case letter and letters or digits, not
-    preceded by a word character, a dot or another @."""
-    from gen_constants import VALUE
-    out, i = [], 0
-    while True:
-        at = text.find("@", i)
-        if at < 0:
-            out.append(text[i:])
-            return "".join(out)
-        before = text[at - 1] if at > 0 else ""
-        start = at + 1
-        if (before and (is_word(before) or before in ".@")) or not (start < len(text) and "a" <= text[start] <= "z"):
-            out.append(text[i:start])
-            i = start
-            continue
-        end = start
-        while end < len(text) and (text[end].isascii() and text[end].isalnum()):
-            end += 1
-        name = text[start:end]
-        if end < len(text) and is_word(text[end]):
-            out.append(text[i:end])
-            i = end
-            continue
-        if name not in VALUE:
-            raise SystemExit(f"@{name} is not a constant of gen_constants.py")
-        out.append(text[i:at] + f"(Js.Constants::{name})")
-        i = end
-
-
-def module(name, imports, decls, expand=True):
-    """expand=False for a module of printed data, whose text names no constant"""
-    decls = [constants(d) if expand else d for d in ordered(decls)]
-    if name != "Js.Constants" and any("(Js.Constants::" in d for d in decls) and "Js.Constants" not in imports:
-        imports = ["Js.Constants"] + list(imports)
+def module(name, imports, decls):
+    decls = ordered(decls)
     head = f"\\begin{{lexlean}}{{{name}}}\n\\useglossary{{lexlean.std.bool@1.2.0}}\n\\useglossary{{lexlean.std.nat@1.2.0}}\n"
     head += "".join(f"\\importmodule{{{m}}}\n" for m in imports)
     # a title must be a phrase of the glossaries in use; the std glossaries

@@ -58,7 +58,7 @@ D(definition("btOf", [("fuel", "Nat"), ("vs", LV)], V,
 
 # ---------------------------------------------------------------- strings --
 D(definition("unitValues", [("units", LN)], LV,
-             match("units", "List", {"nil": ([], f"(nil {V})"), "cons": (["h", "t"], f"(cons (ctor {V}.int @unitBits false h) (unitValues t))")}),
+             match("units", "List", {"nil": ([], f"(nil {V})"), "cons": (["h", "t"], f"(cons (ctor {V}.int (Js.Constants::unitBits) false h) (unitValues t))")}),
              recursive="units"))
 D(definition("valueUnits", [("vs", LV)], LN,
              match("vs", "List", {"nil": ([], "(nil Nat)"),
@@ -84,15 +84,15 @@ D(definition("countCodes", [("a", LN)], "Nat", match("a", "List", {"nil": ([], "
 D(definition("utf8Units", [("fuel", "Nat"), ("bytes", "Bytes"), ("i", "Nat")], LN,
              "(match fuel\n    | Nat.zero => (nil Nat)\n    | Nat.succ r => (match (prim index bytes i : (Option UInt8))\n"
              "      | Option.none => (nil Nat)\n"
-             "      | Option.some b0 => (let c0 : Nat := (prim to_nat b0 : Nat); (let byteAt : Nat := 0; (if (c0 <? @asciiLimit) then (cons c0 (utf8Units r bytes (i + 1))) else "
+             "      | Option.some b0 => (let c0 : Nat := (prim to_nat b0 : Nat); (let byteAt : Nat := 0; (if (c0 <? (Js.Constants::asciiLimit)) then (cons c0 (utf8Units r bytes (i + 1))) else "
              "(let c1 : Nat := (utf8Byte bytes (i + 1)); (let c2 : Nat := (utf8Byte bytes (i + 2)); (let c3 : Nat := (utf8Byte bytes (i + 3)); "
-             "(if (c0 <? @utf8ThreeLead) then (cons ((prim multiply (prim subtract c0 @utf8TwoLead : Nat) @utf8TwoBytes : Nat) + (prim subtract c1 @asciiLimit : Nat)) (utf8Units r bytes (i + 2))) else "
-             "(if (c0 <? @utf8FourLead) then (cons (((prim multiply (prim subtract c0 @utf8ThreeLead : Nat) @utf8ThreeBytes : Nat) + (prim multiply (prim subtract c1 @asciiLimit : Nat) @utf8TwoBytes : Nat)) + (prim subtract c2 @asciiLimit : Nat)) (utf8Units r bytes (i + 3))) else "
-             "(let cp : Nat := ((((prim multiply (prim subtract c0 @utf8FourLead : Nat) @utf8FourBytes : Nat) + (prim multiply (prim subtract c1 @asciiLimit : Nat) @utf8ThreeBytes : Nat)) + (prim multiply (prim subtract c2 @asciiLimit : Nat) @utf8TwoBytes : Nat)) + (prim subtract c3 @asciiLimit : Nat)); "
-             "(let off : Nat := (prim subtract cp @supplementary : Nat); (cons (@highSurrogate + (prim quotient off @surrogateSpan 0 : Nat)) (cons (@lowSurrogate + (prim remainder off @surrogateSpan 0 : Nat)) (utf8Units r bytes (i + 4))))))))))))))))",
+             "(if (c0 <? (Js.Constants::utf8ThreeLead)) then (cons ((prim multiply (prim subtract c0 (Js.Constants::utf8TwoLead) : Nat) (Js.Constants::utf8TwoBytes) : Nat) + (prim subtract c1 (Js.Constants::asciiLimit) : Nat)) (utf8Units r bytes (i + 2))) else "
+             "(if (c0 <? (Js.Constants::utf8FourLead)) then (cons (((prim multiply (prim subtract c0 (Js.Constants::utf8ThreeLead) : Nat) (Js.Constants::utf8ThreeBytes) : Nat) + (prim multiply (prim subtract c1 (Js.Constants::asciiLimit) : Nat) (Js.Constants::utf8TwoBytes) : Nat)) + (prim subtract c2 (Js.Constants::asciiLimit) : Nat)) (utf8Units r bytes (i + 3))) else "
+             "(let cp : Nat := ((((prim multiply (prim subtract c0 (Js.Constants::utf8FourLead) : Nat) (Js.Constants::utf8FourBytes) : Nat) + (prim multiply (prim subtract c1 (Js.Constants::asciiLimit) : Nat) (Js.Constants::utf8ThreeBytes) : Nat)) + (prim multiply (prim subtract c2 (Js.Constants::asciiLimit) : Nat) (Js.Constants::utf8TwoBytes) : Nat)) + (prim subtract c3 (Js.Constants::asciiLimit) : Nat)); "
+             "(let off : Nat := (prim subtract cp (Js.Constants::supplementary) : Nat); (cons ((Js.Constants::highSurrogate) + (prim quotient off (Js.Constants::surrogateSpan) 0 : Nat)) (cons ((Js.Constants::lowSurrogate) + (prim remainder off (Js.Constants::surrogateSpan) 0 : Nat)) (utf8Units r bytes (i + 4))))))))))))))))",
              recursive="fuel"))
 D(definition("utf8Byte", [("bytes", "Bytes"), ("i", "Nat")], "Nat",
-             "(match (prim index bytes i : (Option UInt8))\n    | Option.none => @asciiLimit\n    | Option.some b => (prim to_nat b : Nat))"))
+             "(match (prim index bytes i : (Option UInt8))\n    | Option.none => (Js.Constants::asciiLimit)\n    | Option.some b => (prim to_nat b : Nat))"))
 # utf8Byte is used by utf8Units: declare it first
 D(definition("textUnits", [("t", "String")], LN,
              "(let bytes : Bytes := (prim utf8_encode t : Bytes); (utf8Units (prim length bytes : Nat) bytes 0))"))
@@ -102,14 +102,14 @@ D(definition("unitsText", [("codes", LN)], "String",
 D(definition("byteOf", [("n", "Nat")], "Bytes",
              "(match (prim slice 0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff n 1 : (Option Bytes))\n    | Option.none => 0x\n    | Option.some b => b)"))
 D(definition("pointBytes", [("cp", "Nat")], "Bytes",
-             "(if (cp <? @asciiLimit) then (byteOf cp) else (if (cp <? @utf8TwoLimit) then (prim append (byteOf (@utf8TwoLead + (prim quotient cp @utf8TwoBytes 0 : Nat))) (byteOf (@asciiLimit + (prim remainder cp @utf8Continuation 0 : Nat))) : Bytes) else "
-             "(if (cp <? @supplementary) then (prim append (byteOf (@utf8ThreeLead + (prim quotient cp @utf8ThreeBytes 0 : Nat))) (prim append (byteOf (@asciiLimit + (prim remainder (prim quotient cp @utf8TwoBytes 0 : Nat) @utf8Continuation 0 : Nat))) (byteOf (@asciiLimit + (prim remainder cp @utf8Continuation 0 : Nat))) : Bytes) : Bytes) else "
-             "(prim append (byteOf (@utf8FourLead + (prim quotient cp @utf8FourBytes 0 : Nat))) (prim append (byteOf (@asciiLimit + (prim remainder (prim quotient cp @utf8ThreeBytes 0 : Nat) @utf8Continuation 0 : Nat))) (prim append (byteOf (@asciiLimit + (prim remainder (prim quotient cp @utf8TwoBytes 0 : Nat) @utf8Continuation 0 : Nat))) (byteOf (@asciiLimit + (prim remainder cp @utf8Continuation 0 : Nat))) : Bytes) : Bytes) : Bytes))))"))
+             "(if (cp <? (Js.Constants::asciiLimit)) then (byteOf cp) else (if (cp <? (Js.Constants::utf8TwoLimit)) then (prim append (byteOf ((Js.Constants::utf8TwoLead) + (prim quotient cp (Js.Constants::utf8TwoBytes) 0 : Nat))) (byteOf ((Js.Constants::asciiLimit) + (prim remainder cp (Js.Constants::utf8Continuation) 0 : Nat))) : Bytes) else "
+             "(if (cp <? (Js.Constants::supplementary)) then (prim append (byteOf ((Js.Constants::utf8ThreeLead) + (prim quotient cp (Js.Constants::utf8ThreeBytes) 0 : Nat))) (prim append (byteOf ((Js.Constants::asciiLimit) + (prim remainder (prim quotient cp (Js.Constants::utf8TwoBytes) 0 : Nat) (Js.Constants::utf8Continuation) 0 : Nat))) (byteOf ((Js.Constants::asciiLimit) + (prim remainder cp (Js.Constants::utf8Continuation) 0 : Nat))) : Bytes) : Bytes) else "
+             "(prim append (byteOf ((Js.Constants::utf8FourLead) + (prim quotient cp (Js.Constants::utf8FourBytes) 0 : Nat))) (prim append (byteOf ((Js.Constants::asciiLimit) + (prim remainder (prim quotient cp (Js.Constants::utf8ThreeBytes) 0 : Nat) (Js.Constants::utf8Continuation) 0 : Nat))) (prim append (byteOf ((Js.Constants::asciiLimit) + (prim remainder (prim quotient cp (Js.Constants::utf8TwoBytes) 0 : Nat) (Js.Constants::utf8Continuation) 0 : Nat))) (byteOf ((Js.Constants::asciiLimit) + (prim remainder cp (Js.Constants::utf8Continuation) 0 : Nat))) : Bytes) : Bytes) : Bytes))))"))
 D(definition("unitsBytes", [("fuel", "Nat"), ("codes", LN)], "Bytes",
              "(match fuel\n    | Nat.zero => 0x\n    | Nat.succ r => " + match("codes", "List", {"nil": ([], "0x"),
-                                      "cons": (["h", "t"], "(if ((@highSurrogate <=? h) && (h <? @lowSurrogate)) then (match t\n      | List.nil => (pointBytes @replacementCharacter)\n      | List.cons l rest => (if ((@lowSurrogate <=? l) && (l <? @surrogateEnd)) then (prim append (pointBytes ((@supplementary + (prim multiply (prim subtract h @highSurrogate : Nat) @surrogateSpan : Nat)) + (prim subtract l @lowSurrogate : Nat))) (unitsBytes r rest) : Bytes) else (prim append (pointBytes @replacementCharacter) (unitsBytes r t) : Bytes))) else (prim append (pointBytes (if ((@lowSurrogate <=? h) && (h <? @surrogateEnd)) then @replacementCharacter else h)) (unitsBytes r t) : Bytes))")}) + ")",
+                                      "cons": (["h", "t"], "(if (((Js.Constants::highSurrogate) <=? h) && (h <? (Js.Constants::lowSurrogate))) then (match t\n      | List.nil => (pointBytes (Js.Constants::replacementCharacter))\n      | List.cons l rest => (if (((Js.Constants::lowSurrogate) <=? l) && (l <? (Js.Constants::surrogateEnd))) then (prim append (pointBytes (((Js.Constants::supplementary) + (prim multiply (prim subtract h (Js.Constants::highSurrogate) : Nat) (Js.Constants::surrogateSpan) : Nat)) + (prim subtract l (Js.Constants::lowSurrogate) : Nat))) (unitsBytes r rest) : Bytes) else (prim append (pointBytes (Js.Constants::replacementCharacter)) (unitsBytes r t) : Bytes))) else (prim append (pointBytes (if (((Js.Constants::lowSurrogate) <=? h) && (h <? (Js.Constants::surrogateEnd))) then (Js.Constants::replacementCharacter) else h)) (unitsBytes r t) : Bytes))")}) + ")",
              recursive="fuel"))
 
 out = ROOT / "src/Js/Values.lex.tex"
-out.write_text(module("Js.Values", ["UorXCore.Syntax", "UorXCore.Eval"], decls))
+out.write_text(module("Js.Values", ["Js.Constants", "UorXCore.Syntax", "UorXCore.Eval"], decls))
 print("wrote", out, len(decls), "definitions")

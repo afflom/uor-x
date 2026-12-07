@@ -167,16 +167,9 @@ const UNARY = new Map([
   [SK.MinusToken, "neg"], [SK.PlusToken, "plus"], [SK.ExclamationToken, "not"], [SK.TildeToken, "bitNot"],
 ]);
 
-// the name the ES5 text goes by: a .ts, .tsx, .mts or .cts file's as .js
-function scriptFileName(fileName) {
-  for (const ext of [".ts", ".tsx", ".mts", ".cts", ".mtsx", ".ctsx"])
-    if (fileName.endsWith(ext)) return fileName.slice(0, -ext.length) + ".js";
-  return fileName;
-}
-
 export function frontEnd(source, fileName = "input.ts", options) {
   const es5 = toES5(source, fileName, options);
-  const sf = ts.createSourceFile(scriptFileName(fileName), es5.text, ts.ScriptTarget.ES5, true, ts.ScriptKind.JS);
+  const sf = ts.createSourceFile(ts.removeFileExtension(fileName) + ".js", es5.text, ts.ScriptTarget.ES5, true, ts.ScriptKind.JS);
   const nodes = [];
   const functions = [];
   const lineOf = (n) => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
@@ -351,7 +344,7 @@ export function frontEnd(source, fileName = "input.ts", options) {
       case SK.ParenthesizedExpression:
         return expr(fs, n.expression);
       case SK.NumericLiteral:
-        return push({ k: "number", bits: bitsOf(Number(n.getText(sf).replaceAll("_", ""))) }, n);
+        return push({ k: "number", bits: bitsOf(Number(n.text)) }, n);
       case SK.StringLiteral:
       case SK.NoSubstitutionTemplateLiteral:
         return push({ k: "text", units: unitsOf(n.text) }, n);
@@ -420,7 +413,7 @@ export function frontEnd(source, fileName = "input.ts", options) {
         }
         // fold a negative numeric literal into one constant (-0 included)
         if (n.operator === SK.MinusToken && ts.isNumericLiteral(n.operand)) {
-          return push({ k: "number", bits: bitsOf(-Number(n.operand.getText(sf).replaceAll("_", ""))) }, n);
+          return push({ k: "number", bits: bitsOf(-Number(n.operand.text)) }, n);
         }
         const arg = expr(fs, n.operand);
         return push({ k: "unary", op: UNARY.get(n.operator), arg }, n);

@@ -22,7 +22,7 @@ def join(*parts):
 
 decls = [
     definition("valueText", [("v", C + "Value")], "String",
-               f"(if (({R}kindOf v) =? @kindString) then (Js.Values::unitsText ({R}codesOf v)) else \"a value that is not a string\")"),
+               f"(if (({R}kindOf v) =? (Js.Constants::kindString)) then (Js.Values::unitsText ({R}codesOf v)) else \"a value that is not a string\")"),
     definition("outcomeText", [("o", O)], "String", match("o", O, {
         "running": (["s"], '"running"'),
         "returned": (["v"], "(valueText v)"),
@@ -68,5 +68,5 @@ decls = [
                f"(resumeHost fuel program (withMain checkpoint (Js.Lower::programMain script)) (ctor {C}Value.unit))"),
 ]
 out = ROOT / "src/Js/Driver.lex.tex"
-out.write_text(module("Js.Driver", ["UorXCore.Syntax", "UorXCore.Eval", "Js.Syntax", "Js.Values", "Js.Lower", "Js.Runtime"], decls))
+out.write_text(module("Js.Driver", ["Js.Constants", "UorXCore.Syntax", "UorXCore.Eval", "Js.Syntax", "Js.Values", "Js.Lower", "Js.Runtime"], decls))
 print("wrote", out)

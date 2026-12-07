@@ -10,9 +10,11 @@ specifications fix (binary64's field widths, the UTF-16 and UTF-8 encodings,
 ECMAScript's index range, the symbols prelude/lib/symbol.js creates), so a
 value and its reason cannot drift apart.
 """
+import json
 import math
 import pathlib
 import struct
+import subprocess
 from lex import *  # noqa
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -62,9 +64,10 @@ HASH_BITS = 32
 KNUTH_PRIME = 2654435761                         # Knuth's multiplicative-hash prime near 2^32/phi
 
 # ----------------------------------------------------------------- symbols
-symbol_js = (ROOT / "prelude/lib/symbol.js").read_text()
-_known = symbol_js[symbol_js.index("var wellKnown = [") + len("var wellKnown = ["):]
-WELL_KNOWN = [w.strip().strip('"') for w in _known[:_known.index("]")].split(",") if w.strip()]
+# the well-known symbols in the order the prelude creates them, as the
+# front end's TypeScript parser reads prelude/lib/symbol.js
+WELL_KNOWN = json.loads(subprocess.run(["node", str(ROOT / "frontend/prelude.mjs"), "--well-known"],
+                                       check=True, capture_output=True, text=True).stdout)
 
 CONSTANTS = [
     # binary64

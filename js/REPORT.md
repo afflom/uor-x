@@ -116,8 +116,9 @@ Every number the model depends on is named once, in `Js.Constants`, which
 specifications fix (binary64's field widths, UTF-16 and UTF-8, ECMAScript's
 index range, the symbols `prelude/lib/symbol.js` creates) and from the
 model's own enumerations (value kinds, object classes, integrity levels).
-The generators write `@name` for a constant and `lex.module` expands it, so
-no generated module carries a bare width, bit pattern, code point or code.
+The generators refer to a constant as `(Js.Constants::name)`, which LexLean
+resolves, so no generated module carries a bare width, bit pattern, code
+point or code.
 Bounds are derived from the data instead of fixed:
 
 | What | Was | Now |

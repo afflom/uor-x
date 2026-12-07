@@ -104,11 +104,11 @@ D(definition("captureCell", [("i", "Nat")], Place,
              f"(record {Place} {{base := 1, projection := (cons (ctor {C}Proj.field i) (nil {C}Proj))}})"))
 D(definition("textValue", [("units", "(List Nat)")], Value, "(Js.Values::stringOf units)"))
 D(definition("nullValue", [], Value, f"(ctor {C}Value.adt \"null\" {SIGNED0} (nil {Value}))"))
-D(definition("numberValue", [("bits", "Nat")], Value, f"(ctor {C}Value.int @numberBits false bits)"))
+D(definition("numberValue", [("bits", "Nat")], Value, f"(ctor {C}Value.int (Js.Constants::numberBits) false bits)"))
 D(definition("natDigit", [("d", "Nat")], "String",
              "(if (d =? 0) then \"0\" else (if (d =? 1) then \"1\" else (if (d =? 2) then \"2\" else (if (d =? 3) then \"3\" else (if (d =? 4) then \"4\" else (if (d =? 5) then \"5\" else (if (d =? 6) then \"6\" else (if (d =? 7) then \"7\" else (if (d =? 8) then \"8\" else \"9\")))))))))"))
 D(definition("natDecimalFrom", [("fuel", "Nat"), ("value", "Nat")], "String",
-             "(match fuel\n    | Nat.zero => \"\"\n    | Nat.succ r => (if (value <? @decimalBase) then (natDigit value) else (Js.Syntax::textAppend (natDecimalFrom r (prim quotient value @decimalBase 0 : Nat)) (natDigit (prim remainder value @decimalBase 0 : Nat)))))",
+             "(match fuel\n    | Nat.zero => \"\"\n    | Nat.succ r => (if (value <? (Js.Constants::decimalBase)) then (natDigit value) else (Js.Syntax::textAppend (natDecimalFrom r (prim quotient value (Js.Constants::decimalBase) 0 : Nat)) (natDigit (prim remainder value (Js.Constants::decimalBase) 0 : Nat)))))",
              recursive="fuel"))
 D(definition("natDecimal", [("value", "Nat")], "String", "(natDecimalFrom (value + 1) value)"))
 # a script's functions are named js/<ns>f<i>: ns is "" for a program and "p"
@@ -232,7 +232,7 @@ D(definition("throwValue", [("st", LState), ("stack", "(List Frame)"), ("value",
 
 
 def nat_const(n):
-    return const(ctor(C + "Value.int", "@storedNatBits", "false", n))
+    return const(ctor(C + "Value.int", "(Js.Constants::storedNatBits)", "false", n))
 
 
 # reading and writing a location
@@ -811,7 +811,7 @@ D(definition("linkedMain", [("prelude", "String"), ("program", "String")], C + "
         block([], EXIT)]))))
 D(definition("programOf", [("main", C + "Body"), ("bodies", f"(List {C}Body)")], C + "Program",
              f"(record {C}Program {{bodies := (cons main (cons (nativeBody) (cons (hostBody) bodies))), "
-             f"dictionary := (nil {C}Binding), pointerWidth := @numberBits, bigEndian := false, globals := 0}})"))
+             f"dictionary := (nil {C}Binding), pointerWidth := (Js.Constants::numberBits), bigEndian := false, globals := 0}})"))
 # the path of a script's function `index`
 D(definition("nthIndex", [("ns", "(List Nat)"), ("i", "Nat")], "Nat",
              match("ns", "List", {"nil": ([], "i"), "cons": (["h", "t"], "(if (i =? 0) then h else (nthIndex t (prim subtract i 1 : Nat)))")}), recursive="ns"))
@@ -821,7 +821,7 @@ D(definition("pathOf", [("script", "Arena"), ("ns", "String"), ("index", "Nat")]
 # no prelude body: a call of one stops with Outcome.effect "uor.load" [path]
 # and the host answers with the library object of that path (Js.Library).
 D(definition("programMain", [("script", J + "Script")], C + "Body",
-             "(linkedMain (functionPath \"p\" @topLevelFunction) (functionPath \"\" (project script entry)))"))
+             "(linkedMain (functionPath \"p\" (Js.Constants::topLevelFunction)) (functionPath \"\" (project script entry)))"))
 D(definition("lowerScript", [("script", J + "Script")], C + "Program",
              "(programOf (programMain script) (lowerFunctions (arenaOf script) \"\" (project script functions) 0))"))
 # A library object (Js.Syntax::Body, frontend/library.mjs): one prelude
@@ -834,5 +834,5 @@ D(definition("lowerLibrary", [("body", J + "Body")], C + "Body",
                       "cons": (["f", "rest"], f"(lowerFunction (record Arena {{nodes := (project a nodes), functions := (project a functions), entry := (project a entry), resultSlot := (project a resultSlot), size := (project a size), paths := (project body paths)}}) \"p\" 0 f)")}))))
 
 out = ROOT / "src/Js/Lower.lex.tex"
-out.write_text(module("Js.Lower", ["UorXCore.Syntax", "Js.Syntax", "Js.Values"], decls))
+out.write_text(module("Js.Lower", ["Js.Constants", "UorXCore.Syntax", "Js.Syntax", "Js.Values"], decls))
 print("wrote", out, sum(len(d) for d in decls), "bytes")

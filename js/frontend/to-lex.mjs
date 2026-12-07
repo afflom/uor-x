@@ -14,10 +14,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const OBSERVER = fs.readFileSync(path.join(here, "../prelude/observe.js"), "utf8");
 
 export function scriptName(file) {
-  // the last two path parts without the extension, each run of other
+  // the file's directory and name without its extension, each run of other
   // characters dropped and the letter after it upper-cased
-  const stem = file.endsWith(".js") || file.endsWith(".ts") ? file.slice(0, -3) : file;
-  const base = stem.split("/").slice(-2).join("_");
+  const { dir, name } = path.parse(file);
+  const base = [path.basename(dir), name].filter(Boolean).join("_");
   const alnum = (c) => (c >= "a" && c <= "z") || (c >= "A" && c <= "Z") || (c >= "0" && c <= "9");
   let out = "s", upper = false;
   for (const c of base) {
