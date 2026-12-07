@@ -1922,17 +1922,39 @@ definition{
 }
 
 definition{
-  name: bitCountWidth,
-  parameters: [],
-  result: Nat,
-  body: 32
+  name: nthTy,
+  parameters: [tys : (List Ty), index : Nat],
+  result: (Option Ty),
+  body: (match tys
+    | List.nil => (ctor Option.none [Ty])
+    | List.cons head rest => (if (index =? 0) then (ctor Option.some [Ty] head) else (nthTy rest (prim subtract index 1 : Nat)))),
+  recursive_argument: tys
 }
 
 definition{
-  name: compareBytesWidth,
-  parameters: [],
-  result: Nat,
-  body: 32
+  name: tyWidth,
+  parameters: [ty : Ty],
+  result: (Option Nat),
+  body: (match ty
+    | Ty.int bits signed => (ctor Option.some [Nat] bits)
+    | Ty.boolean => (ctor Option.none [Nat])
+    | Ty.character => (ctor Option.none [Nat])
+    | Ty.unit => (ctor Option.none [Nat])
+    | Ty.float e m => (ctor Option.none [Nat])
+    | Ty.other printed => (ctor Option.none [Nat]))
+}
+
+definition{
+  name: resultWidth,
+  parameters: [frames : (List Frame), destination : Place],
+  result: (Option Nat),
+  body: (match frames
+    | List.nil => (ctor Option.none [Nat])
+    | List.cons top rest => (match (project destination projection)
+      | List.nil => (match (nthTy (project (project top body) locals) (project destination base))
+        | Option.none => (ctor Option.none [Nat])
+        | Option.some ty => (tyWidth ty))
+      | List.cons step steps => (ctor Option.none [Nat])))
 }
 
 definition{
@@ -1993,11 +2015,20 @@ definition{
 }
 
 definition{
+  name: countInto,
+  parameters: [width : (Option Nat), count : Nat],
+  result: Evaluated,
+  body: (match width
+    | Option.none => (ctor Evaluated.stop (ctor Outcome.ub "a bit count into a place of no integer type"))
+    | Option.some bits => (ctor Evaluated.found (ctor Value.int bits false count)))
+}
+
+definition{
   name: unaryIntrinsic,
-  parameters: [name : String, value : Value],
+  parameters: [name : String, value : Value, width : (Option Nat)],
   result: (Option Evaluated),
   body: (match value
-    | Value.int bits signed repr => (if (prim equal name "ctpop" : Bool) then (ctor Option.some [Evaluated] (ctor Evaluated.found (ctor Value.int (bitCountWidth) false (popCount bits repr)))) else (if (prim equal name "ctlz" : Bool) then (ctor Option.some [Evaluated] (ctor Evaluated.found (ctor Value.int (bitCountWidth) false (leadingZeros bits repr)))) else (if (prim equal name "cttz" : Bool) then (ctor Option.some [Evaluated] (ctor Evaluated.found (ctor Value.int (bitCountWidth) false (trailingZeros bits repr)))) else (if (prim equal name "ctlz_nonzero" : Bool) then (if (repr =? 0) then (ctor Option.some [Evaluated] (ctor Evaluated.stop (ctor Outcome.ub "a count of zero bits of zero"))) else (ctor Option.some [Evaluated] (ctor Evaluated.found (ctor Value.int (bitCountWidth) false (leadingZeros bits repr))))) else (if (prim equal name "cttz_nonzero" : Bool) then (if (repr =? 0) then (ctor Option.some [Evaluated] (ctor Evaluated.stop (ctor Outcome.ub "a count of zero bits of zero"))) else (ctor Option.some [Evaluated] (ctor Evaluated.found (ctor Value.int (bitCountWidth) false (trailingZeros bits repr))))) else (if (prim equal name "bswap" : Bool) then (ctor Option.some [Evaluated] (ctor Evaluated.found (ctor Value.int bits signed (byteSwap (prim quotient bits 8 0 : Nat) repr)))) else (if (prim equal name "bitreverse" : Bool) then (ctor Option.some [Evaluated] (ctor Evaluated.found (ctor Value.int bits signed (bitReverse bits repr)))) else (ctor Option.none [Evaluated]))))))))
+    | Value.int bits signed repr => (if (prim equal name "ctpop" : Bool) then (ctor Option.some [Evaluated] (countInto width (popCount bits repr))) else (if (prim equal name "ctlz" : Bool) then (ctor Option.some [Evaluated] (countInto width (leadingZeros bits repr))) else (if (prim equal name "cttz" : Bool) then (ctor Option.some [Evaluated] (countInto width (trailingZeros bits repr))) else (if (prim equal name "ctlz_nonzero" : Bool) then (if (repr =? 0) then (ctor Option.some [Evaluated] (ctor Evaluated.stop (ctor Outcome.ub "a count of zero bits of zero"))) else (ctor Option.some [Evaluated] (countInto width (leadingZeros bits repr)))) else (if (prim equal name "cttz_nonzero" : Bool) then (if (repr =? 0) then (ctor Option.some [Evaluated] (ctor Evaluated.stop (ctor Outcome.ub "a count of zero bits of zero"))) else (ctor Option.some [Evaluated] (countInto width (trailingZeros bits repr)))) else (if (prim equal name "bswap" : Bool) then (ctor Option.some [Evaluated] (ctor Evaluated.found (ctor Value.int bits signed (byteSwap (prim quotient bits 8 0 : Nat) repr)))) else (if (prim equal name "bitreverse" : Bool) then (ctor Option.some [Evaluated] (ctor Evaluated.found (ctor Value.int bits signed (bitReverse bits repr)))) else (ctor Option.none [Evaluated]))))))))
     | Value.boolean p => (ctor Option.none [Evaluated])
     | Value.character p => (ctor Option.none [Evaluated])
     | Value.unit => (ctor Option.none [Evaluated])
@@ -2123,12 +2154,12 @@ definition{
 
 definition{
   name: intrinsicValue,
-  parameters: [name : String, values : (List Value)],
+  parameters: [name : String, values : (List Value), width : (Option Nat)],
   result: (Option Evaluated),
   body: (match values
     | List.nil => (ctor Option.none [Evaluated])
     | List.cons a rest => (match rest
-      | List.nil => (if (prim equal name "black_box" : Bool) then (ctor Option.some [Evaluated] (ctor Evaluated.found a)) else (if (prim equal name "forget" : Bool) then (ctor Option.some [Evaluated] (ctor Evaluated.found (ctor Value.unit))) else (unaryIntrinsic name a)))
+      | List.nil => (if (prim equal name "black_box" : Bool) then (ctor Option.some [Evaluated] (ctor Evaluated.found a)) else (if (prim equal name "forget" : Bool) then (ctor Option.some [Evaluated] (ctor Evaluated.found (ctor Value.unit))) else (unaryIntrinsic name a width)))
       | List.cons b more => (match more
         | List.nil => (binaryIntrinsic name a b)
         | List.cons c others => (ctor Option.none [Evaluated]))))
@@ -2462,7 +2493,9 @@ definition{
         | List.nil => (ctor Outcome.ub "a compare_bytes of no count")
         | List.cons count others => (match (scalarOf count)
           | Option.none => (ctor Outcome.ub "a compare_bytes of a count that is not an integer")
-          | Option.some n => (if ((project n magnitude) =? 0) then (finishCall frames destination target (ctor Value.int (compareBytesWidth) true 0)) else (match (placeOfPointer left)
+          | Option.some n => (match (resultWidth frames destination)
+            | Option.none => (ctor Outcome.ub "a compare_bytes into a place of no integer type")
+            | Option.some width => (if ((project n magnitude) =? 0) then (finishCall frames destination target (ctor Value.int width true 0)) else (match (placeOfPointer left)
             | Option.none => (ctor Outcome.ub "a compare_bytes of a value that is not a pointer to a place")
             | Option.some a => (match (placeOfPointer right)
               | Option.none => (ctor Outcome.ub "a compare_bytes of a value that is not a pointer to a place")
@@ -2472,7 +2505,7 @@ definition{
                   | Option.none => (ctor Outcome.ub "a compare_bytes past the bytes its pointer reaches")
                   | Option.some ys => (match (compareRuns xs ys)
                     | Option.none => (ctor Outcome.ub "a compare_bytes of bytes that are not initialized integers")
-                    | Option.some order => (finishCall frames destination target (ctor Value.int (compareBytesWidth) true (reprOf (compareBytesWidth) order)))))))))))))
+                    | Option.some order => (finishCall frames destination target (ctor Value.int width true (reprOf width order))))))))))))))
 }
 
 definition{
@@ -2566,7 +2599,7 @@ definition{
   result: Outcome,
   body: (if (prim equal name "unreachable" : Bool) then (ctor Outcome.ub "an unreachable intrinsic reached") else (if (prim equal name "abort" : Bool) then (ctor Outcome.aborted) else (match (evalOperands program frames args)
     | EvaluatedList.stop outcome => outcome
-    | EvaluatedList.found values => (if (prim equal name "copy" : Bool) then (copyElements frames values destination target) else (if (prim equal name "copy_nonoverlapping" : Bool) then (copyApart frames values destination target) else (if (prim equal name "vtable_size" : Bool) then (vtableEntry frames values 1 destination target) else (if (prim equal name "vtable_align" : Bool) then (vtableEntry frames values 2 destination target) else (if (prim equal name "aggregate_raw_ptr" : Bool) then (sliceFromParts frames values destination target) else (if (prim equal name "compare_bytes" : Bool) then (compareBytes frames values destination target) else (if (prim equal name "ptr_offset_from" : Bool) then (pointerOffset program frames values false destination target) else (if (prim equal name "ptr_offset_from_unsigned" : Bool) then (pointerOffset program frames values true destination target) else (if (prim equal name "const_eval_select" : Bool) then (selectRuntime program frames values destination target caller) else (if (prim equal name "slice_get_unchecked" : Bool) then (sliceElement frames values destination target) else (if ((prim equal name "read_via_copy" : Bool) || ((prim equal name "volatile_load" : Bool) || ((prim equal name "volatile_store" : Bool) || ((prim equal name "atomic_load" : Bool) || ((prim equal name "atomic_store" : Bool) || ((prim equal name "atomic_xchg" : Bool) || ((prim equal name "atomic_xadd" : Bool) || ((prim equal name "atomic_xsub" : Bool) || ((prim equal name "atomic_and" : Bool) || ((prim equal name "atomic_or" : Bool) || ((prim equal name "atomic_xor" : Bool) || ((prim equal name "atomic_nand" : Bool) || ((prim equal name "atomic_max" : Bool) || ((prim equal name "atomic_min" : Bool) || ((prim equal name "atomic_umax" : Bool) || ((prim equal name "atomic_umin" : Bool) || ((prim equal name "atomic_cxchg" : Bool) || ((prim equal name "atomic_cxchgweak" : Bool) || ((prim equal name "atomic_fence" : Bool) || (prim equal name "atomic_singlethreadfence" : Bool)))))))))))))))))))) then (evalAtomic frames name values destination target) else (match (if (prim equal name "discriminant_value" : Bool) then (ctor Option.some [Evaluated] (discriminantValue frames values)) else (intrinsicValue name values))
+    | EvaluatedList.found values => (if (prim equal name "copy" : Bool) then (copyElements frames values destination target) else (if (prim equal name "copy_nonoverlapping" : Bool) then (copyApart frames values destination target) else (if (prim equal name "vtable_size" : Bool) then (vtableEntry frames values 1 destination target) else (if (prim equal name "vtable_align" : Bool) then (vtableEntry frames values 2 destination target) else (if (prim equal name "aggregate_raw_ptr" : Bool) then (sliceFromParts frames values destination target) else (if (prim equal name "compare_bytes" : Bool) then (compareBytes frames values destination target) else (if (prim equal name "ptr_offset_from" : Bool) then (pointerOffset program frames values false destination target) else (if (prim equal name "ptr_offset_from_unsigned" : Bool) then (pointerOffset program frames values true destination target) else (if (prim equal name "const_eval_select" : Bool) then (selectRuntime program frames values destination target caller) else (if (prim equal name "slice_get_unchecked" : Bool) then (sliceElement frames values destination target) else (if ((prim equal name "read_via_copy" : Bool) || ((prim equal name "volatile_load" : Bool) || ((prim equal name "volatile_store" : Bool) || ((prim equal name "atomic_load" : Bool) || ((prim equal name "atomic_store" : Bool) || ((prim equal name "atomic_xchg" : Bool) || ((prim equal name "atomic_xadd" : Bool) || ((prim equal name "atomic_xsub" : Bool) || ((prim equal name "atomic_and" : Bool) || ((prim equal name "atomic_or" : Bool) || ((prim equal name "atomic_xor" : Bool) || ((prim equal name "atomic_nand" : Bool) || ((prim equal name "atomic_max" : Bool) || ((prim equal name "atomic_min" : Bool) || ((prim equal name "atomic_umax" : Bool) || ((prim equal name "atomic_umin" : Bool) || ((prim equal name "atomic_cxchg" : Bool) || ((prim equal name "atomic_cxchgweak" : Bool) || ((prim equal name "atomic_fence" : Bool) || (prim equal name "atomic_singlethreadfence" : Bool)))))))))))))))))))) then (evalAtomic frames name values destination target) else (match (if (prim equal name "discriminant_value" : Bool) then (ctor Option.some [Evaluated] (discriminantValue frames values)) else (intrinsicValue name values (resultWidth frames destination)))
       | Option.none => (ctor Outcome.unlinked name)
       | Option.some result => (match result
         | Evaluated.stop outcome => outcome
