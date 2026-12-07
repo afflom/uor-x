@@ -29,7 +29,7 @@ Module prefix `UorXCore`. Modules:
 | --- | --- |
 | `UorXCore.Syntax` | the behaviour half: values, places, CFG, calls, outcomes, natives |
 | `UorXCore.Structure` | the structure half: packages, targets, modules, effects, tests |
-| `UorXCore.Bits` | width-checked integer prelude (from UORust Mir); the decimal glyph table; `bytes`, a text's UTF-8 |
+| `UorXCore.Bits` | width-checked integer prelude (from UORust Mir); the decimal glyph table; `bytes`, a text's UTF-8; `earlier`/`later`, the `Ordering`s `prim compare_bytes` answers (LexLean names no `Ordering` constructor, so each is the order of the empty bytes against others) |
 | `UorXCore.Float` | IEEE-754 on bit patterns in Nat (from UORust Prelude), any `e`/`m` |
 | `UorXCore.Eval` | the one evaluator, `run` |
 
@@ -226,7 +226,7 @@ Census's work is near-linear in the program, in three layers:
 3. Analysis works on names only: `ranked` (frontier and unlinked ranks),
    `unlinkedNamed`, `residueNamed`, `liftNamed` over a `Graph {callers,
    bounds}`. Names are kept in `Index`, a red-black tree ordered by key
-   bytes (`bytesOrder`, written with `prim index`), so a lookup or insert
+   bytes (`bytesOrder`, the guest's `prim compare_bytes`), so a lookup or insert
    costs the log of the index's size. Call targets resolve through one index
    of body paths and one of the dictionary (first binding wins, as
    `Eval::findBinding`). Ranks tally each site once against an index of

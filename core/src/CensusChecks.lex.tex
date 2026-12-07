@@ -64,7 +64,7 @@ theorem{
   parameters: [],
   statement: ((Census::liftNamed (record Census::Graph {callers := (cons (record Census::Caller {path := (record Census::Name {text := "timed", key := (Bits::bytes "timed")}), targets := (nil Census::Target)}) (nil Census::Caller)), bounds := (nil Census::Bound)}) (nil Census::Named) (cons (record Census::Name {text := "timed", key := (Bits::bytes "timed")}) (nil Census::Name))) = (record Census::Lift {bodies := 1, lifted := 1, residue := 0, effects := 1})),
   proof: reflexivity{},
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{

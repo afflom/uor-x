@@ -50,38 +50,11 @@ inductive{
 }
 
 definition{
-  name: byteAt,
-  parameters: [value : Bytes, offset : Nat],
-  result: (Option Nat),
-  body: (match (prim index value offset : (Option UInt8))
-    | Option.none => (ctor Option.none [Nat])
-    | Option.some byte => (ctor Option.some [Nat] (prim to_nat byte : Nat))),
-  axioms: [Quot.sound, propext]
-}
-
-definition{
-  name: bytesOrderFrom,
-  parameters: [left : Bytes, right : Bytes, offset : Nat, fuel : Nat],
-  result: Order,
-  body: (match fuel
-    | Nat.zero => (ctor Order.level)
-    | Nat.succ more => (match (byteAt left offset)
-      | Option.none => (match (byteAt right offset)
-        | Option.none => (ctor Order.level)
-        | Option.some r => (ctor Order.earlier))
-      | Option.some l => (match (byteAt right offset)
-        | Option.none => (ctor Order.later)
-        | Option.some r => (if (l <? r) then (ctor Order.earlier) else (if (r <? l) then (ctor Order.later) else (bytesOrderFrom left right (offset + 1) more)))))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
-}
-
-definition{
   name: bytesOrder,
   parameters: [left : Bytes, right : Bytes],
   result: Order,
-  body: (bytesOrderFrom left right 0 ((prim length left : Nat) + 1)),
-  axioms: [Quot.sound, propext]
+  body: (let order : Ordering := (prim compare_bytes left right : Ordering); (if (prim equal order (Bits::earlier) : Bool) then (ctor Order.earlier) else (if (prim equal order (Bits::later) : Bool) then (ctor Order.later) else (ctor Order.level)))),
+  axioms: [propext]
 }
 
 definition{
@@ -92,7 +65,7 @@ definition{
     | Order.earlier => (ctor Order.earlier)
     | Order.later => (ctor Order.later)
     | Order.level => (bytesOrder sub otherSub)),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 inductive{
@@ -113,7 +86,7 @@ definition{
       | Order.later => (find right key sub)
       | Order.level => (ctor Option.some [(List Name)] values))),
   recursive_argument: tree,
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -132,7 +105,7 @@ definition{
   body: (match (find tree key sub)
     | Option.none => false
     | Option.some values => true),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -197,7 +170,7 @@ definition{
       | Order.later => (balanceRight red left k s held (grow right key sub values))
       | Order.level => (ctor Index.node red left k s values right))),
   recursive_argument: tree,
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -207,7 +180,7 @@ definition{
   body: (match (grow tree key sub values)
     | Index.leaf => (ctor Index.leaf)
     | Index.node red left k s held right => (blackNode left k s held right)),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -476,7 +449,7 @@ definition{
   body: (let construct : Name := (project site construct); (let path : Name := (project site body); (if (holds (project tally seen) (project construct key) (project path key)) then tally else (let seen : Index := (put (project tally seen) (project construct key) (project path key) (nil Name)); (match (find (project tally table) (project construct key) 0x)
     | Option.none => (record Tally {table := (put (project tally table) (project construct key) 0x (cons path (nil Name))), seen := seen, order := (cons construct (project tally order))})
     | Option.some bodies => (record Tally {table := (put (project tally table) (project construct key) 0x (cons path bodies)), seen := seen, order := (project tally order)})))))),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -487,7 +460,7 @@ definition{
     | List.nil => tally
     | List.cons head rest => (tallySites (tallySite tally head) rest)),
   recursive_argument: sites,
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -495,7 +468,7 @@ definition{
   parameters: [table : Index, construct : Name],
   result: Rank,
   body: (let bodies : (List Name) := (valuesOf (find table (project construct key) 0x)); (record Rank {construct := (project construct text), blocked := (countNames bodies), bodies := (texts bodies)})),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -506,7 +479,7 @@ definition{
     | List.nil => ranks
     | List.cons head rest => (ranksOf table rest (cons (rankOf table head) ranks))),
   recursive_argument: order,
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -617,7 +590,7 @@ definition{
   parameters: [sites : (List Named)],
   result: (List Rank),
   body: (let tally : Tally := (tallySites (record Tally {table := (ctor Index.leaf), seen := (ctor Index.leaf), order := (nil Name)}) sites); (sortRanks (ranksOf (project tally table) (project tally order) (nil Rank)))),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -947,7 +920,7 @@ definition{
     | List.nil => tree
     | List.cons head rest => (indexCallers (put tree (project (project head path) key) 0x (nil Name)) rest)),
   recursive_argument: callers,
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -958,7 +931,7 @@ definition{
     | List.nil => tree
     | List.cons head rest => (indexBounds (if (holds tree (project (project head name) key) 0x) then tree else (put tree (project (project head name) key) 0x (cons (project head path) (nil Name)))) rest)),
   recursive_argument: bounds,
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -966,7 +939,7 @@ definition{
   parameters: [graph : Graph],
   result: Links,
   body: (record Links {paths := (indexCallers (ctor Index.leaf) (project graph callers)), names := (indexBounds (ctor Index.leaf) (project graph bounds))}),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -976,7 +949,7 @@ definition{
   body: (match (valuesOf (find (project links names) (project name key) 0x))
     | List.nil => (ctor Option.none [Name])
     | List.cons path rest => (ctor Option.some [Name] path)),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -984,7 +957,7 @@ definition{
   parameters: [links : Links, path : Name],
   result: Bool,
   body: (holds (project links paths) (project path key) 0x),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -992,7 +965,7 @@ definition{
   parameters: [links : Links, body : Name, path : Name],
   result: (List Named),
   body: (if (known links path) then (nil Named) else (cons (record Named {body := body, construct := path}) (nil Named))),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -1004,7 +977,7 @@ definition{
     | Target.bound name => (match (boundPath links name)
       | Option.none => (cons (record Named {body := body, construct := name}) (nil Named))
       | Option.some path => (missingPath links body path))),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -1025,7 +998,7 @@ definition{
     | List.nil => (nil Named)
     | List.cons head rest => (joinNamed (missing links body head) (targetsMissing links body rest))),
   recursive_argument: targets,
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -1036,7 +1009,7 @@ definition{
     | List.nil => (nil Named)
     | List.cons head rest => (joinNamed (targetsMissing links (project head path) (project head targets)) (callersMissing links rest))),
   recursive_argument: callers,
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -1044,7 +1017,7 @@ definition{
   parameters: [graph : Graph],
   result: (List Named),
   body: (callersMissing (linksOf graph) (project graph callers)),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -1056,7 +1029,7 @@ definition{
     | Target.bound name => (match (boundPath links name)
       | Option.none => (ctor Option.none [Name])
       | Option.some path => (if (known links path) then (ctor Option.some [Name] path) else (ctor Option.none [Name])))),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -1069,7 +1042,7 @@ definition{
       | Option.none => reversed
       | Option.some callee => (put reversed (project callee key) 0x (cons caller (valuesOf (find reversed (project callee key) 0x))))) caller rest)),
   recursive_argument: targets,
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -1080,7 +1053,7 @@ definition{
     | List.nil => reversed
     | List.cons head rest => (reverseCalls links (addCaller links reversed (project head path) (project head targets)) rest)),
   recursive_argument: callers,
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 structure{
@@ -1095,7 +1068,7 @@ definition{
   parameters: [marks : Marks, name : Name],
   result: Marks,
   body: (if (holds (project marks seen) (project name key) 0x) then marks else (record Marks {seen := (put (project marks seen) (project name key) 0x (nil Name)), names := (cons (project name text) (project marks names)), work := (cons name (project marks work))})),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -1106,7 +1079,7 @@ definition{
     | List.nil => marks
     | List.cons head rest => (markAll (mark marks head) rest)),
   recursive_argument: names,
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -1117,7 +1090,7 @@ definition{
     | List.nil => marks
     | List.cons head rest => (markSites (mark marks (project head body)) rest)),
   recursive_argument: sites,
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -1137,7 +1110,7 @@ definition{
       | List.nil => marks
       | List.cons head rest => (spread fewer reversed (markAll (record Marks {seen := (project marks seen), names := (project marks names), work := rest}) (valuesOf (find reversed (project head key) 0x)))))),
   recursive_argument: bound,
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -1145,7 +1118,7 @@ definition{
   parameters: [graph : Graph, sites : (List Named)],
   result: (List String),
   body: (let links : Links := (linksOf graph); (project (spread (project graph callers) (reverseCalls links (ctor Index.leaf) (project graph callers)) (markSites (unmarked) (joinNamed sites (callersMissing links (project graph callers))))) names)),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -1153,7 +1126,7 @@ definition{
   parameters: [graph : Graph, sites : (List Named), effects : (List Name)],
   result: Lift,
   body: (let total : Nat := (prim length (project graph callers) : Nat); (let residue : Nat := (prim length (residueNamed graph sites) : Nat); (record Lift {bodies := total, lifted := (prim subtract total residue : Nat), residue := residue, effects := (prim length (project (markAll (unmarked) effects) names) : Nat)}))),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -1227,7 +1200,7 @@ definition{
   parameters: [program : Syntax::Program],
   result: (List Rank),
   body: (ranked (nameSites (undefinedSites program))),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -1235,7 +1208,7 @@ definition{
   parameters: [program : Syntax::Program],
   result: (List Rank),
   body: (ranked (unlinkedNamed (graphOf program))),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -1243,7 +1216,7 @@ definition{
   parameters: [program : Syntax::Program],
   result: (List String),
   body: (residueNamed (graphOf program) (nameSites (undefinedSites program))),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -1251,7 +1224,7 @@ definition{
   parameters: [program : Syntax::Program],
   result: Lift,
   body: (liftNamed (graphOf program) (nameSites (undefinedSites program)) (nameEffects (hostCalls program))),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 \end{semanticmodule}
 \end{lexlean}

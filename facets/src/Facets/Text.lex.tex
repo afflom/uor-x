@@ -164,41 +164,18 @@ definition{
 }
 
 definition{
-  name: sameFrom,
-  parameters: [left : Bytes, right : Bytes, offset : Nat, fuel : Nat],
-  result: Bool,
-  body: (match fuel
-    | Nat.zero => true
-    | Nat.succ more => (let ended : Bool := (((byteAt left offset) =? (byteAt right offset)) && (sameFrom left right (offset + 1) more)); ended)),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
-}
-
-definition{
   name: same,
   parameters: [left : Bytes, right : Bytes],
   result: Bool,
-  body: (((prim length left : Nat) =? (prim length right : Nat)) && (sameFrom left right 0 (prim length right : Nat))),
-  axioms: [Quot.sound, propext]
-}
-
-definition{
-  name: beforeFrom,
-  parameters: [left : Bytes, right : Bytes, offset : Nat, fuel : Nat],
-  result: Bool,
-  body: (match fuel
-    | Nat.zero => false
-    | Nat.succ more => (let leftByte : Nat := (byteAt left offset); (let rightByte : Nat := (byteAt right offset); (if (leftByte =? rightByte) then (if (leftByte =? (noByte)) then false else (beforeFrom left right (offset + 1) more)) else (if (leftByte =? (noByte)) then true else (if (rightByte =? (noByte)) then false else (leftByte <? rightByte))))))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  body: (prim equal left right : Bool)
 }
 
 definition{
   name: before,
   parameters: [left : Bytes, right : Bytes],
   result: Bool,
-  body: (beforeFrom left right 0 ((prim length left : Nat) + 1)),
-  axioms: [Quot.sound, propext]
+  body: (prim equal (prim compare_bytes left right : Ordering) (UorXCore.Bits::earlier) : Bool),
+  axioms: [propext]
 }
 
 definition{
@@ -271,24 +248,21 @@ definition{
   name: beginsAt,
   parameters: [value : Bytes, pattern : Bytes, offset : Nat],
   result: Bool,
-  body: (same (piece value offset (prim length pattern : Nat)) pattern),
-  axioms: [Quot.sound, propext]
+  body: (same (piece value offset (prim length pattern : Nat)) pattern)
 }
 
 definition{
   name: begins,
   parameters: [value : Bytes, pattern : Bytes],
   result: Bool,
-  body: (beginsAt value pattern 0),
-  axioms: [Quot.sound, propext]
+  body: (beginsAt value pattern 0)
 }
 
 definition{
   name: ends,
   parameters: [value : Bytes, pattern : Bytes],
   result: Bool,
-  body: (((prim length pattern : Nat) <=? (prim length value : Nat)) && (beginsAt value pattern (prim subtract (prim length value : Nat) (prim length pattern : Nat) : Nat))),
-  axioms: [Quot.sound, propext]
+  body: (((prim length pattern : Nat) <=? (prim length value : Nat)) && (beginsAt value pattern (prim subtract (prim length value : Nat) (prim length pattern : Nat) : Nat)))
 }
 
 definition{
@@ -298,16 +272,14 @@ definition{
   body: (match fuel
     | Nat.zero => (ctor Option.none [Nat])
     | Nat.succ more => (if (beginsAt value pattern offset) then (ctor Option.some [Nat] offset) else (findFrom value pattern (offset + 1) more))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  recursive_argument: fuel
 }
 
 definition{
   name: find,
   parameters: [value : Bytes, pattern : Bytes],
   result: (Option Nat),
-  body: (findFrom value pattern 0 ((prim length value : Nat) + 1)),
-  axioms: [Quot.sound, propext]
+  body: (findFrom value pattern 0 ((prim length value : Nat) + 1))
 }
 
 definition{
@@ -390,16 +362,14 @@ definition{
   result: Nat,
   body: (match (find glyphs (byteOf byte))
     | Option.none => (prim length glyphs : Nat)
-    | Option.some place => place),
-  axioms: [Quot.sound, propext]
+    | Option.some place => place)
 }
 
 definition{
   name: hexValue,
   parameters: [byte : Nat],
   result: Nat,
-  body: (let lower : Nat := (digitValue (hexGlyphs) byte); (if (lower <? (hexBase)) then lower else (digitValue (upperHexGlyphs) byte))),
-  axioms: [Quot.sound, propext]
+  body: (let lower : Nat := (digitValue (hexGlyphs) byte); (if (lower <? (hexBase)) then lower else (digitValue (upperHexGlyphs) byte)))
 }
 
 definition{

@@ -17,14 +17,14 @@ Shared modules:
 
 * `Facets.Text`: byte-string helpers (digits in any glyph table, hex,
   search, join, UTF-8, LexLean string literals `lexString`, byte order `before`).
-  `same` and `before` compare one byte at a time. Every number comes from a table: a base is the length of its glyph
+  `same` and `before` are the guest's own `prim equal` and `prim compare_bytes`. Every number comes from a table: a base is the length of its glyph
   table (`binaryGlyphs`, `decimalGlyphs`, `hexGlyphs`), the byte count is the
   length of `everyByte`, UTF-8's lead and trailing marks come from the byte
   count and RFC 3629's trailing mark `10` (`utf8TrailMark`), a `\u` escape's
   width from its spelling (`shortEscape`), and the C0/C1 control ranges from
   ASCII (`controlCount` is the code of the space, `asciiCount` half the byte
-  count). `before` orders bytes like `prim compare_bytes` (unsigned, with a prefix
-  first).
+  count). `before` is `prim compare_bytes`'s order (unsigned, with a prefix
+  first), read against `UorXCore.Bits::earlier`.
 
   Output is built as a list of pieces and concatenated once by `join`. `join`
   appends adjacent pairs, halving the list each round, so every byte is copied

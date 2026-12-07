@@ -41,7 +41,7 @@ definition{
   body: (match order
     | Order.byKey => (Facets.Text::before (project left key) (project right key))
     | Order.byPosition => ((project left position) <? (project right position))),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -56,7 +56,7 @@ definition{
         | List.nil => left
         | List.cons rightHead rightTail => (if (precedes order rightHead leftHead) then (cons rightHead (merge order left rightTail more)) else (cons leftHead (merge order leftTail right more)))))),
   recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -71,7 +71,7 @@ definition{
       | Option.none => (mergeRuns order tail (ctor Option.some [(List Entry)] head))
       | Option.some kept => (cons (merge order kept head ((prim length kept : Nat) + (prim length head : Nat))) (mergeRuns order tail (ctor Option.none [(List Entry)]))))),
   recursive_argument: runs,
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -86,7 +86,7 @@ definition{
         | List.nil => head
         | List.cons next after => (sortRounds order (mergeRuns order runs (ctor Option.none [(List Entry)])) more)))),
   recursive_argument: rounds,
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -104,7 +104,7 @@ definition{
   parameters: [order : Order, entries : (List Entry)],
   result: (List Entry),
   body: (sortRounds order (singletons entries) (prim length entries : Nat)),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -126,8 +126,7 @@ definition{
     | List.cons head tail => (match previous
       | Option.none => (cons head (runHeads tail (ctor Option.some [Bytes] (project head key))))
       | Option.some seen => (if (Facets.Text::same seen (project head key)) then (runHeads tail previous) else (cons head (runHeads tail (ctor Option.some [Bytes] (project head key))))))),
-  recursive_argument: entries,
-  axioms: [Quot.sound, propext]
+  recursive_argument: entries
 }
 
 definition{
@@ -145,7 +144,7 @@ definition{
   parameters: [byKey : (List Entry)],
   result: (List Entry),
   body: (ranked (sorted (ctor Order.byPosition) (runHeads byKey (ctor Option.none [Bytes]))) 0),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -163,7 +162,7 @@ definition{
   parameters: [items : (List Bytes)],
   result: (List Bytes),
   body: (keys (firsts (sorted (ctor Order.byKey) (entriesFrom items 0)))),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -177,8 +176,7 @@ definition{
       | List.cons current later => (if (Facets.Text::same (project current key) (project head key)) then (cons (record Entry {key := (project head key), position := (project head position), rank := (project current rank)}) (labelled tail heads)) else (match later
         | List.nil => (nil Entry)
         | List.cons following others => (cons (record Entry {key := (project head key), position := (project head position), rank := (project following rank)}) (labelled tail later)))))),
-  recursive_argument: byKey,
-  axioms: [Quot.sound, propext]
+  recursive_argument: byKey
 }
 
 definition{
@@ -196,7 +194,7 @@ definition{
   parameters: [items : (List Bytes)],
   result: (List Nat),
   body: (let byKey : (List Entry) := (sorted (ctor Order.byKey) (entriesFrom items 0)); (rankList (sorted (ctor Order.byPosition) (labelled byKey (sorted (ctor Order.byKey) (firsts byKey)))))),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -281,7 +279,7 @@ definition{
   parameters: [effects : (List UorXCore.Structure::Effect)],
   result: Bytes,
   body: (Facets.Text::join (Facets.Text::consTerms (assetTerms (ranks (operationsOf effects)) (ranks (componentsOf effects)) (firsts (sorted (ctor Order.byKey) (entriesFrom (pairsOf effects) 0))) 0) (UorXCore.Bits::bytes "(nil UorXFacets.Foundation.Sec::Asset)") (nil Bytes))),
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 
 definition{
@@ -297,7 +295,7 @@ theorem{
   parameters: [],
   statement: ((assets (nil UorXCore.Structure::Effect)) = (UorXCore.Bits::bytes "(nil UorXFacets.Foundation.Sec::Asset)")),
   proof: reflexivity{},
-  axioms: [Quot.sound, propext]
+  axioms: [propext]
 }
 \end{semanticmodule}
 \end{lexlean}

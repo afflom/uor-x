@@ -139,6 +139,13 @@ theorem{
 }
 
 theorem{
+  name: compares_bytes_whole,
+  parameters: [],
+  statement: (((Facets.Text::same (UorXCore.Bits::bytes "ab") (UorXCore.Bits::bytes "ab")) = true) /\ (((Facets.Text::same (UorXCore.Bits::bytes "ab") (UorXCore.Bits::bytes "abc")) = false) /\ (((Facets.Text::same (UorXCore.Bits::bytes "ab") (UorXCore.Bits::bytes "ac")) = false) /\ ((Facets.Text::same 0x 0x) = true)))),
+  proof: decide{}
+}
+
+theorem{
   name: orders_bytes_unsigned_and_prefix_first,
   parameters: [],
   statement: (((Facets.Text::before (UorXCore.Bits::bytes "ab") (UorXCore.Bits::bytes "ac")) = true) /\ (((Facets.Text::before (UorXCore.Bits::bytes "ac") (UorXCore.Bits::bytes "ab")) = false) /\ (((Facets.Text::before (UorXCore.Bits::bytes "a") (UorXCore.Bits::bytes "ab")) = true) /\ (((Facets.Text::before (UorXCore.Bits::bytes "ab") (UorXCore.Bits::bytes "ab")) = false) /\ ((Facets.Text::before 0x7f 0x80) = true))))),

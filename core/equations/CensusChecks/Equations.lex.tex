@@ -46,5 +46,40 @@ theorem{
   statement: ((Census::ranked (cons (record Census::Named {body := (record Census::Name {text := "m", key := (Bits::bytes "m")}), construct := (record Census::Name {text := "Zeta", key := (Bits::bytes "Zeta")})}) (cons (record Census::Named {body := (record Census::Name {text := "m", key := (Bits::bytes "m")}), construct := (record Census::Name {text := "Alpha", key := (Bits::bytes "Alpha")})}) (cons (record Census::Named {body := (record Census::Name {text := "m", key := (Bits::bytes "m")}), construct := (record Census::Name {text := "Mid", key := (Bits::bytes "Mid")})}) (cons (record Census::Named {body := (record Census::Name {text := "m", key := (Bits::bytes "m")}), construct := (record Census::Name {text := "Alpha", key := (Bits::bytes "Alpha")})}) (cons (record Census::Named {body := (record Census::Name {text := "m", key := (Bits::bytes "m")}), construct := (record Census::Name {text := "Beta", key := (Bits::bytes "Beta")})}) (cons (record Census::Named {body := (record Census::Name {text := "n", key := (Bits::bytes "n")}), construct := (record Census::Name {text := "Beta", key := (Bits::bytes "Beta")})}) (cons (record Census::Named {body := (record Census::Name {text := "n", key := (Bits::bytes "n")}), construct := (record Census::Name {text := "Mid", key := (Bits::bytes "Mid")})}) (cons (record Census::Named {body := (record Census::Name {text := "n", key := (Bits::bytes "n")}), construct := (record Census::Name {text := "Mid", key := (Bits::bytes "Mid")})}) (cons (record Census::Named {body := (record Census::Name {text := "o", key := (Bits::bytes "o")}), construct := (record Census::Name {text := "Mid", key := (Bits::bytes "Mid")})}) (nil Census::Named))))))))))) = (cons (record Census::Rank {construct := "Mid", blocked := 3, bodies := (cons "o" (cons "n" (cons "m" (nil String))))}) (cons (record Census::Rank {construct := "Beta", blocked := 2, bodies := (cons "n" (cons "m" (nil String)))}) (cons (record Census::Rank {construct := "Zeta", blocked := 1, bodies := (cons "m" (nil String))}) (cons (record Census::Rank {construct := "Alpha", blocked := 1, bodies := (cons "m" (nil String))}) (nil Census::Rank)))))),
   proof: reflexivity{}
 }
+
+theorem{
+  name: bytesOrderEarlierByByte,
+  parameters: [],
+  statement: ((Census::bytesOrder (Bits::bytes "ab") (Bits::bytes "ac")) = (ctor Census::Order.earlier)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: bytesOrderLaterByByte,
+  parameters: [],
+  statement: ((Census::bytesOrder (Bits::bytes "ac") (Bits::bytes "ab")) = (ctor Census::Order.later)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: bytesOrderPrefixFirst,
+  parameters: [],
+  statement: ((Census::bytesOrder (Bits::bytes "a") (Bits::bytes "ab")) = (ctor Census::Order.earlier)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: bytesOrderUnsigned,
+  parameters: [],
+  statement: ((Census::bytesOrder 0x80 0x7f) = (ctor Census::Order.later)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: bytesOrderLevel,
+  parameters: [],
+  statement: ((Census::bytesOrder (Bits::bytes "ab") (Bits::bytes "ab")) = (ctor Census::Order.level)),
+  proof: reflexivity{}
+}
 \end{semanticmodule}
 \end{lexlean}

@@ -204,5 +204,21 @@ definition{
   body: (prim utf8_encode text : Bytes)
 }
 
+definition{
+  name: earlier,
+  parameters: [],
+  result: Ordering,
+  body: (prim compare_bytes 0x (bytes "a") : Ordering),
+  axioms: [propext]
+}
+
+definition{
+  name: later,
+  parameters: [],
+  result: Ordering,
+  body: (prim compare_bytes (bytes "a") 0x : Ordering),
+  axioms: [propext]
+}
+
 \end{semanticmodule}
 \end{lexlean}
