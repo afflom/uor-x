@@ -8,13 +8,21 @@ const ctor = (name, ...args) => (args.length ? `(ctor ${q(name)} ${args.join(" "
 
 // A LexLean string literal: TeX's comment sign, the C0 and C1 controls and
 // the Unicode line and paragraph separators (which LexLean refuses) as \uXXXX
+// (Unicode: C0 is U+0000..U+001F, C1 with DEL is U+007F..U+009F; the
+// separators are U+2028 and U+2029, as ECMA-262's LineTerminator names them).
+const C0_END = " ".codePointAt(0); // U+0020, the first code point past C0
+const DELETE = 0x7f, C1_END = 0xa0, LINE_SEPARATOR = 0x2028, PARAGRAPH_SEPARATOR = 0x2029;
+const HEX = "0123456789abcdef".length; // the digit glyphs a \u escape is written in
+const UNIT_MAX = new Uint16Array([-1])[0]; // the largest UTF-16 code unit
+const ESCAPE_DIGITS = UNIT_MAX.toString(HEX).length; // \uXXXX holds one unit
+const escaped = (ch, c) => ch === "%" || c < C0_END || (c >= DELETE && c < C1_END) || c === LINE_SEPARATOR || c === PARAGRAPH_SEPARATOR;
 export function lexString(text) {
   let out = '"';
   for (const ch of text) {
     const c = ch.codePointAt(0);
     if (ch === '"') out += '\\"';
     else if (ch === "\\") out += "\\\\";
-    else if (ch === "%" || c < 0x20 || (c >= 0x7f && c < 0xa0) || c === 0x2028 || c === 0x2029) out += "\\u" + c.toString(16).padStart(4, "0");
+    else if (escaped(ch, c)) out += "\\u" + c.toString(HEX).padStart(ESCAPE_DIGITS, "0");
     else out += ch;
   }
   return out + '"';
