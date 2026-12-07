@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { frontEnd } from "./front.mjs";
-import { emitScript } from "./emit-lex.mjs";
+import { emitScript, TITLE } from "./emit-lex.mjs";
 import { unitLoads } from "./library.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -48,7 +48,7 @@ export function moduleFor(moduleName, files, observe, imports = ["Js.Syntax"]) {
   }
   const head = `\\begin{lexlean}{${moduleName}}\n\\useglossary{lexlean.std.bool@1.2.0}\n\\useglossary{lexlean.std.nat@1.2.0}\n` +
     imports.map((m) => `\\importmodule{${m}}\n`).join("") +
-    `\\title{Natural number addition}\n\\begin{semanticmodule}\n`;
+    `\\title{${TITLE}}\n\\begin{semanticmodule}\n`;
   return { text: head + defs.join("\n") + "\\end{semanticmodule}\n\\end{lexlean}\n", index };
 }
 

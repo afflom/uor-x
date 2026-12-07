@@ -26,6 +26,8 @@ constants are written as LexLean's `0x` literals. Set the output's axiom policie
 """
 import json, sys
 
+from project import TITLE
+
 TERM_MODULE = "App.Decode.Term"
 TERM = f"{TERM_MODULE}::Term"
 TEXT_MODULE = "UorXFacets.Facets.Text"
@@ -34,6 +36,21 @@ PRIMITIVE = {"nat": "Nat", "bool": "Bool", "string": "String", "bytes": "Bytes"}
 CONTAINER = {"list": "List", "option": "Option"}
 PRINT_MODULE = "UorXFacets.Facets.Print"
 TERM_KINDS = ("braces items", "atom word", "text bytes", "number value", "hexBytes bytes", "typeArgument text")
+
+# The items of the printed terms the decoders take apart, as App.Decode.Term::argument numbers them: each shape is
+# spelled item by item, and an argument's position is where its name stands. A constructor's arguments follow
+# CONSTRUCTOR (what App.Decode.Term::afterHead drops; isConstructor's arity counts what follows it).
+CONSTRUCTOR = ("ctor", "NAME")
+CONS = ("cons", "x", "xs")
+APPEND = ("prim", "append", "xs", "ys", ":", "T")
+APPEND_CALL = ("M::append", "xs", "ys")
+OPTION_NONE = ("ctor", "Option.none", "[T]")
+OPTION_SOME = ("ctor", "Option.some", "[T]", "x")
+
+
+def arity(shape):
+    """What App.Decode.Term::isConstructor counts of a constructor term: its items after CONSTRUCTOR."""
+    return len(shape) - len(CONSTRUCTOR)
 
 
 def inner(t):
@@ -134,7 +151,7 @@ def render(d):
 
 def module_text(name, imports, prelude, body):
     head = f"\\begin{{lexlean}}{{{name}}}\n\\useglossary{{lexlean.std.bool@1.2.0}}\n\\useglossary{{lexlean.std.nat@1.2.0}}\n"
-    head += "".join(f"\\importmodule{{{i}}}\n" for i in imports) + "\\title{Natural number addition}\n\\begin{semanticmodule}\n"
+    head += "".join(f"\\importmodule{{{i}}}\n" for i in imports) + f"\\title{{{TITLE}}}\n\\begin{{semanticmodule}}\n"
     return head + prelude + body + "\\end{semanticmodule}\n\\end{lexlean}\n"
 
 
@@ -306,14 +323,14 @@ def decoders(types, module, other):
                 vs = [f"v{i}" for i in range(len(fields))]
                 pairs = []
                 for i, t in enumerate(fields):
-                    term, callee = call(t, f"({TM}::argument items {i + 2})")
+                    term, callee = call(t, f"({TM}::argument items {len(CONSTRUCTOR) + i})")
                     pairs.append((vs[i], term)); calls.add(callee)
                 built = bind_all(pairs, f"(ctor Option.some [{result}] (ctor {result}.{c}{''.join(' ' + v for v in vs)}))", result)
                 arms.append((c, len(fields), built))
             for c, n, built in reversed(arms):
                 chain = f"(if ({TM}::isConstructor items {lit(f"{name}.{c}")} {n}) then {built} else {chain})"
             body = (f"(match ({TM}::resolve env term)\n      | {TM}::Term.node items => {chain}\n"
-                    + "".join(f"      | {TM}::Term.{c} => (ctor Option.none [{result}])\n" for c in TERM_KINDS[:1]) + others(result)[len(f"      | {TM}::Term.{TERM_KINDS[0]} => (ctor Option.none [{result}])\n"):] + ")")
+                    + others(result) + ")")
         else:
             vs = [f"v{i}" for i in range(len(items))]
             pairs = []
@@ -330,18 +347,18 @@ def decoders(types, module, other):
         ety = spelled(e, module)
         if t["kind"] == "list":
             result = f"(List {ety})"
-            head, callee = call(e, f"({TM}::argument items 1)")
-            rest = lambda i: f"({dname} env more ({TM}::argument items {i}))"
-            cons_case = bind_all([("x", head), ("xs", rest(2))], f"(ctor Option.some [{result}] (cons x xs))", result)
-            app_case = bind_all([("xs", rest(2)), ("ys", rest(3))], f"(ctor Option.some [{result}] (prim append xs ys : {result}))", result)
-            call_case = bind_all([("xs", rest(1)), ("ys", rest(2))], f"(ctor Option.some [{result}] (prim append xs ys : {result}))", result)
+            head, callee = call(e, f"({TM}::argument items {CONS.index('x')})")
+            rest = lambda shape, name: f"({dname} env more ({TM}::argument items {shape.index(name)}))"
+            cons_case = bind_all([("x", head), ("xs", rest(CONS, "xs"))], f"(ctor Option.some [{result}] (cons x xs))", result)
+            app_case = bind_all([("xs", rest(APPEND, "xs")), ("ys", rest(APPEND, "ys"))], f"(ctor Option.some [{result}] (prim append xs ys : {result}))", result)
+            call_case = bind_all([("xs", rest(APPEND_CALL, "xs")), ("ys", rest(APPEND_CALL, "ys"))], f"(ctor Option.some [{result}] (prim append xs ys : {result}))", result)
             body = (f"(match ({TM}::resolve env term)\n      | {TM}::Term.node items => (if ({TM}::isHead items {lit("nil")}) then (ctor Option.some [{result}] (nil {ety})) else (if ({TM}::isHead items {lit("cons")}) then {cons_case} else (if ({TM}::isAppend items) then {app_case} else (if ({TM}::isAppendCall items) then {call_case} else (ctor Option.none [{result}])))))\n"
                     + others(result) + ")")
         else:
             result = f"(Option {ety})"
-            some, callee = call(e, f"({TM}::argument items 3)")
+            some, callee = call(e, f"({TM}::argument items {OPTION_SOME.index('x')})")
             some_case = bind_all([("x", some)], f"(ctor Option.some [{result}] (ctor Option.some [{ety}] x))", result)
-            body = (f"(match ({TM}::resolve env term)\n      | {TM}::Term.node items => (if ({TM}::isConstructor items {lit("Option.none")} 1) then (ctor Option.some [{result}] (ctor Option.none [{ety}])) else (if ({TM}::isConstructor items {lit("Option.some")} 2) then {some_case} else (ctor Option.none [{result}])))\n"
+            body = (f"(match ({TM}::resolve env term)\n      | {TM}::Term.node items => (if ({TM}::isConstructor items {lit("Option.none")} {arity(OPTION_NONE)}) then (ctor Option.some [{result}] (ctor Option.none [{ety}])) else (if ({TM}::isConstructor items {lit("Option.some")} {arity(OPTION_SOME)}) then {some_case} else (ctor Option.none [{result}])))\n"
                     + others(result) + ")")
         emit(dname, result, body, {callee, dname}, mutual)
 

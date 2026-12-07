@@ -10,9 +10,12 @@ import json
 import os
 import pathlib
 import subprocess
+import sys
 
 _ax = pathlib.Path(__file__).resolve().parent / "axioms.json"
 _root = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(_root.parent / "tools"))
+from project import TITLE  # noqa: E402  (the title every uor-x module carries)
 
 CORE = "UorXCore.Syntax::"
 JS = "Js.Syntax::"
@@ -149,7 +152,5 @@ def structure(name, fields):
 def module(name, imports, decls):
     head = f"\\begin{{lexlean}}{{{name}}}\n\\useglossary{{lexlean.std.bool@1.2.0}}\n\\useglossary{{lexlean.std.nat@1.2.0}}\n"
     head += "".join(f"\\importmodule{{{m}}}\n" for m in imports)
-    # a title must be a phrase of the glossaries in use; the std glossaries
-    # offer this one
-    head += "\\title{Natural number addition}\n\\begin{semanticmodule}\n"
+    head += f"\\title{{{TITLE}}}\n\\begin{{semanticmodule}}\n"
     return head + "\n".join(decls) + "\\end{semanticmodule}\n\\end{lexlean}\n"
