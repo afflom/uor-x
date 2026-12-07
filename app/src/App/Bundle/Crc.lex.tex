@@ -1,148 +1,164 @@
 \begin{lexlean}{App.Bundle.Crc}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXFacets.Facets.Text}
 \title{Natural number addition}
 \begin{semanticmodule}
 definition{
-  name: allBytes,
+  name: binary,
   parameters: [],
-  result: Bytes,
-  body: 0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff
-}
-
-definition{
-  name: byteOf,
-  parameters: [value : Nat],
-  result: Bytes,
-  body: (match (prim slice (allBytes) (prim remainder value 256 0 : Nat) 1 : (Option Bytes))
-    | Option.none => 0x
-    | Option.some piece => piece)
-}
-
-definition{
-  name: bigEndian32,
-  parameters: [value : Nat],
-  result: Bytes,
-  body: (prim append (prim append (byteOf (prim quotient value 16777216 0 : Nat)) (byteOf (prim quotient value 65536 0 : Nat)) : Bytes) (prim append (byteOf (prim quotient value 256 0 : Nat)) (byteOf value) : Bytes) : Bytes)
-}
-
-definition{
-  name: littleEndian16,
-  parameters: [value : Nat],
-  result: Bytes,
-  body: (prim append (byteOf value) (byteOf (prim quotient value 256 0 : Nat)) : Bytes)
-}
-
-definition{
-  name: byteNat,
-  parameters: [value : Bytes, offset : Nat],
   result: Nat,
-  body: (match (prim index value offset : (Option UInt8))
-    | Option.none => 0
-    | Option.some byte => (prim to_nat byte : Nat)),
-  axioms: [Quot.sound, propext]
+  body: (prim quotient (UorXFacets.Facets.Text::byteCount) (UorXFacets.Facets.Text::halved (UorXFacets.Facets.Text::byteCount) 1) 0 : Nat)
 }
 
 definition{
-  name: readBigEndian32,
-  parameters: [value : Bytes, offset : Nat],
+  name: bitsBelow,
+  parameters: [value : Nat, fuel : Nat],
   result: Nat,
-  body: ((prim multiply (byteNat value offset) 16777216 : Nat) + ((prim multiply (byteNat value (offset + 1)) 65536 : Nat) + ((prim multiply (byteNat value (offset + 2)) 256 : Nat) + (byteNat value (offset + 3))))),
-  axioms: [Quot.sound, propext]
+  body: (match fuel
+    | Nat.zero => 0
+    | Nat.succ more => (if (value <=? 1) then 0 else (1 + (bitsBelow (UorXFacets.Facets.Text::halved value 1) more)))),
+  recursive_argument: fuel
 }
 
 definition{
-  name: littleEndian32,
+  name: byteBits,
+  parameters: [],
+  result: Nat,
+  body: (bitsBelow (UorXFacets.Facets.Text::byteCount) (UorXFacets.Facets.Text::byteCount))
+}
+
+definition{
+  name: twoTo,
+  parameters: [bits : Nat],
+  result: Nat,
+  body: (UorXFacets.Facets.Text::power (binary) bits)
+}
+
+definition{
+  name: littleEndian,
+  parameters: [width : Nat, value : Nat],
+  result: Bytes,
+  body: (match width
+    | Nat.zero => 0x
+    | Nat.succ more => (let ended : Bytes := (UorXFacets.Facets.Text::cat (UorXFacets.Facets.Text::byteOf value) (littleEndian more (prim quotient value (UorXFacets.Facets.Text::byteCount) 0 : Nat))); ended)),
+  recursive_argument: width
+}
+
+definition{
+  name: bigEndian,
+  parameters: [width : Nat, value : Nat],
+  result: Bytes,
+  body: (match width
+    | Nat.zero => 0x
+    | Nat.succ more => (let ended : Bytes := (UorXFacets.Facets.Text::cat (bigEndian more (prim quotient value (UorXFacets.Facets.Text::byteCount) 0 : Nat)) (UorXFacets.Facets.Text::byteOf value)); ended)),
+  recursive_argument: width
+}
+
+definition{
+  name: generator,
+  parameters: [],
+  result: (List Nat),
+  body: (cons 32 (cons 26 (cons 23 (cons 22 (cons 16 (cons 12 (cons 11 (cons 10 (cons 8 (cons 7 (cons 5 (cons 4 (cons 2 (cons 1 (cons 0 (nil Nat))))))))))))))))
+}
+
+definition{
+  name: degree,
+  parameters: [],
+  result: Nat,
+  body: (match (generator)
+    | List.nil => 0
+    | List.cons head tail => head)
+}
+
+definition{
+  name: crcBytes,
+  parameters: [],
+  result: Nat,
+  body: (prim quotient (degree) (byteBits) 0 : Nat)
+}
+
+definition{
+  name: octet,
   parameters: [value : Nat],
-  result: Bytes,
-  body: (prim append (prim append (byteOf value) (byteOf (prim quotient value 256 0 : Nat)) : Bytes) (prim append (byteOf (prim quotient value 65536 0 : Nat)) (byteOf (prim quotient value 16777216 0 : Nat)) : Bytes) : Bytes)
-}
-
-definition{
-  name: crcTablePart,
-  parameters: [part : Nat],
-  result: Bytes,
-  body: (if (part <? 8) then (if (part <? 4) then (if (part <? 2) then (if (part <? 1) then 0x00000000963007772c610eeeba51099919c46d078ff46a7035a563e9a395649e3288db0ea4b8dc791ee9d5e088d9d2972b4cb609bd7cb17e072db8e7911dbf90 else 0x6410b71df220b06a4871b9f3de41be847dd4da1aebe4dd6d51b5d4f4c785d38356986c13c0a86b647af962fdecc9658a4f5c0114d96c0663633d0ffaf50d088d) else (if (part <? 3) then 0xc8206e3b5e10694ce44160d5727167a2d1e4033c47d4044bfd850dd26bb50aa5faa8b5356c98b242d6c9bbdb40f9bcace36cd832755cdf45cf0dd6dc593dd1ab else 0xac30d9263a00de518051d7c81661d0bfb5f4b42123c4b3569995bacf0fa5bdb89eb802280888055fb2d90cc624e90bb1877c6f2f114c6858ab1d61c13d2d66b6)) else (if (part <? 6) then (if (part <? 5) then 0x9041dc760671db01bc20d2982a10d5ef8985b1711fb5b606a5e4bf9f33d4b8e8a2c9077834f9000f8ea8099618980ee1bb0d6a7f2d3d6d08976c6491015c63e6 else 0xf4516b6b62616c1cd83065854e0062f2ed95066c7ba5011bc1f4088257c40ff5c6d9b06550e9b712eab8be8b7c88b9fcdf1ddd62492dda15f37cd38c654cd4fb) else (if (part <? 7) then 0x5861b24dce51b53a7400bca3e230bbd441a5df4ad795d83d6dc4d1a4fbf4d6d36ae96943fcd96e34468867add0b860da732d0444e51d03335f4c0aaac97c0ddd else 0x3c710550aa41022710100bbe86200cc925b56857b3856f2009d466b99fe461ce0ef9de5e98c9d9292298d0b0b4a8d7c7173db359810db42e3b5cbdb7ad6cbac0))) else (if (part <? 12) then (if (part <? 10) then (if (part <? 9) then 0x2083b8edb6b3bf9a0ce2b6039ad2b1743947d5eaaf77d29d1526db048316dc73120b63e3843b64943e6a6d0da85a6a7a0bcf0ee49dff099327ae000ab19e077d else 0x44930ff0d2a3088768f2011efec206695d5762f7cb67658071366c19e7066b6e761bd4fee02bd3895a7ada10cc4add676fdfb9f9f9efbe8e43beb717d58eb060) else (if (part <? 11) then 0xe8a3d6d67e93d1a1c4c2d83852f2df4ff167bbd16757bca6dd06b53f4b36b248da2b0dd84c1b0aaff64a0336607a0441c3ef60df55df67a8ef8e6e3179be6946 else 0x8cb361cb1a8366bca0d26f2536e2685295770ccc03470bbbb91602222f260555be3bbac5280bbdb2925ab42b046ab35ca7ffd7c231cfd0b58b9ed92c1daede5b)) else (if (part <? 14) then (if (part <? 13) then 0xb0c2649b26f263ec9ca36a750a936d02a906099c3f360eeb8567077213570005824abf95147ab8e2ae2bb17b381bb60c9b8ed2920dbed5e5b7efdc7c21dfdb0b else 0xd4d2d38642e2d4f1f8b3dd686e83da1fcd16be815b26b9f6e177b06f7747b718e65a0888706a0fffca3b06665c0b0111ff9e658f69ae62f8d3ff6b6145cf6c16) else (if (part <? 15) then 0x78e20aa0eed20dd75483044ec2b30339612667a7f71660d04d476949db776e3e4a6ad1aedc5ad6d9660bdf40f03bd83753aebca9c59ebbde7fcfb247e9ffb530 else 0x1cf2bdbd8ac2baca3093b353a6a3b4240536d0ba9306d7cd2957de54bf67d9232e7a66b3b84a61c4021b685d942b6f2a37be0bb4a18e0cc31bdf055a8def022d))))
-}
-
-definition{
-  name: tableByte,
-  parameters: [offset : Nat],
   result: UInt8,
-  body: (match (prim index (crcTablePart (prim quotient offset 64 0 : Nat)) (prim remainder offset 64 0 : Nat) : (Option UInt8))
+  body: (match (prim index (UorXFacets.Facets.Text::everyByte) (prim remainder value (UorXFacets.Facets.Text::byteCount) 0 : Nat) : (Option UInt8))
     | Option.none => (0 : UInt8)
     | Option.some byte => byte)
 }
 
 definition{
-  name: halve,
-  parameters: [word : UInt32],
+  name: amount,
+  parameters: [value : Nat],
   result: UInt32,
-  body: (match (prim shift_right word (1 : UInt32) : (Option UInt32))
+  body: (match (prim checked_convert (octet value) : (Option UInt32))
     | Option.none => (0 : UInt32)
-    | Option.some shifted => shifted),
+    | Option.some n => n),
   axioms: [Quot.sound, propext]
 }
 
 definition{
-  name: crcShiftWord,
-  parameters: [word : UInt32, steps : Nat],
+  name: registerBits,
+  parameters: [],
+  result: Nat,
+  body: ((bitsBelow (prim to_nat (prim bit_not (0 : UInt32) : UInt32) : Nat) (prim to_nat (prim bit_not (0 : UInt32) : UInt32) : Nat)) + 1),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: polynomialFrom,
+  parameters: [exponents : (List Nat), out : UInt32],
+  result: UInt32,
+  body: (match exponents
+    | List.nil => out
+    | List.cons head tail => (polynomialFrom tail (if (head <? (degree)) then (match (prim shift_left (1 : UInt32) (amount (prim subtract (prim subtract (degree) 1 : Nat) head : Nat)) : (Option UInt32))
+      | Option.none => out
+      | Option.some bit => (prim bit_or out bit : UInt32)) else out))),
+  recursive_argument: exponents,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: polynomial,
+  parameters: [],
+  result: UInt32,
+  body: (polynomialFrom (generator) (0 : UInt32)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: halve,
+  parameters: [register : UInt32],
+  result: UInt32,
+  body: (match (prim shift_right register (1 : UInt32) : (Option UInt32))
+    | Option.none => (0 : UInt32)
+    | Option.some half => half),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: shiftOut,
+  parameters: [divisor : UInt32, register : UInt32, steps : Nat],
   result: UInt32,
   body: (match steps
-    | Nat.zero => word
-    | Nat.succ rest => (if (prim equal (prim bit_and word (1 : UInt32) : UInt32) (1 : UInt32) : Bool) then (crcShiftWord (prim bit_xor (3988292384 : UInt32) (halve word) : UInt32) rest) else (crcShiftWord (halve word) rest))),
+    | Nat.zero => register
+    | Nat.succ more => (shiftOut divisor (if (prim equal (prim bit_and register (1 : UInt32) : UInt32) (1 : UInt32) : Bool) then (prim bit_xor (halve register) divisor : UInt32) else (halve register)) more)),
   recursive_argument: steps,
   axioms: [Quot.sound, propext]
 }
 
 definition{
-  name: nextWord,
-  parameters: [word : UInt32],
-  result: UInt32,
-  body: (match (prim checked_add word (1 : UInt32) : (Option UInt32))
-    | Option.none => (0 : UInt32)
-    | Option.some next => next),
-  axioms: [Quot.sound, propext]
-}
-
-definition{
-  name: tableEntryFrom,
-  parameters: [entry : Nat, word : UInt32, remaining : Nat],
-  result: Bool,
-  body: (match remaining
-    | Nat.zero => true
-    | Nat.succ rest => (if (((prim to_nat (tableByte (prim multiply entry 4 : Nat)) : Nat) + ((prim multiply (prim to_nat (tableByte ((prim multiply entry 4 : Nat) + 1)) : Nat) 256 : Nat) + ((prim multiply (prim to_nat (tableByte ((prim multiply entry 4 : Nat) + 2)) : Nat) 65536 : Nat) + (prim multiply (prim to_nat (tableByte ((prim multiply entry 4 : Nat) + 3)) : Nat) 16777216 : Nat)))) =? (prim to_nat (crcShiftWord word 8) : Nat)) then (tableEntryFrom (entry + 1) (nextWord word) rest) else false)),
-  recursive_argument: remaining,
-  axioms: [Quot.sound, propext]
-}
-
-theorem{
-  name: crc_table_is_the_standard_table,
-  parameters: [],
-  statement: ((tableEntryFrom 0 (0 : UInt32) 256) = true),
-  proof: decide{},
-  axioms: [Quot.sound, propext]
-}
-
-
-definition{
-  name: crcFinal,
-  parameters: [r0 : UInt8, r1 : UInt8, r2 : UInt8, r3 : UInt8],
-  result: Bytes,
-  body: (prim append (prim append (byteOf (prim to_nat (prim bit_not r3 : UInt8) : Nat)) (byteOf (prim to_nat (prim bit_not r2 : UInt8) : Nat)) : Bytes) (prim append (byteOf (prim to_nat (prim bit_not r1 : UInt8) : Nat)) (byteOf (prim to_nat (prim bit_not r0 : UInt8) : Nat)) : Bytes) : Bytes),
-  axioms: [Quot.sound, propext]
-}
-
-definition{
   name: crcFrom,
-  parameters: [value : Bytes, offset : Nat, remaining : Nat, r0 : UInt8, r1 : UInt8, r2 : UInt8, r3 : UInt8],
-  result: Bytes,
-  body: (match remaining
-    | Nat.zero => (let ended : Bytes := (crcFinal r0 r1 r2 r3); ended)
-    | Nat.succ rest => (match (prim index value offset : (Option UInt8))
-      | Option.none => (let ended : Bytes := (crcFinal r0 r1 r2 r3); ended)
-      | Option.some byte => (let entry : Nat := (prim multiply (prim to_nat (prim bit_xor r0 byte : UInt8) : Nat) 4 : Nat); (crcFrom value (offset + 1) rest (prim bit_xor (tableByte entry) r1 : UInt8) (prim bit_xor (tableByte (entry + 1)) r2 : UInt8) (prim bit_xor (tableByte (entry + 2)) r3 : UInt8) (tableByte (entry + 3)))))),
-  recursive_argument: remaining,
+  parameters: [divisor : UInt32, value : Bytes, offset : Nat, fuel : Nat, register : UInt32],
+  result: UInt32,
+  body: (match fuel
+    | Nat.zero => register
+    | Nat.succ more => (match (prim index value offset : (Option UInt8))
+      | Option.none => register
+      | Option.some byte => (match (prim checked_convert byte : (Option UInt32))
+        | Option.none => register
+        | Option.some wide => (crcFrom divisor value (offset + 1) more (shiftOut divisor (prim bit_xor register wide : UInt32) (byteBits)))))),
+  recursive_argument: fuel,
   axioms: [Quot.sound, propext]
 }
 
@@ -150,17 +166,32 @@ definition{
   name: crc32,
   parameters: [value : Bytes],
   result: Bytes,
-  body: (crcFrom value 0 (prim length value : Nat) (255 : UInt8) (255 : UInt8) (255 : UInt8) (255 : UInt8)),
+  body: (littleEndian (crcBytes) (prim to_nat (prim bit_not (crcFrom (polynomial) value 0 (prim length value : Nat) (prim bit_not (0 : UInt32) : UInt32)) : UInt32) : Nat)),
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: the_register_holds_the_generator_degree,
+  parameters: [],
+  statement: ((registerBits) = (degree)),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: the_generator_reflects_to_the_standard_polynomial,
+  parameters: [],
+  statement: ((littleEndian (crcBytes) (prim to_nat (polynomial) : Nat)) = 0x2083b8ed),
+  proof: reflexivity{},
   axioms: [Quot.sound, propext]
 }
 
 theorem{
   name: crc_of_iend_is_the_standard_value,
   parameters: [],
-  statement: ((crc32 0x49454e44) = 0xae426082),
+  statement: ((crc32 0x49454e44) = 0x826042ae),
   proof: reflexivity{},
   axioms: [Quot.sound, propext]
 }
-
 \end{semanticmodule}
 \end{lexlean}

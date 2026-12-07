@@ -47,18 +47,10 @@ definition{
 }
 
 definition{
-  name: contractMaximum,
-  parameters: [],
-  result: UInt32,
-  body: (prim bit_not (0 : UInt32) : UInt32),
-  axioms: [Quot.sound, propext]
-}
-
-definition{
   name: application,
   parameters: [],
   result: UorXFacets.Foundation.View.Text.V1.Model::TextApplication,
-  body: (record UorXFacets.Foundation.View.Text.V1.Model::TextApplication {profile := "prismpm/text-application/1", name := "uor-x", cargoName := "uor-x", cargoVersion := "0.1.0", cargoDescription := "Converts a program unit into its facets: behaviour, coverage, SPDX, effects, vectors and a BagIt bag.", cargoRepository := "", cargoHomepage := "", libraryRoots := (cons "UorXApp.App.Holo.dispatch" (cons "UorXApp.App.Holo.step" (cons "UorXApp.App.Holo.initial" (nil String)))), acceptanceVectors := (vectors), entryRoot := "UorXApp.App.Holo.dispatch", coreContract := "hologram:guest/core-wasm@1", requestMaximum := (contractMaximum), responseMaximum := (contractMaximum), guestAllocationMaximum := (contractMaximum), capabilitiesEmpty := true, fatArchive := true, primaryLayer := (0 : UInt8), viewLayer := (1 : UInt8), view := (record UorXFacets.Foundation.View.Text.V1.Model::TextView {title := "uor-x", heading := "uor-x", inputLabel := "Request: a media type, a newline, then a unit container", submitLabel := "Convert", outputLabel := "Facet", inputError := "Invalid request", responseError := "Invalid response"})}),
+  body: (record UorXFacets.Foundation.View.Text.V1.Model::TextApplication {profile := "prismpm/text-application/1", name := "uor-x", cargoName := "uor-x", cargoVersion := "0.1.0", cargoDescription := "Converts a program unit into its facets: behaviour, coverage, SPDX, effects, vectors and a BagIt bag.", cargoRepository := "", cargoHomepage := "", libraryRoots := (cons "UorXApp.App.Holo.dispatch" (cons "UorXApp.App.Holo.step" (cons "UorXApp.App.Holo.initial" (nil String)))), acceptanceVectors := (vectors), entryRoot := "UorXApp.App.Holo.dispatch", coreContract := "hologram:guest/core-wasm@1", capabilitiesEmpty := true, fatArchive := true, primaryLayer := (0 : UInt8), viewLayer := (1 : UInt8), view := (record UorXFacets.Foundation.View.Text.V1.Model::TextView {title := "uor-x", heading := "uor-x", inputLabel := "Request: a media type, a newline, then a unit container", submitLabel := "Convert", outputLabel := "Facet", inputError := "Invalid request", responseError := "Invalid response"})}),
   axioms: [Quot.sound, propext]
 }
 \end{semanticmodule}

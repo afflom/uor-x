@@ -76,7 +76,7 @@ read is refused with `refused: this uor-x holo does not read a <language> progra
 | `App.Bundle.*` | CRC-32, SHA-256/512, stored ZIP and the BagIt bag |
 | `App.Decode.Term` | reads a printed term; `Core`, `Structure`, `Mir`, `Js` are the generated typed decoders |
 | `App.Export` | `run`: a request to its answer |
-| `App.Holo` | the text application: `dispatch`, its acceptance vectors, and the UInt32 contract's own maximum as its request, response and allocation bounds |
+| `App.Holo` | the text application: `dispatch` and its acceptance vectors; it states no request, response or allocation bound |
 
 ## Building and running
 
@@ -150,6 +150,10 @@ That bag holds SPDX for the Rust front end's `Cargo.lock` and `js/package-lock.j
 
 ## Checking a member
 
+`src/**/*.lex.tex` is the source: edit it directly, except `App.Decode.Core`, `.Structure`, `.Mir` and `.Js`,
+which `tools/codecs.sh` writes. A byte constant a proof computes through is written in hex (`0x...`), which Lean's
+kernel reads.
+
 ```sh
 python3 tools/project.py app UorXApp uor-x-app core=core facets=facets js=js rust=rust
 sh tools/lx.sh app check --all
@@ -161,18 +165,28 @@ sh tools/verify.sh app                                     # verify, setting the
 No bound, size, width or fuel in facets, app, the host or the tools is a number chosen here.
 Each one is derived from the input, or comes from a named source:
 
-* **Bytes and digits.** A byte is named by its glyph, `Facets.Text::code b"{"`. The byte range is the length of
+* **Bytes and digits.** A byte is named by its glyph, `(Facets.Text::code 0x7b)` (the hex of `{`). The byte range is the length of
   `Text::everyByte`, and `byteAt`'s past-the-end answer is `noByte`, the first value past it. The decimal and hex bases are the
   lengths of `decimalGlyphs` and `hexGlyphs`, and a digit's value is its place in them. Base 64 (`App.Read.Npm`) uses
   its alphabet the same way: its quantum and split come from the byte range and the alphabet's length.
 * **Unicode.** `Text::utf8` derives RFC 3629's lead markers, continuation unit and length thresholds from the byte
   range alone. `\u` and `\U` escapes are read as `Text::shortEscape` and `longEscape` spell them, and the UTF-16
-  surrogates are written as the spec writes them (`hexOf b"D800"`). Offsets past a matched token are that token's length.
+  surrogates are written as the spec writes them (`hexOf` of the bytes of `D800`). Offsets past a matched token are that token's length.
 * **Fuel.** A unit's default fuel is the length of its own records plus one (`App.Container::ownLength`): the library
   bodies a run loads are not the unit's, so loading one never changes its fuel. A unit can state `fuel`. More fuel
   never changes a finished outcome (core's fuel law).
-* **The holo.** `App.Holo` bounds requests, responses and the guest allocation by `contractMaximum`, which is
-  the UInt32 the contract's fields hold.
+* **The holo.** `App.Holo` states no request, response or allocation maximum: a request is as long as it is, and
+  `run` reads its lengths from the request itself (the first newline, then each record's stated length).
+* **Bundles.** `App.Bundle.Crc` reads a byte's bits from the byte range (`Text::byteCount`), and derives CRC-32's
+  reflected polynomial and its width from the generator polynomial as ISO 3309 writes it (its exponents,
+  `x^32 + x^26 + ... + 1`); a theorem checks that its `UInt32` register holds exactly that degree. `App.Bundle.Digest` takes FIPS 180-4's word size, rounds and rotation
+  amounts (its `Spec`, one per hash), checks that its `UInt64` word holds SHA-512's, and derives the round constants and initial hash values as §4.2.2, §4.2.3,
+  §5.3.3 and §5.3.5 define them: the fractional bits of the cube and square roots of the first primes. Block and
+  length-field sizes are the spec's word counts (16 and 2) times the word's bytes. `App.Bundle.Archive` writes each
+  ZIP field at APPNOTE.TXT's width: a 4-byte field is the CRC-32's width, a 2-byte field half of it, and every
+  length or offset it writes is a wasm32 length, which a 4-byte field holds.
+* **A unit with no program.** A `none` unit's empty program states pointer width 0: it has no target, and no
+  pointer to size.
 * **LexLean.** `tools/lexlean.sh` builds the LexLean commit prism-code pins (and so its Lean toolchain).
   `tools/project.py` writes each project from the one `lexlean init` makes, with every `[limits]` key set to the
   widest value LexLean reads (an i64): no model is bounded by a size of ours, only by its own fuel.

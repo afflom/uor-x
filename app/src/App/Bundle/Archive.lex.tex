@@ -1,6 +1,7 @@
 \begin{lexlean}{App.Bundle.Archive}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXFacets.Facets.Text}
 \importmodule{App.Bundle.Crc}
 \title{Natural number addition}
 \begin{semanticmodule}
@@ -12,41 +13,87 @@ structure{
 }
 
 definition{
-  name: piece,
-  parameters: [value : Bytes, offset : Nat, count : Nat],
+  name: short,
+  parameters: [value : Nat],
   result: Bytes,
-  body: (match (prim slice value offset count : (Option Bytes))
-    | Option.none => 0x
-    | Option.some part => part)
+  body: (App.Bundle.Crc::littleEndian (prim quotient (App.Bundle.Crc::crcBytes) (App.Bundle.Crc::binary) 0 : Nat) value)
 }
 
 definition{
-  name: crcLittle,
-  parameters: [data : Bytes],
+  name: long,
+  parameters: [value : Nat],
   result: Bytes,
-  body: (let crc : Bytes := (App.Bundle.Crc::crc32 data); (prim append (prim append (prim append (piece crc 3 1) (piece crc 2 1) : Bytes) (piece crc 1 1) : Bytes) (piece crc 0 1) : Bytes)),
-  axioms: [Quot.sound, propext]
+  body: (App.Bundle.Crc::littleEndian (App.Bundle.Crc::crcBytes) value)
+}
+
+definition{
+  name: localSignature,
+  parameters: [],
+  result: Bytes,
+  body: 0x504b0304
+}
+
+definition{
+  name: centralSignature,
+  parameters: [],
+  result: Bytes,
+  body: 0x504b0102
+}
+
+definition{
+  name: endSignature,
+  parameters: [],
+  result: Bytes,
+  body: 0x504b0506
+}
+
+definition{
+  name: versionOne,
+  parameters: [],
+  result: Nat,
+  body: (UorXFacets.Facets.Text::decimalBase)
+}
+
+definition{
+  name: dosDayBits,
+  parameters: [],
+  result: Nat,
+  body: 5
+}
+
+definition{
+  name: dosEpochDate,
+  parameters: [],
+  result: Nat,
+  body: ((App.Bundle.Crc::twoTo (dosDayBits)) + 1)
+}
+
+definition{
+  name: fixedPart,
+  parameters: [entry : Entry, crc : Bytes],
+  result: Bytes,
+  body: (UorXFacets.Facets.Text::join (cons (short (versionOne)) (cons (short 0) (cons (short 0) (cons (short 0) (cons (short (dosEpochDate)) (cons crc (cons (long (prim length (project entry data) : Nat)) (cons (long (prim length (project entry data) : Nat)) (cons (short (prim length (project entry name) : Nat)) (cons (short 0) (nil Bytes))))))))))))
 }
 
 definition{
   name: localHeader,
   parameters: [entry : Entry, crc : Bytes],
   result: Bytes,
-  body: (prim append (prim append (prim append (prim append (prim append (prim append 0x504b03040a000000000000002100 crc : Bytes) (App.Bundle.Crc::littleEndian32 (prim length (project entry data) : Nat)) : Bytes) (App.Bundle.Crc::littleEndian32 (prim length (project entry data) : Nat)) : Bytes) (App.Bundle.Crc::littleEndian16 (prim length (project entry name) : Nat)) : Bytes) 0x0000 : Bytes) (project entry name) : Bytes)
+  body: (UorXFacets.Facets.Text::join (cons (localSignature) (cons (fixedPart entry crc) (cons (project entry name) (nil Bytes)))))
 }
 
 definition{
   name: centralHeader,
   parameters: [entry : Entry, crc : Bytes, offset : Nat],
   result: Bytes,
-  body: (prim append (prim append (prim append (prim append (prim append (prim append (prim append 0x504b01020a000a000000000000002100 crc : Bytes) (App.Bundle.Crc::littleEndian32 (prim length (project entry data) : Nat)) : Bytes) (App.Bundle.Crc::littleEndian32 (prim length (project entry data) : Nat)) : Bytes) (App.Bundle.Crc::littleEndian16 (prim length (project entry name) : Nat)) : Bytes) 0x000000000000000000000000 : Bytes) (App.Bundle.Crc::littleEndian32 offset) : Bytes) (project entry name) : Bytes)
+  body: (UorXFacets.Facets.Text::join (cons (centralSignature) (cons (short (versionOne)) (cons (fixedPart entry crc) (cons (short 0) (cons (short 0) (cons (short 0) (cons (long 0) (cons (long offset) (cons (project entry name) (nil Bytes)))))))))))
 }
 
 definition{
   name: endRecord,
   parameters: [count : Nat, size : Nat, offset : Nat],
   result: Bytes,
-  body: (prim append (prim append (prim append (prim append (prim append 0x504b050600000000 (App.Bundle.Crc::littleEndian16 count) : Bytes) (App.Bundle.Crc::littleEndian16 count) : Bytes) (App.Bundle.Crc::littleEndian32 size) : Bytes) (App.Bundle.Crc::littleEndian32 offset) : Bytes) 0x0000 : Bytes)
+  body: (UorXFacets.Facets.Text::join (cons (endSignature) (cons (short 0) (cons (short 0) (cons (short count) (cons (short count) (cons (long size) (cons (long offset) (cons (short 0) (nil Bytes))))))))))
 }
 
 definition{
@@ -54,8 +101,8 @@ definition{
   parameters: [entries : (List Entry), offset : Nat, locals : Bytes, central : Bytes, count : Nat],
   result: Bytes,
   body: (match entries
-    | List.nil => (let ended : Bytes := (prim append (prim append locals central : Bytes) (endRecord count (prim length central : Nat) offset) : Bytes); ended)
-    | List.cons entry rest => (let crc : Bytes := (crcLittle (project entry data)); (let header : Bytes := (localHeader entry crc); (archiveFrom rest (offset + ((prim length header : Nat) + (prim length (project entry data) : Nat))) (prim append (prim append locals header : Bytes) (project entry data) : Bytes) (prim append central (centralHeader entry crc offset) : Bytes) (count + 1))))),
+    | List.nil => (let ended : Bytes := (UorXFacets.Facets.Text::join (cons locals (cons central (cons (endRecord count (prim length central : Nat) offset) (nil Bytes))))); ended)
+    | List.cons entry rest => (let crc : Bytes := (App.Bundle.Crc::crc32 (project entry data)); (let header : Bytes := (localHeader entry crc); (archiveFrom rest (offset + ((prim length header : Nat) + (prim length (project entry data) : Nat))) (UorXFacets.Facets.Text::join (cons locals (cons header (cons (project entry data) (nil Bytes))))) (UorXFacets.Facets.Text::cat central (centralHeader entry crc offset)) (count + 1))))),
   recursive_argument: entries,
   axioms: [Quot.sound, propext]
 }

@@ -35,23 +35,12 @@ definition{
 }
 
 definition{
-  name: manifest256,
-  parameters: [parts : (List Part)],
+  name: manifest,
+  parameters: [shape : App.Bundle.Digest::Shape, parts : (List Part)],
   result: Bytes,
   body: (match parts
     | List.nil => 0x
-    | List.cons head tail => (let ended : Bytes := (UorXFacets.Facets.Text::join (cons (UorXFacets.Facets.Text::hex (App.Bundle.Digest::sha256 (project head data))) (cons 0x20 (cons (path head) (cons 0x0a (cons (manifest256 tail) (nil Bytes))))))); ended)),
-  recursive_argument: parts,
-  axioms: [Quot.sound, propext]
-}
-
-definition{
-  name: manifest512,
-  parameters: [parts : (List Part)],
-  result: Bytes,
-  body: (match parts
-    | List.nil => 0x
-    | List.cons head tail => (let ended : Bytes := (UorXFacets.Facets.Text::join (cons (UorXFacets.Facets.Text::hex (App.Bundle.Digest::sha512 (project head data))) (cons 0x20 (cons (path head) (cons 0x0a (cons (manifest512 tail) (nil Bytes))))))); ended)),
+    | List.cons head tail => (let ended : Bytes := (UorXFacets.Facets.Text::join (cons (UorXFacets.Facets.Text::hex (App.Bundle.Digest::digest shape (project head data))) (cons 0x20 (cons (path head) (cons 0x0a (cons (manifest shape tail) (nil Bytes))))))); ended)),
   recursive_argument: parts,
   axioms: [Quot.sound, propext]
 }
@@ -97,14 +86,14 @@ definition{
   name: bag,
   parameters: [parts : (List Part)],
   result: Bytes,
-  body: (App.Bundle.Archive::archive (cons (record App.Bundle.Archive::Entry {name := 0x62616769742e747874, data := (declaration)}) (cons (record App.Bundle.Archive::Entry {name := 0x6261672d696e666f2e747874, data := (bagInfo parts)}) (cons (record App.Bundle.Archive::Entry {name := 0x6d616e69666573742d7368613235362e747874, data := (manifest256 parts)}) (cons (record App.Bundle.Archive::Entry {name := 0x6d616e69666573742d7368613531322e747874, data := (manifest512 parts)}) (payload parts)))))),
+  body: (App.Bundle.Archive::archive (cons (record App.Bundle.Archive::Entry {name := 0x62616769742e747874, data := (declaration)}) (cons (record App.Bundle.Archive::Entry {name := 0x6261672d696e666f2e747874, data := (bagInfo parts)}) (cons (record App.Bundle.Archive::Entry {name := 0x6d616e69666573742d7368613235362e747874, data := (manifest (App.Bundle.Digest::sha256Shape) parts)}) (cons (record App.Bundle.Archive::Entry {name := 0x6d616e69666573742d7368613531322e747874, data := (manifest (App.Bundle.Digest::sha512Shape) parts)}) (payload parts)))))),
   axioms: [Quot.sound, propext]
 }
 
 theorem{
   name: manifests_each_part_by_sha256,
   parameters: [],
-  statement: ((manifest256 (cons (record Part {mediaType := 0x746578742f73706478, data := 0x616263}) (nil Part))) = 0x6261373831366266386630316366656134313431343064653564616532323233623030333631613339363137376139636234313066663631663230303135616420646174612f746578742f737064780a),
+  statement: ((manifest (App.Bundle.Digest::sha256Shape) (cons (record Part {mediaType := 0x746578742f73706478, data := 0x616263}) (nil Part))) = 0x6261373831366266386630316366656134313431343064653564616532323233623030333631613339363137376139636234313066663631663230303135616420646174612f746578742f737064780a),
   proof: reflexivity{},
   axioms: [Quot.sound, propext]
 }
