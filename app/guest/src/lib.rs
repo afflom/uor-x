@@ -327,6 +327,45 @@ fn order(a: &V, b: &V) -> Ordering {
     }
 }
 
+/// `power` (uor-x's jet of a power by squaring, app/host/program.mjs JETS): `base` raised to the low `fuel` bits of
+/// `exponent`, the value core's Float.floatPowBy and JavaScript's Number.powBy give, each squaring once per bit with
+/// one unit of fuel. Both are naturals.
+fn power(base: &V, exponent: &V, fuel: &V) -> V {
+    let two = V::Num(2);
+    let mut result = V::Num(1);
+    let mut square = base.clone();
+    let mut rest = exponent.clone();
+    let mut bits = small(fuel);
+    while !is_zero(&rest) && bits != Some(0) {
+        if !is_zero(&divide(&rest, &two, true)) {
+            result = times(&result, &square);
+        }
+        rest = divide(&rest, &two, false);
+        bits = bits.map(|b| b - 1);
+        if !is_zero(&rest) && bits != Some(0) {
+            square = times(&square, &square);
+        }
+    }
+    result
+}
+
+/// `bits` (uor-x's jet of core's Float.floatBits, app/host/program.mjs JETS): how many bits the natural `value`
+/// takes, counting at most `fuel`, the value floatBits gives by halving once per bit with one unit of fuel.
+fn bits(value: &V, fuel: &V) -> V {
+    let length = match value {
+        V::Num(n) => (128 - n.leading_zeros()) as i128,
+        _ => {
+            let bytes = big(value).magnitude_bytes();
+            let top = bytes.iter().rposition(|b| *b != 0).map_or(0, |i| i + 1);
+            if top == 0 { 0 } else { ((top - 1) * 8) as i128 + (8 - bytes[top - 1].leading_zeros()) as i128 }
+        }
+    };
+    match small(fuel) {
+        Some(f) if f < length => V::Num(f),
+        _ => V::Num(length),
+    }
+}
+
 fn is_zero(v: &V) -> bool {
     matches!(v, V::Num(0))
 }
@@ -709,6 +748,8 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         // FIPS 180-4 SHA-256 and SHA-512, the digest's bytes in the order the standard prints them.
         27 => V::Bytes(Rc::new(sha256(bytes(&v[0])).to_vec())),
         28 => V::Bytes(Rc::new(sha512(bytes(&v[0])).to_vec())),
+        29 => power(&v[0], &v[1], &v[2]),
+        30 => bits(&v[0], &v[1]),
         _ => trap(),
     }
 }

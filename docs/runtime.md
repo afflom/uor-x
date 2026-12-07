@@ -31,8 +31,22 @@ any other path.
    * An answer is cached under κ(root) and κ(request), as Verdant's transition cache does: a
      conversion already made is fetched, not repeated.
    * A library body (Rust core and std, the ECMAScript built-ins) is stored once by κ. A program
-     that calls one stops with the resumable effect `uor.load`, and the host continues it with the
-     body from the store (`Eval::continueWith`). No program carries a copy.
+     that calls one stops with the resumable effect `uor.load`. `App.Drive` continues it in place with the
+     body (`Eval::continueWith`) when the session holds it decoded, and otherwise answers `load: <path>`, and
+     the host sends the body from the store. No program carries a copy, and a load never re-runs a program
+     (Rust's loader still re-runs a unit with the bodies it asked for).
+   * **Sessions and checkpoints.** A root whose model offers a session (`App.Holo` step and initial) is
+     also linked for Verdant's checkpoint world (`hologram:guest/core-wasm@3`, `app/host/link.mjs`). The
+     session state is `App.Session`'s cache: every library body decoded, keyed by payload and by path, and
+     the realm the language's prelude leaves (JavaScript's, up to its `js.prelude` checkpoint). The guest
+     writes the state canonically (`app/guest/src/state.rs`), so a state has one κ. `app/host/roots.mjs`
+     warms one session per root on its checks with the whole library, and the catalog names that
+     checkpoint; every unit starts from it. A session's answer is the stateless entry's
+     (`App.Export::run` is the step from the empty cache).
+   * **Jets.** The root names a jet table by κ (`app/host/program.mjs` JETS): definitions whose closure has
+     a pinned digest run as one guest primitive (prism-code's sha256 and sha512; uor-x's `power` for
+     core's and JavaScript's powers by squaring, and `bits` for core's bit length). A program that calls a
+     jetted definition whose digest changed is refused, so the change is seen and pinned again.
 4. **Bounded requests.** A program is converted one unit at a time and the host assembles the bag
    (`data/<unit>/<media type>`). A long evaluation runs on a fuel budget and resumes, so no single
    request has to hold a whole program.

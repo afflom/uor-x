@@ -398,8 +398,7 @@ D(definition("userConversion", [("store", Store), ("v", V)], "Bool",
 # of its depth and deeper, so a cached primitive never outlives the call that
 # asked for it. Hints: 0 default, 1 number, 2 string.
 D(definition("rawNat", [("n", "Nat")], V, f"(ctor {V}.int (Js.Constants::storedNatBits) false n)"))
-D(definition("countFrames", [("fs", f"(List {C}Frame)")], "Nat",
-             match("fs", "List", {"nil": ([], "0"), "cons": (["f", "t"], "((countFrames t) + 1)")}), recursive="fs"))
+D(definition("countFrames", [("fs", f"(List {C}Frame)")], "Nat", "(prim length fs : Nat)"))
 D(definition("frameDepth", [("store", Store)], "Nat", "(countFrames (project store frames))"))
 D(definition("topBlock", [("store", Store)], "Nat",
              match("(project store frames)", "List", {"nil": ([], "0"), "cons": (["f", "t"], "(project f block)")})))

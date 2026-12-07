@@ -60,20 +60,23 @@ const passes = (answer, name) => {
 
 /**
  * The state a session of the opened root `root` (host/kappa.mjs openRoot) holds after the "pass" `units`, run in
- * order in that one session: its checkpoint. A session keeps what a unit leaves for the next (App.Session: the
- * library bodies it decoded, the realm its language's prelude leaves), and a realm is kept with the fuel of the
- * unit that made it and reused by a unit of that fuel or more. So each unit is run with the least fuel, by
- * doubling from 1, under which it passes, and its state is kept: the run that passes left what every unit
- * passing with that fuel leaves. The unit must pass with its own fuel first, which bounds the doubling.
+ * order in that one session: its checkpoint. A session keeps what a unit leaves for the next (App.Session: every
+ * library body it decoded, and the realm its language's prelude leaves), so the first unit of each language is sent
+ * with every body of its library, and no later unit has to ask for one. A realm is kept with the fuel of the unit
+ * that made it and reused by a unit of that fuel or more, so each unit is run with the least fuel, by doubling
+ * from 1, under which it passes, and the state of that run is kept. The unit must pass with its own fuel first,
+ * which bounds the doubling.
  */
 export async function warmState(units, base, { root, libraryFor }) {
   let state = null;
+  const warmed = new Set();
   for (const unit of units) {
     const library = libraryFor(unit.language);
+    const every = library && !warmed.has(library.label) ? library.paths() : [];
     const run = async (u) => {
       const session = await root.open(state);
       const { request, preload } = requestOf(u, base, library);
-      const answer = Buffer.from(await withLibrary(session.step, library, request, preload));
+      const answer = Buffer.from(await withLibrary(session.step, library, request, [...preload, ...every]));
       return { answer, state: session.state() };
     };
     if (!passes((await run(unit)).answer, unit.name)) throw new Error(`the warm-up unit ${unit.name} does not pass`);
@@ -84,6 +87,7 @@ export async function warmState(units, base, { root, libraryFor }) {
         break;
       }
     }
+    if (library) warmed.add(library.label);
   }
   return state ?? (await root.open()).state();
 }

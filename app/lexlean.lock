@@ -52,7 +52,7 @@ version = "0.1.0"
 kind = "path"
 source = "core"
 module_prefix = "UorXCore"
-tree_sha256 = "9ae90b849d481c2f08cca3a8034772f7273e3ebd3e0da554a5bf163f64efeed1"
+tree_sha256 = "93bae4872584d510e5a7278a120b46f51d89176f01417bb59747cde23978669c"
 manifest_sha256 = "509472e2aa04369cbe6c4dbb2aec5a04ccd588a3ce2119b04298f63b7e88b3f7"
 imports = []
 
@@ -72,7 +72,7 @@ version = "0.1.0"
 kind = "path"
 source = "js"
 module_prefix = "UorXJs"
-tree_sha256 = "f24f594cd50c5db63326ae5bc63568fe19fb07ad5107a45ef1a9aee405c674a6"
+tree_sha256 = "4e01eafac4f94176856103eb502eecc702e20bd4ccad6a48f44c652df79a84af"
 manifest_sha256 = "fe4984dcd6af316d7f813a47b13b7db4e336987beb9d92216d72dfb1bff9e0a6"
 imports = ["core@0.1.0"]
 

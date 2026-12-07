@@ -209,8 +209,7 @@ definition{
   name: countFrames,
   parameters: [frames : (List Syntax::Frame)],
   result: Nat,
-  body: (match frames | List.nil => 0 | List.cons head rest => ((countFrames rest) + 1)),
-  recursive_argument: frames
+  body: (prim length frames : Nat)
 }
 
 definition{

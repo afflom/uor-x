@@ -1,5 +1,5 @@
 // uor-x as κ objects: every declaration of the model is an object in a κ store, and a holo is a κ-root
-// that names its evaluator and its entry. Nothing is packaged: a run links the objects its entry
+// that names its evaluator, the jets its program runs with (host/program.mjs JETS) and its entry. Nothing is packaged: a run links the objects its entry
 // reaches, so a unit loads only what its language reaches, and objects that two roots share are
 // stored once.
 //
@@ -15,11 +15,11 @@
 // Engine vendors.
 import { CHECKPOINT_CONTRACT, canonicalJson, compileGuest, grantOf, kappa, readState, restoreState, runGuest, runStep } from "prism-code";
 import { journey } from "./prism.mjs";
-import { encodeProgram, evaluatorBytes, sessionOf } from "./program.mjs";
+import { encodeProgram, evaluatorBytes, JETS, sessionOf } from "./program.mjs";
 import { linkGuest, STATELESS_CONTRACT } from "./link.mjs";
 
 export const OBJECT_SCHEMA = "uor-x/kappa-object/1";
-export const ROOT_SCHEMA = "uor-x/kappa-root/1";
+export const ROOT_SCHEMA = "uor-x/kappa-root/2";
 export const CATALOG_SCHEMA = "uor-x/kappa-catalog/1";
 
 const encoder = new TextEncoder();
@@ -134,11 +134,13 @@ export function storeModel(snapshot, store, { name, sources = [] } = {}) {
   // The sources LexLean read for the modules whose declarations the root reaches.
   const read = typeof sources === "function" ? sources(new Set([...reached].map((n) => definitions.get(n).module))) : sources;
   const evaluator = store.put(evaluatorBytes());
+  const jets = store.put(json(JETS));
   const root = {
     schema: ROOT_SCHEMA,
     name,
     snapshot: { spec: snapshot.spec, semantic_id: snapshot.semantic_id, compiler_semantics_id: snapshot.compiler_semantics_id },
     evaluator,
+    jets,
     application: { name: applicationName, object: kappaOf.get(applicationName) },
     entry: { name: program.entry, object: kappaOf.get(program.entry) },
     ...(session ? { session: { step: { name: session.step, object: kappaOf.get(session.step) }, initial: { name: session.initial, object: kappaOf.get(session.initial) } } } : {}),
@@ -185,14 +187,25 @@ export function snapshotOf(label, store) {
   return { root, snapshot, program };
 }
 
-/** The root's snapshot, and the guest linked from it for each world the root serves (link.mjs): by contract. */
-function link(label, store) {
+/**
+ * The root `label`'s program as its pinned evaluator guest runs it: `{ root, snapshot, program, evaluator, encoded }`,
+ * `encoded` host/program.mjs encodeProgram's result with the jets the root names. Everything it is made from is
+ * named by the root, so it is a pure function of the root.
+ */
+export function programOf(label, store) {
   const { root, snapshot, program } = snapshotOf(label, store);
   const evaluator = store.get(root.evaluator);
   if (!evaluator || kappa(evaluator) !== root.evaluator) throw new Error(`the κ store holds no evaluator guest ${root.evaluator}`);
-  const bytes = encodeProgram(snapshot).bytes;
-  const guests = { [STATELESS_CONTRACT]: linkGuest(evaluator, bytes, STATELESS_CONTRACT) };
-  if (root.session) guests[CHECKPOINT_CONTRACT] = linkGuest(evaluator, bytes, CHECKPOINT_CONTRACT);
+  const jets = store.get(root.jets);
+  if (!jets || kappa(jets) !== root.jets) throw new Error(`the κ store holds no jet table ${root.jets}`);
+  return { root, snapshot, program, evaluator, encoded: encodeProgram(snapshot, { jets: parse(jets) }) };
+}
+
+/** The root's snapshot, and the guest linked from it for each world the root serves (link.mjs): by contract. */
+function link(label, store) {
+  const { root, program, evaluator, encoded } = programOf(label, store);
+  const guests = { [STATELESS_CONTRACT]: linkGuest(evaluator, encoded.bytes, STATELESS_CONTRACT) };
+  if (root.session) guests[CHECKPOINT_CONTRACT] = linkGuest(evaluator, encoded.bytes, CHECKPOINT_CONTRACT);
   return { program, guests };
 }
 
@@ -211,7 +224,7 @@ export async function openRoot(label, store) {
   if (root.schema !== ROOT_SCHEMA) throw new Error(`${label} is not a ${ROOT_SCHEMA}`);
   let linked = null;
   const guestFor = (contract) => {
-    const key = kappa(encoder.encode(`uor-x/guest/2\n${label}\n${contract}`));
+    const key = kappa(encoder.encode(`uor-x/guest/3\n${label}\n${contract}`));
     const kept = store.bound(key);
     const guest = kept ? store.get(kept) : null;
     if (guest && kappa(guest) === kept) return guest;

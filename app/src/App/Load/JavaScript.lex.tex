@@ -43,13 +43,6 @@ definition{
 }
 
 definition{
-  name: withLibrary,
-  parameters: [program : UorXCore.Syntax::Program, library : (List UorXCore.Syntax::Body)],
-  result: UorXCore.Syntax::Program,
-  body: (record UorXCore.Syntax::Program {bodies := (prim append (project program bodies) library : (List UorXCore.Syntax::Body)), dictionary := (project program dictionary), pointerWidth := (project program pointerWidth), bigEndian := (project program bigEndian), globals := (project program globals)})
-}
-
-definition{
   name: load,
   parameters: [ready : App.Container::Prepared],
   result: (Option Loaded),
@@ -59,7 +52,7 @@ definition{
       | Option.none => (ctor Option.none [Loaded])
       | Option.some script => (match (libraryBodies (project ready cache) (App.Container::allOf (project ready entries) 0x626f6479))
         | Option.none => (ctor Option.none [Loaded])
-        | Option.some cache => (match (App.Container::unitOf ready (withLibrary (UorXJs.Js.Lower::lowerScript script) (project cache library)))
+        | Option.some cache => (match (App.Container::unitOf ready (UorXJs.Js.Lower::lowerScript script))
           | Option.none => (ctor Option.none [Loaded])
           | Option.some unit => (ctor Option.some [Loaded] (record Loaded {unit := unit, cache := cache})))))),
   axioms: [Classical.choice, Quot.sound, propext]

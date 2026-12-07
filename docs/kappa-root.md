@@ -38,9 +38,15 @@ These are the project's settled choices, and what prism-code and Verdant Engine 
   semantic snapshot, usually a single definition. Every name in it is written with its module. A
   `calls` map names, by κ, each object it calls. Groups make cycles impossible, so the objects form a
   Merkle DAG: a change re-addresses only the objects that rest on it.
-* **Root** (`uor-x/kappa-root/1`): the evaluator guest's κ, the application and entry (name and object
-  κ), the snapshot's identity (`semantic_id`, compiler semantics), and every source file by κ.
-* **Catalog** (`uor-x/kappa-catalog/1`): language to root κ.
+* **Root** (`uor-x/kappa-root/2`): the evaluator guest's κ, the κ of the jet table its program is encoded
+  with (`app/host/program.mjs` JETS: definitions the guest runs as one primitive, by closure digest), the
+  application and entry (name and object κ), the session's step and initial state when the model offers one,
+  the snapshot's identity (`semantic_id`, compiler semantics), and every source file by κ. Everything a link
+  reads is named by the root, so the linked guest is a pure function of it.
+* **Checkpoint**: the state a session of a root holds after its warm-up units (`app/host/check.mjs`
+  warmState), as the guest writes it (`app/guest/src/state.rs`), stored by κ.
+* **Catalog** (`uor-x/kappa-catalog/1`): language to root κ, library language to its index κ, and session
+  root's language to its checkpoint κ.
 * `tools/roots.sh STORE OUT`: LexLean takes the semantic snapshot of app/ (every member it imports
   included). For each language, `app/host/roots.mjs` reads that language's `App.Language` variant in its
   place (`app/host/model.mjs`), stores the objects the application reaches and the root

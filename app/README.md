@@ -40,7 +40,7 @@ the holo's acceptance vectors (`App.Holo::vectors`).
 | `structure` | a `UorXCore.Structure::Structure` term |
 | `tests` | a `(List UorXCore.Structure::Test)` term that replaces the structure's tests |
 | `manifest` | `<path>\n<content>`: Cargo.toml, Cargo.lock, package.json, package-lock.json, tsconfig.json |
-| `fuel` | evaluation fuel, in decimal (default: the container's length in bytes plus one, the same bound its parser uses) |
+| `fuel` | evaluation fuel, in decimal (default: the length of the unit's own records plus one; `body` and `absent` records, which the host adds as a run asks, do not count) |
 
 A term is the printed LexLean term, the canonical byte form of the edge. `App.Decode.*` reads
 it back (`decode (print p) = p`). The decoders, and facets' printer, are generated from the types as
@@ -168,8 +168,9 @@ Each one is derived from the input, or comes from a named source:
 * **Unicode.** `Text::utf8` derives RFC 3629's lead markers, continuation unit and length thresholds from the byte
   range alone. `\u` and `\U` escapes are read as `Text::shortEscape` and `longEscape` spell them, and the UTF-16
   surrogates are written as the spec writes them (`hexOf b"D800"`). Offsets past a matched token are that token's length.
-* **Fuel.** A unit's default fuel is its container's length plus one, the bound its parser already uses. A unit can
-  state `fuel`. More fuel never changes a finished outcome (core's fuel law).
+* **Fuel.** A unit's default fuel is the length of its own records plus one (`App.Container::ownLength`): the library
+  bodies a run loads are not the unit's, so loading one never changes its fuel. A unit can state `fuel`. More fuel
+  never changes a finished outcome (core's fuel law).
 * **The holo.** `App.Holo` bounds requests, responses and the guest allocation by `contractMaximum`, which is
   the UInt32 the contract's fields hold.
 * **LexLean.** `tools/lexlean.sh` builds the LexLean commit prism-code pins (and so its Lean toolchain).

@@ -13,8 +13,7 @@
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { CHECKPOINT_CONTRACT, checkpointBytes, compileGuest, grantOf, restoreState, runStep } from "prism-code";
-import { CATALOG_SCHEMA, snapshotOf } from "./kappa.mjs";
-import { encodeProgram } from "./program.mjs";
+import { CATALOG_SCHEMA, programOf } from "./kappa.mjs";
 import { linkGuest } from "./link.mjs";
 import { openLibrary, withLibrary } from "./library.mjs";
 import { folderStore, ROOT_OF } from "./verdant.mjs";
@@ -40,8 +39,7 @@ if (rest.length === 1) {
 const index = catalog.libraries?.[language];
 const library = index ? openLibrary(index, store) : null;
 const name = catalog.roots[ROOT_OF[language] ?? language] ? (ROOT_OF[language] ?? language) : "all";
-const { snapshot } = snapshotOf(catalog.roots[name], store);
-const program = encodeProgram(snapshot);
+const { encoded: program } = programOf(catalog.roots[name], store);
 const checkpoint = catalog.checkpoints?.[name];
 const evaluator = readFileSync(guestPath);
 

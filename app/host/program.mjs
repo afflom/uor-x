@@ -15,17 +15,22 @@
 // truth value, is replaced by its value (`constantOf`): the language is pure and total, so the value is what
 // every run of the call would compute. A glyph a parser names, `Text::code b"("`, is then one constant node,
 // not a call per byte read.
+//
+// Jets (prism-code's, model-guest.mjs JETS): a definition whose closure has a pinned content digest runs as one
+// guest primitive. uor-x adds its own (`JETS`): a power by squaring and a bit length, which core's floats and
+// JavaScript's numbers call on every operation, run as the guest's `power` and `bits`. Keyed by digest, so a definition changed in one term is run
+// as written; the model's definition stays the specification.
 import { readFileSync } from "node:fs";
 import { kappa } from "prism-code";
 import { journey } from "./prism.mjs";
 
-const { closureDigest, JETS, GUEST_PRIMITIVES } = await journey("model-guest.mjs");
+const { closureDigest, JETS: PRISM_JETS, GUEST_PRIMITIVES: PRISM_PRIMITIVES } = await journey("model-guest.mjs");
 const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("model-eval.mjs");
 
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:836a8443b5ca4fbd7ca06ccfbcae28d2becbf4d0d9bf1dedd9dfcca4dd67b204",
+  kappa: "blake3:ee2a5bdc9cbae8d4a1cfb3a7146e7dd0de779a7caeecab9796c4b60e0c349df4",
 });
 
 /** The evaluator guest's bytes, admitted only when they have the pinned κ. */
@@ -50,6 +55,27 @@ const resultKind = (t) => {
   return "nat";
 };
 const refuse = (code, message) => { throw new ModelEvalRefused(code, message); };
+
+// The guest's primitives: prism-code's, then uor-x's own, numbered on from them.
+const OWN_PRIMITIVES = ["power", "bits"];
+const GUEST_PRIMITIVES = Object.freeze({ ...PRISM_PRIMITIVES, ...Object.fromEntries(OWN_PRIMITIVES.map((name, i) => [name, Object.keys(PRISM_PRIMITIVES).length + i])) });
+
+/**
+ * The jets the guest runs, by the closure digest of the definition as a κ-root's objects hold it (its calls
+ * qualified): prism-code's (one bytes argument, a bytes result), and uor-x's, each with the order its arguments take
+ * as the primitive's and the definition it stands for. `power` takes (base, exponent, fuel) and gives base to the
+ * low `fuel` bits of exponent, as floatPowBy and powBy do: one squaring per bit, each with one unit of fuel. `bits`
+ * takes (value, fuel) and gives how many bits value takes, at most fuel, as floatBits does by halving.
+ */
+export const JETS = Object.freeze({
+  ...Object.fromEntries(Object.entries(PRISM_JETS).map(([digest, op]) => [digest, { op, order: [0] }])),
+  "blake3:b5682587d3fcce9a07983aa81a16921c69e118d1384b34d41d585cbedbad2740": { op: "power", order: [0, 2, 1], name: "UorXCore.Float::floatPowBy" },
+  "blake3:caa44d2c9595dc24b5435ff4e7f9f07334c15c535c34608d67cc85c045ace64a": { op: "power", order: [1, 2, 0], name: "UorXJs.Js.Number::powBy" },
+  "blake3:7fcdfbf5505e5dce69a44b79c08d04c4fad7cb97209a9e1cb3c3d947827fdc3b": { op: "bits", order: [1, 0], name: "UorXCore.Float::floatBits" },
+});
+// The definitions uor-x's own jets name: a program that calls one whose closure no longer has its pinned digest is
+// refused, so a change to one is seen, held to `power`, and pinned again, never run slowly unnoticed.
+const JETTED = new Set(Object.values(JETS).map((j) => j.name).filter(Boolean));
 const BYTE = 8n;
 const BYTE_MASK = (1n << BYTE) - 1n;
 
@@ -62,10 +88,11 @@ export function encodeProgram(snapshot, { jets = JETS } = {}) {
   const jetted = (name) => {
     if (!jetOf.has(name)) {
       const { d } = declared.get(name);
-      const candidate = Object.keys(jets).length > 0 && d.parameters?.length === 1 && d.parameters[0].type?.kind === "bytes" && d.result?.kind === "bytes";
-      const op = candidate ? jets[closureDigest(program.reach, name)] : undefined;
-      if (op !== undefined && GUEST_PRIMITIVES[op] === undefined) refuse("guest.program", `the jet for ${name} names ${op}, which the guest does not run`);
-      jetOf.set(name, op);
+      const kinds = [...(d.parameters ?? []).map((p) => p.type?.kind), d.result?.kind];
+      const candidate = Object.keys(jets).length > 0 && kinds.length > 1 && kinds.every((k) => k === kinds[0] && (k === "bytes" || k === "nat"));
+      const jet = candidate ? jets[closureDigest(program.reach, name)] : undefined;
+      if (jet !== undefined && (GUEST_PRIMITIVES[jet.op] === undefined || jet.order.length !== d.parameters.length)) refuse("guest.program", `the jet for ${name} names ${jet.op}, which the guest does not run as it is called`);
+      jetOf.set(name, jet);
     }
     return jetOf.get(name);
   };
@@ -156,7 +183,7 @@ export function encodeProgram(snapshot, { jets = JETS } = {}) {
           if (folded !== undefined) return constant(folded);
           const parts = t.arguments.map(go);
           const callee = resolve(here, t.function), jet = jetted(callee);
-          if (jet !== undefined) return emit(KIND.primitive, GUEST_PRIMITIVES[jet] | (RESULT.nat << 16), list(parts), parts.length);
+          if (jet !== undefined) return emit(KIND.primitive, GUEST_PRIMITIVES[jet.op] | (RESULT.nat << 16), list(jet.order.map((i) => parts[i])), parts.length);
           return emit(KIND.call, indexOf.get(callee), list(parts), parts.length);
         }
         case "if": return emit(KIND.if, go(t.condition), go(t.then_value), go(t.else_value));
@@ -181,6 +208,9 @@ export function encodeProgram(snapshot, { jets = JETS } = {}) {
     return [d.parameters.length, slots, body];
   });
 
+  for (const [name, jet] of jetOf) {
+    if (jet === undefined && JETTED.has(name)) refuse("guest.jet", `${name} is called, but its closure is not the one its jet pins (${closureDigest(program.reach, name)}): hold it to the guest's primitive and pin its digest in JETS`);
+  }
   const nodesAt = auxBase + aux.length;
   const poolAt = 4 * (nodesAt + 4 * nodes.length);
   const total = poolAt + pool.length;

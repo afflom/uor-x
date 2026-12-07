@@ -1402,10 +1402,7 @@ definition{
   name: countFrames,
   parameters: [fs : (List UorXCore.Syntax::Frame)],
   result: Nat,
-  body: (match fs
-    | List.nil => 0
-    | List.cons f t => ((countFrames t) + 1)),
-  recursive_argument: fs
+  body: (prim length fs : Nat)
 }
 
 definition{

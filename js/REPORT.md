@@ -92,11 +92,12 @@ outcome gives (node's observer text as a JS string value, or the refusal).
 - **Tables are loaded only when used.** The Unicode tables are
   functions that return their text, so the prelude's top level neither
   decodes them nor builds their strings.
-- **Times.** The median program takes 21 s with four running at once
-  (store answers not yet cached). The longest are the Unicode programs that
-  decode the tables (`unicode/04` 22 minutes) and a few that run much of the
-  prelude (`collections/04`, `numberformat/03`, `iteration/01`: 11 to 15
-  minutes).
+- **Times.** Every program starts from the JavaScript root's checkpoint (the
+  prelude's realm and the whole library decoded), and a library body loads in
+  place, so a program is one request. All 181 agree; the median program takes
+  1.9 s with three running at once (store answers not yet cached). The longest
+  are `numberformat/03` (144 s), `unicode/04` (121 s, was 22 minutes) and
+  `numberformat/02` (68 s).
 
 ## No linear structures on the hot paths
 

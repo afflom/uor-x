@@ -57,8 +57,9 @@ export function storeLibrary(bodies, store) {
 }
 
 /**
- * Open the index `label` from `store`: `{ has(path), body(path), reach(path) }`. `has` tells whether the index holds a path; `body` gives a body's bytes, checked
- * against its κ, or null; `reach` gives every path the body reaches, itself first.
+ * Open the index `label` from `store`: `{ label, paths(), has(path), body(path), reach(path) }`. `paths` gives every path the
+ * index holds; `has` tells whether it holds a path; `body` gives a body's bytes, checked against its κ, or null; `reach`
+ * gives every path the body reaches, itself first.
  */
 export function openLibrary(label, store) {
   const bytes = store.get(label);
@@ -67,6 +68,7 @@ export function openLibrary(label, store) {
   if (index.schema !== INDEX_SCHEMA) throw new Error(`${label} is not a ${INDEX_SCHEMA}`);
   return {
     label,
+    paths: () => Object.keys(index.bodies),
     has: (path) => Object.hasOwn(index.bodies, path),
     body: (path) => {
       // Own keys only: a path such as "constructor" names nothing in the index.

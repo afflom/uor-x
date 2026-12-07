@@ -18,21 +18,21 @@ structure{
   name: Realm,
   type_parameters: [],
   parameters: [],
-  fields: [{name: fuel, type: Nat}, {name: store, type: UorXCore.Syntax::Store}, {name: answer, type: UorXCore.Syntax::Value}]
+  fields: [{name: fuel, type: Nat}, {name: store, type: UorXCore.Syntax::Store}, {name: answer, type: UorXCore.Syntax::Value}, {name: loaded, type: (List UorXCore.Syntax::Body)}]
 }
 
 structure{
   name: Cache,
   type_parameters: [],
   parameters: [],
-  fields: [{name: shelf, type: Shelf}, {name: library, type: (List UorXCore.Syntax::Body)}, {name: realm, type: (Option Realm)}]
+  fields: [{name: decoded, type: Shelf}, {name: bodies, type: Shelf}, {name: realm, type: (Option Realm)}]
 }
 
 definition{
   name: empty,
   parameters: [],
   result: Cache,
-  body: (record Cache {shelf := (ctor Shelf.empty), library := (nil UorXCore.Syntax::Body), realm := (ctor Option.none [Realm])})
+  body: (record Cache {decoded := (ctor Shelf.empty), bodies := (ctor Shelf.empty), realm := (ctor Option.none [Realm])})
 }
 
 definition{
@@ -52,23 +52,23 @@ definition{
 }
 
 definition{
-  name: shelved,
-  parameters: [shelf : Shelf, payload : Bytes],
-  result: Bool,
+  name: found,
+  parameters: [shelf : Shelf, wanted : Bytes],
+  result: (Option UorXCore.Syntax::Body),
   body: (match shelf
-    | Shelf.empty => false
-    | Shelf.node key body below above => (if (prim equal payload key : Bool) then true else (if (before payload key) then (shelved below payload) else (shelved above payload)))),
+    | Shelf.empty => (ctor Option.none [UorXCore.Syntax::Body])
+    | Shelf.node key body below above => (if (prim equal wanted key : Bool) then (ctor Option.some [UorXCore.Syntax::Body] body) else (if (before wanted key) then (found below wanted) else (found above wanted)))),
   recursive_argument: shelf,
   axioms: [propext]
 }
 
 definition{
   name: shelve,
-  parameters: [shelf : Shelf, payload : Bytes, body : UorXCore.Syntax::Body],
+  parameters: [shelf : Shelf, wanted : Bytes, body : UorXCore.Syntax::Body],
   result: Shelf,
   body: (match shelf
-    | Shelf.empty => (ctor Shelf.node payload body (ctor Shelf.empty) (ctor Shelf.empty))
-    | Shelf.node key held below above => (if (prim equal payload key : Bool) then (ctor Shelf.node key held below above) else (if (before payload key) then (ctor Shelf.node key held (shelve below payload body) above) else (ctor Shelf.node key held below (shelve above payload body))))),
+    | Shelf.empty => (ctor Shelf.node wanted body (ctor Shelf.empty) (ctor Shelf.empty))
+    | Shelf.node key held below above => (if (prim equal wanted key : Bool) then (ctor Shelf.node key held below above) else (if (before wanted key) then (ctor Shelf.node key held (shelve below wanted body) above) else (ctor Shelf.node key held below (shelve above wanted body))))),
   recursive_argument: shelf,
   axioms: [propext]
 }
@@ -77,7 +77,17 @@ definition{
   name: has,
   parameters: [cache : Cache, payload : Bytes],
   result: Bool,
-  body: (shelved (project cache shelf) payload),
+  body: (match (found (project cache decoded) payload)
+    | Option.none => false
+    | Option.some body => true),
+  axioms: [propext]
+}
+
+definition{
+  name: library,
+  parameters: [cache : Cache, path : String],
+  result: (Option UorXCore.Syntax::Body),
+  body: (found (project cache bodies) (prim utf8_encode path : Bytes)),
   axioms: [propext]
 }
 
@@ -85,7 +95,7 @@ definition{
   name: keep,
   parameters: [cache : Cache, payload : Bytes, body : UorXCore.Syntax::Body],
   result: Cache,
-  body: (record Cache {shelf := (shelve (project cache shelf) payload body), library := (cons body (project cache library)), realm := (project cache realm)}),
+  body: (record Cache {decoded := (shelve (project cache decoded) payload body), bodies := (shelve (project cache bodies) (prim utf8_encode (project body path) : Bytes) body), realm := (project cache realm)}),
   axioms: [propext]
 }
 
@@ -93,7 +103,7 @@ definition{
   name: withRealm,
   parameters: [cache : Cache, realm : Realm],
   result: Cache,
-  body: (record Cache {shelf := (project cache shelf), library := (project cache library), realm := (ctor Option.some [Realm] realm)})
+  body: (record Cache {decoded := (project cache decoded), bodies := (project cache bodies), realm := (ctor Option.some [Realm] realm)})
 }
 
 theorem{
@@ -105,9 +115,9 @@ theorem{
 }
 
 theorem{
-  name: a_kept_body_joins_the_library,
+  name: an_empty_cache_holds_no_library_body,
   parameters: [],
-  statement: ((project (keep (empty) 0x61 (record UorXCore.Syntax::Body {path := "a", arity := 0, locals := (nil UorXCore.Syntax::Ty), blocks := (nil UorXCore.Syntax::Block), entry := 0, tracked := (ctor Option.none [Bool])})) library) = (cons (record UorXCore.Syntax::Body {path := "a", arity := 0, locals := (nil UorXCore.Syntax::Ty), blocks := (nil UorXCore.Syntax::Block), entry := 0, tracked := (ctor Option.none [Bool])}) (nil UorXCore.Syntax::Body))),
+  statement: ((library (empty) "a") = (ctor Option.none [UorXCore.Syntax::Body])),
   proof: reflexivity{},
   axioms: [propext]
 }
