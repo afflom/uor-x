@@ -122,7 +122,7 @@ definition{
     | Nat.zero => (nil Nat)
     | Nat.succ more => (match wanted
       | Nat.zero => (nil Nat)
-      | Nat.succ fewer => (if (dividesAny candidate (App.Bundle.Crc::binary) candidate) then (primesFrom (candidate + 1) wanted more) else (cons candidate (primesFrom (candidate + 1) fewer more))))),
+      | Nat.succ fewer => (if (dividesAny candidate (UorXFacets.Facets.Text::binaryBase) candidate) then (primesFrom (candidate + 1) wanted more) else (cons candidate (primesFrom (candidate + 1) fewer more))))),
   recursive_argument: fuel
 }
 
@@ -130,7 +130,7 @@ definition{
   name: primes,
   parameters: [count : Nat],
   result: (List Nat),
-  body: (primesFrom (App.Bundle.Crc::binary) count (App.Bundle.Crc::twoTo count))
+  body: (primesFrom (UorXFacets.Facets.Text::binaryBase) count (App.Bundle.Crc::twoTo count))
 }
 
 definition{

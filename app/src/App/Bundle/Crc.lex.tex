@@ -6,13 +6,6 @@
 \title{Natural number addition}
 \begin{semanticmodule}
 definition{
-  name: binary,
-  parameters: [],
-  result: Nat,
-  body: (prim quotient (UorXFacets.Facets.Text::byteCount) (UorXFacets.Facets.Text::halved (UorXFacets.Facets.Text::byteCount) 1) 0 : Nat)
-}
-
-definition{
   name: bitsBelow,
   parameters: [value : Nat, fuel : Nat],
   result: Nat,
@@ -33,7 +26,7 @@ definition{
   name: twoTo,
   parameters: [bits : Nat],
   result: Nat,
-  body: (UorXFacets.Facets.Text::power (binary) bits)
+  body: (UorXFacets.Facets.Text::power (UorXFacets.Facets.Text::binaryBase) bits)
 }
 
 definition{

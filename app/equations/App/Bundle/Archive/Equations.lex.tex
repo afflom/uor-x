@@ -2,6 +2,7 @@
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{App.Bundle.Archive}
+\importmodule{App.Bundle.Crc}
 \importmodule{UorXCore.Bits}
 \title{Natural number addition}
 \begin{semanticmodule}
@@ -16,6 +17,19 @@ theorem{
   name: archives_nothing_as_an_empty_directory,
   parameters: [],
   statement: ((App.Bundle.Archive::archive (nil App.Bundle.Archive::Entry)) = 0x504b0506000000000000000000000000000000000000),
+  proof: reflexivity{}
+}
+theorem{
+  name: takes_zip64_end_records_when_the_entry_count_overflows,
+  parameters: [],
+  statement: ((App.Bundle.Archive::endRecords (App.Bundle.Archive::most (App.Bundle.Archive::short)) 0 0) = 0x504b06062c000000000000002d002d000000000000000000ffff000000000000ffff00000000000000000000000000000000000000000000504b060700000000000000000000000001000000504b050600000000ffffffff00000000000000000000),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: takes_a_zip64_extra_field_when_an_offset_overflows,
+  parameters: [],
+  statement: ((App.Bundle.Archive::centralHeader (record App.Bundle.Archive::Entry {name := (UorXCore.Bits::bytes "a"), data := 0x}) (App.Bundle.Crc::crc32 0x) (App.Bundle.Archive::wideVersion) (App.Bundle.Archive::most (App.Bundle.Archive::long))) = 0x504b01022d002d00000000000000210000000000000000000000000001000c0000000000000000000000ffffffff6101000800ffffffff00000000),
   proof: reflexivity{}
 }
 \end{semanticmodule}

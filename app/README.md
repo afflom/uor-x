@@ -213,8 +213,12 @@ Each one is derived from the input, or comes from a named source:
   amounts (its `Spec`, one per hash), checks that its `UInt64` word holds SHA-512's, and derives the round constants and initial hash values as §4.2.2, §4.2.3,
   §5.3.3 and §5.3.5 define them: the fractional bits of the cube and square roots of the first primes. Block and
   length-field sizes are the spec's word counts (16 and 2) times the word's bytes. `App.Bundle.Archive` writes each
-  ZIP field at APPNOTE.TXT's width: a 4-byte field is the CRC-32's width, a 2-byte field half of it, and every
-  length or offset it writes is a wasm32 length, which a 4-byte field holds.
+  ZIP field at APPNOTE.TXT's width: a 4-byte field is the CRC-32's width, a 2-byte field half of it and a ZIP64
+  8-byte field twice it. A count, size or offset its field cannot hold is all ones there, with its value in
+  APPNOTE's ZIP64 records (4.3.14, 4.3.15, 4.5.3), as `host/bag.mjs` writes them, so no archive is too large for
+  the format. Versions are APPNOTE's (4.4.3: 1.0, and 4.5 for ZIP64), written major times the decimal base plus
+  minor; the date is the DOS epoch, 1980-01-01, the first month and day above the day field's 5 bits (MS-DOS's
+  date layout).
 * **A unit with no program.** A `none` unit's empty program states pointer width 0: it has no target, and no
   pointer to size.
 * **LexLean.** `tools/lexlean.sh` builds the LexLean commit prism-code pins (and so its Lean toolchain).

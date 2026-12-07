@@ -14,17 +14,59 @@ structure{
 }
 
 definition{
-  name: short,
-  parameters: [value : Nat],
-  result: Bytes,
-  body: (App.Bundle.Crc::littleEndian (prim quotient (App.Bundle.Crc::crcBytes) (App.Bundle.Crc::binary) 0 : Nat) value)
+  name: long,
+  parameters: [],
+  result: Nat,
+  body: (App.Bundle.Crc::crcBytes)
 }
 
 definition{
-  name: long,
-  parameters: [value : Nat],
+  name: short,
+  parameters: [],
+  result: Nat,
+  body: (prim quotient (long) (UorXFacets.Facets.Text::binaryBase) 0 : Nat)
+}
+
+definition{
+  name: wide,
+  parameters: [],
+  result: Nat,
+  body: (prim multiply (long) (UorXFacets.Facets.Text::binaryBase) : Nat)
+}
+
+definition{
+  name: field,
+  parameters: [width : Nat, value : Nat],
   result: Bytes,
-  body: (App.Bundle.Crc::littleEndian (App.Bundle.Crc::crcBytes) value)
+  body: (App.Bundle.Crc::littleEndian width value)
+}
+
+definition{
+  name: most,
+  parameters: [width : Nat],
+  result: Nat,
+  body: (prim subtract (App.Bundle.Crc::twoTo (prim multiply width (App.Bundle.Crc::byteBits) : Nat)) 1 : Nat)
+}
+
+definition{
+  name: fits,
+  parameters: [width : Nat, value : Nat],
+  result: Bool,
+  body: (value <? (most width))
+}
+
+definition{
+  name: fitted,
+  parameters: [width : Nat, value : Nat],
+  result: Bytes,
+  body: (field width (if (fits width value) then value else (most width)))
+}
+
+definition{
+  name: overflow,
+  parameters: [width : Nat, value : Nat],
+  result: Bytes,
+  body: (if (fits width value) then 0x else (field (wide) value))
 }
 
 definition{
@@ -49,10 +91,45 @@ definition{
 }
 
 definition{
-  name: versionOne,
+  name: wideEndSignature,
+  parameters: [],
+  result: Bytes,
+  body: 0x504b0606
+}
+
+definition{
+  name: locatorSignature,
+  parameters: [],
+  result: Bytes,
+  body: 0x504b0607
+}
+
+definition{
+  name: wideTag,
   parameters: [],
   result: Nat,
-  body: (UorXFacets.Facets.Text::decimalBase)
+  body: 1
+}
+
+definition{
+  name: version,
+  parameters: [major : Nat, minor : Nat],
+  result: Nat,
+  body: ((prim multiply major (UorXFacets.Facets.Text::decimalBase) : Nat) + minor)
+}
+
+definition{
+  name: storedVersion,
+  parameters: [],
+  result: Nat,
+  body: (version 1 0)
+}
+
+definition{
+  name: wideVersion,
+  parameters: [],
+  result: Nat,
+  body: (version 4 5)
 }
 
 definition{
@@ -70,31 +147,59 @@ definition{
 }
 
 definition{
-  name: fixedPart,
-  parameters: [entry : Entry, crc : Bytes],
+  name: extra,
+  parameters: [values : Bytes],
   result: Bytes,
-  body: (UorXFacets.Facets.Text::join (cons (short (versionOne)) (cons (short 0) (cons (short 0) (cons (short 0) (cons (short (dosEpochDate)) (cons crc (cons (long (prim length (project entry data) : Nat)) (cons (long (prim length (project entry data) : Nat)) (cons (short (prim length (project entry name) : Nat)) (cons (short 0) (nil Bytes))))))))))))
+  body: (if ((prim length values : Nat) =? 0) then 0x else (UorXFacets.Facets.Text::join (cons (field (short) (wideTag)) (cons (field (short) (prim length values : Nat)) (cons values (nil Bytes))))))
+}
+
+definition{
+  name: fixedPart,
+  parameters: [needed : Nat, crc : Bytes, size : Nat, nameLength : Nat, extraLength : Nat],
+  result: Bytes,
+  body: (UorXFacets.Facets.Text::join (cons (field (short) needed) (cons (field (short) 0) (cons (field (short) 0) (cons (field (short) 0) (cons (field (short) (dosEpochDate)) (cons crc (cons (fitted (long) size) (cons (fitted (long) size) (cons (field (short) nameLength) (cons (field (short) extraLength) (nil Bytes))))))))))))
 }
 
 definition{
   name: localHeader,
-  parameters: [entry : Entry, crc : Bytes],
+  parameters: [entry : Entry, crc : Bytes, needed : Nat],
   result: Bytes,
-  body: (UorXFacets.Facets.Text::join (cons (localSignature) (cons (fixedPart entry crc) (cons (project entry name) (nil Bytes)))))
+  body: (let size : Nat := (prim length (project entry data) : Nat); (let wideSizes : Bytes := (if (fits (long) size) then 0x else (UorXFacets.Facets.Text::cat (field (wide) size) (field (wide) size))); (let more : Bytes := (extra wideSizes); (UorXFacets.Facets.Text::join (cons (localSignature) (cons (fixedPart needed crc size (prim length (project entry name) : Nat) (prim length more : Nat)) (cons (project entry name) (cons more (nil Bytes)))))))))
 }
 
 definition{
   name: centralHeader,
-  parameters: [entry : Entry, crc : Bytes, offset : Nat],
+  parameters: [entry : Entry, crc : Bytes, needed : Nat, offset : Nat],
   result: Bytes,
-  body: (UorXFacets.Facets.Text::join (cons (centralSignature) (cons (short (versionOne)) (cons (fixedPart entry crc) (cons (short 0) (cons (short 0) (cons (short 0) (cons (long 0) (cons (long offset) (cons (project entry name) (nil Bytes)))))))))))
+  body: (let size : Nat := (prim length (project entry data) : Nat); (let more : Bytes := (extra (UorXFacets.Facets.Text::join (cons (overflow (long) size) (cons (overflow (long) size) (cons (overflow (long) offset) (nil Bytes)))))); (UorXFacets.Facets.Text::join (cons (centralSignature) (cons (field (short) needed) (cons (fixedPart needed crc size (prim length (project entry name) : Nat) (prim length more : Nat)) (cons (field (short) 0) (cons (field (short) 0) (cons (field (short) 0) (cons (field (long) 0) (cons (fitted (long) offset) (cons (project entry name) (cons more (nil Bytes))))))))))))))
 }
 
 definition{
   name: endRecord,
   parameters: [count : Nat, size : Nat, offset : Nat],
   result: Bytes,
-  body: (UorXFacets.Facets.Text::join (cons (endSignature) (cons (short 0) (cons (short 0) (cons (short count) (cons (short count) (cons (long size) (cons (long offset) (cons (short 0) (nil Bytes))))))))))
+  body: (UorXFacets.Facets.Text::join (cons (endSignature) (cons (field (short) 0) (cons (field (short) 0) (cons (fitted (short) count) (cons (fitted (short) count) (cons (fitted (long) size) (cons (fitted (long) offset) (cons (field (short) 0) (nil Bytes))))))))))
+}
+
+definition{
+  name: wideEndRecord,
+  parameters: [count : Nat, size : Nat, offset : Nat],
+  result: Bytes,
+  body: (let after : Bytes := (UorXFacets.Facets.Text::join (cons (field (short) (wideVersion)) (cons (field (short) (wideVersion)) (cons (field (long) 0) (cons (field (long) 0) (cons (field (wide) count) (cons (field (wide) count) (cons (field (wide) size) (cons (field (wide) offset) (nil Bytes)))))))))); (UorXFacets.Facets.Text::join (cons (wideEndSignature) (cons (field (wide) (prim length after : Nat)) (cons after (nil Bytes))))))
+}
+
+definition{
+  name: locator,
+  parameters: [at : Nat],
+  result: Bytes,
+  body: (UorXFacets.Facets.Text::join (cons (locatorSignature) (cons (field (long) 0) (cons (field (wide) at) (cons (field (long) 1) (nil Bytes))))))
+}
+
+definition{
+  name: endRecords,
+  parameters: [count : Nat, size : Nat, offset : Nat],
+  result: Bytes,
+  body: (if (((fits (short) count) && (fits (long) size)) && (fits (long) offset)) then (endRecord count size offset) else (UorXFacets.Facets.Text::join (cons (wideEndRecord count size offset) (cons (locator (offset + size)) (cons (endRecord count size offset) (nil Bytes))))))
 }
 
 definition{
@@ -102,8 +207,8 @@ definition{
   parameters: [entries : (List Entry), offset : Nat, locals : Bytes, central : Bytes, count : Nat],
   result: Bytes,
   body: (match entries
-    | List.nil => (let ended : Bytes := (UorXFacets.Facets.Text::join (cons locals (cons central (cons (endRecord count (prim length central : Nat) offset) (nil Bytes))))); ended)
-    | List.cons entry rest => (let crc : Bytes := (App.Bundle.Crc::crc32 (project entry data)); (let header : Bytes := (localHeader entry crc); (archiveFrom rest (offset + ((prim length header : Nat) + (prim length (project entry data) : Nat))) (UorXFacets.Facets.Text::join (cons locals (cons header (cons (project entry data) (nil Bytes))))) (UorXFacets.Facets.Text::cat central (centralHeader entry crc offset)) (count + 1))))),
+    | List.nil => (let ended : Bytes := (UorXFacets.Facets.Text::join (cons locals (cons central (cons (endRecords count (prim length central : Nat) offset) (nil Bytes))))); ended)
+    | List.cons entry rest => (let crc : Bytes := (App.Bundle.Crc::crc32 (project entry data)); (let needed : Nat := (if ((fits (long) (prim length (project entry data) : Nat)) && (fits (long) offset)) then (storedVersion) else (wideVersion)); (let header : Bytes := (localHeader entry crc needed); (archiveFrom rest (offset + ((prim length header : Nat) + (prim length (project entry data) : Nat))) (UorXFacets.Facets.Text::join (cons locals (cons header (cons (project entry data) (nil Bytes))))) (UorXFacets.Facets.Text::cat central (centralHeader entry crc needed offset)) (count + 1)))))),
   recursive_argument: entries,
   axioms: [Quot.sound, propext]
 }
@@ -115,8 +220,5 @@ definition{
   body: (archiveFrom entries 0 0x 0x 0),
   axioms: [Quot.sound, propext]
 }
-
-
-
 \end{semanticmodule}
 \end{lexlean}
