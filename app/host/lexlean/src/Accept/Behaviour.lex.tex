@@ -82,17 +82,10 @@ definition{
 }
 
 definition{
-  name: bodies0,
-  parameters: [],
-  result: (List UorXCore.Syntax::Body),
-  body: (cons (body0) (cons (body1) (cons (body2) (cons (body3) (cons (body4) (cons (body5) (cons (body6) (cons (body7) (cons (body8) (cons (body9) (cons (body10) (nil UorXCore.Syntax::Body))))))))))))
-}
-
-definition{
   name: program,
   parameters: [],
   result: UorXCore.Syntax::Program,
-  body: (record UorXCore.Syntax::Program {bodies := (bodies0), dictionary := (nil UorXCore.Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0})
+  body: (record UorXCore.Syntax::Program {bodies := (prim append (prim append (prim append (cons (body0) (nil UorXCore.Syntax::Body)) (cons (body1) (nil UorXCore.Syntax::Body)) : (List UorXCore.Syntax::Body)) (prim append (cons (body2) (nil UorXCore.Syntax::Body)) (prim append (cons (body3) (nil UorXCore.Syntax::Body)) (cons (body4) (nil UorXCore.Syntax::Body)) : (List UorXCore.Syntax::Body)) : (List UorXCore.Syntax::Body)) : (List UorXCore.Syntax::Body)) (prim append (prim append (cons (body5) (nil UorXCore.Syntax::Body)) (prim append (cons (body6) (nil UorXCore.Syntax::Body)) (cons (body7) (nil UorXCore.Syntax::Body)) : (List UorXCore.Syntax::Body)) : (List UorXCore.Syntax::Body)) (prim append (cons (body8) (nil UorXCore.Syntax::Body)) (prim append (cons (body9) (nil UorXCore.Syntax::Body)) (cons (body10) (nil UorXCore.Syntax::Body)) : (List UorXCore.Syntax::Body)) : (List UorXCore.Syntax::Body)) : (List UorXCore.Syntax::Body)) : (List UorXCore.Syntax::Body)), dictionary := (nil UorXCore.Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0})
 }
 \end{semanticmodule}
 \end{lexlean}
