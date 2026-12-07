@@ -1,6 +1,7 @@
 \begin{lexlean}{App.Load.JavaScript}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Bits}
 \importmodule{UorXJs.Js.Lower}
 \importmodule{App.Model}
 \importmodule{App.Container}
@@ -50,7 +51,7 @@ definition{
     | Option.none => (ctor Option.none [Loaded])
     | Option.some term => (match (App.Decode.Js::decodeScript (project ready env) (project ready depth) term)
       | Option.none => (ctor Option.none [Loaded])
-      | Option.some script => (match (libraryBodies (project ready cache) (App.Container::allOf (project ready entries) 0x626f6479))
+      | Option.some script => (match (libraryBodies (project ready cache) (App.Container::allOf (project ready entries) (UorXCore.Bits::bytes "body")))
         | Option.none => (ctor Option.none [Loaded])
         | Option.some cache => (match (App.Container::unitOf ready (UorXJs.Js.Lower::lowerScript script))
           | Option.none => (ctor Option.none [Loaded])

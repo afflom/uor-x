@@ -1,6 +1,7 @@
 \begin{lexlean}{App.Export}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Bits}
 \importmodule{UorXFacets.Facets.Text}
 \importmodule{App.Container}
 \importmodule{App.Language}
@@ -26,7 +27,7 @@ definition{
   name: step,
   parameters: [cache : App.Session::Cache, request : Bytes],
   result: (App.Session::Cache * Bytes),
-  body: (match (UorXFacets.Facets.Text::find request 0x0a)
+  body: (match (UorXFacets.Facets.Text::find request (UorXCore.Bits::bytes "\n"))
     | Option.none => (answerUnit cache request (App.Container::bareUnit))
     | Option.some stop => (answerUnit cache (UorXFacets.Facets.Text::piece request 0 stop) (UorXFacets.Facets.Text::rest request (stop + 1)))),
   axioms: [Classical.choice, Quot.sound, propext]
@@ -40,12 +41,5 @@ definition{
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
-theorem{
-  name: refuses_bytes_that_are_not_a_container,
-  parameters: [],
-  statement: ((run 0x746578742f737064780a68656c6c6f) = (App.Container::refusedUnit)),
-  proof: reflexivity{},
-  axioms: [Classical.choice, Quot.sound, propext]
-}
 \end{semanticmodule}
 \end{lexlean}

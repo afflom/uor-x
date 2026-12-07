@@ -1,0 +1,30 @@
+\begin{lexlean}{App.Read.Toml.Equations}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{App.Read.Toml}
+\importmodule{UorXCore.Bits}
+\importmodule{App.Read.Json}
+\title{Natural number addition}
+\begin{semanticmodule}
+theorem{
+  name: refuses_a_key_with_no_value,
+  parameters: [],
+  statement: ((App.Read.Toml::read (UorXCore.Bits::bytes "[package]\nname\n")) = (ctor Option.none [(List App.Read.Toml::Table)])),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: reads_dotted_keys,
+  parameters: [],
+  statement: ((App.Read.Toml::read (UorXCore.Bits::bytes "b.c = 1")) = (ctor Option.some [(List App.Read.Toml::Table)] (cons (record App.Read.Toml::Table {path := (nil Bytes), repeated := false, entries := (cons ((UorXCore.Bits::bytes "b.c"), (ctor App.Read.Json::Json.number (UorXCore.Bits::bytes "1"))) (nil (Bytes * App.Read.Json::Json)))}) (nil App.Read.Toml::Table)))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: reads_array_tables,
+  parameters: [],
+  statement: ((App.Read.Toml::read (UorXCore.Bits::bytes "[[p]]\n[[p]]\n")) = (ctor Option.some [(List App.Read.Toml::Table)] (cons (record App.Read.Toml::Table {path := (nil Bytes), repeated := false, entries := (nil (Bytes * App.Read.Json::Json))}) (cons (record App.Read.Toml::Table {path := (cons (UorXCore.Bits::bytes "p") (nil Bytes)), repeated := true, entries := (nil (Bytes * App.Read.Json::Json))}) (cons (record App.Read.Toml::Table {path := (cons (UorXCore.Bits::bytes "p") (nil Bytes)), repeated := true, entries := (nil (Bytes * App.Read.Json::Json))}) (nil App.Read.Toml::Table)))))),
+  proof: reflexivity{}
+}
+\end{semanticmodule}
+\end{lexlean}

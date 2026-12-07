@@ -1,6 +1,7 @@
 \begin{lexlean}{App.Bundle.Bag}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Bits}
 \importmodule{UorXFacets.Facets.Text}
 \importmodule{App.Bundle.Digest}
 \importmodule{App.Bundle.Archive}
@@ -17,21 +18,21 @@ definition{
   name: mediaType,
   parameters: [],
   result: Bytes,
-  body: 0x6170706c69636174696f6e2f7a6970
+  body: (UorXCore.Bits::bytes "application/zip")
 }
 
 definition{
   name: declaration,
   parameters: [],
   result: Bytes,
-  body: 0x42616749742d56657273696f6e3a20312e300a5461672d46696c652d4368617261637465722d456e636f64696e673a205554462d380a
+  body: (UorXCore.Bits::bytes "BagIt-Version: 1.0\nTag-File-Character-Encoding: UTF-8\n")
 }
 
 definition{
   name: path,
   parameters: [part : Part],
   result: Bytes,
-  body: (UorXFacets.Facets.Text::cat 0x646174612f (project part mediaType))
+  body: (UorXFacets.Facets.Text::cat (UorXCore.Bits::bytes "data/") (project part mediaType))
 }
 
 definition{
@@ -40,7 +41,7 @@ definition{
   result: Bytes,
   body: (match parts
     | List.nil => 0x
-    | List.cons head tail => (let ended : Bytes := (UorXFacets.Facets.Text::join (cons (UorXFacets.Facets.Text::hex (App.Bundle.Digest::digest shape (project head data))) (cons 0x20 (cons (path head) (cons 0x0a (cons (manifest shape tail) (nil Bytes))))))); ended)),
+    | List.cons head tail => (let ended : Bytes := (UorXFacets.Facets.Text::join (cons (UorXFacets.Facets.Text::hex (App.Bundle.Digest::digest shape (project head data))) (cons (UorXCore.Bits::bytes " ") (cons (path head) (cons (UorXCore.Bits::bytes "\n") (cons (manifest shape tail) (nil Bytes))))))); ended)),
   recursive_argument: parts,
   axioms: [Quot.sound, propext]
 }
@@ -69,7 +70,7 @@ definition{
   name: bagInfo,
   parameters: [parts : (List Part)],
   result: Bytes,
-  body: (UorXFacets.Facets.Text::join (cons 0x4261672d536f6674776172652d4167656e743a20756f722d780a5061796c6f61642d4f78756d3a20 (cons (UorXFacets.Facets.Text::decimal (octets parts)) (cons 0x2e (cons (UorXFacets.Facets.Text::decimal (partCount parts)) (cons 0x0a (nil Bytes)))))))
+  body: (UorXFacets.Facets.Text::join (cons (UorXCore.Bits::bytes "Bag-Software-Agent: uor-x\nPayload-Oxum: ") (cons (UorXFacets.Facets.Text::decimal (octets parts)) (cons (UorXCore.Bits::bytes ".") (cons (UorXFacets.Facets.Text::decimal (partCount parts)) (cons (UorXCore.Bits::bytes "\n") (nil Bytes)))))))
 }
 
 definition{
@@ -86,23 +87,10 @@ definition{
   name: bag,
   parameters: [parts : (List Part)],
   result: Bytes,
-  body: (App.Bundle.Archive::archive (cons (record App.Bundle.Archive::Entry {name := 0x62616769742e747874, data := (declaration)}) (cons (record App.Bundle.Archive::Entry {name := 0x6261672d696e666f2e747874, data := (bagInfo parts)}) (cons (record App.Bundle.Archive::Entry {name := 0x6d616e69666573742d7368613235362e747874, data := (manifest (App.Bundle.Digest::sha256Shape) parts)}) (cons (record App.Bundle.Archive::Entry {name := 0x6d616e69666573742d7368613531322e747874, data := (manifest (App.Bundle.Digest::sha512Shape) parts)}) (payload parts)))))),
+  body: (App.Bundle.Archive::archive (cons (record App.Bundle.Archive::Entry {name := (UorXCore.Bits::bytes "bagit.txt"), data := (declaration)}) (cons (record App.Bundle.Archive::Entry {name := (UorXCore.Bits::bytes "bag-info.txt"), data := (bagInfo parts)}) (cons (record App.Bundle.Archive::Entry {name := (UorXCore.Bits::bytes "manifest-sha256.txt"), data := (manifest (App.Bundle.Digest::sha256Shape) parts)}) (cons (record App.Bundle.Archive::Entry {name := (UorXCore.Bits::bytes "manifest-sha512.txt"), data := (manifest (App.Bundle.Digest::sha512Shape) parts)}) (payload parts)))))),
   axioms: [Quot.sound, propext]
 }
 
-theorem{
-  name: manifests_each_part_by_sha256,
-  parameters: [],
-  statement: ((manifest (App.Bundle.Digest::sha256Shape) (cons (record Part {mediaType := 0x746578742f73706478, data := 0x616263}) (nil Part))) = 0x6261373831366266386630316366656134313431343064653564616532323233623030333631613339363137376139636234313066663631663230303135616420646174612f746578742f737064780a),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
 
-theorem{
-  name: states_the_payload_oxum,
-  parameters: [],
-  statement: ((bagInfo (cons (record Part {mediaType := 0x612f62, data := 0x616263}) (cons (record Part {mediaType := 0x632f64, data := 0x6465}) (nil Part)))) = 0x4261672d536f6674776172652d4167656e743a20756f722d780a5061796c6f61642d4f78756d3a20352e320a),
-  proof: reflexivity{}
-}
 \end{semanticmodule}
 \end{lexlean}

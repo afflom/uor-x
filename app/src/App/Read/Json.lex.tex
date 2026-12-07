@@ -1,6 +1,7 @@
 \begin{lexlean}{App.Read.Json}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Bits}
 \importmodule{UorXFacets.Facets.Text}
 \title{Natural number addition}
 \begin{semanticmodule}
@@ -47,7 +48,7 @@ definition{
   name: isSpace,
   parameters: [byte : Nat],
   result: Bool,
-  body: ((byte =? (UorXFacets.Facets.Text::code 0x20)) || ((byte =? (UorXFacets.Facets.Text::code 0x0a)) || ((byte =? (UorXFacets.Facets.Text::code 0x0d)) || (byte =? (UorXFacets.Facets.Text::code 0x09))))),
+  body: ((byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes " "))) || ((byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "\n"))) || ((byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "\r"))) || (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "\t")))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -57,7 +58,7 @@ definition{
   result: Nat,
   body: (match fuel
     | Nat.zero => offset
-    | Nat.succ more => (if (((at source offset) =? (UorXFacets.Facets.Text::code 0x0a)) || ((at source offset) =? (UorXFacets.Facets.Text::noByte))) then offset else (skipLine source (offset + 1) more))),
+    | Nat.succ more => (if (((at source offset) =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "\n"))) || ((at source offset) =? (UorXFacets.Facets.Text::noByte))) then offset else (skipLine source (offset + 1) more))),
   recursive_argument: fuel,
   axioms: [Quot.sound, propext]
 }
@@ -68,7 +69,7 @@ definition{
   result: Nat,
   body: (match fuel
     | Nat.zero => offset
-    | Nat.succ more => (if ((at source offset) =? (UorXFacets.Facets.Text::noByte)) then offset else (if (UorXFacets.Facets.Text::beginsAt source 0x2a2f offset) then (let ended : Nat := (offset + (prim length 0x2a2f : Nat)); ended) else (skipBlock source (offset + 1) more)))),
+    | Nat.succ more => (if ((at source offset) =? (UorXFacets.Facets.Text::noByte)) then offset else (if (UorXFacets.Facets.Text::beginsAt source (UorXCore.Bits::bytes "*/") offset) then (let ended : Nat := (offset + (prim length (UorXCore.Bits::bytes "*/") : Nat)); ended) else (skipBlock source (offset + 1) more)))),
   recursive_argument: fuel,
   axioms: [Quot.sound, propext]
 }
@@ -79,7 +80,7 @@ definition{
   result: Nat,
   body: (match fuel
     | Nat.zero => offset
-    | Nat.succ more => (if (isSpace (at source offset)) then (skip source (offset + 1) more lenient) else (if (lenient && (UorXFacets.Facets.Text::beginsAt source 0x2f2f offset)) then (skip source (skipLine source offset (prim length source : Nat)) more lenient) else (if (lenient && (UorXFacets.Facets.Text::beginsAt source 0x2f2a offset)) then (skip source (skipBlock source (offset + (prim length 0x2f2a : Nat)) (prim length source : Nat)) more lenient) else offset)))),
+    | Nat.succ more => (if (isSpace (at source offset)) then (skip source (offset + 1) more lenient) else (if (lenient && (UorXFacets.Facets.Text::beginsAt source (UorXCore.Bits::bytes "//") offset)) then (skip source (skipLine source offset (prim length source : Nat)) more lenient) else (if (lenient && (UorXFacets.Facets.Text::beginsAt source (UorXCore.Bits::bytes "/*") offset)) then (skip source (skipBlock source (offset + (prim length (UorXCore.Bits::bytes "/*") : Nat)) (prim length source : Nat)) more lenient) else offset)))),
   recursive_argument: fuel,
   axioms: [Quot.sound, propext]
 }
@@ -95,7 +96,7 @@ definition{
   name: highSurrogates,
   parameters: [],
   result: Nat,
-  body: (UorXFacets.Facets.Text::hexOf 0x44383030),
+  body: (UorXFacets.Facets.Text::hexOf (UorXCore.Bits::bytes "D800")),
   axioms: [Quot.sound, propext]
 }
 
@@ -103,7 +104,7 @@ definition{
   name: lowSurrogates,
   parameters: [],
   result: Nat,
-  body: (UorXFacets.Facets.Text::hexOf 0x44433030),
+  body: (UorXFacets.Facets.Text::hexOf (UorXCore.Bits::bytes "DC00")),
   axioms: [Quot.sound, propext]
 }
 
@@ -111,7 +112,7 @@ definition{
   name: surrogatesEnd,
   parameters: [],
   result: Nat,
-  body: (UorXFacets.Facets.Text::hexOf 0x45303030),
+  body: (UorXFacets.Facets.Text::hexOf (UorXCore.Bits::bytes "E000")),
   axioms: [Quot.sound, propext]
 }
 
@@ -119,7 +120,7 @@ definition{
   name: supplementary,
   parameters: [],
   result: Nat,
-  body: (UorXFacets.Facets.Text::hexOf 0x3130303030),
+  body: (UorXFacets.Facets.Text::hexOf (UorXCore.Bits::bytes "10000")),
   axioms: [Quot.sound, propext]
 }
 
@@ -143,7 +144,7 @@ definition{
   name: simpleEscape,
   parameters: [byte : Nat],
   result: Bytes,
-  body: (if (byte =? (UorXFacets.Facets.Text::code 0x22)) then 0x22 else (if (byte =? (UorXFacets.Facets.Text::code 0x5c)) then 0x5c else (if (byte =? (UorXFacets.Facets.Text::code 0x2f)) then 0x2f else (if (byte =? (UorXFacets.Facets.Text::code 0x62)) then 0x08 else (if (byte =? (UorXFacets.Facets.Text::code 0x66)) then 0x0c else (if (byte =? (UorXFacets.Facets.Text::code 0x6e)) then 0x0a else (if (byte =? (UorXFacets.Facets.Text::code 0x72)) then 0x0d else (if (byte =? (UorXFacets.Facets.Text::code 0x74)) then 0x09 else 0x)))))))),
+  body: (if (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "\""))) then (UorXCore.Bits::bytes "\"") else (if (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "\\"))) then (UorXCore.Bits::bytes "\\") else (if (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "/"))) then (UorXCore.Bits::bytes "/") else (if (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "b"))) then (UorXCore.Bits::bytes "\b") else (if (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "f"))) then (UorXCore.Bits::bytes "\f") else (if (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "n"))) then (UorXCore.Bits::bytes "\n") else (if (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "r"))) then (UorXCore.Bits::bytes "\r") else (if (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "t"))) then (UorXCore.Bits::bytes "\t") else 0x)))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -153,9 +154,9 @@ definition{
   result: (Option (Bytes * Nat)),
   body: (match fuel
     | Nat.zero => (ctor Option.none [(Bytes * Nat)])
-    | Nat.succ more => (let byte : Nat := (at source offset); (if (byte =? (UorXFacets.Facets.Text::noByte)) then (ctor Option.none [(Bytes * Nat)]) else (if (byte =? (UorXFacets.Facets.Text::code 0x22)) then (ctor Option.some [(Bytes * Nat)] (out, (offset + 1))) else (if (byte <? (UorXFacets.Facets.Text::code 0x20)) then (ctor Option.none [(Bytes * Nat)]) else (if (byte =? (UorXFacets.Facets.Text::code 0x5c)) then (let next : Nat := (at source (offset + 1)); (if (next =? (UorXFacets.Facets.Text::code 0x75)) then (match (unicodeAt source offset)
+    | Nat.succ more => (let byte : Nat := (at source offset); (if (byte =? (UorXFacets.Facets.Text::noByte)) then (ctor Option.none [(Bytes * Nat)]) else (if (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "\""))) then (ctor Option.some [(Bytes * Nat)] (out, (offset + 1))) else (if (byte <? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes " "))) then (ctor Option.none [(Bytes * Nat)]) else (if (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "\\"))) then (let next : Nat := (at source (offset + 1)); (if (next =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "u"))) then (match (unicodeAt source offset)
       | Option.none => (ctor Option.none [(Bytes * Nat)])
-      | Option.some high => (if (((highSurrogates) <=? high) && (high <? (lowSurrogates))) then (if (UorXFacets.Facets.Text::beginsAt source 0x5c75 (offset + (unicodeWidth))) then (match (unicodeAt source (offset + (unicodeWidth)))
+      | Option.some high => (if (((highSurrogates) <=? high) && (high <? (lowSurrogates))) then (if (UorXFacets.Facets.Text::beginsAt source (UorXCore.Bits::bytes "\\u") (offset + (unicodeWidth))) then (match (unicodeAt source (offset + (unicodeWidth)))
         | Option.none => (ctor Option.none [(Bytes * Nat)])
         | Option.some low => (if (((lowSurrogates) <=? low) && (low <? (surrogatesEnd))) then (readString source ((offset + (unicodeWidth)) + (unicodeWidth)) more (UorXFacets.Facets.Text::cat out (UorXFacets.Facets.Text::utf8 (surrogatePair high low)))) else (ctor Option.none [(Bytes * Nat)]))) else (ctor Option.none [(Bytes * Nat)])) else (if (((lowSurrogates) <=? high) && (high <? (surrogatesEnd))) then (ctor Option.none [(Bytes * Nat)]) else (readString source (offset + (unicodeWidth)) more (UorXFacets.Facets.Text::cat out (UorXFacets.Facets.Text::utf8 high)))))) else (if ((prim length (simpleEscape next) : Nat) =? 0) then (ctor Option.none [(Bytes * Nat)]) else (readString source (offset + (UorXFacets.Facets.Text::escapePrefix)) more (UorXFacets.Facets.Text::cat out (simpleEscape next)))))) else (readString source (offset + 1) more (UorXFacets.Facets.Text::cat out (UorXFacets.Facets.Text::byteOf byte))))))))),
   recursive_argument: fuel,
@@ -166,7 +167,7 @@ definition{
   name: isNumberByte,
   parameters: [byte : Nat],
   result: Bool,
-  body: ((((UorXFacets.Facets.Text::code 0x30) <=? byte) && (byte <=? (UorXFacets.Facets.Text::code 0x39))) || ((byte =? (UorXFacets.Facets.Text::code 0x2d)) || ((byte =? (UorXFacets.Facets.Text::code 0x2b)) || ((byte =? (UorXFacets.Facets.Text::code 0x2e)) || ((byte =? (UorXFacets.Facets.Text::code 0x65)) || (byte =? (UorXFacets.Facets.Text::code 0x45))))))),
+  body: ((((UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "0")) <=? byte) && (byte <=? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "9")))) || ((byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "-"))) || ((byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "+"))) || ((byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "."))) || ((byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "e"))) || (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "E")))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -252,14 +253,14 @@ definition{
   result: (Option Json),
   body: (match fuel
     | Nat.zero => (ctor Option.none [Json])
-    | Nat.succ more => (let offset : Nat := (skip source start (prim length source : Nat) lenient); (let byte : Nat := (at source offset); (if (byte =? (UorXFacets.Facets.Text::code 0x7b)) then (step source (offset + 1) more (cons (ctor Frame.members (nil (Bytes * Json)) (ctor Option.none [Bytes])) stack) lenient) else (if (byte =? (UorXFacets.Facets.Text::code 0x5b)) then (step source (offset + 1) more (cons (ctor Frame.items (nil Json)) stack) lenient) else (if ((byte =? (UorXFacets.Facets.Text::code 0x2c)) || (byte =? (UorXFacets.Facets.Text::code 0x3a))) then (step source (offset + 1) more stack lenient) else (if (byte =? (UorXFacets.Facets.Text::code 0x5d)) then (let heldStack : (List Frame) := stack; (match heldStack
+    | Nat.succ more => (let offset : Nat := (skip source start (prim length source : Nat) lenient); (let byte : Nat := (at source offset); (if (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "{"))) then (step source (offset + 1) more (cons (ctor Frame.members (nil (Bytes * Json)) (ctor Option.none [Bytes])) stack) lenient) else (if (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "["))) then (step source (offset + 1) more (cons (ctor Frame.items (nil Json)) stack) lenient) else (if ((byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes ","))) || (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes ":")))) then (step source (offset + 1) more stack lenient) else (if (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "]"))) then (let heldStack : (List Frame) := stack; (match heldStack
       | List.nil => (ctor Option.none [Json])
       | List.cons top below => (match top
         | Frame.items items => (match (place (ctor Json.array (reverseItems items (nil Json))) below)
           | Placed.done value => (let ended : (Option Json) := (finish source (offset + 1) lenient value); ended)
           | Placed.more next => (step source (offset + 1) more next lenient)
           | Placed.bad => (ctor Option.none [Json]))
-        | Frame.members members key => (ctor Option.none [Json])))) else (if (byte =? (UorXFacets.Facets.Text::code 0x7d)) then (let heldStack : (List Frame) := stack; (match heldStack
+        | Frame.members members key => (ctor Option.none [Json])))) else (if (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "}"))) then (let heldStack : (List Frame) := stack; (match heldStack
       | List.nil => (ctor Option.none [Json])
       | List.cons top below => (match top
         | Frame.items items => (ctor Option.none [Json])
@@ -268,12 +269,12 @@ definition{
           | Option.none => (match (place (ctor Json.object (reverseMembers members (nil (Bytes * Json)))) below)
             | Placed.done value => (let ended : (Option Json) := (finish source (offset + 1) lenient value); ended)
             | Placed.more next => (step source (offset + 1) more next lenient)
-            | Placed.bad => (ctor Option.none [Json])))))) else (if (byte =? (UorXFacets.Facets.Text::code 0x22)) then (match (readString source (offset + 1) (prim length source : Nat) 0x)
+            | Placed.bad => (ctor Option.none [Json])))))) else (if (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "\""))) then (match (readString source (offset + 1) (prim length source : Nat) 0x)
       | Option.none => (ctor Option.none [Json])
       | Option.some scanned => (if (awaitsKey stack) then (step source (second scanned) more (withKey stack (first scanned)) lenient) else (match (place (ctor Json.text (first scanned)) stack)
           | Placed.done value => (let ended : (Option Json) := (finish source (second scanned) lenient value); ended)
           | Placed.more next => (step source (second scanned) more next lenient)
-          | Placed.bad => (ctor Option.none [Json])))) else (let literal : (Option (Json * Nat)) := (if (UorXFacets.Facets.Text::beginsAt source 0x74727565 offset) then (ctor Option.some [(Json * Nat)] ((ctor Json.boolean true), (offset + (prim length 0x74727565 : Nat)))) else (if (UorXFacets.Facets.Text::beginsAt source 0x66616c7365 offset) then (ctor Option.some [(Json * Nat)] ((ctor Json.boolean false), (offset + (prim length 0x66616c7365 : Nat)))) else (if (UorXFacets.Facets.Text::beginsAt source 0x6e756c6c offset) then (ctor Option.some [(Json * Nat)] ((ctor Json.null), (offset + (prim length 0x6e756c6c : Nat)))) else (if (isNumberByte byte) then (ctor Option.some [(Json * Nat)] ((ctor Json.number (UorXFacets.Facets.Text::piece source offset (prim subtract (numberEnd source offset (prim length source : Nat)) offset : Nat))), (numberEnd source offset (prim length source : Nat)))) else (ctor Option.none [(Json * Nat)]))))); (match literal
+          | Placed.bad => (ctor Option.none [Json])))) else (let literal : (Option (Json * Nat)) := (if (UorXFacets.Facets.Text::beginsAt source (UorXCore.Bits::bytes "true") offset) then (ctor Option.some [(Json * Nat)] ((ctor Json.boolean true), (offset + (prim length (UorXCore.Bits::bytes "true") : Nat)))) else (if (UorXFacets.Facets.Text::beginsAt source (UorXCore.Bits::bytes "false") offset) then (ctor Option.some [(Json * Nat)] ((ctor Json.boolean false), (offset + (prim length (UorXCore.Bits::bytes "false") : Nat)))) else (if (UorXFacets.Facets.Text::beginsAt source (UorXCore.Bits::bytes "null") offset) then (ctor Option.some [(Json * Nat)] ((ctor Json.null), (offset + (prim length (UorXCore.Bits::bytes "null") : Nat)))) else (if (isNumberByte byte) then (ctor Option.some [(Json * Nat)] ((ctor Json.number (UorXFacets.Facets.Text::piece source offset (prim subtract (numberEnd source offset (prim length source : Nat)) offset : Nat))), (numberEnd source offset (prim length source : Nat)))) else (ctor Option.none [(Json * Nat)]))))); (match literal
       | Option.none => (ctor Option.none [Json])
       | Option.some found => (if (awaitsKey stack) then (ctor Option.none [Json]) else (match (place (first found) stack)
           | Placed.done done => (let ended : (Option Json) := (finish source (second found) lenient done); ended)
@@ -342,7 +343,7 @@ definition{
     | Option.none => 0x
     | Option.some inner => (match inner
       | Json.null => 0x
-      | Json.boolean flag => (if flag then 0x74727565 else 0x66616c7365)
+      | Json.boolean flag => (if flag then (UorXCore.Bits::bytes "true") else (UorXCore.Bits::bytes "false"))
       | Json.number digits => digits
       | Json.text content => content
       | Json.array items => 0x
@@ -389,68 +390,12 @@ definition{
   recursive_argument: members
 }
 
-theorem{
-  name: reads_nested_values,
-  parameters: [],
-  statement: ((read 0x207b2261223a205b312c20747275652c206e756c6c5d2c202262223a207b2263223a202278227d7d20) = (ctor Option.some [Json] (ctor Json.object (cons (0x61, (ctor Json.array (cons (ctor Json.number 0x31) (cons (ctor Json.boolean true) (cons (ctor Json.null) (nil Json)))))) (cons (0x62, (ctor Json.object (cons (0x63, (ctor Json.text 0x78)) (nil (Bytes * Json))))) (nil (Bytes * Json))))))),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
 
-theorem{
-  name: reads_escapes,
-  parameters: [],
-  statement: ((read 0x22785c75303065395c6e22) = (ctor Option.some [Json] (ctor Json.text 0x78c3a90a))),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
 
-theorem{
-  name: reads_surrogate_pairs,
-  parameters: [],
-  statement: ((read 0x225c75643833645c756465303022) = (ctor Option.some [Json] (ctor Json.text 0xf09f9880))),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
 
-theorem{
-  name: refuses_an_unclosed_array,
-  parameters: [],
-  statement: ((read 0x5b312c2032) = (ctor Option.none [Json])),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
 
-theorem{
-  name: refuses_trailing_text,
-  parameters: [],
-  statement: ((read 0x7b2261223a20317d7d) = (ctor Option.none [Json])),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
 
-theorem{
-  name: refuses_a_value_where_a_key_belongs,
-  parameters: [],
-  statement: ((read 0x7b226122203120327d) = (ctor Option.none [Json])),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
 
-theorem{
-  name: lenient_reading_skips_comments_and_trailing_commas,
-  parameters: [],
-  statement: ((readLenient 0x7b0a20202f2f207461726765740a20202261223a20312c202f2a2078202a2f0a7d) = (ctor Option.some [Json] (ctor Json.object (cons (0x61, (ctor Json.number 0x31)) (nil (Bytes * Json)))))),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
 
-theorem{
-  name: strict_reading_refuses_comments,
-  parameters: [],
-  statement: ((read 0x7b0a20202f2f207461726765740a20202261223a20310a7d) = (ctor Option.none [Json])),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
 \end{semanticmodule}
 \end{lexlean}

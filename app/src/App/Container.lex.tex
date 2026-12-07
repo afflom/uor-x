@@ -1,6 +1,7 @@
 \begin{lexlean}{App.Container}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Bits}
 \importmodule{UorXCore.Syntax}
 \importmodule{UorXCore.Structure}
 \importmodule{UorXFacets.Facets.Text}
@@ -17,9 +18,9 @@ definition{
   result: (Option (List (Bytes * Bytes))),
   body: (match fuel
     | Nat.zero => (ctor Option.none [(List (Bytes * Bytes))])
-    | Nat.succ more => (if ((prim length source : Nat) <=? offset) then (ctor Option.some [(List (Bytes * Bytes))] (nil (Bytes * Bytes))) else (match (UorXFacets.Facets.Text::findFrom source 0x0a offset (prim length source : Nat))
+    | Nat.succ more => (if ((prim length source : Nat) <=? offset) then (ctor Option.some [(List (Bytes * Bytes))] (nil (Bytes * Bytes))) else (match (UorXFacets.Facets.Text::findFrom source (UorXCore.Bits::bytes "\n") offset (prim length source : Nat))
       | Option.none => (ctor Option.none [(List (Bytes * Bytes))])
-      | Option.some stop => (let header : Bytes := (UorXFacets.Facets.Text::piece source offset (prim subtract stop offset : Nat)); (match (UorXFacets.Facets.Text::find header 0x20)
+      | Option.some stop => (let header : Bytes := (UorXFacets.Facets.Text::piece source offset (prim subtract stop offset : Nat)); (match (UorXFacets.Facets.Text::find header (UorXCore.Bits::bytes " "))
         | Option.none => (ctor Option.none [(List (Bytes * Bytes))])
         | Option.some space => (let digits : Bytes := (UorXFacets.Facets.Text::rest header (space + 1)); (match (App.Decode.Term::digitsValue digits 0 ((prim length digits : Nat) + 1) 0)
           | Option.none => (ctor Option.none [(List (Bytes * Bytes))])
@@ -34,14 +35,14 @@ definition{
   name: magic,
   parameters: [],
   result: Bytes,
-  body: 0x756f722d782d756e697420310a
+  body: (UorXCore.Bits::bytes "uor-x-unit 1\n")
 }
 
 definition{
   name: bareUnit,
   parameters: [],
   result: Bytes,
-  body: 0x756f722d782d756e697420310a6e616d6520340a626172650a6c616e677561676520340a6e6f6e650a
+  body: (UorXCore.Bits::bytes "uor-x-unit 1\nname 4\nbare\nlanguage 4\nnone\n")
 }
 
 definition{
@@ -78,7 +79,7 @@ definition{
   name: loaded,
   parameters: [tag : Bytes],
   result: Bool,
-  body: (if (UorXFacets.Facets.Text::same tag 0x626f6479) then true else (UorXFacets.Facets.Text::same tag 0x616273656e74)),
+  body: (if (UorXFacets.Facets.Text::same tag (UorXCore.Bits::bytes "body")) then true else (UorXFacets.Facets.Text::same tag (UorXCore.Bits::bytes "absent"))),
   axioms: [Quot.sound, propext]
 }
 
@@ -97,7 +98,7 @@ definition{
   name: splitLine,
   parameters: [payload : Bytes],
   result: (Bytes * Bytes),
-  body: (match (UorXFacets.Facets.Text::find payload 0x0a)
+  body: (match (UorXFacets.Facets.Text::find payload (UorXCore.Bits::bytes "\n"))
     | Option.none => (payload, 0x)
     | Option.some stop => ((UorXFacets.Facets.Text::piece payload 0 stop), (UorXFacets.Facets.Text::rest payload (stop + 1)))),
   axioms: [Quot.sound, propext]
@@ -176,7 +177,7 @@ definition{
   name: givenStructure,
   parameters: [entries : (List (Bytes * Bytes)), env : (List (Bytes * App.Decode.Term::Term)), depth : Nat, name : Bytes],
   result: (Option UorXCore.Structure::Structure),
-  body: (match (firstOf entries 0x737472756374757265)
+  body: (match (firstOf entries (UorXCore.Bits::bytes "structure"))
     | Option.none => (ctor Option.some [UorXCore.Structure::Structure] (emptyStructure name))
     | Option.some text => (match (App.Decode.Term::read text)
       | Option.none => (ctor Option.none [UorXCore.Structure::Structure])
@@ -188,7 +189,7 @@ definition{
   name: withTests,
   parameters: [entries : (List (Bytes * Bytes)), env : (List (Bytes * App.Decode.Term::Term)), depth : Nat, given : (Option UorXCore.Structure::Structure)],
   result: (Option UorXCore.Structure::Structure),
-  body: (match (firstOf entries 0x7465737473)
+  body: (match (firstOf entries (UorXCore.Bits::bytes "tests"))
     | Option.none => given
     | Option.some text => (match given
       | Option.none => (ctor Option.none [UorXCore.Structure::Structure])
@@ -213,11 +214,11 @@ definition{
   result: (Option Prepared),
   body: (match (container source)
     | Option.none => (ctor Option.none [Prepared])
-    | Option.some entries => (match (environment (allOf entries 0x646566696e65))
+    | Option.some entries => (match (environment (allOf entries (UorXCore.Bits::bytes "define")))
       | Option.none => (ctor Option.none [Prepared])
-      | Option.some env => (ctor Option.some [Prepared] (record Prepared {entries := entries, env := env, depth := ((prim length source : Nat) + 1), language := (match (firstOf entries 0x6c616e6775616765)
-          | Option.none => 0x636f7265
-          | Option.some given => given), program := (termOf (firstOf entries 0x70726f6772616d)), cache := cache})))),
+      | Option.some env => (ctor Option.some [Prepared] (record Prepared {entries := entries, env := env, depth := ((prim length source : Nat) + 1), language := (match (firstOf entries (UorXCore.Bits::bytes "language"))
+          | Option.none => (UorXCore.Bits::bytes "core")
+          | Option.some given => given), program := (termOf (firstOf entries (UorXCore.Bits::bytes "program"))), cache := cache})))),
   axioms: [Quot.sound, propext]
 }
 
@@ -225,11 +226,11 @@ definition{
   name: unitOf,
   parameters: [ready : Prepared, program : UorXCore.Syntax::Program],
   result: (Option App.Model::Source),
-  body: (let entries : (List (Bytes * Bytes)) := (project ready entries); (let env : (List (Bytes * App.Decode.Term::Term)) := (project ready env); (let depth : Nat := (project ready depth); (let name : Bytes := (match (firstOf entries 0x6e616d65)
-      | Option.none => 0x756e6974
+  body: (let entries : (List (Bytes * Bytes)) := (project ready entries); (let env : (List (Bytes * App.Decode.Term::Term)) := (project ready env); (let depth : Nat := (project ready depth); (let name : Bytes := (match (firstOf entries (UorXCore.Bits::bytes "name"))
+      | Option.none => (UorXCore.Bits::bytes "unit")
       | Option.some given => given); (match (withTests entries env depth (givenStructure entries env depth name))
       | Option.none => (ctor Option.none [App.Model::Source])
-      | Option.some structure => (ctor Option.some [App.Model::Source] (record App.Model::Source {name := name, program := program, structure := structure, manifests := (manifestsOf (allOf entries 0x6d616e6966657374)), fuel := (number (firstOf entries 0x6675656c) (ownLength entries)), absent := (allOf entries 0x616273656e74)}))))))),
+      | Option.some structure => (ctor Option.some [App.Model::Source] (record App.Model::Source {name := name, program := program, structure := structure, manifests := (manifestsOf (allOf entries (UorXCore.Bits::bytes "manifest"))), fuel := (number (firstOf entries (UorXCore.Bits::bytes "fuel")) (ownLength entries)), absent := (allOf entries (UorXCore.Bits::bytes "absent"))}))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -245,38 +246,17 @@ definition{
   name: refusedLanguage,
   parameters: [ready : Prepared],
   result: Bytes,
-  body: (UorXFacets.Facets.Text::join (cons 0x726566757365643a207468697320756f722d7820686f6c6f20646f6573206e6f742072656164206120 (cons (project ready language) (cons 0x2070726f6772616d (nil Bytes)))))
+  body: (UorXFacets.Facets.Text::join (cons (UorXCore.Bits::bytes "refused: this uor-x holo does not read a ") (cons (project ready language) (cons (UorXCore.Bits::bytes " program") (nil Bytes)))))
 }
 
 definition{
   name: refusedUnit,
   parameters: [],
   result: Bytes,
-  body: 0x726566757365643a2074686520756e6974206973206e6f74206120756f722d7820756e697420636f6e7461696e6572
+  body: (UorXCore.Bits::bytes "refused: the unit is not a uor-x unit container")
 }
 
-theorem{
-  name: reads_length_prefixed_records,
-  parameters: [],
-  statement: ((container 0x756f722d782d756e697420310a6e616d6520320a61620a6675656c20310a370a) = (ctor Option.some [(List (Bytes * Bytes))] (cons (0x6e616d65, 0x6162) (cons (0x6675656c, 0x37) (nil (Bytes * Bytes)))))),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
 
-theorem{
-  name: refuses_a_record_longer_than_its_container,
-  parameters: [],
-  statement: ((container 0x756f722d782d756e697420310a6e616d6520390a61620a) = (ctor Option.none [(List (Bytes * Bytes))])),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
 
-theorem{
-  name: library_records_add_no_fuel,
-  parameters: [],
-  statement: ((ownLength (cons (0x6e616d65, 0x6162) (cons (0x626f6479, 0x78797a) (cons (0x616273656e74, 0x70) (nil (Bytes * Bytes)))))) = 3),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
 \end{semanticmodule}
 \end{lexlean}

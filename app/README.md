@@ -140,12 +140,14 @@ bytes, and `host/check-bag.py` checks a bag's CRCs, `bagit.txt`, manifests and `
 ## What is proved, and what is tested
 
 Evaluated on the guest, in each member's equation scope (`tools/equations.sh`): every closed equation that only
-computes, such as `Facets.Text`'s UTF-8, decimal and search facts.
+computes, such as `Facets.Text`'s UTF-8, decimal and search facts, and in app each reader, decoder and bundle step
+on small inputs (`app/equations/`), the CRC and SHA widths, and routing: every facet's spelling is non-empty and parses
+back to it (`App.Generate.Equations`), and an unknown media type is refused.
 
 Proved by Lean's kernel, in each member's `lexlean verify`:
-* routing: `routes_every_facet_to_its_generator`, `parses_each_spelling_back`, and the refusals;
+* an empty request lists the facets (`lists_the_facets_on_an_empty_request`, for any language, cache and unit);
 * the drive loop keeps a finished outcome (`App.Drive`);
-* each reader, decoder and bundle step on small inputs.
+* the facts that hold by structure, induction or arithmetic rather than by computing on text.
 
 Tested, by running on the evaluator guest: the holo's acceptance vectors, and the example bag.
 That bag holds SPDX for the Rust front end's `Cargo.lock` and `js/package-lock.json`, and the
@@ -154,8 +156,9 @@ That bag holds SPDX for the Rust front end's `Cargo.lock` and `js/package-lock.j
 ## Checking a member
 
 `src/**/*.lex.tex` is the source: edit it directly, except `App.Decode.Core`, `.Structure`, `.Mir` and `.Js`,
-which `tools/codecs.sh` writes. A byte constant a proof computes through is written in hex (`0x...`), which Lean's
-kernel reads.
+which `tools/codecs.sh` writes. Text is written as text, `(UorXCore.Bits::bytes "...")`; only byte data that is not
+text (ZIP signatures and archives, digests, CRCs, the NUL separator of `App.Model`) is written in hex (`0x...`). A fact
+that computes through text is an equation check, not a kernel theorem.
 
 ```sh
 python3 tools/project.py app UorXApp uor-x-app core=core facets=facets js=js rust=rust
@@ -191,7 +194,7 @@ theorem lives in the member's equation scope:
 No bound, size, width or fuel in facets, app, the host or the tools is a number chosen here.
 Each one is derived from the input, or comes from a named source:
 
-* **Bytes and digits.** A byte is named by its glyph, `(Facets.Text::code 0x7b)` (the hex of `{`). The byte range is the length of
+* **Bytes and digits.** A byte is named by its glyph, `(Facets.Text::code (UorXCore.Bits::bytes "{"))`. The byte range is the length of
   `Text::everyByte`, and `byteAt`'s past-the-end answer is `noByte`, the first value past it. The decimal and hex bases are the
   lengths of `decimalGlyphs` and `hexGlyphs`, and a digit's value is its place in them. Base 64 (`App.Read.Npm`) uses
   its alphabet the same way: its quantum and split come from the byte range and the alphabet's length.

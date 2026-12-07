@@ -1,6 +1,7 @@
 \begin{lexlean}{App.Generate}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Bits}
 \importmodule{UorXCore.Syntax}
 \importmodule{UorXCore.Structure}
 \importmodule{UorXCore.Census}
@@ -63,7 +64,7 @@ definition{
   name: refusal,
   parameters: [mediaType : Bytes],
   result: Bytes,
-  body: (UorXFacets.Facets.Text::join (cons 0x726566757365643a206e6f20666163657420686173206d65646961207479706520 (cons mediaType (cons 0x3b20616e20656d7074792072657175657374206c697374732074686520666163657473 (nil Bytes)))))
+  body: (UorXFacets.Facets.Text::join (cons (UorXCore.Bits::bytes "refused: no facet has media type ") (cons mediaType (cons (UorXCore.Bits::bytes "; an empty request lists the facets") (nil Bytes)))))
 }
 
 definition{
@@ -72,7 +73,7 @@ definition{
   result: Bytes,
   body: (match fuel
     | Nat.zero => out
-    | Nat.succ more => (let byte : Nat := (UorXFacets.Facets.Text::byteAt value offset); (if (byte =? (UorXFacets.Facets.Text::noByte)) then out else (if (((UorXFacets.Facets.Text::code 0x61) <=? byte) && (byte <=? (UorXFacets.Facets.Text::code 0x7a))) then (moduleFrom value (offset + 1) more false (UorXFacets.Facets.Text::cat out (UorXFacets.Facets.Text::byteOf (if upper then (prim subtract byte (prim subtract (UorXFacets.Facets.Text::code 0x61) (UorXFacets.Facets.Text::code 0x41) : Nat) : Nat) else byte)))) else (if ((((UorXFacets.Facets.Text::code 0x41) <=? byte) && (byte <=? (UorXFacets.Facets.Text::code 0x5a))) || (((UorXFacets.Facets.Text::code 0x30) <=? byte) && (byte <=? (UorXFacets.Facets.Text::code 0x39)))) then (moduleFrom value (offset + 1) more false (UorXFacets.Facets.Text::cat out (UorXFacets.Facets.Text::byteOf byte))) else (moduleFrom value (offset + 1) more true out)))))),
+    | Nat.succ more => (let byte : Nat := (UorXFacets.Facets.Text::byteAt value offset); (if (byte =? (UorXFacets.Facets.Text::noByte)) then out else (if (((UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "a")) <=? byte) && (byte <=? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "z")))) then (moduleFrom value (offset + 1) more false (UorXFacets.Facets.Text::cat out (UorXFacets.Facets.Text::byteOf (if upper then (prim subtract byte (prim subtract (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "a")) (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "A")) : Nat) : Nat) else byte)))) else (if ((((UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "A")) <=? byte) && (byte <=? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "Z")))) || (((UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "0")) <=? byte) && (byte <=? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "9"))))) then (moduleFrom value (offset + 1) more false (UorXFacets.Facets.Text::cat out (UorXFacets.Facets.Text::byteOf byte))) else (moduleFrom value (offset + 1) more true out)))))),
   recursive_argument: fuel,
   axioms: [Quot.sound, propext]
 }
@@ -81,7 +82,7 @@ definition{
   name: moduleName,
   parameters: [name : Bytes, facet : Bytes],
   result: Bytes,
-  body: (let base : Bytes := (moduleFrom name 0 (prim length name : Nat) true 0x); (let lead : Nat := (UorXFacets.Facets.Text::byteAt base 0); (if (((UorXFacets.Facets.Text::code 0x30) <=? lead) && (lead <=? (UorXFacets.Facets.Text::code 0x39))) then (UorXFacets.Facets.Text::join (cons 0x556e6974 (cons base (cons 0x2e (cons facet (nil Bytes)))))) else (if (lead =? (UorXFacets.Facets.Text::noByte)) then (UorXFacets.Facets.Text::cat 0x556e69742e facet) else (UorXFacets.Facets.Text::join (cons base (cons 0x2e (cons facet (nil Bytes))))))))),
+  body: (let base : Bytes := (moduleFrom name 0 (prim length name : Nat) true 0x); (let lead : Nat := (UorXFacets.Facets.Text::byteAt base 0); (if (((UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "0")) <=? lead) && (lead <=? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "9")))) then (UorXFacets.Facets.Text::join (cons (UorXCore.Bits::bytes "Unit") (cons base (cons (UorXCore.Bits::bytes ".") (cons facet (nil Bytes)))))) else (if (lead =? (UorXFacets.Facets.Text::noByte)) then (UorXFacets.Facets.Text::cat (UorXCore.Bits::bytes "Unit.") facet) else (UorXFacets.Facets.Text::join (cons base (cons (UorXCore.Bits::bytes ".") (cons facet (nil Bytes))))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -89,7 +90,7 @@ definition{
   name: behaviourOf,
   parameters: [unit : App.Model::Source],
   result: Bytes,
-  body: (UorXFacets.Facets.Behaviour::generate (moduleName (project unit name) 0x4265686176696f7572) (project unit program)),
+  body: (UorXFacets.Facets.Behaviour::generate (moduleName (project unit name) (UorXCore.Bits::bytes "Behaviour")) (project unit program)),
   axioms: [Quot.sound, propext]
 }
 
@@ -113,7 +114,7 @@ definition{
   name: effectsOf,
   parameters: [unit : App.Model::Source],
   result: Bytes,
-  body: (UorXFacets.Facets.Effects::generate (moduleName (project unit name) 0x45666665637473) (UorXCore.Census::hostCalls (project unit program))),
+  body: (UorXFacets.Facets.Effects::generate (moduleName (project unit name) (UorXCore.Bits::bytes "Effects")) (UorXCore.Census::hostCalls (project unit program))),
   axioms: [Quot.sound, propext]
 }
 
@@ -129,7 +130,7 @@ definition{
   name: vectorsOf,
   parameters: [unit : App.Model::Source, runs : (List UorXCore.Census::TestRun)],
   result: Bytes,
-  body: (UorXFacets.Facets.Vectors::generate (moduleName (project unit name) 0x566563746f7273) runs),
+  body: (UorXFacets.Facets.Vectors::generate (moduleName (project unit name) (UorXCore.Bits::bytes "Vectors")) runs),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -192,9 +193,9 @@ definition{
   parameters: [language : App.Language::Language, cache : App.Session::Cache, name : Bytes, unit : App.Model::Source],
   result: Bytes,
   body: (match (findTest (project (project unit structure) tests) name)
-    | Option.none => (UorXFacets.Facets.Text::cat 0x726566757365643a206e6f2074657374206973206e616d656420 name)
+    | Option.none => (UorXFacets.Facets.Text::cat (UorXCore.Bits::bytes "refused: no test is named ") name)
     | Option.some test => (match (App.Drive::settled (project unit absent) (App.Drive::runTests language cache (project unit fuel) (project unit program) (cons test (nil UorXCore.Structure::Test))))
-      | List.nil => (UorXFacets.Facets.Text::cat 0x726566757365643a206e6f2074657374206973206e616d656420 name)
+      | List.nil => (UorXFacets.Facets.Text::cat (UorXCore.Bits::bytes "refused: no test is named ") name)
       | List.cons run rest => (match (App.Drive::loads (cons run rest))
         | List.nil => (UorXFacets.Facets.Vectors::response run)
         | List.cons path paths => (App.Drive::loadAnswer (cons path paths))))),
@@ -205,7 +206,7 @@ definition{
   name: runsTests,
   parameters: [request : Bytes],
   result: Bool,
-  body: (if (UorXFacets.Facets.Text::begins request 0x7465737420) then true else (match (parse request)
+  body: (if (UorXFacets.Facets.Text::begins request (UorXCore.Bits::bytes "test ")) then true else (match (parse request)
     | Option.none => false
     | Option.some facet => (match facet
       | Facet.behaviour => false
@@ -221,68 +222,20 @@ definition{
   name: answer,
   parameters: [language : App.Language::Language, cache : App.Session::Cache, request : Bytes, unit : App.Model::Source],
   result: Bytes,
-  body: (if (UorXFacets.Facets.Text::begins request 0x7465737420) then (answerTest language cache (UorXFacets.Facets.Text::rest request (prim length 0x7465737420 : Nat)) unit) else (generate language cache request unit)),
+  body: (if (UorXFacets.Facets.Text::begins request (UorXCore.Bits::bytes "test ")) then (answerTest language cache (UorXFacets.Facets.Text::rest request (prim length (UorXCore.Bits::bytes "test ") : Nat)) unit) else (generate language cache request unit)),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
-theorem{
-  name: parses_each_spelling_back,
-  parameters: [facet : Facet],
-  statement: ((parse (spelling facet)) = (ctor Option.some [Facet] facet)),
-  proof: cases{
-    branches: [
-      {proof: reflexivity{}, binders: [], constructor: behaviour},
-      {proof: reflexivity{}, binders: [], constructor: coverage},
-      {proof: reflexivity{}, binders: [], constructor: spdx},
-      {proof: reflexivity{}, binders: [], constructor: effects},
-      {proof: reflexivity{}, binders: [], constructor: vectors},
-      {proof: reflexivity{}, binders: [], constructor: bundle}
-    ],
-    scrutinee: facet
-  },
-  axioms: [Quot.sound, propext]
-}
+
+
+
 
 theorem{
-  name: routes_every_facet_to_its_generator,
-  parameters: [language : App.Language::Language, cache : App.Session::Cache, facet : Facet, unit : App.Model::Source],
-  statement: ((generate language cache (spelling facet) unit) = (produce language cache facet unit)),
-  proof: cases{
-    branches: [
-      {proof: reflexivity{}, binders: [], constructor: behaviour},
-      {proof: reflexivity{}, binders: [], constructor: coverage},
-      {proof: reflexivity{}, binders: [], constructor: spdx},
-      {proof: reflexivity{}, binders: [], constructor: effects},
-      {proof: reflexivity{}, binders: [], constructor: vectors},
-      {proof: reflexivity{}, binders: [], constructor: bundle}
-    ],
-    scrutinee: facet
-  },
-  axioms: [Classical.choice, Quot.sound, propext]
-}
-
-theorem{
-  name: lists_the_facets,
+  name: lists_the_facets_on_an_empty_request,
   parameters: [language : App.Language::Language, cache : App.Session::Cache, unit : App.Model::Source],
-  statement: ((generate language cache 0x unit) = 0x746578742f782d6c65786c65616e3b66616365743d6265686176696f75720a746578742f7461622d7365706172617465642d76616c7565730a746578742f737064780a746578742f782d6c65786c65616e3b66616365743d656666656374730a746578742f782d6c65786c65616e3b66616365743d766563746f72730a6170706c69636174696f6e2f7a69700a),
+  statement: ((generate language cache 0x unit) = (listing)),
   proof: reflexivity{},
   axioms: [Classical.choice, Quot.sound, propext]
-}
-
-theorem{
-  name: refuses_a_media_type_it_has_not,
-  parameters: [language : App.Language::Language, cache : App.Session::Cache, unit : App.Model::Source],
-  statement: ((generate language cache 0x696d6167652f706e67 unit) = 0x726566757365643a206e6f20666163657420686173206d65646961207479706520696d6167652f706e673b20616e20656d7074792072657175657374206c697374732074686520666163657473),
-  proof: reflexivity{},
-  axioms: [Classical.choice, Quot.sound, propext]
-}
-
-theorem{
-  name: names_a_facet_module_from_the_unit,
-  parameters: [],
-  statement: ((moduleName 0x756f722d785f6a73 0x566563746f7273) = 0x556f72584a732e566563746f7273),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
 }
 \end{semanticmodule}
 \end{lexlean}

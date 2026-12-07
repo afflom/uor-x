@@ -1,0 +1,29 @@
+\begin{lexlean}{App.Bundle.Digest.Equations}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{App.Bundle.Digest}
+\importmodule{UorXCore.Bits}
+\title{Natural number addition}
+\begin{semanticmodule}
+theorem{
+  name: sha512_of_the_fips_examples,
+  parameters: [],
+  statement: ((App.Bundle.Digest::sha512 (UorXCore.Bits::bytes "abc")) = 0xddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: sha256_of_the_fips_examples,
+  parameters: [],
+  statement: ((App.Bundle.Digest::sha256 (UorXCore.Bits::bytes "abc")) = 0xba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: the_word_holds_the_widest_spec,
+  parameters: [],
+  statement: ((App.Bundle.Digest::wordBits) = (project (App.Bundle.Digest::sha512Spec) bits)),
+  proof: reflexivity{}
+}
+\end{semanticmodule}
+\end{lexlean}

@@ -1,6 +1,7 @@
 \begin{lexlean}{App.Bundle.Digest}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Bits}
 \importmodule{UorXFacets.Facets.Text}
 \importmodule{App.Bundle.Crc}
 \title{Natural number addition}
@@ -469,29 +470,8 @@ definition{
   axioms: [Quot.sound, propext]
 }
 
-theorem{
-  name: the_word_holds_the_widest_spec,
-  parameters: [],
-  statement: ((wordBits) = (project (sha512Spec) bits)),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
 
-theorem{
-  name: sha256_of_the_fips_examples,
-  parameters: [],
-  statement: ((sha256 0x616263) = 0xba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
 
-theorem{
-  name: sha512_of_the_fips_examples,
-  parameters: [],
-  statement: ((sha512 0x616263) = 0xddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
 
 \end{semanticmodule}
 \end{lexlean}

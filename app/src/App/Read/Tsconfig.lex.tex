@@ -1,6 +1,7 @@
 \begin{lexlean}{App.Read.Tsconfig}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Bits}
 \importmodule{UorXFacets.Facets.Text}
 \importmodule{UorXCore.Structure}
 \importmodule{App.Read.Json}
@@ -40,7 +41,7 @@ definition{
   name: extendsSetting,
   parameters: [config : (Option App.Read.Json::Json)],
   result: (List UorXCore.Structure::Setting),
-  body: (let base : Bytes := (App.Read.Json::textOf (App.Read.Json::field config 0x657874656e6473)); (if ((prim length base : Nat) =? 0) then (nil UorXCore.Structure::Setting) else (cons (record UorXCore.Structure::Setting {key := 0x657874656e6473, value := base}) (nil UorXCore.Structure::Setting)))),
+  body: (let base : Bytes := (App.Read.Json::textOf (App.Read.Json::field config (UorXCore.Bits::bytes "extends"))); (if ((prim length base : Nat) =? 0) then (nil UorXCore.Structure::Setting) else (cons (record UorXCore.Structure::Setting {key := (UorXCore.Bits::bytes "extends"), value := base}) (nil UorXCore.Structure::Setting)))),
   axioms: [Quot.sound, propext]
 }
 
@@ -58,16 +59,9 @@ definition{
   name: target,
   parameters: [name : Bytes, config : (Option App.Read.Json::Json)],
   result: UorXCore.Structure::Target,
-  body: (record UorXCore.Structure::Target {name := name, kind := 0x74797065736372697074, roots := (appendTexts (texts (App.Read.Json::itemsOf (App.Read.Json::field config 0x66696c6573))) (texts (App.Read.Json::itemsOf (App.Read.Json::field config 0x696e636c756465)))), settings := (appendSettings (extendsSetting config) (settings (App.Read.Json::membersOf (App.Read.Json::field config 0x636f6d70696c65724f7074696f6e73))))}),
+  body: (record UorXCore.Structure::Target {name := name, kind := (UorXCore.Bits::bytes "typescript"), roots := (appendTexts (texts (App.Read.Json::itemsOf (App.Read.Json::field config (UorXCore.Bits::bytes "files")))) (texts (App.Read.Json::itemsOf (App.Read.Json::field config (UorXCore.Bits::bytes "include"))))), settings := (appendSettings (extendsSetting config) (settings (App.Read.Json::membersOf (App.Read.Json::field config (UorXCore.Bits::bytes "compilerOptions")))))}),
   axioms: [Quot.sound, propext]
 }
 
-theorem{
-  name: reads_roots_leniently,
-  parameters: [],
-  statement: ((target 0x74 (App.Read.Json::readLenient 0x7b22696e636c756465223a5b2273225d2c7d)) = (record UorXCore.Structure::Target {name := 0x74, kind := 0x74797065736372697074, roots := (cons 0x73 (nil Bytes)), settings := (nil UorXCore.Structure::Setting)})),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
 \end{semanticmodule}
 \end{lexlean}

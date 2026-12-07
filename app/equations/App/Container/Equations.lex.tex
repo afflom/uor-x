@@ -1,0 +1,29 @@
+\begin{lexlean}{App.Container.Equations}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{App.Container}
+\importmodule{UorXCore.Bits}
+\title{Natural number addition}
+\begin{semanticmodule}
+theorem{
+  name: library_records_add_no_fuel,
+  parameters: [],
+  statement: ((App.Container::ownLength (cons ((UorXCore.Bits::bytes "name"), (UorXCore.Bits::bytes "ab")) (cons ((UorXCore.Bits::bytes "body"), (UorXCore.Bits::bytes "xyz")) (cons ((UorXCore.Bits::bytes "absent"), (UorXCore.Bits::bytes "p")) (nil (Bytes * Bytes)))))) = 3),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: refuses_a_record_longer_than_its_container,
+  parameters: [],
+  statement: ((App.Container::container (UorXCore.Bits::bytes "uor-x-unit 1\nname 9\nab\n")) = (ctor Option.none [(List (Bytes * Bytes))])),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: reads_length_prefixed_records,
+  parameters: [],
+  statement: ((App.Container::container (UorXCore.Bits::bytes "uor-x-unit 1\nname 2\nab\nfuel 1\n7\n")) = (ctor Option.some [(List (Bytes * Bytes))] (cons ((UorXCore.Bits::bytes "name"), (UorXCore.Bits::bytes "ab")) (cons ((UorXCore.Bits::bytes "fuel"), (UorXCore.Bits::bytes "7")) (nil (Bytes * Bytes)))))),
+  proof: reflexivity{}
+}
+\end{semanticmodule}
+\end{lexlean}

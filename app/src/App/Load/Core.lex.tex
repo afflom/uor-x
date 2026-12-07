@@ -1,6 +1,7 @@
 \begin{lexlean}{App.Load.Core}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Bits}
 \importmodule{UorXCore.Syntax}
 \importmodule{App.Model}
 \importmodule{App.Container}
@@ -12,8 +13,8 @@ definition{
   parameters: [ready : App.Container::Prepared],
   result: (Option App.Model::Source),
   body: (match (project ready program)
-    | Option.none => (if (App.Container::speaks ready 0x6e6f6e65) then (App.Container::unitOf ready (App.Container::emptyProgram)) else (ctor Option.none [App.Model::Source]))
-    | Option.some term => (if (App.Container::speaks ready 0x636f7265) then (match (App.Decode.Core::decodeProgram (project ready env) (project ready depth) term)
+    | Option.none => (if (App.Container::speaks ready (UorXCore.Bits::bytes "none")) then (App.Container::unitOf ready (App.Container::emptyProgram)) else (ctor Option.none [App.Model::Source]))
+    | Option.some term => (if (App.Container::speaks ready (UorXCore.Bits::bytes "core")) then (match (App.Decode.Core::decodeProgram (project ready env) (project ready depth) term)
       | Option.none => (ctor Option.none [App.Model::Source])
       | Option.some program => (App.Container::unitOf ready program)) else (ctor Option.none [App.Model::Source]))),
   axioms: [Classical.choice, Quot.sound, propext]

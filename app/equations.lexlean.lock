@@ -1,0 +1,87 @@
+spec = "lexlean/lock/2"
+language = "1.2"
+compiler_semantics = "4b3ed2378d6c43bb32a41d466cf140337e8b1cedc5e1f345aaf3395f488f63a9"
+project_config_sha256 = "48a722c3f7cd10995d2558ba85bc7ddecbd986ce790b19cf79c81fa504bfcd9f"
+lean_toolchain = "leanprover/lean4:v4.32.2"
+
+[[workspace_file]]
+path = "lake-manifest.json"
+sha256 = "310564dab02736b1402254306384395c07c3cc607bdc8fbe965cb581058fbfe6"
+
+[[workspace_file]]
+path = "lakefile.toml"
+sha256 = "109116196085866237fd5b29917d60a3f9ccb0657c55afdb6ef823f71831a55b"
+
+[[workspace_file]]
+path = "lean-toolchain"
+sha256 = "2bdc48adfa58d0017e538a0ad117c5d73d35deec879978f909406a80c8037273"
+
+[[package]]
+id = "lexlean.core"
+version = "1.2.0"
+kind = "builtin"
+source = "embedded"
+revision = "compiler-semantics"
+tree_sha256 = "827317cae68c162f3a96c8a8de4e53ab348e7d3724fd2b834fa85ecde1a1b392"
+manifest_sha256 = "271079763d269cc873531f515e56da960cd6321393b9460ff0e617666fa01d71"
+imports = []
+
+[[package]]
+id = "lexlean.std.bool"
+version = "1.2.0"
+kind = "builtin"
+source = "embedded"
+revision = "compiler-semantics"
+tree_sha256 = "3bc0fb09d706ffa7d5a1363302ea87c049acc7c7dcafde63c62682620c11be9b"
+manifest_sha256 = "de58de2cf18a7a5a62d8c20649139d6dfe1f7b16b3130c75f150fbac5440a71e"
+imports = ["lexlean.core@1.2.0"]
+
+[[package]]
+id = "lexlean.std.nat"
+version = "1.2.0"
+kind = "builtin"
+source = "embedded"
+revision = "compiler-semantics"
+tree_sha256 = "e0db021e01b91d651c43921d66f6b0023c8efbf17cac2ec53192ce5305e4e1ac"
+manifest_sha256 = "6fb446b39e3c1c18a5f10cfa1f7aa2bd431837719eb0eb7489aadf452c9420a7"
+imports = ["lexlean.core@1.2.0", "lexlean.std.bool@1.2.0"]
+
+[[source_package]]
+id = "core"
+version = "0.1.0"
+kind = "path"
+source = "core"
+module_prefix = "UorXCore"
+tree_sha256 = "6eaf9d57f321b17cabcf1ca5d78492af98abd8cb1e89e0f6a0011d3ecb6d97ba"
+manifest_sha256 = "509472e2aa04369cbe6c4dbb2aec5a04ccd588a3ce2119b04298f63b7e88b3f7"
+imports = []
+
+[[source_package]]
+id = "facets"
+version = "0.1.0"
+kind = "path"
+source = "facets"
+module_prefix = "UorXFacets"
+tree_sha256 = "3e66c09b35188020667ee800a1ae044f7b8145c6a124062d1ffca5e00778358a"
+manifest_sha256 = "31673fb5d9e20890ac95fdbb670b73dfaecad0c69e3a29aab6ce718a31522efd"
+imports = ["core@0.1.0"]
+
+[[source_package]]
+id = "js"
+version = "0.1.0"
+kind = "path"
+source = "js"
+module_prefix = "UorXJs"
+tree_sha256 = "25c1f5167129144890801259b9f2bfa4fee59839e4d4a7bdb1205e35d4ac365e"
+manifest_sha256 = "fe4984dcd6af316d7f813a47b13b7db4e336987beb9d92216d72dfb1bff9e0a6"
+imports = ["core@0.1.0"]
+
+[[source_package]]
+id = "rust"
+version = "0.1.0"
+kind = "path"
+source = "rust"
+module_prefix = "UorXRust"
+tree_sha256 = "9f9f0cd0d60394ce666adadea8916513d4d9f12c9a37f939da57eebdc28ab1ca"
+manifest_sha256 = "d33d89eeb070d2d21e1bdda8f4e5fa136911e4526cb136bcf857f5b3aa532480"
+imports = ["core@0.1.0"]

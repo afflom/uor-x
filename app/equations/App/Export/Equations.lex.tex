@@ -1,0 +1,16 @@
+\begin{lexlean}{App.Export.Equations}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{App.Export}
+\importmodule{UorXCore.Bits}
+\importmodule{App.Container}
+\title{Natural number addition}
+\begin{semanticmodule}
+theorem{
+  name: refuses_bytes_that_are_not_a_container,
+  parameters: [],
+  statement: ((App.Export::run (UorXCore.Bits::bytes "text/spdx\nhello")) = (App.Container::refusedUnit)),
+  proof: reflexivity{}
+}
+\end{semanticmodule}
+\end{lexlean}

@@ -1,6 +1,7 @@
 \begin{lexlean}{App.Drive}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Bits}
 \importmodule{UorXCore.Syntax}
 \importmodule{UorXCore.Structure}
 \importmodule{UorXCore.Eval}
@@ -249,7 +250,7 @@ definition{
   result: (List Bytes),
   body: (match paths
     | List.nil => (nil Bytes)
-    | List.cons path rest => (cons path (cons 0x0a (lines rest)))),
+    | List.cons path rest => (cons path (cons (UorXCore.Bits::bytes "\n") (lines rest)))),
   recursive_argument: paths
 }
 
@@ -257,7 +258,7 @@ definition{
   name: loadAnswer,
   parameters: [paths : (List Bytes)],
   result: Bytes,
-  body: (UorXFacets.Facets.Text::join (cons 0x6c6f61643a20 (lines paths)))
+  body: (UorXFacets.Facets.Text::join (cons (UorXCore.Bits::bytes "load: ") (lines paths)))
 }
 
 theorem{
@@ -280,11 +281,5 @@ theorem{
   proof: reflexivity{}
 }
 
-theorem{
-  name: asks_for_each_missing_body_on_its_own_line,
-  parameters: [],
-  statement: ((loadAnswer (cons 0x66 (cons 0x67 (nil Bytes)))) = 0x6c6f61643a20660a670a),
-  proof: reflexivity{}
-}
 \end{semanticmodule}
 \end{lexlean}

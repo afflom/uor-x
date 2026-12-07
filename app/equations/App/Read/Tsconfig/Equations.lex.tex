@@ -1,0 +1,17 @@
+\begin{lexlean}{App.Read.Tsconfig.Equations}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{App.Read.Tsconfig}
+\importmodule{UorXCore.Bits}
+\importmodule{UorXCore.Structure}
+\importmodule{App.Read.Json}
+\title{Natural number addition}
+\begin{semanticmodule}
+theorem{
+  name: reads_roots_leniently,
+  parameters: [],
+  statement: ((App.Read.Tsconfig::target (UorXCore.Bits::bytes "t") (App.Read.Json::readLenient (UorXCore.Bits::bytes "{\"include\":[\"s\"],}"))) = (record UorXCore.Structure::Target {name := (UorXCore.Bits::bytes "t"), kind := (UorXCore.Bits::bytes "typescript"), roots := (cons (UorXCore.Bits::bytes "s") (nil Bytes)), settings := (nil UorXCore.Structure::Setting)})),
+  proof: reflexivity{}
+}
+\end{semanticmodule}
+\end{lexlean}

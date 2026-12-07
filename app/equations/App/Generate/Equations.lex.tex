@@ -1,0 +1,43 @@
+\begin{lexlean}{App.Generate.Equations}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{App.Generate}
+\importmodule{UorXCore.Bits}
+\title{Natural number addition}
+\begin{semanticmodule}
+theorem{
+  name: names_a_facet_module_from_the_unit,
+  parameters: [],
+  statement: ((App.Generate::moduleName (UorXCore.Bits::bytes "uor-x_js") (UorXCore.Bits::bytes "Vectors")) = (UorXCore.Bits::bytes "UorXJs.Vectors")),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: lists_the_facets,
+  parameters: [],
+  statement: ((App.Generate::listing) = (UorXCore.Bits::bytes "text/x-lexlean;facet=behaviour\ntext/tab-separated-values\ntext/spdx\ntext/x-lexlean;facet=effects\ntext/x-lexlean;facet=vectors\napplication/zip\n")),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: refuses_a_media_type_it_has_not,
+  parameters: [],
+  statement: (((App.Generate::parse (UorXCore.Bits::bytes "image/png")) = (ctor Option.none [App.Generate::Facet])) /\ ((App.Generate::refusal (UorXCore.Bits::bytes "image/png")) = (UorXCore.Bits::bytes "refused: no facet has media type image/png; an empty request lists the facets"))),
+  proof: decide{}
+}
+
+theorem{
+  name: spells_every_facet,
+  parameters: [],
+  statement: ((((prim length (App.Generate::spelling (ctor App.Generate::Facet.behaviour)) : Nat) =? 0) = false) /\ ((((prim length (App.Generate::spelling (ctor App.Generate::Facet.coverage)) : Nat) =? 0) = false) /\ ((((prim length (App.Generate::spelling (ctor App.Generate::Facet.spdx)) : Nat) =? 0) = false) /\ ((((prim length (App.Generate::spelling (ctor App.Generate::Facet.effects)) : Nat) =? 0) = false) /\ ((((prim length (App.Generate::spelling (ctor App.Generate::Facet.vectors)) : Nat) =? 0) = false) /\ (((prim length (App.Generate::spelling (ctor App.Generate::Facet.bundle)) : Nat) =? 0) = false)))))),
+  proof: decide{}
+}
+
+theorem{
+  name: parses_each_spelling_back,
+  parameters: [],
+  statement: (((App.Generate::parse (App.Generate::spelling (ctor App.Generate::Facet.behaviour))) = (ctor Option.some [App.Generate::Facet] (ctor App.Generate::Facet.behaviour))) /\ (((App.Generate::parse (App.Generate::spelling (ctor App.Generate::Facet.coverage))) = (ctor Option.some [App.Generate::Facet] (ctor App.Generate::Facet.coverage))) /\ (((App.Generate::parse (App.Generate::spelling (ctor App.Generate::Facet.spdx))) = (ctor Option.some [App.Generate::Facet] (ctor App.Generate::Facet.spdx))) /\ (((App.Generate::parse (App.Generate::spelling (ctor App.Generate::Facet.effects))) = (ctor Option.some [App.Generate::Facet] (ctor App.Generate::Facet.effects))) /\ (((App.Generate::parse (App.Generate::spelling (ctor App.Generate::Facet.vectors))) = (ctor Option.some [App.Generate::Facet] (ctor App.Generate::Facet.vectors))) /\ ((App.Generate::parse (App.Generate::spelling (ctor App.Generate::Facet.bundle))) = (ctor Option.some [App.Generate::Facet] (ctor App.Generate::Facet.bundle)))))))),
+  proof: decide{}
+}
+\end{semanticmodule}
+\end{lexlean}

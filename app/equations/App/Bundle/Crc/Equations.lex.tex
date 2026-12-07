@@ -1,0 +1,29 @@
+\begin{lexlean}{App.Bundle.Crc.Equations}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{App.Bundle.Crc}
+\importmodule{UorXCore.Bits}
+\title{Natural number addition}
+\begin{semanticmodule}
+theorem{
+  name: crc_of_iend_is_the_standard_value,
+  parameters: [],
+  statement: ((App.Bundle.Crc::crc32 (UorXCore.Bits::bytes "IEND")) = 0x826042ae),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: the_generator_reflects_to_the_standard_polynomial,
+  parameters: [],
+  statement: ((App.Bundle.Crc::littleEndian (App.Bundle.Crc::crcBytes) (prim to_nat (App.Bundle.Crc::polynomial) : Nat)) = 0x2083b8ed),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: the_register_holds_the_generator_degree,
+  parameters: [],
+  statement: ((App.Bundle.Crc::registerBits) = (App.Bundle.Crc::degree)),
+  proof: reflexivity{}
+}
+\end{semanticmodule}
+\end{lexlean}

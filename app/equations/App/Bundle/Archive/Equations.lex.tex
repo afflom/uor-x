@@ -1,0 +1,22 @@
+\begin{lexlean}{App.Bundle.Archive.Equations}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{App.Bundle.Archive}
+\importmodule{UorXCore.Bits}
+\title{Natural number addition}
+\begin{semanticmodule}
+theorem{
+  name: archives_a_stored_entry,
+  parameters: [],
+  statement: ((App.Bundle.Archive::archive (cons (record App.Bundle.Archive::Entry {name := (UorXCore.Bits::bytes "a.txt"), data := (UorXCore.Bits::bytes "abc")}) (nil App.Bundle.Archive::Entry))) = 0x504b03040a000000000000002100c2412435030000000300000005000000612e747874616263504b01020a000a000000000000002100c24124350300000003000000050000000000000000000000000000000000612e747874504b0506000000000100010033000000260000000000),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: archives_nothing_as_an_empty_directory,
+  parameters: [],
+  statement: ((App.Bundle.Archive::archive (nil App.Bundle.Archive::Entry)) = 0x504b0506000000000000000000000000000000000000),
+  proof: reflexivity{}
+}
+\end{semanticmodule}
+\end{lexlean}

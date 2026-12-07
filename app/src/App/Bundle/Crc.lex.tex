@@ -1,6 +1,7 @@
 \begin{lexlean}{App.Bundle.Crc}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Bits}
 \importmodule{UorXFacets.Facets.Text}
 \title{Natural number addition}
 \begin{semanticmodule}
@@ -170,28 +171,7 @@ definition{
   axioms: [Quot.sound, propext]
 }
 
-theorem{
-  name: the_register_holds_the_generator_degree,
-  parameters: [],
-  statement: ((registerBits) = (degree)),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
 
-theorem{
-  name: the_generator_reflects_to_the_standard_polynomial,
-  parameters: [],
-  statement: ((littleEndian (crcBytes) (prim to_nat (polynomial) : Nat)) = 0x2083b8ed),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
 
-theorem{
-  name: crc_of_iend_is_the_standard_value,
-  parameters: [],
-  statement: ((crc32 0x49454e44) = 0x826042ae),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
 \end{semanticmodule}
 \end{lexlean}

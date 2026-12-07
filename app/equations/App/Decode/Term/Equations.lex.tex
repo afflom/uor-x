@@ -1,0 +1,33 @@
+\begin{lexlean}{App.Decode.Term.Equations}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{App.Decode.Term}
+\importmodule{UorXCore.Bits}
+\title{Natural number addition}
+\begin{semanticmodule}
+theorem{
+  name: reads_a_record_term,
+  parameters: [],
+  statement: ((App.Decode.Term::read (UorXCore.Bits::bytes "(record R {a := 1})")) = (ctor Option.some [App.Decode.Term::Term] (ctor App.Decode.Term::Term.node (cons (ctor App.Decode.Term::Term.atom (UorXCore.Bits::bytes "record")) (cons (ctor App.Decode.Term::Term.atom (UorXCore.Bits::bytes "R")) (cons (ctor App.Decode.Term::Term.braces (cons (ctor App.Decode.Term::Term.atom (UorXCore.Bits::bytes "a")) (cons (ctor App.Decode.Term::Term.atom (UorXCore.Bits::bytes ":=")) (cons (ctor App.Decode.Term::Term.number 1) (nil App.Decode.Term::Term))))) (nil App.Decode.Term::Term))))))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: reads_a_constructor_term,
+  parameters: [],
+  statement: ((App.Decode.Term::read (UorXCore.Bits::bytes "(ctor T.c 4 \"a\" [N])")) = (ctor Option.some [App.Decode.Term::Term] (ctor App.Decode.Term::Term.node (cons (ctor App.Decode.Term::Term.atom (UorXCore.Bits::bytes "ctor")) (cons (ctor App.Decode.Term::Term.atom (UorXCore.Bits::bytes "T.c")) (cons (ctor App.Decode.Term::Term.number 4) (cons (ctor App.Decode.Term::Term.text (UorXCore.Bits::bytes "a")) (cons (ctor App.Decode.Term::Term.typeArgument (UorXCore.Bits::bytes "[N]")) (nil App.Decode.Term::Term))))))))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: decodes_helpers_on_a_record,
+  parameters: [],
+  statement: ((match (App.Decode.Term::read (UorXCore.Bits::bytes "(record M::R {a := 1, b := true})"))
+    | Option.none => (ctor Option.none [Nat])
+    | Option.some term => (match (App.Decode.Term::recordFields (nil (Bytes * App.Decode.Term::Term)) term (UorXCore.Bits::bytes "R"))
+      | Option.none => (ctor Option.none [Nat])
+      | Option.some fields => (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "a"))))) = (ctor Option.some [Nat] 1)),
+  proof: reflexivity{}
+}
+\end{semanticmodule}
+\end{lexlean}

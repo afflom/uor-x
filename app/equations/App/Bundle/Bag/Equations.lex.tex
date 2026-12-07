@@ -1,0 +1,23 @@
+\begin{lexlean}{App.Bundle.Bag.Equations}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{App.Bundle.Bag}
+\importmodule{UorXCore.Bits}
+\importmodule{App.Bundle.Digest}
+\title{Natural number addition}
+\begin{semanticmodule}
+theorem{
+  name: states_the_payload_oxum,
+  parameters: [],
+  statement: ((App.Bundle.Bag::bagInfo (cons (record App.Bundle.Bag::Part {mediaType := (UorXCore.Bits::bytes "a/b"), data := (UorXCore.Bits::bytes "abc")}) (cons (record App.Bundle.Bag::Part {mediaType := (UorXCore.Bits::bytes "c/d"), data := (UorXCore.Bits::bytes "de")}) (nil App.Bundle.Bag::Part)))) = (UorXCore.Bits::bytes "Bag-Software-Agent: uor-x\nPayload-Oxum: 5.2\n")),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: manifests_each_part_by_sha256,
+  parameters: [],
+  statement: ((App.Bundle.Bag::manifest (App.Bundle.Digest::sha256Shape) (cons (record App.Bundle.Bag::Part {mediaType := (UorXCore.Bits::bytes "text/spdx"), data := (UorXCore.Bits::bytes "abc")}) (nil App.Bundle.Bag::Part))) = (UorXCore.Bits::bytes "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad data/text/spdx\n")),
+  proof: reflexivity{}
+}
+\end{semanticmodule}
+\end{lexlean}

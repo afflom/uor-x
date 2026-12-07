@@ -1,6 +1,7 @@
 \begin{lexlean}{App.Model}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Bits}
 \importmodule{UorXCore.Syntax}
 \importmodule{UorXCore.Structure}
 \importmodule{UorXCore.Census}
@@ -69,7 +70,7 @@ definition{
   name: namespace,
   parameters: [unit : Source],
   result: Bytes,
-  body: (if ((prim length (project (project unit structure) namespace) : Nat) =? 0) then (UorXFacets.Facets.Text::cat 0x75726e3a756f722d783a737064783a (UorXFacets.Facets.Text::hex (App.Bundle.Digest::sha256 (allContent (project unit manifests))))) else (project (project unit structure) namespace)),
+  body: (if ((prim length (project (project unit structure) namespace) : Nat) =? 0) then (UorXFacets.Facets.Text::cat (UorXCore.Bits::bytes "urn:uor-x:spdx:") (UorXFacets.Facets.Text::hex (App.Bundle.Digest::sha256 (allContent (project unit manifests))))) else (project (project unit structure) namespace)),
   axioms: [Quot.sound, propext]
 }
 
@@ -77,7 +78,7 @@ definition{
   name: created,
   parameters: [unit : Source],
   result: Bytes,
-  body: (if ((prim length (project (project unit structure) created) : Nat) =? 0) then 0x313937302d30312d30315430303a30303a30305a else (project (project unit structure) created))
+  body: (if ((prim length (project (project unit structure) created) : Nat) =? 0) then (UorXCore.Bits::bytes "1970-01-01T00:00:00Z") else (project (project unit structure) created))
 }
 
 definition{
@@ -108,7 +109,7 @@ definition{
   result: (List UorXCore.Structure::Target),
   body: (match manifests
     | List.nil => (nil UorXCore.Structure::Target)
-    | List.cons head tail => (if ((UorXFacets.Facets.Text::begins (baseName (project head path)) 0x7473636f6e666967) && (UorXFacets.Facets.Text::ends (project head path) 0x2e6a736f6e)) then (cons (App.Read.Tsconfig::target (project head path) (App.Read.Json::readLenient (project head content))) (tsTargets tail)) else (tsTargets tail))),
+    | List.cons head tail => (if ((UorXFacets.Facets.Text::begins (baseName (project head path)) (UorXCore.Bits::bytes "tsconfig")) && (UorXFacets.Facets.Text::ends (project head path) (UorXCore.Bits::bytes ".json"))) then (cons (App.Read.Tsconfig::target (project head path) (App.Read.Json::readLenient (project head content))) (tsTargets tail)) else (tsTargets tail))),
   recursive_argument: manifests,
   axioms: [Quot.sound, propext]
 }
@@ -127,10 +128,10 @@ definition{
   name: read,
   parameters: [unit : Source],
   result: UorXCore.Structure::Structure,
-  body: (let files : (List Manifest) := (project unit manifests); (match (named files 0x436172676f2e746f6d6c)
-    | Option.some cargo => (App.Read.Cargo::structure (tomlOf (ctor Option.some [Bytes] cargo)) (tomlOf (named files 0x436172676f2e6c6f636b)) (namespace unit) (created unit))
-    | Option.none => (match (named files 0x7061636b6167652e6a736f6e)
-      | Option.some npm => (App.Read.Npm::structure (App.Read.Json::read npm) (jsonOf (named files 0x7061636b6167652d6c6f636b2e6a736f6e)) (namespace unit) (created unit))
+  body: (let files : (List Manifest) := (project unit manifests); (match (named files (UorXCore.Bits::bytes "Cargo.toml"))
+    | Option.some cargo => (App.Read.Cargo::structure (tomlOf (ctor Option.some [Bytes] cargo)) (tomlOf (named files (UorXCore.Bits::bytes "Cargo.lock"))) (namespace unit) (created unit))
+    | Option.none => (match (named files (UorXCore.Bits::bytes "package.json"))
+      | Option.some npm => (App.Read.Npm::structure (App.Read.Json::read npm) (jsonOf (named files (UorXCore.Bits::bytes "package-lock.json"))) (namespace unit) (created unit))
       | Option.none => (project unit structure)))),
   axioms: [Quot.sound, propext]
 }
