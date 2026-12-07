@@ -3,6 +3,7 @@
 // reads LexLean source text: the snapshot is LexLean's own output (`lexlean snapshot --all`, run by
 // tools/lx.sh with the LexLean prism-code pins).
 import { execFileSync } from "node:child_process";
+import os from "node:os";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -39,6 +40,8 @@ function readerScope() {
     const scope = `${READER}.toml`;
     const files = [join(project, READER), join(project, scope), join(project, `${READER}.lock`), join(project, `.lexlean-${READER}`)];
     process.on("exit", () => { for (const f of files) rmSync(f, { recursive: true, force: true }); });
+    // An interrupted process removes them too (a killed one leaves them, gitignored, for the next to ignore).
+    for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => process.exit(128 + os.constants.signals[signal]));
     mkdirSync(join(project, READER), { recursive: true });
     execFileSync("python3", [join(WORKSPACE, "tools/project.py"), "--beside", join(project, "lexlean.toml"), join(project, scope), READER], { stdio: ["ignore", "ignore", "inherit"] });
     reader = scope;
