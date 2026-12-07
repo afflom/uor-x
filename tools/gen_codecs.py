@@ -9,7 +9,8 @@ member's declarations as typed IR; MODULE names the module whose structures and 
 declaration order. Nothing here reads LexLean source text.
 
 `printer` writes Facets.Print: `print<T> : T -> Bytes` for every type T, which writes a value as the LexLean
-term that denotes it, so the behaviour facet can write a program back as LexLean source.
+term that denotes it, so the behaviour facet can write a program back as LexLean source. Its byte strings are
+written `0x...` (hex), and its output is facets' source itself (facets/src/Facets/Print.lex.tex).
 
 `decoder` writes OUT_MODULE: `decode<T> (env) (fuel) (term : App.Decode.Term::Term) : (Option T)` for every
 type T, and `decodeList<T>` / `decodeOption<T>` for the containers its fields use: the inverse of the printers.
@@ -33,11 +34,6 @@ PRIMITIVE = {"nat": "Nat", "bool": "Bool", "string": "String", "bytes": "Bytes"}
 CONTAINER = {"list": "List", "option": "Option"}
 PRINT_MODULE = "UorXFacets.Facets.Print"
 TERM_KINDS = ("braces items", "atom word", "text bytes", "number value", "hexBytes bytes", "typeArgument text")
-
-
-def lit(text):
-    """A LexLean bytes literal holding `text`'s UTF-8 bytes."""
-    return "0x" + text.encode("utf-8").hex()
 
 
 def inner(t):
@@ -142,40 +138,51 @@ def module_text(name, imports, prelude, body):
     return head + prelude + body + "\\end{semanticmodule}\n\\end{lexlean}\n"
 
 
-def join(parts, text):
-    """A term that concatenates the Bytes terms `parts`."""
-    acc = parts[-1]
-    for p in reversed(parts[:-1]):
-        acc = f"({text}::cat {p} {acc})"
+def lit(text):
+    """A Bytes literal: the UTF-8 of `text` in hex, which the kernel computes through."""
+    return "0x" + text.encode().hex()
+
+
+def chain(parts, after):
+    """A term that puts the List Bytes terms `parts` (each a function of what follows it) ahead of `after`."""
+    acc = after
+    for p in reversed(parts):
+        acc = p(acc)
     return acc
 
 
 def printers(types, module):
+    """`pieces<T> value after`: the pieces of T's LexLean term, ahead of `after`, so that a value is written
+    with one balanced Facets.Text::join (each piece copied about log2 n times for n pieces) rather than by
+    nested appends, which copy a subterm once per level of nesting. `print<T> value` joins them."""
     T = "Facets.Text"
     skip = skipped(types)
     defs, needs, order, containers = {}, {}, [], {}
 
     def fname(t):
         if t["kind"] in CONTAINER:
-            return f"print{CONTAINER[t['kind']]}{fname(inner(t))[len('print'):]}"
-        return f"print{PRIMITIVE.get(t['kind']) or t['member']['name']}"
+            return f"pieces{CONTAINER[t['kind']]}{fname(inner(t))[len('pieces'):]}"
+        return f"pieces{PRIMITIVE.get(t['kind']) or t['member']['name']}"
+
+    def piece(term):
+        return lambda after: f"(cons {term} {after})"
 
     def call(t, x):
         if t["kind"] == "nat":
-            return f"({T}::decimal {x})"
+            return piece(f"({T}::decimal {x})")
         if t["kind"] == "bool":
-            return f'(if {x} then {lit("true")} else {lit("false")})'
+            return piece(f"(if {x} then {lit('true')} else {lit('false')})")
         if t["kind"] == "string":
-            return f"(lexString (prim utf8_encode {x} : Bytes))"
+            return piece(f"({T}::lexString (prim utf8_encode {x} : Bytes))")
         if t["kind"] in CONTAINER:
             containers.setdefault(fname(t), t)
-            return f"({fname(t)} {x})"
-        if t["kind"] == "named" and "module" not in t["member"]:
-            return f"({fname(t)} {x})"
-        raise SystemExit(f"no printer for {json.dumps(t)}")
+        elif not (t["kind"] == "named" and "module" not in t["member"]):
+            raise SystemExit(f"no printer for {json.dumps(t)}")
+        return lambda after: f"({fname(t)} {x} {after})"
 
     def emit(name, parameters, body, calls, recursive=None, mutual=None):
-        defs[name] = {"name": name, "parameters": parameters, "result": "Bytes", "body": body, "mutual": mutual, "recursive": recursive}
+        defs[name] = {"name": name, "parameters": f"{parameters}, after : (List Bytes)", "result": "(List Bytes)",
+                      "body": body, "mutual": mutual, "recursive": recursive}
         needs[name] = calls - {name}
 
     def type_printer(kind, name, items, mutual):
@@ -185,22 +192,22 @@ def printers(types, module):
             arms = []
             for c, fields in items:
                 if not fields:
-                    arms.append(f'    | {q}.{c} => {lit(f"(ctor {q}.{c})")}')
+                    arms.append(f"    | {q}.{c} => (cons {lit(f'(ctor {q}.{c})')} after)")
                     continue
                 binders = [f"a{i}" for i in range(len(fields))]
-                parts = [lit(f"(ctor {q}.{c}")]
+                parts = [piece(lit(f"(ctor {q}.{c}"))]
                 for b, t in zip(binders, fields):
-                    parts += [lit(" "), call(t, b)]
+                    parts += [piece(lit(" ")), call(t, b)]
                     calls.update(printed_by(t))
-                arms.append(f"    | {q}.{c} {' '.join(binders)} => {join(parts + [lit(')')], T)}")
+                arms.append(f"    | {q}.{c} {' '.join(binders)} => {chain(parts + [piece(lit(')'))], 'after')}")
             body = "(match value\n" + "\n".join(arms) + ")"
         else:
-            parts = [lit(f"(record {q} {{")]
+            parts = [piece(lit(f"(record {q} {{"))]
             for i, (f, t) in enumerate(items):
-                parts += [lit(f'{", " if i else ""}{f} := '), call(t, f"(project value {f})")]
+                parts += [piece(lit(f"{', ' if i else ''}{f} := ")), call(t, f"(project value {f})")]
                 calls.update(printed_by(t))
-            body = join(parts + [lit("})")], T)
-        emit(f"print{name}", f"value : {q}", body, calls, "value" if mutual else None, mutual)
+            body = chain(parts + [piece(lit("})"))], "after")
+        emit(f"pieces{name}", f"value : {q}", body, calls, "value" if mutual else None, mutual)
 
     def printed_by(t):
         if t["kind"] in CONTAINER or (t["kind"] == "named" and "module" not in t["member"]):
@@ -210,12 +217,13 @@ def printers(types, module):
     def container_printer(name, t, mutual):
         e, ety = inner(t), spelled(inner(t), module)
         if t["kind"] == "list":
-            body = (f"(match items\n    | List.nil => {lit(f'(nil {ety})')}\n"
-                    f"    | List.cons head tail => {join([lit('(cons '), call(e, 'head'), lit(' '), f'({name} tail)', lit(')')], T)})")
+            rest = lambda after: f"({name} tail {after})"
+            body = (f"(match items\n    | List.nil => (cons {lit(f'(nil {ety})')} after)\n"
+                    f"    | List.cons head tail => {chain([piece(lit('(cons ')), call(e, 'head'), piece(lit(' ')), rest, piece(lit(')'))], 'after')})")
             emit(name, f"items : (List {ety})", body, printed_by(e) | {name}, "items", mutual)
         else:
-            body = (f"(match items\n    | Option.none => {lit(f'(ctor Option.none [{ety}])')}\n"
-                    f"    | Option.some inner => {join([lit(f'(ctor Option.some [{ety}] '), call(e, 'inner'), lit(')')], T)})")
+            body = (f"(match items\n    | Option.none => (cons {lit(f'(ctor Option.none [{ety}])')} after)\n"
+                    f"    | Option.some inner => {chain([piece(lit(f'(ctor Option.some [{ety}] ')), call(e, 'inner'), piece(lit(')'))], 'after')})")
             emit(name, f"items : (Option {ety})", body, printed_by(e), "items" if mutual else None, mutual)
 
     for kind, name, items in types:
@@ -225,30 +233,23 @@ def printers(types, module):
         group = f"Print{name}" if nested else None
         type_printer(kind, name, items, group)
         if nested:
-            order.append(f"print{name}")
+            order.append(f"pieces{name}")
             for pn, t in list(containers.items()):
                 if pn not in defs and named_in(t) == {name} and inner(t)["kind"] == "named":
                     container_printer(pn, t, group)
                     order.append(pn)
         else:
-            order.append(f"print{name}")
+            order.append(f"pieces{name}")
         for pn, t in list(containers.items()):
             if pn not in defs:
                 container_printer(pn, t, None)
             if pn not in order:
-                order.insert(order.index(f"print{name}"), pn)
-    return [defs[n] for n in ordered(defs, order, needs)]
-
-
-# Facets.Print's own two definitions, ahead of the printers: a string's bytes as a LexLean string literal.
-PRINT_PRELUDE = [
-    {"name": "escapeFrom", "parameters": "value : Bytes, offset : Nat, fuel : Nat, out : Bytes", "result": "Bytes", "mutual": None, "recursive": "fuel",
-     "body": r'''(match fuel
-    | Nat.zero => out
-    | Nat.succ more => (let byte : Nat := (Facets.Text::byteAt value offset); (if (byte =? (Facets.Text::noByte)) then out else (if (byte =? (Facets.Text::code 0x22)) then (escapeFrom value (offset + 1) more (Facets.Text::cat out 0x5c22)) else (if (byte =? (Facets.Text::code 0x5c)) then (escapeFrom value (offset + 1) more (Facets.Text::cat out 0x5c5c)) else (if ((byte <? (Facets.Text::code 0x20)) || ((byte =? (Facets.Text::code 0x25)) || (byte =? (Facets.Text::code 0x7f)))) then (escapeFrom value (offset + 1) more (Facets.Text::cat out (Facets.Text::cat 0x5c753030 (Facets.Text::cat (Facets.Text::digitGlyph (prim quotient byte (Facets.Text::hexBase) 0 : Nat)) (Facets.Text::digitGlyph (prim remainder byte (Facets.Text::hexBase) 0 : Nat)))))) else (if ((byte =? (Facets.Text::code 0xc2)) && (((Facets.Text::code 0x80) <=? (Facets.Text::byteAt value (offset + 1))) && ((Facets.Text::byteAt value (offset + 1)) <=? (Facets.Text::code 0x9f)))) then (escapeFrom value (offset + 2) more (Facets.Text::cat out (Facets.Text::cat 0x5c753030 (Facets.Text::cat (Facets.Text::digitGlyph (prim quotient (Facets.Text::byteAt value (offset + 1)) (Facets.Text::hexBase) 0 : Nat)) (Facets.Text::digitGlyph (prim remainder (Facets.Text::byteAt value (offset + 1)) (Facets.Text::hexBase) 0 : Nat)))))) else (escapeFrom value (offset + 1) more (Facets.Text::cat out (Facets.Text::byteOf byte))))))))))'''},
-    {"name": "lexString", "parameters": "value : Bytes", "result": "Bytes", "mutual": None, "recursive": None,
-     "body": r'''(Facets.Text::cat 0x22 (Facets.Text::cat (escapeFrom value 0 (prim length value : Nat) 0x) 0x22))'''},
-]
+                order.insert(order.index(f"pieces{name}"), pn)
+    printed = [defs[n] for n in ordered(defs, order, needs)]
+    joined = [{"name": f"print{name}", "parameters": f"value : {module}::{name}", "result": "Bytes", "mutual": None, "recursive": None,
+               "body": f"({T}::join (pieces{name} value (nil Bytes)))"}
+              for kind, name, items in types if name not in skip]
+    return printed + joined
 
 
 def decoders(types, module, other):
@@ -376,8 +377,7 @@ def main(snapshot_path, mode, module, *rest):
     if mode == "printer":
         (out_path,) = rest
         policy = policies(snapshot, PRINT_MODULE)
-        prelude = "".join(render(d) + "\n" for d in with_policies(PRINT_PRELUDE, policy))
-        text = module_text("Facets.Print", [module, "Facets.Text"], prelude, "\n".join(render(d) for d in with_policies(printers(types, module), policy)))
+        text = module_text("Facets.Print", [module, "Facets.Text"], "", "\n".join(render(d) for d in with_policies(printers(types, module), policy)))
     elif mode == "decoder":
         out_module, out_path, *others = rest
         other = dict(o.split("=", 1) for o in others)

@@ -14,12 +14,20 @@ definition{
 
 definition{
   name: cleanFrom,
-  parameters: [value : Bytes, offset : Nat, fuel : Nat, out : Bytes],
-  result: Bytes,
+  parameters: [value : Bytes, start : Nat, offset : Nat, fuel : Nat],
+  result: (List Bytes),
   body: (match fuel
-    | Nat.zero => out
-    | Nat.succ more => (let byte : Nat := (Facets.Text::byteAt value offset); (if (byte =? (Facets.Text::noByte)) then out else (if ((byte =? (Facets.Text::code (Facets.Text::tab))) || ((byte =? (Facets.Text::code (Facets.Text::newline))) || (byte =? (Facets.Text::code (Facets.Text::carriageReturn))))) then (cleanFrom value (offset + 1) more (Facets.Text::cat out (Facets.Text::space))) else (cleanFrom value (offset + 1) more (Facets.Text::cat out (Facets.Text::byteOf byte))))))),
+    | Nat.zero => (cons (Facets.Text::runTo value start offset) (nil Bytes))
+    | Nat.succ more => (let byte : Nat := (Facets.Text::byteAt value offset); (if (byte =? (Facets.Text::noByte)) then (cons (Facets.Text::runTo value start offset) (nil Bytes)) else (if ((byte =? (Facets.Text::code (Facets.Text::tab))) || ((byte =? (Facets.Text::code (Facets.Text::newline))) || (byte =? (Facets.Text::code (Facets.Text::carriageReturn))))) then (cons (Facets.Text::runTo value start offset) (cons (Facets.Text::space) (cleanFrom value (offset + 1) (offset + 1) more))) else (cleanFrom value start (offset + 1) more))))),
   recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: clean,
+  parameters: [value : Bytes],
+  result: Bytes,
+  body: (Facets.Text::join (cleanFrom value 0 0 (prim length value : Nat))),
   axioms: [Quot.sound, propext]
 }
 
@@ -27,17 +35,17 @@ definition{
   name: cell,
   parameters: [value : String],
   result: Bytes,
-  body: (let encoded : Bytes := (prim utf8_encode value : Bytes); (cleanFrom encoded 0 (prim length encoded : Nat) 0x)),
+  body: (clean (prim utf8_encode value : Bytes)),
   axioms: [Quot.sound, propext]
 }
 
 definition{
   name: rows,
-  parameters: [rank : Nat, construct : String, blocked : Nat, bodies : (List String)],
-  result: Bytes,
+  parameters: [prefix : Bytes, bodies : (List String), after : (List Bytes)],
+  result: (List Bytes),
   body: (match bodies
-    | List.nil => 0x
-    | List.cons head tail => (let ended : Bytes := (Facets.Text::cat (Facets.Text::join (cons (Facets.Text::decimal rank) (cons 0x09 (cons (cell construct) (cons 0x09 (cons (Facets.Text::decimal blocked) (cons 0x09 (cons (cell head) (cons 0x0a (nil Bytes)))))))))) (rows rank construct blocked tail)); ended)),
+    | List.nil => after
+    | List.cons head tail => (cons prefix (cons (cell head) (cons (Facets.Text::newline) (rows prefix tail after))))),
   recursive_argument: bodies,
   axioms: [Quot.sound, propext]
 }
@@ -45,10 +53,10 @@ definition{
 definition{
   name: rankRows,
   parameters: [ranks : (List UorXCore.Census::Rank), rank : Nat],
-  result: Bytes,
+  result: (List Bytes),
   body: (match ranks
-    | List.nil => 0x
-    | List.cons head tail => (let ended : Bytes := (Facets.Text::cat (rows rank (project head construct) (project head blocked) (project head bodies)) (rankRows tail (rank + 1))); ended)),
+    | List.nil => (nil Bytes)
+    | List.cons head tail => (rows (Facets.Text::join (cons (Facets.Text::decimal rank) (cons (Facets.Text::tab) (cons (cell (project head construct)) (cons (Facets.Text::tab) (cons (Facets.Text::decimal (project head blocked)) (cons (Facets.Text::tab) (nil Bytes)))))))) (project head bodies) (rankRows tail (rank + 1)))),
   recursive_argument: ranks,
   axioms: [Quot.sound, propext]
 }
@@ -57,14 +65,14 @@ definition{
   name: render,
   parameters: [ranks : (List UorXCore.Census::Rank)],
   result: Bytes,
-  body: (Facets.Text::cat 0x72616e6b09636f6e73747275637409626c6f636b656409626f64790a (rankRows ranks 1)),
+  body: (Facets.Text::join (cons 0x72616e6b09636f6e73747275637409626c6f636b656409626f64790a (rankRows ranks 1))),
   axioms: [Quot.sound, propext]
 }
 
 theorem{
   name: cleans_tabs_and_line_breaks_out_of_a_cell,
   parameters: [],
-  statement: ((cleanFrom 0x6109620a63 0 (prim length 0x6109620a63 : Nat) 0x) = 0x6120622063),
+  statement: ((clean 0x6109620a63) = 0x6120622063),
   proof: reflexivity{},
   axioms: [Quot.sound, propext]
 }

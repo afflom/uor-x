@@ -94,32 +94,32 @@ definition{
 
 definition{
   name: packageBlocks,
-  parameters: [packages : (List UorXCore.Structure::Package), index : Nat],
-  result: Bytes,
+  parameters: [packages : (List UorXCore.Structure::Package), index : Nat, after : (List Bytes)],
+  result: (List Bytes),
   body: (match packages
-    | List.nil => 0x
-    | List.cons head tail => (let ended : Bytes := (Facets.Text::cat (packageBlock head index) (packageBlocks tail (index + 1))); ended)),
+    | List.nil => after
+    | List.cons head tail => (cons (packageBlock head index) (packageBlocks tail (index + 1) after))),
   recursive_argument: packages,
   axioms: [Quot.sound, propext]
 }
 
 definition{
   name: dependsOn,
-  parameters: [from : Nat, targets : (List Nat)],
-  result: Bytes,
+  parameters: [from : Nat, targets : (List Nat), after : (List Bytes)],
+  result: (List Bytes),
   body: (match targets
-    | List.nil => 0x
-    | List.cons head tail => (let ended : Bytes := (Facets.Text::cat (Facets.Text::field 0x52656c6174696f6e73686970 (Facets.Text::join (cons (packageId from) (cons 0x20444550454e44535f4f4e20 (cons (packageId head) (nil Bytes)))))) (dependsOn from tail)); ended)),
+    | List.nil => after
+    | List.cons head tail => (cons (Facets.Text::field 0x52656c6174696f6e73686970 (Facets.Text::join (cons (packageId from) (cons 0x20444550454e44535f4f4e20 (cons (packageId head) (nil Bytes)))))) (dependsOn from tail after))),
   recursive_argument: targets
 }
 
 definition{
   name: relationships,
   parameters: [packages : (List UorXCore.Structure::Package), index : Nat],
-  result: Bytes,
+  result: (List Bytes),
   body: (match packages
-    | List.nil => 0x
-    | List.cons head tail => (let ended : Bytes := (Facets.Text::cat (dependsOn index (project head dependencies)) (relationships tail (index + 1))); ended)),
+    | List.nil => (nil Bytes)
+    | List.cons head tail => (dependsOn index (project head dependencies) (relationships tail (index + 1)))),
   recursive_argument: packages
 }
 
@@ -148,7 +148,7 @@ definition{
   name: generate,
   parameters: [structure : UorXCore.Structure::Structure],
   result: Bytes,
-  body: (Facets.Text::join (cons (header structure) (cons (packageBlocks (project structure packages) 0) (cons 0x0a (cons (describes structure) (cons (relationships (project structure packages) 0) (nil Bytes))))))),
+  body: (Facets.Text::join (cons (header structure) (packageBlocks (project structure packages) 0 (cons 0x0a (cons (describes structure) (relationships (project structure packages) 0)))))),
   axioms: [Quot.sound, propext]
 }
 

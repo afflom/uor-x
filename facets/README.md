@@ -10,13 +10,14 @@ bytes, keyed by its media type. `app` routes requests to them.
 | `Facets.Behaviour` | `text/x-lexlean;facet=behaviour` | `Program` | The program as a LexLean module: one definition per body (`body0`, ...) and `program`, whose body list is a balanced tree of `prim append` over one-body lists: halving at each level (`append` takes two lists), so no term nests deeper than about log2 n for n bodies. Checking that module with LexLean rebuilds the same core term. |
 | `Facets.Coverage` | `text/tab-separated-values` | `UorXCore.Census::frontier` | The coverage frontier: `rank construct blocked body`, one row per blocked body, the construct that blocks the most bodies first. Tabs and newlines in names become spaces. |
 | `Facets.Spdx` | `text/spdx` | `Structure` (from lock files) | An SPDX 2.3 tag-value document: one package per locked package, its purl, download location, checksum and declared licence (or `NOASSERTION`), `DESCRIBES` the root and `DEPENDS_ON` for every resolved dependency. |
-| `Facets.Effects` | `text/x-lexlean;facet=effects` | `UorXCore.Census::hostCalls` | A LexLean module of `Foundation.Sec::Asset` rows: one asset per distinct (host operation, body), indexing the module's `operations` and `components` lists. |
+| `Facets.Effects` | `text/x-lexlean;facet=effects` | `UorXCore.Census::hostCalls` | A LexLean module of `Foundation.Sec::Asset` rows: one asset per distinct (host operation, body), indexing the module's `operations` and `components` lists. Each list keeps its items in first-occurrence order. Distinct items and their ranks come from a stable bottom-up merge sort by bytes (`Facets.Text::before`), which keeps the first item of each run of equal keys, followed by a sort back by position. That is O(n log n) comparisons, and no list is searched or extended at its end. |
 | `Facets.Vectors` | `text/x-lexlean;facet=vectors` | `UorXCore.Census::runTests` | The program's own tests as Prism acceptance vectors: request `test <name>`, response `pass <outcome>` or `fail <outcome>` in core's outcome rendering. |
 
 Shared modules:
 
 * `Facets.Text`: byte-string helpers (digits in any glyph table, hex,
-  search, join, UTF-8, LexLean string literals `lexString`). Bytes are compared one byte at a time, because
+  search, join, UTF-8, LexLean string literals `lexString`, byte order `before`).
+  Bytes are compared one byte at a time, because
   `decide` cannot reduce `prim equal` or `prim slice` on `Bytes` in the pinned
   Lean. Every number comes from a table: a base is the length of its glyph
   table (`binaryGlyphs`, `decimalGlyphs`, `hexGlyphs`), the byte count is the
@@ -24,9 +25,22 @@ Shared modules:
   count and RFC 3629's trailing mark `10` (`utf8TrailMark`), a `\u` escape's
   width from its spelling (`shortEscape`), and the C0/C1 control ranges from
   ASCII (`controlCount` is the code of the space, `asciiCount` half the byte
-  count).
+  count). `before` orders bytes like `prim compare_bytes` (unsigned, with a prefix
+  first). It is written out byte by byte because the kernel cannot reduce
+  `compare_bytes`.
+
+  Output is built as a list of pieces and concatenated once by `join`. `join`
+  appends adjacent pairs, halving the list each round, so every byte is copied
+  about log2 k times for k pieces. `prim append` copies both of its operands, so
+  building bytes by nested appends (`cat head (rest tail)`, or `cat out x` in a
+  loop) would copy the text built so far once per step. A recursive writer
+  therefore takes the pieces that follow it (`after`) and conses its own pieces
+  in front of them. The writers are `consTerms`, `lines`, `escapeFrom`, `hexFrom`,
+  `digitsFrom`, every `Facets.Print::pieces<T>`, and each facet's rows. Plain
+  runs of a string are sliced whole, not copied a byte at a time.
 * `Facets.Print`: `print<T>` for every type of `UorXCore.Syntax`, writing a
-  value as the LexLean term that denotes it. Generated from core's types as
+  value as the LexLean term that denotes it. `print<T>` joins the pieces that
+  `pieces<T> value after` puts ahead of `after`. Generated from core's types as
   LexLean's semantic snapshot gives them (`tools/codecs.sh`); regenerate when
   core's syntax changes.
 * `Foundation.Sec` (vendored from UORust `app/src/Foundation/Sec.lex.tex`) and

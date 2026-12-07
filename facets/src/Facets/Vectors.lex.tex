@@ -38,13 +38,21 @@ definition{
 }
 
 definition{
+  name: vectorTerms,
+  parameters: [runs : (List UorXCore.Census::TestRun)],
+  result: (List Bytes),
+  body: (match runs
+    | List.nil => (nil Bytes)
+    | List.cons head tail => (cons (vector head) (vectorTerms tail))),
+  recursive_argument: runs,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
   name: vectors,
   parameters: [runs : (List UorXCore.Census::TestRun)],
   result: Bytes,
-  body: (match runs
-    | List.nil => 0x286e696c20556f72584661636574732e466f756e646174696f6e2e566965772e546578742e56312e4d6f64656c3a3a416363657074616e6365566563746f7229
-    | List.cons head tail => (let ended : Bytes := (Facets.Text::join (cons 0x28636f6e7320 (cons (vector head) (cons 0x20 (cons (vectors tail) (cons 0x29 (nil Bytes))))))); ended)),
-  recursive_argument: runs,
+  body: (Facets.Text::join (Facets.Text::consTerms (vectorTerms runs) 0x286e696c20556f72584661636574732e466f756e646174696f6e2e566965772e546578742e56312e4d6f64656c3a3a416363657074616e6365566563746f7229 (nil Bytes))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 

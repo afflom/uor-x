@@ -19,37 +19,182 @@ definition{
   body: (prim utf8_encode value : Bytes)
 }
 
+inductive{
+  name: Order,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: byKey, fields: []}, {name: byPosition, fields: []}]
+}
+
+structure{
+  name: Entry,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: key, type: Bytes}, {name: position, type: Nat}, {name: rank, type: Nat}]
+}
+
 definition{
-  name: indexIn,
-  parameters: [items : (List Bytes), value : Bytes, index : Nat],
-  result: (Option Nat),
-  body: (match items
-    | List.nil => (ctor Option.none [Nat])
-    | List.cons head tail => (if (Facets.Text::same head value) then (ctor Option.some [Nat] index) else (indexIn tail value (index + 1)))),
-  recursive_argument: items,
+  name: precedes,
+  parameters: [order : Order, left : Entry, right : Entry],
+  result: Bool,
+  body: (match order
+    | Order.byKey => (Facets.Text::before (project left key) (project right key))
+    | Order.byPosition => ((project left position) <? (project right position))),
   axioms: [Quot.sound, propext]
 }
 
 definition{
-  name: snoc,
-  parameters: [items : (List Bytes), value : Bytes],
-  result: (List Bytes),
+  name: merge,
+  parameters: [order : Order, left : (List Entry), right : (List Entry), fuel : Nat],
+  result: (List Entry),
+  body: (match fuel
+    | Nat.zero => (prim append left right : (List Entry))
+    | Nat.succ more => (match left
+      | List.nil => right
+      | List.cons leftHead leftTail => (match right
+        | List.nil => left
+        | List.cons rightHead rightTail => (if (precedes order rightHead leftHead) then (cons rightHead (merge order left rightTail more)) else (cons leftHead (merge order leftTail right more)))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: mergeRuns,
+  parameters: [order : Order, runs : (List (List Entry)), held : (Option (List Entry))],
+  result: (List (List Entry)),
+  body: (match runs
+    | List.nil => (match held
+      | Option.none => (nil (List Entry))
+      | Option.some kept => (cons kept (nil (List Entry))))
+    | List.cons head tail => (match held
+      | Option.none => (mergeRuns order tail (ctor Option.some [(List Entry)] head))
+      | Option.some kept => (cons (merge order kept head ((prim length kept : Nat) + (prim length head : Nat))) (mergeRuns order tail (ctor Option.none [(List Entry)]))))),
+  recursive_argument: runs,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: sortRounds,
+  parameters: [order : Order, runs : (List (List Entry)), rounds : Nat],
+  result: (List Entry),
+  body: (match rounds
+    | Nat.zero => (nil Entry)
+    | Nat.succ more => (match runs
+      | List.nil => (nil Entry)
+      | List.cons head tail => (match tail
+        | List.nil => head
+        | List.cons next after => (sortRounds order (mergeRuns order runs (ctor Option.none [(List Entry)])) more)))),
+  recursive_argument: rounds,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: singletons,
+  parameters: [entries : (List Entry)],
+  result: (List (List Entry)),
+  body: (match entries
+    | List.nil => (nil (List Entry))
+    | List.cons head tail => (cons (cons head (nil Entry)) (singletons tail))),
+  recursive_argument: entries
+}
+
+definition{
+  name: sorted,
+  parameters: [order : Order, entries : (List Entry)],
+  result: (List Entry),
+  body: (sortRounds order (singletons entries) (prim length entries : Nat)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: entriesFrom,
+  parameters: [items : (List Bytes), position : Nat],
+  result: (List Entry),
   body: (match items
-    | List.nil => (cons value (nil Bytes))
-    | List.cons head tail => (cons head (snoc tail value))),
+    | List.nil => (nil Entry)
+    | List.cons head tail => (cons (record Entry {key := head, position := position, rank := 0}) (entriesFrom tail (position + 1)))),
   recursive_argument: items
 }
 
 definition{
-  name: distinct,
-  parameters: [items : (List Bytes), seen : (List Bytes)],
+  name: runHeads,
+  parameters: [entries : (List Entry), previous : (Option Bytes)],
+  result: (List Entry),
+  body: (match entries
+    | List.nil => (nil Entry)
+    | List.cons head tail => (match previous
+      | Option.none => (cons head (runHeads tail (ctor Option.some [Bytes] (project head key))))
+      | Option.some seen => (if (Facets.Text::same seen (project head key)) then (runHeads tail previous) else (cons head (runHeads tail (ctor Option.some [Bytes] (project head key))))))),
+  recursive_argument: entries,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: ranked,
+  parameters: [entries : (List Entry), rank : Nat],
+  result: (List Entry),
+  body: (match entries
+    | List.nil => (nil Entry)
+    | List.cons head tail => (cons (record Entry {key := (project head key), position := (project head position), rank := rank}) (ranked tail (rank + 1)))),
+  recursive_argument: entries
+}
+
+definition{
+  name: firsts,
+  parameters: [byKey : (List Entry)],
+  result: (List Entry),
+  body: (ranked (sorted (ctor Order.byPosition) (runHeads byKey (ctor Option.none [Bytes]))) 0),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: keys,
+  parameters: [entries : (List Entry)],
   result: (List Bytes),
-  body: (match items
-    | List.nil => seen
-    | List.cons head tail => (match (indexIn seen head 0)
-      | Option.none => (distinct tail (snoc seen head))
-      | Option.some index => (distinct tail seen))),
-  recursive_argument: items,
+  body: (match entries
+    | List.nil => (nil Bytes)
+    | List.cons head tail => (cons (project head key) (keys tail))),
+  recursive_argument: entries
+}
+
+definition{
+  name: distinct,
+  parameters: [items : (List Bytes)],
+  result: (List Bytes),
+  body: (keys (firsts (sorted (ctor Order.byKey) (entriesFrom items 0)))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: labelled,
+  parameters: [byKey : (List Entry), heads : (List Entry)],
+  result: (List Entry),
+  body: (match byKey
+    | List.nil => (nil Entry)
+    | List.cons head tail => (match heads
+      | List.nil => (nil Entry)
+      | List.cons current later => (if (Facets.Text::same (project current key) (project head key)) then (cons (record Entry {key := (project head key), position := (project head position), rank := (project current rank)}) (labelled tail heads)) else (match later
+        | List.nil => (nil Entry)
+        | List.cons following others => (cons (record Entry {key := (project head key), position := (project head position), rank := (project following rank)}) (labelled tail later)))))),
+  recursive_argument: byKey,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rankList,
+  parameters: [entries : (List Entry)],
+  result: (List Nat),
+  body: (match entries
+    | List.nil => (nil Nat)
+    | List.cons head tail => (cons (project head rank) (rankList tail))),
+  recursive_argument: entries
+}
+
+definition{
+  name: ranks,
+  parameters: [items : (List Bytes)],
+  result: (List Nat),
+  body: (let byKey : (List Entry) := (sorted (ctor Order.byKey) (entriesFrom items 0)); (rankList (sorted (ctor Order.byPosition) (labelled byKey (sorted (ctor Order.byKey) (firsts byKey)))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -91,36 +236,50 @@ definition{
 }
 
 definition{
-  name: stringList,
+  name: literals,
   parameters: [items : (List Bytes)],
-  result: Bytes,
+  result: (List Bytes),
   body: (match items
-    | List.nil => 0x286e696c20537472696e6729
-    | List.cons head tail => (let ended : Bytes := (Facets.Text::join (cons 0x28636f6e7320 (cons (Facets.Text::lexString head) (cons 0x20 (cons (stringList tail) (cons 0x29 (nil Bytes))))))); ended)),
+    | List.nil => (nil Bytes)
+    | List.cons head tail => (cons (Facets.Text::lexString head) (literals tail))),
   recursive_argument: items,
   axioms: [Quot.sound, propext]
 }
 
 definition{
-  name: indexOrZero,
-  parameters: [items : (List Bytes), value : Bytes],
-  result: Nat,
-  body: (match (indexIn items value 0)
-    | Option.none => 0
-    | Option.some index => index),
+  name: stringList,
+  parameters: [items : (List Bytes)],
+  result: Bytes,
+  body: (Facets.Text::join (Facets.Text::consTerms (literals items) 0x286e696c20537472696e6729 (nil Bytes))),
   axioms: [Quot.sound, propext]
 }
 
 definition{
-  name: assets,
-  parameters: [effects : (List UorXCore.Structure::Effect), seen : (List Bytes), operations : (List Bytes), components : (List Bytes), index : Nat],
+  name: assetTerm,
+  parameters: [operation : Nat, component : Nat],
   result: Bytes,
-  body: (match effects
-    | List.nil => 0x286e696c20556f72584661636574732e466f756e646174696f6e2e5365633a3a417373657429
-    | List.cons head tail => (match (indexIn seen (pairKey head) 0)
-      | Option.some found => (assets tail seen operations components index)
-      | Option.none => (let ended : Bytes := (Facets.Text::join (cons 0x28636f6e7320287265636f726420556f72584661636574732e466f756e646174696f6e2e5365633a3a4173736574207b696e646578203a3d20 (cons (Facets.Text::decimal (indexOrZero operations (utf8 (project head operation)))) (cons 0x2c20636f6d706f6e656e74496e646578203a3d20 (cons (Facets.Text::decimal (indexOrZero components (utf8 (project head body)))) (cons 0x7d2920 (cons (assets tail (snoc seen (pairKey head)) operations components (index + 1)) (cons 0x29 (nil Bytes))))))))); ended))),
-  recursive_argument: effects,
+  body: (Facets.Text::join (cons 0x287265636f726420556f72584661636574732e466f756e646174696f6e2e5365633a3a4173736574207b696e646578203a3d20 (cons (Facets.Text::decimal operation) (cons 0x2c20636f6d706f6e656e74496e646578203a3d20 (cons (Facets.Text::decimal component) (cons 0x7d29 (nil Bytes)))))))
+}
+
+definition{
+  name: assetTerms,
+  parameters: [operations : (List Nat), components : (List Nat), kept : (List Entry), position : Nat],
+  result: (List Bytes),
+  body: (match operations
+    | List.nil => (nil Bytes)
+    | List.cons operation laterOperations => (match components
+      | List.nil => (nil Bytes)
+      | List.cons component laterComponents => (match kept
+        | List.nil => (nil Bytes)
+        | List.cons current later => (if ((project current position) =? position) then (cons (assetTerm operation component) (assetTerms laterOperations laterComponents later (position + 1))) else (assetTerms laterOperations laterComponents kept (position + 1)))))),
+  recursive_argument: operations
+}
+
+definition{
+  name: assets,
+  parameters: [effects : (List UorXCore.Structure::Effect)],
+  result: Bytes,
+  body: (Facets.Text::join (Facets.Text::consTerms (assetTerms (ranks (operationsOf effects)) (ranks (componentsOf effects)) (firsts (sorted (ctor Order.byKey) (entriesFrom (pairsOf effects) 0))) 0) 0x286e696c20556f72584661636574732e466f756e646174696f6e2e5365633a3a417373657429 (nil Bytes))),
   axioms: [Quot.sound, propext]
 }
 
@@ -128,14 +287,14 @@ definition{
   name: generate,
   parameters: [name : Bytes, effects : (List UorXCore.Structure::Effect)],
   result: Bytes,
-  body: (let operations : (List Bytes) := (distinct (operationsOf effects) (nil Bytes)); (let components : (List Bytes) := (distinct (componentsOf effects) (nil Bytes)); (Facets.Text::join (cons 0x5c626567696e7b6c65786c65616e7d7b (cons name (cons 0x7d0a5c757365676c6f73736172797b6c65786c65616e2e7374642e626f6f6c40312e322e307d0a5c757365676c6f73736172797b6c65786c65616e2e7374642e6e617440312e322e307d0a5c696d706f72746d6f64756c657b556f72584661636574732e466f756e646174696f6e2e5365637d0a5c7469746c657b4e61747572616c206e756d626572206164646974696f6e7d0a5c626567696e7b73656d616e7469636d6f64756c657d0a646566696e6974696f6e7b0a20206e616d653a206f7065726174696f6e732c0a2020706172616d65746572733a205b5d2c0a2020726573756c743a20284c69737420537472696e67292c0a2020626f64793a20 (cons (stringList operations) (cons 0x0a7d0a0a646566696e6974696f6e7b0a20206e616d653a20636f6d706f6e656e74732c0a2020706172616d65746572733a205b5d2c0a2020726573756c743a20284c69737420537472696e67292c0a2020626f64793a20 (cons (stringList components) (cons 0x0a7d0a0a646566696e6974696f6e7b0a20206e616d653a206173736574732c0a2020706172616d65746572733a205b5d2c0a2020726573756c743a20284c69737420556f72584661636574732e466f756e646174696f6e2e5365633a3a4173736574292c0a2020626f64793a20 (cons (assets effects (nil Bytes) operations components 0) (cons 0x0a7d0a5c656e647b73656d616e7469636d6f64756c657d0a5c656e647b6c65786c65616e7d0a (nil Bytes))))))))))))),
+  body: (let operations : (List Bytes) := (distinct (operationsOf effects)); (let components : (List Bytes) := (distinct (componentsOf effects)); (Facets.Text::join (cons 0x5c626567696e7b6c65786c65616e7d7b (cons name (cons 0x7d0a5c757365676c6f73736172797b6c65786c65616e2e7374642e626f6f6c40312e322e307d0a5c757365676c6f73736172797b6c65786c65616e2e7374642e6e617440312e322e307d0a5c696d706f72746d6f64756c657b556f72584661636574732e466f756e646174696f6e2e5365637d0a5c7469746c657b4e61747572616c206e756d626572206164646974696f6e7d0a5c626567696e7b73656d616e7469636d6f64756c657d0a646566696e6974696f6e7b0a20206e616d653a206f7065726174696f6e732c0a2020706172616d65746572733a205b5d2c0a2020726573756c743a20284c69737420537472696e67292c0a2020626f64793a20 (cons (stringList operations) (cons 0x0a7d0a0a646566696e6974696f6e7b0a20206e616d653a20636f6d706f6e656e74732c0a2020706172616d65746572733a205b5d2c0a2020726573756c743a20284c69737420537472696e67292c0a2020626f64793a20 (cons (stringList components) (cons 0x0a7d0a0a646566696e6974696f6e7b0a20206e616d653a206173736574732c0a2020706172616d65746572733a205b5d2c0a2020726573756c743a20284c69737420556f72584661636574732e466f756e646174696f6e2e5365633a3a4173736574292c0a2020626f64793a20 (cons (assets effects) (cons 0x0a7d0a5c656e647b73656d616e7469636d6f64756c657d0a5c656e647b6c65786c65616e7d0a (nil Bytes))))))))))))),
   axioms: [Quot.sound, propext]
 }
 
 theorem{
   name: keeps_each_operation_once_in_first_order,
   parameters: [],
-  statement: ((distinct (cons 0x66732e72656164 (cons 0x636c6f636b2e6e6f77 (cons 0x66732e72656164 (nil Bytes)))) (nil Bytes)) = (cons 0x66732e72656164 (cons 0x636c6f636b2e6e6f77 (nil Bytes)))),
+  statement: ((distinct (cons 0x66732e72656164 (cons 0x636c6f636b2e6e6f77 (cons 0x66732e72656164 (nil Bytes))))) = (cons 0x66732e72656164 (cons 0x636c6f636b2e6e6f77 (nil Bytes)))),
   proof: reflexivity{},
   axioms: [Quot.sound, propext]
 }
@@ -143,7 +302,23 @@ theorem{
 theorem{
   name: writes_no_asset_without_an_effect,
   parameters: [],
-  statement: ((assets (nil UorXCore.Structure::Effect) (nil Bytes) (nil Bytes) (nil Bytes) 0) = 0x286e696c20556f72584661636574732e466f756e646174696f6e2e5365633a3a417373657429),
+  statement: ((assets (nil UorXCore.Structure::Effect)) = 0x286e696c20556f72584661636574732e466f756e646174696f6e2e5365633a3a417373657429),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: ranks_each_item_by_its_first_occurrence,
+  parameters: [],
+  statement: ((ranks (cons 0x66732e72656164 (cons 0x636c6f636b2e6e6f77 (cons 0x66732e72656164 (cons 0x6e65742e676574 (cons 0x636c6f636b2e6e6f77 (nil Bytes))))))) = (cons 0 (cons 1 (cons 0 (cons 2 (cons 1 (nil Nat))))))),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: keeps_first_occurrences_unsorted,
+  parameters: [],
+  statement: ((distinct (cons 0x66732e72656164 (cons 0x636c6f636b2e6e6f77 (cons 0x66732e72656164 (cons 0x6e65742e676574 (cons 0x636c6f636b2e6e6f77 (nil Bytes))))))) = (cons 0x66732e72656164 (cons 0x636c6f636b2e6e6f77 (cons 0x6e65742e676574 (nil Bytes))))),
   proof: reflexivity{},
   axioms: [Quot.sound, propext]
 }

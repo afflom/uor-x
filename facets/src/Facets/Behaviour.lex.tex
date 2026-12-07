@@ -22,11 +22,11 @@ definition{
 
 definition{
   name: bodyDefinitions,
-  parameters: [bodies : (List UorXCore.Syntax::Body), index : Nat],
-  result: Bytes,
+  parameters: [bodies : (List UorXCore.Syntax::Body), index : Nat, after : (List Bytes)],
+  result: (List Bytes),
   body: (match bodies
-    | List.nil => 0x
-    | List.cons head tail => (let ended : Bytes := (Facets.Text::join (cons 0x646566696e6974696f6e7b0a20206e616d653a20 (cons (bodyName index) (cons 0x2c0a2020706172616d65746572733a205b5d2c0a2020726573756c743a20556f7258436f72652e53796e7461783a3a426f64792c0a2020626f64793a20 (cons (Facets.Print::printBody head) (cons 0x0a7d0a0a (cons (bodyDefinitions tail (index + 1)) (nil Bytes)))))))); ended)),
+    | List.nil => after
+    | List.cons head tail => (cons 0x646566696e6974696f6e7b0a20206e616d653a20 (cons (bodyName index) (cons 0x2c0a2020706172616d65746572733a205b5d2c0a2020726573756c743a20556f7258436f72652e53796e7461783a3a426f64792c0a2020626f64793a20 (Facets.Print::piecesBody head (cons 0x0a7d0a0a (bodyDefinitions tail (index + 1) after))))))),
   recursive_argument: bodies,
   axioms: [Quot.sound, propext]
 }
@@ -55,7 +55,7 @@ definition{
   name: programDefinition,
   parameters: [program : UorXCore.Syntax::Program],
   result: Bytes,
-  body: (let total : Nat := (bodyCount (project program bodies)); (Facets.Text::join (cons 0x646566696e6974696f6e7b0a20206e616d653a2070726f6772616d2c0a2020706172616d65746572733a205b5d2c0a2020726573756c743a20556f7258436f72652e53796e7461783a3a50726f6772616d2c0a2020626f64793a20287265636f726420556f7258436f72652e53796e7461783a3a50726f6772616d207b626f64696573203a3d20 (cons (bodyList 0 total total) (cons 0x2c2064696374696f6e617279203a3d20 (cons (Facets.Print::printListBinding (project program dictionary)) (cons 0x2c20706f696e7465725769647468203a3d20 (cons (Facets.Text::decimal (project program pointerWidth)) (cons 0x2c20626967456e6469616e203a3d20 (cons (if (project program bigEndian) then 0x74727565 else 0x66616c7365) (cons 0x2c20676c6f62616c73203a3d20 (cons (Facets.Text::decimal (project program globals)) (cons 0x7d290a7d0a (nil Bytes)))))))))))))),
+  body: (let total : Nat := (bodyCount (project program bodies)); (Facets.Text::join (cons 0x646566696e6974696f6e7b0a20206e616d653a2070726f6772616d2c0a2020706172616d65746572733a205b5d2c0a2020726573756c743a20556f7258436f72652e53796e7461783a3a50726f6772616d2c0a2020626f64793a20287265636f726420556f7258436f72652e53796e7461783a3a50726f6772616d207b626f64696573203a3d20 (cons (bodyList 0 total total) (cons 0x2c2064696374696f6e617279203a3d20 (Facets.Print::piecesListBinding (project program dictionary) (cons 0x2c20706f696e7465725769647468203a3d20 (cons (Facets.Text::decimal (project program pointerWidth)) (cons 0x2c20626967456e6469616e203a3d20 (cons (if (project program bigEndian) then 0x74727565 else 0x66616c7365) (cons 0x2c20676c6f62616c73203a3d20 (cons (Facets.Text::decimal (project program globals)) (cons 0x7d290a7d0a (nil Bytes)))))))))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -63,7 +63,7 @@ definition{
   name: generate,
   parameters: [name : Bytes, program : UorXCore.Syntax::Program],
   result: Bytes,
-  body: (Facets.Text::join (cons 0x5c626567696e7b6c65786c65616e7d7b (cons name (cons 0x7d0a5c757365676c6f73736172797b6c65786c65616e2e7374642e626f6f6c40312e322e307d0a5c757365676c6f73736172797b6c65786c65616e2e7374642e6e617440312e322e307d0a5c696d706f72746d6f64756c657b556f7258436f72652e53796e7461787d0a5c7469746c657b4e61747572616c206e756d626572206164646974696f6e7d0a5c626567696e7b73656d616e7469636d6f64756c657d0a (cons (bodyDefinitions (project program bodies) 0) (cons (programDefinition program) (cons 0x5c656e647b73656d616e7469636d6f64756c657d0a5c656e647b6c65786c65616e7d0a (nil Bytes)))))))),
+  body: (Facets.Text::join (cons 0x5c626567696e7b6c65786c65616e7d7b (cons name (cons 0x7d0a5c757365676c6f73736172797b6c65786c65616e2e7374642e626f6f6c40312e322e307d0a5c757365676c6f73736172797b6c65786c65616e2e7374642e6e617440312e322e307d0a5c696d706f72746d6f64756c657b556f7258436f72652e53796e7461787d0a5c7469746c657b4e61747572616c206e756d626572206164646974696f6e7d0a5c626567696e7b73656d616e7469636d6f64756c657d0a (bodyDefinitions (project program bodies) 0 (cons (programDefinition program) (cons 0x5c656e647b73656d616e7469636d6f64756c657d0a5c656e647b6c65786c65616e7d0a (nil Bytes)))))))),
   axioms: [Quot.sound, propext]
 }
 

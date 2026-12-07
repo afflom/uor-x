@@ -182,6 +182,25 @@ definition{
 }
 
 definition{
+  name: beforeFrom,
+  parameters: [left : Bytes, right : Bytes, offset : Nat, fuel : Nat],
+  result: Bool,
+  body: (match fuel
+    | Nat.zero => false
+    | Nat.succ more => (let leftByte : Nat := (byteAt left offset); (let rightByte : Nat := (byteAt right offset); (if (leftByte =? rightByte) then (if (leftByte =? (noByte)) then false else (beforeFrom left right (offset + 1) more)) else (if (leftByte =? (noByte)) then true else (if (rightByte =? (noByte)) then false else (leftByte <? rightByte))))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: before,
+  parameters: [left : Bytes, right : Bytes],
+  result: Bool,
+  body: (beforeFrom left right 0 ((prim length left : Nat) + 1)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
   name: cat,
   parameters: [left : Bytes, right : Bytes],
   result: Bytes,
@@ -189,13 +208,48 @@ definition{
 }
 
 definition{
+  name: sizeOf,
+  parameters: [items : (List Bytes)],
+  result: Nat,
+  body: (match items
+    | List.nil => 0
+    | List.cons head tail => (let ended : Nat := (1 + (sizeOf tail)); ended)),
+  recursive_argument: items
+}
+
+definition{
+  name: pairUp,
+  parameters: [parts : (List Bytes), held : (Option Bytes)],
+  result: (List Bytes),
+  body: (match parts
+    | List.nil => (match held
+      | Option.none => (nil Bytes)
+      | Option.some kept => (cons kept (nil Bytes)))
+    | List.cons head tail => (match held
+      | Option.none => (pairUp tail (ctor Option.some [Bytes] head))
+      | Option.some kept => (cons (cat kept head) (pairUp tail (ctor Option.none [Bytes]))))),
+  recursive_argument: parts
+}
+
+definition{
+  name: joinRounds,
+  parameters: [parts : (List Bytes), rounds : Nat],
+  result: Bytes,
+  body: (match rounds
+    | Nat.zero => 0x
+    | Nat.succ more => (match parts
+      | List.nil => 0x
+      | List.cons head tail => (match tail
+        | List.nil => head
+        | List.cons next after => (joinRounds (pairUp parts (ctor Option.none [Bytes])) more)))),
+  recursive_argument: rounds
+}
+
+definition{
   name: join,
   parameters: [parts : (List Bytes)],
   result: Bytes,
-  body: (match parts
-    | List.nil => 0x
-    | List.cons head tail => (let ended : Bytes := (cat head (join tail)); ended)),
-  recursive_argument: parts
+  body: (joinRounds parts (sizeOf parts))
 }
 
 definition{
@@ -264,11 +318,11 @@ definition{
 
 definition{
   name: digitsFrom,
-  parameters: [glyphs : Bytes, value : Nat, fuel : Nat, out : Bytes],
-  result: Bytes,
+  parameters: [glyphs : Bytes, value : Nat, fuel : Nat, out : (List Bytes)],
+  result: (List Bytes),
   body: (match fuel
     | Nat.zero => out
-    | Nat.succ more => (let base : Nat := (prim length glyphs : Nat); (if (value <? base) then (let ended : Bytes := (cat (piece glyphs value 1) out); ended) else (digitsFrom glyphs (prim quotient value base 0 : Nat) more (cat (piece glyphs (prim remainder value base 0 : Nat) 1) out))))),
+    | Nat.succ more => (let base : Nat := (prim length glyphs : Nat); (if (value <? base) then (cons (piece glyphs value 1) out) else (digitsFrom glyphs (prim quotient value base 0 : Nat) more (cons (piece glyphs (prim remainder value base 0 : Nat) 1) out))))),
   recursive_argument: fuel
 }
 
@@ -276,7 +330,7 @@ definition{
   name: digits,
   parameters: [glyphs : Bytes, value : Nat],
   result: Bytes,
-  body: (digitsFrom glyphs value (value + 1) 0x)
+  body: (join (digitsFrom glyphs value (value + 1) (nil Bytes)))
 }
 
 definition{
@@ -287,29 +341,29 @@ definition{
 }
 
 definition{
-  name: paddedFrom,
-  parameters: [zero : Bytes, width : Nat, fuel : Nat, out : Bytes],
-  result: Bytes,
-  body: (match fuel
-    | Nat.zero => out
-    | Nat.succ more => (if (width <=? (prim length out : Nat)) then out else (paddedFrom zero width more (cat zero out)))),
-  recursive_argument: fuel
+  name: repeated,
+  parameters: [part : Bytes, count : Nat, after : (List Bytes)],
+  result: (List Bytes),
+  body: (match count
+    | Nat.zero => after
+    | Nat.succ more => (cons part (repeated part more after))),
+  recursive_argument: count
 }
 
 definition{
   name: padded,
   parameters: [glyphs : Bytes, width : Nat, value : Nat],
   result: Bytes,
-  body: (paddedFrom (piece glyphs 0 1) width width (digits glyphs value))
+  body: (let written : Bytes := (digits glyphs value); (join (repeated (piece glyphs 0 1) (prim subtract width (prim length written : Nat) : Nat) (cons written (nil Bytes)))))
 }
 
 definition{
   name: hexFrom,
-  parameters: [value : Bytes, offset : Nat, fuel : Nat, out : Bytes],
-  result: Bytes,
+  parameters: [value : Bytes, offset : Nat, fuel : Nat],
+  result: (List Bytes),
   body: (match fuel
-    | Nat.zero => out
-    | Nat.succ more => (if ((byteAt value offset) <? (byteCount)) then (hexFrom value (offset + 1) more (cat out (cat (digitGlyph (prim quotient (byteAt value offset) (hexBase) 0 : Nat)) (digitGlyph (prim remainder (byteAt value offset) (hexBase) 0 : Nat))))) else out)),
+    | Nat.zero => (nil Bytes)
+    | Nat.succ more => (if ((byteAt value offset) <? (byteCount)) then (cons (digitGlyph (prim quotient (byteAt value offset) (hexBase) 0 : Nat)) (cons (digitGlyph (prim remainder (byteAt value offset) (hexBase) 0 : Nat)) (hexFrom value (offset + 1) more))) else (nil Bytes))),
   recursive_argument: fuel,
   axioms: [Quot.sound, propext]
 }
@@ -318,7 +372,7 @@ definition{
   name: hex,
   parameters: [value : Bytes],
   result: Bytes,
-  body: (hexFrom value 0 (prim length value : Nat) 0x),
+  body: (join (hexFrom value 0 (prim length value : Nat))),
   axioms: [Quot.sound, propext]
 }
 
@@ -466,11 +520,11 @@ definition{
 
 definition{
   name: utf8Trail,
-  parameters: [point : Nat, place : Nat, out : Bytes],
-  result: Bytes,
+  parameters: [point : Nat, place : Nat],
+  result: (List Bytes),
   body: (match place
-    | Nat.zero => out
-    | Nat.succ more => (let ended : Bytes := (utf8Trail point more (cat out (byteOf ((halved (byteCount) 1) + (prim remainder (prim quotient point (power (utf8Unit) more) 0 : Nat) (utf8Unit) 0 : Nat))))); ended)),
+    | Nat.zero => (nil Bytes)
+    | Nat.succ more => (cons (byteOf ((halved (byteCount) 1) + (prim remainder (prim quotient point (power (utf8Unit) more) 0 : Nat) (utf8Unit) 0 : Nat))) (utf8Trail point more))),
   recursive_argument: place
 }
 
@@ -478,7 +532,7 @@ definition{
   name: utf8,
   parameters: [point : Nat],
   result: Bytes,
-  body: (let count : Nat := (utf8Count point 1 (point + 1)); (let trail : Nat := (prim subtract count 1 : Nat); (let lead : Nat := (if (count <=? 1) then point else ((prim subtract (byteCount) (halved (byteCount) count) : Nat) + (prim quotient point (power (utf8Unit) trail) 0 : Nat))); (cat (byteOf lead) (utf8Trail point trail 0x)))))
+  body: (let count : Nat := (utf8Count point 1 (point + 1)); (let trail : Nat := (prim subtract count 1 : Nat); (let lead : Nat := (if (count <=? 1) then point else ((prim subtract (byteCount) (halved (byteCount) count) : Nat) + (prim quotient point (power (utf8Unit) trail) 0 : Nat))); (join (cons (byteOf lead) (utf8Trail point trail))))))
 }
 
 definition{
@@ -526,14 +580,21 @@ definition{
 }
 
 definition{
-  name: escapeFrom,
-  parameters: [value : Bytes, offset : Nat, fuel : Nat, out : Bytes],
+  name: runTo,
+  parameters: [value : Bytes, start : Nat, offset : Nat],
   result: Bytes,
+  body: (piece value start (prim subtract offset start : Nat))
+}
+
+definition{
+  name: escapeFrom,
+  parameters: [value : Bytes, start : Nat, offset : Nat, fuel : Nat, ending : (List Bytes)],
+  result: (List Bytes),
   body: (match fuel
-    | Nat.zero => out
-    | Nat.succ more => (let byte : Nat := (byteAt value offset); (if (byte =? (noByte)) then out else (if (byte =? (code (quote))) then (escapeFrom value (offset + 1) more (cat out (cat (backslash) (quote)))) else (if (byte =? (code (backslash))) then (escapeFrom value (offset + 1) more (cat out (cat (backslash) (backslash)))) else (if ((byte <? (controlCount)) || ((byte =? (code (percent))) || (byte =? (code (deleteControl))))) then (escapeFrom value (offset + 1) more (cat out (shortEscaped byte))) else (match (c1At value offset)
-      | Option.some point => (escapeFrom value (offset + (c1Width)) more (cat out (shortEscaped point)))
-      | Option.none => (escapeFrom value (offset + 1) more (cat out (byteOf byte)))))))))),
+    | Nat.zero => (cons (runTo value start offset) ending)
+    | Nat.succ more => (let byte : Nat := (byteAt value offset); (if (byte =? (noByte)) then (cons (runTo value start offset) ending) else (if (byte =? (code (quote))) then (cons (runTo value start offset) (cons (cat (backslash) (quote)) (escapeFrom value (offset + 1) (offset + 1) more ending))) else (if (byte =? (code (backslash))) then (cons (runTo value start offset) (cons (cat (backslash) (backslash)) (escapeFrom value (offset + 1) (offset + 1) more ending))) else (if ((byte <? (controlCount)) || ((byte =? (code (percent))) || (byte =? (code (deleteControl))))) then (cons (runTo value start offset) (cons (shortEscaped byte) (escapeFrom value (offset + 1) (offset + 1) more ending))) else (match (c1At value offset)
+      | Option.some point => (cons (runTo value start offset) (cons (shortEscaped point) (escapeFrom value (offset + (c1Width)) (offset + (c1Width)) more ending)))
+      | Option.none => (escapeFrom value start (offset + 1) more ending)))))))),
   recursive_argument: fuel,
   axioms: [Quot.sound, propext]
 }
@@ -542,39 +603,35 @@ definition{
   name: lexString,
   parameters: [value : Bytes],
   result: Bytes,
-  body: (cat (quote) (cat (escapeFrom value 0 (prim length value : Nat) 0x) (quote))),
+  body: (join (cons (quote) (escapeFrom value 0 0 (prim length value : Nat) (cons (quote) (nil Bytes))))),
   axioms: [Quot.sound, propext]
 }
 
 definition{
-  name: sizeOf,
+  name: consTerms,
+  parameters: [terms : (List Bytes), ending : Bytes, after : (List Bytes)],
+  result: (List Bytes),
+  body: (match terms
+    | List.nil => (cons ending after)
+    | List.cons head tail => (cons 0x28636f6e7320 (cons head (cons (space) (consTerms tail ending (cons 0x29 after)))))),
+  recursive_argument: terms
+}
+
+definition{
+  name: linesFrom,
   parameters: [items : (List Bytes)],
-  result: Nat,
+  result: (List Bytes),
   body: (match items
-    | List.nil => 0
-    | List.cons head tail => (let ended : Nat := (1 + (sizeOf tail)); ended)),
+    | List.nil => (nil Bytes)
+    | List.cons head tail => (cons head (cons (newline) (linesFrom tail)))),
   recursive_argument: items
-}
-
-definition{
-  name: member,
-  parameters: [value : Bytes, items : (List Bytes)],
-  result: Bool,
-  body: (match items
-    | List.nil => false
-    | List.cons head tail => (let ended : Bool := ((same head value) || (member value tail)); ended)),
-  recursive_argument: items,
-  axioms: [Quot.sound, propext]
 }
 
 definition{
   name: lines,
   parameters: [items : (List Bytes)],
   result: Bytes,
-  body: (match items
-    | List.nil => 0x
-    | List.cons head tail => (let ended : Bytes := (cat (line head) (lines tail)); ended)),
-  recursive_argument: items
+  body: (join (linesFrom items))
 }
 
 theorem{
@@ -734,6 +791,21 @@ theorem{
   statement: ((byteDigits) = 2),
   proof: reflexivity{},
   axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: orders_bytes_unsigned_and_prefix_first,
+  parameters: [],
+  statement: (((before 0x6162 0x6163) = true) /\ (((before 0x6163 0x6162) = false) /\ (((before 0x61 0x6162) = true) /\ (((before 0x6162 0x6162) = false) /\ ((before 0x7f 0x80) = true))))),
+  proof: decide{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: joins_in_order,
+  parameters: [],
+  statement: ((join (cons 0x61 (cons 0x62 (cons 0x63 (cons 0x64 (cons 0x65 (nil Bytes))))))) = 0x6162636465),
+  proof: reflexivity{}
 }
 \end{semanticmodule}
 \end{lexlean}
