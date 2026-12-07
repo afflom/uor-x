@@ -100,6 +100,8 @@ root and compares each with the tally (`rust/fixtures/guest.mjs`). When the gues
 `host/reference.mjs` answers the same request on prism-code's reference evaluator, to compare with.
 `host/profile.mjs CATALOG STORE PROFILE_GUEST UNIT` shows where a run's steps go, by function, on the
 profiling guest that `tools/guest.sh profile` builds.
+No tool or host script uses a regular expression: LexLean text is read by its structure (string
+literals, words, declarations, fields) with `tools/lexscan.py` and `host/scan.mjs`.
 The guest is uor-x's own (`guest/`, built by `tools/guest.sh`, pinned by κ in `host/program.mjs`):
 prism-code's evaluator guest with integers as wide as their values, so Js.Number's exact powers run.
 All three roots pass:

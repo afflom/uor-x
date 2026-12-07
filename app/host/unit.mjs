@@ -9,21 +9,69 @@
 // so a term may name another definition as `(name)` or `(Module::name)`. --program and
 // --structure name the definitions that hold the program (a core Program, or a Rust MIR
 // Program for --language rust) and the Structure; --tests names a (List Structure::Test)
-// that replaces the structure's tests. A --manifest is carried with its path, for
+// that replaces the structure's tests. A --manifest is carried with its path relative to `manifestBase`
+// (the plan's folder; the working folder for this command), so a unit's bytes do not depend on where the
+// workspace lies. It is for
 // the SPDX reader (Cargo.toml, Cargo.lock, package.json, package-lock.json, tsconfig.json).
 //
 // Format: "uor-x-unit 1\n", then records "<tag> <byte length>\n<payload>\n". The host appends `body`
 // records (library bodies) and `absent` records (paths no library holds) when a run asks for them
 // (host/library.mjs); a unit never carries them itself.
 import { readFileSync } from "node:fs";
+import { relative } from "node:path";
+import { identEnd, stringEnd } from "./scan.mjs";
 
+const isFieldChar = (c) => c === "_" || (c >= "a" && c <= "z");
+// Where a multi-line definition's body ends: before the next ",\n  <field>: " or the closing "\n}" line.
+function bodyEnd(text, i) {
+  for (let j = i; j < text.length; ) {
+    if (text[j] === '"') { j = stringEnd(text, j); continue; }
+    if (text.startsWith(",\n  ", j)) {
+      let k = j + ",\n  ".length;
+      while (isFieldChar(text[k])) k += 1;
+      if (k > j + ",\n  ".length && text.startsWith(": ", k)) return j;
+    }
+    if (text.startsWith("\n}", j) && (j + 2 === text.length || text[j + 2] === "\n")) return j;
+    j += 1;
+  }
+  return text.length;
+}
+// The fields a one-line definition may carry after its body.
+const TRAILING = [", axioms: ", ", executable: ", ", recursive_argument: "];
+
+/**
+ * Every definition of a LexLean module as [name, body term], as it is written: the multi-line ones
+ * ("definition{\n  name: N,\n ... \n  body: B" up to the next field or the closing brace), then the one-line ones
+ * of no parameters ("definition{name: N, parameters: [], result: R, body: B[, <field>: ...]}").
+ */
 export function definitions(text) {
-  const out = [];
-  const re = /^definition\{\n  name: (\w+),\n[\s\S]*?\n  body: ([\s\S]*?)(?=,\n  [a-z_]+: |\n\}$)/gm;
-  for (const m of text.matchAll(re)) out.push([m[1], m[2]]);
-  const one = /^definition\{name: (\w+), parameters: \[\], result: [^\n]*?, body: (.*?)(?:, (?:axioms|executable|recursive_argument): [^\n]*)?\}$/gm;
-  for (const m of text.matchAll(one)) out.push([m[1], m[2]]);
-  return out;
+  const lines = text.split("\n");
+  const multi = [], one = [];
+  let at = 0;
+  for (const line of lines) {
+    if (line === "definition{") {
+      const head = "definition{\n  name: ";
+      if (text.startsWith(head, at)) {
+        const nameAt = at + head.length, nameEnd = identEnd(text, nameAt);
+        const bodyAt = text.indexOf("\n  body: ", nameEnd);
+        if (text[nameEnd] === "," && bodyAt >= 0) {
+          const start = bodyAt + "\n  body: ".length;
+          multi.push([text.slice(nameAt, nameEnd), text.slice(start, bodyEnd(text, start))]);
+        }
+      }
+    } else if (line.startsWith("definition{name: ") && line.endsWith("}")) {
+      const nameAt = "definition{name: ".length, nameEnd = identEnd(line, nameAt);
+      const rest = line.slice(nameEnd);
+      const bodyAt = rest.indexOf(", body: ");
+      if (nameEnd > nameAt && rest.startsWith(", parameters: [], result: ") && bodyAt >= 0) {
+        const body = rest.slice(bodyAt + ", body: ".length, -1);
+        const cut = Math.min(...TRAILING.map((t) => body.indexOf(t)).filter((i) => i >= 0), body.length);
+        one.push([line.slice(nameAt, nameEnd), body.slice(0, cut)]);
+      }
+    }
+    at += line.length + 1;
+  }
+  return [...multi, ...one];
 }
 
 // A Structure term from the front end's structure.json (uorx-mir dump / embed).
@@ -54,7 +102,7 @@ export function structureTerm(j) {
 /** A (List Structure::Test) term from test records { name, body, expectsPanic }. */
 export const testsTerm = (tests) => list(`${S}::Test`, tests.map((t) => `(record ${S}::Test {name := ${str(t.name)}, body := ${str(t.body)}, expectsPanic := ${t.expectsPanic ? "true" : "false"}})`));
 
-export function container({ name, language = "core", modules = [], program, structure, structureJson, tests, testList, manifests = [], fuel }) {
+export function container({ name, language = "core", modules = [], program, structure, structureJson, tests, testList, manifests = [], manifestBase = process.cwd(), fuel }) {
   const parts = [Buffer.from("uor-x-unit 1\n")];
   const record = (tag, payload) => {
     const bytes = Buffer.isBuffer(payload) ? payload : Buffer.from(payload);
@@ -70,7 +118,7 @@ export function container({ name, language = "core", modules = [], program, stru
   else if (structureJson) record("structure", structureTerm(JSON.parse(readFileSync(structureJson, "utf8"))));
   if (tests) record("tests", `(${tests})`);
   else if (testList) record("tests", testsTerm(testList));
-  for (const path of manifests) record("manifest", Buffer.concat([Buffer.from(path + "\n"), readFileSync(path)]));
+  for (const path of manifests) record("manifest", Buffer.concat([Buffer.from(relative(manifestBase, path) + "\n"), readFileSync(path)]));
   return Buffer.concat(parts);
 }
 
@@ -78,7 +126,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const a = { modules: [], manifests: [] };
   const argv = process.argv.slice(2);
   for (let i = 0; i < argv.length; i += 2) {
-    const [k, v] = [argv[i].replace(/^--/, ""), argv[i + 1]];
+    const [k, v] = [argv[i].startsWith("--") ? argv[i].slice(2) : argv[i], argv[i + 1]];
     if (k === "module") a.modules.push(v);
     else if (k === "manifest") a.manifests.push(v);
     else if (k === "structure-json") a.structureJson = v;

@@ -14,7 +14,10 @@ bytes. A constructor or record is matched by its name after the last `::`, so
 definition: it is looked up in `env`, a list of (name, term). All recursion is
 on `fuel`. Types with a field of a function type are skipped.
 """
-import re, sys, pathlib
+import sys, pathlib
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import lexscan  # noqa: E402
 
 src_path, MOD, OUT_MOD, out_path, *others = sys.argv[1:]
 OTHER = dict(o.split("=") for o in others)  # type-module -> decoder-module
@@ -24,25 +27,9 @@ TT = f"{TM}::Term"
 TXT = "UorXFacets.Facets.Text"
 ENV = f"(List (Bytes * {TT}))"
 
-def split_top(s):
-    out, depth, cur = [], 0, ""
-    for ch in s:
-        if ch in "([{": depth += 1
-        if ch in ")]}": depth -= 1
-        if ch == "," and depth == 0:
-            out.append(cur.strip()); cur = ""
-        else:
-            cur += ch
-    if cur.strip(): out.append(cur.strip())
-    return out
+split_top = lexscan.split_top
 
-decls = []
-for m in re.finditer(r"(inductive|structure)\{\s*name: (\w+),.*?(constructors|fields): \[(.*?)\]\s*\n\}", SRC, re.S):
-    kind, name, body = m.group(1), m.group(2), m.group(4)
-    items = []
-    for it in re.finditer(r"\{name: (\w+), (fields|type): (\[.*?\]|[^}]+?)\}(?=,|\s*$|\n)", body, re.S):
-        items.append((it.group(1), split_top(it.group(3).strip()[1:-1]) if kind == "inductive" else it.group(3).strip()))
-    decls.append((kind, name, items))
+decls = lexscan.types(SRC)
 names = {n for _, n, _ in decls}
 
 def ftypes(kind, items):
@@ -53,21 +40,21 @@ changed = True
 while changed:
     changed = False
     for k, n, its in decls:
-        if n not in skip and any(re.search(r"\b%s\b" % s, t) for t in ftypes(k, its) for s in skip):
+        if n not in skip and any(s in lexscan.names_in(t) for t in ftypes(k, its) for s in skip):
             skip.add(n); changed = True
 
 def qual(t):
     t = t.strip()
-    m = re.fullmatch(r"\((List|Option) (.+)\)", t)
-    if m: return f"({m.group(1)} {qual(m.group(2))})"
+    m = lexscan.wrapped(t)
+    if m: return f"({m[0]} {qual(m[1])})"
     if t in names: return f"{MOD}::{t}"
     if "::" in t: return t
     return t
 
 def key(t):
     t = t.strip()
-    m = re.fullmatch(r"\((List|Option) (.+)\)", t)
-    if m: return m.group(1) + key(m.group(2))
+    m = lexscan.wrapped(t)
+    if m: return m[0] + key(m[1])
     return t.split("::")[-1].replace(".", "")
 
 containers = {}
@@ -78,9 +65,9 @@ def call(t, term):
     if t == "Bool": return f"({TM}::boolOf {term})"
     if t == "String": return f"({TM}::stringOf env {term})"
     if t == "Bytes": return f"({TM}::bytesOf {term})"
-    m = re.fullmatch(r"\((List|Option) (.+)\)", t)
+    m = lexscan.wrapped(t)
     if m:
-        containers[f"decode{key(t)}"] = (m.group(1), m.group(2).strip())
+        containers[f"decode{key(t)}"] = m
         return f"(decode{key(t)} env more {term})"
     if t in names: return f"(decode{t} env more {term})"
     if "::" in t:
@@ -148,7 +135,7 @@ def container_decoder(dname, kind, elem, mutual):
 for kind, name, items in decls:
     if name in skip: continue
     types = ftypes(kind, items)
-    nested = any(re.search(r"\b%s\b" % name, t) for t in types)
+    nested = any(name in lexscan.names_in(t) for t in types)
     before = set(containers)
     group = f"Decode{name}" if nested else None
     decl_decoder(kind, name, items, group)
@@ -157,17 +144,17 @@ for kind, name, items in decls:
             container_decoder(dn, k, e, group if (nested and key(e) == name) else None)
 
 # A type that refers to itself directly (Cells in Cells) is plain recursion: `mutual` is only for a group.
-for g in {m.group(1) for d in defs.values() for m in [re.search(r"mutual: (\w+)", d)] if m}:
+for g in {m for d in defs.values() for m in [lexscan.after(d, "mutual: ")] if m}:
     members = [n for n, d in defs.items() if f"mutual: {g}" in d]
     if len(members) == 1:
         defs[members[0]] = defs[members[0]].replace(f",\n  mutual: {g}", "")
 
-def deps(n): return set(re.findall(r"\((decode\w+) env", defs[n])) - {n}
+def deps(n): return lexscan.called(defs[n], "decode", " env") - {n}
 final, placed, pending = [], set(), list(order)
 while pending:
     for n in list(pending):
-        mut = re.search(r"mutual: (\w+)", defs[n])
-        group = [m for m in pending if mut and f"mutual: {mut.group(1)}" in defs[m]] if mut else [n]
+        mut = lexscan.after(defs[n], "mutual: ")
+        group = [m for m in pending if f"mutual: {mut}" in defs[m]] if mut else [n]
         if (set().union(*(deps(g) for g in group)) - set(group)) <= placed:
             for g in group:
                 final.append(g); placed.add(g); pending.remove(g)

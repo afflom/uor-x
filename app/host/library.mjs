@@ -16,14 +16,24 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, kappa } from "prism-code";
 import { definitions } from "./unit.mjs";
+import { isIdent, literalAfter, literals } from "./scan.mjs";
 
 export const INDEX_SCHEMA = "uor-x/library-index/1";
 
-// The first field of a body record is its path, a LexLean string literal (escapes as in JSON: \" \\ \uXXXX).
-const PATH = /^\(record (?:[\w.]+::)?Body \{path := ("(?:[^"\\]|\\.)*")/;
-const STRING = /"(?:[^"\\]|\\.)*"/g;
+// A LexLean string literal's text (its escapes are JSON's: \" \\ \uXXXX), or null when JSON reads it otherwise.
+const textOf = (literal) => { try { return JSON.parse(literal); } catch { return null; } };
 /** The distinct paths `has` holds that `text` names as string literals, sorted. */
-const named = (text, has) => [...new Set([...text.matchAll(STRING)].map((m) => { try { return JSON.parse(m[0]); } catch { return null; } }))].filter((p) => p !== null && has(p)).sort();
+const named = (text, has) => [...new Set(literals(text).map((l) => textOf(l.literal)))].filter((p) => p !== null && has(p)).sort();
+// The first field of a body record is its path: "(record [<Module>::]Body {path := "<path>", ...".
+function pathOf(term) {
+  const open = term.indexOf(" {path := ");
+  if (!term.startsWith("(record ") || open < 0) return null;
+  const type = term.slice("(record ".length, open);
+  const [module, short] = type.includes("::") ? [type.slice(0, type.lastIndexOf("::")), type.slice(type.lastIndexOf("::") + 2)] : ["", type];
+  if (short !== "Body" || [...module].some((c) => c !== "." && !isIdent(c))) return null;
+  const found = literalAfter(term, " {path := ", open);
+  return found ? textOf(found.literal) : null;
+}
 
 /** Store every body of the package folder `dir` (one `.lex.tex` per body) and its index; give the index κ. */
 export function storeLibrary(dir, store) {
@@ -31,9 +41,8 @@ export function storeLibrary(dir, store) {
   const terms = new Map();
   for (const file of readdirSync(dir).filter((f) => f.endsWith(".lex.tex")).sort()) {
     for (const [name, term] of definitions(readFileSync(join(dir, file), "utf8"))) {
-      const m = PATH.exec(term);
-      if (!m) throw new Error(`${file}: ${name} is not a body record`);
-      const path = JSON.parse(m[1]);
+      const path = pathOf(term);
+      if (path === null) throw new Error(`${file}: ${name} is not a body record`);
       const label = store.put(new TextEncoder().encode(term));
       if (bodies[path] && bodies[path] !== label) throw new Error(`${file}: two bodies have the path ${path}`);
       bodies[path] = label;

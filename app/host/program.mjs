@@ -16,6 +16,7 @@
 import { readFileSync } from "node:fs";
 import { kappa } from "prism-code";
 import { journey } from "./prism.mjs";
+import { hexBytes } from "./scan.mjs";
 
 const { closureDigest, JETS, GUEST_PRIMITIVES } = await journey("model-guest.mjs");
 const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("model-eval.mjs");
@@ -136,7 +137,7 @@ export function encodeProgram(snapshot, { jets = JETS } = {}) {
       switch (t.kind) {
         case "var": return env.has(t.name) ? emit(KIND.var, env.get(t.name)) : refuse("guest.program", `${name} uses ${t.name}, which it does not bind`);
         case "nat": case "integer": return number(t.value);
-        case "bytes": { const bytes = t.hex.match(/../g)?.map((b) => parseInt(b, 16)) ?? []; return emit(KIND.bytes, keep(bytes), bytes.length); }
+        case "bytes": { const bytes = [...hexBytes(t.hex)]; return emit(KIND.bytes, keep(bytes), bytes.length); }
         case "string": { const bytes = [...new TextEncoder().encode(t.value)]; return emit(KIND.string, keep(bytes), bytes.length); }
         case "bool": return emit(KIND.bool, t.value ? 1 : 0);
         case "unit": return emit(KIND.unit);
@@ -206,7 +207,7 @@ function folding({ declared, resolve, constructorName }) {
     const v = (x, e = env) => value(x, e, here);
     switch (t.kind) {
       case "nat": case "integer": return BigInt(t.value);
-      case "bytes": return Uint8Array.from(t.hex.match(/../g) ?? [], (b) => parseInt(b, 16));
+      case "bytes": return hexBytes(t.hex);
       case "string": case "bool": return t.value;
       case "unit": return null;
       case "var": if (!env.has(t.name)) throw NOT_CONSTANT; return env.get(t.name);

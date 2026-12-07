@@ -9,35 +9,19 @@ group. Re-run whenever core's Syntax changes:
 
     python3 tools/gen_printer.py && python3 tools/lexsrc.py facets
 """
-import re, pathlib
+import pathlib, sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import lexscan  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = (ROOT / "core/src/Syntax.lex.tex").read_text()
 MOD = "UorXCore.Syntax"
 T = "Facets.Text"
 
-def split_top(s):
-    out, depth, cur = [], 0, ""
-    for ch in s:
-        if ch in "([{": depth += 1
-        if ch in ")]}": depth -= 1
-        if ch == "," and depth == 0:
-            out.append(cur.strip()); cur = ""
-        else:
-            cur += ch
-    if cur.strip(): out.append(cur.strip())
-    return out
+split_top = lexscan.split_top
 
-decls = []  # (kind, name, items)
-for m in re.finditer(r"(inductive|structure)\{\s*name: (\w+),.*?(constructors|fields): \[(.*?)\]\s*\n\}", SRC, re.S):
-    kind, name, body = m.group(1), m.group(2), m.group(4)
-    items = []
-    for it in re.finditer(r"\{name: (\w+), (fields|type): (\[.*?\]|[^}]+?)\}(?=,|\s*$|\n)", body, re.S):
-        if kind == "inductive":
-            items.append((it.group(1), split_top(it.group(3).strip()[1:-1])))
-        else:
-            items.append((it.group(1), it.group(3).strip()))
-    decls.append((kind, name, items))
+decls = lexscan.types(SRC)  # (kind, name, items)
 
 names = {n for _, n, _ in decls}
 
@@ -49,21 +33,21 @@ while changed:
     for k, n, its in decls:
         if n in skip: continue
         types = [f for _, f in its] if k == "structure" else [x for _, fs in its for x in fs]
-        if any(re.search(r"\b%s\b" % s, t) for t in types for s in skip):
+        if any(s in lexscan.names_in(t) for t in types for s in skip):
             skip.add(n); changed = True
 
 def tyname(t):
     t = t.strip()
-    m = re.fullmatch(r"\((List|Option) (.+)\)", t)
-    if m: return f"({m.group(1)} {tyname(m.group(2))})"
-    m = re.fullmatch(r"\((.+) \* (.+)\)", t)
-    if m: return f"({tyname(m.group(1))} * {tyname(m.group(2))})"
+    m = lexscan.wrapped(t)
+    if m: return f"({m[0]} {tyname(m[1])})"
+    m = lexscan.pair(t)
+    if m: return f"({tyname(m[0])} * {tyname(m[1])})"
     return f"{MOD}::{t}" if t in names else t
 
 def fname(t):
     t = t.strip()
-    m = re.fullmatch(r"\((List|Option) (.+)\)", t)
-    if m: return f"print{m.group(1)}{fname(m.group(2))[5:]}"
+    m = lexscan.wrapped(t)
+    if m: return f"print{m[0]}{fname(m[1])[5:]}"
     return f"print{t}"
 
 needed_lists = {}  # printer name -> (kind, elem type)
@@ -72,9 +56,9 @@ def printer_call(t, x):
     if t == "Nat": return f"({T}::decimal {x})"
     if t == "Bool": return f'(if {x} then b"true" else b"false")'
     if t == "String": return f"(lexString (prim utf8_encode {x} : Bytes))"
-    m = re.fullmatch(r"\((List|Option) (.+)\)", t)
+    m = lexscan.wrapped(t)
     if m:
-        needed_lists[fname(t)] = (m.group(1), m.group(2).strip())
+        needed_lists[fname(t)] = m
         return f"({fname(t)} {x})"
     if t in names: return f"({fname(t)} {x})"
     raise SystemExit(f"no printer for {t}")
@@ -139,7 +123,7 @@ def list_printer(pname, kind, elem, mutual=None):
 for kind, name, items in decls:
     if name in skip: continue
     types = [f for _, f in items] if kind == "structure" else [x for _, fs in items for x in fs]
-    self_nested = any(re.search(r"\b%s\b" % name, t) for t in types)
+    self_nested = any(name in lexscan.names_in(t) for t in types)
     before = set(needed_lists)
     if self_nested:
         group = f"Print{name}"
@@ -161,15 +145,15 @@ for kind, name, items in decls:
 
 # A list printer's element printer must come first; Nat/Bool/String lists need none.
 def deps(n):
-    return set(re.findall(r"\((print\w+) ", defs[n])) - {n}
+    return lexscan.called(defs[n], "print", " ") - {n}
 
 final, placed = [], set()
 pending = list(order)
 while pending:
     progress = False
     for n in list(pending):
-        mut = re.search(r"mutual: (\w+)", defs[n])
-        group = [m for m in pending if mut and f"mutual: {mut.group(1)}" in defs[m]] if mut else [n]
+        mut = lexscan.after(defs[n], "mutual: ")
+        group = [m for m in pending if f"mutual: {mut}" in defs[m]] if mut else [n]
         need = set().union(*(deps(g) for g in group)) - set(group)
         if need <= placed:
             for g in group:
@@ -205,7 +189,7 @@ definition{{
 
 """
 # A type that refers to itself directly (Cells in Cells) is plain recursion: `mutual` is only for a group.
-for g in {m.group(1) for d in defs.values() for m in [re.search(r"mutual: (\w+)", d)] if m}:
+for g in {m for d in defs.values() for m in [lexscan.after(d, "mutual: ")] if m}:
     members = [n for n, d in defs.items() if f"mutual: {g}" in d]
     if len(members) == 1:
         defs[members[0]] = defs[members[0]].replace(f",\n  mutual: {g}", "")

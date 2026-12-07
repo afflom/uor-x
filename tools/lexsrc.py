@@ -12,9 +12,11 @@ converts every `authoring/**/*.lex.src` under the package to the same path
 under `src/` with the `.lex.tex` suffix. The `.lex.tex` files are generated:
 edit the `.lex.src` files.
 """
-import pathlib, re, sys
+import pathlib, sys
 
-LIT = re.compile(r'(?<![\w"])b"((?:[^"\\]|\\.)*)"')
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import lexscan  # noqa: E402
+
 ESC = {"n": b"\n", "t": b"\t", "r": b"\r", '"': b'"', "\\": b"\\", "0": b"\0"}
 
 def decode(body: str) -> bytes:
@@ -30,7 +32,19 @@ def decode(body: str) -> bytes:
     return bytes(out)
 
 def convert(text: str) -> str:
-    return LIT.sub(lambda m: "0x" + decode(m.group(1)).hex(), text)
+    """`text` with each `b"..."` literal (a `b` that ends no word, then a string) written as `0x` hex."""
+    out, at, i = [], 0, 0
+    while i < len(text):
+        if text[i] == '"':
+            end = lexscan.string_end(text, i)
+            if i > 0 and text[i - 1] == "b" and (i == 1 or text[i - 2] not in lexscan.IDENT and text[i - 2] != '"'):
+                out.append(text[at:i - 1] + "0x" + decode(text[i + 1:end - 1]).hex())
+                at = end
+            i = end
+        else:
+            i += 1
+    out.append(text[at:])
+    return "".join(out)
 
 def main(pkg: str) -> None:
     root = pathlib.Path(pkg)

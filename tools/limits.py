@@ -12,10 +12,40 @@ When LexLean still finds a limit exceeded (its builtin lexicons count too), `pyt
 MEMBER_DIR OUTPUT...` raises that limit in MEMBER_DIR/lexlean.toml: to the value LexLean observed when
 it names one, else to twice the configured value. It exits 0 when it raised one (run again), else 1.
 """
-import pathlib, re, sys
+import pathlib, sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import lexscan  # noqa: E402
 
 WIDEST = 2 ** 63 - 1  # LexLean reads limits as i64 (it refuses 2**64 - 1 as "too large to fit")
-EXCEEDED = re.compile(r"(max_[a-z_]+|child_[a-z_]+) exceeded[^\n]*?configured (\d+)(?:, observed (\d+))?")
+LETTERS = set("abcdefghijklmnopqrstuvwxyz_")
+
+
+def exceeded(text):
+    """The first limit LexLean reports exceeded in `text` ("<field> exceeded ... configured N[, observed M]"):
+    (field, configured, observed or None), or None."""
+    for line in text.split("\n"):
+        at = line.find(" exceeded")
+        while at >= 0:
+            start = at
+            while start > 0 and line[start - 1] in LETTERS:
+                start -= 1
+            field, rest = line[start:at], line[at:]
+            configured = None
+            if field.startswith(("max_", "child_")) and "configured " in rest:
+                after_configured = rest[rest.index("configured ") + len("configured "):]
+                digits = after_configured[:len(after_configured) - len(after_configured.lstrip("0123456789"))]
+                if digits:
+                    configured = int(digits)
+                    tail = after_configured[len(digits):]
+                    observed = None
+                    if tail.startswith(", observed "):
+                        o = tail[len(", observed "):]
+                        o = o[:len(o) - len(o.lstrip("0123456789"))]
+                        observed = int(o) if o else None
+                    return field, configured, observed
+            at = line.find(" exceeded", at + 1)
+    return None
 
 
 def derived(roots):
@@ -32,14 +62,13 @@ def derived(roots):
 
 
 def raise_exceeded(member, texts):
-    found = EXCEEDED.search("\n".join(texts))
+    found = exceeded("\n".join(texts))
     if not found:
         return False
-    field, configured, observed = found.group(1), int(found.group(2)), found.group(3)
-    wanted = int(observed) if observed else 2 * configured
+    field, configured, observed = found
+    wanted = observed if observed else 2 * configured
     path = pathlib.Path(member) / "lexlean.toml"
-    text = path.read_text()
-    text, n = re.subn(rf"^{field} = \d+$", f"{field} = {max(wanted, configured + 1)}", text, flags=re.M)
+    text, n = lexscan.setting(path.read_text(), field, max(wanted, configured + 1))
     if not n:
         return False
     path.write_text(text)

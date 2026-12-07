@@ -7,7 +7,7 @@ Takes the newest build of MEMBER (MEMBER/.lexlean/build/<id>/modules), compiles 
 named modules and their imports in dependency order with the pinned `lean`, and
 leaves OUT_DIR/oleans ready for `LEAN_PATH=OUT_DIR/oleans lean file.lean`.
 """
-import os, re, sys, glob, subprocess, pathlib
+import os, sys, glob, subprocess, pathlib
 member, out, *wanted = sys.argv[1:]
 ws = pathlib.Path(__file__).resolve().parent.parent
 builds = sorted(glob.glob(str(ws / member / ".lexlean/build/*/modules")), key=os.path.getmtime)
@@ -23,7 +23,14 @@ if not rt.exists():
     rt.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run([LEAN, "--root=" + str(ws / "tools/lean-runtime"), "-o", str(oleans / "LexLeanRuntime/Portable.olean"), "LexLeanRuntime/Portable.lean"], env=env, cwd=ws / "tools/lean-runtime", check=True)
 def path(m): return mods / (m.replace(".", "/") + ".lean")
-def imports(m): return [i for i in re.findall(r"^(?:public )?import (\S+)", path(m).read_text(), re.M) if i not in ("Init",) and not i.startswith("LexLeanRuntime")]
+def imports(m):
+    """The modules a generated Lean module imports: its `import M` and `public import M` lines."""
+    found = []
+    for line in path(m).read_text().split("\n"):
+        for lead in ("import ", "public import "):
+            if line.startswith(lead) and line[len(lead):].split():
+                found.append(line[len(lead):].split()[0])
+    return [i for i in found if i not in ("Init",) and not i.startswith("LexLeanRuntime")]
 done, order = set(), []
 def visit(m):
     if m in done: return

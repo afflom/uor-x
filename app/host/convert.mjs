@@ -37,6 +37,7 @@ export async function convert(plan, base, { rootFor, types = FACETS }) {
       ...unit,
       modules: (unit.modules || []).map(at),
       manifests: (unit.manifests || []).map(at),
+      manifestBase: base,
       structureJson: unit.structureJson && at(unit.structureJson),
     });
     const root = await rootFor(unit.language ?? "core");

@@ -10,27 +10,28 @@
 
 LexLean also counts its builtin lexicons, which the sources do not show, so a
 derived limit can be short by those: --raise takes LexLean's own count."""
-import pathlib, re, sys
+import pathlib, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from limits import EXCEEDED, derived  # noqa: E402
+from limits import derived, exceeded  # noqa: E402
+import lexscan  # noqa: E402
 
 
 def write(toml, roots):
     path = pathlib.Path(toml)
-    text = re.sub(r"(?ms)^\[limits\]\n.*?(?=^\[|\Z)", "", path.read_text()).rstrip("\n")
+    text = lexscan.without_table(path.read_text(), "limits").rstrip("\n")
     path.write_text(text + "\n\n" + derived([pathlib.Path(r) for r in roots]))
 
 
 def raise_exceeded(toml, outputs):
     texts = [pathlib.Path(o).read_text(errors="replace") for o in outputs if pathlib.Path(o).exists()]
-    found = EXCEEDED.search("\n".join(texts))
+    found = exceeded("\n".join(texts))
     if not found:
         return False
-    field, configured, observed = found.group(1), int(found.group(2)), found.group(3)
-    wanted = max(int(observed) if observed else 2 * configured, configured + 1)
+    field, configured, observed = found
+    wanted = max(observed if observed else 2 * configured, configured + 1)
     path = pathlib.Path(toml)
-    text, n = re.subn(rf"^{field} = \d+$", f"{field} = {wanted}", path.read_text(), flags=re.M)
+    text, n = lexscan.setting(path.read_text(), field, wanted)
     if n:
         path.write_text(text)
         print(f"limits: {field} {configured} -> {wanted}", file=sys.stderr)

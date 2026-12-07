@@ -27,15 +27,14 @@ So each language's root reaches only its own language's objects; every object th
 stored once. The root is named uor-x-<language> (uor-x for `all`).
 Run tools/lexsrc.py for facets and app first, so their src/ is current.
 """
-import pathlib, re, sys
+import pathlib, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from limits import derived
+import lexscan
 
 WS = pathlib.Path(__file__).resolve().parent.parent
 PACKAGES = {"UorXCore": "core", "UorXRust": "rust", "UorXJs": "js", "UorXFacets": "facets", "UorXApp": "app"}
-PREFIX = re.compile(r"\b(?:%s)\." % "|".join(PACKAGES))
-STRING = re.compile(r'"(?:[^"\\]|\\.)*"')
 TEMPLATE = WS / "tools" / "holo-template"
 TOOLCHAIN = (TEMPLATE / "lean-toolchain").read_text().strip()
 ROOT = ("app", "App.Holo")
@@ -67,53 +66,25 @@ def resolve(member, name):
 
 
 def unprefixed(text):
+    """`text` with each member's package prefix dropped from the words of its code (strings kept)."""
     out, at = [], 0
-    for m in STRING.finditer(text):
-        out.append(PREFIX.sub("", text[at:m.start()]))
-        out.append(m.group(0))
-        at = m.end()
-    out.append(PREFIX.sub("", text[at:]))
+    for start, word in lexscan.words(text):
+        for prefix in PACKAGES:
+            if word.startswith(prefix + "."):
+                out.append(text[at:start])
+                at = start + len(prefix) + 1
+                break
+    out.append(text[at:])
     return "".join(out)
 
 
-BLOCK = re.compile(r"^(definition|inductive|structure|theorem)\{", re.M)
-WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_']*(?:(?:::|\.)[A-Za-z_][A-Za-z0-9_']*)*")
-
-
-def blocks(text):
-    """The module's text split into (head, [(kind, name, block)], tail) at its top-level declarations."""
-    found, at = [], 0
-    first = BLOCK.search(text)
-    if not first:
-        return text, [], ""
-    head = text[:first.start()]
-    for m in BLOCK.finditer(text):
-        if m.start() < at:
-            continue
-        depth, end, quoted = 0, m.start(), False
-        while True:
-            ch = text[end]
-            if ch == '"' and text[end - 1] != "\\":
-                quoted = not quoted
-            elif not quoted:
-                depth += ch == "{"
-                depth -= ch == "}"
-            end += 1
-            if not quoted and ch == "}" and depth == 0:
-                break
-        if text[end:end + 1] == "\n":
-            end += 1
-        block = text[m.start():end]
-        name = re.search(r"name: ([A-Za-z_][A-Za-z0-9_']*)", block).group(1)
-        found.append((m.group(1), name, block))
-        at = end
-    return head, found, text[at:]
+blocks = lexscan.declarations
 
 
 def references(block):
     """The (qualifier or None, name) pairs a declaration's text names, strings left out."""
     out = set()
-    for word in WORD.findall(STRING.sub("", block)):
+    for _, word in lexscan.words(block):
         if "::" in word:
             qualifier, name = word.rsplit("::", 1)
             out.add((qualifier, name.split(".")[0]))
@@ -130,7 +101,7 @@ def prune(texts):
     imports reach that declares it. texts: module -> text, in closure order."""
     parsed = {m: blocks(t) for m, t in texts.items()}
     declared = {m: {n for k, n, _ in bs if k != "theorem"} for m, (_, bs, _) in parsed.items()}
-    imports = {m: re.findall(r"\\importmodule\{([^}]+)\}", t) for m, t in texts.items()}
+    imports = {m: lexscan.imports(t) for m, t in texts.items()}
     reach = {}
     def reached(m):
         if m not in reach:
@@ -155,9 +126,9 @@ def prune(texts):
     groups = {}
     for m, (_, bs, _) in parsed.items():
         for k, n, b in bs:
-            g = re.search(r"mutual: (\w+)", b)
+            g = lexscan.after(b, "mutual: ")
             if g:
-                groups.setdefault((m, g.group(1)), []).append(n)
+                groups.setdefault((m, g), []).append(n)
     body = {(m, n): b for m, (_, bs, _) in parsed.items() for k, n, b in bs if k != "theorem"}
     kept, todo = set(), [(ROOT[1], n) for n in declared[ROOT[1]]]
     while todo:
@@ -166,9 +137,9 @@ def prune(texts):
             continue
         kept.add((m, n))
         b = body[(m, n)]
-        g = re.search(r"mutual: (\w+)", b)
+        g = lexscan.after(b, "mutual: ")
         if g:
-            todo += [(m, x) for x in groups[(m, g.group(1))]]
+            todo += [(m, x) for x in groups[(m, g)]]
         for qualifier, name in references(b):
             x = resolve(m, qualifier, name)
             if x is not None:
@@ -190,7 +161,7 @@ def closure(roots):
         seen[module] = member
         order.append((member, module))
         text = read(member, module)
-        todo += [resolve(member, m) for m in re.findall(r"\\importmodule\{([^}]+)\}", text)]
+        todo += [resolve(member, m) for m in lexscan.imports(text)]
     return order
 
 
@@ -205,7 +176,7 @@ def main(out, language="all"):
     if language not in VARIANTS and not language.startswith("member:"):
         raise SystemExit(f"no holo for {language}: one of {', '.join(VARIANTS)}")
     variant = VARIANTS.get(language)
-    name = "uor-x" if language == "all" else "uor-x-" + re.sub(r"[^a-z0-9]+", "-", language.lower()).strip("-")
+    name = "uor-x" if language == "all" else "uor-x-" + "-".join("".join(c if c.isascii() and c.isalnum() else " " for c in language.lower()).split())
     out = pathlib.Path(out)
     app = out / "app"
     if language.startswith("member:"):
@@ -215,7 +186,8 @@ def main(out, language="all"):
         member, _, scope = language[len("member:"):].partition(":")
         variant = None
         toml = (WS / member / (scope or "lexlean.toml")).read_text()
-        entries = re.findall(r'"src/([^"]+)\.lex\.tex"', toml[toml.index("entrypoints"):].split("\n", 1)[0])
+        line = toml[toml.index("entrypoints"):].split("\n", 1)[0]
+        entries = [q[len('"src/'):-len('.lex.tex"')] for q in lexscan.strings(line) if q.startswith('"src/') and q.endswith('.lex.tex"')]
         modules = closure([(member, e.replace("/", ".")) for e in entries])
         texts = {module: unprefixed(read(m, module)) for m, module in modules}
         kept = total = sum(len(blocks(t)[1]) for t in texts.values())

@@ -16,6 +16,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { container } from "./unit.mjs";
 import { withLibrary } from "./library.mjs";
+import { literalAfter } from "./scan.mjs";
 import { referenceAnswer } from "./reference.mjs";
 
 export const CHECKS = new URL("./examples/checks.json", import.meta.url);
@@ -23,7 +24,16 @@ const VECTORS = "text/x-lexlean;facet=vectors";
 const PASS = "pass ";
 // An answer is reported by its first line: a refusal or a facet's header.
 const firstLine = (answer) => Buffer.from(answer).toString().split("\n")[0];
-const RESPONSE = /response := \(prim utf8_encode ("(?:[^"\\]|\\.)*") : Bytes\)/g;
+/** Every vector response a vectors facet holds: the literal of each "response := (prim utf8_encode "...")". */
+function responses(facet) {
+  const KEY = "response := (prim utf8_encode ";
+  const out = [];
+  for (let at = facet.indexOf(KEY); at >= 0; at = facet.indexOf(KEY, at + KEY.length)) {
+    const found = literalAfter(facet, KEY, at);
+    if (found) out.push(JSON.parse(found.literal));
+  }
+  return out;
+}
 
 const modulesOf = (paths, base) => paths.flatMap((p) => {
   const at = resolve(base, p);
@@ -38,6 +48,7 @@ export function requestOf(unit, base, library) {
     ...unit,
     modules: modulesOf(unit.modules ?? [], base),
     manifests: (unit.manifests ?? []).map((p) => resolve(base, p)),
+    manifestBase: base,
     structureJson: unit.structureJson && resolve(base, unit.structureJson),
     testList,
   });
@@ -75,10 +86,10 @@ export async function checkUnits(units, base, { root, libraryFor, snapshot }) {
         detail += `; the reference evaluator refuses it too (${error.message})`;
       }
     } else if (unit.expect === "pass") {
-      const responses = [...got.answer.toString().matchAll(RESPONSE)].map((m) => JSON.parse(m[1]));
-      const failed = responses.filter((r) => !r.startsWith(PASS));
-      if (!responses.length) detail = `no test ran: ${firstLine(got.answer)}`;
-      else if (failed.length) detail = `${failed.length} of ${responses.length} tests fail: ${failed[0]}`;
+      const answered = responses(got.answer.toString());
+      const failed = answered.filter((r) => !r.startsWith(PASS));
+      if (!answered.length) detail = `no test ran: ${firstLine(got.answer)}`;
+      else if (failed.length) detail = `${failed.length} of ${answered.length} tests fail: ${failed[0]}`;
     } else if (unit.expect?.same) {
       const other = await run({ ...unit, ...unit.expect.same });
       if (other.trapped) detail = `the guest trapped on the unit it is compared with (${other.trapped})`;
