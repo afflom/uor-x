@@ -23,7 +23,7 @@
 //
 // TRIED.json (created when absent) keeps the policies each declaration was refused in earlier rounds. Prints how
 // many policies it set; exits 1 when it set none, or left one it could not set (another member's, or written
-// otherwise).
+// otherwise), or when VERDICT.json holds no diagnostic or one that is not an LLV7005 (and then sets nothing).
 //
 // LexLean computes every declaration's observed set in the verification that refuses it (its verify/mod.rs policy
 // stage builds the same `declarations` rows the attestation of a passing one carries), but returns only the
@@ -125,7 +125,11 @@ export function withPolicy(bytes, row, oneLine, policy) {
 function main(member, scope, verdictPath, triedPath) {
   const root = dirname(join(TOOLS, "..", member, scope));
   const verdict = JSON.parse(readFileSync(verdictPath, "utf8"));
-  const rejected = verdict.diagnostics.filter((d) => d.code === POLICY_CODE);
+  if (!verdict.diagnostics.length || verdict.diagnostics.some((d) => d.code !== POLICY_CODE)) {
+    console.log(`LexLean refused more than axiom policies (${POLICY_CODE}): nothing to set`);
+    return 1;
+  }
+  const rejected = verdict.diagnostics;
   const built = lexlean(member, scope, ["--diagnostic-format", "json", "build"]);
   const snapshot = lexlean(member, scope, ["snapshot"]);
   const { byName, bySpan, own } = declarations(root, built.artifacts[0], snapshot);
