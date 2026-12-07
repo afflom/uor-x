@@ -42,21 +42,10 @@ definition{
 }
 
 definition{
-  name: setValue,
-  parameters: [values : (List Syntax::Value), index : Nat, value : Syntax::Value],
-  result: (List Syntax::Value),
-  body: (match values
-    | List.nil => (nil Syntax::Value)
-    | List.cons head rest => (if (index =? 0) then (cons value rest) else (cons head (setValue rest (prim subtract index 1 : Nat) value)))),
-  recursive_argument: values
-}
-
-definition{
   name: countValues,
   parameters: [values : (List Syntax::Value)],
   result: Nat,
-  body: (match values | List.nil => 0 | List.cons head rest => ((countValues rest) + 1)),
-  recursive_argument: values
+  body: (prim length values : Nat)
 }
 
 definition{
@@ -67,6 +56,33 @@ definition{
     | Nat.zero => (nil Syntax::Value)
     | Nat.succ rest => (cons (ctor Syntax::Value.uninit) (uninits rest))),
   recursive_argument: count
+}
+
+definition{
+  name: fieldAt,
+  parameters: [values : (List Syntax::Value), index : Nat],
+  result: Syntax::Value,
+  body: (match (nthValue values index)
+    | Option.none => (ctor Syntax::Value.uninit)
+    | Option.some value => value)
+}
+
+definition{
+  name: setValue,
+  parameters: [values : (List Syntax::Value), index : Nat, value : Syntax::Value],
+  result: (List Syntax::Value),
+  body: (match (prim slice values (index + 1) (prim subtract (countValues values) (index + 1) : Nat) : (Option (List Syntax::Value)))
+    | Option.none => values
+    | Option.some back => (match (prim slice values 0 index : (Option (List Syntax::Value)))
+      | Option.none => values
+      | Option.some front => (prim append front (cons value back) : (List Syntax::Value))))
+}
+
+definition{
+  name: padValues,
+  parameters: [values : (List Syntax::Value), size : Nat],
+  result: (List Syntax::Value),
+  body: (let count : Nat := (countValues values); (if (size <=? count) then values else (prim append values (uninits (prim subtract size count : Nat)) : (List Syntax::Value))))
 }
 
 definition{
@@ -163,11 +179,9 @@ definition{
         | Syntax::Value.closure cp cq => (ctor Option.none [Syntax::Value])
         | Syntax::Value.function p => (ctor Option.none [Syntax::Value])
         | Syntax::Value.text p => (ctor Option.none [Syntax::Value]))
-      | Option.some fields => (let padded : (List Syntax::Value) := (if ((step + 1) <=? (countValues fields)) then fields else (appendValues fields (uninits (prim subtract (step + 1) (countValues fields) : Nat)))); (match (nthValue padded step)
+      | Option.some fields => (match (writeSteps rest (fieldAt fields step) replacement)
         | Option.none => (ctor Option.none [Syntax::Value])
-        | Option.some inner => (match (writeSteps rest inner replacement)
-          | Option.none => (ctor Option.none [Syntax::Value])
-          | Option.some updated => (ctor Option.some [Syntax::Value] (withFields value (setValue padded step updated)))))))),
+        | Option.some updated => (ctor Option.some [Syntax::Value] (withFields value (setValue (padValues fields (step + 1)) step updated)))))),
   recursive_argument: steps
 }
 
