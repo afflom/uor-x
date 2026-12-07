@@ -108,6 +108,13 @@ def none(typ):
     return f"(ctor Option.none [{typ}])"
 
 
+def nat_value(n):
+    """a natural the runtime keeps in a core value (a count, an index, an
+    address, a code): Value.adt "nat" with the natural as its unbounded
+    discriminant, so it carries no width"""
+    return f'(ctor {CORE}Value.adt "nat" (record {CORE}Signed {{negative := false, magnitude := {n}}}) (nil {CORE}Value))'
+
+
 def string(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 

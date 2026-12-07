@@ -568,4 +568,11 @@ def libraryTable : Std.HashMap String UorXCore.Syntax.Body := Std.HashMap.ofList
   ("js/pf561", UorXJs.Js.Library.pf561),
   ("js/pf562", UorXJs.Js.Library.pf562),
   ("js/pf563", UorXJs.Js.Library.pf563),
-  ("js/pf564", UorXJs.Js.Library.pf564)]
+  ("js/pf564", UorXJs.Js.Library.pf564),
+  ("js/pf565", UorXJs.Js.Library.pf565),
+  ("js/pf566", UorXJs.Js.Library.pf566),
+  ("js/pf567", UorXJs.Js.Library.pf567),
+  ("js/pf568", UorXJs.Js.Library.pf568),
+  ("js/pf569", UorXJs.Js.Library.pf569),
+  ("js/pf570", UorXJs.Js.Library.pf570),
+  ("js/pf571", UorXJs.Js.Library.pf571)]

@@ -91,6 +91,20 @@ function __toInteger(x) {
   x = Number(x);
   return x !== x ? 0 : Math.trunc(x);
 }
+// b to an integer power e by square and multiply: exact whenever the result
+// is a power of two (subnormals included) or an integer below 2^53, in a few
+// multiplications where a general Math.pow costs far more (fdlibm's, once
+// prelude/lib/math.js loads); the prelude's derived constants and scalings use it.
+function __intPow(b, e) {
+  if (e < 0) { b = 1 / b; e = -e; }
+  var r = 1;
+  while (e > 0) {
+    if (e % 2 === 1) r *= b;
+    b *= b;
+    e = Math.floor(e / 2);
+  }
+  return r;
+}
 __define(Array.prototype, "indexOf", function (v, from) {
   var n = this.length, k = from === undefined ? 0 : __toInteger(from);
   if (k < 0) k = Math.max(n + k, 0);
@@ -192,9 +206,14 @@ __define(String.prototype, "repeat", function (n) {
   for (var i = 0; i < n; i++) out = out + this;
   return out;
 });
+// ECMA-262 WhiteSpace and LineTerminator: TAB, LF, VT, FF, CR, SPACE, the
+// other Space_Separator code points (U+00A0, U+1680, U+2000..U+200A, U+202F,
+// U+205F, U+3000), LS, PS and ZWNBSP, as Unicode writes them
 function __isSpace(c) {
-  return c === 9 || c === 10 || c === 11 || c === 12 || c === 13 || c === 32 || c === 160 || c === 5760 ||
-    (c >= 8192 && c <= 8202) || c === 8232 || c === 8233 || c === 8239 || c === 8287 || c === 12288 || c === 65279;
+  return (c >= "\t".charCodeAt(0) && c <= "\r".charCodeAt(0)) || c === " ".charCodeAt(0) || c === "\u00a0".charCodeAt(0) ||
+    c === "\u1680".charCodeAt(0) || (c >= "\u2000".charCodeAt(0) && c <= "\u200a".charCodeAt(0)) || c === "\u2028".charCodeAt(0) ||
+    c === "\u2029".charCodeAt(0) || c === "\u202f".charCodeAt(0) || c === "\u205f".charCodeAt(0) || c === "\u3000".charCodeAt(0) ||
+    c === "\ufeff".charCodeAt(0);
 }
 __define(String.prototype, "trim", function () {
   var lo = 0, hi = this.length;
@@ -219,7 +238,7 @@ function __toPrimitive(v, hint) {
     }
   }
   var order = hint === "string" ? ["toString", "valueOf"] : ["valueOf", "toString"];
-  for (var i = 0; i < 2; i++) {
+  for (var i = 0; i < order.length; i++) {
     var f = v[order[i]];
     if (typeof f === "function") {
       var r = f.call(v);

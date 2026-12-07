@@ -26,47 +26,89 @@ def bits(x):
 
 
 # ---------------------------------------------------------------- binary64
-EXPONENT_BITS, FRACTION_BITS = 11, 52            # IEEE 754 binary64
+# ECMAScript's Number is IEEE 754-2019 binary64 (ECMA-262 6.1.6.1). IEEE 754
+# Table 3.5 gives binary64 by its storage width k and precision p; the field
+# widths follow (w = k - p, t = p - 1) and the bias is core Float's
+# floatBias, 2^(w-1) - 1.
+STORAGE_BITS, PRECISION = 64, 53                 # IEEE 754 Table 3.5, binary64: k, p
+EXPONENT_BITS = STORAGE_BITS - PRECISION         # w
+FRACTION_BITS = PRECISION - 1                    # t
 NUMBER_BITS = 1 + EXPONENT_BITS + FRACTION_BITS
+assert NUMBER_BITS == STORAGE_BITS
 BIAS = 2 ** (EXPONENT_BITS - 1) - 1
 MAX_BIASED = 2 ** EXPONENT_BITS - 1
+assert bits(1.0) == BIAS << FRACTION_BITS        # the host's float is binary64 too: bits() below relies on it
 INTEGRAL_EXPONENT = BIAS + FRACTION_BITS         # from this biased exponent on, every value is an integer
 INTEGER_BITS = 2 ** (EXPONENT_BITS - 1)          # every finite binary64 is below 2^INTEGER_BITS
-SIGNIFICANT_DIGITS = math.ceil((FRACTION_BITS + 1) * math.log10(2)) + 1   # 17: digits that round-trip any binary64
-LOG10_2_DENOMINATOR = 10 ** 5                    # log10(2) to five decimal places
-LOG10_2_NUMERATOR = round(math.log10(2) * LOG10_2_DENOMINATOR)
+LOG10_2 = math.log10(2)
+SIGNIFICANT_DIGITS = math.ceil(PRECISION * LOG10_2) + 1   # 17: digits that round-trip any binary64
 # decimal exponents are kept non-negative by an offset above the largest
 # magnitude of a binary64's decimal exponent (its least subnormal, 10^-324)
 # with all its significant digits
-SMALLEST_DECIMAL_EXPONENT = math.ceil((INTEGRAL_EXPONENT - 1) * math.log10(2))
+SMALLEST_DECIMAL_EXPONENT = math.ceil((INTEGRAL_EXPONENT - 1) * LOG10_2)
 DECIMAL_OFFSET = SMALLEST_DECIMAL_EXPONENT + SIGNIFICANT_DIGITS
-# Number::toString writes plain decimals from 10^-6 up to below 10^21
-PLAIN_MIN_EXPONENT, PLAIN_MAX_EXPONENT = -6, 21
 
 # --------------------------------------------------------------- ECMAScript
-INDEX_BITS = 32                                  # array indices and lengths are below 2^32
-INT32_BITS = 32                                  # ToInt32, shift counts mod 32
-V8_MAX_SIGNIFICANT_DECIMAL_DIGITS = 780          # V8 strtod: digits read before the rest only round
+INDEX_BITS = 32                                  # ECMA-262: array indices and lengths are below 2^32 (ToUint32)
+INT32_BITS = 32                                  # ECMA-262 ToInt32; shift counts are taken mod 32
+# Number::toString (ECMA-262 6.1.6.1.20) writes plain decimals for -6 < n <= 21
+PLAIN_MIN_EXPONENT, PLAIN_MAX_EXPONENT = -6, 21
+# NumericLiteral digits, by their glyphs (ECMA-262 12.9.3): a radix is the
+# number of digit glyphs, and Number.prototype.toString's largest radix
+# takes the decimal digits and every Latin letter
+DECIMAL_BASE = ord("9") - ord("0") + 1
+OCTAL_BASE = ord("7") - ord("0") + 1
+BINARY_BASE = ord("1") - ord("0") + 1
+LETTERS = ord("z") - ord("a") + 1
+HEX_BASE = DECIMAL_BASE + ord("f") - ord("a") + 1
+RADIX_LIMIT = DECIMAL_BASE + LETTERS
+
+# A binary64's decimal exponent is first estimated from its binary one with
+# log10(2) as the fraction NUMERATOR / DENOMINATOR, then corrected
+# (Js.Number::adjustDigits). The denominator is the least power of the
+# decimal base whose rounding error, over every binary exponent a binary64
+# has, moves the estimate by less than one.
+BINARY_EXPONENT_SPAN = MAX_BIASED + FRACTION_BITS
+LOG10_2_DENOMINATOR = 1
+while abs(round(LOG10_2 * LOG10_2_DENOMINATOR) / LOG10_2_DENOMINATOR - LOG10_2) * BINARY_EXPONENT_SPAN >= 1:
+    LOG10_2_DENOMINATOR *= DECIMAL_BASE
+LOG10_2_NUMERATOR = round(LOG10_2 * LOG10_2_DENOMINATOR)
 
 # ---------------------------------------------------------------- Unicode
-CODE_POINT_LIMIT = 0x110000
+BYTE_BITS = 8                                    # an octet (UTF-8's code unit, RFC 3629)
+ASCII_BITS = 7                                   # ASCII is a 7-bit code
 UNIT_BITS = 16                                   # a UTF-16 code unit
-SURROGATE_BITS = 10                              # each surrogate carries ten bits
-HIGH_SURROGATE, LOW_SURROGATE = 0xD800, 0xDC00
-SURROGATE_END = 0xE000
+SURROGATE_BITS = 10                              # each surrogate carries ten bits (Unicode 3.9, D91)
+HIGH_SURROGATE = 0xD800                          # the surrogate block starts here (Unicode 3.8, D71)
+LOW_SURROGATE = HIGH_SURROGATE + 2 ** SURROGATE_BITS
+SURROGATE_END = LOW_SURROGATE + 2 ** SURROGATE_BITS
 SUPPLEMENTARY = 2 ** UNIT_BITS
+CODE_POINT_LIMIT = SUPPLEMENTARY + 2 ** (2 * SURROGATE_BITS)   # what a surrogate pair reaches: U+10FFFF and no further
 UTF8_CONTINUATION_BITS = 6
-ASCII_LIMIT = 0x80
-
-# ----------------------------------------------------------------- hashing
-HASH_BITS = 32
-KNUTH_PRIME = 2654435761                         # Knuth's multiplicative-hash prime near 2^32/phi
+ASCII_LIMIT = 2 ** ASCII_BITS
+BYTE_LIMIT = 2 ** BYTE_BITS
+# a UTF-8 lead byte of an n-byte sequence starts with n ones and a zero
+# (RFC 3629 3): its marker is the byte range less 2^(8 - n - 1)
+UTF8_LEAD = {n: BYTE_LIMIT - 2 ** (BYTE_BITS - n) for n in (2, 3, 4)}
+UTF8_TWO_LIMIT = 2 ** (BYTE_BITS - 3 + UTF8_CONTINUATION_BITS)  # a two-byte sequence carries 5 + 6 bits
+assert UTF8_LEAD[2] == ASCII_LIMIT + 2 ** UTF8_CONTINUATION_BITS
+# The planes' U+1F000..U+1FFFF block (symbols and emoji) has no case
+# mapping (UnicodeData.txt); Js.Runtime's case conversion passes its
+# surrogate pairs through, so it names their high surrogates.
+CASELESS_FIRST, CASELESS_LAST = 0x1F000, 0x1FFFF
+high_surrogate = lambda cp: HIGH_SURROGATE + (cp - SUPPLEMENTARY) // 2 ** SURROGATE_BITS
 
 # ----------------------------------------------------------------- symbols
 # the well-known symbols in the order the prelude creates them, as the
 # front end's TypeScript parser reads prelude/lib/symbol.js
-WELL_KNOWN = json.loads(subprocess.run(["node", str(ROOT / "frontend/prelude.mjs"), "--well-known"],
-                                       check=True, capture_output=True, text=True).stdout)
+def prelude_strings(file, name):
+    """the strings of an array a prelude file declares, as the front end's
+    TypeScript parser reads them (frontend/prelude.mjs)"""
+    return json.loads(subprocess.run(["node", str(ROOT / "frontend/prelude.mjs"), "--strings", file, name],
+                                     check=True, capture_output=True, text=True).stdout)
+
+
+WELL_KNOWN = prelude_strings("prelude/lib/symbol.js", "wellKnown")
 
 CONSTANTS = [
     # binary64
@@ -85,9 +127,9 @@ CONSTANTS = [
     ("nanBits", bits(math.nan) | (1 << (FRACTION_BITS - 1)), "the canonical quiet NaN"),
     ("oneBits", bits(1.0), "1"),
     ("minusOneBits", bits(-1.0), "-1"),
-    ("minusTwoBits", bits(-2.0), "-2"),
     ("halfBits", bits(0.5), "0.5 (Math.pow's square-root case)"),
-    ("tenBits", bits(10.0), "10 (the default radix)"),
+    ("twoBits", bits(2.0), "2 (Math.pow and ** square their base exactly)"),
+    ("tenBits", bits(float(DECIMAL_BASE)), "10 (the default radix)"),
     ("maxIndexBits", bits(2.0 ** INDEX_BITS - 1), "2^32 - 1, the largest array length"),
     ("significantDigits", SIGNIFICANT_DIGITS, "decimal digits that round-trip every binary64"),
     ("log10TwoNumerator", LOG10_2_NUMERATOR, "log10(2) times log10TwoDenominator"),
@@ -97,18 +139,17 @@ CONSTANTS = [
      "decimalOffset less the binary exponent bias, scaled for the decimal-exponent estimate"),
     ("plainMinExponent", -PLAIN_MIN_EXPONENT - 1, "Number::toString is plain from 10^-6: digits before the point down to -5"),
     ("plainMaxExponent", PLAIN_MAX_EXPONENT, "Number::toString is plain below 10^21"),
-    ("maxSignificantDecimalDigits", V8_MAX_SIGNIFICANT_DECIMAL_DIGITS, "V8 StringToDouble: later digits only round"),
     # ECMAScript integers
     ("indexBits", INDEX_BITS, "array indices and lengths are below 2^indexBits"),
     ("twoPow32", 2 ** INDEX_BITS, "2^32, the uint32 modulus"),
     ("maxIndex", 2 ** INDEX_BITS - 1, "2^32 - 1, the largest array length"),
     ("int32Bits", INT32_BITS, "ToInt32 width; shift counts are taken mod 32"),
     ("twoPow31", 2 ** (INT32_BITS - 1), "the int32 sign bit"),
-    ("decimalBase", 10, "decimal digits"),
-    ("hexBase", 16, "hexadecimal digits"),
-    ("octalBase", 8, "octal digits"),
-    ("binaryBase", 2, "binary digits"),
-    ("radixLimit", 36, "the largest radix (digits 0-9 and a-z)"),
+    ("decimalBase", DECIMAL_BASE, "the decimal digit glyphs 0-9"),
+    ("hexBase", HEX_BASE, "the hexadecimal digit glyphs 0-9, a-f"),
+    ("octalBase", OCTAL_BASE, "the octal digit glyphs 0-7"),
+    ("binaryBase", BINARY_BASE, "the binary digit glyphs 0-1"),
+    ("radixLimit", RADIX_LIMIT, "the largest radix (digits 0-9 and a-z)"),
     # Unicode
     ("unitBits", UNIT_BITS, "a UTF-16 code unit"),
     ("codePointLimit", CODE_POINT_LIMIT, "one past the last code point"),
@@ -117,25 +158,20 @@ CONSTANTS = [
     ("surrogateEnd", SURROGATE_END, "one past the last low surrogate"),
     ("surrogateSpan", 2 ** SURROGATE_BITS, "values per surrogate"),
     ("supplementary", SUPPLEMENTARY, "the first code point beyond the BMP"),
-    ("replacementCharacter", 0xFFFD, "U+FFFD, for an ill-formed sequence"),
+    ("replacementCharacter", 0xFFFD, "U+FFFD REPLACEMENT CHARACTER, for an ill-formed sequence (Unicode 3.9, U+FFFD substitution)"),
     ("asciiLimit", ASCII_LIMIT, "one past the last ASCII code; also UTF-8's continuation marker"),
     ("utf8Continuation", 2 ** UTF8_CONTINUATION_BITS, "values per UTF-8 continuation byte"),
     ("utf8TwoBytes", 2 ** (UTF8_CONTINUATION_BITS * 1), "UTF-8: the weight of the first continuation"),
     ("utf8ThreeBytes", 2 ** (UTF8_CONTINUATION_BITS * 2), "UTF-8: the weight of the second continuation"),
     ("utf8FourBytes", 2 ** (UTF8_CONTINUATION_BITS * 3), "UTF-8: the weight of the third continuation"),
-    ("utf8TwoLead", 0xC0, "UTF-8: lead byte of a two-byte sequence"),
-    ("utf8ThreeLead", 0xE0, "UTF-8: lead byte of a three-byte sequence"),
-    ("utf8FourLead", 0xF0, "UTF-8: lead byte of a four-byte sequence"),
-    ("utf8TwoLimit", 2 ** (5 + UTF8_CONTINUATION_BITS), "code points below this take two UTF-8 bytes"),
-    ("byteLimit", 2 ** 8, "one past the last byte value"),
-    ("emojiHighFirst", 0xD83C, "the high surrogates of the emoji planes (no case), first"),
-    ("emojiHighLast", 0xD83F, "the high surrogates of the emoji planes (no case), last"),
+    ("utf8TwoLead", UTF8_LEAD[2], "UTF-8: lead byte of a two-byte sequence"),
+    ("utf8ThreeLead", UTF8_LEAD[3], "UTF-8: lead byte of a three-byte sequence"),
+    ("utf8FourLead", UTF8_LEAD[4], "UTF-8: lead byte of a four-byte sequence"),
+    ("utf8TwoLimit", UTF8_TWO_LIMIT, "code points below this take two UTF-8 bytes"),
+    ("byteLimit", BYTE_LIMIT, "one past the last byte value"),
+    ("caselessHighFirst", high_surrogate(CASELESS_FIRST), "the first high surrogate of U+1F000..U+1FFFF (no case mapping)"),
+    ("caselessHighLast", high_surrogate(CASELESS_LAST), "the last high surrogate of U+1F000..U+1FFFF (no case mapping)"),
     ("lowSurrogateLast", SURROGATE_END - 1, "the last low surrogate"),
-    # hashing
-    ("hashBits", HASH_BITS, "property-key hash width"),
-    ("hashModulus", 2 ** HASH_BITS, "2^hashBits"),
-    ("hashTopBit", 2 ** (HASH_BITS - 1), "the top bit of a hash"),
-    ("hashMultiplier", KNUTH_PRIME, "Knuth's multiplicative-hash prime near 2^32/phi"),
     # symbols (prelude/lib/symbol.js creates the well-known symbols in order,
     # then the private builtin tag)
     ("symbolToPrimitive", WELL_KNOWN.index("toPrimitive"), "Symbol.toPrimitive's number"),
@@ -167,7 +203,6 @@ CONSTANTS.append(("looseEqualityRounds", 2 * 2 + 1,
 CONSTANTS.append(("topLevelFunction", 0,
                   "front.mjs numbers a script's functions in pre-order: its top level is function 0"))
 CONSTANTS.append(("unitModulus", 2 ** UNIT_BITS, "2^unitBits: String.fromCharCode keeps a code mod this"))
-CONSTANTS.append(("storedNatBits", NUMBER_BITS, "the width of a count, hash or address the runtime keeps in a Value.int"))
 
 # the model's own enumerations: a code is the position in its list
 KINDS = ["undefined", "null", "boolean", "number", "string", "object", "other", "symbol"]
@@ -176,10 +211,15 @@ for i, k in enumerate(KINDS):
 CLASSES = ["ordinary", "array", "function", "error", "arguments", "arrow"]
 for i, c in enumerate(CLASSES):
     CONSTANTS.append(("class" + c[0].upper() + c[1:], i, f"an object's cls: {c}"))
-# integrity levels, as prelude/lib/object.js passes them to __setIntegrity
-INTEGRITY = ["extensible", "nonExtensible", "sealed", "frozen"]
+# integrity levels, as prelude/lib/object.js lists them (__object_LEVELS)
+# and passes them to __setIntegrity
+INTEGRITY = prelude_strings("prelude/lib/object.js", "__object_LEVELS")
 for i, c in enumerate(INTEGRITY):
     CONSTANTS.append(("integrity" + c[0].upper() + c[1:], i, f"integrity level: {c}"))
+# ToPrimitive's hints, as Js.Runtime passes them to the prelude's __toPrimitive
+HINTS = ["default", "number", "string"]
+for i, h in enumerate(HINTS):
+    CONSTANTS.append(("hint" + h[0].upper() + h[1:], i, f"ToPrimitive hint {h!r}"))
 
 VALUE = {name: value for name, value, _ in CONSTANTS}
 

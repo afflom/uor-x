@@ -2,6 +2,12 @@
 // runtime's primitives (__ownKeys, __integrity, __setIntegrity and the
 // native Object.defineProperty / getOwnPropertyDescriptor). ES5 only.
 
+// The integrity levels, a level's code its place (the runtime's
+// Js.Constants reads this list: authoring/gen_constants.py)
+var __object_LEVELS = ["extensible", "nonExtensible", "sealed", "frozen"];
+var __object_EXTENSIBLE = __object_LEVELS.indexOf("extensible"), __object_NON_EXTENSIBLE = __object_LEVELS.indexOf("nonExtensible");
+var __object_SEALED = __object_LEVELS.indexOf("sealed"), __object_FROZEN = __object_LEVELS.indexOf("frozen");
+
 function __requireObjectCoercible(v, what) {
   if (v === null || v === undefined) throw new TypeError(what);
   return v;
@@ -79,20 +85,20 @@ __define(Object, "is", function is(a, b) {
   return a !== a && b !== b;
 });
 __define(Object, "preventExtensions", function preventExtensions(o) {
-  return __setIntegrity(o, 1);
+  return __setIntegrity(o, __object_NON_EXTENSIBLE);
 });
 __define(Object, "seal", function seal(o) {
-  return __setIntegrity(o, 2);
+  return __setIntegrity(o, __object_SEALED);
 });
 __define(Object, "freeze", function freeze(o) {
-  return __setIntegrity(o, 3);
+  return __setIntegrity(o, __object_FROZEN);
 });
 __define(Object, "isExtensible", function isExtensible(o) {
-  return __isObject(o) && __integrity(o) === 0;
+  return __isObject(o) && __integrity(o) === __object_EXTENSIBLE;
 });
 function __testIntegrity(o, frozen) {
   if (!__isObject(o)) return true;
-  if (__integrity(o) === 0) return false;
+  if (__integrity(o) === __object_EXTENSIBLE) return false;
   var ks = __ownKeys(o);
   for (var i = 0; i < ks.length; i++) {
     var d = Object.getOwnPropertyDescriptor(o, ks[i]);

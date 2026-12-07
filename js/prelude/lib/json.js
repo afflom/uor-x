@@ -21,19 +21,42 @@ function __json_createData(o, k, v) {
 
 // -------------------------------------------------------------- parse --
 
+// V8's JsonParser::ReportUnexpectedToken: the whole source when it is short,
+// else kMaxContextCharacters on each side of the token, marked "..." where cut
+var __json_kMaxContextCharacters = 10;
+var __json_kMinOriginalSourceLengthForContext = __json_kMaxContextCharacters * 2 + 1;
+
+function __json_context(s, pos) {
+  var n = s.length, k = __json_kMaxContextCharacters;
+  if (n < __json_kMinOriginalSourceLengthForContext) return '"' + s + '"';
+  if (pos < k) return '"' + s.slice(0, pos + k) + '"...';
+  if (pos < n - k) return '..."' + s.slice(pos - k, pos + k) + '"...';
+  return '..."' + s.slice(pos - k) + '"';
+}
+
 function __json_syntaxError(p, msg) {
-  var at = p.i < p.s.length ? "Unexpected token '" + p.s.charAt(p.i) + "', " : "Unexpected end of JSON input";
-  throw new SyntaxError(msg || (p.i < p.s.length ? at + '"' + p.s.slice(0, 30) + '" is not valid JSON' : at));
+  if (msg) throw new SyntaxError(msg);
+  if (p.i >= p.s.length) throw new SyntaxError("Unexpected end of JSON input");
+  throw new SyntaxError("Unexpected token '" + p.s.charAt(p.i) + "', " + __json_context(p.s, p.i) + " is not valid JSON");
+}
+
+// JSON's whitespace (ECMA-404): space, tab, line feed, carriage return
+function __json_isSpace(c) {
+  return c === " ".charCodeAt(0) || c === "\t".charCodeAt(0) || c === "\n".charCodeAt(0) || c === "\r".charCodeAt(0);
 }
 
 function __json_skipSpace(p) {
   var s = p.s, n = s.length, i = p.i;
   while (i < n) {
     var c = s.charCodeAt(i);
-    if (c === 32 || c === 9 || c === 10 || c === 13) i++;
+    if (__json_isSpace(c)) i++;
     else break;
   }
   p.i = i;
+}
+
+function __json_literalAt(s, i, word) {
+  return s.slice(i, i + word.length) === word;
 }
 
 // A parse record (only when p.records): { value, source, elements, entries }.
@@ -42,13 +65,13 @@ function __json_parseValue(p) {
   var s = p.s, i = p.i;
   if (i >= s.length) __json_syntaxError(p);
   var c = s.charCodeAt(i), v;
-  if (c === 123) return __json_parseObject(p);
-  if (c === 91) return __json_parseArray(p);
-  if (c === 34) v = __json_parseString(p);
-  else if (c === 45 || (c >= 48 && c <= 57)) v = __json_parseNumber(p);
-  else if (s.slice(i, i + 4) === "true") { p.i = i + 4; v = true; }
-  else if (s.slice(i, i + 5) === "false") { p.i = i + 5; v = false; }
-  else if (s.slice(i, i + 4) === "null") { p.i = i + 4; v = null; }
+  if (c === "{".charCodeAt(0)) return __json_parseObject(p);
+  if (c === "[".charCodeAt(0)) return __json_parseArray(p);
+  if (c === '"'.charCodeAt(0)) v = __json_parseString(p);
+  else if (c === "-".charCodeAt(0) || __json_isDigit(c)) v = __json_parseNumber(p);
+  else if (__json_literalAt(s, i, "true")) { p.i = i + "true".length; v = true; }
+  else if (__json_literalAt(s, i, "false")) { p.i = i + "false".length; v = false; }
+  else if (__json_literalAt(s, i, "null")) { p.i = i + "null".length; v = null; }
   else __json_syntaxError(p);
   if (p.records) p.record = { value: v, source: s.slice(i, p.i), elements: null, entries: null };
   return v;
@@ -58,15 +81,15 @@ function __json_parseObject(p) {
   var s = p.s, o = {}, entries = p.records ? Object.create(null) : null;
   p.i++;
   __json_skipSpace(p);
-  if (p.i < s.length && s.charCodeAt(p.i) === 125) {
+  if (p.i < s.length && s.charCodeAt(p.i) === "}".charCodeAt(0)) {
     p.i++;
   } else {
     for (;;) {
       __json_skipSpace(p);
-      if (p.i >= s.length || s.charCodeAt(p.i) !== 34) __json_syntaxError(p);
+      if (p.i >= s.length || s.charCodeAt(p.i) !== '"'.charCodeAt(0)) __json_syntaxError(p);
       var k = __json_parseString(p);
       __json_skipSpace(p);
-      if (p.i >= s.length || s.charCodeAt(p.i) !== 58) __json_syntaxError(p);
+      if (p.i >= s.length || s.charCodeAt(p.i) !== ":".charCodeAt(0)) __json_syntaxError(p);
       p.i++;
       var v = __json_parseValue(p);
       if (k === "__proto__" || !__json_hasOwn.call(o, k) && k in o) __json_createData(o, k, v);
@@ -76,8 +99,8 @@ function __json_parseObject(p) {
       if (p.i >= s.length) __json_syntaxError(p);
       var c = s.charCodeAt(p.i);
       p.i++;
-      if (c === 125) break;
-      if (c !== 44) { p.i--; __json_syntaxError(p); }
+      if (c === "}".charCodeAt(0)) break;
+      if (c !== ",".charCodeAt(0)) { p.i--; __json_syntaxError(p); }
     }
   }
   if (p.records) p.record = { value: o, source: null, elements: null, entries: entries };
@@ -88,7 +111,7 @@ function __json_parseArray(p) {
   var s = p.s, a = [], elements = p.records ? [] : null;
   p.i++;
   __json_skipSpace(p);
-  if (p.i < s.length && s.charCodeAt(p.i) === 93) {
+  if (p.i < s.length && s.charCodeAt(p.i) === "]".charCodeAt(0)) {
     p.i++;
   } else {
     for (;;) {
@@ -98,51 +121,58 @@ function __json_parseArray(p) {
       if (p.i >= s.length) __json_syntaxError(p);
       var c = s.charCodeAt(p.i);
       p.i++;
-      if (c === 93) break;
-      if (c !== 44) { p.i--; __json_syntaxError(p); }
+      if (c === "]".charCodeAt(0)) break;
+      if (c !== ",".charCodeAt(0)) { p.i--; __json_syntaxError(p); }
     }
   }
   if (p.records) p.record = { value: a, source: null, elements: elements, entries: null };
   return a;
 }
 
+// a hex digit's value: its place among the digit glyphs
+var __json_HEX = "0123456789abcdef";
+var __json_DECIMAL = "0123456789".length;
+
 function __json_hexDigit(c) {
-  if (c >= 48 && c <= 57) return c - 48;
-  if (c >= 97 && c <= 102) return c - 87;
-  if (c >= 65 && c <= 70) return c - 55;
+  if (c >= "0".charCodeAt(0) && c <= "9".charCodeAt(0)) return c - "0".charCodeAt(0);
+  if (c >= "a".charCodeAt(0) && c <= "f".charCodeAt(0)) return c - "a".charCodeAt(0) + __json_DECIMAL;
+  if (c >= "A".charCodeAt(0) && c <= "F".charCodeAt(0)) return c - "A".charCodeAt(0) + __json_DECIMAL;
   return -1;
 }
+
+// ECMA-404: a \u escape is followed by four hexadecimal digits
+var __json_ESCAPE_DIGITS = 4;
 
 function __json_parseString(p) {
   var s = p.s, n = s.length, i = p.i + 1, start = i, out = "";
   for (;;) {
     if (i >= n) { p.i = i; __json_syntaxError(p, "Unterminated string in JSON at position " + i); }
     var c = s.charCodeAt(i);
-    if (c === 34) break;
-    if (c < 32) { p.i = i; __json_syntaxError(p, "Bad control character in string literal in JSON at position " + i); }
-    if (c !== 92) { i++; continue; }
+    if (c === '"'.charCodeAt(0)) break;
+    if (c < " ".charCodeAt(0)) { p.i = i; __json_syntaxError(p, "Bad control character in string literal in JSON at position " + i); }
+    if (c !== "\\".charCodeAt(0)) { i++; continue; }
     out = out + s.slice(start, i);
     if (i + 1 >= n) { p.i = i + 1; __json_syntaxError(p); }
     var e = s.charCodeAt(i + 1);
-    if (e === 34) out = out + '"';
-    else if (e === 92) out = out + "\\";
-    else if (e === 47) out = out + "/";
-    else if (e === 98) out = out + "\b";
-    else if (e === 102) out = out + "\f";
-    else if (e === 110) out = out + "\n";
-    else if (e === 114) out = out + "\r";
-    else if (e === 116) out = out + "\t";
-    else if (e === 117) {
-      var code = 0;
-      for (var j = 2; j < 6; j++) {
+    if (e === '"'.charCodeAt(0)) out = out + '"';
+    else if (e === "\\".charCodeAt(0)) out = out + "\\";
+    else if (e === "/".charCodeAt(0)) out = out + "/";
+    else if (e === "b".charCodeAt(0)) out = out + "\b";
+    else if (e === "f".charCodeAt(0)) out = out + "\f";
+    else if (e === "n".charCodeAt(0)) out = out + "\n";
+    else if (e === "r".charCodeAt(0)) out = out + "\r";
+    else if (e === "t".charCodeAt(0)) out = out + "\t";
+    else if (e === "u".charCodeAt(0)) {
+      var code = 0, first = "\\u".length;
+      for (var j = first; j < first + __json_ESCAPE_DIGITS; j++) {
         var h = i + j < n ? __json_hexDigit(s.charCodeAt(i + j)) : -1;
         if (h < 0) { p.i = i + j; __json_syntaxError(p, "Bad Unicode escape in JSON at position " + i); }
-        code = code * 16 + h;
+        code = code * __json_HEX.length + h;
       }
       out = out + String.fromCharCode(code);
-      i += 4;
+      i += __json_ESCAPE_DIGITS;
     } else { p.i = i + 1; __json_syntaxError(p, "Bad escaped character in JSON at position " + (i + 1)); }
-    i += 2;
+    i += "\\n".length;
     start = i;
   }
   p.i = i + 1;
@@ -150,23 +180,23 @@ function __json_parseString(p) {
 }
 
 function __json_isDigit(c) {
-  return c >= 48 && c <= 57;
+  return c >= "0".charCodeAt(0) && c <= "9".charCodeAt(0);
 }
 
 function __json_parseNumber(p) {
   var s = p.s, n = s.length, i = p.i, start = i;
-  if (s.charCodeAt(i) === 45) i++;
+  if (s.charCodeAt(i) === "-".charCodeAt(0)) i++;
   if (i >= n || !__json_isDigit(s.charCodeAt(i))) { p.i = i; __json_syntaxError(p, "No number after minus sign in JSON at position " + i); }
-  if (s.charCodeAt(i) === 48) i++;
+  if (s.charCodeAt(i) === "0".charCodeAt(0)) i++;
   else while (i < n && __json_isDigit(s.charCodeAt(i))) i++;
-  if (i < n && s.charCodeAt(i) === 46) {
+  if (i < n && s.charCodeAt(i) === ".".charCodeAt(0)) {
     i++;
     if (i >= n || !__json_isDigit(s.charCodeAt(i))) { p.i = i; __json_syntaxError(p, "Unterminated fractional number in JSON at position " + i); }
     while (i < n && __json_isDigit(s.charCodeAt(i))) i++;
   }
-  if (i < n && (s.charCodeAt(i) === 101 || s.charCodeAt(i) === 69)) {
+  if (i < n && (s.charCodeAt(i) === "e".charCodeAt(0) || s.charCodeAt(i) === "E".charCodeAt(0))) {
     i++;
-    if (i < n && (s.charCodeAt(i) === 43 || s.charCodeAt(i) === 45)) i++;
+    if (i < n && (s.charCodeAt(i) === "+".charCodeAt(0) || s.charCodeAt(i) === "-".charCodeAt(0))) i++;
     if (i >= n || !__json_isDigit(s.charCodeAt(i))) { p.i = i; __json_syntaxError(p, "Exponent part is missing a number in JSON at position " + i); }
     while (i < n && __json_isDigit(s.charCodeAt(i))) i++;
   }
@@ -223,10 +253,13 @@ function __json_revive(o, k, v) {
   }
 }
 
+// ToLength: at most 2^53 - 1 (ECMA-262 7.1.20)
+var __json_MAX_LENGTH = Number.MAX_SAFE_INTEGER;
+
 function __json_toLength(x) {
   var n = __toInteger(x);
   if (n <= 0) return 0;
-  return n > 9007199254740991 ? 9007199254740991 : n;
+  return n > __json_MAX_LENGTH ? __json_MAX_LENGTH : n;
 }
 
 function __json_parse(text, reviver) {
@@ -246,21 +279,29 @@ function __json_parse(text, reviver) {
 
 // ---------------------------------------------------------- stringify --
 
-var __json_HEX = "0123456789abcdef";
+// \u and the unit's hex digits, the most significant first
+function __json_unicodeEscape(c) {
+  var digits = "", base = __json_HEX.length;
+  for (var k = 0; k < __json_ESCAPE_DIGITS; k++) {
+    digits = __json_HEX.charAt(c % base) + digits;
+    c = Math.floor(c / base);
+  }
+  return "\\u" + digits;
+}
 
 function __json_quote(s) {
   var out = '"', n = s.length, start = 0;
   for (var i = 0; i < n; i++) {
     var c = s.charCodeAt(i), rep = null;
-    if (c < 32 || c === 34 || c === 92) {
-      if (c === 34) rep = '\\"';
-      else if (c === 92) rep = "\\\\";
-      else if (c === 8) rep = "\\b";
-      else if (c === 9) rep = "\\t";
-      else if (c === 10) rep = "\\n";
-      else if (c === 12) rep = "\\f";
-      else if (c === 13) rep = "\\r";
-      else rep = "\\u00" + __json_HEX.charAt(c >> 4) + __json_HEX.charAt(c & 15);
+    if (c < " ".charCodeAt(0) || c === '"'.charCodeAt(0) || c === "\\".charCodeAt(0)) {
+      if (c === '"'.charCodeAt(0)) rep = '\\"';
+      else if (c === "\\".charCodeAt(0)) rep = "\\\\";
+      else if (c === "\b".charCodeAt(0)) rep = "\\b";
+      else if (c === "\t".charCodeAt(0)) rep = "\\t";
+      else if (c === "\n".charCodeAt(0)) rep = "\\n";
+      else if (c === "\f".charCodeAt(0)) rep = "\\f";
+      else if (c === "\r".charCodeAt(0)) rep = "\\r";
+      else rep = __json_unicodeEscape(c);
     } else if (c >= 0xd800 && c <= 0xdfff) {
       var paired = false;
       if (c <= 0xdbff && i + 1 < n) {
@@ -271,7 +312,7 @@ function __json_quote(s) {
         i++;
         continue;
       }
-      rep = "\\u" + __json_HEX.charAt(c >> 12) + __json_HEX.charAt((c >> 8) & 15) + __json_HEX.charAt((c >> 4) & 15) + __json_HEX.charAt(c & 15);
+      rep = __json_unicodeEscape(c);
     }
     if (rep !== null) {
       out = out + s.slice(start, i) + rep;
@@ -359,6 +400,9 @@ function __json_serializeArray(st, value) {
   return out;
 }
 
+// JSON.stringify's indent is at most ten spaces or characters (ECMA-262 25.5.2)
+var __json_MAX_GAP = 10;
+
 function __json_stringify(value, replacer, space) {
   var st = { replacer: null, propertyList: null, stack: [], indent: "", gap: "" };
   if (typeof replacer === "function") st.replacer = replacer;
@@ -381,10 +425,10 @@ function __json_stringify(value, replacer, space) {
     else if (cls === "[object String]") space = String(space);
   }
   if (typeof space === "number") {
-    var n = Math.min(10, __toInteger(space));
+    var n = Math.min(__json_MAX_GAP, __toInteger(space));
     for (var j = 0; j < n; j++) st.gap = st.gap + " ";
   } else if (typeof space === "string") {
-    st.gap = space.length <= 10 ? space : space.slice(0, 10);
+    st.gap = space.length <= __json_MAX_GAP ? space : space.slice(0, __json_MAX_GAP);
   }
   var wrapper = {};
   __json_createData(wrapper, "", value);
@@ -397,9 +441,9 @@ function __json_rawJSON(text) {
   var s = String(text);
   if (s === "") throw new SyntaxError("Invalid value for JSON.rawJSON");
   var c0 = s.charCodeAt(0), c1 = s.charCodeAt(s.length - 1);
-  if (c0 === 9 || c0 === 10 || c0 === 13 || c0 === 32 || c1 === 9 || c1 === 10 || c1 === 13 || c1 === 32)
+  if (__json_isSpace(c0) || __json_isSpace(c1))
     throw new SyntaxError("Invalid value for JSON.rawJSON");
-  if (c0 === 123 || c0 === 91) throw new SyntaxError("Invalid value for JSON.rawJSON");
+  if (c0 === "{".charCodeAt(0) || c0 === "[".charCodeAt(0)) throw new SyntaxError("Invalid value for JSON.rawJSON");
   __json_parse(s);
   var o = Object.create(null);
   Object.defineProperty(o, "rawJSON", { value: s, writable: false, enumerable: true, configurable: false });

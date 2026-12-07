@@ -39,6 +39,45 @@ export const COMPILER_OPTIONS = {
   alwaysStrict: false,
 };
 
+// The prelude names a character by its glyph, `"{".charCodeAt(0)`, or a code
+// point as Unicode writes it, `"\u0080".charCodeAt(0)`: its emit has the code
+// itself, as the built-in String.prototype.charCodeAt gives it (a program's
+// call is left to run: a program may replace the method). Sums, differences
+// and products of such codes and numerals are emitted as their binary64
+// value, as the model computes it.
+const FOLD = new Map([
+  [ts.SyntaxKind.PlusToken, (a, b) => a + b],
+  [ts.SyntaxKind.MinusToken, (a, b) => a - b],
+  [ts.SyntaxKind.AsteriskToken, (a, b) => a * b],
+]);
+function glyphCodes(context) {
+  const f = context.factory;
+  const numeral = (x) => (x < 0 || Object.is(x, -0) ? f.createPrefixUnaryExpression(ts.SyntaxKind.MinusToken, f.createNumericLiteral(-x)) : f.createNumericLiteral(x));
+  const valueOf = (n) => {
+    if (ts.isNumericLiteral(n)) return Number(n.text);
+    if (ts.isParenthesizedExpression(n)) return valueOf(n.expression);
+    if (ts.isPrefixUnaryExpression(n) && n.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(n.operand)) return -Number(n.operand.text);
+    return undefined;
+  };
+  const visit = (node) => {
+    const n = ts.visitEachChild(node, visit, context);
+    if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === "charCodeAt"
+      && ts.isStringLiteral(n.expression.expression) && n.arguments.length === 1 && ts.isNumericLiteral(n.arguments[0])) {
+      const code = n.expression.expression.text.charCodeAt(Number(n.arguments[0].text));
+      if (code === code) return numeral(code);
+    }
+    if (ts.isBinaryExpression(n) && FOLD.has(n.operatorToken.kind)) {
+      const a = valueOf(n.left), b = valueOf(n.right);
+      if (a !== undefined && b !== undefined) {
+        const r = FOLD.get(n.operatorToken.kind)(a, b);
+        if (Number.isFinite(r)) return numeral(r);
+      }
+    }
+    return n;
+  };
+  return (sf) => ts.visitNode(sf, visit);
+}
+
 // A program's emit is made faithful (faithful.mjs); the prelude's is not: it
 // is written against ES5 and defines the helpers faithful.mjs calls.
 export function toES5(source, fileName, { program = true } = {}) {
@@ -46,12 +85,13 @@ export function toES5(source, fileName, { program = true } = {}) {
     compilerOptions: { ...COMPILER_OPTIONS, allowJs: true },
     fileName,
     reportDiagnostics: true,
-    transformers: program ? { after: [faithful] } : undefined,
+    transformers: program ? { after: [faithful] } : { before: [glyphCodes] },
   });
   const errors = (out.diagnostics || []).filter(
     // transpileModule always sets isolatedModules; its complaint about
     // module: None is not about the program
-    (d) => d.category === ts.DiagnosticCategory.Error && d.code !== 5047,
+    (d) => d.category === ts.DiagnosticCategory.Error
+      && d.code !== ts.Diagnostics.Option_isolatedModules_can_only_be_used_when_either_option_module_is_provided_or_option_target_is_ES2015_or_higher.code,
   );
   return { text: out.outputText, errors: errors.map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n")) };
 }

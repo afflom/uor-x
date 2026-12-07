@@ -10,14 +10,17 @@
 
 // ------------------------------------------------------------ decoding --
 
-// numbers in base 45 over '#'..'~' without '\'; digits >= 45 continue
+// numbers over the glyphs '#'..'~' without '\' (gen-unicode-tables.mjs): a
+// digit's value is its place among them; half of them end a number, the
+// other half continue it, so the base is half the glyphs
+var __unicode_BASE = Math.floor(("~".charCodeAt(0) - "#".charCodeAt(0) + 1 - "\\".length) / 2);
 function __unicode_nums(s) {
-  var out = [], n = 0;
+  var out = [], n = 0, base = __unicode_BASE;
   for (var i = 0; i < s.length; i++) {
-    var c = s.charCodeAt(i), d = c - 35 - (c > 92 ? 1 : 0);
-    if (d >= 45) n = n * 45 + (d - 45);
+    var c = s.charCodeAt(i), d = c - "#".charCodeAt(0) - (c > "\\".charCodeAt(0) ? 1 : 0);
+    if (d >= base) n = n * base + (d - base);
     else {
-      out.push(n * 45 + d);
+      out.push(n * base + d);
       n = 0;
     }
   }
@@ -81,7 +84,7 @@ function __unicode_inRanges(t, c) {
 function __unicode_fromCp(c) {
   if (c < 0x10000) return String.fromCharCode(c);
   c -= 0x10000;
-  return String.fromCharCode(0xd800 + Math.floor(c / 1024), 0xdc00 + (c % 1024));
+  return String.fromCharCode(0xd800 + Math.floor(c / 0x400), 0xdc00 + (c % 0x400));
 }
 function __unicode_this(t, name) {
   if (t === null || t === undefined) throw new TypeError("String.prototype." + name + " called on null or undefined");
@@ -122,7 +125,7 @@ function __unicode_casedContext(s, i, dir) {
       if (c >= 0xdc00 && c <= 0xdfff && i > 0) {
         var h = s.charCodeAt(i - 1);
         if (h >= 0xd800 && h <= 0xdbff) {
-          c = (h - 0xd800) * 1024 + (c - 0xdc00) + 0x10000;
+          c = (h - 0xd800) * 0x400 + (c - 0xdc00) + 0x10000;
           i--;
         }
       }
@@ -132,7 +135,7 @@ function __unicode_casedContext(s, i, dir) {
       if (c >= 0xd800 && c <= 0xdbff && i < s.length) {
         var l = s.charCodeAt(i);
         if (l >= 0xdc00 && l <= 0xdfff) {
-          c = (c - 0xd800) * 1024 + (l - 0xdc00) + 0x10000;
+          c = (c - 0xd800) * 0x400 + (l - 0xdc00) + 0x10000;
           i++;
         }
       }
@@ -145,19 +148,20 @@ function __unicode_convertCase(s, upper) {
   var T = null, out = "", last = 0, n = s.length;
   for (var i = 0; i < n; i++) {
     var c = s.charCodeAt(i), m = null, w = 1;
-    if (c < 128) {
-      if (upper ? c >= 97 && c <= 122 : c >= 65 && c <= 90) m = String.fromCharCode(upper ? c - 32 : c + 32);
+    if (c < "\u0080".charCodeAt(0)) {
+      if (upper ? c >= "a".charCodeAt(0) && c <= "z".charCodeAt(0) : c >= "A".charCodeAt(0) && c <= "Z".charCodeAt(0))
+        m = String.fromCharCode(upper ? c - ("a".charCodeAt(0) - "A".charCodeAt(0)) : c + ("a".charCodeAt(0) - "A".charCodeAt(0)));
       else continue;
     } else {
       if (T === null) T = __unicode_case();
       if (c >= 0xd800 && c <= 0xdbff && i + 1 < n) {
         var l = s.charCodeAt(i + 1);
         if (l >= 0xdc00 && l <= 0xdfff) {
-          c = (c - 0xd800) * 1024 + (l - 0xdc00) + 0x10000;
+          c = (c - 0xd800) * 0x400 + (l - 0xdc00) + 0x10000;
           w = 2;
         }
       }
-      if (c === 0x3a3 && !upper)
+      if (c === "Σ".charCodeAt(0) && !upper)
         m = __unicode_casedContext(s, i, -1) && !__unicode_casedContext(s, i + 1, 1) ? "ς" : "σ";
       else if (c >= 0xd800 && c <= 0xdfff) m = null;
       else m = upper ? __unicode_mapCp(T.upper, T.upperMulti, c) : __unicode_mapCp(T.lower, T.lowerMulti, c);
@@ -180,7 +184,9 @@ __define(String.prototype, "toLowerCase", function toLowerCase() {
 
 // A locale argument that cannot change the result (any well-formed tag
 // whose language is not tr, az, lt or el) is the default conversion; other
-// arguments are a host call.
+// arguments are a host call. A tag's subtags (RFC 5646 2.1): the language
+// two or three letters, the others alphanumerics, at most eight.
+var __unicode_kMinSubtag = 2, __unicode_kMaxLanguage = 3, __unicode_kMaxSubtag = 8;
 function __unicode_plainLocale(loc) {
   if (loc === undefined) return true;
   if (Array.isArray(loc)) return loc.length === 0 || (loc.length === 1 && typeof loc[0] === "string" && __unicode_plainLocale(loc[0]));
@@ -188,10 +194,11 @@ function __unicode_plainLocale(loc) {
   var parts = loc.split("-");
   for (var i = 0; i < parts.length; i++) {
     var p = parts[i];
-    if (p.length < 2 || p.length > (i === 0 ? 3 : 8)) return false;
+    if (p.length < __unicode_kMinSubtag || p.length > (i === 0 ? __unicode_kMaxLanguage : __unicode_kMaxSubtag)) return false;
     for (var k = 0; k < p.length; k++) {
       var c = p.charCodeAt(k);
-      if (!((c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (i > 0 && c >= 48 && c <= 57))) return false;
+      if (!((c >= "a".charCodeAt(0) && c <= "z".charCodeAt(0)) || (c >= "A".charCodeAt(0) && c <= "Z".charCodeAt(0))
+        || (i > 0 && c >= "0".charCodeAt(0) && c <= "9".charCodeAt(0)))) return false;
     }
   }
   var lang = parts[0].toLowerCase();
@@ -212,8 +219,8 @@ __define(String.prototype, "toLocaleLowerCase", function toLocaleLowerCase() {
 
 var __unicode_spaceData = null;
 function __unicode_isSpace(c) {
-  if (c === 32 || (c >= 9 && c <= 13)) return true;
-  if (c < 128) return false;
+  if (c === " ".charCodeAt(0) || (c >= "\t".charCodeAt(0) && c <= "\r".charCodeAt(0))) return true;
+  if (c < "\u0080".charCodeAt(0)) return false;
   if (__unicode_spaceData === null) __unicode_spaceData = __unicode_ranges(__unicode_data.space());
   return __unicode_inRanges(__unicode_spaceData, c);
 }
@@ -244,7 +251,7 @@ __define(String.prototype, "codePointAt", function codePointAt(pos) {
   if (c < 0xd800 || c > 0xdbff || p + 1 === s.length) return c;
   var l = s.charCodeAt(p + 1);
   if (l < 0xdc00 || l > 0xdfff) return c;
-  return (c - 0xd800) * 1024 + (l - 0xdc00) + 0x10000;
+  return (c - 0xd800) * 0x400 + (l - 0xdc00) + 0x10000;
 });
 __define(String, "fromCodePoint", function fromCodePoint(x) {
   var out = "";
@@ -261,12 +268,15 @@ __define(String.prototype, "at", function at(index) {
   if (k < 0 || k >= s.length) return undefined;
   return s.charAt(k);
 });
+// V8's String::kMaxLength (64-bit): (1 << 29) - 24. A longer result is
+// node's RangeError, not a limit of the model.
+var __unicode_kMaxLength = (1 << 29) - 24;
 function __unicode_pad(s, maxLength, fill, atStart) {
   var n = __toInteger(maxLength);
   if (n <= s.length) return s;
   var f = fill === undefined ? " " : String(fill);
   if (f === "") return s;
-  if (n > 536870888) throw new RangeError("Invalid string length");
+  if (n > __unicode_kMaxLength) throw new RangeError("Invalid string length");
   var need = n - s.length, pad = f;
   while (pad.length < need) pad = pad + pad;
   pad = pad.slice(0, need);
@@ -312,6 +322,8 @@ __define(String.prototype, "toWellFormed", function toWellFormed() {
 // -------------------------------------------------------- normalization --
 
 var __unicode_normData = null;
+// a pair of code points keys the composition table as one number
+var __unicode_CODE_POINTS = 0x10ffff + 1;
 // decomposition records: gap, L, L column deltas; L = 0: count, delta
 function __unicode_seqTable(s) {
   var a = __unicode_nums(s), t = Object.create(null), prev = 0, prevSeq = [], i = 0;
@@ -348,7 +360,7 @@ function __unicode_norm() {
       var c = pc + p[j];
       pf = pf + __unicode_signed(p[j + 1]);
       pm = pm + __unicode_signed(p[j + 2]);
-      comp[pf * 0x110000 + pm] = c;
+      comp[pf * __unicode_CODE_POINTS + pm] = c;
       pc = c + 1;
     }
     __unicode_normData = { ccc: ccc, nfd: __unicode_seqTable(D.nfd()), nfkd: __unicode_seqTable(D.nfkd()), comp: comp };
@@ -357,13 +369,21 @@ function __unicode_norm() {
 }
 // the rank of the canonical combining class (0 for starters)
 function __unicode_ccc(N, c) {
-  if (c < 0x300) return 0;
+  if (c < N.ccc.start[0]) return 0;
   var i = __unicode_find(N.ccc.start, c);
   return i >= 0 && c <= N.ccc.end[i] ? N.ccc.rank[i] : 0;
 }
+// Hangul syllables are composed and decomposed arithmetically, by the
+// constants of Unicode 3.12 (Conjoining Jamo Behavior)
+var __unicode_hangul = (function () {
+  var H = { SBase: 0xac00, LBase: 0x1100, VBase: 0x1161, TBase: 0x11a7, LCount: 19, VCount: 21, TCount: 28 };
+  H.NCount = H.VCount * H.TCount;
+  H.SCount = H.LCount * H.NCount;
+  return H;
+})();
 // full decomposition and canonical ordering: code points and their classes
 function __unicode_decompose(N, s, compat) {
-  var cps = [], cls = [], n = s.length;
+  var cps = [], cls = [], n = s.length, H = __unicode_hangul;
   function put(c) {
     var k = __unicode_ccc(N, c), j = cps.length;
     cps.push(c);
@@ -382,15 +402,15 @@ function __unicode_decompose(N, s, compat) {
     if (c >= 0xd800 && c <= 0xdbff && i + 1 < n) {
       var l = s.charCodeAt(i + 1);
       if (l >= 0xdc00 && l <= 0xdfff) {
-        c = (c - 0xd800) * 1024 + (l - 0xdc00) + 0x10000;
+        c = (c - 0xd800) * 0x400 + (l - 0xdc00) + 0x10000;
         i++;
       }
     }
-    if (c >= 0xac00 && c <= 0xd7a3) {
-      var si = c - 0xac00, t = si % 28;
-      put(0x1100 + Math.floor(si / 588));
-      put(0x1161 + Math.floor((si % 588) / 28));
-      if (t !== 0) put(0x11a7 + t);
+    if (c >= H.SBase && c < H.SBase + H.SCount) {
+      var si = c - H.SBase, t = si % H.TCount;
+      put(H.LBase + Math.floor(si / H.NCount));
+      put(H.VBase + Math.floor((si % H.NCount) / H.TCount));
+      if (t !== 0) put(H.TBase + t);
       continue;
     }
     var d = compat ? N.nfkd[c] : undefined;
@@ -401,15 +421,18 @@ function __unicode_decompose(N, s, compat) {
   return { cps: cps, cls: cls };
 }
 function __unicode_composePair(N, a, b) {
-  if (a >= 0x1100 && a <= 0x1112 && b >= 0x1161 && b <= 0x1175) return 0xac00 + ((a - 0x1100) * 21 + (b - 0x1161)) * 28;
-  if (a >= 0xac00 && a <= 0xd7a3 && (a - 0xac00) % 28 === 0 && b >= 0x11a8 && b <= 0x11c2) return a + (b - 0x11a7);
-  var r = N.comp[a * 0x110000 + b];
+  var H = __unicode_hangul;
+  if (a >= H.LBase && a < H.LBase + H.LCount && b >= H.VBase && b < H.VBase + H.VCount)
+    return H.SBase + ((a - H.LBase) * H.VCount + (b - H.VBase)) * H.TCount;
+  if (a >= H.SBase && a < H.SBase + H.SCount && (a - H.SBase) % H.TCount === 0 && b > H.TBase && b < H.TBase + H.TCount)
+    return a + (b - H.TBase);
+  var r = N.comp[a * __unicode_CODE_POINTS + b];
   return r === undefined ? -1 : r;
 }
 function __unicode_compose(N, cps, cls) {
   var n = cps.length;
   if (n === 0) return cps;
-  var out = [cps[0]], starterPos = 0, starter = cps[0], lastClass = cls[0] === 0 ? 0 : 1000;
+  var out = [cps[0]], starterPos = 0, starter = cps[0], lastClass = cls[0] === 0 ? 0 : Infinity;
   for (var i = 1; i < n; i++) {
     var c = cps[i], k = cls[i];
     var comp = lastClass < k || lastClass === 0 ? __unicode_composePair(N, starter, c) : -1;
@@ -433,7 +456,8 @@ __define(String.prototype, "normalize", function normalize() {
   if (form !== "NFC" && form !== "NFD" && form !== "NFKC" && form !== "NFKD")
     throw new RangeError("The normalization form should be one of NFC, NFD, NFKC, NFKD.");
   var i = 0, n = s.length;
-  while (i < n && s.charCodeAt(i) < 0xa0) i++;
+  // U+00A0 is the first code point with a decomposition
+  while (i < n && s.charCodeAt(i) < "\u00a0".charCodeAt(0)) i++;
   if (i === n) return s;
   var N = __unicode_norm();
   var d = __unicode_decompose(N, s, form === "NFKC" || form === "NFKD");
@@ -446,17 +470,18 @@ __define(String.prototype, "normalize", function normalize() {
 // -------------------------------------------------------- localeCompare --
 
 // ASCII strings collate exactly by the root collation's weights (generated
-// from node): primary weights first (control characters other than
-// whitespace are ignorable), then tertiary (lowercase before uppercase).
+// from node, a primary and a tertiary weight for each code): primary
+// weights first (control characters other than whitespace are ignorable,
+// primary 0), then tertiary (lowercase before uppercase).
 // Any other string, locale or options is a host call to Intl.Collator.
 var __unicode_collData = null;
 function __unicode_collKeys(s) {
   var p = [], t = [];
   for (var i = 0; i < s.length; i++) {
-    var w = __unicode_collData[s.charCodeAt(i)];
-    if (w >= 4) {
-      p.push(Math.floor(w / 4));
-      t.push(w % 4);
+    var c = s.charCodeAt(i), primary = __unicode_collData[2 * c];
+    if (primary !== 0) {
+      p.push(primary);
+      t.push(__unicode_collData[2 * c + 1]);
     }
   }
   return { p: p, t: t };
@@ -467,7 +492,7 @@ function __unicode_cmpSeq(a, b) {
   return a.length === b.length ? 0 : a.length < b.length ? -1 : 1;
 }
 function __unicode_isAscii(s) {
-  for (var i = 0; i < s.length; i++) if (s.charCodeAt(i) >= 128) return false;
+  for (var i = 0; i < s.length; i++) if (s.charCodeAt(i) >= "\u0080".charCodeAt(0)) return false;
   return true;
 }
 __define(String.prototype, "localeCompare", function localeCompare(that) {

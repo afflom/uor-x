@@ -39,7 +39,8 @@ Rules for prelude code:
   Also from prelude/runtime.js: Array.prototype forEach, map, filter, some,
   every, find, findIndex, reduce, reduceRight, includes, indexOf,
   lastIndexOf, sort, and fill; String.prototype includes, startsWith,
-  endsWith, repeat, and trim; `__toInteger(x)`.
+  endsWith, repeat, and trim; `__toInteger(x)`; `__intPow(b, e)`, b to an
+  integer power, exact for powers of two and safe integers.
 - Binary64 access (native; for tests in node use prelude/tests/shim.js,
   which defines the same functions):
   `__bitsHi(x)` gives the high 32 bits of x's binary64 pattern as a

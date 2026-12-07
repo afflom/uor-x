@@ -17,6 +17,8 @@ function __drainJobs() {
   __jobHead = 0;
 }
 var __promiseSlot = __symbolPrivate("PromiseState");
+// [[PromiseState]], and the kind of a reaction (fulfilled or rejected)
+var __promise_PENDING = 0, __promise_FULFILLED = 1, __promise_REJECTED = 2;
 
 function __describe(v) {
   if (typeof v === "function") return "function";
@@ -32,7 +34,7 @@ var Promise = function Promise(executor) {
   if (!(this instanceof Promise) || Object.prototype.hasOwnProperty.call(this, __promiseSlot))
     throw new TypeError("Promise constructor cannot be invoked without 'new'");
   if (typeof executor !== "function") throw new TypeError("Promise resolver " + __describe(executor) + " is not a function");
-  Object.defineProperty(this, __promiseSlot, { value: { state: 0, value: undefined, fulfil: [], reject: [] } });
+  Object.defineProperty(this, __promiseSlot, { value: { state: __promise_PENDING, value: undefined, fulfil: [], reject: [] } });
   __setBuiltinTag(this, "Promise");
   var fns = __resolvingFunctions(this);
   try {
@@ -47,7 +49,7 @@ function __promiseState(p) {
   return null;
 }
 function __settle(p, state, value) {
-  var s = p[__promiseSlot], reactions = state === 1 ? s.fulfil : s.reject;
+  var s = p[__promiseSlot], reactions = state === __promise_FULFILLED ? s.fulfil : s.reject;
   s.state = state;
   s.value = value;
   s.fulfil = undefined;
@@ -59,21 +61,21 @@ function __resolvingFunctions(p) {
   function resolve(resolution) {
     if (done) return;
     done = true;
-    if (resolution === p) return __settle(p, 2, new TypeError("Chaining cycle detected for promise #<Promise>"));
-    if ((typeof resolution !== "object" || resolution === null) && typeof resolution !== "function") return __settle(p, 1, resolution);
+    if (resolution === p) return __settle(p, __promise_REJECTED, new TypeError("Chaining cycle detected for promise #<Promise>"));
+    if ((typeof resolution !== "object" || resolution === null) && typeof resolution !== "function") return __settle(p, __promise_FULFILLED, resolution);
     var then;
     try {
       then = resolution.then;
     } catch (e) {
-      return __settle(p, 2, e);
+      return __settle(p, __promise_REJECTED, e);
     }
-    if (typeof then !== "function") return __settle(p, 1, resolution);
+    if (typeof then !== "function") return __settle(p, __promise_FULFILLED, resolution);
     __enqueueJob(__resolveThenableJob, p, [resolution, then]);
   }
   function reject(reason) {
     if (done) return;
     done = true;
-    __settle(p, 2, reason);
+    __settle(p, __promise_REJECTED, reason);
   }
   return { resolve: resolve, reject: reject };
 }
@@ -85,12 +87,12 @@ function __resolveThenableJob(p, args) {
     fns.reject(e);
   }
 }
-// a reaction: [capability or null, kind 1 fulfil / 2 reject, handler]
+// a reaction: [capability or null, kind (fulfilled or rejected), handler]
 function __reactionJob(r, argument) {
   var cap = r[0], handler = r[2], result, ok = true;
   if (handler === undefined) {
     result = argument;
-    ok = r[1] === 1;
+    ok = r[1] === __promise_FULFILLED;
   } else {
     try {
       result = handler(argument);
@@ -123,12 +125,12 @@ function __speciesOf(p) {
 }
 function __performThen(p, onFulfilled, onRejected, cap) {
   var s = p[__promiseSlot];
-  var f = [cap, 1, typeof onFulfilled === "function" ? onFulfilled : undefined];
-  var r = [cap, 2, typeof onRejected === "function" ? onRejected : undefined];
-  if (s.state === 0) {
+  var f = [cap, __promise_FULFILLED, typeof onFulfilled === "function" ? onFulfilled : undefined];
+  var r = [cap, __promise_REJECTED, typeof onRejected === "function" ? onRejected : undefined];
+  if (s.state === __promise_PENDING) {
     s.fulfil.push(f);
     s.reject.push(r);
-  } else __enqueueJob(__reactionJob, s.state === 1 ? f : r, s.value);
+  } else __enqueueJob(__reactionJob, s.state === __promise_FULFILLED ? f : r, s.value);
   return cap === null ? undefined : cap.promise;
 }
 

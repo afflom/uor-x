@@ -8,8 +8,10 @@ function __unsupported(what) { throw new Error("unsupported: " + what); }
 var __shim_names = Object.getOwnPropertyNames, __shim_pe = Object.preventExtensions, __shim_seal = Object.seal,
   __shim_freeze = Object.freeze, __shim_isF = Object.isFrozen, __shim_isS = Object.isSealed, __shim_isE = Object.isExtensible;
 function __ownKeys(o) { return __shim_names(o); }
-function __integrity(o) { return __shim_isF(o) ? 3 : __shim_isS(o) ? 2 : __shim_isE(o) ? 0 : 1; }
-function __setIntegrity(o, l) { return l === 1 ? __shim_pe(o) : l === 2 ? __shim_seal(o) : __shim_freeze(o); }
+// integrity levels by their place in prelude/lib/object.js's __object_LEVELS
+var __shim_levels = ["extensible", "nonExtensible", "sealed", "frozen"];
+function __integrity(o) { return __shim_levels.indexOf(__shim_isF(o) ? "frozen" : __shim_isS(o) ? "sealed" : __shim_isE(o) ? "extensible" : "nonExtensible"); }
+function __setIntegrity(o, l) { var n = __shim_levels[l]; return n === "nonExtensible" ? __shim_pe(o) : n === "sealed" ? __shim_seal(o) : __shim_freeze(o); }
 // symbols: node's own; the well-known ones are node's well-known symbols
 var __shim_Symbol = Symbol, __shim_ownSyms = Object.getOwnPropertySymbols, __shim_private = [];
 function __symbolNew(d) {

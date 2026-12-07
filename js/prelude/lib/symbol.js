@@ -72,16 +72,16 @@ var Symbol = function Symbol(description) {
       return { value: undefined, done: true };
     }
     var i = s.index++;
-    return { value: s.kind === 0 ? i : s.kind === 1 ? s.target[i] : [i, s.target[i]], done: false };
+    return { value: s.kind === "key" ? i : s.kind === "value" ? s.target[i] : [i, s.target[i]], done: false };
   });
   function arrayIterator(target, kind) {
     var it = Object.create(ArrayIteratorPrototype);
     Object.defineProperty(it, STATE, { value: { target: target, index: 0, kind: kind, done: false } });
     return it;
   }
-  __define(Array.prototype, "keys", function keys() { return arrayIterator(Object(this), 0); });
-  __define(Array.prototype, "values", function values() { return arrayIterator(Object(this), 1); });
-  __define(Array.prototype, "entries", function entries() { return arrayIterator(Object(this), 2); });
+  __define(Array.prototype, "keys", function keys() { return arrayIterator(Object(this), "key"); });
+  __define(Array.prototype, "values", function values() { return arrayIterator(Object(this), "value"); });
+  __define(Array.prototype, "entries", function entries() { return arrayIterator(Object(this), "key+value"); });
   __define(Array.prototype, Symbol.iterator, Array.prototype.values);
 
   var StringIteratorPrototype = Object.create(IteratorPrototype);

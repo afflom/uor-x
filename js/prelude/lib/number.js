@@ -8,12 +8,54 @@
 // Number.parseInt/parseFloat and the Number constants.
 
 var __number_nativeToString = Number.prototype.toString;
+// the digit glyphs of every radix (a digit's value is its place); the largest
+// radix uses them all (ECMA-262: radix 2 to 36), the smallest has two digits
 var __number_DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz";
+var __number_MIN_RADIX = 2, __number_MAX_RADIX = __number_DIGITS.length;
+var __number_DECIMAL = "0123456789".length, __number_HEX = "0123456789abcdef".length;
+var __number_NO_DIGIT = __number_MAX_RADIX; // the value of a code that is no digit: no radix admits it
+
+// -------------------------------------------------------------- binary64 --
+// A Number is an IEEE 754 binary64 (ECMA-262 6.1.6.1), given by its storage
+// width k and precision p (IEEE 754 Table 3.5); __bitsHi and __bitsLo split
+// its pattern into two words of k/2 bits.
+var __number_STORAGE_BITS = 64, __number_PRECISION = 53;
+var __number_FRACTION_BITS = __number_PRECISION - 1;
+var __number_EXPONENT_BITS = __number_STORAGE_BITS - __number_PRECISION;
+var __number_BIAS = __intPow(2, __number_EXPONENT_BITS - 1) - 1;
+var __number_EXPONENT_MASK = __intPow(2, __number_EXPONENT_BITS) - 1;
+var __number_WORD = __intPow(2, __number_STORAGE_BITS / 2);
+var __number_HI_FRACTION_BITS = __number_FRACTION_BITS - __number_STORAGE_BITS / 2;
+var __number_HI_FRACTION = __intPow(2, __number_HI_FRACTION_BITS);
+var __number_IMPLICIT = __intPow(2, __number_FRACTION_BITS);
+// the exponent of the significand's last bit: a subnormal's, then a normal's from its biased exponent
+var __number_SUBNORMAL_EXPONENT = 1 - __number_BIAS - __number_FRACTION_BITS;
+var __number_EXPONENT_OFFSET = __number_BIAS + __number_FRACTION_BITS;
+var __number_MIN_VALUE = __fromBits(0, 1);
+var __number_EPSILON = __intPow(2, -__number_FRACTION_BITS);
+var __number_MAX_SAFE = __intPow(2, __number_PRECISION) - 1;
+var __number_MAX_VALUE = (2 - __number_EPSILON) * __intPow(2, __number_BIAS);
+// ECMA-262: toFixed is plain below 10^21; toFixed, toExponential and
+// toPrecision take at most 100 digits; toPrecision is exponential below 10^-6
+var __number_FIXED_LIMIT = __intPow(__number_DECIMAL, 21);
+var __number_MAX_FRACTION_DIGITS = 100;
+var __number_PRECISION_MIN_EXPONENT = -6;
 
 // --------------------------------------------- big unsigned integers --
-// Little-endian arrays of base-1e7 limbs, no high zero limbs; 0 is [].
+// Little-endian arrays of limbs of LIMB_DIGITS decimal digits, no high zero
+// limbs; 0 is []. A limb times a factor s with s * BASE < 2^p, plus a carry,
+// stays an exact integer: BASE is the largest power of ten whose square is
+// below 2^p (so any factor below BASE will do), and FACTOR the largest power
+// of two that will do, the step of a shift.
 
-var __number_BASE = 10000000;
+var __number_BASE = 1, __number_LIMB_DIGITS = 0;
+while (__number_BASE * __number_DECIMAL * __number_BASE * __number_DECIMAL <= __number_MAX_SAFE) {
+  __number_BASE *= __number_DECIMAL;
+  __number_LIMB_DIGITS++;
+}
+var __number_FACTOR_BITS = 0;
+while (__number_BASE * __intPow(2, __number_FACTOR_BITS + 1) <= __number_MAX_SAFE) __number_FACTOR_BITS++;
+var __number_FACTOR = __intPow(2, __number_FACTOR_BITS);
 
 function __number_bnFrom(n) {
   var a = [];
@@ -25,7 +67,7 @@ function __number_bnFrom(n) {
   return a;
 }
 
-// a * s for an integer 0 <= s < 2^29
+// a * s for an integer s >= 0 with s * BASE < 2^p
 function __number_bnMulSmall(a, s) {
   if (s === 0 || a.length === 0) return [];
   var out = [], carry = 0;
@@ -42,7 +84,7 @@ function __number_bnMulSmall(a, s) {
   return out;
 }
 
-// floor(a / s) for an integer 1 <= s < 2^29
+// floor(a / s) for an integer s >= 1 with s * BASE < 2^p
 function __number_bnDivSmall(a, s) {
   var out = [], rem = 0;
   for (var i = a.length - 1; i >= 0; i--) {
@@ -57,36 +99,36 @@ function __number_bnDivSmall(a, s) {
 }
 
 function __number_bnMulPow2(a, k) {
-  while (k >= 24) {
-    a = __number_bnMulSmall(a, 16777216);
-    k -= 24;
+  while (k >= __number_FACTOR_BITS) {
+    a = __number_bnMulSmall(a, __number_FACTOR);
+    k -= __number_FACTOR_BITS;
   }
-  return k > 0 ? __number_bnMulSmall(a, Math.pow(2, k)) : a;
+  return k > 0 ? __number_bnMulSmall(a, __intPow(2, k)) : a;
 }
 
 function __number_bnDivPow2(a, k) {
-  while (k >= 24) {
-    a = __number_bnDivSmall(a, 16777216);
-    k -= 24;
+  while (k >= __number_FACTOR_BITS) {
+    a = __number_bnDivSmall(a, __number_FACTOR);
+    k -= __number_FACTOR_BITS;
   }
-  return k > 0 ? __number_bnDivSmall(a, Math.pow(2, k)) : a;
+  return k > 0 ? __number_bnDivSmall(a, __intPow(2, k)) : a;
 }
 
 function __number_bnMulPow10(a, k) {
   if (a.length === 0) return a;
-  var limbs = Math.floor(k / 7);
+  var limbs = Math.floor(k / __number_LIMB_DIGITS);
   if (limbs > 0) {
     var z = [];
     for (var i = 0; i < limbs; i++) z.push(0);
     a = z.concat(a);
   }
-  return __number_bnMulSmall(a, Math.pow(10, k - limbs * 7));
+  return __number_bnMulSmall(a, __intPow(__number_DECIMAL, k - limbs * __number_LIMB_DIGITS));
 }
 
 function __number_bnDivPow10(a, k) {
-  var limbs = Math.floor(k / 7);
+  var limbs = Math.floor(k / __number_LIMB_DIGITS);
   if (limbs > 0) a = a.slice(limbs);
-  return __number_bnDivSmall(a, Math.pow(10, k - limbs * 7));
+  return __number_bnDivSmall(a, __intPow(__number_DECIMAL, k - limbs * __number_LIMB_DIGITS));
 }
 
 function __number_bnCmp(a, b) {
@@ -134,7 +176,7 @@ function __number_bnToDecimal(a) {
   var s = __number_nativeToString.call(a[a.length - 1]);
   for (var i = a.length - 2; i >= 0; i--) {
     var d = __number_nativeToString.call(a[i]);
-    while (d.length < 7) d = "0" + d;
+    while (d.length < __number_LIMB_DIGITS) d = "0" + d;
     s = s + d;
   }
   return s;
@@ -153,10 +195,10 @@ function __number_roundDiv(num, p2, p10) {
 // x (finite, > 0) as m * 2^k with integer m
 function __number_decompose(x) {
   var hi = __bitsHi(x), lo = __bitsLo(x);
-  var be = (hi >>> 20) & 2047;
-  var m = (hi & 1048575) * 4294967296 + lo;
-  if (be === 0) return { m: m, k: -1074 };
-  return { m: m + 4503599627370496, k: be - 1075 };
+  var be = (hi >>> __number_HI_FRACTION_BITS) & __number_EXPONENT_MASK;
+  var m = (hi % __number_HI_FRACTION) * __number_WORD + lo;
+  if (be === 0) return { m: m, k: __number_SUBNORMAL_EXPONENT };
+  return { m: m + __number_IMPLICIT, k: be - __number_EXPONENT_OFFSET };
 }
 
 // The exact value x * 10^s (s may be negative) as a fraction
@@ -244,7 +286,7 @@ function __number_toFixed(x, f) {
     s = "-";
     x = -x;
   }
-  if (x >= 1e21) return s + __number_nativeToString.call(x);
+  if (x >= __number_FIXED_LIMIT) return s + __number_nativeToString.call(x);
   var m;
   if (x === 0) m = "0";
   else {
@@ -303,7 +345,7 @@ function __number_toPrecision(x, p) {
     var pr = __number_precision(x, p);
     m = pr.digits;
     e = pr.e;
-    if (e < -6 || e >= p) {
+    if (e < __number_PRECISION_MIN_EXPONENT || e >= p) {
       if (p !== 1) m = m.charAt(0) + "." + m.slice(1);
       return s + m + __number_expSuffix(e);
     }
@@ -317,17 +359,17 @@ function __number_toPrecision(x, p) {
 
 function __number_nextDouble(v) {
   // v >= 0 and finite, or +0 / -0
-  if (v === 0) return 5e-324;
+  if (v === 0) return __number_MIN_VALUE;
   var hi = __bitsHi(v), lo = __bitsLo(v);
-  if (lo === 4294967295) return __fromBits(hi + 1, 0);
+  if (lo === __number_WORD - 1) return __fromBits(hi + 1, 0);
   return __fromBits(hi, lo + 1);
 }
 
 function __number_exponentOf(v) {
   // V8's Double::Exponent: the binary exponent of the significand as an
   // integer (denormals: -1074)
-  var be = (__bitsHi(v) >>> 20) & 2047;
-  return be === 0 ? -1074 : be - 1075;
+  var be = (__bitsHi(v) >>> __number_HI_FRACTION_BITS) & __number_EXPONENT_MASK;
+  return be === 0 ? __number_SUBNORMAL_EXPONENT : be - __number_EXPONENT_OFFSET;
 }
 
 function __number_toRadix(value, radix) {
@@ -336,7 +378,7 @@ function __number_toRadix(value, radix) {
   var integer = Math.floor(value);
   var fraction = value - integer;
   var delta = 0.5 * (__number_nextDouble(value) - value);
-  if (!(delta >= 5e-324)) delta = 5e-324;
+  if (!(delta >= __number_MIN_VALUE)) delta = __number_MIN_VALUE;
   var frac = "";
   if (fraction >= delta) {
     var digits = [];
@@ -385,10 +427,10 @@ function __number_toRadix(value, radix) {
 // ----------------------------------------------------------- parseInt --
 
 function __number_digitValue(c) {
-  if (c >= 48 && c <= 57) return c - 48;
-  if (c >= 97 && c <= 122) return c - 87;
-  if (c >= 65 && c <= 90) return c - 55;
-  return 99;
+  if (c >= "0".charCodeAt(0) && c <= "9".charCodeAt(0)) return c - "0".charCodeAt(0);
+  if (c >= "a".charCodeAt(0) && c <= "z".charCodeAt(0)) return c - "a".charCodeAt(0) + __number_DECIMAL;
+  if (c >= "A".charCodeAt(0) && c <= "Z".charCodeAt(0)) return c - "A".charCodeAt(0) + __number_DECIMAL;
+  return __number_NO_DIGIT;
 }
 
 function __number_toInt32(x) {
@@ -400,59 +442,56 @@ function __number_parseInt(string, radix) {
   var i = 0, n = s.length;
   while (i < n && __isSpace(s.charCodeAt(i))) i++;
   var sign = 1;
-  if (i < n && s.charCodeAt(i) === 45) {
+  if (i < n && s.charCodeAt(i) === "-".charCodeAt(0)) {
     sign = -1;
     i++;
-  } else if (i < n && s.charCodeAt(i) === 43) i++;
+  } else if (i < n && s.charCodeAt(i) === "+".charCodeAt(0)) i++;
   var r = __number_toInt32(radix);
   var stripPrefix = true;
   if (r !== 0) {
-    if (r < 2 || r > 36) return NaN;
-    if (r !== 16) stripPrefix = false;
-  } else r = 10;
-  if (stripPrefix && i + 1 < n && s.charCodeAt(i) === 48 && (s.charCodeAt(i + 1) === 120 || s.charCodeAt(i + 1) === 88)) {
-    i += 2;
-    r = 16;
+    if (r < __number_MIN_RADIX || r > __number_MAX_RADIX) return NaN;
+    if (r !== __number_HEX) stripPrefix = false;
+  } else r = __number_DECIMAL;
+  if (stripPrefix && i + 1 < n && s.charCodeAt(i) === "0".charCodeAt(0) && (s.charCodeAt(i + 1) === "x".charCodeAt(0) || s.charCodeAt(i + 1) === "X".charCodeAt(0))) {
+    i += "0x".length;
+    r = __number_HEX;
   }
   var start = i;
   while (i < n && __number_digitValue(s.charCodeAt(i)) < r) i++;
   if (i === start) return NaN;
   var v;
-  if (r === 10) v = Number(s.slice(start, i));
-  else if (r === 2 || r === 4 || r === 8 || r === 16 || r === 32) v = __number_parsePow2(s, start, i, r);
+  if (r === __number_DECIMAL) v = Number(s.slice(start, i));
+  else if ((r & (r - 1)) === 0) v = __number_parsePow2(s, start, i, r);
   else v = __number_parseGeneric(s, start, i, r);
   return sign * v;
 }
 
 // Correctly rounded (to nearest, ties to even) value of the digits.
 function __number_parsePow2(s, start, end, r) {
-  var bitsPer = r === 2 ? 1 : r === 4 ? 2 : r === 8 ? 3 : r === 16 ? 4 : 5;
+  var bitsPer = 0;
+  while (__intPow(2, bitsPer) < r) bitsPer++;
   var bits = [];
   for (var i = start; i < end; i++) {
     var d = __number_digitValue(s.charCodeAt(i));
     for (var b = bitsPer - 1; b >= 0; b--) {
-      var bit = Math.floor(d / Math.pow(2, b)) % 2;
+      var bit = Math.floor(d / __intPow(2, b)) % 2;
       if (bits.length === 0 && bit === 0) continue;
       bits.push(bit);
     }
   }
-  var len = bits.length, m = 0;
-  if (len <= 53) {
+  var len = bits.length, m = 0, p = __number_PRECISION;
+  if (len <= p) {
     for (var j = 0; j < len; j++) m = m * 2 + bits[j];
     return m;
   }
-  for (var k = 0; k < 53; k++) m = m * 2 + bits[k];
-  var round = bits[53], sticky = false;
-  for (var t = 54; t < len; t++) if (bits[t] === 1) sticky = true;
+  for (var k = 0; k < p; k++) m = m * 2 + bits[k];
+  var round = bits[p], sticky = false;
+  for (var t = p + 1; t < len; t++) if (bits[t] === 1) sticky = true;
   if (round === 1 && (sticky || m % 2 === 1)) m = m + 1;
-  // m * 2^(len - 53); m may be 2^53 here, which is exact
-  var e = len - 53;
-  while (e > 0) {
-    var step = e > 1000 ? 1000 : e;
-    m = m * Math.pow(2, step);
-    e -= step;
-  }
-  return m;
+  // m * 2^(len - p), m at least 2^(p - 1) (it may be 2^p, which is exact):
+  // exact while 2^(len - p) is finite, and Infinity once it is not, as is
+  // the product's true value then
+  return m * __intPow(2, len - p);
 }
 
 // V8's NumberParseIntHelper::HandleGenericCase: 32-bit chunks combined in
@@ -460,9 +499,11 @@ function __number_parsePow2(s, start, end, r) {
 function __number_parseGeneric(s, start, end, r) {
   var result = 0, i = start;
   // V8 skips the leading zeros first, which moves the chunk boundaries
-  while (i < end && s.charCodeAt(i) === 48) i++;
+  while (i < end && s.charCodeAt(i) === "0".charCodeAt(0)) i++;
   if (i === end) return 0;
-  var kMaximumMultiplier = 119304647; // 0xFFFFFFFF / 36
+  // V8: kMaximumMultiplier = 0xFFFFFFFF / 36, the largest multiplier a
+  // uint32 chunk can take before a digit of the largest radix
+  var kMaximumMultiplier = Math.floor((__intPow(2, 32) - 1) / __number_MAX_RADIX);
   var done = false;
   do {
     var part = 0, multiplier = 1;
@@ -490,7 +531,7 @@ function __number_parseGeneric(s, start, end, r) {
 // --------------------------------------------------------- parseFloat --
 
 function __number_isDigit(c) {
-  return c >= 48 && c <= 57;
+  return c >= "0".charCodeAt(0) && c <= "9".charCodeAt(0);
 }
 
 function __number_parseFloat(string) {
@@ -498,14 +539,14 @@ function __number_parseFloat(string) {
   var i = 0, n = s.length;
   while (i < n && __isSpace(s.charCodeAt(i))) i++;
   var start = i;
-  if (i < n && (s.charCodeAt(i) === 43 || s.charCodeAt(i) === 45)) i++;
-  if (s.slice(i, i + 8) === "Infinity") return s.charCodeAt(start) === 45 ? -Infinity : Infinity;
+  if (i < n && (s.charCodeAt(i) === "+".charCodeAt(0) || s.charCodeAt(i) === "-".charCodeAt(0))) i++;
+  if (s.slice(i, i + "Infinity".length) === "Infinity") return s.charCodeAt(start) === "-".charCodeAt(0) ? -Infinity : Infinity;
   var digits = 0;
   while (i < n && __number_isDigit(s.charCodeAt(i))) {
     i++;
     digits++;
   }
-  if (i < n && s.charCodeAt(i) === 46) {
+  if (i < n && s.charCodeAt(i) === ".".charCodeAt(0)) {
     var j = i + 1, fd = 0;
     while (j < n && __number_isDigit(s.charCodeAt(j))) {
       j++;
@@ -517,9 +558,9 @@ function __number_parseFloat(string) {
     }
   }
   if (digits === 0) return NaN;
-  if (i < n && (s.charCodeAt(i) === 101 || s.charCodeAt(i) === 69)) {
+  if (i < n && (s.charCodeAt(i) === "e".charCodeAt(0) || s.charCodeAt(i) === "E".charCodeAt(0))) {
     var k = i + 1;
-    if (k < n && (s.charCodeAt(k) === 43 || s.charCodeAt(k) === 45)) k++;
+    if (k < n && (s.charCodeAt(k) === "+".charCodeAt(0) || s.charCodeAt(k) === "-".charCodeAt(0))) k++;
     var ed = k;
     while (k < n && __number_isDigit(s.charCodeAt(k))) k++;
     if (k > ed) i = k;
@@ -532,9 +573,9 @@ function __number_parseFloat(string) {
 (function () {
   __define(Number.prototype, "toString", function toString(radix) {
     var x = __number_thisNumber(this, "toString");
-    var r = radix === undefined ? 10 : __toInteger(radix);
-    if (r < 2 || r > 36) throw new RangeError("toString() radix must be between 2 and 36");
-    if (r === 10) return __number_nativeToString.call(x);
+    var r = radix === undefined ? __number_DECIMAL : __toInteger(radix);
+    if (r < __number_MIN_RADIX || r > __number_MAX_RADIX) throw new RangeError("toString() radix must be between 2 and 36");
+    if (r === __number_DECIMAL) return __number_nativeToString.call(x);
     if (x !== x) return "NaN";
     if (x === Infinity) return "Infinity";
     if (x === -Infinity) return "-Infinity";
@@ -544,7 +585,7 @@ function __number_parseFloat(string) {
     var x = __number_thisNumber(this, "toFixed");
     var f = __toInteger(fractionDigits);
     if (f === Infinity || f === -Infinity) throw new RangeError("toFixed() digits argument must be between 0 and 100");
-    if (f < 0 || f > 100) throw new RangeError("toFixed() digits argument must be between 0 and 100");
+    if (f < 0 || f > __number_MAX_FRACTION_DIGITS) throw new RangeError("toFixed() digits argument must be between 0 and 100");
     if (x !== x || x === Infinity || x === -Infinity) return __number_nativeToString.call(x);
     return __number_toFixed(x, f);
   });
@@ -552,7 +593,7 @@ function __number_parseFloat(string) {
     var x = __number_thisNumber(this, "toExponential");
     var f = __toInteger(fractionDigits);
     if (x !== x || x === Infinity || x === -Infinity) return __number_nativeToString.call(x);
-    if (f < 0 || f > 100) throw new RangeError("toExponential() argument must be between 0 and 100");
+    if (f < 0 || f > __number_MAX_FRACTION_DIGITS) throw new RangeError("toExponential() argument must be between 0 and 100");
     return __number_toExponential(x, f, fractionDigits === undefined);
   });
   __define(Number.prototype, "toPrecision", function toPrecision(precision) {
@@ -560,7 +601,7 @@ function __number_parseFloat(string) {
     if (precision === undefined) return __number_nativeToString.call(x);
     var p = __toInteger(precision);
     if (x !== x || x === Infinity || x === -Infinity) return __number_nativeToString.call(x);
-    if (p < 1 || p > 100) throw new RangeError("toPrecision() argument must be between 1 and 100");
+    if (p < 1 || p > __number_MAX_FRACTION_DIGITS) throw new RangeError("toPrecision() argument must be between 1 and 100");
     return __number_toPrecision(x, p);
   });
 
@@ -584,14 +625,14 @@ function __number_parseFloat(string) {
     return typeof x === "number" && x - x === 0 && Math.floor(x) === x;
   });
   __define(Number, "isSafeInteger", function isSafeInteger(x) {
-    return typeof x === "number" && x - x === 0 && Math.floor(x) === x && Math.abs(x) <= 9007199254740991;
+    return typeof x === "number" && x - x === 0 && Math.floor(x) === x && Math.abs(x) <= __number_MAX_SAFE;
   });
   var constants = [
-    ["EPSILON", 2.220446049250313e-16],
-    ["MAX_SAFE_INTEGER", 9007199254740991],
-    ["MIN_SAFE_INTEGER", -9007199254740991],
-    ["MAX_VALUE", 1.7976931348623157e308],
-    ["MIN_VALUE", 5e-324],
+    ["EPSILON", __number_EPSILON],
+    ["MAX_SAFE_INTEGER", __number_MAX_SAFE],
+    ["MIN_SAFE_INTEGER", -__number_MAX_SAFE],
+    ["MAX_VALUE", __number_MAX_VALUE],
+    ["MIN_VALUE", __number_MIN_VALUE],
     ["NaN", NaN],
     ["NEGATIVE_INFINITY", -Infinity],
     ["POSITIVE_INFINITY", Infinity],

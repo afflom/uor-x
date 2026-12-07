@@ -224,12 +224,12 @@ definition{
   parameters: [v : UorXCore.Syntax::Value],
   result: Nat,
   body: (match v
-    | UorXCore.Syntax::Value.int w s bits => bits
-    | UorXCore.Syntax::Value.boolean u49 => 0
-    | UorXCore.Syntax::Value.character u50 => 0
+    | UorXCore.Syntax::Value.int u49 u50 u51 => 0
+    | UorXCore.Syntax::Value.boolean u52 => 0
+    | UorXCore.Syntax::Value.character u53 => 0
     | UorXCore.Syntax::Value.unit => 0
-    | UorXCore.Syntax::Value.tuple u51 => 0
-    | UorXCore.Syntax::Value.adt u52 u53 u54 => 0
+    | UorXCore.Syntax::Value.tuple u54 => 0
+    | UorXCore.Syntax::Value.adt tag d fs => (project d magnitude)
     | UorXCore.Syntax::Value.pointer u55 u56 => 0
     | UorXCore.Syntax::Value.reference u57 => 0
     | UorXCore.Syntax::Value.function u58 => 0
@@ -369,7 +369,7 @@ definition{
   name: mkElems,
   parameters: [n : Nat, t : UorXCore.Syntax::Value],
   result: UorXCore.Syntax::Value,
-  body: (ctor UorXCore.Syntax::Value.tuple (cons (ctor UorXCore.Syntax::Value.int (Js.Constants::storedNatBits) false n) (cons t (nil UorXCore.Syntax::Value))))
+  body: (ctor UorXCore.Syntax::Value.tuple (cons (ctor UorXCore.Syntax::Value.adt "nat" (record UorXCore.Syntax::Signed {negative := false, magnitude := n}) (nil UorXCore.Syntax::Value)) (cons t (nil UorXCore.Syntax::Value))))
 }
 
 definition{
@@ -482,16 +482,6 @@ definition{
 }
 
 definition{
-  name: keyHash,
-  parameters: [key : (List Nat), h : Nat],
-  result: Nat,
-  body: (match key
-    | List.nil => h
-    | List.cons c t => (keyHash t (prim remainder (prim multiply ((h + c) + 1) (Js.Constants::hashMultiplier) : Nat) (Js.Constants::hashModulus) 0 : Nat))),
-  recursive_argument: key
-}
-
-definition{
   name: keyMatches,
   parameters: [vs : (List UorXCore.Syntax::Value), key : (List Nat)],
   result: Bool,
@@ -519,28 +509,52 @@ definition{
 
 definition{
   name: nodeIs,
-  parameters: [fs : (List UorXCore.Syntax::Value), key : (List Nat), h : Nat],
+  parameters: [fs : (List UorXCore.Syntax::Value), key : (List Nat)],
   result: Bool,
-  body: (((natOf (nthOr fs 2)) =? h) && (keyMatches (tupleOf (nthOr fs 0)) key))
+  body: (keyMatches (tupleOf (nthOr fs 0)) key)
 }
 
 definition{
-  name: topBit,
-  parameters: [hs : Nat],
+  name: cursorUnit,
+  parameters: [front : (List Nat), back : (List Nat)],
   result: Nat,
-  body: (prim quotient hs (Js.Constants::hashTopBit) 0 : Nat)
+  body: (match front
+    | List.nil => (match back
+    | List.nil => 0
+    | List.cons c u => c)
+    | List.cons c u => c)
 }
 
 definition{
-  name: shifted,
-  parameters: [hs : Nat],
+  name: cursorFront,
+  parameters: [front : (List Nat), back : (List Nat)],
+  result: (List Nat),
+  body: (match front
+    | List.nil => (match back
+    | List.nil => (nil Nat)
+    | List.cons c u => u)
+    | List.cons c u => u)
+}
+
+definition{
+  name: cursorBack,
+  parameters: [front : (List Nat), back : (List Nat)],
+  result: (List Nat),
+  body: (let c : Nat := (cursorUnit front back); (let h : Nat := (prim quotient c 2 0 : Nat); (let rest : (List Nat) := (match front
+    | List.nil => (nil Nat)
+    | List.cons d u => back); (if (h =? 0) then rest else (cons h rest)))))
+}
+
+definition{
+  name: cursorBit,
+  parameters: [front : (List Nat), back : (List Nat)],
   result: Nat,
-  body: (prim remainder (prim multiply hs 2 : Nat) (Js.Constants::hashModulus) 0 : Nat)
+  body: (prim remainder (cursorUnit front back) 2 0 : Nat)
 }
 
 definition{
   name: trieGet,
-  parameters: [fuel : Nat, t : UorXCore.Syntax::Value, key : (List Nat), h : Nat, hs : Nat],
+  parameters: [fuel : Nat, t : UorXCore.Syntax::Value, key : (List Nat), front : (List Nat), back : (List Nat)],
   result: (Option UorXCore.Syntax::Value),
   body: (match fuel
     | Nat.zero => (ctor Option.none [UorXCore.Syntax::Value])
@@ -549,7 +563,7 @@ definition{
     | UorXCore.Syntax::Value.boolean u108 => (ctor Option.none [UorXCore.Syntax::Value])
     | UorXCore.Syntax::Value.character u109 => (ctor Option.none [UorXCore.Syntax::Value])
     | UorXCore.Syntax::Value.unit => (ctor Option.none [UorXCore.Syntax::Value])
-    | UorXCore.Syntax::Value.tuple fs => (if (nodeIs fs key h) then (ctor Option.some [UorXCore.Syntax::Value] (nthOr fs 1)) else (if ((topBit hs) =? 0) then (trieGet r (nthOr fs 3) key h (shifted hs)) else (trieGet r (nthOr fs 4) key h (shifted hs))))
+    | UorXCore.Syntax::Value.tuple fs => (if (nodeIs fs key) then (ctor Option.some [UorXCore.Syntax::Value] (nthOr fs 1)) else (trieGet r (if ((cursorBit front back) =? 0) then (nthOr fs 2) else (nthOr fs 3)) key (cursorFront front back) (cursorBack front back)))
     | UorXCore.Syntax::Value.adt u110 u111 u112 => (ctor Option.none [UorXCore.Syntax::Value])
     | UorXCore.Syntax::Value.pointer u113 u114 => (ctor Option.none [UorXCore.Syntax::Value])
     | UorXCore.Syntax::Value.reference u115 => (ctor Option.none [UorXCore.Syntax::Value])
@@ -562,30 +576,30 @@ definition{
 
 definition{
   name: trieNode,
-  parameters: [k : UorXCore.Syntax::Value, n : UorXCore.Syntax::Value, h : Nat, zero : UorXCore.Syntax::Value, one : UorXCore.Syntax::Value],
+  parameters: [k : UorXCore.Syntax::Value, n : UorXCore.Syntax::Value, zero : UorXCore.Syntax::Value, one : UorXCore.Syntax::Value],
   result: UorXCore.Syntax::Value,
-  body: (ctor UorXCore.Syntax::Value.tuple (cons k (cons n (cons (ctor UorXCore.Syntax::Value.int (Js.Constants::storedNatBits) false h) (cons zero (cons one (nil UorXCore.Syntax::Value)))))))
+  body: (ctor UorXCore.Syntax::Value.tuple (cons k (cons n (cons zero (cons one (nil UorXCore.Syntax::Value))))))
 }
 
 definition{
   name: trieSet,
-  parameters: [fuel : Nat, t : UorXCore.Syntax::Value, key : (List Nat), h : Nat, hs : Nat, n : UorXCore.Syntax::Value],
+  parameters: [fuel : Nat, t : UorXCore.Syntax::Value, key : (List Nat), front : (List Nat), back : (List Nat), n : UorXCore.Syntax::Value],
   result: UorXCore.Syntax::Value,
   body: (match fuel
     | Nat.zero => t
     | Nat.succ r => (match t
-    | UorXCore.Syntax::Value.int u120 u121 u122 => (trieNode (ctor UorXCore.Syntax::Value.tuple (codesValues key)) n h (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
-    | UorXCore.Syntax::Value.boolean u123 => (trieNode (ctor UorXCore.Syntax::Value.tuple (codesValues key)) n h (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
-    | UorXCore.Syntax::Value.character u124 => (trieNode (ctor UorXCore.Syntax::Value.tuple (codesValues key)) n h (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
-    | UorXCore.Syntax::Value.unit => (trieNode (ctor UorXCore.Syntax::Value.tuple (codesValues key)) n h (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
-    | UorXCore.Syntax::Value.tuple fs => (if (nodeIs fs key h) then (trieNode (nthOr fs 0) n h (nthOr fs 3) (nthOr fs 4)) else (if ((topBit hs) =? 0) then (trieNode (nthOr fs 0) (nthOr fs 1) (natOf (nthOr fs 2)) (trieSet r (nthOr fs 3) key h (shifted hs) n) (nthOr fs 4)) else (trieNode (nthOr fs 0) (nthOr fs 1) (natOf (nthOr fs 2)) (nthOr fs 3) (trieSet r (nthOr fs 4) key h (shifted hs) n))))
-    | UorXCore.Syntax::Value.adt u125 u126 u127 => (trieNode (ctor UorXCore.Syntax::Value.tuple (codesValues key)) n h (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
-    | UorXCore.Syntax::Value.pointer u128 u129 => (trieNode (ctor UorXCore.Syntax::Value.tuple (codesValues key)) n h (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
-    | UorXCore.Syntax::Value.reference u130 => (trieNode (ctor UorXCore.Syntax::Value.tuple (codesValues key)) n h (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
-    | UorXCore.Syntax::Value.function u131 => (trieNode (ctor UorXCore.Syntax::Value.tuple (codesValues key)) n h (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
-    | UorXCore.Syntax::Value.closure u132 u133 => (trieNode (ctor UorXCore.Syntax::Value.tuple (codesValues key)) n h (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
-    | UorXCore.Syntax::Value.text u134 => (trieNode (ctor UorXCore.Syntax::Value.tuple (codesValues key)) n h (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
-    | UorXCore.Syntax::Value.uninit => (trieNode (ctor UorXCore.Syntax::Value.tuple (codesValues key)) n h (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit)))),
+    | UorXCore.Syntax::Value.int u120 u121 u122 => (trieNode (ctor UorXCore.Syntax::Value.tuple (codesValues key)) n (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
+    | UorXCore.Syntax::Value.boolean u123 => (trieNode (ctor UorXCore.Syntax::Value.tuple (codesValues key)) n (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
+    | UorXCore.Syntax::Value.character u124 => (trieNode (ctor UorXCore.Syntax::Value.tuple (codesValues key)) n (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
+    | UorXCore.Syntax::Value.unit => (trieNode (ctor UorXCore.Syntax::Value.tuple (codesValues key)) n (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
+    | UorXCore.Syntax::Value.tuple fs => (if (nodeIs fs key) then (trieNode (nthOr fs 0) n (nthOr fs 2) (nthOr fs 3)) else (let f2 : (List Nat) := (cursorFront front back); (let b2 : (List Nat) := (cursorBack front back); (if ((cursorBit front back) =? 0) then (trieNode (nthOr fs 0) (nthOr fs 1) (trieSet r (nthOr fs 2) key f2 b2 n) (nthOr fs 3)) else (trieNode (nthOr fs 0) (nthOr fs 1) (nthOr fs 2) (trieSet r (nthOr fs 3) key f2 b2 n))))))
+    | UorXCore.Syntax::Value.adt u125 u126 u127 => (trieNode (ctor UorXCore.Syntax::Value.tuple (codesValues key)) n (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
+    | UorXCore.Syntax::Value.pointer u128 u129 => (trieNode (ctor UorXCore.Syntax::Value.tuple (codesValues key)) n (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
+    | UorXCore.Syntax::Value.reference u130 => (trieNode (ctor UorXCore.Syntax::Value.tuple (codesValues key)) n (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
+    | UorXCore.Syntax::Value.function u131 => (trieNode (ctor UorXCore.Syntax::Value.tuple (codesValues key)) n (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
+    | UorXCore.Syntax::Value.closure u132 u133 => (trieNode (ctor UorXCore.Syntax::Value.tuple (codesValues key)) n (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
+    | UorXCore.Syntax::Value.text u134 => (trieNode (ctor UorXCore.Syntax::Value.tuple (codesValues key)) n (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
+    | UorXCore.Syntax::Value.uninit => (trieNode (ctor UorXCore.Syntax::Value.tuple (codesValues key)) n (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit)))),
   recursive_argument: fuel
 }
 
@@ -593,7 +607,7 @@ definition{
   name: mkProps,
   parameters: [next : Nat, live : Nat, entries : UorXCore.Syntax::Value, index : UorXCore.Syntax::Value],
   result: UorXCore.Syntax::Value,
-  body: (ctor UorXCore.Syntax::Value.tuple (cons (ctor UorXCore.Syntax::Value.int (Js.Constants::storedNatBits) false next) (cons (ctor UorXCore.Syntax::Value.int (Js.Constants::storedNatBits) false live) (cons entries (cons index (nil UorXCore.Syntax::Value))))))
+  body: (ctor UorXCore.Syntax::Value.tuple (cons (ctor UorXCore.Syntax::Value.adt "nat" (record UorXCore.Syntax::Signed {negative := false, magnitude := next}) (nil UorXCore.Syntax::Value)) (cons (ctor UorXCore.Syntax::Value.adt "nat" (record UorXCore.Syntax::Signed {negative := false, magnitude := live}) (nil UorXCore.Syntax::Value)) (cons entries (cons index (nil UorXCore.Syntax::Value))))))
 }
 
 definition{
@@ -635,21 +649,21 @@ definition{
   name: propSlot,
   parameters: [ps : UorXCore.Syntax::Value, key : (List Nat)],
   result: (Option Nat),
-  body: (let h : Nat := (keyHash key 0); (match (trieGet ((propsNext ps) + 1) (propsIndex ps) key h h)
+  body: (match (trieGet ((propsNext ps) + 1) (propsIndex ps) key key (nil Nat))
     | Option.none => (ctor Option.none [Nat])
     | Option.some n => (match n
-    | UorXCore.Syntax::Value.int w sg i => (ctor Option.some [Nat] i)
-    | UorXCore.Syntax::Value.boolean u135 => (ctor Option.none [Nat])
-    | UorXCore.Syntax::Value.character u136 => (ctor Option.none [Nat])
+    | UorXCore.Syntax::Value.int u135 u136 u137 => (ctor Option.none [Nat])
+    | UorXCore.Syntax::Value.boolean u138 => (ctor Option.none [Nat])
+    | UorXCore.Syntax::Value.character u139 => (ctor Option.none [Nat])
     | UorXCore.Syntax::Value.unit => (ctor Option.none [Nat])
-    | UorXCore.Syntax::Value.tuple u137 => (ctor Option.none [Nat])
-    | UorXCore.Syntax::Value.adt u138 u139 u140 => (ctor Option.none [Nat])
+    | UorXCore.Syntax::Value.tuple u140 => (ctor Option.none [Nat])
+    | UorXCore.Syntax::Value.adt tag d fs => (ctor Option.some [Nat] (project d magnitude))
     | UorXCore.Syntax::Value.pointer u141 u142 => (ctor Option.none [Nat])
     | UorXCore.Syntax::Value.reference u143 => (ctor Option.none [Nat])
     | UorXCore.Syntax::Value.function u144 => (ctor Option.none [Nat])
     | UorXCore.Syntax::Value.closure u145 u146 => (ctor Option.none [Nat])
     | UorXCore.Syntax::Value.text u147 => (ctor Option.none [Nat])
-    | UorXCore.Syntax::Value.uninit => (ctor Option.none [Nat]))))
+    | UorXCore.Syntax::Value.uninit => (ctor Option.none [Nat])))
 }
 
 definition{
@@ -666,7 +680,7 @@ definition{
   parameters: [ps : UorXCore.Syntax::Value, key : (List Nat), e : UorXCore.Syntax::Value],
   result: UorXCore.Syntax::Value,
   body: (match (propSlot ps key)
-    | Option.none => (let n : Nat := (propsNext ps); (let h : Nat := (keyHash key 0); (mkProps (n + 1) ((propsLive ps) + 1) (Js.Values::btSet (n + 1) (propsEntries ps) n e) (trieSet (n + 1) (propsIndex ps) key h h (ctor UorXCore.Syntax::Value.int (Js.Constants::storedNatBits) false n)))))
+    | Option.none => (let n : Nat := (propsNext ps); (mkProps (n + 1) ((propsLive ps) + 1) (Js.Values::btSet (n + 1) (propsEntries ps) n e) (trieSet (n + 1) (propsIndex ps) key key (nil Nat) (ctor UorXCore.Syntax::Value.adt "nat" (record UorXCore.Syntax::Signed {negative := false, magnitude := n}) (nil UorXCore.Syntax::Value)))))
     | Option.some i => (mkProps (propsNext ps) (propsLive ps) (Js.Values::btSet (i + 1) (propsEntries ps) i e) (propsIndex ps)))
 }
 
@@ -715,7 +729,7 @@ definition{
   result: UorXCore.Syntax::Value,
   body: (match (propSlot ps key)
     | Option.none => ps
-    | Option.some i => (let h : Nat := (keyHash key 0); (let n : Nat := (propsNext ps); (let after : UorXCore.Syntax::Value := (mkProps n (prim subtract (propsLive ps) 1 : Nat) (Js.Values::btSet (i + 1) (propsEntries ps) i (ctor UorXCore.Syntax::Value.uninit)) (trieSet (n + 1) (propsIndex ps) key h h (ctor UorXCore.Syntax::Value.unit))); (if ((prim multiply (propsLive after) 2 : Nat) <? n) then (propsOfEntries (emptyProps) (propsEntryList after)) else after)))))
+    | Option.some i => (let n : Nat := (propsNext ps); (let after : UorXCore.Syntax::Value := (mkProps n (prim subtract (propsLive ps) 1 : Nat) (Js.Values::btSet (i + 1) (propsEntries ps) i (ctor UorXCore.Syntax::Value.uninit)) (trieSet (n + 1) (propsIndex ps) key key (nil Nat) (ctor UorXCore.Syntax::Value.unit))); (if ((prim multiply (propsLive after) 2 : Nat) <? n) then (propsOfEntries (emptyProps) (propsEntryList after)) else after))))
 }
 
 definition{
@@ -1361,7 +1375,7 @@ definition{
       | Got.missing => (Js.Values::textUnits "Error")); (let msg : (List Nat) := (match (gotOf (lookup (chainBound store) store (addrOf v) (Js.Values::textUnits "message")) v)
       | Got.value x => (if ((kindOf x) =? (Js.Constants::kindUndefined)) then (nil Nat) else (primString x))
       | Got.getter g x => (nil Nat)
-      | Got.missing => (nil Nat)); (if ((Js.Values::countCodes msg) =? 0) then nm else (if ((Js.Values::countCodes nm) =? 0) then msg else (join2 nm (join2 (cons 58 (cons 32 (nil Nat))) msg)))))),
+      | Got.missing => (nil Nat)); (if ((Js.Values::countCodes msg) =? 0) then nm else (if ((Js.Values::countCodes nm) =? 0) then msg else (join2 nm (join2 (Js.Values::textUnits ": ") msg)))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -1395,7 +1409,7 @@ definition{
       | Option.none => false
       | Option.some p => (if (isAccessor p) then true else (if ((kindOf (project p value)) =? (Js.Constants::kindObject)) then (not (isBuiltinFn store (project p value))) else false))); (let userStr : Bool := (match (lookup (chainBound store) store (addrOf v) (Js.Values::textUnits "toString"))
       | Option.none => false
-      | Option.some p => (if (isAccessor p) then true else (if ((kindOf (project p value)) =? (Js.Constants::kindObject)) then (not (isBuiltinFn store (project p value))) else false))); (userVal || (userStr || (hasSymbolProp store v 3))))),
+      | Option.some p => (if (isAccessor p) then true else (if ((kindOf (project p value)) =? (Js.Constants::kindObject)) then (not (isBuiltinFn store (project p value))) else false))); (userVal || (userStr || (hasSymbolProp store v (Js.Constants::symbolToPrimitive)))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -1403,7 +1417,7 @@ definition{
   name: rawNat,
   parameters: [n : Nat],
   result: UorXCore.Syntax::Value,
-  body: (ctor UorXCore.Syntax::Value.int (Js.Constants::storedNatBits) false n)
+  body: (ctor UorXCore.Syntax::Value.adt "nat" (record UorXCore.Syntax::Signed {negative := false, magnitude := n}) (nil UorXCore.Syntax::Value))
 }
 
 definition{
@@ -1603,7 +1617,7 @@ definition{
   name: toStringCodes,
   parameters: [store : UorXCore.Syntax::Store, v : UorXCore.Syntax::Value],
   result: Codes,
-  body: (match (toPrimitive store v 2)
+  body: (match (toPrimitive store v (Js.Constants::hintString))
     | Prim.value p => (if ((kindOf p) =? (Js.Constants::kindSymbol)) then (ctor Codes.failed (typeError store (Js.Values::textUnits "Cannot convert a Symbol value to a string"))) else (ctor Codes.found (primString p)))
     | Prim.failed n => (ctor Codes.failed n)),
   axioms: [Quot.sound, propext]
@@ -1613,7 +1627,7 @@ definition{
   name: toNumberBits,
   parameters: [store : UorXCore.Syntax::Store, v : UorXCore.Syntax::Value],
   result: Prim,
-  body: (match (toPrimitive store v 1)
+  body: (match (toPrimitive store v (Js.Constants::hintNumber))
     | Prim.value p => (if ((kindOf p) =? (Js.Constants::kindSymbol)) then (ctor Prim.failed (typeError store (Js.Values::textUnits "Cannot convert a Symbol value to a number"))) else (ctor Prim.value (jsNumber (primNumber p))))
     | Prim.failed n => (ctor Prim.failed n)),
   axioms: [Quot.sound, propext]
@@ -1623,9 +1637,9 @@ definition{
   name: nAdd,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, a : UorXCore.Syntax::Value, b : UorXCore.Syntax::Value, c : UorXCore.Syntax::Value],
   result: UorXCore.Syntax::Native,
-  body: (match (toPrimitive store a 0)
+  body: (match (toPrimitive store a (Js.Constants::hintDefault))
       | Prim.failed n => n
-      | Prim.value pa => (match (toPrimitive store b 0)
+      | Prim.value pa => (match (toPrimitive store b (Js.Constants::hintDefault))
       | Prim.failed n => n
       | Prim.value pb => (if (((kindOf pa) =? (Js.Constants::kindSymbol)) || ((kindOf pb) =? (Js.Constants::kindSymbol))) then (typeError store (if (((kindOf pa) =? (Js.Constants::kindString)) || ((kindOf pb) =? (Js.Constants::kindString))) then (Js.Values::textUnits "Cannot convert a Symbol value to a string") else (Js.Values::textUnits "Cannot convert a Symbol value to a number"))) else (if (((kindOf pa) =? (Js.Constants::kindString)) || ((kindOf pb) =? (Js.Constants::kindString))) then (ctor UorXCore.Syntax::Native.done (Js.Values::stringConcat (primStringValue pa) (primStringValue pb)) store) else (ctor UorXCore.Syntax::Native.done (jsNumber (UorXCore.Float::floatAdd (Js.Constants::exponentBits) (Js.Constants::fractionBits) (primNumber pa) (primNumber pb))) store))))),
   axioms: [Quot.sound, propext]
@@ -1724,7 +1738,7 @@ definition{
       | Prim.failed n => n
       | Prim.value y0 => (let y : Nat := (bitsOf y0); (match (expSpecial x y)
       | Option.some r => (ctor UorXCore.Syntax::Native.done (jsNumber r) store)
-      | Option.none => (if ((isIntegralBits y) && (((UorXCore.Float::floatToNat (Js.Constants::exponentBits) (Js.Constants::fractionBits) (Js.Constants::integerBits) (UorXCore.Float::floatAbs (Js.Constants::exponentBits) (Js.Constants::fractionBits) y)) <=? 2) && (not (y =? (Js.Constants::minusTwoBits))))) then (ctor UorXCore.Syntax::Native.done (jsNumber (powRatio x (UorXCore.Float::floatToNat (Js.Constants::exponentBits) (Js.Constants::fractionBits) (Js.Constants::integerBits) (UorXCore.Float::floatAbs (Js.Constants::exponentBits) (Js.Constants::fractionBits) y)) (UorXCore.Float::floatNegative (Js.Constants::exponentBits) (Js.Constants::fractionBits) y))) store) else (callJs store "__math_pow" (ctor UorXCore.Syntax::Value.unit) (cons (jsNumber x) (cons (jsNumber y) (nil UorXCore.Syntax::Value)))))))))),
+      | Option.none => (if ((y =? (Js.Constants::oneBits)) || ((y =? (Js.Constants::minusOneBits)) || (y =? (Js.Constants::twoBits)))) then (ctor UorXCore.Syntax::Native.done (jsNumber (powRatio x (UorXCore.Float::floatToNat (Js.Constants::exponentBits) (Js.Constants::fractionBits) (Js.Constants::integerBits) (UorXCore.Float::floatAbs (Js.Constants::exponentBits) (Js.Constants::fractionBits) y)) (UorXCore.Float::floatNegative (Js.Constants::exponentBits) (Js.Constants::fractionBits) y))) store) else (callJs store "__math_pow" (ctor UorXCore.Syntax::Value.unit) (cons (jsNumber x) (cons (jsNumber y) (nil UorXCore.Syntax::Value)))))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -1732,9 +1746,9 @@ definition{
   name: lessThan,
   parameters: [store : UorXCore.Syntax::Store, a : UorXCore.Syntax::Value, b : UorXCore.Syntax::Value],
   result: Prim,
-  body: (match (toPrimitive store a 1)
+  body: (match (toPrimitive store a (Js.Constants::hintNumber))
       | Prim.failed n => (ctor Prim.failed n)
-      | Prim.value pa => (match (toPrimitive store b 1)
+      | Prim.value pa => (match (toPrimitive store b (Js.Constants::hintNumber))
       | Prim.failed n => (ctor Prim.failed n)
       | Prim.value pb => (if (((kindOf pa) =? (Js.Constants::kindString)) && ((kindOf pb) =? (Js.Constants::kindString))) then (ctor Prim.value (jsBool (Js.Values::stringLess pa pb))) else (match (Js.Number::numberLess (primNumber pa) (primNumber pb))
         | Option.none => (ctor Prim.value (ctor UorXCore.Syntax::Value.unit))
@@ -1809,9 +1823,9 @@ definition{
   result: Prim,
   body: (match fuel
     | Nat.zero => (ctor Prim.failed (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.exhausted)))
-    | Nat.succ r => (let ka : Nat := (kindOf a); (let kb : Nat := (kindOf b); (if (ka =? kb) then (ctor Prim.value (jsBool (strictEquals a b))) else (if ((ka <=? (Js.Constants::kindNull)) && (kb <=? (Js.Constants::kindNull))) then (ctor Prim.value (jsBool true)) else (if ((ka <=? (Js.Constants::kindNull)) || (kb <=? (Js.Constants::kindNull))) then (ctor Prim.value (jsBool false)) else (if ((ka =? (Js.Constants::kindNumber)) && (kb =? (Js.Constants::kindString))) then (ctor Prim.value (jsBool (Js.Number::numberEqual (bitsOf a) (primNumber b)))) else (if ((ka =? (Js.Constants::kindString)) && (kb =? (Js.Constants::kindNumber))) then (ctor Prim.value (jsBool (Js.Number::numberEqual (primNumber a) (bitsOf b)))) else (if (ka =? (Js.Constants::kindBoolean)) then (looseEquals r store (jsNumber (primNumber a)) b) else (if (kb =? (Js.Constants::kindBoolean)) then (looseEquals r store a (jsNumber (primNumber b))) else (if (ka =? (Js.Constants::kindObject)) then (match (toPrimitive store a 0)
+    | Nat.succ r => (let ka : Nat := (kindOf a); (let kb : Nat := (kindOf b); (if (ka =? kb) then (ctor Prim.value (jsBool (strictEquals a b))) else (if ((ka <=? (Js.Constants::kindNull)) && (kb <=? (Js.Constants::kindNull))) then (ctor Prim.value (jsBool true)) else (if ((ka <=? (Js.Constants::kindNull)) || (kb <=? (Js.Constants::kindNull))) then (ctor Prim.value (jsBool false)) else (if ((ka =? (Js.Constants::kindNumber)) && (kb =? (Js.Constants::kindString))) then (ctor Prim.value (jsBool (Js.Number::numberEqual (bitsOf a) (primNumber b)))) else (if ((ka =? (Js.Constants::kindString)) && (kb =? (Js.Constants::kindNumber))) then (ctor Prim.value (jsBool (Js.Number::numberEqual (primNumber a) (bitsOf b)))) else (if (ka =? (Js.Constants::kindBoolean)) then (looseEquals r store (jsNumber (primNumber a)) b) else (if (kb =? (Js.Constants::kindBoolean)) then (looseEquals r store a (jsNumber (primNumber b))) else (if (ka =? (Js.Constants::kindObject)) then (match (toPrimitive store a (Js.Constants::hintDefault))
         | Prim.failed n => (ctor Prim.failed n)
-        | Prim.value pa => (looseEquals r store pa b)) else (if (kb =? (Js.Constants::kindObject)) then (match (toPrimitive store b 0)
+        | Prim.value pa => (looseEquals r store pa b)) else (if (kb =? (Js.Constants::kindObject)) then (match (toPrimitive store b (Js.Constants::hintDefault))
         | Prim.failed n => (ctor Prim.failed n)
         | Prim.value pb => (looseEquals r store a pb)) else (ctor Prim.value (jsBool false)))))))))))))),
   axioms: [Quot.sound, propext],
@@ -2012,7 +2026,7 @@ definition{
   name: readFailure,
   parameters: [base : UorXCore.Syntax::Value, key : (List Nat), verb : (List Nat)],
   result: (List Nat),
-  body: (join2 (Js.Values::textUnits "Cannot ") (join2 verb (join2 (Js.Values::textUnits " properties of ") (join2 (primString base) (join2 (cons 32 (cons 40 (nil Nat))) (join2 verb (join2 (Js.Values::textUnits "ing '") (join2 key (cons 39 (cons 41 (nil Nat))))))))))),
+  body: (join2 (Js.Values::textUnits "Cannot ") (join2 verb (join2 (Js.Values::textUnits " properties of ") (join2 (primString base) (join2 (Js.Values::textUnits " (") (join2 verb (join2 (Js.Values::textUnits "ing '") (join2 key (Js.Values::textUnits "')"))))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -2053,7 +2067,7 @@ definition{
   name: objectLabel,
   parameters: [store : UorXCore.Syntax::Store, addr : Nat],
   result: (List Nat),
-  body: (if ((project (objAt store addr) cls) =? (Js.Constants::classArray)) then (Js.Values::textUnits "[object Array]") else (join2 (cons 35 (cons 60 (nil Nat))) (join2 (ctorName store addr) (cons 62 (nil Nat))))),
+  body: (if ((project (objAt store addr) cls) =? (Js.Constants::classArray)) then (Js.Values::textUnits "[object Array]") else (join2 (Js.Values::textUnits "#<") (join2 (ctorName store addr) (cons 62 (nil Nat))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -2633,7 +2647,7 @@ definition{
   result: Bool,
   body: (match cs
     | List.nil => true
-    | List.cons h t => (if ((h <? (Js.Constants::asciiLimit)) || ((((Js.Constants::emojiHighFirst) <=? h) && (h <=? (Js.Constants::emojiHighLast))) || (((Js.Constants::lowSurrogate) <=? h) && (h <=? (Js.Constants::lowSurrogateLast))))) then (allAscii t) else false)),
+    | List.cons h t => (if ((h <? (Js.Constants::asciiLimit)) || ((((Js.Constants::caselessHighFirst) <=? h) && (h <=? (Js.Constants::caselessHighLast))) || (((Js.Constants::lowSurrogate) <=? h) && (h <=? (Js.Constants::lowSurrogateLast))))) then (allAscii t) else false)),
   recursive_argument: cs
 }
 
@@ -3497,7 +3511,7 @@ definition{
   name: builtinGroup1,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, name : String, this : UorXCore.Syntax::Value, args : (List UorXCore.Syntax::Value), bs : Bytes],
   result: UorXCore.Syntax::Native,
-  body: (let x : Nat := (nameByte bs 16); (if (x <? 114) then (if (x <? 106) then (if (x <? 105) then (builtinGroup2 call store name this args bs) else (builtinGroup3 call store name this args bs)) else (if (x <? 112) then (builtinGroup4 call store name this args bs) else (builtinGroup5 call store name this args bs))) else (if (x <? 116) then (if (x <? 115) then (builtinGroup8 call store name this args bs) else (builtinGroup9 call store name this args bs)) else (if (x <? 117) then (builtinGroup12 call store name this args bs) else (if (x <? 256) then (builtinGroup15 call store name this args bs) else (builtinGroup16 call store name this args bs)))))),
+  body: (let x : Nat := (nameByte bs 16); (if (x <? 114) then (if (x <? 106) then (if (x <? 105) then (builtinGroup2 call store name this args bs) else (builtinGroup3 call store name this args bs)) else (if (x <? 112) then (builtinGroup4 call store name this args bs) else (builtinGroup5 call store name this args bs))) else (if (x <? 116) then (if (x <? 115) then (builtinGroup8 call store name this args bs) else (builtinGroup9 call store name this args bs)) else (if (x <? 117) then (builtinGroup12 call store name this args bs) else (if (x <? (Js.Constants::byteLimit)) then (builtinGroup15 call store name this args bs) else (builtinGroup16 call store name this args bs)))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -3577,7 +3591,7 @@ definition{
   name: builtinGroup23,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, name : String, this : UorXCore.Syntax::Value, args : (List UorXCore.Syntax::Value), bs : Bytes],
   result: UorXCore.Syntax::Native,
-  body: (let x : Nat := (nameByte bs 7); (if (x <? 115) then (builtinGroup24 call store name this args bs) else (if (x <? 256) then (builtinGroup25 call store name this args bs) else (builtinGroup26 call store name this args bs)))),
+  body: (let x : Nat := (nameByte bs 7); (if (x <? 115) then (builtinGroup24 call store name this args bs) else (if (x <? (Js.Constants::byteLimit)) then (builtinGroup25 call store name this args bs) else (builtinGroup26 call store name this args bs)))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -3793,7 +3807,7 @@ definition{
   name: builtinGroup52,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, name : String, this : UorXCore.Syntax::Value, args : (List UorXCore.Syntax::Value), bs : Bytes],
   result: UorXCore.Syntax::Native,
-  body: (let x : Nat := (nameByte bs 6); (if (x <? 256) then (builtinGroup53 call store name this args bs) else (builtinGroup54 call store name this args bs))),
+  body: (let x : Nat := (nameByte bs 6); (if (x <? (Js.Constants::byteLimit)) then (builtinGroup53 call store name this args bs) else (builtinGroup54 call store name this args bs))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -3801,7 +3815,7 @@ definition{
   name: builtinGroup37,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, name : String, this : UorXCore.Syntax::Value, args : (List UorXCore.Syntax::Value), bs : Bytes],
   result: UorXCore.Syntax::Native,
-  body: (let x : Nat := (nameByte bs 19); (if (x <? 100) then (if (x <? 85) then (if (x <? 83) then (builtinGroup38 call store name this args bs) else (builtinGroup39 call store name this args bs)) else (if (x <? 97) then (builtinGroup40 call store name this args bs) else (if (x <? 98) then (builtinGroup41 call store name this args bs) else (builtinGroup44 call store name this args bs)))) else (if (x <? 110) then (if (x <? 105) then (builtinGroup45 call store name this args bs) else (if (x <? 108) then (builtinGroup46 call store name this args bs) else (builtinGroup47 call store name this args bs))) else (if (x <? 115) then (builtinGroup50 call store name this args bs) else (if (x <? 256) then (builtinGroup51 call store name this args bs) else (builtinGroup52 call store name this args bs)))))),
+  body: (let x : Nat := (nameByte bs 19); (if (x <? 100) then (if (x <? 85) then (if (x <? 83) then (builtinGroup38 call store name this args bs) else (builtinGroup39 call store name this args bs)) else (if (x <? 97) then (builtinGroup40 call store name this args bs) else (if (x <? 98) then (builtinGroup41 call store name this args bs) else (builtinGroup44 call store name this args bs)))) else (if (x <? 110) then (if (x <? 105) then (builtinGroup45 call store name this args bs) else (if (x <? 108) then (builtinGroup46 call store name this args bs) else (builtinGroup47 call store name this args bs))) else (if (x <? 115) then (builtinGroup50 call store name this args bs) else (if (x <? (Js.Constants::byteLimit)) then (builtinGroup51 call store name this args bs) else (builtinGroup52 call store name this args bs)))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -3857,7 +3871,7 @@ definition{
   name: builtinGroup55,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, name : String, this : UorXCore.Syntax::Value, args : (List UorXCore.Syntax::Value), bs : Bytes],
   result: UorXCore.Syntax::Native,
-  body: (let x : Nat := (nameByte bs 19); (if (x <? 116) then (if (x <? 99) then (builtinGroup56 call store name this args bs) else (builtinGroup57 call store name this args bs)) else (if (x <? 256) then (builtinGroup58 call store name this args bs) else (builtinGroup59 call store name this args bs)))),
+  body: (let x : Nat := (nameByte bs 19); (if (x <? 116) then (if (x <? 99) then (builtinGroup56 call store name this args bs) else (builtinGroup57 call store name this args bs)) else (if (x <? (Js.Constants::byteLimit)) then (builtinGroup58 call store name this args bs) else (builtinGroup59 call store name this args bs)))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -3977,7 +3991,7 @@ definition{
   name: builtinGroup71,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, name : String, this : UorXCore.Syntax::Value, args : (List UorXCore.Syntax::Value), bs : Bytes],
   result: UorXCore.Syntax::Native,
-  body: (let x : Nat := (nameByte bs 6); (if (x <? 114) then (builtinGroup72 call store name this args bs) else (if (x <? 256) then (builtinGroup75 call store name this args bs) else (builtinGroup76 call store name this args bs)))),
+  body: (let x : Nat := (nameByte bs 6); (if (x <? 114) then (builtinGroup72 call store name this args bs) else (if (x <? (Js.Constants::byteLimit)) then (builtinGroup75 call store name this args bs) else (builtinGroup76 call store name this args bs)))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -4121,7 +4135,7 @@ definition{
   name: builtinGroup81,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, name : String, this : UorXCore.Syntax::Value, args : (List UorXCore.Syntax::Value), bs : Bytes],
   result: UorXCore.Syntax::Native,
-  body: (let x : Nat := (nameByte bs 7); (if (x <? 112) then (if (x <? 103) then (if (x <? 100) then (builtinGroup82 call store name this args bs) else (builtinGroup83 call store name this args bs)) else (if (x <? 107) then (builtinGroup84 call store name this args bs) else (builtinGroup87 call store name this args bs))) else (if (x <? 117) then (if (x <? 115) then (builtinGroup88 call store name this args bs) else (builtinGroup92 call store name this args bs)) else (if (x <? 256) then (builtinGroup93 call store name this args bs) else (builtinGroup94 call store name this args bs))))),
+  body: (let x : Nat := (nameByte bs 7); (if (x <? 112) then (if (x <? 103) then (if (x <? 100) then (builtinGroup82 call store name this args bs) else (builtinGroup83 call store name this args bs)) else (if (x <? 107) then (builtinGroup84 call store name this args bs) else (builtinGroup87 call store name this args bs))) else (if (x <? 117) then (if (x <? 115) then (builtinGroup88 call store name this args bs) else (builtinGroup92 call store name this args bs)) else (if (x <? (Js.Constants::byteLimit)) then (builtinGroup93 call store name this args bs) else (builtinGroup94 call store name this args bs))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -4169,7 +4183,7 @@ definition{
   name: builtinGroup0,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, name : String, this : UorXCore.Syntax::Value, args : (List UorXCore.Syntax::Value), bs : Bytes],
   result: UorXCore.Syntax::Native,
-  body: (let x : Nat := (nameByte bs 5); (if (x <? 103) then (if (x <? 97) then (if (x <? 73) then (if (x <? 69) then (builtinGroup1 call store name this args bs) else (builtinGroup17 call store name this args bs)) else (if (x <? 75) then (builtinGroup18 call store name this args bs) else (if (x <? 83) then (builtinGroup19 call store name this args bs) else (builtinGroup20 call store name this args bs)))) else (if (x <? 99) then (if (x <? 98) then (builtinGroup23 call store name this args bs) else (builtinGroup27 call store name this args bs)) else (if (x <? 101) then (builtinGroup32 call store name this args bs) else (if (x <? 102) then (builtinGroup33 call store name this args bs) else (builtinGroup36 call store name this args bs))))) else (if (x <? 112) then (if (x <? 108) then (if (x <? 105) then (builtinGroup37 call store name this args bs) else (builtinGroup55 call store name this args bs)) else (if (x <? 109) then (builtinGroup62 call store name this args bs) else (if (x <? 111) then (builtinGroup65 call store name this args bs) else (builtinGroup69 call store name this args bs)))) else (if (x <? 116) then (if (x <? 114) then (builtinGroup70 call store name this args bs) else (if (x <? 115) then (builtinGroup71 call store name this args bs) else (builtinGroup77 call store name this args bs))) else (if (x <? 120) then (builtinGroup81 call store name this args bs) else (if (x <? 256) then (builtinGroup95 call store name this args bs) else (builtinGroup96 call store name this args bs))))))),
+  body: (let x : Nat := (nameByte bs 5); (if (x <? 103) then (if (x <? 97) then (if (x <? 73) then (if (x <? 69) then (builtinGroup1 call store name this args bs) else (builtinGroup17 call store name this args bs)) else (if (x <? 75) then (builtinGroup18 call store name this args bs) else (if (x <? 83) then (builtinGroup19 call store name this args bs) else (builtinGroup20 call store name this args bs)))) else (if (x <? 99) then (if (x <? 98) then (builtinGroup23 call store name this args bs) else (builtinGroup27 call store name this args bs)) else (if (x <? 101) then (builtinGroup32 call store name this args bs) else (if (x <? 102) then (builtinGroup33 call store name this args bs) else (builtinGroup36 call store name this args bs))))) else (if (x <? 112) then (if (x <? 108) then (if (x <? 105) then (builtinGroup37 call store name this args bs) else (builtinGroup55 call store name this args bs)) else (if (x <? 109) then (builtinGroup62 call store name this args bs) else (if (x <? 111) then (builtinGroup65 call store name this args bs) else (builtinGroup69 call store name this args bs)))) else (if (x <? 116) then (if (x <? 114) then (builtinGroup70 call store name this args bs) else (if (x <? 115) then (builtinGroup71 call store name this args bs) else (builtinGroup77 call store name this args bs))) else (if (x <? 120) then (builtinGroup81 call store name this args bs) else (if (x <? (Js.Constants::byteLimit)) then (builtinGroup95 call store name this args bs) else (builtinGroup96 call store name this args bs))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -4582,7 +4596,7 @@ definition{
   name: nativeGroup38,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, name : String, a : UorXCore.Syntax::Value, b : UorXCore.Syntax::Value, c : UorXCore.Syntax::Value, bs : Bytes],
   result: UorXCore.Syntax::Native,
-  body: (let x : Nat := (nameByte bs 9); (if (x <? 256) then (nativeGroup39 call store name a b c bs) else (nativeGroup40 call store name a b c bs))),
+  body: (let x : Nat := (nameByte bs 9); (if (x <? (Js.Constants::byteLimit)) then (nativeGroup39 call store name a b c bs) else (nativeGroup40 call store name a b c bs))),
   axioms: [Quot.sound, propext]
 }
 
@@ -4627,7 +4641,7 @@ definition{
   name: nativeGroup41,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, name : String, a : UorXCore.Syntax::Value, b : UorXCore.Syntax::Value, c : UorXCore.Syntax::Value, bs : Bytes],
   result: UorXCore.Syntax::Native,
-  body: (let x : Nat := (nameByte bs 9); (if (x <? 101) then (if (x <? 78) then (nativeGroup42 call store name a b c bs) else (nativeGroup43 call store name a b c bs)) else (if (x <? 256) then (nativeGroup44 call store name a b c bs) else (nativeGroup45 call store name a b c bs)))),
+  body: (let x : Nat := (nameByte bs 9); (if (x <? 101) then (if (x <? 78) then (nativeGroup42 call store name a b c bs) else (nativeGroup43 call store name a b c bs)) else (if (x <? (Js.Constants::byteLimit)) then (nativeGroup44 call store name a b c bs) else (nativeGroup45 call store name a b c bs)))),
   axioms: [Quot.sound, propext]
 }
 
@@ -4753,7 +4767,7 @@ definition{
   name: nativeGroup50,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, name : String, a : UorXCore.Syntax::Value, b : UorXCore.Syntax::Value, c : UorXCore.Syntax::Value, bs : Bytes],
   result: UorXCore.Syntax::Native,
-  body: (let x : Nat := (nameByte bs 6); (if (x <? 79) then (if (x <? 71) then (nativeGroup51 call store name a b c bs) else (if (x <? 78) then (nativeGroup52 call store name a b c bs) else (nativeGroup55 call store name a b c bs))) else (if (x <? 88) then (if (x <? 80) then (nativeGroup56 call store name a b c bs) else (nativeGroup57 call store name a b c bs)) else (if (x <? 256) then (nativeGroup60 call store name a b c bs) else (nativeGroup61 call store name a b c bs))))),
+  body: (let x : Nat := (nameByte bs 6); (if (x <? 79) then (if (x <? 71) then (nativeGroup51 call store name a b c bs) else (if (x <? 78) then (nativeGroup52 call store name a b c bs) else (nativeGroup55 call store name a b c bs))) else (if (x <? 88) then (if (x <? 80) then (nativeGroup56 call store name a b c bs) else (nativeGroup57 call store name a b c bs)) else (if (x <? (Js.Constants::byteLimit)) then (nativeGroup60 call store name a b c bs) else (nativeGroup61 call store name a b c bs))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -4872,7 +4886,7 @@ definition{
   name: nativeGroup0,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, name : String, a : UorXCore.Syntax::Value, b : UorXCore.Syntax::Value, c : UorXCore.Syntax::Value, bs : Bytes],
   result: UorXCore.Syntax::Native,
-  body: (let x : Nat := (nameByte bs 5); (if (x <? 109) then (if (x <? 100) then (if (x <? 97) then (if (x <? 80) then (nativeGroup1 call store name a b c bs) else (nativeGroup5 call store name a b c bs)) else (if (x <? 98) then (nativeGroup6 call store name a b c bs) else (if (x <? 99) then (nativeGroup7 call store name a b c bs) else (nativeGroup8 call store name a b c bs)))) else (if (x <? 105) then (if (x <? 103) then (nativeGroup11 call store name a b c bs) else (if (x <? 104) then (nativeGroup12 call store name a b c bs) else (nativeGroup15 call store name a b c bs))) else (if (x <? 107) then (nativeGroup16 call store name a b c bs) else (if (x <? 108) then (nativeGroup17 call store name a b c bs) else (nativeGroup22 call store name a b c bs))))) else (if (x <? 115) then (if (x <? 111) then (if (x <? 110) then (nativeGroup27 call store name a b c bs) else (nativeGroup30 call store name a b c bs)) else (if (x <? 112) then (nativeGroup33 call store name a b c bs) else (if (x <? 114) then (nativeGroup36 call store name a b c bs) else (nativeGroup41 call store name a b c bs)))) else (if (x <? 118) then (if (x <? 116) then (nativeGroup46 call store name a b c bs) else (if (x <? 117) then (nativeGroup50 call store name a b c bs) else (nativeGroup62 call store name a b c bs))) else (if (x <? 121) then (nativeGroup63 call store name a b c bs) else (if (x <? 256) then (nativeGroup66 call store name a b c bs) else (nativeGroup69 call store name a b c bs))))))),
+  body: (let x : Nat := (nameByte bs 5); (if (x <? 109) then (if (x <? 100) then (if (x <? 97) then (if (x <? 80) then (nativeGroup1 call store name a b c bs) else (nativeGroup5 call store name a b c bs)) else (if (x <? 98) then (nativeGroup6 call store name a b c bs) else (if (x <? 99) then (nativeGroup7 call store name a b c bs) else (nativeGroup8 call store name a b c bs)))) else (if (x <? 105) then (if (x <? 103) then (nativeGroup11 call store name a b c bs) else (if (x <? 104) then (nativeGroup12 call store name a b c bs) else (nativeGroup15 call store name a b c bs))) else (if (x <? 107) then (nativeGroup16 call store name a b c bs) else (if (x <? 108) then (nativeGroup17 call store name a b c bs) else (nativeGroup22 call store name a b c bs))))) else (if (x <? 115) then (if (x <? 111) then (if (x <? 110) then (nativeGroup27 call store name a b c bs) else (nativeGroup30 call store name a b c bs)) else (if (x <? 112) then (nativeGroup33 call store name a b c bs) else (if (x <? 114) then (nativeGroup36 call store name a b c bs) else (nativeGroup41 call store name a b c bs)))) else (if (x <? 118) then (if (x <? 116) then (nativeGroup46 call store name a b c bs) else (if (x <? 117) then (nativeGroup50 call store name a b c bs) else (nativeGroup62 call store name a b c bs))) else (if (x <? 121) then (nativeGroup63 call store name a b c bs) else (if (x <? (Js.Constants::byteLimit)) then (nativeGroup66 call store name a b c bs) else (nativeGroup69 call store name a b c bs))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 

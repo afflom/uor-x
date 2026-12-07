@@ -3,7 +3,7 @@
 // No unit carries it: frontend/library.mjs makes each of its functions a
 // library object of Js.Library.
 //   node frontend/prelude.mjs OUT.wire       writes its wire form
-//   node frontend/prelude.mjs --well-known   prints the well-known symbols as JSON
+//   node frontend/prelude.mjs --strings FILE NAME   prints the strings of FILE's array NAME as JSON
 import fs from "node:fs";
 import ts from "typescript";
 import path from "node:path";
@@ -35,28 +35,30 @@ export function preludeArena() {
   return arena;
 }
 
-// The well-known symbols in the order prelude/lib/symbol.js creates them,
-// which is how the runtime knows them: the string elements of its array
-// `wellKnown`, read with TypeScript's parser.
-export function wellKnownSymbols() {
-  const file = path.join(root, "prelude/lib/symbol.js");
-  const sf = ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.ES5, true, ts.ScriptKind.JS);
+// An enumeration the prelude declares and the runtime shares: the string
+// elements of the array a prelude file names, read with TypeScript's parser.
+// prelude/lib/symbol.js's `wellKnown` lists the well-known symbols in the
+// order it creates them; prelude/lib/object.js's `__object_LEVELS` lists the
+// integrity levels, a level's code its place.
+export function preludeStrings(file, name) {
+  const at = path.join(root, file);
+  const sf = ts.createSourceFile(at, fs.readFileSync(at, "utf8"), ts.ScriptTarget.ES5, true, ts.ScriptKind.JS);
   let names = null;
   (function visit(n) {
-    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === "wellKnown" &&
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === name &&
         n.initializer && ts.isArrayLiteralExpression(n.initializer))
       names = n.initializer.elements.map((e) => {
-        if (!ts.isStringLiteral(e)) throw new Error("symbol.js: wellKnown holds a non-string");
+        if (!ts.isStringLiteral(e)) throw new Error(`${file}: ${name} holds a non-string`);
         return e.text;
       });
     ts.forEachChild(n, visit);
   })(sf);
-  if (names === null) throw new Error("symbol.js declares no wellKnown array");
+  if (names === null) throw new Error(`${file} declares no array ${name}`);
   return names;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  if (process.argv[2] === "--well-known") console.log(JSON.stringify(wellKnownSymbols()));
+  if (process.argv[2] === "--strings") console.log(JSON.stringify(preludeStrings(process.argv[3], process.argv[4])));
   else {
     fs.writeFileSync(process.argv[2], emitWire(preludeArena()) + "\n");
     console.log("wrote", process.argv[2]);

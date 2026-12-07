@@ -114,7 +114,7 @@ every per-operation cost that grew with the size of the data is gone:
 |---|---|---|
 | Array elements | a list: index and push O(n) | a Braun tree `[count, tree]`: get, set, push, pop O(log n) |
 | Strings | a list of units: `length`, `charCodeAt`, `s[i]` O(n), and every property access decoded the string | `Value.adt "string"` with the length as discriminant and a Braun tree of units (`Js.Values`): length O(1), a unit O(log n) |
-| Object properties | a list decoded and re-encoded on every access | a property store: entries in insertion order in a Braun tree, keys in a binary trie over a 32-bit hash; find, define, delete O(log n), only the found entry is decoded; rebuilt when most entries are deleted |
+| Object properties | a list decoded and re-encoded on every access | a property store: entries in insertion order in a Braun tree, keys in a binary trie over the key's own bits (no hash, so no collisions to resolve); find, define, delete O(log n), only the found entry is decoded; rebuilt when most entries are deleted |
 | `Array.prototype.join`, `String(array)` | fixed depth 16 (arrays over 16 elements failed) | primitive elements natively, others through the prelude's `__arrayJoin` under the run's fuel; cycles join as `""` |
 | `Array.prototype.sort` | insertion sort, O(n²) | stable bottom-up merge sort |
 | Prototype chain walks | fixed depth 64 | bounded by the heap size (`setPrototypeOf` refuses cycles, with V8's errors) |
@@ -146,12 +146,30 @@ Bounds are derived from the data instead of fixed:
 | prelude snapshot | 10^9 steps | a host checkpoint, taken under the request's own fuel |
 | property-store rebuild | at most 16 entries kept | whenever most entries are dead |
 | `floatToNat` width | 1100 | 1024, the binary64 integer range |
+| significant digits of a decimal literal | 780 (V8's cap), the rest folded into a sticky bit | all kept: the exact decimal is rounded once |
+| `log10 2` estimate | 30103 / 10^5 | 301 / 10^3: the least power of ten whose error over the whole binary exponent span stays under one |
+| property-store keys | a 32-bit multiplicative hash (Knuth's prime) | the key's own bits, walked with a cursor queue |
+| natural numbers in the store | a 64-bit `Value.int` | `Value.adt "nat"`, unbounded |
+| radices, UTF-8 lead bytes, surrogate ranges | written out | from the digit and letter glyphs, the UTF-8 byte layout and the surrogate width |
+| well-known symbols, integrity levels | listed again in Python | read from `prelude/lib/symbol.js` and `object.js` through TypeScript (`frontend/prelude.mjs --strings`) |
+| prelude glyph and field codes | `0x30`, `0x2d`, state numbers | `"0".charCodeAt(0)` and named states (promise, integrity, iterator kinds); the front end folds a literal's `charCodeAt` and constant arithmetic for the prelude |
+| prelude binary64 and limb sizes | 2^52, 1e7, 24-bit chunks, `parsePow2` 1000 steps | from precision 53 and storage 64; the limb base is the largest power of ten whose square is safe; no step cap; exact integer powers by square and multiply (`__intPow`), so the prelude's start-up costs no more fuel |
+| JSON error context | `slice(0, 30)` | V8's `kMaxContextCharacters` (10) and `kMinOriginalSourceLengthForContext` (21) |
+| date arithmetic | 86400000, 719468, 146097, ... | from named time units, the 400-year era and the March-based civil calendar |
+| guest trace header | first 60 bytes | the answer's first line |
 | observed results | depth 4, then `...` | in full; a cycle is observed as `<cycle>` |
 | corpus runs | 60 s wall clock, 4 jobs, fuel 2*10^7 | each program's measured fuel (`corpus/fuel.tsv`: the least power of two with which the app's driver finishes it, `harness/runner/measure-fuel.sh`), one job per processor |
 | node references | 5 s timeout | none |
 
-The prelude's ports keep their sources' constants: fdlibm's in `math.js`,
-V8's (named as V8 names them, `kMinYear`, `kYearDelta`) in `date.js`.
+Kept, because a specification or the target fixes them (each named where
+used): binary64's storage 64 and precision 53; ECMAScript's 32-bit index and
+int32 ranges, `toString`'s -6 and 21, `toFixed`'s 100 digits, `JSON.stringify`'s
+gap of 10; ECMA-404's four escape digits; Unicode's code points as Unicode
+writes them and the Hangul constants (Unicode 3.12). The prelude's ports keep
+their sources' constants: fdlibm's in `math.js`, V8's (named as V8 names
+them: `kMinYear`, `kYearDelta`, `kMaxSignificantDigits`, `kSmiMax`,
+`String::kMaxLength`, `kMaximumMultiplier`'s 32 bits, `kMaxContextCharacters`)
+in `date.js`, `unicode.js`, `number.js` and `json.js`, as node behaves.
 
 ## What core provides for JS
 

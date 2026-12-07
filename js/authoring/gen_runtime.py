@@ -14,7 +14,7 @@ An object is one heap cell, Value.adt "object" cls [props, proto, call, elements
   props     a property store [next, live, entries, index]: entries is a Braun
             tree from insertion number to entry [key, value, enumerable, getter,
             setter, writable, configurable] (uninit once deleted), index a
-            binary trie on a hash of the key giving its insertion number; find,
+            binary trie on the key's own bits giving its insertion number; find,
             define and delete are O(log n), listing is in insertion order
             (an accessor has a getter or setter other than undefined)
   proto     the prototype, an object or null
@@ -22,13 +22,16 @@ An object is one heap cell, Value.adt "object" cls [props, proto, call, elements
   elements  the elements of an array or arguments object: a tuple [count, tree]
             whose tree is a Braun tree (unit, or a tuple [element, odd, even])
             indexed in O(log n); a hole is Value.uninit
+A natural the runtime keeps (a count, an insertion number, an address, a
+hint) is Value.adt "nat" with the natural as its discriminant (lex.nat_value):
+no width.
 The realm's intrinsic objects are reached through Store.state (see SLOTS).
 A native that must run JS code (a getter, a setter, Function.prototype.call)
 pushes that function's frame and answers `resume`.
 """
 import pathlib
 from lex import *  # noqa
-from gen_constants import VALUE
+from gen_constants import VALUE, HINTS as HINT_NAMES
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -51,9 +54,8 @@ D = decls.append
 
 def units(s):
     """JS string literal code units (ASCII only in this generator)."""
-    if len(s) <= 2:
-        return lst("Nat", [str(ord(c)) for c in s])
-    return f"(Js.Values::textUnits {string(s)})"
+    inline, text = lst("Nat", [str(ord(c)) for c in s]), f"(Js.Values::textUnits {string(s)})"
+    return inline if len(inline) <= len(text) else text
 
 
 S0 = f"(record {C}Signed {{negative := false, magnitude := 0}})"
@@ -93,7 +95,7 @@ D(definition("stringOrEmpty", [("v", V)], V, "(if ((kindOf v) =? (Js.Constants::
 D(definition("bitsOf", [("v", V)], "Nat", match("v", V, {"int": (["w", "s", "bits"], "bits"), "boolean": (["b"], "(if b then 1 else 0)")}, default=NAN)))
 D(definition("addrOf", [("v", V)], "Nat", match("v", V, {"pointer": (["root", "steps"], match("root", C + "Root", {"heap": (["a"], "a"), "local": (["x", "y"], "0")}))}, default="0")))
 D(definition("boolOf", [("v", V)], "Bool", match("v", V, {"boolean": (["b"], "b")}, default="false")))
-D(definition("natOf", [("v", V)], "Nat", match("v", V, {"int": (["w", "s", "bits"], "bits")}, default="0")))
+D(definition("natOf", [("v", V)], "Nat", match("v", V, {"adt": (["tag", "d", "fs"], "(project d magnitude)")}, default="0")))
 D(definition("tupleOf", [("v", V)], LV, match("v", V, {"tuple": (["vs"], "vs")}, default=f"(nil {V})")))
 D(definition("textOf", [("v", V)], "String", match("v", V, {"text": (["t"], "t")}, default='""')))
 
@@ -125,7 +127,7 @@ D(definition("entryKey", [("e", V)], LN, "(codesOf (nthOr (tupleOf e) 0))"))
 D(definition("decodeProp", [("v", V)], "JsProp", "(decodeEntry v (entryKey v))"))
 # ------------------------------------------------------------- elements --
 # An array's elements: [count, tree], the tree a Braun tree (Js.Values).
-D(definition("mkElems", [("n", "Nat"), ("t", V)], V, f"(ctor {V}.tuple (cons (ctor {V}.int (Js.Constants::storedNatBits) false n) (cons t (nil {V}))))"))
+D(definition("mkElems", [("n", "Nat"), ("t", V)], V, f"(ctor {V}.tuple (cons {nat_value('n')} (cons t (nil {V}))))"))
 D(definition("emptyElems", [], V, f"(mkElems 0 (ctor {V}.unit))"))
 D(definition("elemsCount", [("es", V)], "Nat", "(natOf (nthOr (tupleOf es) 0))"))
 D(definition("elemsTree", [("es", V)], V, "(nthOr (tupleOf es) 1)"))
@@ -154,34 +156,40 @@ D(definition("elemsSet", [("es", V), ("i", "Nat"), ("v", V)], V,
 # ------------------------------------------------------- property store --
 # [next, live, entries, index]: next numbers the next new property, live
 # counts those not deleted. The index is a binary trie: a node is [key, its
-# insertion number (unit once deleted), hash, zero child, one child], and a
-# key's path follows its hash's bits from the top.
-D(definition("keyHash", [("key", LN), ("h", "Nat")], "Nat",
-             match("key", "List", {"nil": ([], "h"), "cons": (["c", "t"], "(keyHash t (prim remainder (prim multiply ((h + c) + 1) (Js.Constants::hashMultiplier) : Nat) (Js.Constants::hashModulus) 0 : Nat))")}),
-             recursive="key"))
+# insertion number (unit once deleted), zero child, one child]. A key's path
+# is its own bits, no hash: level by level the low bit of each of its units
+# in turn, then of each unit halved, and so on (a unit is dropped once its
+# bits are taken), then zeros. The cursor is a queue (front, back) of what is
+# left of the units.
 D(definition("keyMatches", [("vs", LV), ("key", LN)], "Bool",
              match("vs", "List", {"nil": ([], match("key", "List", {"nil": ([], "true"), "cons": (["k", "ks"], "false")})),
                                    "cons": (["h", "t"], match("key", "List", {"nil": ([], "false"),
                                        "cons": (["k", "ks"], match("h", V, {"int": (["w", "sg", "u"], "(if (u =? k) then (keyMatches t ks) else false)")}, default="false"))}))}),
              recursive="vs"))
-D(definition("nodeIs", [("fs", LV), ("key", LN), ("h", "Nat")], "Bool",
-             "(((natOf (nthOr fs 2)) =? h) && (keyMatches (tupleOf (nthOr fs 0)) key))"))
-# bits: the top bit of the hash, then the hash shifted left
-D(definition("topBit", [("hs", "Nat")], "Nat", "(prim quotient hs (Js.Constants::hashTopBit) 0 : Nat)"))
-D(definition("shifted", [("hs", "Nat")], "Nat", "(prim remainder (prim multiply hs 2 : Nat) (Js.Constants::hashModulus) 0 : Nat)"))
-D(definition("trieGet", [("fuel", "Nat"), ("t", V), ("key", LN), ("h", "Nat"), ("hs", "Nat")], f"(Option {V})",
+D(definition("nodeIs", [("fs", LV), ("key", LN)], "Bool", "(keyMatches (tupleOf (nthOr fs 0)) key)"))
+# the unit whose low bit is next, the front left after it, and the back with its rest
+D(definition("cursorUnit", [("front", LN), ("back", LN)], "Nat",
+             match("front", "List", {"nil": ([], match("back", "List", {"nil": ([], "0"), "cons": (["c", "u"], "c")})), "cons": (["c", "u"], "c")})))
+D(definition("cursorFront", [("front", LN), ("back", LN)], LN,
+             match("front", "List", {"nil": ([], match("back", "List", {"nil": ([], "(nil Nat)"), "cons": (["c", "u"], "u")})), "cons": (["c", "u"], "u")})))
+D(definition("cursorBack", [("front", LN), ("back", LN)], LN,
+             "(let c : Nat := (cursorUnit front back); (let h : Nat := (prim quotient c 2 0 : Nat); (let rest : (List Nat) := "
+             + match("front", "List", {"nil": ([], "(nil Nat)"), "cons": (["d", "u"], "back")})
+             + "; (if (h =? 0) then rest else (cons h rest)))))"))
+D(definition("cursorBit", [("front", LN), ("back", LN)], "Nat", "(prim remainder (cursorUnit front back) 2 0 : Nat)"))
+D(definition("trieGet", [("fuel", "Nat"), ("t", V), ("key", LN), ("front", LN), ("back", LN)], f"(Option {V})",
              "(match fuel\n    | Nat.zero => (ctor Option.none [%s])\n    | Nat.succ r => " % V
-             + match("t", V, {"tuple": (["fs"], f"(if (nodeIs fs key h) then {some(V, '(nthOr fs 1)')} else (if ((topBit hs) =? 0) then (trieGet r (nthOr fs 3) key h (shifted hs)) else (trieGet r (nthOr fs 4) key h (shifted hs))))")}, default=none(V))
+             + match("t", V, {"tuple": (["fs"], f"(if (nodeIs fs key) then {some(V, '(nthOr fs 1)')} else (trieGet r (if ((cursorBit front back) =? 0) then (nthOr fs 2) else (nthOr fs 3)) key (cursorFront front back) (cursorBack front back)))")}, default=none(V))
              + ")", recursive="fuel"))
-D(definition("trieNode", [("k", V), ("n", V), ("h", "Nat"), ("zero", V), ("one", V)], V,
-             f"(ctor {V}.tuple (cons k (cons n (cons (ctor {V}.int (Js.Constants::storedNatBits) false h) (cons zero (cons one (nil {V})))))))"))
-D(definition("trieSet", [("fuel", "Nat"), ("t", V), ("key", LN), ("h", "Nat"), ("hs", "Nat"), ("n", V)], V,
+D(definition("trieNode", [("k", V), ("n", V), ("zero", V), ("one", V)], V,
+             f"(ctor {V}.tuple (cons k (cons n (cons zero (cons one (nil {V}))))))"))
+D(definition("trieSet", [("fuel", "Nat"), ("t", V), ("key", LN), ("front", LN), ("back", LN), ("n", V)], V,
              "(match fuel\n    | Nat.zero => t\n    | Nat.succ r => "
-             + match("t", V, {"tuple": (["fs"], "(if (nodeIs fs key h) then (trieNode (nthOr fs 0) n h (nthOr fs 3) (nthOr fs 4)) else (if ((topBit hs) =? 0) then (trieNode (nthOr fs 0) (nthOr fs 1) (natOf (nthOr fs 2)) (trieSet r (nthOr fs 3) key h (shifted hs) n) (nthOr fs 4)) else (trieNode (nthOr fs 0) (nthOr fs 1) (natOf (nthOr fs 2)) (nthOr fs 3) (trieSet r (nthOr fs 4) key h (shifted hs) n))))")},
-                     default=f"(trieNode (ctor {V}.tuple (codesValues key)) n h (ctor {V}.unit) (ctor {V}.unit))")
+             + match("t", V, {"tuple": (["fs"], "(if (nodeIs fs key) then (trieNode (nthOr fs 0) n (nthOr fs 2) (nthOr fs 3)) else (let f2 : (List Nat) := (cursorFront front back); (let b2 : (List Nat) := (cursorBack front back); (if ((cursorBit front back) =? 0) then (trieNode (nthOr fs 0) (nthOr fs 1) (trieSet r (nthOr fs 2) key f2 b2 n) (nthOr fs 3)) else (trieNode (nthOr fs 0) (nthOr fs 1) (nthOr fs 2) (trieSet r (nthOr fs 3) key f2 b2 n))))))")},
+                     default=f"(trieNode (ctor {V}.tuple (codesValues key)) n (ctor {V}.unit) (ctor {V}.unit))")
              + ")", recursive="fuel"))
 D(definition("mkProps", [("next", "Nat"), ("live", "Nat"), ("entries", V), ("index", V)], V,
-             f"(ctor {V}.tuple (cons (ctor {V}.int (Js.Constants::storedNatBits) false next) (cons (ctor {V}.int (Js.Constants::storedNatBits) false live) (cons entries (cons index (nil {V}))))))"))
+             f"(ctor {V}.tuple (cons {nat_value('next')} (cons {nat_value('live')} (cons entries (cons index (nil {V}))))))"))
 D(definition("emptyProps", [], V, f"(mkProps 0 0 (ctor {V}.unit) (ctor {V}.unit))"))
 D(definition("propsNext", [("ps", V)], "Nat", "(natOf (nthOr (tupleOf ps) 0))"))
 D(definition("propsLive", [("ps", V)], "Nat", "(natOf (nthOr (tupleOf ps) 1))"))
@@ -189,9 +197,8 @@ D(definition("propsEntries", [("ps", V)], V, "(nthOr (tupleOf ps) 2)"))
 D(definition("propsIndex", [("ps", V)], V, "(nthOr (tupleOf ps) 3)"))
 # the insertion number of a live key
 D(definition("propSlot", [("ps", V), ("key", LN)], "(Option Nat)",
-             lets([("h", "Nat", "(keyHash key 0)")],
-                  match("(trieGet ((propsNext ps) + 1) (propsIndex ps) key h h)", "Option", {"none": ([], none("Nat")),
-                        "some": (["n"], match("n", V, {"int": (["w", "sg", "i"], some("Nat", "i"))}, default=none("Nat")))}))))
+             match("(trieGet ((propsNext ps) + 1) (propsIndex ps) key key (nil Nat))", "Option", {"none": ([], none("Nat")),
+                   "some": (["n"], match("n", V, {"adt": (["tag", "d", "fs"], some("Nat", "(project d magnitude)"))}, default=none("Nat")))})))
 # the stored entry of a key, or none
 D(definition("propEntry", [("ps", V), ("key", LN)], f"(Option {V})",
              match("(propSlot ps key)", "Option", {"none": ([], none(V)), "some": (["i"], "(Js.Values::btGet (i + 1) (propsEntries ps) i)")})))
@@ -199,8 +206,8 @@ D(definition("propEntry", [("ps", V), ("key", LN)], f"(Option {V})",
 D(definition("propsPut", [("ps", V), ("key", LN), ("e", V)], V,
              match("(propSlot ps key)", "Option", {
                  "some": (["i"], "(mkProps (propsNext ps) (propsLive ps) (Js.Values::btSet (i + 1) (propsEntries ps) i e) (propsIndex ps))"),
-                 "none": ([], lets([("n", "Nat", "(propsNext ps)"), ("h", "Nat", "(keyHash key 0)")],
-                     f"(mkProps (n + 1) ((propsLive ps) + 1) (Js.Values::btSet (n + 1) (propsEntries ps) n e) (trieSet (n + 1) (propsIndex ps) key h h (ctor {V}.int (Js.Constants::storedNatBits) false n)))"))})))
+                 "none": ([], lets([("n", "Nat", "(propsNext ps)")],
+                     f"(mkProps (n + 1) ((propsLive ps) + 1) (Js.Values::btSet (n + 1) (propsEntries ps) n e) (trieSet (n + 1) (propsIndex ps) key key (nil Nat) {nat_value('n')}))"))})))
 # the live entries in insertion order
 D(definition("liveEntries", [("vs", LV)], LV,
              match("vs", "List", {"nil": ([], f"(nil {V})"), "cons": (["h", "t"], match("h", V, {"uninit": ([], "(liveEntries t)")}, default="(cons h (liveEntries t))"))}),
@@ -211,8 +218,8 @@ D(definition("propsOfEntries", [("ps", V), ("es", LV)], V,
 # delete a key; once most numbers are dead the store is rebuilt
 D(definition("propsDelete", [("ps", V), ("key", LN)], V,
              match("(propSlot ps key)", "Option", {"none": ([], "ps"),
-                 "some": (["i"], lets([("h", "Nat", "(keyHash key 0)"), ("n", "Nat", "(propsNext ps)"),
-                     ("after", V, f"(mkProps n (prim subtract (propsLive ps) 1 : Nat) (Js.Values::btSet (i + 1) (propsEntries ps) i (ctor {V}.uninit)) (trieSet (n + 1) (propsIndex ps) key h h (ctor {V}.unit)))")],
+                 "some": (["i"], lets([("n", "Nat", "(propsNext ps)"),
+                     ("after", V, f"(mkProps n (prim subtract (propsLive ps) 1 : Nat) (Js.Values::btSet (i + 1) (propsEntries ps) i (ctor {V}.uninit)) (trieSet (n + 1) (propsIndex ps) key key (nil Nat) (ctor {V}.unit)))")],
                      "(if ((prim multiply (propsLive after) 2 : Nat) <? n) then (propsOfEntries (emptyProps) (propsEntryList after)) else after)"))})))
 D(definition("decodeProps", [("vs", LV)], "(List JsProp)",
              match("vs", "List", {"nil": ([], "(nil JsProp)"), "cons": (["h", "t"], "(cons (decodeProp h) (decodeProps t))")}), recursive="vs"))
@@ -379,7 +386,6 @@ D(definition("errorText", [("store", Store), ("v", V)], LN,
                    ("msg", LN, f"(match (gotOf (lookup (chainBound store) store (addrOf v) {units('message')}) v)\n      | Got.value x => (if ((kindOf x) =? (Js.Constants::kindUndefined)) then (nil Nat) else (primString x))\n      | Got.getter g x => (nil Nat)\n      | Got.missing => (nil Nat))")],
                   f"(if ((Js.Values::countCodes msg) =? 0) then nm else (if ((Js.Values::countCodes nm) =? 0) then msg else (join2 nm (join2 {units(': ')} msg))))")))
 # well-known symbols, created first by prelude/lib/symbol.js in this order:
-# iterator 0, asyncIterator 1, hasInstance 2, toPrimitive 3, toStringTag 4
 D(definition("hasSymbolProp", [("store", Store), ("v", V), ("n", "Nat")], "Bool",
              match(f"(lookup (chainBound store) store (addrOf v) (cons ({SYMBOL_BASE} + n) (nil Nat)))", "Option", {"none": ([], "false"), "some": (["p"], "(if (isAccessor p) then true else (not ((kindOf (project p value)) <=? (Js.Constants::kindNull))))")})))
 D(definition("stringTag", [("store", Store), ("v", V)], "(Option (List Nat))",
@@ -387,7 +393,7 @@ D(definition("stringTag", [("store", Store), ("v", V)], "(Option (List Nat))",
 D(definition("userConversion", [("store", Store), ("v", V)], "Bool",
              lets([("userVal", "Bool", f"(match (lookup (chainBound store) store (addrOf v) {units('valueOf')})\n      | Option.none => false\n      | Option.some p => (if (isAccessor p) then true else (if ((kindOf (project p value)) =? (Js.Constants::kindObject)) then (not (isBuiltinFn store (project p value))) else false)))"),
                    ("userStr", "Bool", f"(match (lookup (chainBound store) store (addrOf v) {units('toString')})\n      | Option.none => false\n      | Option.some p => (if (isAccessor p) then true else (if ((kindOf (project p value)) =? (Js.Constants::kindObject)) then (not (isBuiltinFn store (project p value))) else false)))")],
-                  "(userVal || (userStr || (hasSymbolProp store v 3)))")))
+                  "(userVal || (userStr || (hasSymbolProp store v (Js.Constants::symbolToPrimitive))))")))
 # User-defined conversions. A native that needs ToPrimitive of an object whose
 # toString or valueOf is user code asks for it: it fails with a request (the
 # raised marker `convert`), and `natives` runs the prelude's __toPrimitive on
@@ -397,8 +403,8 @@ D(definition("userConversion", [("store", Store), ("v", V)], "Bool",
 # (see Js.Lower's callWith), so the native runs again and finds the cached
 # primitive. A native run that is not a retry first drops the cache entries
 # of its depth and deeper, so a cached primitive never outlives the call that
-# asked for it. Hints: 0 default, 1 number, 2 string.
-D(definition("rawNat", [("n", "Nat")], V, f"(ctor {V}.int (Js.Constants::storedNatBits) false n)"))
+# asked for it. Hints are Js.Constants' hint codes.
+D(definition("rawNat", [("n", "Nat")], V, nat_value("n")))
 D(definition("frameDepth", [("store", Store)], "Nat", "(project store height)"))
 D(definition("topBlock", [("store", Store)], "Nat",
              match("(project store frames)", "List", {"nil": ([], "0"), "cons": (["f", "t"], "(project f block)")})))
@@ -493,10 +499,10 @@ def with_prim(expr, var, body):
 
 FLT = lambda op: f"({F}{op} (Js.Constants::exponentBits) (Js.Constants::fractionBits)"
 D(definition("toStringCodes", [("store", Store), ("v", V)], "Codes",
-             match("(toPrimitive store v 2)", "Prim", {"value": (["p"], f"(if ((kindOf p) =? (Js.Constants::kindSymbol)) then (ctor Codes.failed (typeError store {units('Cannot convert a Symbol value to a string')})) else (ctor Codes.found (primString p)))"), "failed": (["n"], "(ctor Codes.failed n)")})))
+             match("(toPrimitive store v (Js.Constants::hintString))", "Prim", {"value": (["p"], f"(if ((kindOf p) =? (Js.Constants::kindSymbol)) then (ctor Codes.failed (typeError store {units('Cannot convert a Symbol value to a string')})) else (ctor Codes.found (primString p)))"), "failed": (["n"], "(ctor Codes.failed n)")})))
 D(definition("toNumberBits", [("store", Store), ("v", V)], "Prim",
-             match("(toPrimitive store v 1)", "Prim", {"value": (["p"], f"(if ((kindOf p) =? (Js.Constants::kindSymbol)) then (ctor Prim.failed (typeError store {units('Cannot convert a Symbol value to a number')})) else (ctor Prim.value (jsNumber (primNumber p))))"), "failed": (["n"], "(ctor Prim.failed n)")})))
-native("js.add", with_prim("(toPrimitive store a 0)", "pa", with_prim("(toPrimitive store b 0)", "pb",
+             match("(toPrimitive store v (Js.Constants::hintNumber))", "Prim", {"value": (["p"], f"(if ((kindOf p) =? (Js.Constants::kindSymbol)) then (ctor Prim.failed (typeError store {units('Cannot convert a Symbol value to a number')})) else (ctor Prim.value (jsNumber (primNumber p))))"), "failed": (["n"], "(ctor Prim.failed n)")})))
+native("js.add", with_prim("(toPrimitive store a (Js.Constants::hintDefault))", "pa", with_prim("(toPrimitive store b (Js.Constants::hintDefault))", "pb",
        f"(if (((kindOf pa) =? (Js.Constants::kindSymbol)) || ((kindOf pb) =? (Js.Constants::kindSymbol))) then (typeError store (if (((kindOf pa) =? (Js.Constants::kindString)) || ((kindOf pb) =? (Js.Constants::kindString))) then {units('Cannot convert a Symbol value to a string')} else {units('Cannot convert a Symbol value to a number')})) else (if (((kindOf pa) =? (Js.Constants::kindString)) || ((kindOf pb) =? (Js.Constants::kindString))) then {done('(Js.Values::stringConcat (primStringValue pa) (primStringValue pb))')} else {done('(jsNumber (' + F + 'floatAdd (Js.Constants::exponentBits) (Js.Constants::fractionBits) (primNumber pa) (primNumber pb)))')}))")))
 for nm, fop in (("sub", "floatSub"), ("mul", "floatMul"), ("div", "floatDiv"), ("rem", "floatRem")):
     native("js." + nm, with_num("(toNumberBits store a)", "x", with_num("(toNumberBits store b)", "y",
@@ -530,10 +536,10 @@ D(definition("callJs", [("store", Store), ("fname", "String"), ("this", V), ("ar
 # V8's ** is fdlibm's pow for every exponent but 1, -1 and 2 (x, 1/x and
 # x*x, each one correctly rounded); fdlibm's pow is the prelude's __math_pow
 native("js.exp", with_num("(toNumberBits store a)", "x", with_num("(toNumberBits store b)", "y",
-       f"(match (expSpecial x y)\n      | Option.some r => {done('(jsNumber r)')}\n      | Option.none => (if ((isIntegralBits y) && ((({F}floatToNat (Js.Constants::exponentBits) (Js.Constants::fractionBits) (Js.Constants::integerBits) ({F}floatAbs (Js.Constants::exponentBits) (Js.Constants::fractionBits) y)) <=? 2) && (not (y =? (Js.Constants::minusTwoBits))))) then "
+       f"(match (expSpecial x y)\n      | Option.some r => {done('(jsNumber r)')}\n      | Option.none => (if ((y =? (Js.Constants::oneBits)) || ((y =? (Js.Constants::minusOneBits)) || (y =? (Js.Constants::twoBits)))) then "
        f"{done('(jsNumber (powRatio x (' + F + 'floatToNat (Js.Constants::exponentBits) (Js.Constants::fractionBits) (Js.Constants::integerBits) (' + F + 'floatAbs (Js.Constants::exponentBits) (Js.Constants::fractionBits) y)) (' + F + 'floatNegative (Js.Constants::exponentBits) (Js.Constants::fractionBits) y)))')} else (callJs store {string('__math_pow')} {UNDEF} (cons (jsNumber x) (cons (jsNumber y) (nil {V}))))))")))
 D(definition("lessThan", [("store", Store), ("a", V), ("b", V)], "Prim",
-             with_prim("(toPrimitive store a 1)", "pa", with_prim("(toPrimitive store b 1)", "pb",
+             with_prim("(toPrimitive store a (Js.Constants::hintNumber))", "pa", with_prim("(toPrimitive store b (Js.Constants::hintNumber))", "pb",
                        f"(if (((kindOf pa) =? (Js.Constants::kindString)) && ((kindOf pb) =? (Js.Constants::kindString))) then (ctor Prim.value (jsBool (Js.Values::stringLess pa pb))) else "
                        f"(match ({N}numberLess (primNumber pa) (primNumber pb))\n        | Option.none => (ctor Prim.value {UNDEF})\n        | Option.some t => (ctor Prim.value (jsBool t))))")).replace("=> n\n", "=> (ctor Prim.failed n)\n")))
 native("js.lt", with_prim("(lessThan store a b)", "r", f"(if ((kindOf r) =? (Js.Constants::kindUndefined)) then {done('(jsBool false)')} else {done('r')})"))
@@ -554,8 +560,8 @@ D(definition("looseEquals", [("fuel", "Nat"), ("store", Store), ("a", V), ("b", 
                     "(if ((ka =? (Js.Constants::kindString)) && (kb =? (Js.Constants::kindNumber))) then (ctor Prim.value (jsBool (%snumberEqual (primNumber a) (bitsOf b)))) else "
                     "(if (ka =? (Js.Constants::kindBoolean)) then (looseEquals r store (jsNumber (primNumber a)) b) else "
                     "(if (kb =? (Js.Constants::kindBoolean)) then (looseEquals r store a (jsNumber (primNumber b))) else "
-                    "(if (ka =? (Js.Constants::kindObject)) then (match (toPrimitive store a 0)\n        | Prim.failed n => (ctor Prim.failed n)\n        | Prim.value pa => (looseEquals r store pa b)) else "
-                    "(if (kb =? (Js.Constants::kindObject)) then (match (toPrimitive store b 0)\n        | Prim.failed n => (ctor Prim.failed n)\n        | Prim.value pb => (looseEquals r store a pb)) else (ctor Prim.value (jsBool false)))))))))))" % (N, N))
+                    "(if (ka =? (Js.Constants::kindObject)) then (match (toPrimitive store a (Js.Constants::hintDefault))\n        | Prim.failed n => (ctor Prim.failed n)\n        | Prim.value pa => (looseEquals r store pa b)) else "
+                    "(if (kb =? (Js.Constants::kindObject)) then (match (toPrimitive store b (Js.Constants::hintDefault))\n        | Prim.failed n => (ctor Prim.failed n)\n        | Prim.value pb => (looseEquals r store a pb)) else (ctor Prim.value (jsBool false)))))))))))" % (N, N))
              + ")", recursive="fuel"))
 # looseEquals converts each side at most twice (object to primitive, then
 # boolean to number) and then compares: looseEqualityRounds rounds
@@ -902,7 +908,7 @@ for nm, up in (("toUpperCase", "true"), ("toLowerCase", "false")):
 # code units whose case mapping is the identity or ASCII's: ASCII, and the
 # supplementary planes reached through high surrogates D83C-D83F (symbols
 # and emoji, which have no case)
-D(definition("allAscii", [("cs", LN)], "Bool", match("cs", "List", {"nil": ([], "true"), "cons": (["h", "t"], "(if ((h <? (Js.Constants::asciiLimit)) || ((((Js.Constants::emojiHighFirst) <=? h) && (h <=? (Js.Constants::emojiHighLast))) || (((Js.Constants::lowSurrogate) <=? h) && (h <=? (Js.Constants::lowSurrogateLast))))) then (allAscii t) else false)")}), recursive="cs"))
+D(definition("allAscii", [("cs", LN)], "Bool", match("cs", "List", {"nil": ([], "true"), "cons": (["h", "t"], "(if ((h <? (Js.Constants::asciiLimit)) || ((((Js.Constants::caselessHighFirst) <=? h) && (h <=? (Js.Constants::caselessHighLast))) || (((Js.Constants::lowSurrogate) <=? h) && (h <=? (Js.Constants::lowSurrogateLast))))) then (allAscii t) else false)")}), recursive="cs"))
 D(definition("splitCodes", [("fuel", "Nat"), ("cs", LN), ("sep", LN)], LV,
              "(match fuel\n    | Nat.zero => (cons (jsString cs) (nil %s))\n    | Nat.succ r => (match (indexFrom cs sep 0)\n      | Option.none => (cons (jsString cs) (nil %s))\n      | Option.some i => (cons (jsString (takeCodes cs i)) (splitCodes r (dropCodes cs (i + (Js.Values::countCodes sep))) sep))))" % (V, V),
              recursive="fuel"))
@@ -953,7 +959,7 @@ D(definition("extremum", [("store", Store), ("args", LV), ("acc", "Nat"), ("max"
              match("args", "List", {"nil": ([], "(ctor Prim.value (jsNumber acc))"),
                                      "cons": (["h", "t"], f"(match (toNumberBits store h)\n      | Prim.failed n => (ctor Prim.failed n)\n      | Prim.value xv => (let x : Nat := (bitsOf xv); (if (({N}isNaN x) || ({N}isNaN acc)) then (extremum store t {NAN} max) else (extremum store t (if max then (if ({N}numberEqual x acc) then (if ({N}isNegativeZero x) then acc else x) else (match ({N}numberLess acc x)\n        | Option.none => acc\n        | Option.some lt => (if lt then x else acc))) else (if ({N}numberEqual x acc) then (if ({N}isNegativeZero x) then x else acc) else (match ({N}numberLess x acc)\n        | Option.none => acc\n        | Option.some lt => (if lt then x else acc)))) max))))")}),
              recursive="args"))
-def chained(defname, params, rows, call_of, fallback, width=6):
+def chained(defname, params, rows, call_of, fallback):
     """Dispatch on a name: a decision tree over the bytes of its UTF-8
     encoding (at each node, a binary search on the byte at the position that
     best separates the remaining names), so a lookup costs a few byte tests
@@ -986,7 +992,8 @@ def chained(defname, params, rows, call_of, fallback, width=6):
             if len(vs) == 1:
                 return f"({kids[vs[0]]} {targs})"
             mid = len(vs) // 2
-            return f"(if (x <? {vs[mid]}) then {search(vs[:mid])} else {search(vs[mid:])})"
+            bound = "(Js.Constants::byteLimit)" if vs[mid] == VALUE["byteLimit"] else vs[mid]  # past a name's end
+            return f"(if (x <? {bound}) then {search(vs[:mid])} else {search(vs[mid:])})"
         body = f"(let x : Nat := (nameByte bs {best}); {search(vals)})"
         out.append(definition(dn, tparams, Native, body))
         return dn
@@ -1086,9 +1093,6 @@ for idx, (name, _) in enumerate(BUILTINS):
     realm.append((nxt, Store, f"(project (functionObject {s} {clo} {units(name.split('.')[-1])} {arity} false) store)"))
     fn_addr[name] = f"(h1 + {idx})"   # without a prototype, functionObject allocates only the function
     s = nxt
-    if idx == 0:
-        # h1: the address of the first built-in function object
-        pass
 # install: put a property on the holder
 # h1: the first address after the intrinsics and Math
 
@@ -1145,7 +1149,7 @@ D(definition("enterJs", [("call", Call), ("store", Store), ("fname", "String"), 
                  "some": (["clo"], match("clo", V, {"closure": (["path", "caps"], match(f"({E}findBody (project (project call program) bodies) path)", "Option", {
                      "none": ([], f"(ctor {Native}.stop ({E}loadBody path (project call store)))"),
                      "some": (["body"], f"(ctor {Native}.resume ({E}pushFrame store ({E}enterFrame body (cons (ctor {V}.tuple caps) (cons this (cons (ctor {V}.tuple args) (nil {V})))) (project call destination) target (project call unwind) onReturn ctx (project call site))))")}))}, default=f"(ctor {Native}.stop (ctor {C}Outcome.undefined (Js.Syntax::textAppend \"the prelude function \" fname)))"))})))
-HINTS = lst(V, [f"(jsString {units(h)})" for h in ("default", "number", "string")])
+HINTS = lst(V, [f"(jsString {units(h)})" for h in HINT_NAMES])
 D(definition("afterNative", [("call", Call), ("d", "Nat"), ("b", "Nat"), ("r", Native)], Native,
              match("r", Native, {
                  "raised": (["p", "s"], match("p", V, {"adt": (["tag", "sg", "fs"],

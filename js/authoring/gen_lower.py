@@ -21,6 +21,7 @@ Frame layout of every lowered JS function (arity 3):
 """
 import pathlib
 from lex import *  # noqa
+from gen_constants import VALUE
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -101,8 +102,12 @@ D(definition("captureCell", [("i", "Nat")], Place,
 D(definition("textValue", [("units", "(List Nat)")], Value, "(Js.Values::stringOf units)"))
 D(definition("nullValue", [], Value, f"(ctor {C}Value.adt \"null\" {SIGNED0} (nil {Value}))"))
 D(definition("numberValue", [("bits", "Nat")], Value, f"(ctor {C}Value.int (Js.Constants::numberBits) false bits)"))
-D(definition("natDigit", [("d", "Nat")], "String",
-             "(if (d =? 0) then \"0\" else (if (d =? 1) then \"1\" else (if (d =? 2) then \"2\" else (if (d =? 3) then \"3\" else (if (d =? 4) then \"4\" else (if (d =? 5) then \"5\" else (if (d =? 6) then \"6\" else (if (d =? 7) then \"7\" else (if (d =? 8) then \"8\" else \"9\")))))))))"))
+# the decimal digit glyphs, a digit's value its place among them
+DIGITS = [chr(VALUE["codeZero"] + d) for d in range(VALUE["decimalBase"])]
+natDigit = string(DIGITS[-1])
+for d in reversed(range(len(DIGITS) - 1)):
+    natDigit = f"(if (d =? {d}) then {string(DIGITS[d])} else {natDigit})"
+D(definition("natDigit", [("d", "Nat")], "String", natDigit))
 D(definition("natDecimalFrom", [("fuel", "Nat"), ("value", "Nat")], "String",
              "(match fuel\n    | Nat.zero => \"\"\n    | Nat.succ r => (if (value <? (Js.Constants::decimalBase)) then (natDigit value) else (Js.Syntax::textAppend (natDecimalFrom r (prim quotient value (Js.Constants::decimalBase) 0 : Nat)) (natDigit (prim remainder value (Js.Constants::decimalBase) 0 : Nat)))))",
              recursive="fuel"))
@@ -227,7 +232,7 @@ D(definition("throwValue", [("st", LState), ("stack", "(List Frame)"), ("value",
 
 
 def nat_const(n):
-    return const(ctor(C + "Value.int", "(Js.Constants::storedNatBits)", "false", n))
+    return const(nat_value(n))
 
 
 # reading and writing a location
@@ -536,17 +541,15 @@ STMT["forStmt"] = (["init", "test", "update", "body"], lets([
     "(open (jump s5 bHead) bExit)"))
 STMT["forInStmt"] = (["target", "o", "body"], lets([
     ("tobj", "Nat", "(project st nextTemp)"), ("tkeys", "Nat", "((project st nextTemp) + 1)"),
-    ("ti", "Nat", "((project st nextTemp) + 2)"), ("tc", "Nat", "((project st nextTemp) + 3)"), ("tkey", "Nat", "((project st nextTemp) + 4)"),
-    ("s1", LState, G(T("expr", "o", "tobj"), "(temps st 5)")),
+    ("tc", "Nat", "((project st nextTemp) + 2)"), ("tkey", "Nat", "((project st nextTemp) + 3)"),
+    ("s1", LState, G(T("expr", "o", "tobj"), "(temps st 4)")),
     ("s2", LState, nat("s1", "js.forInKeys", ops(copy(place("tobj"))), "tkeys")),
-    ("s3", LState, f"(assign s2 (place ti) {rv_value(nat_const(0))})"),
-    ("bHead", "Nat", "(project s3 nextBlock)"), ("bBody", "Nat", "((project s3 nextBlock) + 1)"), ("bExit", "Nat", "((project s3 nextBlock) + 2)"),
-    ("s4", LState, nat("(open (jump (blocks s3 3) bHead) bHead)", "js.keysHas", ops(copy(place("tkeys")), copy(place("ti"))), "tc")),
-    ("s5", LState, nat("(open (branch s4 tc bBody bExit) bBody)", "js.keyAt", ops(copy(place("tkeys")), copy(place("ti"))), "tkey")),
-    ("s6", LState, f"(assign s5 (place ti) (ctor {C}Rvalue.binary (ctor {C}BinOp.add) {copy(place('ti'))} {nat_const(1)}))"),
-    ("s7", LState, f"(writeLoc {G(T('prepare', 'target'), 's6')} stack (targetLoc fn target s6) tkey)"),
-    ("s8", LState, G(T("stmt", "body", "(nil String)"), "s7", stack=loop_frame("bExit", "bHead")))],
-    "(open (jump s8 bHead) bExit)"))
+    ("bHead", "Nat", "(project s2 nextBlock)"), ("bBody", "Nat", "((project s2 nextBlock) + 1)"), ("bExit", "Nat", "((project s2 nextBlock) + 2)"),
+    ("s3", LState, nat("(open (jump (blocks s2 3) bHead) bHead)", "js.keysHas", ops(copy(place("tkeys"))), "tc")),
+    ("s4", LState, nat("(open (branch s3 tc bBody bExit) bBody)", "js.keyAt", ops(copy(place("tkeys"))), "tkey")),
+    ("s5", LState, f"(writeLoc {G(T('prepare', 'target'), 's4')} stack (targetLoc fn target s4) tkey)"),
+    ("s6", LState, G(T("stmt", "body", "(nil String)"), "s5", stack=loop_frame("bExit", "bHead")))],
+    "(open (jump s6 bHead) bExit)"))
 STMT["returnStmt"] = (["v"], lets([
     ("tv", "Nat", "(project st nextTemp)"),
     ("s1", LState, match("v", "Option", {"none": ([], f"(assign (temps st 1) (place tv) {rv_value(const(UNDEF))})"),
@@ -809,9 +812,10 @@ D(definition("linkedMain", [("prelude", "String"), ("program", "String")], C + "
         block([], call_term(place(3), f'(ctor {C}Callee.host (preludeCheckpoint))', [], 3)),
         block([], call_term(place(0), f"(ctor {C}Callee.body program)", [copy(place(2)), copy(place(1)), copy(place(2))], 4)),
         block([], EXIT)]))))
+# JS has no pointer values: no pointer width (core reads none for a JS program)
 D(definition("programOf", [("main", C + "Body"), ("bodies", f"(List {C}Body)")], C + "Program",
              f"(record {C}Program {{bodies := (cons main (cons (nativeBody) (cons (hostBody) bodies))), "
-             f"dictionary := (nil {C}Binding), pointerWidth := (Js.Constants::numberBits), bigEndian := false, globals := 0}})"))
+             f"dictionary := (nil {C}Binding), pointerWidth := 0, bigEndian := false, globals := 0}})"))
 # A unit: the program's own functions (namespace "") and js/main. It carries
 # no prelude body: a call of one stops with Outcome.effect "uor.load" [path]
 # and the host answers with the library object of that path (Js.Library).
