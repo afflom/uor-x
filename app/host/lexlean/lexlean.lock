@@ -62,7 +62,7 @@ version = "0.1.0"
 kind = "path"
 source = "facets"
 module_prefix = "UorXFacets"
-tree_sha256 = "92e4b0e91dff2c8efc871970dc6a20abe161c2c0e1b9e6b82569aaef82264d40"
+tree_sha256 = "c13090543de5681eb864a98f748eee68b8c0ca7610b3e7ce5d3cf2fa7e9d2fcc"
 manifest_sha256 = "31673fb5d9e20890ac95fdbb670b73dfaecad0c69e3a29aab6ce718a31522efd"
 imports = ["core@0.1.0"]
 

@@ -129,8 +129,13 @@ const FUNCTION_WORDS = 3;
 const NODE_WORDS = 4;
 const PRIMITIVE_BITS = 8 * Uint16Array.BYTES_PER_ELEMENT;
 
-/** The program of a model, as uor-x's guest reads it. Returns `{ bytes, functions, nodes, names }`, `names` the functions' in table order. */
-export function encodeProgram(snapshot, { jets = JETS } = {}) {
+/**
+ * The program of a model, as uor-x's guest reads it. Returns `{ bytes, functions, nodes, names, constructors, fields }`,
+ * `names` the functions' in table order, `constructors` each constructor's qualified name by its tag and `fields` each
+ * record field's name by its number: what a value the guest gives back (a session's state) names. `fold: false` folds
+ * no call (`constantOf`), so every call runs on the guest: an equation's sides are evaluated there (host/equations.mjs).
+ */
+export function encodeProgram(snapshot, { jets = JETS, fold = true } = {}) {
   const program = modelProgram(snapshot);
   if (program.uncovered.length) refuse("guest.uncovered", `the model uses ${program.uncovered.join(", ")}, which is not run yet`);
   const { declared, resolve, constructorName } = program.reach;
@@ -147,7 +152,7 @@ export function encodeProgram(snapshot, { jets = JETS } = {}) {
     return jetOf.get(name);
   };
 
-  const constantOf = folding(program.reach);
+  const constantOf = fold ? folding(program.reach) : () => undefined;
 
   const session = sessionOf(snapshot, program);
   const order = [program.entry, ...(session ? [session.step, session.initial] : [])];
@@ -289,7 +294,9 @@ export function encodeProgram(snapshot, { jets = JETS } = {}) {
   const view = new DataView(bytes.buffer);
   words.forEach((w, i) => view.setUint32(WORD * i, w >>> 0, true));
   bytes.set(pool, poolAt);
-  return { bytes, functions: order.length, nodes: nodes.length, names: order, session };
+  const constructors = Object.fromEntries([...Object.entries(TAG), ...tags].map(([name, tag]) => [tag, name]));
+  const fieldNames = Object.fromEntries([...fields].map(([name, id]) => [id, name]));
+  return { bytes, functions: order.length, nodes: nodes.length, names: order, session, constructors, fields: fieldNames };
 }
 
 /**

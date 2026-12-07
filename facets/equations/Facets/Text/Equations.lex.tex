@@ -1,0 +1,56 @@
+\begin{lexlean}{Facets.Text.Equations}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Facets.Text}
+\title{Natural number addition}
+\begin{semanticmodule}
+theorem{
+  name: writes_decimals,
+  parameters: [],
+  statement: ((Facets.Text::decimal 4096) = (prim utf8_encode "4096" : Bytes)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: finds_and_bounds,
+  parameters: [],
+  statement: (((Facets.Text::find (prim utf8_encode "name = x" : Bytes) (prim utf8_encode "=" : Bytes)) = (ctor Option.some [Nat] 5)) /\ (((Facets.Text::find (prim utf8_encode "abc" : Bytes) (prim utf8_encode "d" : Bytes)) = (ctor Option.none [Nat])) /\ (((Facets.Text::begins (prim utf8_encode "[[package]]" : Bytes) (prim utf8_encode "[[" : Bytes)) = true) /\ ((Facets.Text::ends (prim utf8_encode "x.json" : Bytes) (prim utf8_encode ".json" : Bytes)) = true)))),
+  proof: decide{}
+}
+
+theorem{
+  name: encodes_utf8_by_rfc_3629_1,
+  parameters: [],
+  statement: ((Facets.Text::utf8 65) = (prim utf8_encode "A" : Bytes)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: encodes_utf8_by_rfc_3629_2,
+  parameters: [],
+  statement: ((Facets.Text::utf8 233) = (prim utf8_encode "é" : Bytes)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: encodes_utf8_by_rfc_3629_3,
+  parameters: [],
+  statement: ((Facets.Text::utf8 8364) = (prim utf8_encode "€" : Bytes)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: encodes_utf8_by_rfc_3629_4,
+  parameters: [],
+  statement: ((Facets.Text::utf8 128512) = (prim utf8_encode "😀" : Bytes)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: reads_escaped_points_1,
+  parameters: [],
+  statement: ((Facets.Text::escapedPoint (prim utf8_encode "\\u00e9" : Bytes) 0 (Facets.Text::shortEscape)) = (ctor Option.some [Nat] 233)),
+  proof: reflexivity{}
+}
+\end{semanticmodule}
+\end{lexlean}

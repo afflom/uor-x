@@ -635,13 +635,6 @@ definition{
 }
 
 theorem{
-  name: writes_decimals,
-  parameters: [],
-  statement: ((decimal 4096) = 0x34303936),
-  proof: reflexivity{}
-}
-
-theorem{
   name: writes_lower_case_hex,
   parameters: [],
   statement: ((hex 0x00abff) = 0x303061626666),
@@ -649,13 +642,6 @@ theorem{
   axioms: [Quot.sound, propext]
 }
 
-theorem{
-  name: finds_and_bounds,
-  parameters: [],
-  statement: (((find 0x6e616d65203d2078 0x3d) = (ctor Option.some [Nat] 5)) /\ (((find 0x616263 0x64) = (ctor Option.none [Nat])) /\ (((begins 0x5b5b7061636b6167655d5d 0x5b5b) = true) /\ ((ends 0x782e6a736f6e 0x2e6a736f6e) = true)))),
-  proof: decide{},
-  axioms: [Quot.sound, propext]
-}
 theorem{
   name: names_bytes_by_their_glyphs_1,
   parameters: [],
@@ -715,42 +701,6 @@ theorem{
   name: reads_hex_spellings_4,
   parameters: [],
   statement: ((hexValue (code 0x46)) = 15),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
-
-theorem{
-  name: encodes_utf8_by_rfc_3629_1,
-  parameters: [],
-  statement: ((utf8 65) = 0x41),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: encodes_utf8_by_rfc_3629_2,
-  parameters: [],
-  statement: ((utf8 233) = 0xc3a9),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: encodes_utf8_by_rfc_3629_3,
-  parameters: [],
-  statement: ((utf8 8364) = 0xe282ac),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: encodes_utf8_by_rfc_3629_4,
-  parameters: [],
-  statement: ((utf8 128512) = 0xf09f9880),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: reads_escaped_points_1,
-  parameters: [],
-  statement: ((escapedPoint 0x5c7530306539 0 (shortEscape)) = (ctor Option.some [Nat] 233)),
   proof: reflexivity{},
   axioms: [Quot.sound, propext]
 }

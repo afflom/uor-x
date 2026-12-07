@@ -57,17 +57,26 @@ literal does not reduce under `rfl` or `decide`. A byte that logic tests for
 has a name in `Facets.Text` (`newline`, `tab`, `quote`, `percent`, ...).
 `Facets.Print` alone is generated (`tools/codecs.sh`).
 
+A closed equation that only computes (`reflexivity{}`, `decide{}`) is an equation
+check instead of a kernel theorem: it lives in `equations/Facets/<M>/Equations.lex.tex`
+(module `Facets.<M>.Equations`, names qualified as `Facets.Text::utf8`), and the
+Verdant guest evaluates it (`app/README.md`, "Equation checks").
+
 ## Checking
 
     python3 tools/project.py facets UorXFacets uor-x-facets core=core
     sh tools/lx.sh facets check --all
-    sh tools/verify.sh facets
+    sh tools/verify.sh facets          # the kernel scope, then the equation scope on the guest
+    sh tools/equations.sh facets       # the equation scope alone
 
 `verify.sh` runs LexLean (the commit prism-code pins, built by
 `tools/lexlean.sh`) and sets each declaration's axiom policy to the set Lean
 observes.
 
 ## What is proved and what is tested
+
+Evaluated on the guest (`equations/`): `Facets.Text`'s decimal, search and UTF-8
+facts (RFC 3629's four lengths) and an escape read back.
 
 Proved by Lean's kernel (`reflexivity{}`): each facet's output on a small
 fixed input (an SPDX document, a coverage table, the asset rows, an empty

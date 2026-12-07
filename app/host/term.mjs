@@ -88,3 +88,34 @@ export function data(t) {
   }
   return refuse("data term", t);
 }
+
+const utf8 = new TextDecoder("utf-8", { fatal: true });
+/** Bytes as text when they are UTF-8 (`UorXCore.Bits::bytes`, as a source writes text), else in hex. */
+function bytesTerm(bytes) {
+  try {
+    return `(UorXCore.Bits::bytes ${string(utf8.decode(bytes))})`;
+  } catch {
+    return "0x" + Buffer.from(bytes).toString("hex");
+  }
+}
+
+/**
+ * A value's spelling, for a person to read: a value as prism-code's reference evaluator holds it (model-eval.mjs: a
+ * number is a bigint, bytes a Uint8Array, a constructor `{ c, a }` by its qualified name, a record `{ fields }`), what
+ * host/equations.mjs reads back from the guest. A value carries no types, so a type the term spelling names (an empty
+ * list's element, a record's) is written `_`.
+ */
+export function value(v) {
+  if (typeof v === "bigint") return v.toString();
+  if (typeof v === "boolean") return v ? "true" : "false";
+  if (typeof v === "string") return string(v);
+  if (v === null) return "()";
+  if (v instanceof Uint8Array) return bytesTerm(v);
+  if (v.fields) return `(record _ {${Object.entries(v.fields).map(([f, x]) => `${f} := ${value(x)}`).join(", ")}})`;
+  switch (v.c) {
+    case "List.nil": return "(nil _)";
+    case "List.cons": return `(cons ${value(v.a[0])} ${value(v.a[1])})`;
+    case "Prod.mk": return `(pair ${value(v.a[0])} ${value(v.a[1])})`;
+  }
+  return `(ctor ${v.c}${spaced(v.a, value)})`;
+}

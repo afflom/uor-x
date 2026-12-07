@@ -139,6 +139,9 @@ bytes, and `host/check-bag.py` checks a bag's CRCs, `bagit.txt`, manifests and `
 
 ## What is proved, and what is tested
 
+Evaluated on the guest, in each member's equation scope (`tools/equations.sh`): every closed equation that only
+computes, such as `Facets.Text`'s UTF-8, decimal and search facts.
+
 Proved by Lean's kernel, in each member's `lexlean verify`:
 * routing: `routes_every_facet_to_its_generator`, `parses_each_spelling_back`, and the refusals;
 * the drive loop keeps a finished outcome (`App.Drive`);
@@ -159,6 +162,29 @@ python3 tools/project.py app UorXApp uor-x-app core=core facets=facets js=js rus
 sh tools/lx.sh app check --all
 sh tools/verify.sh app                                     # verify, setting the axiom policies LexLean observes
 ```
+
+### Equation checks
+
+A fact that only computes, a closed equation (or a `/\` conjunction of them) proved by `reflexivity{}` or
+`decide{}`, is evaluated on the Verdant guest, not reduced by Lean's kernel: Verdant is uor-x's runtime, so what the
+guest computes is what is checked (Lean's kernel cannot reduce `prim utf8_encode`, for one, and need not). Such a
+theorem lives in the member's equation scope:
+
+* `MEMBER/equations/<Module/Path>/Equations.lex.tex`, the module `<Module>.Equations`, which imports the module it
+  states facts about. Its theorems keep the shape they had in `src/`, with names qualified (`Facets.Text::utf8`)
+  and no `axioms` field: `theorem{ name: ..., parameters: [], statement: (lhs = rhs), proof: reflexivity{} }`.
+* `MEMBER/equations.lexlean.toml` and its lock, written by `python3 tools/project.py --equations MEMBER`: the
+  member's project with `equations/` as a second source root and its modules as the entrypoints. LexLean checks it
+  (types, elaboration, linked IR; `check` runs no Lean), and nothing kernel-verifies it.
+* `sh tools/equations.sh MEMBER [STORE_DIR]` checks the scope and runs `host/equations.mjs`: each theorem's
+  statement, from LexLean's snapshot, becomes a κ-root whose session's initial state is the list of its equations'
+  sides. Its objects are stored by κ as the language roots' are, it folds no call at link, so the guest evaluates
+  every side, and its state is kept by κ under the root, so an unchanged theorem is not run again. The guest writes
+  each distinct value of a state once (`guest/src/state.rs`), so an equation holds when its sides are one value.
+  Every equation whose sides differ is listed with both values (`host/term.mjs` value), and a statement that is
+  not closed, not an equation, or not proved by computing is refused by name.
+
+`sh tools/verify.sh MEMBER` verifies the kernel scope, then, when `MEMBER/equations` exists, runs the equation scope.
 
 ## Where every number comes from
 
@@ -198,6 +224,9 @@ Each one is derived from the input, or comes from a named source:
   primitives and result types are numbered as prism-code's `GUEST_PRIMITIVES` and `RESULT`.
 * **The program.** `host/program.mjs` names the guest's word layout (a word is a `u32`, three per function, four per
   node, the header's fields counted) and numbers a model's own constructors after the guest's built-in tags.
+* **Equation checks.** `host/equations.mjs` reads a session's state as `guest/src/state.rs` writes it: its magic,
+  SHA-256's digest length, LEB128's seven bits a byte and the kinds state.rs numbers. An equation is bounded by
+  nothing of ours: its sides run on the guest to their end.
 * **Reading a module.** `host/model.mjs` reads a module an answer carries in a LexLean scope of its own process
   (`tools/project.py --beside`), so no reader waits on another, and nothing is timed.
 * **Core.** Core fixes no width, size or fuel: widths and float formats are the program's types, the decimal

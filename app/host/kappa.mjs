@@ -96,20 +96,28 @@ function groups(names, edges) {
 /**
  * The κ objects of a semantic snapshot's definitions, put into `store`, and the κ-root of its text
  * application. `sources` is the sources the root records, or a function from the names of the modules the root
- * reaches to them. Returns `{ root, objects, kappaOf }`: `root` the root's κ, `objects` how many objects the
- * root reaches, `kappaOf` each definition's object κ by qualified name.
+ * reaches to them. `fold: false` makes a root whose program folds no call at link (host/program.mjs encodeProgram),
+ * so the guest evaluates every call: an equation's root (host/equations.mjs). Returns `{ root, objects, kappaOf }`:
+ * `root` the root's κ, `objects` how many objects the root reaches, `kappaOf` each definition's object κ by qualified name.
  */
-export function storeModel(snapshot, store, { name, sources = [] } = {}) {
+export function storeModel(snapshot, store, { name, sources = [], fold = true } = {}) {
   const program = modelProgram(snapshot);
   const { declared } = program.reach;
   const modules = new Map(snapshot.modules.map((m) => [m.name, m]));
-  const definitions = new Map();
-  for (const [qualifiedName, at] of declared) {
-    if (at.d?.kind !== "definition") continue;
-    const d = { ...at.d, body: qualified(at.d.body, at.module, program.reach) };
-    definitions.set(qualifiedName, { module: at.module, lean_module: modules.get(at.module).lean_module, d });
-  }
-  const applicationName = [...definitions].find(([, v]) => v.d.result?.kind === "named" && v.d.result.member.name === "TextApplication")[0];
+  // Each definition the root reaches, its calls qualified: only those are read, so a root of a few definitions in a
+  // large model (an equation's) costs what it reaches.
+  const kept = new Map();
+  const definitions = {
+    get: (qualifiedName) => {
+      if (!kept.has(qualifiedName)) {
+        const at = declared.get(qualifiedName);
+        const d = { ...at.d, body: qualified(at.d.body, at.module, program.reach) };
+        kept.set(qualifiedName, { module: at.module, lean_module: modules.get(at.module).lean_module, d });
+      }
+      return kept.get(qualifiedName);
+    },
+  };
+  const applicationName = [...declared].find(([, at]) => at.d?.kind === "definition" && at.d.result?.kind === "named" && at.d.result.member.name === "TextApplication")[0];
   // Only what the application, its entry and its session's functions reach becomes an object.
   const session = sessionOf(snapshot, program);
   const reached = new Set();
@@ -147,6 +155,7 @@ export function storeModel(snapshot, store, { name, sources = [] } = {}) {
     entry: { name: program.entry, object: kappaOf.get(program.entry) },
     ...(session ? { session: { step: { name: session.step, object: kappaOf.get(session.step) }, initial: { name: session.initial, object: kappaOf.get(session.initial) } } } : {}),
     sources: Object.fromEntries(read.map(({ path, bytes }) => [path, store.put(bytes)])),
+    ...(fold ? {} : { fold: false }),
   };
   return { root: store.put(json(root)), objects: new Set(kappaOf.values()).size, kappaOf };
 }
@@ -200,7 +209,7 @@ export function programOf(label, store) {
   if (!evaluator || kappa(evaluator) !== root.evaluator) throw new Error(`the κ store holds no evaluator guest ${root.evaluator}`);
   const jets = store.get(root.jets);
   if (!jets || kappa(jets) !== root.jets) throw new Error(`the κ store holds no jet table ${root.jets}`);
-  return { root, snapshot, program, evaluator, encoded: encodeProgram(snapshot, { jets: parse(jets) }) };
+  return { root, snapshot, program, evaluator, encoded: encodeProgram(snapshot, { jets: parse(jets), fold: root.fold ?? true }) };
 }
 
 /** The root's snapshot, and the guest linked from it for each world the root serves (link.mjs): by contract. */
@@ -214,8 +223,8 @@ function link(label, store) {
 /**
  * Open the κ-root `label` from `store`: link the objects its application and entry reach to the pinned
  * evaluator guest. The linked guests are a pure function of the root, so each is kept by κ under the root
- * and its world, and linked again only when the store lacks it. Returns `{ root, guest, dispatch(request),
- * acceptance(), open(state) }`, `guest` the stateless guest's κ. When the root has a session (hologram:guest/core-wasm@3),
+ * and its world, and linked again only when the store lacks it. Returns `{ root, name, session, dispatch(request),
+ * acceptance(), open(state) }`. When the root has a session (hologram:guest/core-wasm@3),
  * `open(state)` starts one on a fresh instance, empty or holding the state bytes `state`: `{ step(request), state() }`,
  * `step` answering a request with the model's step and `state` giving the resident state's bytes.
  */
@@ -235,9 +244,13 @@ export async function openRoot(label, store) {
     store.bind(key, store.put(made));
     return made;
   };
-  const guest = guestFor(STATELESS_CONTRACT);
-  const module = await compileGuest(guest);
-  const dispatch = async (request) => new Uint8Array(runGuest(module, request));
+  // The stateless guest is linked and compiled when the first request needs it: a root run only in sessions (an
+  // equation's) never links it.
+  let module = null;
+  const dispatch = async (request) => {
+    module ??= await compileGuest(guestFor(STATELESS_CONTRACT));
+    return new Uint8Array(runGuest(module, request));
+  };
   const acceptance = async () => {
     linked ??= link(label, store);
     const vectors = linked.program.application.acceptanceVectors;
@@ -263,5 +276,5 @@ export async function openRoot(label, store) {
       state: () => readState(instance),
     };
   };
-  return { root: label, guest: kappa(guest), name: root.name, session: Boolean(root.session), dispatch, acceptance, open };
+  return { root: label, name: root.name, session: Boolean(root.session), dispatch, acceptance, open };
 }
