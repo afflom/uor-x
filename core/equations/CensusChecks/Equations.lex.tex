@@ -1,0 +1,50 @@
+\begin{lexlean}{CensusChecks.Equations}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Bits}
+\importmodule{Census}
+\title{Natural number addition}
+\begin{semanticmodule}
+theorem{
+  name: frontierRanksByBlockedBodies,
+  parameters: [],
+  statement: ((Census::ranked (cons (record Census::Named {body := (record Census::Name {text := "a", key := (Bits::bytes "a")}), construct := (record Census::Name {text := "InlineAsm", key := (Bits::bytes "InlineAsm")})}) (cons (record Census::Named {body := (record Census::Name {text := "a", key := (Bits::bytes "a")}), construct := (record Census::Name {text := "Yield", key := (Bits::bytes "Yield")})}) (cons (record Census::Named {body := (record Census::Name {text := "a", key := (Bits::bytes "a")}), construct := (record Census::Name {text := "InlineAsm", key := (Bits::bytes "InlineAsm")})}) (cons (record Census::Named {body := (record Census::Name {text := "b", key := (Bits::bytes "b")}), construct := (record Census::Name {text := "InlineAsm", key := (Bits::bytes "InlineAsm")})}) (nil Census::Named)))))) = (cons (record Census::Rank {construct := "InlineAsm", blocked := 2, bodies := (cons "b" (cons "a" (nil String)))}) (cons (record Census::Rank {construct := "Yield", blocked := 1, bodies := (cons "a" (nil String))}) (nil Census::Rank)))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: unlinkedCallsRanked,
+  parameters: [],
+  statement: ((Census::ranked (Census::unlinkedNamed (record Census::Graph {callers := (cons (record Census::Caller {path := (record Census::Name {text := "caller", key := (Bits::bytes "caller")}), targets := (cons (ctor Census::Target.path (record Census::Name {text := "nowhere", key := (Bits::bytes "nowhere")})) (cons (ctor Census::Target.bound (record Census::Name {text := "Trait::method", key := (Bits::bytes "Trait::method")})) (cons (ctor Census::Target.path (record Census::Name {text := "caller", key := (Bits::bytes "caller")})) (nil Census::Target))))}) (nil Census::Caller)), bounds := (cons (record Census::Bound {name := (record Census::Name {text := "Trait::method", key := (Bits::bytes "Trait::method")}), path := (record Census::Name {text := "impl::method", key := (Bits::bytes "impl::method")})}) (nil Census::Bound))}))) = (cons (record Census::Rank {construct := "nowhere", blocked := 1, bodies := (cons "caller" (nil String))}) (cons (record Census::Rank {construct := "impl::method", blocked := 1, bodies := (cons "caller" (nil String))}) (nil Census::Rank)))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: everyBodyLifted,
+  parameters: [],
+  statement: ((Census::liftNamed (record Census::Graph {callers := (cons (record Census::Caller {path := (record Census::Name {text := "thrower", key := (Bits::bytes "thrower")}), targets := (nil Census::Target)}) (cons (record Census::Caller {path := (record Census::Name {text := "adder", key := (Bits::bytes "adder")}), targets := (nil Census::Target)}) (cons (record Census::Caller {path := (record Census::Name {text := "main", key := (Bits::bytes "main")}), targets := (cons (ctor Census::Target.path (record Census::Name {text := "thrower", key := (Bits::bytes "thrower")})) (nil Census::Target))}) (nil Census::Caller)))), bounds := (nil Census::Bound)}) (nil Census::Named) (nil Census::Name)) = (record Census::Lift {bodies := 3, lifted := 3, residue := 0, effects := 0})),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: residueSpreadsToCallers,
+  parameters: [],
+  statement: ((Census::liftNamed (record Census::Graph {callers := (cons (record Census::Caller {path := (record Census::Name {text := "top", key := (Bits::bytes "top")}), targets := (cons (ctor Census::Target.path (record Census::Name {text := "outer", key := (Bits::bytes "outer")})) (nil Census::Target))}) (cons (record Census::Caller {path := (record Census::Name {text := "outer", key := (Bits::bytes "outer")}), targets := (cons (ctor Census::Target.path (record Census::Name {text := "elsewhere", key := (Bits::bytes "elsewhere")})) (nil Census::Target))}) (nil Census::Caller))), bounds := (nil Census::Bound)}) (nil Census::Named) (nil Census::Name)) = (record Census::Lift {bodies := 2, lifted := 0, residue := 2, effects := 0})),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: residueSpreadsUpAChain,
+  parameters: [],
+  statement: ((Census::liftNamed (record Census::Graph {callers := (cons (record Census::Caller {path := (record Census::Name {text := "a", key := (Bits::bytes "a")}), targets := (cons (ctor Census::Target.path (record Census::Name {text := "b", key := (Bits::bytes "b")})) (nil Census::Target))}) (cons (record Census::Caller {path := (record Census::Name {text := "b", key := (Bits::bytes "b")}), targets := (cons (ctor Census::Target.path (record Census::Name {text := "c", key := (Bits::bytes "c")})) (nil Census::Target))}) (cons (record Census::Caller {path := (record Census::Name {text := "c", key := (Bits::bytes "c")}), targets := (cons (ctor Census::Target.path (record Census::Name {text := "d", key := (Bits::bytes "d")})) (nil Census::Target))}) (cons (record Census::Caller {path := (record Census::Name {text := "d", key := (Bits::bytes "d")}), targets := (cons (ctor Census::Target.path (record Census::Name {text := "e", key := (Bits::bytes "e")})) (nil Census::Target))}) (cons (record Census::Caller {path := (record Census::Name {text := "e", key := (Bits::bytes "e")}), targets := (cons (ctor Census::Target.path (record Census::Name {text := "f", key := (Bits::bytes "f")})) (nil Census::Target))}) (cons (record Census::Caller {path := (record Census::Name {text := "f", key := (Bits::bytes "f")}), targets := (nil Census::Target)}) (cons (record Census::Caller {path := (record Census::Name {text := "z", key := (Bits::bytes "z")}), targets := (nil Census::Target)}) (nil Census::Caller)))))))), bounds := (nil Census::Bound)}) (cons (record Census::Named {body := (record Census::Name {text := "f", key := (Bits::bytes "f")}), construct := (record Census::Name {text := "InlineAsm", key := (Bits::bytes "InlineAsm")})}) (nil Census::Named)) (nil Census::Name)) = (record Census::Lift {bodies := 7, lifted := 1, residue := 6, effects := 0})),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: frontierKeepsFirstSeenOrderOnTies,
+  parameters: [],
+  statement: ((Census::ranked (cons (record Census::Named {body := (record Census::Name {text := "m", key := (Bits::bytes "m")}), construct := (record Census::Name {text := "Zeta", key := (Bits::bytes "Zeta")})}) (cons (record Census::Named {body := (record Census::Name {text := "m", key := (Bits::bytes "m")}), construct := (record Census::Name {text := "Alpha", key := (Bits::bytes "Alpha")})}) (cons (record Census::Named {body := (record Census::Name {text := "m", key := (Bits::bytes "m")}), construct := (record Census::Name {text := "Mid", key := (Bits::bytes "Mid")})}) (cons (record Census::Named {body := (record Census::Name {text := "m", key := (Bits::bytes "m")}), construct := (record Census::Name {text := "Alpha", key := (Bits::bytes "Alpha")})}) (cons (record Census::Named {body := (record Census::Name {text := "m", key := (Bits::bytes "m")}), construct := (record Census::Name {text := "Beta", key := (Bits::bytes "Beta")})}) (cons (record Census::Named {body := (record Census::Name {text := "n", key := (Bits::bytes "n")}), construct := (record Census::Name {text := "Beta", key := (Bits::bytes "Beta")})}) (cons (record Census::Named {body := (record Census::Name {text := "n", key := (Bits::bytes "n")}), construct := (record Census::Name {text := "Mid", key := (Bits::bytes "Mid")})}) (cons (record Census::Named {body := (record Census::Name {text := "n", key := (Bits::bytes "n")}), construct := (record Census::Name {text := "Mid", key := (Bits::bytes "Mid")})}) (cons (record Census::Named {body := (record Census::Name {text := "o", key := (Bits::bytes "o")}), construct := (record Census::Name {text := "Mid", key := (Bits::bytes "Mid")})}) (nil Census::Named))))))))))) = (cons (record Census::Rank {construct := "Mid", blocked := 3, bodies := (cons "o" (cons "n" (cons "m" (nil String))))}) (cons (record Census::Rank {construct := "Beta", blocked := 2, bodies := (cons "n" (cons "m" (nil String)))}) (cons (record Census::Rank {construct := "Zeta", blocked := 1, bodies := (cons "m" (nil String))}) (cons (record Census::Rank {construct := "Alpha", blocked := 1, bodies := (cons "m" (nil String))}) (nil Census::Rank)))))),
+  proof: reflexivity{}
+}
+\end{semanticmodule}
+\end{lexlean}

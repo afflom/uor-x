@@ -29,7 +29,7 @@ Module prefix `UorXCore`. Modules:
 | --- | --- |
 | `UorXCore.Syntax` | the behaviour half: values, places, CFG, calls, outcomes, natives |
 | `UorXCore.Structure` | the structure half: packages, targets, modules, effects, tests |
-| `UorXCore.Bits` | width-checked integer prelude (from UORust Mir); the decimal glyph table |
+| `UorXCore.Bits` | width-checked integer prelude (from UORust Mir); the decimal glyph table; `bytes`, a text's UTF-8 |
 | `UorXCore.Float` | IEEE-754 on bit patterns in Nat (from UORust Prelude), any `e`/`m` |
 | `UorXCore.Eval` | the one evaluator, `run` |
 
@@ -221,8 +221,8 @@ Census's work is near-linear in the program, in three layers:
 1. Extraction reads the syntax and gives strings: `undefinedSites` (one
    `Site {body, construct}` per occurrence) and `blocksCalls` (one
    `Call.path` / `Call.bound` per call target, in block order).
-2. Naming (`nameOf`) pairs each string with its UTF-8 bytes,
-   `Name {text, key}`. This is the only step that runs `utf8_encode`.
+2. Naming (`nameOf`) pairs each string with its UTF-8 bytes
+   (`Bits::bytes`), `Name {text, key}`, so each name is encoded once.
 3. Analysis works on names only: `ranked` (frontier and unlinked ranks),
    `unlinkedNamed`, `residueNamed`, `liftNamed` over a `Graph {callers,
    bounds}`. Names are kept in `Index`, a red-black tree ordered by key
@@ -235,14 +235,15 @@ Census's work is near-linear in the program, in three layers:
    call graph (callee to callers), marking each body once.
 
 That is O((bodies + calls + sites + bindings) log n) in all, using only
-primitives the guest runs and the kernel reduces. Lean's kernel does not
-reduce `utf8_encode` of a `String`, so `CensusChecks` checks layers 1 and 3
-by `reflexivity{}` (layer 3 on names written with their UTF-8 bytes), and
-layer 2 is the one-line `nameOf`. Rendering builds one list of parts,
-encodes each once and appends them pairwise in rounds (`glue`), so text
-costs its length times the log of its part count.
+primitives the guest runs. Rendering builds one list of parts, encodes each
+once and appends them pairwise in rounds (`glue`), so text costs its length
+times the log of its part count.
 
-Kernel-checked examples: `UorXCore.CensusChecks`.
+Examples: `UorXCore.CensusChecks` (kernel-checked by `reflexivity{}`), and
+`UorXCore.CensusChecks.Equations` (core/equations/), the examples whose names
+are written as text (`Bits::bytes "..."`): they compute through
+`utf8_encode`, which Lean's kernel does not reduce, so the Verdant guest
+evaluates them (tools/equations.sh).
 
 ## Laws (`UorXCore.Laws`)
 

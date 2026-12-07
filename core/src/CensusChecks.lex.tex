@@ -1,6 +1,7 @@
 \begin{lexlean}{CensusChecks}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Bits}
 \importmodule{Census}
 \importmodule{Checks}
 \importmodule{Eval}
@@ -21,14 +22,6 @@ theorem{
   parameters: [],
   statement: ((Census::undefinedSites (gappy)) = (cons (record Census::Site {body := "a", construct := "InlineAsm"}) (cons (record Census::Site {body := "a", construct := "Yield"}) (cons (record Census::Site {body := "a", construct := "InlineAsm"}) (cons (record Census::Site {body := "b", construct := "InlineAsm"}) (nil Census::Site)))))),
   proof: reflexivity{}
-}
-
-theorem{
-  name: frontierRanksByBlockedBodies,
-  parameters: [],
-  statement: ((Census::ranked (cons (record Census::Named {body := (record Census::Name {text := "a", key := 0x61}), construct := (record Census::Name {text := "InlineAsm", key := 0x496e6c696e6541736d})}) (cons (record Census::Named {body := (record Census::Name {text := "a", key := 0x61}), construct := (record Census::Name {text := "Yield", key := 0x5969656c64})}) (cons (record Census::Named {body := (record Census::Name {text := "a", key := 0x61}), construct := (record Census::Name {text := "InlineAsm", key := 0x496e6c696e6541736d})}) (cons (record Census::Named {body := (record Census::Name {text := "b", key := 0x62}), construct := (record Census::Name {text := "InlineAsm", key := 0x496e6c696e6541736d})}) (nil Census::Named)))))) = (cons (record Census::Rank {construct := "InlineAsm", blocked := 2, bodies := (cons "b" (cons "a" (nil String)))}) (cons (record Census::Rank {construct := "Yield", blocked := 1, bodies := (cons "a" (nil String))}) (nil Census::Rank)))),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
 }
 
 theorem{
@@ -60,14 +53,6 @@ theorem{
 }
 
 theorem{
-  name: unlinkedCallsRanked,
-  parameters: [],
-  statement: ((Census::ranked (Census::unlinkedNamed (record Census::Graph {callers := (cons (record Census::Caller {path := (record Census::Name {text := "caller", key := 0x63616c6c6572}), targets := (cons (ctor Census::Target.path (record Census::Name {text := "nowhere", key := 0x6e6f7768657265})) (cons (ctor Census::Target.bound (record Census::Name {text := "Trait::method", key := 0x54726169743a3a6d6574686f64})) (cons (ctor Census::Target.path (record Census::Name {text := "caller", key := 0x63616c6c6572})) (nil Census::Target))))}) (nil Census::Caller)), bounds := (cons (record Census::Bound {name := (record Census::Name {text := "Trait::method", key := 0x54726169743a3a6d6574686f64}), path := (record Census::Name {text := "impl::method", key := 0x696d706c3a3a6d6574686f64})}) (nil Census::Bound))}))) = (cons (record Census::Rank {construct := "nowhere", blocked := 1, bodies := (cons "caller" (nil String))}) (cons (record Census::Rank {construct := "impl::method", blocked := 1, bodies := (cons "caller" (nil String))}) (nil Census::Rank)))),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
-
-theorem{
   name: sampleHasNoSites,
   parameters: [],
   statement: ((Census::undefinedSites (Checks::sample)) = (nil Census::Site)),
@@ -75,33 +60,9 @@ theorem{
 }
 
 theorem{
-  name: everyBodyLifted,
-  parameters: [],
-  statement: ((Census::liftNamed (record Census::Graph {callers := (cons (record Census::Caller {path := (record Census::Name {text := "thrower", key := 0x7468726f776572}), targets := (nil Census::Target)}) (cons (record Census::Caller {path := (record Census::Name {text := "adder", key := 0x6164646572}), targets := (nil Census::Target)}) (cons (record Census::Caller {path := (record Census::Name {text := "main", key := 0x6d61696e}), targets := (cons (ctor Census::Target.path (record Census::Name {text := "thrower", key := 0x7468726f776572})) (nil Census::Target))}) (nil Census::Caller)))), bounds := (nil Census::Bound)}) (nil Census::Named) (nil Census::Name)) = (record Census::Lift {bodies := 3, lifted := 3, residue := 0, effects := 0})),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
-
-theorem{
-  name: residueSpreadsToCallers,
-  parameters: [],
-  statement: ((Census::liftNamed (record Census::Graph {callers := (cons (record Census::Caller {path := (record Census::Name {text := "top", key := 0x746f70}), targets := (cons (ctor Census::Target.path (record Census::Name {text := "outer", key := 0x6f75746572})) (nil Census::Target))}) (cons (record Census::Caller {path := (record Census::Name {text := "outer", key := 0x6f75746572}), targets := (cons (ctor Census::Target.path (record Census::Name {text := "elsewhere", key := 0x656c73657768657265})) (nil Census::Target))}) (nil Census::Caller))), bounds := (nil Census::Bound)}) (nil Census::Named) (nil Census::Name)) = (record Census::Lift {bodies := 2, lifted := 0, residue := 2, effects := 0})),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
-
-theorem{
   name: hostCallsCounted,
   parameters: [],
-  statement: ((Census::liftNamed (record Census::Graph {callers := (cons (record Census::Caller {path := (record Census::Name {text := "timed", key := 0x74696d6564}), targets := (nil Census::Target)}) (nil Census::Caller)), bounds := (nil Census::Bound)}) (nil Census::Named) (cons (record Census::Name {text := "timed", key := 0x74696d6564}) (nil Census::Name))) = (record Census::Lift {bodies := 1, lifted := 1, residue := 0, effects := 1})),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
-
-theorem{
-  name: residueSpreadsUpAChain,
-  parameters: [],
-  statement: ((Census::liftNamed (record Census::Graph {callers := (cons (record Census::Caller {path := (record Census::Name {text := "a", key := 0x61}), targets := (cons (ctor Census::Target.path (record Census::Name {text := "b", key := 0x62})) (nil Census::Target))}) (cons (record Census::Caller {path := (record Census::Name {text := "b", key := 0x62}), targets := (cons (ctor Census::Target.path (record Census::Name {text := "c", key := 0x63})) (nil Census::Target))}) (cons (record Census::Caller {path := (record Census::Name {text := "c", key := 0x63}), targets := (cons (ctor Census::Target.path (record Census::Name {text := "d", key := 0x64})) (nil Census::Target))}) (cons (record Census::Caller {path := (record Census::Name {text := "d", key := 0x64}), targets := (cons (ctor Census::Target.path (record Census::Name {text := "e", key := 0x65})) (nil Census::Target))}) (cons (record Census::Caller {path := (record Census::Name {text := "e", key := 0x65}), targets := (cons (ctor Census::Target.path (record Census::Name {text := "f", key := 0x66})) (nil Census::Target))}) (cons (record Census::Caller {path := (record Census::Name {text := "f", key := 0x66}), targets := (nil Census::Target)}) (cons (record Census::Caller {path := (record Census::Name {text := "z", key := 0x7a}), targets := (nil Census::Target)}) (nil Census::Caller)))))))), bounds := (nil Census::Bound)}) (cons (record Census::Named {body := (record Census::Name {text := "f", key := 0x66}), construct := (record Census::Name {text := "InlineAsm", key := 0x496e6c696e6541736d})}) (nil Census::Named)) (nil Census::Name)) = (record Census::Lift {bodies := 7, lifted := 1, residue := 6, effects := 0})),
+  statement: ((Census::liftNamed (record Census::Graph {callers := (cons (record Census::Caller {path := (record Census::Name {text := "timed", key := (Bits::bytes "timed")}), targets := (nil Census::Target)}) (nil Census::Caller)), bounds := (nil Census::Bound)}) (nil Census::Named) (cons (record Census::Name {text := "timed", key := (Bits::bytes "timed")}) (nil Census::Name))) = (record Census::Lift {bodies := 1, lifted := 1, residue := 0, effects := 1})),
   proof: reflexivity{},
   axioms: [Quot.sound, propext]
 }
@@ -120,12 +81,5 @@ theorem{
   proof: reflexivity{}
 }
 
-theorem{
-  name: frontierKeepsFirstSeenOrderOnTies,
-  parameters: [],
-  statement: ((Census::ranked (cons (record Census::Named {body := (record Census::Name {text := "m", key := 0x6d}), construct := (record Census::Name {text := "Zeta", key := 0x5a657461})}) (cons (record Census::Named {body := (record Census::Name {text := "m", key := 0x6d}), construct := (record Census::Name {text := "Alpha", key := 0x416c706861})}) (cons (record Census::Named {body := (record Census::Name {text := "m", key := 0x6d}), construct := (record Census::Name {text := "Mid", key := 0x4d6964})}) (cons (record Census::Named {body := (record Census::Name {text := "m", key := 0x6d}), construct := (record Census::Name {text := "Alpha", key := 0x416c706861})}) (cons (record Census::Named {body := (record Census::Name {text := "m", key := 0x6d}), construct := (record Census::Name {text := "Beta", key := 0x42657461})}) (cons (record Census::Named {body := (record Census::Name {text := "n", key := 0x6e}), construct := (record Census::Name {text := "Beta", key := 0x42657461})}) (cons (record Census::Named {body := (record Census::Name {text := "n", key := 0x6e}), construct := (record Census::Name {text := "Mid", key := 0x4d6964})}) (cons (record Census::Named {body := (record Census::Name {text := "n", key := 0x6e}), construct := (record Census::Name {text := "Mid", key := 0x4d6964})}) (cons (record Census::Named {body := (record Census::Name {text := "o", key := 0x6f}), construct := (record Census::Name {text := "Mid", key := 0x4d6964})}) (nil Census::Named))))))))))) = (cons (record Census::Rank {construct := "Mid", blocked := 3, bodies := (cons "o" (cons "n" (cons "m" (nil String))))}) (cons (record Census::Rank {construct := "Beta", blocked := 2, bodies := (cons "n" (cons "m" (nil String)))}) (cons (record Census::Rank {construct := "Zeta", blocked := 1, bodies := (cons "m" (nil String))}) (cons (record Census::Rank {construct := "Alpha", blocked := 1, bodies := (cons "m" (nil String))}) (nil Census::Rank)))))),
-  proof: reflexivity{},
-  axioms: [Quot.sound, propext]
-}
 \end{semanticmodule}
 \end{lexlean}

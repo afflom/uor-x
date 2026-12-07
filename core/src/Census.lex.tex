@@ -710,7 +710,7 @@ definition{
   result: (List Bytes),
   body: (match parts
     | List.nil => (nil Bytes)
-    | List.cons head rest => (cons (prim utf8_encode head : Bytes) (encodeParts rest))),
+    | List.cons head rest => (cons (Bits::bytes head) (encodeParts rest))),
   recursive_argument: parts
 }
 
@@ -851,7 +851,7 @@ definition{
     | Syntax::Value.reference target => (cons "(reference " (valueParts target (cons ")" after)))
     | Syntax::Value.function path => (cons "(function " (cons path (cons ")" after)))
     | Syntax::Value.closure path captures => (cons "(closure " (cons path (valuesParts captures (cons ")" after))))
-    | Syntax::Value.text content => (cons "(text " (cons (decimal (prim length (prim utf8_encode content : Bytes) : Nat)) (cons " " (cons content (cons ")" after)))))
+    | Syntax::Value.text content => (cons "(text " (cons (decimal (prim length (Bits::bytes content) : Nat)) (cons " " (cons content (cons ")" after)))))
     | Syntax::Value.uninit => (cons "uninit" after)),
   mutual: RenderValue,
   recursive_argument: v,
@@ -1160,7 +1160,7 @@ definition{
   name: nameOf,
   parameters: [text : String],
   result: Name,
-  body: (record Name {text := text, key := (prim utf8_encode text : Bytes)})
+  body: (record Name {text := text, key := (Bits::bytes text)})
 }
 
 definition{
