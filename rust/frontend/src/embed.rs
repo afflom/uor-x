@@ -1,20 +1,21 @@
 //! The deep embedding of MIR in LexLean (UE-19): every body a dump holds,
-//! written as a value of the MIR datatype that `assets/embed/src/Mir.lex.tex`
-//! declares, beside the one evaluator that module defines over it. The
-//! embedding never refuses a body: what the parser reads structurally is
-//! written as its construct, and what it keeps as text is written as the
-//! `other` node of its kind, which the evaluator answers with
-//! `Outcome.undefined` naming the kind. Types, generic arguments and calls
-//! are data: a call is the body the linker resolves it to, or, where a
-//! trait bound leaves the callee abstract, a name the caller's dictionary
-//! (`Program.dictionary`) binds.
+//! written as a value of the MIR datatype that module [`MIR`] declares,
+//! beside the one evaluator that module defines over it. The embedding
+//! never refuses a body: what the parser reads structurally is written as
+//! its construct, and what it keeps as text is written as the `other` node
+//! of its kind, which the evaluator answers with `Outcome.undefined` naming
+//! the kind. Types, generic arguments and calls are data: a call is the
+//! body the linker resolves it to, or, where a trait bound leaves the
+//! callee abstract, a name the caller's dictionary (`Program.dictionary`)
+//! binds.
 //!
 //! Coverage is measured per construct, not per body. The constructs the
-//! evaluator does not define are read from its own source: each is a
-//! string it answers `Outcome.undefined` with, so the source stays the one
-//! authority (R1). A body is blocked by every such construct it uses, and
-//! the census ranks them by how many bodies they block: a finite queue,
-//! since MIR's kinds are finite (`crate::mir::spec`).
+//! evaluator does not define are read from LexLean's snapshot of it
+//! ([`crate::model`]): each is a string it answers `Outcome.undefined`
+//! with, so the model stays the one authority (R1). A body is blocked by
+//! every such construct it uses, and the census ranks them by how many
+//! bodies they block: a finite queue, since MIR's kinds are finite
+//! (`crate::mir::spec`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -26,9 +27,6 @@ use crate::mir::ir::{
 };
 use crate::mir::spec;
 use crate::UorustError;
-
-/// The MIR datatype and its evaluator.
-pub(crate) const SEMANTICS: &str = include_str!("../assets/embed/src/Mir.lex.tex");
 
 /// The semantics module's name, which every body module imports and
 /// qualifies the datatype's names by: UORust's and uor-x's alike.
@@ -532,22 +530,16 @@ pub(crate) struct Site {
     pub(crate) block: Option<usize>,
 }
 
-/// The constructs the evaluator answers `Outcome.undefined` with, read
-/// from its source: the string after each `Outcome.undefined`.
-/// The intrinsics the evaluator defines, read from its source: each name
-/// its table of intrinsics compares a callee's against.
+/// The evaluator, which the embedding began by reading
+/// ([`crate::model::evaluator`]).
+fn evaluator() -> &'static crate::model::Evaluator {
+    crate::model::evaluator().expect("the evaluator is read as the embedding begins")
+}
+
+/// The intrinsics the evaluator defines: each name its table of
+/// intrinsics compares a callee's against.
 pub(crate) fn defined_intrinsics() -> &'static BTreeSet<String> {
-    static READ: std::sync::OnceLock<BTreeSet<String>> = std::sync::OnceLock::new();
-    READ.get_or_init(|| {
-        let needle = "(prim equal name \"";
-        SEMANTICS
-            .match_indices(needle)
-            .filter_map(|(at, _)| {
-                let rest = &SEMANTICS[at + needle.len()..];
-                rest.find('"').map(|end| rest[..end].to_string())
-            })
-            .collect()
-    })
+    &evaluator().intrinsics
 }
 
 /// The float intrinsics the evaluator defines by their operation
@@ -555,25 +547,13 @@ pub(crate) fn defined_intrinsics() -> &'static BTreeSet<String> {
 /// `round_ties_even_f64`) is its operation at that type's format, as is a
 /// generic one (`fabs::<f32>`).
 pub(crate) fn defined_float_intrinsics() -> &'static BTreeSet<String> {
-    static READ: std::sync::OnceLock<BTreeSet<String>> = std::sync::OnceLock::new();
-    READ.get_or_init(|| scraped("(prim equal op \""))
+    &evaluator().float_intrinsics
 }
 
 /// The intrinsics of a type argument's layout the evaluator defines
 /// (`layoutQuery`).
 pub(crate) fn defined_layout_queries() -> &'static BTreeSet<String> {
-    static READ: std::sync::OnceLock<BTreeSet<String>> = std::sync::OnceLock::new();
-    READ.get_or_init(|| scraped("(prim equal query \""))
-}
-
-fn scraped(needle: &str) -> BTreeSet<String> {
-    SEMANTICS
-        .match_indices(needle)
-        .filter_map(|(at, _)| {
-            let rest = &SEMANTICS[at + needle.len()..];
-            rest.find('"').map(|end| rest[..end].to_string())
-        })
-        .collect()
+    &evaluator().layout_queries
 }
 
 /// The layout query an intrinsic is: `align_of_val` of a sized value is
@@ -674,20 +654,9 @@ fn documented_fns(source: &str) -> Vec<(String, String)> {
     out
 }
 
+/// The constructs the evaluator answers `Outcome.undefined` with.
 pub(crate) fn undefined_constructs() -> &'static BTreeSet<String> {
-    static READ: std::sync::OnceLock<BTreeSet<String>> = std::sync::OnceLock::new();
-    READ.get_or_init(read_undefined)
-}
-
-fn read_undefined() -> BTreeSet<String> {
-    let needle = "Outcome.undefined \"";
-    SEMANTICS
-        .match_indices(needle)
-        .filter_map(|(at, _)| {
-            let rest = &SEMANTICS[at + needle.len()..];
-            rest.find('"').map(|end| rest[..end].to_string())
-        })
-        .collect()
+    &evaluator().undefined
 }
 
 /// The causes the evaluator answers a valid call of intrinsic `name` with
@@ -4102,6 +4071,7 @@ pub fn embedding(
     only: &[String],
     link: &[(&str, &Path)],
 ) -> Result<Embedding, UorustError> {
+    crate::model::evaluator()?;
     let root = library.parent().unwrap_or(library);
     // Each library linked with those before it: alloc with core.
     let mut linked: Vec<Linked> = Vec::new();

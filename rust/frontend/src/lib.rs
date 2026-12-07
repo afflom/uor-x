@@ -17,6 +17,7 @@ mod layouts;
 mod lex;
 mod lift;
 mod mir;
+mod model;
 mod project;
 pub mod structure;
 pub mod vectors;
