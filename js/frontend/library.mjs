@@ -6,8 +6,11 @@
 // (Js.Lower::lowerLibrary), so a run reaches only the prelude functions it
 // calls.
 //   node frontend/library.mjs   writes
-//     library/Pf<i>.lex.tex       the objects: each one self-contained term,
-//                                 as the host stores it (app/host/library.mjs)
+//     library/pf<i>.term          the objects: each the bytes of one
+//                                 self-contained Js.Syntax::Body term, which
+//                                 the host stores as they are (κ of the file)
+//     library/index.json          [{path, file, loads}] per object, the host's
+//                                 index (app/host/library.mjs)
 //     src/Js/Library.lex.tex      the same objects as LexLean builds them (long
 //                                 lists cut into definitions), and pf<i>, each
 //                                 lowered, for the runner and verification
@@ -237,11 +240,7 @@ const bodyTerm = (i, script, paths, loads) =>
   `(record Js.Syntax::Body {path := ${lexString(pathOf(i))}, script := ${script}, paths := ${paths}, loads := ${loads}})`;
 const listTerm = (type, items) => items.reduceRight((acc, x) => `(cons ${x} ${acc})`, `(nil ${type})`);
 
-// a κ object: one module defining one self-contained term, which the host
-// stores as it is and the app decodes and lowers (Js.Lower::lowerLibrary)
-const objectModule = (module, name, term) =>
-  `\\begin{lexlean}{JsLibrary.${module}}\n\\useglossary{lexlean.std.bool@1.2.0}\n\\useglossary{lexlean.std.nat@1.2.0}\n\\importmodule{Js.Syntax}\n` +
-  `\\title{Natural number addition}\n\\begin{semanticmodule}\ndefinition{\n  name: ${name},\n  parameters: [],\n  result: Js.Syntax::Body,\n  body: ${term}\n}\n\\end{semanticmodule}\n\\end{lexlean}\n`;
+const DEFINITION = "definition{\n  name: ";
 
 export function libraryModule() {
   const arena = preludeArena();
@@ -259,7 +258,8 @@ export function libraryModule() {
     const loadList = chunked(`pf${i}Loads`, "String", "Texts", loads);
     defs.push(`definition{\n  name: pf${i}Source,\n  parameters: [],\n  result: Js.Syntax::Body,\n  body: ${bodyTerm(i, `(pf${i}Syntax)`, paths, loadList)}\n}\n`);
     defs.push(`definition{\n  name: pf${i},\n  parameters: [],\n  result: UorXCore.Syntax::Body,\n  body: (Js.Lower::lowerLibrary (pf${i}Source))\n}\n`);
-    objects.push({ name: `Pf${i}`, text: objectModule(`Pf${i}`, `pf${i}`, bodyTerm(i, scriptTerm(unit), natList(unit.paths), listTerm("String", loads))) });
+    objects.push({ file: `pf${i}.term`, path: pathOf(i), loads: callees[i].map(pathOf),
+                   text: bodyTerm(i, scriptTerm(unit), natList(unit.paths), listTerm("String", loads)) });
   }
   const head = "\\begin{lexlean}{Js.Library}\n\\useglossary{lexlean.std.bool@1.2.0}\n\\useglossary{lexlean.std.nat@1.2.0}\n" +
     "\\importmodule{UorXCore.Syntax}\n\\importmodule{Js.Syntax}\n\\importmodule{Js.Lower}\n\\title{Natural number addition}\n\\begin{semanticmodule}\n";
@@ -271,8 +271,12 @@ export function libraryModule() {
   // which `lexlean verify` checks as its policy
   const axiomsFile = path.join(root, "authoring/axioms.json");
   const axioms = fs.existsSync(axiomsFile) ? JSON.parse(fs.readFileSync(axiomsFile, "utf8")) : {};
-  const body = defs.join("\n").replace(/definition\{\n  name: (\w+),([\s\S]*?)\n\}\n/g, (all, name, rest) =>
-    axioms[name] ? `definition{\n  name: ${name},${rest},\n  axioms: [${axioms[name].join(", ")}]\n}\n` : all);
+  const body = defs.join("\n").split(DEFINITION).map((part, k) => {
+    if (k === 0) return part;
+    const name = part.slice(0, part.indexOf(","));
+    const end = part.lastIndexOf("\n}\n");
+    return axioms[name] ? `${part.slice(0, end)},\n  axioms: [${axioms[name].join(", ")}]${part.slice(end)}` : part;
+  }).join(DEFINITION);
   return { text: head + body + "\\end{semanticmodule}\n\\end{lexlean}\n", table, objects };
 }
 
@@ -284,6 +288,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const dir = path.join(root, "library");
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir);
-  for (const o of objects) fs.writeFileSync(path.join(dir, o.name + ".lex.tex"), o.text);
+  for (const o of objects) fs.writeFileSync(path.join(dir, o.file), o.text);
+  // the index a host reads: each object's path, its file and the paths it loads
+  const index = objects.map((o) => ({ path: o.path, file: o.file, loads: o.loads }));
+  fs.writeFileSync(path.join(dir, "index.json"), JSON.stringify(index, null, 1) + "\n");
   console.log("wrote src/Js/Library.lex.tex and library/:", objects.length, "objects,", objects.reduce((n, o) => n + o.text.length, 0), "bytes");
 }

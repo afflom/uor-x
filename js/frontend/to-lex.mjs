@@ -14,8 +14,20 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const OBSERVER = fs.readFileSync(path.join(here, "../prelude/observe.js"), "utf8");
 
 export function scriptName(file) {
-  const base = file.replace(/\.[jt]s$/, "").split(/[\/]/).slice(-2).join("_");
-  return "s" + base.replace(/[^A-Za-z0-9]+(.)?/g, (_, c) => (c ? c.toUpperCase() : ""));
+  // the last two path parts without the extension, each run of other
+  // characters dropped and the letter after it upper-cased
+  const stem = file.endsWith(".js") || file.endsWith(".ts") ? file.slice(0, -3) : file;
+  const base = stem.split("/").slice(-2).join("_");
+  const alnum = (c) => (c >= "a" && c <= "z") || (c >= "A" && c <= "Z") || (c >= "0" && c <= "9");
+  let out = "s", upper = false;
+  for (const c of base) {
+    if (!alnum(c)) upper = true;
+    else {
+      out += upper ? c.toUpperCase() : c;
+      upper = false;
+    }
+  }
+  return out;
 }
 
 export function moduleFor(moduleName, files, observe, imports = ["Js.Syntax"]) {

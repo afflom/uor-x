@@ -27,7 +27,8 @@ export function preludeText() {
 export function preludeArena() {
   const arena = frontEnd(preludeText(), "prelude.js", { program: false });
   if (arena.errors.length) throw new Error("prelude: " + arena.errors.join("; "));
-  const refused = arena.nodes.filter((n) => n.k === "unsupported");
+  // the prelude may refuse a construct on purpose (__unsupported "what"), never by accident
+  const refused = arena.nodes.filter((n) => n.k === "unsupported" && !n.declared);
   if (refused.length) throw new Error("prelude uses unsupported constructs: " + refused.map((n) => n.what + "@" + n.line).join(", "));
   return arena;
 }

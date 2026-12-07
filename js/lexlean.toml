@@ -20,14 +20,14 @@ kind = "path"
 path = "core"
 
 [limits]
-max_file_bytes = 5666445
-max_total_source_bytes = 6347393
-max_primitive_atoms = 6347393
-max_token_lattice_edges = 6347393
-max_parse_states = 6347393
-max_ir_nodes = 6347393
-max_scope_depth = 5666445
+max_file_bytes = 4473404
+max_total_source_bytes = 5157070
+max_primitive_atoms = 5157070
+max_token_lattice_edges = 5157070
+max_parse_states = 5157070
+max_ir_nodes = 5157070
+max_scope_depth = 4473404
 max_import_depth = 18
-max_diagnostics = 6347393
+max_diagnostics = 5157070
 max_child_output_bytes = 9223372036854775807
 child_timeout_ms = 9223372036854775807

@@ -496,7 +496,7 @@ def with_prim(expr, var, body):
 
 FLT = lambda op: f"({F}{op} @exponentBits @fractionBits"
 native("js.add", with_prim("(toPrimitive store a 0)", "pa", with_prim("(toPrimitive store b 0)", "pb",
-       f"(if (((kindOf pa) =? @kindSymbol) || ((kindOf pb) =? @kindSymbol)) then (typeError store (if (((kindOf pa) =? @kindString) || ((kindOf pb) =? @kindString)) then {units('Cannot convert a Symbol value to a string')} else {units('Cannot convert a Symbol value to a number')})) else (if (((kindOf pa) =? @kindString) || ((kindOf pb) =? @kindString)) then {done('(jsString (join2 (primString pa) (primString pb)))')} else {done(FLT('floatAdd') + ' (primNumber pa) (primNumber pb)))'.replace('))', ')') if False else '(jsNumber (' + F + 'floatAdd @exponentBits @fractionBits (primNumber pa) (primNumber pb)))')}))")))
+       f"(if (((kindOf pa) =? @kindSymbol) || ((kindOf pb) =? @kindSymbol)) then (typeError store (if (((kindOf pa) =? @kindString) || ((kindOf pb) =? @kindString)) then {units('Cannot convert a Symbol value to a string')} else {units('Cannot convert a Symbol value to a number')})) else (if (((kindOf pa) =? @kindString) || ((kindOf pb) =? @kindString)) then {done('(jsString (join2 (primString pa) (primString pb)))')} else {done('(jsNumber (' + F + 'floatAdd @exponentBits @fractionBits (primNumber pa) (primNumber pb)))')}))")))
 for nm, fop in (("sub", "floatSub"), ("mul", "floatMul"), ("div", "floatDiv"), ("rem", "floatRem")):
     native("js." + nm, with_num("(toNumberBits store a)", "x", with_num("(toNumberBits store b)", "y",
            done(f"(jsNumber ({F}{fop} @exponentBits @fractionBits x y))"))))
@@ -649,6 +649,9 @@ D(definition("propsInOrder", [("fuel", "Nat"), ("vs", LV), ("acc", V)], V,
              recursive="fuel"))
 native("js.makeArray", f"(makeArrayFrom store {NATIVE_ARGS})")
 native("js.makeObject", f"(makeObjectFrom store {NATIVE_ARGS})")
+# a construct the model refuses (Js.Lower's other): the run stops, naming it
+native("js.unsupported", match("a", V, {"text": (["what"], f"(ctor {Native}.stop (ctor {C}Outcome.undefined what))")},
+                               default=f"(ctor {Native}.stop (ctor {C}Outcome.undefined \"an unsupported construct\"))"))
 native("js.makeArguments", f"(allocObj store (record Obj {{cls := @classArguments, props := (propsOf (cons (dataProp {LENGTH} (jsNumber ({N}fromNat (countVals (tupleOf a)))) false) (nil JsProp))), proto := (objectProto store), call := {UNDEF}, elements := (elemsOf (tupleOf a))}}))")
 native("js.argument", done(f"(nthOr (tupleOf a) (natOf b))"))
 # a function object and its prototype object

@@ -9,16 +9,24 @@ engine.
 - **core stayed language-neutral.** Everything JavaScript needs from core
   is asked for in language-neutral terms (table below). There is no
   JavaScript-specific constructor, name or rule in `core/src`.
-- **The differential corpus agrees with node.** 180 programs: **all 180
-  agree** with node byte for byte. What TypeScript's ES5 emit used to lose
+- **The differential corpus agrees with node.** 181 programs: **all 172
+  that the model runs agree** with node byte for byte, and the 9 that use
+  regular expressions are refused, as expected (`corpus/refused.tsv`). What TypeScript's ES5 emit used to lose
   (temporal dead zones, `new` on classes and arrows, decorator order) is put
   back by `frontend/faithful.mjs`. The comparison fails on any difference
   not listed in `corpus/differences.tsv`, which is now empty.
 - **`lexlean verify` passes** for the package with core (13 modules).
 - **No model limits remain in the corpus.** Fractional exponents (fdlibm
   `pow`), Unicode case mapping and normalization, `localeCompare`,
-  `toString(radix)`, JSON, RegExp, Date, Map/Set, Symbol, iterators,
+  `toString(radix)`, JSON, Date, Map/Set, Symbol, iterators,
   generators and Promise/async all run in the model.
+- **No regular expressions.** uor-x carries no regex engine and no regex
+  tables. A regex literal, any use of `RegExp`, and `String.prototype`
+  `match`, `matchAll` and `search` are refused: the run stops with
+  `undefined regular expression` (the front end's `unsupported` node,
+  lowered to the native `js.unsupported`). `replace` and `replaceAll` take a
+  string to search for (`prelude/lib/string.js`); `split` takes a string
+  separator.
 
 ## Runs on Verdant
 
@@ -37,9 +45,9 @@ guest offers:
   store`; `Js.Driver::resumeHost` continues it with the host's answer.
   Randomness and the clock come from the host this way.
 - **The library is κ objects.** Each prelude function is its own object
-  (670 of them, 7.4 MB in all): a `Js.Syntax::Body`, the syntax of that one
+  (565 of them, 3.8 MB in all): a `Js.Syntax::Body`, the syntax of that one
   function under its path `js/pf<i>`, written as one self-contained term in
-  `library/Pf<i>.lex.tex`, which is what the host stores and addresses by κ.
+  `library/pf<i>.term` (the term's bytes alone), which is what the host stores and addresses by κ; `library/index.json` lists each object's path, file and loads.
   It is lowered on load (`Js.Lower::lowerLibrary`), as Rust's MIR bodies are:
   the lowered bodies printed would be 40 to 60 MB. A program unit
   (`Js.Lower::lowerScript`) carries only its own bodies. Calling a body the
@@ -124,13 +132,11 @@ Bounds are derived from the data instead of fixed:
 | property-store rebuild | at most 16 entries kept | whenever most entries are dead |
 | `floatToNat` width | 1100 | 1024, the binary64 integer range |
 | observed results | depth 4, then `...` | in full; a cycle is observed as `<cycle>` |
-| regexp back reference | clamped at 10^9 | clamped one past the group count |
 | corpus runs | 60 s wall clock, 4 jobs, fuel 2*10^7 | each program's measured fuel (`corpus/fuel.tsv`: the least power of two with which the app's driver finishes it, `harness/runner/measure-fuel.sh`), one job per processor |
 | node references | 5 s timeout | none |
 
 The prelude's ports keep their sources' constants: fdlibm's in `math.js`,
-V8's (named as V8 names them, `kInfinity`, `kMinYear`, `kYearDelta`) in
-`regexp.js` and `date.js`.
+V8's (named as V8 names them, `kMinYear`, `kYearDelta`) in `date.js`.
 
 ## What core provides for JS
 
@@ -153,7 +159,8 @@ V8's (named as V8 names them, `kInfinity`, `kMinYear`, `kYearDelta`) in
 2. The prelude (`prelude/runtime.js` and `prelude/lib/*` in the order of
    `prelude/lib/ORDER`: Symbol and iterators, Object/Array statics,
    TypeScript's helpers, Promise and the job queue, Number formatting,
-   fdlibm Math, Unicode tables and algorithms, RegExp, Map/Set/WeakMap,
+   fdlibm Math, Unicode tables and algorithms, string replace,
+   Map/Set/WeakMap,
    JSON, Date) becomes one κ object per function in `Js.Library`,
    loaded on demand; `prelude/lib/es2015.js` holds the helpers of
    `frontend/faithful.mjs`; the observer
@@ -183,8 +190,8 @@ V8's (named as V8 names them, `kInfinity`, `kMinYear`, `kYearDelta`) in
 | numberformat | 7 |
 | numbers | 16 |
 | objects | 19 |
-| regexp | 9 |
-| strings | 17 |
+| regexp | 9, refused |
+| strings | 18 |
 | typescript | 18 |
 | unicode | 8 |
 
@@ -198,7 +205,7 @@ change. Two references:
 - **node on the ES5 emit**: node running exactly the text the model
   consumes (`harness/node-es5.mjs`, `corpus/node-es5.tsv`), which separates
   what downlevelling changes from what the model does. It agrees with the
-  model on all 180 programs.
+  model on the 172 programs the model runs.
 
 ## A faithful ES5 emit
 

@@ -6,7 +6,6 @@ body. The constructor tables below mirror the inductives of core's
 `Syntax` module and of `Js.Syntax`; `check_tables` compares them with the
 sources so a change to either is caught when the module is regenerated.
 """
-import re
 import json
 import pathlib
 
@@ -140,12 +139,9 @@ def structure(name, fields):
 def ordered(decls):
     """Declarations in an order where each refers only to earlier ones
     (LexLean has no forward references), otherwise keeping the given order."""
-    names = []
-    for d in decls:
-        m = re.search(r"name: (\w+)", d)
-        names.append(m.group(1))
+    names = [word_at(d, d.index("name: ") + len("name: ")) for d in decls]
     index = {n: i for i, n in enumerate(names)}
-    tokens = [set(re.findall(r"[A-Za-z_]\w*", d)) for d in decls]
+    tokens = [set(identifiers(d)) for d in decls]
     deps = [{index[t] for t in toks if t in index and index[t] != i} for i, toks in enumerate(tokens)]
     out, placed, visiting = [], set(), set()
 
@@ -165,19 +161,36 @@ def ordered(decls):
     return out
 
 
-CONSTANT = re.compile(r"(?<![\w.@])@([a-z][A-Za-z0-9]*)\b")
-
-
 def constants(text):
     """Expand each @name to the Js.Constants definition of that name; the
-    numbers a module depends on are written only in gen_constants.py."""
+    numbers a module depends on are written only in gen_constants.py. A
+    reference is @ then a lower-case letter and letters or digits, not
+    preceded by a word character, a dot or another @."""
     from gen_constants import VALUE
-
-    def ref(m):
-        if m.group(1) not in VALUE:
-            raise SystemExit(f"@{m.group(1)} is not a constant of gen_constants.py")
-        return f"(Js.Constants::{m.group(1)})"
-    return CONSTANT.sub(ref, text)
+    out, i = [], 0
+    while True:
+        at = text.find("@", i)
+        if at < 0:
+            out.append(text[i:])
+            return "".join(out)
+        before = text[at - 1] if at > 0 else ""
+        start = at + 1
+        if (before and (is_word(before) or before in ".@")) or not (start < len(text) and "a" <= text[start] <= "z"):
+            out.append(text[i:start])
+            i = start
+            continue
+        end = start
+        while end < len(text) and (text[end].isascii() and text[end].isalnum()):
+            end += 1
+        name = text[start:end]
+        if end < len(text) and is_word(text[end]):
+            out.append(text[i:end])
+            i = end
+            continue
+        if name not in VALUE:
+            raise SystemExit(f"@{name} is not a constant of gen_constants.py")
+        out.append(text[i:at] + f"(Js.Constants::{name})")
+        i = end
 
 
 def module(name, imports, decls, expand=True):
@@ -197,14 +210,68 @@ def check_tables(core_syntax, js_syntax):
     """Compare TABLES with the inductives declared in the two sources."""
     for prefix, path in ((CORE, core_syntax), (JS, js_syntax)):
         text = pathlib.Path(path).read_text()
-        for m in re.finditer(r"inductive\{\s*name: (\w+),(.*?)\n\}\n", text, re.S):
-            typ = prefix + m.group(1)
+        for name, body in inductives(text):
+            typ = prefix + name
             if typ not in TABLES:
                 continue
-            found = [(c, 0 if not f.strip() else len(split_fields(f)))
-                     for c, f in re.findall(r"\{name: (\w+), fields: \[(.*?)\]\}", m.group(2))]
+            found = [(c, 0 if not f.strip() else len(split_fields(f))) for c, f in constructors(body)]
             if found != TABLES[typ]:
                 raise SystemExit(f"constructor table of {typ} is stale:\n {found}\n {TABLES[typ]}")
+
+
+# scanning LexLean text: words, and the inductives and constructors it declares
+def is_word(ch):
+    return ch == "_" or (ch.isascii() and ch.isalnum())
+
+
+def word_at(text, i):
+    """the word (letters, digits, _) that starts at i"""
+    end = i
+    while end < len(text) and is_word(text[end]):
+        end += 1
+    return text[i:end]
+
+
+def identifiers(text):
+    """every word of text that begins with a letter or _"""
+    out, i = [], 0
+    while i < len(text):
+        if is_word(text[i]):
+            w = word_at(text, i)
+            if not w[0].isdigit():
+                out.append(w)
+            i += len(w)
+        else:
+            i += 1
+    return out
+
+
+def inductives(text):
+    """(name, body) of each `inductive{ name: N, ... }` block; the block ends
+    at the first line that is just }"""
+    out, i = [], 0
+    while (i := text.find("inductive{", i)) >= 0:
+        n = text.index("name: ", i) + len("name: ")
+        end = text.index("\n}\n", n)
+        name = word_at(text, n)
+        out.append((name, text[n + len(name):end]))
+        i = end
+    return out
+
+
+def constructors(body):
+    """(name, fields text) of each `{name: C, fields: [...]}` in body"""
+    out, i = [], 0
+    while (i := body.find("{name: ", i)) >= 0:
+        name = word_at(body, i + len("{name: "))
+        f = body.index("fields: [", i) + len("fields: [")
+        depth, j = 1, f
+        while depth:
+            depth += {"[": 1, "]": -1}.get(body[j], 0)
+            j += 1
+        out.append((name, body[f:j - 1]))
+        i = j
+    return out
 
 
 def split_fields(f):

@@ -12,7 +12,7 @@ Rules for prelude code:
   helpers: var/let/const, arrow functions, template literals, and shorthand
   properties are fine. Do NOT use classes, spread, destructuring, for-of,
   generators, async, or getters in object literals (use
-  Object.defineProperty). Symbol, iterators, Map/Set, RegExp and the other
+  Object.defineProperty). Symbol, iterators, Map/Set and the other
   library built-ins may be used once their library has loaded (ORDER);
   internal slots are private symbols (`__symbolPrivate`), which programs
   cannot list.

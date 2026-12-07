@@ -12,7 +12,6 @@ value and its reason cannot drift apart.
 """
 import math
 import pathlib
-import re
 import struct
 from lex import *  # noqa
 
@@ -64,7 +63,8 @@ KNUTH_PRIME = 2654435761                         # Knuth's multiplicative-hash p
 
 # ----------------------------------------------------------------- symbols
 symbol_js = (ROOT / "prelude/lib/symbol.js").read_text()
-WELL_KNOWN = re.findall(r'"(\w+)"', re.search(r"var wellKnown = \[([^\]]*)\]", symbol_js).group(1))
+_known = symbol_js[symbol_js.index("var wellKnown = [") + len("var wellKnown = ["):]
+WELL_KNOWN = [w.strip().strip('"') for w in _known[:_known.index("]")].split(",") if w.strip()]
 
 CONSTANTS = [
     # binary64

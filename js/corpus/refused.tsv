@@ -1,0 +1,9 @@
+regexp/01-test-exec.js	regular expression
+regexp/02-global-sticky.js	regular expression
+regexp/03-replace.js	regular expression
+regexp/04-split-match-search.js	regular expression
+regexp/05-named-groups-indices.js	regular expression
+regexp/06-lookaround-backrefs.js	regular expression
+regexp/07-unicode-case.js	regular expression
+regexp/08-errors.js	regular expression (RegExp)
+regexp/09-tokenizer.ts	regular expression

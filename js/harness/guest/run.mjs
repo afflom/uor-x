@@ -36,7 +36,7 @@ const round = async (request) => {
   const started = Date.now();
   const answer = await kappaRoot.dispatch(request);
   if (process.env.UORX_TRACE)
-    console.error(`  ${request.length} bytes in ${Date.now() - started} ms -> ${new TextDecoder().decode(answer.subarray(0, 60)).replace(/\n/g, " ")}`);
+    console.error(`  ${request.length} bytes in ${Date.now() - started} ms -> ${new TextDecoder().decode(answer.subarray(0, 60)).replaceAll("\n", " ")}`);
   return answer;
 };
 const root = { dispatch: (request) => withLibrary(round, library, request) };
@@ -44,8 +44,17 @@ const root = { dispatch: (request) => withLibrary(round, library, request) };
 // the unit's one test: js/main, the program's main() under the observer
 const TESTS = "definition{\n  name: tests,\n  parameters: [],\n  result: (List UorXCore.Structure::Test),\n" +
   '  body: (cons (record UorXCore.Structure::Test {name := "main", body := "js/main", expectsPanic := false}) (nil UorXCore.Structure::Test))\n}\n';
-// a vector's response: the outcome, after "pass " when the run returned
-const RESPONSE = /response := \(prim utf8_encode ("(?:[^"\\]|\\.)*")/;
+// a vector's response: the outcome, after "pass " when the run returned,
+// written as (prim utf8_encode "...") with JSON's escapes
+const RESPONSE = "response := (prim utf8_encode ";
+function responseOf(answer) {
+  const at = answer.indexOf(RESPONSE);
+  if (at < 0) return null;
+  const open = at + RESPONSE.length;
+  let end = open + 1;
+  while (answer[end] !== '"') end += answer[end] === "\\" ? 2 : 1;
+  return JSON.parse(answer.slice(open, end + 1));
+}
 
 // The outcome a vector carries is the core value the observer returned: a
 // JS string, adt "string" over a Braun tree of its UTF-16 units (Js.Values).
@@ -54,10 +63,11 @@ function braun(text) {
   let at = 0;
   const tree = () => {
     if (text.startsWith("()", at)) return (at += 2), [];
-    const m = /^\(tuple (\d+)u16 /.exec(text.slice(at, at + 32));
-    if (!m) throw new Error("not a unit tree at " + at);
-    at += m[0].length;
-    const unit = Number(m[1]), odd = tree();
+    if (!text.startsWith("(tuple ", at)) throw new Error("not a unit tree at " + at);
+    const digits = at + "(tuple ".length, suffix = text.indexOf("u16 ", digits);
+    const unit = Number(text.slice(digits, suffix));
+    at = suffix + "u16 ".length;
+    const odd = tree();
     at += 1;
     const even = tree();
     at += 1;
@@ -70,9 +80,15 @@ function braun(text) {
   };
   return tree();
 }
+// "pass returned <string>" is the observer's text; "fail <outcome>" is a run
+// that stopped (a refusal: "fail undefined <construct>"), shown as the lake
+// runner shows it
+const RETURNED = "pass returned (adt string ", FAILED = "fail ";
 function outcomeOf(response) {
-  const m = /^pass returned \(adt string \d+ (.*)\)$/s.exec(response);
-  return m ? String.fromCharCode(...braun(m[1])) : response;
+  if (response.startsWith(FAILED)) return response.slice(FAILED.length);
+  if (!response.startsWith(RETURNED) || !response.endsWith(")")) return response;
+  const tree = response.slice(RETURNED.length, -1);
+  return String.fromCharCode(...braun(tree.slice(tree.indexOf(" ") + 1)));
 }
 
 // the fuel each corpus program needs, by its path under corpus/
@@ -91,8 +107,8 @@ for (const file of files) {
   if (process.env.UORX_REQUESTS) fs.writeFileSync(path.join(process.env.UORX_REQUESTS, path.basename(file) + ".request"), request);
   const started = Date.now();
   const answer = new TextDecoder().decode(await root.dispatch(request));
-  const m = RESPONSE.exec(answer);
-  const outcome = m ? outcomeOf(JSON.parse(m[1])) : "no vector: " + answer.slice(0, 200);
+  const response = responseOf(answer);
+  const outcome = response !== null ? outcomeOf(response) : "no vector: " + answer.slice(0, 200);
   console.log(`${file}\t${escape(outcome)}\t${Date.now() - started}`);
 }
 fs.rmSync(tmp, { recursive: true, force: true });

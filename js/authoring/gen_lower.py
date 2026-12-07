@@ -200,18 +200,11 @@ D(definition("withTemp", [("st", LState), ("n", "Nat")], LState,
 D(definition("jump", [("st", LState), ("b", "Nat")], LState, f"(seal st (ctor {C}Terminator.jump b))"))
 D(definition("unreachableAfter", [("st", LState), ("term", Term)], LState,
              "(open (blocks (seal st term) 1) (project st nextBlock))"))
-D(definition("other", [("st", LState), ("what", "String")], LState,
-             f"(emit st (ctor {C}Statement.other \"javascript\" what))"))
 D(definition("branch", [("st", LState), ("test", "Nat"), ("yes", "Nat"), ("no", "Nat")], LState,
              f"(seal st (ctor {C}Terminator.switch {copy(place('test'))} (cons (record {C}Arm {{value := 1, target := yes}}) (nil {C}Arm)) no))"))
 
 # calls
 D(definition("handlerOf", [("stack", "(List Frame)")], "(Option Nat)",
-             match("stack", "List", {"nil": ([], none("Nat")),
-                                      "cons": (["f", "rest"], match("f", "Frame", {
-                                          "target": (["a", "b", "c", "d"], "(handlerOf rest)"),
-                                          "finalizer": (["a"], "(handlerOf rest)"),
-                                          "handler": (["b", "e"], some("Nat", "b"))}))}) if False else
              "(match stack\n    | List.nil => (ctor Option.none [Nat])\n    | List.cons f rest => (match f\n      | Frame.target a b c d => (handlerOf rest)\n      | Frame.finalizer a => (handlerOf rest)\n      | Frame.handler b e => (ctor Option.some [Nat] b)))",
              recursive="stack"))
 D(definition("handlerLocal", [("stack", "(List Frame)")], "(Option Nat)",
@@ -223,10 +216,13 @@ D(definition("callWith", [("st", LState), ("stack", "(List Frame)"), ("callee", 
 # block re-runs only the call
              f"(let st0 : LState := (match (project st stmts)\n      | List.nil => st\n      | List.cons sh srest => (open (jump (blocks st 1) (project st nextBlock)) (project st nextBlock))); "
              f"(let nb : Nat := (project st0 nextBlock); (open (seal (blocks st0 1) (ctor {C}Terminator.call (record {C}Call {{destination := dest, callee := callee, args := args, context := (nil {Operand}), target := (ctor Option.some [Nat] nb), unwind := (handlerOf stack), onReturn := (ctor Option.none [String]), site := (ctor Option.none [{C}Span])}}))) nb)))"))
-D(definition("native", [("st", LState), ("stack", "(List Frame)"), ("name", "String"), ("args", f"(List {Operand})"), ("dest", Nat := "Nat")], LState,
-             f"(callWith st stack (ctor {C}Callee.native name) args (place dest))") if False else
-  definition("native", [("st", LState), ("stack", "(List Frame)"), ("name", "String"), ("args", f"(List {Operand})"), ("dest", "Nat")], LState,
+D(definition("native", [("st", LState), ("stack", "(List Frame)"), ("name", "String"), ("args", f"(List {Operand})"), ("dest", "Nat")], LState,
              f"(callWith st stack (ctor {C}Callee.native name) args (place dest))"))
+# a construct the model refuses (an unsupported node, a regular expression,
+# an invalid location): the run stops there with Outcome.undefined naming it
+# (Js.Runtime's js.unsupported)
+D(definition("other", [("st", LState), ("what", "String")], LState,
+             f"(native (temps st 1) (nil Frame) \"js.unsupported\" (cons {const(ctor(C + 'Value.text', 'what'))} (nil {Operand})) (project st nextTemp))"))
 D(definition("throwValue", [("st", LState), ("stack", "(List Frame)"), ("value", Operand)], LState,
              match("(handlerOf stack)", "Option", {
                  "none": ([], f"(unreachableAfter st (ctor {C}Terminator.raise value))"),
@@ -241,11 +237,6 @@ def nat_const(n):
 
 # reading and writing a location
 D(definition("readLoc", [("st", LState), ("stack", "(List Frame)"), ("loc", "Loc"), ("dest", "Nat")], LState,
-             match("loc", "Loc", {
-                 "place": (["p"], f"(assign st (place dest) {rv_value(copy('p'))})"),
-                 "global": (["name"], f"(native st stack \"js.getGlobal\" (cons {const(ctor(C + 'Value.text', 'name'))} (nil {Operand})) dest)"),
-                 "property": (["o", "key"], f"(native st stack \"js.getProp\" (cons {copy(place('o'))} (cons key (nil {Operand}))) dest)"),
-                 "invalid": (["what"], "(other st what)")}) if False else
              "(match loc\n    | Loc.place p => (assign st (place dest) %s)\n    | Loc.global name => (native st stack \"js.getGlobal\" (cons %s (nil %s)) dest)\n    | Loc.property o key => (native st stack \"js.getProp\" (cons %s (cons key (nil %s))) dest)\n    | Loc.invalid what => (other st what))"
              % (rv_value(copy("p")), const(ctor(C + "Value.text", "name")), Operand, copy(place("o")), Operand)))
 D(definition("writeLoc", [("st", LState), ("stack", "(List Frame)"), ("loc", "Loc"), ("value", "Nat")], LState,
@@ -451,11 +442,7 @@ EXPR["update"] = (["op", "prefix", "target"], with_target("target", lambda loc, 
     ("s3", LState, "(native s2 stack %s %s tnew)" % (match("op", J + "UpdateOp", {"increment": ([], '"js.increment"'), "decrement": ([], '"js.decrement"')}), ops(copy(place("told"))))),
     ("s4", LState, f"(writeLoc s3 stack {loc} tnew)")],
     f"(assign s4 (place dest) {rv_value(copy(place('(if prefix then tnew else told)')))})")))
-EXPR["deleteProp"] = (["target"], with_target("target", lambda loc, sp: match(loc, "Loc", {
-    "property": (["o", "key"], nat(sp, "js.deleteProp", f"(cons {copy(place('o'))} (cons key (nil {Operand})))", "dest")),
-    "place": (["p"], f"(other {sp} \"delete of a binding\")"),
-    "global": (["n"], f"(other {sp} \"delete of a binding\")"),
-    "invalid": (["w"], f"(other {sp} w)")}) if False else
+EXPR["deleteProp"] = (["target"], with_target("target", lambda loc, sp:
     "(match %s\n    | Loc.place p => (other %s \"delete of a binding\")\n    | Loc.global n => (other %s \"delete of a binding\")\n    | Loc.property o key => %s\n    | Loc.invalid w => (other %s w))"
     % (loc, sp, sp, nat(sp, "js.deleteProp", f"(cons {copy(place('o'))} (cons key (nil {Operand})))", "dest"), sp)))
 EXPR["member"] = (["o", "key"], lets([("to", "Nat", "(project st nextTemp)"),
@@ -666,7 +653,7 @@ task_arms = {
                                              "cons": (["h", "t"], G(T("stmts", "t"), f'(withTemp {G(T("stmt", "h", "(nil String)"), "st")} (project st nextTemp))'))})),
     "finallyRun": (["count"], match("stack", "List", {
         "nil": ([], "st"),
-        "cons": (["f", "rest"], f"(if (count =? 0) then st else {G(T('finallyRun', '(prim subtract count 1 : Nat)'), match('f', 'Frame', {'target': (['a', 'b', 'c', 'd'], 'st'), 'finalizer': (['nodes'], G(T('stmts', 'nodes'), 'st', stack='rest')), 'handler': (['b', 'e'], 'st')}) if False else '(match f\n      | Frame.target a b c d => st\n      | Frame.finalizer nodes => ' + G(T('stmts', 'nodes'), 'st', stack='rest') + '\n      | Frame.handler b e => st)', stack='rest')})")})),
+        "cons": (["f", "rest"], f"(if (count =? 0) then st else {G(T('finallyRun', '(prim subtract count 1 : Nat)'), '(match f\n      | Frame.target a b c d => st\n      | Frame.finalizer nodes => ' + G(T('stmts', 'nodes'), 'st', stack='rest') + '\n      | Frame.handler b e => st)', stack='rest')})")})),
     "switchTests": (["cases", "i", "td", "bFirst"], match("cases", "List", {
         "nil": ([], "st"),
         "cons": (["c", "t"], match("(project c test)", "Option", {
