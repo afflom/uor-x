@@ -1,6 +1,6 @@
 """Generate src/Js/Lower.lex.tex: the lowering of JS syntax into core.
 
-    python3 authoring/gen_lower.py [core/src/Syntax.lex.tex]
+    python3 authoring/gen_lower.py
 
 The lowering is one fuelled function `go` over a task, threading a lowering
 state (the blocks emitted so far, the open block, fresh block and local
@@ -19,14 +19,11 @@ Frame layout of every lowered JS function (arity 3):
              value when an inner function captures it)
   beyond   temporaries
 """
-import sys
 import pathlib
 from lex import *  # noqa
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
-check_tables(sys.argv[1] if len(sys.argv) > 1 else ROOT.parent / "core/src/Syntax.lex.tex",
-             ROOT / "src/Js/Syntax.lex.tex")
 
 C = CORE
 J = JS
@@ -38,13 +35,12 @@ Block = C + "Block"
 Term = C + "Terminator"
 Rvalue = C + "Rvalue"
 LState = "LState"
-BASE = 4
+# the fixed locals of a lowered function's frame, before its bindings (the
+# frame layout above)
+FIXED_LOCALS = ["return", "captures", "this", "arguments"]
+BASE = len(FIXED_LOCALS)
 
 decls = []
-TABLES["Task"] = [("expr", 2), ("each", 2), ("exprs", 2), ("stmt", 2), ("stmts", 1), ("finallyRun", 1),
-                  ("switchTests", 4), ("switchBodies", 5), ("prepare", 1), ("props", 2)]
-TABLES["Frame"] = [("target", 4), ("finalizer", 1), ("handler", 2)]
-TABLES["Loc"] = [("place", 1), ("global", 1), ("property", 2), ("invalid", 1)]
 D = decls.append
 
 # ------------------------------------------------------------------ types --
@@ -56,20 +52,10 @@ D(inductive("Frame", [("target", ["(List String)", "Nat", "(Option Nat)", "Bool"
                       ("finalizer", ["(List Nat)"]),
                       ("handler", ["Nat", "Nat"])]))
 D(structure("JumpTo", [("block", "Nat"), ("depth", "Nat")]))
+
+D(definition("place", [("n", "Nat")], Place, f"(record {Place} {{base := n, projection := (nil {C}Proj)}})"))
 D(inductive("Loc", [("place", [Place]), ("global", ["String"]), ("property", ["Nat", Operand]),
                     ("invalid", ["String"])]))
-D(inductive("Task", [
-    ("expr", ["Nat", "Nat"]),               # node, destination local
-    ("each", ["(List Nat)", "Nat"]),         # nodes evaluated in order into one destination
-    ("exprs", ["(List Nat)", "Nat"]),        # nodes into consecutive locals from the second field
-    ("stmt", ["Nat", "(List String)"]),      # statement with the labels directly on it
-    ("stmts", ["(List Nat)"]),
-    ("finallyRun", ["Nat"]),                 # inline the finalizers of the top n frames
-    ("switchTests", [f"(List {J}Case)", "Nat", "Nat", "Nat"]),   # cases, index, discriminant, first body block
-    ("switchBodies", [f"(List {J}Case)", "Nat", "Nat", "Nat", "(List String)"]),  # cases, block, count left, exit, labels
-    ("prepare", [J + "Target"]),             # evaluate a target's object and key into two fresh locals
-    ("props", [f"(List {J}Property)", "Nat"]),  # property values into consecutive locals
-]))
 
 # ---------------------------------------------------------- small helpers --
 
@@ -94,8 +80,18 @@ def rv_value(op):
 
 
 UNDEF = ctor(C + "Value.unit")
-
-D(definition("place", [("n", "Nat")], Place, f"(record {Place} {{base := n, projection := (nil {C}Proj)}})"))
+D(inductive("Task", [
+    ("expr", ["Nat", "Nat"]),               # node, destination local
+    ("each", ["(List Nat)", "Nat"]),         # nodes evaluated in order into one destination
+    ("exprs", ["(List Nat)", "Nat"]),        # nodes into consecutive locals from the second field
+    ("stmt", ["Nat", "(List String)"]),      # statement with the labels directly on it
+    ("stmts", ["(List Nat)"]),
+    ("finallyRun", ["Nat"]),                 # inline the finalizers of the top n frames
+    ("switchTests", [f"(List {J}Case)", "Nat", "Nat", "Nat"]),   # cases, index, discriminant, first body block
+    ("switchBodies", [f"(List {J}Case)", "Nat", "Nat", "Nat", "(List String)"]),  # cases, block, count left, exit, labels
+    ("prepare", [J + "Target"]),             # evaluate a target's object and key into two fresh locals
+    ("props", [f"(List {J}Property)", "Nat"]),  # property values into consecutive locals
+]))
 D(definition("derefPlace", [("n", "Nat")], Place,
              f"(record {Place} {{base := n, projection := (cons (ctor {C}Proj.deref) (nil {C}Proj))}})"))
 D(definition("capturePlace", [("i", "Nat")], Place,
@@ -104,11 +100,11 @@ D(definition("captureCell", [("i", "Nat")], Place,
              f"(record {Place} {{base := 1, projection := (cons (ctor {C}Proj.field i) (nil {C}Proj))}})"))
 D(definition("textValue", [("units", "(List Nat)")], Value, "(Js.Values::stringOf units)"))
 D(definition("nullValue", [], Value, f"(ctor {C}Value.adt \"null\" {SIGNED0} (nil {Value}))"))
-D(definition("numberValue", [("bits", "Nat")], Value, f"(ctor {C}Value.int @numberBits false bits)"))
+D(definition("numberValue", [("bits", "Nat")], Value, f"(ctor {C}Value.int (Js.Constants::numberBits) false bits)"))
 D(definition("natDigit", [("d", "Nat")], "String",
              "(if (d =? 0) then \"0\" else (if (d =? 1) then \"1\" else (if (d =? 2) then \"2\" else (if (d =? 3) then \"3\" else (if (d =? 4) then \"4\" else (if (d =? 5) then \"5\" else (if (d =? 6) then \"6\" else (if (d =? 7) then \"7\" else (if (d =? 8) then \"8\" else \"9\")))))))))"))
 D(definition("natDecimalFrom", [("fuel", "Nat"), ("value", "Nat")], "String",
-             "(match fuel\n    | Nat.zero => \"\"\n    | Nat.succ r => (if (value <? @decimalBase) then (natDigit value) else (Js.Syntax::textAppend (natDecimalFrom r (prim quotient value @decimalBase 0 : Nat)) (natDigit (prim remainder value @decimalBase 0 : Nat)))))",
+             "(match fuel\n    | Nat.zero => \"\"\n    | Nat.succ r => (if (value <? (Js.Constants::decimalBase)) then (natDigit value) else (Js.Syntax::textAppend (natDecimalFrom r (prim quotient value (Js.Constants::decimalBase) 0 : Nat)) (natDigit (prim remainder value (Js.Constants::decimalBase) 0 : Nat)))))",
              recursive="fuel"))
 D(definition("natDecimal", [("value", "Nat")], "String", "(natDecimalFrom (value + 1) value)"))
 # a script's functions are named js/<ns>f<i>: ns is "" for a program and "p"
@@ -125,12 +121,18 @@ D(definition("nthFunction", [("fns", f"(List {J}Function)"), ("index", "Nat")], 
              match("fns", "List", {"nil": ([], none(J + "Function")),
                                     "cons": (["h", "t"], f"(if (index =? 0) then {some(J + 'Function', 'h')} else (nthFunction t (prim subtract index 1 : Nat)))")}),
              recursive="fns"))
+D(definition("reverseOnto", [("items", f"(List {Statement})"), ("acc", f"(List {Statement})")], f"(List {Statement})",
+             match("items", "List", {"nil": ([], "acc"), "cons": (["h", "t"], "(reverseOnto t (cons h acc))")}),
+             recursive="items"))
+D(definition("seal", [("st", LState), ("term", Term)], LState,
+             f"(record LState {{done := (cons (record Emitted {{index := (project st cur), block := (record {Block} {{statements := (reverseOnto (project st stmts) (nil {Statement})), terminator := term, catch := (project st catchAt)}})}}) (project st done)), cur := (project st cur), stmts := (nil {Statement}), catchAt := (ctor Option.none [{Place}]), nextBlock := (project st nextBlock), nextTemp := (project st nextTemp), maxTemp := (project st maxTemp)}})"))
+D(definition("branch", [("st", LState), ("test", "Nat"), ("yes", "Nat"), ("no", "Nat")], LState,
+             f"(seal st (ctor {C}Terminator.switch {copy(place('test'))} (cons (record {C}Arm {{value := 1, target := yes}}) (nil {C}Arm)) no))"))
 # The arena as Braun trees (node i: the root for 0, else the left subtree's
 # (i-1)/2 for odd i, the right subtree's i/2-1 for even i), so a node is
 # found in O(log n) and lowering a script is O(n log n), not O(n^2).
 for nm, T in (("Node", J + "Node"), ("Function", J + "Function")):
     D(inductive(f"{nm}Tree", [("leaf", []), ("branch", [T, f"{nm}Tree", f"{nm}Tree"])]))
-    TABLES[f"{nm}Tree"] = [("leaf", 0), ("branch", 3)]
     D(definition(f"alternate{nm}s", [("items", f"(List {T})"), ("keep", "Bool")], f"(List {T})",
                  match("items", "List", {"nil": ([], f"(nil {T})"),
                                           "cons": (["h", "t"], f"(if keep then (cons h (alternate{nm}s t false)) else (alternate{nm}s t true))")}),
@@ -156,9 +158,6 @@ for nm, T in (("countNats", "Nat"), ("countNodes", J + "Node"), ("countBindings"
               ("countCases", J + "Case")):
     D(definition(nm, [("items", f"(List {T})")], "Nat",
                  match("items", "List", {"nil": ([], "0"), "cons": (["h", "t"], f"(({nm} t) + 1)")}), recursive="items"))
-D(definition("reverseOnto", [("items", f"(List {Statement})"), ("acc", f"(List {Statement})")], f"(List {Statement})",
-             match("items", "List", {"nil": ([], "acc"), "cons": (["h", "t"], "(reverseOnto t (cons h acc))")}),
-             recursive="items"))
 D(definition("tempOperands", [("count", "Nat"), ("start", "Nat")], f"(List {Operand})",
              f"(match count\n    | Nat.zero => (nil {Operand})\n    | Nat.succ r => (cons {copy(place('start'))} (tempOperands r (start + 1))))",
              recursive="count"))
@@ -184,8 +183,6 @@ D(definition("emit", [("st", LState), ("s", Statement)], LState,
              "(record LState {done := (project st done), cur := (project st cur), stmts := (cons s (project st stmts)), catchAt := (project st catchAt), nextBlock := (project st nextBlock), nextTemp := (project st nextTemp), maxTemp := (project st maxTemp)})"))
 D(definition("assign", [("st", LState), ("p", Place), ("rv", Rvalue)], LState,
              f"(emit st (ctor {C}Statement.assign p rv))"))
-D(definition("seal", [("st", LState), ("term", Term)], LState,
-             f"(record LState {{done := (cons (record Emitted {{index := (project st cur), block := (record {Block} {{statements := (reverseOnto (project st stmts) (nil {Statement})), terminator := term, catch := (project st catchAt)}})}}) (project st done)), cur := (project st cur), stmts := (nil {Statement}), catchAt := (ctor Option.none [{Place}]), nextBlock := (project st nextBlock), nextTemp := (project st nextTemp), maxTemp := (project st maxTemp)}})"))
 D(definition("openAt", [("st", LState), ("b", "Nat"), ("c", f"(Option {Place})")], LState,
              f"(record LState {{done := (project st done), cur := b, stmts := (nil {Statement}), catchAt := c, nextBlock := (project st nextBlock), nextTemp := (project st nextTemp), maxTemp := (project st maxTemp)}})"))
 D(definition("open", [("st", LState), ("b", "Nat")], LState, f"(openAt st b (ctor Option.none [{Place}]))"))
@@ -200,18 +197,9 @@ D(definition("withTemp", [("st", LState), ("n", "Nat")], LState,
 D(definition("jump", [("st", LState), ("b", "Nat")], LState, f"(seal st (ctor {C}Terminator.jump b))"))
 D(definition("unreachableAfter", [("st", LState), ("term", Term)], LState,
              "(open (blocks (seal st term) 1) (project st nextBlock))"))
-D(definition("other", [("st", LState), ("what", "String")], LState,
-             f"(emit st (ctor {C}Statement.other \"javascript\" what))"))
-D(definition("branch", [("st", LState), ("test", "Nat"), ("yes", "Nat"), ("no", "Nat")], LState,
-             f"(seal st (ctor {C}Terminator.switch {copy(place('test'))} (cons (record {C}Arm {{value := 1, target := yes}}) (nil {C}Arm)) no))"))
 
 # calls
 D(definition("handlerOf", [("stack", "(List Frame)")], "(Option Nat)",
-             match("stack", "List", {"nil": ([], none("Nat")),
-                                      "cons": (["f", "rest"], match("f", "Frame", {
-                                          "target": (["a", "b", "c", "d"], "(handlerOf rest)"),
-                                          "finalizer": (["a"], "(handlerOf rest)"),
-                                          "handler": (["b", "e"], some("Nat", "b"))}))}) if False else
              "(match stack\n    | List.nil => (ctor Option.none [Nat])\n    | List.cons f rest => (match f\n      | Frame.target a b c d => (handlerOf rest)\n      | Frame.finalizer a => (handlerOf rest)\n      | Frame.handler b e => (ctor Option.some [Nat] b)))",
              recursive="stack"))
 D(definition("handlerLocal", [("stack", "(List Frame)")], "(Option Nat)",
@@ -223,10 +211,13 @@ D(definition("callWith", [("st", LState), ("stack", "(List Frame)"), ("callee", 
 # block re-runs only the call
              f"(let st0 : LState := (match (project st stmts)\n      | List.nil => st\n      | List.cons sh srest => (open (jump (blocks st 1) (project st nextBlock)) (project st nextBlock))); "
              f"(let nb : Nat := (project st0 nextBlock); (open (seal (blocks st0 1) (ctor {C}Terminator.call (record {C}Call {{destination := dest, callee := callee, args := args, context := (nil {Operand}), target := (ctor Option.some [Nat] nb), unwind := (handlerOf stack), onReturn := (ctor Option.none [String]), site := (ctor Option.none [{C}Span])}}))) nb)))"))
-D(definition("native", [("st", LState), ("stack", "(List Frame)"), ("name", "String"), ("args", f"(List {Operand})"), ("dest", Nat := "Nat")], LState,
-             f"(callWith st stack (ctor {C}Callee.native name) args (place dest))") if False else
-  definition("native", [("st", LState), ("stack", "(List Frame)"), ("name", "String"), ("args", f"(List {Operand})"), ("dest", "Nat")], LState,
+D(definition("native", [("st", LState), ("stack", "(List Frame)"), ("name", "String"), ("args", f"(List {Operand})"), ("dest", "Nat")], LState,
              f"(callWith st stack (ctor {C}Callee.native name) args (place dest))"))
+# a construct the model refuses (an unsupported node, a regular expression,
+# an invalid location): the run stops there with Outcome.undefined naming it
+# (Js.Runtime's js.unsupported)
+D(definition("other", [("st", LState), ("what", "String")], LState,
+             f"(native (temps st 1) (nil Frame) \"js.unsupported\" (cons {const(ctor(C + 'Value.text', 'what'))} (nil {Operand})) (project st nextTemp))"))
 D(definition("throwValue", [("st", LState), ("stack", "(List Frame)"), ("value", Operand)], LState,
              match("(handlerOf stack)", "Option", {
                  "none": ([], f"(unreachableAfter st (ctor {C}Terminator.raise value))"),
@@ -236,16 +227,11 @@ D(definition("throwValue", [("st", LState), ("stack", "(List Frame)"), ("value",
 
 
 def nat_const(n):
-    return const(ctor(C + "Value.int", "@storedNatBits", "false", n))
+    return const(ctor(C + "Value.int", "(Js.Constants::storedNatBits)", "false", n))
 
 
 # reading and writing a location
 D(definition("readLoc", [("st", LState), ("stack", "(List Frame)"), ("loc", "Loc"), ("dest", "Nat")], LState,
-             match("loc", "Loc", {
-                 "place": (["p"], f"(assign st (place dest) {rv_value(copy('p'))})"),
-                 "global": (["name"], f"(native st stack \"js.getGlobal\" (cons {const(ctor(C + 'Value.text', 'name'))} (nil {Operand})) dest)"),
-                 "property": (["o", "key"], f"(native st stack \"js.getProp\" (cons {copy(place('o'))} (cons key (nil {Operand}))) dest)"),
-                 "invalid": (["what"], "(other st what)")}) if False else
              "(match loc\n    | Loc.place p => (assign st (place dest) %s)\n    | Loc.global name => (native st stack \"js.getGlobal\" (cons %s (nil %s)) dest)\n    | Loc.property o key => (native st stack \"js.getProp\" (cons %s (cons key (nil %s))) dest)\n    | Loc.invalid what => (other st what))"
              % (rv_value(copy("p")), const(ctor(C + "Value.text", "name")), Operand, copy(place("o")), Operand)))
 D(definition("writeLoc", [("st", LState), ("stack", "(List Frame)"), ("loc", "Loc"), ("value", "Nat")], LState,
@@ -280,6 +266,11 @@ D(definition("appendOperands", [("front", f"(List {Operand})"), ("back", f"(List
              recursive="front"))
 D(definition("functionName", [("fn", J + "Function")], Value,
              f"(ctor {C}Value.text (project fn name))"))
+# the path of a script's function `index`
+D(definition("nthIndex", [("ns", "(List Nat)"), ("i", "Nat")], "Nat",
+             match("ns", "List", {"nil": ([], "i"), "cons": (["h", "t"], "(if (i =? 0) then h else (nthIndex t (prim subtract i 1 : Nat)))")}), recursive="ns"))
+D(definition("pathOf", [("script", "Arena"), ("ns", "String"), ("index", "Nat")], "String",
+             "(functionPath ns (nthIndex (project script paths) index))"))
 # makeClosure: dest := the function object of function `index`
 D(definition("makeClosure", [("st", LState), ("script", "Arena"), ("ns", "String"), ("index", "Nat"), ("dest", "Nat")], LState,
              match("(treeFunction (project script functions) index)", "Option", {
@@ -316,24 +307,20 @@ D(definition("findJump", [("stack", "(List Frame)"), ("label", "(Option String)"
              "      | Frame.handler b e => (findJump rest label isContinue (depth + 1))))",
              recursive="stack"))
 
+UN = {"neg": "js.neg", "plus": "js.toNumber", "logicalNot": "js.not", "bitNot": "js.bitNot", "typeOf": "js.typeof", "void": "js.void"}
+
 # node classification
 D(definition("isLoop", [("node", J + "Node")], "Bool",
              match("node", J + "Node", {"whileStmt": (["a", "b"], "true"), "doWhileStmt": (["a", "b"], "true"),
                                          "forStmt": (["a", "b", "c", "d"], "true"), "forInStmt": (["a", "b", "c"], "true")},
                    default="false")))
+BIN = ("add sub mul div rem exp looseEq looseNe strictEq strictNe lt le gt ge bitAnd bitOr bitXor shl shr ushr "
+       "instanceOf hasIn").split()
 D(definition("defaultIndex", [("cases", f"(List {J}Case)"), ("i", "Nat")], "(Option Nat)",
              match("cases", "List", {"nil": ([], none("Nat")),
                                       "cons": (["c", "t"], match("(project c test)", "Option", {
                                           "none": ([], some("Nat", "i")), "some": (["x"], "(defaultIndex t (i + 1))")}))}),
              recursive="cases"))
-
-UN = {"neg": "js.neg", "plus": "js.toNumber", "logicalNot": "js.not", "bitNot": "js.bitNot", "typeOf": "js.typeof", "void": "js.void"}
-D(definition("unaryName", [("op", J + "UnaryOp")], "String",
-             match("op", J + "UnaryOp", {k: ([], string(v)) for k, v in UN.items()})))
-BIN = ("add sub mul div rem exp looseEq looseNe strictEq strictNe lt le gt ge bitAnd bitOr bitXor shl shr ushr "
-       "instanceOf hasIn").split()
-D(definition("binaryName", [("op", J + "BinaryOp")], "String",
-             match("op", J + "BinaryOp", {k: ([], string("js." + k)) for k in BIN})))
 
 # ------------------------------------------------------------- the fold --
 
@@ -451,11 +438,7 @@ EXPR["update"] = (["op", "prefix", "target"], with_target("target", lambda loc, 
     ("s3", LState, "(native s2 stack %s %s tnew)" % (match("op", J + "UpdateOp", {"increment": ([], '"js.increment"'), "decrement": ([], '"js.decrement"')}), ops(copy(place("told"))))),
     ("s4", LState, f"(writeLoc s3 stack {loc} tnew)")],
     f"(assign s4 (place dest) {rv_value(copy(place('(if prefix then tnew else told)')))})")))
-EXPR["deleteProp"] = (["target"], with_target("target", lambda loc, sp: match(loc, "Loc", {
-    "property": (["o", "key"], nat(sp, "js.deleteProp", f"(cons {copy(place('o'))} (cons key (nil {Operand})))", "dest")),
-    "place": (["p"], f"(other {sp} \"delete of a binding\")"),
-    "global": (["n"], f"(other {sp} \"delete of a binding\")"),
-    "invalid": (["w"], f"(other {sp} w)")}) if False else
+EXPR["deleteProp"] = (["target"], with_target("target", lambda loc, sp:
     "(match %s\n    | Loc.place p => (other %s \"delete of a binding\")\n    | Loc.global n => (other %s \"delete of a binding\")\n    | Loc.property o key => %s\n    | Loc.invalid w => (other %s w))"
     % (loc, sp, sp, nat(sp, "js.deleteProp", f"(cons {copy(place('o'))} (cons key (nil {Operand})))", "dest"), sp)))
 EXPR["member"] = (["o", "key"], lets([("to", "Nat", "(project st nextTemp)"),
@@ -666,7 +649,7 @@ task_arms = {
                                              "cons": (["h", "t"], G(T("stmts", "t"), f'(withTemp {G(T("stmt", "h", "(nil String)"), "st")} (project st nextTemp))'))})),
     "finallyRun": (["count"], match("stack", "List", {
         "nil": ([], "st"),
-        "cons": (["f", "rest"], f"(if (count =? 0) then st else {G(T('finallyRun', '(prim subtract count 1 : Nat)'), match('f', 'Frame', {'target': (['a', 'b', 'c', 'd'], 'st'), 'finalizer': (['nodes'], G(T('stmts', 'nodes'), 'st', stack='rest')), 'handler': (['b', 'e'], 'st')}) if False else '(match f\n      | Frame.target a b c d => st\n      | Frame.finalizer nodes => ' + G(T('stmts', 'nodes'), 'st', stack='rest') + '\n      | Frame.handler b e => st)', stack='rest')})")})),
+        "cons": (["f", "rest"], f"(if (count =? 0) then st else {G(T('finallyRun', '(prim subtract count 1 : Nat)'), '(match f\n      | Frame.target a b c d => st\n      | Frame.finalizer nodes => ' + G(T('stmts', 'nodes'), 'st', stack='rest') + '\n      | Frame.handler b e => st)', stack='rest')})")})),
     "switchTests": (["cases", "i", "td", "bFirst"], match("cases", "List", {
         "nil": ([], "st"),
         "cons": (["c", "t"], match("(project c test)", "Option", {
@@ -689,6 +672,10 @@ task_arms = {
 # Task is local: register its table for `match`
 GO_BODY = ("(match fuel\n    | Nat.zero => (other st \"lowering fuel\")\n    | Nat.succ r => "
            + match("task", "Task", task_arms) + ")")
+D(definition("unaryName", [("op", J + "UnaryOp")], "String",
+             match("op", J + "UnaryOp", {k: ([], string(v)) for k, v in UN.items()})))
+D(definition("binaryName", [("op", J + "BinaryOp")], "String",
+             match("op", J + "BinaryOp", {k: ([], string("js." + k)) for k in BIN})))
 
 # prepareTarget and objectProps call go, so they are written as tasks of a
 # second function that takes go's fuel: they recurse only through `go`.
@@ -703,11 +690,6 @@ D(definition("targetLoc", [("fn", J + "Function"), ("target", J + "Target"), ("s
                  "unsupported": (["w"], "(ctor Loc.invalid w)")})))
 D(definition("countProps", [("items", f"(List {J}Property)")], "Nat",
              match("items", "List", {"nil": ([], "0"), "cons": (["h", "t"], "((countProps t) + 1)")}), recursive="items"))
-D(definition("propOperands", [("props", f"(List {J}Property)"), ("start", "Nat")], f"(List {Operand})",
-             match("props", "List", {"nil": ([], f"(nil {Operand})"),
-                                      "cons": (["h", "t"], f"(cons {const('(textValue (project h key))')} (cons {copy(place('start'))} (propOperands t (start + 1))))")}),
-             recursive="props"))
-D(definition("go", GO_PARAMS, LState, GO_BODY, recursive="fuel"))
 
 
 # ------------------------------------------------------- functions, program --
@@ -720,8 +702,12 @@ def body_record(path, arity, locals_, blocks):
 # a function's blocks by index: a Braun tree of the right size, each emitted
 # block set into it (a block emitted twice: the later one stands)
 EMPTY_BLOCK = f"(record {Block} {{statements := (nil {Statement}), terminator := (ctor {C}Terminator.unreachable), catch := (ctor Option.none [{Place}])}})"
+D(definition("propOperands", [("props", f"(List {J}Property)"), ("start", "Nat")], f"(List {Operand})",
+             match("props", "List", {"nil": ([], f"(nil {Operand})"),
+                                      "cons": (["h", "t"], f"(cons {const('(textValue (project h key))')} (cons {copy(place('start'))} (propOperands t (start + 1))))")}),
+             recursive="props"))
+D(definition("go", GO_PARAMS, LState, GO_BODY, recursive="fuel"))
 D(inductive("BlockTree", [("leaf", []), ("branch", [Block, "BlockTree", "BlockTree"])]))
-TABLES["BlockTree"] = [("leaf", 0), ("branch", 3)]
 D(definition("emptyBlocks", [("fuel", "Nat"), ("size", "Nat")], "BlockTree",
              f"(match fuel\n    | Nat.zero => (ctor BlockTree.leaf)\n    | Nat.succ f => (if (size =? 0) then (ctor BlockTree.leaf) else (ctor BlockTree.branch {EMPTY_BLOCK} (emptyBlocks f (prim quotient size 2 0 : Nat)) (emptyBlocks f (prim quotient (prim subtract size 1 : Nat) 2 0 : Nat)))))",
              recursive="fuel"))
@@ -751,6 +737,20 @@ D(definition("localTypes", [("count", "Nat")], f"(List {C}Ty)",
 # one node, so all lists together hold at most `size` elements).
 D(definition("loweringFuel", [("script", "Arena")], "Nat",
              f"(prim multiply {len(task_arms) + 2} ((project script size) + 1) : Nat)"))
+
+
+def block(stmts, term, catch=None):
+    return (f"(record {Block} {{statements := {lst(Statement, stmts)}, terminator := {term}, "
+            f"catch := (ctor Option.none [{Place}])}})")
+
+
+def call_term(dest, callee, args, target):
+    return (f"(ctor {C}Terminator.call (record {C}Call {{destination := {dest}, callee := {callee}, args := {lst(Operand, args)}, "
+            f"context := (nil {Operand}), target := (ctor Option.some [Nat] {target}), unwind := (ctor Option.none [Nat]), "
+            f"onReturn := (ctor Option.none [String]), site := (ctor Option.none [{C}Span])}}))")
+
+
+EXIT = f"(ctor {C}Terminator.exit)"
 D(definition("lowerFunction", [("script", "Arena"), ("ns", "String"), ("index", "Nat"), ("fn", J + "Function")], C + "Body", lets([
     ("st0", LState, f"(record LState {{done := (nil Emitted), cur := 0, stmts := (nil {Statement}), catchAt := (ctor Option.none [{Place}]), nextBlock := 1, nextTemp := ({BASE} + (countBindings (project fn bindings))), maxTemp := ({BASE} + (countBindings (project fn bindings)))}})"),
     ("s1", LState, "(initBindings st0 fn (project fn bindings) 0)"),
@@ -776,20 +776,6 @@ D(definition("lowerFunctions", [("script", "Arena"), ("ns", "String"), ("fns", f
              match("fns", "List", {"nil": ([], f"(nil {C}Body)"),
                                     "cons": (["h", "t"], "(cons (lowerFunction script ns index h) (lowerFunctions script ns t (index + 1)))")}),
              recursive="fns"))
-
-
-def block(stmts, term, catch=None):
-    return (f"(record {Block} {{statements := {lst(Statement, stmts)}, terminator := {term}, "
-            f"catch := (ctor Option.none [{Place}])}})")
-
-
-def call_term(dest, callee, args, target):
-    return (f"(ctor {C}Terminator.call (record {C}Call {{destination := {dest}, callee := {callee}, args := {lst(Operand, args)}, "
-            f"context := (nil {Operand}), target := (ctor Option.some [Nat] {target}), unwind := (ctor Option.none [Nat]), "
-            f"onReturn := (ctor Option.none [String]), site := (ctor Option.none [{C}Span])}}))")
-
-
-EXIT = f"(ctor {C}Terminator.exit)"
 # js/native: the body every built-in function object's closure names; the
 # closure's one capture names the built-in
 D(definition("nativeBody", [], C + "Body", body_record(
@@ -824,17 +810,12 @@ D(definition("linkedMain", [("prelude", "String"), ("program", "String")], C + "
         block([], EXIT)]))))
 D(definition("programOf", [("main", C + "Body"), ("bodies", f"(List {C}Body)")], C + "Program",
              f"(record {C}Program {{bodies := (cons main (cons (nativeBody) (cons (hostBody) bodies))), "
-             f"dictionary := (nil {C}Binding), pointerWidth := @numberBits, bigEndian := false, globals := 0}})"))
-# the path of a script's function `index`
-D(definition("nthIndex", [("ns", "(List Nat)"), ("i", "Nat")], "Nat",
-             match("ns", "List", {"nil": ([], "i"), "cons": (["h", "t"], "(if (i =? 0) then h else (nthIndex t (prim subtract i 1 : Nat)))")}), recursive="ns"))
-D(definition("pathOf", [("script", "Arena"), ("ns", "String"), ("index", "Nat")], "String",
-             "(functionPath ns (nthIndex (project script paths) index))"))
+             f"dictionary := (nil {C}Binding), pointerWidth := (Js.Constants::numberBits), bigEndian := false, globals := 0}})"))
 # A unit: the program's own functions (namespace "") and js/main. It carries
 # no prelude body: a call of one stops with Outcome.effect "uor.load" [path]
 # and the host answers with the library object of that path (Js.Library).
 D(definition("programMain", [("script", J + "Script")], C + "Body",
-             "(linkedMain (functionPath \"p\" @topLevelFunction) (functionPath \"\" (project script entry)))"))
+             "(linkedMain (functionPath \"p\" (Js.Constants::topLevelFunction)) (functionPath \"\" (project script entry)))"))
 D(definition("lowerScript", [("script", J + "Script")], C + "Program",
              "(programOf (programMain script) (lowerFunctions (arenaOf script) \"\" (project script functions) 0))"))
 # A library object (Js.Syntax::Body, frontend/library.mjs): one prelude
@@ -847,5 +828,5 @@ D(definition("lowerLibrary", [("body", J + "Body")], C + "Body",
                       "cons": (["f", "rest"], f"(lowerFunction (record Arena {{nodes := (project a nodes), functions := (project a functions), entry := (project a entry), resultSlot := (project a resultSlot), size := (project a size), paths := (project body paths)}}) \"p\" 0 f)")}))))
 
 out = ROOT / "src/Js/Lower.lex.tex"
-out.write_text(module("Js.Lower", ["UorXCore.Syntax", "Js.Syntax", "Js.Values"], decls))
+out.write_text(module("Js.Lower", ["Js.Constants", "UorXCore.Syntax", "Js.Syntax", "Js.Values"], decls))
 print("wrote", out, sum(len(d) for d in decls), "bytes")

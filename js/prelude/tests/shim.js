@@ -4,6 +4,7 @@ function __bitsHi(x) { __shim_f64[0] = x; return __shim_u32[1]; }
 function __bitsLo(x) { __shim_f64[0] = x; return __shim_u32[0]; }
 function __fromBits(hi, lo) { __shim_u32[1] = hi >>> 0; __shim_u32[0] = lo >>> 0; return __shim_f64[0]; }
 function __host(name) { throw new Error("host call " + name); }
+function __unsupported(what) { throw new Error("unsupported: " + what); }
 var __shim_names = Object.getOwnPropertyNames, __shim_pe = Object.preventExtensions, __shim_seal = Object.seal,
   __shim_freeze = Object.freeze, __shim_isF = Object.isFrozen, __shim_isS = Object.isSealed, __shim_isE = Object.isExtensible;
 function __ownKeys(o) { return __shim_names(o); }

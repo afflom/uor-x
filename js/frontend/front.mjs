@@ -17,7 +17,9 @@
 // 3. The result is an arena: a list of nodes in post order, so every child
 //    has a smaller index than its parent, plus a table of functions. Anything
 //    outside the ES5 subset is an `unsupported` node naming the construct, so
-//    the front end never refuses a program.
+//    the front end never refuses a program. uor-x has no regular
+//    expressions: a regex literal and any use of the global RegExp are
+//    unsupported nodes, and a run that reaches one is refused.
 //
 // Usage: node front.mjs <file.ts|file.js> [--json] [--es5]
 
@@ -167,7 +169,7 @@ const UNARY = new Map([
 
 export function frontEnd(source, fileName = "input.ts", options) {
   const es5 = toES5(source, fileName, options);
-  const sf = ts.createSourceFile(fileName.replace(/\.[cm]?tsx?$/, ".js"), es5.text, ts.ScriptTarget.ES5, true, ts.ScriptKind.JS);
+  const sf = ts.createSourceFile(ts.removeFileExtension(fileName) + ".js", es5.text, ts.ScriptTarget.ES5, true, ts.ScriptKind.JS);
   const nodes = [];
   const functions = [];
   const lineOf = (n) => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
@@ -342,7 +344,7 @@ export function frontEnd(source, fileName = "input.ts", options) {
       case SK.ParenthesizedExpression:
         return expr(fs, n.expression);
       case SK.NumericLiteral:
-        return push({ k: "number", bits: bitsOf(Number(n.getText(sf).replace(/_/g, ""))) }, n);
+        return push({ k: "number", bits: bitsOf(Number(n.text)) }, n);
       case SK.StringLiteral:
       case SK.NoSubstitutionTemplateLiteral:
         return push({ k: "text", units: unitsOf(n.text) }, n);
@@ -354,8 +356,11 @@ export function frontEnd(source, fileName = "input.ts", options) {
         return push({ k: "null" }, n);
       case SK.ThisKeyword:
         return push({ k: "this" }, n);
-      case SK.Identifier:
-        return push({ k: "read", ref: fs.resolve(n.text) }, n);
+      case SK.Identifier: {
+        const ref = fs.resolve(n.text);
+        if (ref.k === "global" && ref.name === "RegExp") return unsupported(n, "regular expression (RegExp)");
+        return push({ k: "read", ref }, n);
+      }
       case SK.ArrayLiteralExpression: {
         const elems = [], holes = [];
         n.elements.forEach((e, i) => {
@@ -371,13 +376,8 @@ export function frontEnd(source, fileName = "input.ts", options) {
         return withTemp(fs, n, array, (tmp) => holes.map((i) =>
           push({ k: "delete", target: { k: "index", object: tmp(), key: push({ k: "number", bits: bitsOf(i) }, n) } }, n)));
       }
-      case SK.RegularExpressionLiteral: {
-        // a regex literal makes a new RegExp each time it is evaluated
-        const text = n.text, slash = text.lastIndexOf("/");
-        const callee = push({ k: "read", ref: { k: "global", name: "RegExp" } }, n);
-        const args = [push({ k: "text", units: unitsOf(text.slice(1, slash)) }, n), push({ k: "text", units: unitsOf(text.slice(slash + 1)) }, n)];
-        return push({ k: "new", callee, args }, n);
-      }
+      case SK.RegularExpressionLiteral:
+        return unsupported(n, "regular expression");
       case SK.ObjectLiteralExpression: {
         const props = [];
         for (const p of n.properties) {
@@ -413,7 +413,7 @@ export function frontEnd(source, fileName = "input.ts", options) {
         }
         // fold a negative numeric literal into one constant (-0 included)
         if (n.operator === SK.MinusToken && ts.isNumericLiteral(n.operand)) {
-          return push({ k: "number", bits: bitsOf(-Number(n.operand.getText(sf).replace(/_/g, ""))) }, n);
+          return push({ k: "number", bits: bitsOf(-Number(n.operand.text)) }, n);
         }
         const arg = expr(fs, n.operand);
         return push({ k: "unary", op: UNARY.get(n.operator), arg }, n);
@@ -427,6 +427,7 @@ export function frontEnd(source, fileName = "input.ts", options) {
         // typeof of an undeclared global does not throw
         if (ts.isIdentifier(inner)) {
           const ref = fs.resolve(inner.text);
+          if (ref.k === "global" && inner.text === "RegExp") return unsupported(n, "regular expression (RegExp)");
           if (ref.k === "global") return push({ k: "typeofGlobal", name: inner.text }, n);
         }
         return push({ k: "unary", op: "typeOf", arg: expr(fs, n.expression) }, n);
@@ -494,6 +495,10 @@ export function frontEnd(source, fileName = "input.ts", options) {
         if (n.expression.kind === SK.SuperKeyword) return unsupported(n, "super call");
         const callee = skipParens(n.expression);
         for (const a of n.arguments) if (ts.isSpreadElement(a)) return unsupported(a, "SpreadElement");
+        // __unsupported("what"): the prelude refusing a construct the model lacks
+        if (ts.isIdentifier(callee) && callee.text === "__unsupported" && fs.resolve(callee.text).k === "global" &&
+            n.arguments.length === 1 && ts.isStringLiteral(n.arguments[0]))
+          return push({ k: "unsupported", what: n.arguments[0].text, declared: true }, n);
         // a method call keeps its receiver
         if (ts.isPropertyAccessExpression(callee) && !callee.questionDotToken) {
           const o = expr(fs, callee.expression);

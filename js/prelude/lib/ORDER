@@ -7,7 +7,7 @@ number.js
 math.js
 unicode-tables.js
 unicode.js
-regexp.js
+string.js
 collections.js
 json.js
 date.js

@@ -253,16 +253,6 @@ definition{
 }
 
 definition{
-  name: appendNodes,
-  parameters: [front : (List Node), back : (List Node)],
-  result: (List Node),
-  body: (match front
-    | List.nil => back
-    | List.cons head rest => (cons head (appendNodes rest back))),
-  recursive_argument: front
-}
-
-definition{
   name: appendTexts,
   parameters: [front : (List String), back : (List String)],
   result: (List String),
@@ -272,74 +262,5 @@ definition{
   recursive_argument: front
 }
 
-definition{
-  name: appendLines,
-  parameters: [front : (List Nat), back : (List Nat)],
-  result: (List Nat),
-  body: (match front
-    | List.nil => back
-    | List.cons head rest => (cons head (appendLines rest back))),
-  recursive_argument: front
-}
-
-definition{
-  name: appendBindings,
-  parameters: [front : (List Binding), back : (List Binding)],
-  result: (List Binding),
-  body: (match front
-    | List.nil => back
-    | List.cons head rest => (cons head (appendBindings rest back))),
-  recursive_argument: front
-}
-
-definition{
-  name: appendProperties,
-  parameters: [front : (List Property), back : (List Property)],
-  result: (List Property),
-  body: (match front
-    | List.nil => back
-    | List.cons head rest => (cons head (appendProperties rest back))),
-  recursive_argument: front
-}
-
-definition{
-  name: appendCases,
-  parameters: [front : (List Case), back : (List Case)],
-  result: (List Case),
-  body: (match front
-    | List.nil => back
-    | List.cons head rest => (cons head (appendCases rest back))),
-  recursive_argument: front
-}
-
-definition{
-  name: appendCaptures,
-  parameters: [front : (List Capture), back : (List Capture)],
-  result: (List Capture),
-  body: (match front
-    | List.nil => back
-    | List.cons head rest => (cons head (appendCaptures rest back))),
-  recursive_argument: front
-}
-
-definition{
-  name: appendHoisteds,
-  parameters: [front : (List Hoisted), back : (List Hoisted)],
-  result: (List Hoisted),
-  body: (match front
-    | List.nil => back
-    | List.cons head rest => (cons head (appendHoisteds rest back))),
-  recursive_argument: front
-}
-
-definition{
-  name: appendFunctions,
-  parameters: [front : (List Function), back : (List Function)],
-  result: (List Function),
-  body: (match front
-    | List.nil => back
-    | List.cons head rest => (cons head (appendFunctions rest back))),
-  recursive_argument: front
-}
 \end{semanticmodule}
 \end{lexlean}

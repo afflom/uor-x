@@ -1,11 +1,7 @@
 // The JS syntax arena (front.mjs) written as a LexLean term of
-// `JsSyntax::Script`. Lists longer than CHUNK are cut into definitions of
-// at most CHUNK items, joined by a balanced tree of appends, so that no term
-// nests deeper than about CHUNK + log2(n) whatever the program's size
-// (LexLean reads a module to a fixed nesting depth).
+// `Js.Syntax::Script`.
 
 export const MODULE = "Js.Syntax";
-export const CHUNK = 48;
 
 const q = (name) => `${MODULE}::${name}`;
 const ctor = (name, ...args) => (args.length ? `(ctor ${q(name)} ${args.join(" ")})` : `(ctor ${q(name)})`);
@@ -25,7 +21,8 @@ export function lexString(text) {
 }
 
 // UTF-16 units as a string, or null when a surrogate is unpaired
-const UTF16 = new TextDecoder("utf-16le", { fatal: true });
+// ignoreBOM: a text that begins with U+FEFF keeps it (by default the decoder drops it)
+const UTF16 = new TextDecoder("utf-16le", { fatal: true, ignoreBOM: true });
 function unitsText(units) {
   try {
     return UTF16.decode(Uint16Array.from(units));
@@ -39,12 +36,7 @@ function list(type, items) {
   for (let i = items.length - 1; i >= 0; i--) out = `(cons ${items[i]} ${out})`;
   return out;
 }
-// a long list of naturals (string literal codes, a function's statements)
-// is hoisted into chunk definitions joined by appends, like the arena lists
-let hoistNats = null, hoistList = null;
-const nats = (xs) => (xs.length > CHUNK && hoistNats ? hoistNats(xs.map(String)) : list("Nat", xs.map(String)));
-// any other long list: kind names the append definition in Js.Syntax
-const longList = (kind, type, items) => (items.length > CHUNK && hoistList ? hoistList(kind, type, items) : list(type, items));
+const nats = (xs) => list("Nat", xs.map(String));
 const some = (type, v) => `(ctor Option.some [${type}] ${v})`;
 const none = (type) => `(ctor Option.none [${type}])`;
 const opt = (type, v, f = String) => (v === null || v === undefined ? none(type) : some(type, f(v)));
@@ -81,7 +73,7 @@ function node(n) {
     case "typeofGlobal": return ctor("Node.typeofGlobal", lexString(n.name));
     case "array": return ctor("Node.arrayLit", nats(n.elements));
     case "object":
-      return ctor("Node.objectLit", longList("Properties", q("Property"), n.props.map((p) => `(record ${q("Property")} {key := ${nats(p.key)}, value := ${p.value}})`)));
+      return ctor("Node.objectLit", list(q("Property"), n.props.map((p) => `(record ${q("Property")} {key := ${nats(p.key)}, value := ${p.value}})`)));
     case "function": return ctor("Node.functionLit", n.fn);
     case "unary": return ctor("Node.unary", ctor(`UnaryOp.${UN[n.op]}`), n.arg);
     case "binary": return ctor("Node.binary", binop(n.op), n.left, n.right);
@@ -115,7 +107,7 @@ function node(n) {
       return ctor("Node.tryStmt", nats(n.body), opt("Nat", n.param), opt("(List Nat)", n.handler, nats), opt("(List Nat)", n.finalizer, nats));
     case "switch":
       return ctor("Node.switchStmt", n.discriminant,
-        longList("Cases", q("Case"), n.cases.map((c) => `(record ${q("Case")} {test := ${opt("Nat", c.test)}, body := ${nats(c.body)}})`)));
+        list(q("Case"), n.cases.map((c) => `(record ${q("Case")} {test := ${opt("Nat", c.test)}, body := ${nats(c.body)}})`)));
     case "labeled": return ctor("Node.labeledStmt", lexString(n.label), n.body);
     case "unsupported": return ctor("Node.unsupported", lexString(n.what));
     default: throw new Error("unknown node " + n.k);
@@ -123,50 +115,29 @@ function node(n) {
 }
 
 function fn(f) {
-  const bindings = longList("Bindings", q("Binding"), f.bindings.map((b) => `(record ${q("Binding")} {name := ${lexString(b.name)}, captured := ${b.captured}})`));
-  const captures = longList("Captures", q("Capture"), f.captures.map((c) => (c.from === "slot" ? ctor("Capture.fromSlot", c.index) : ctor("Capture.fromCapture", c.index))));
-  const hoisted = longList("Hoisteds", q("Hoisted"), f.hoisted.map((h) => `(record ${q("Hoisted")} {slot := ${h.slot}, function := ${h.fn}})`));
+  const bindings = list(q("Binding"), f.bindings.map((b) => `(record ${q("Binding")} {name := ${lexString(b.name)}, captured := ${b.captured}})`));
+  const captures = list(q("Capture"), f.captures.map((c) => (c.from === "slot" ? ctor("Capture.fromSlot", c.index) : ctor("Capture.fromCapture", c.index))));
+  const hoisted = list(q("Hoisted"), f.hoisted.map((h) => `(record ${q("Hoisted")} {slot := ${h.slot}, function := ${h.fn}})`));
   return `(record ${q("Function")} {name := ${lexString(f.name)}, params := ${nats(f.params)}, bindings := ${bindings}, captures := ${captures}, selfSlot := ${opt("Nat", f.selfSlot)}, argumentsSlot := ${opt("Nat", f.argumentsSlot)}, hoisted := ${hoisted}, body := ${nats(f.body)}, line := ${f.line}, refused := ${opt("String", f.unsupported, lexString)}})`;
 }
 
-// A list as definitions `<name>0`, `<name>1`, ... of at most CHUNK items,
-// pushed to defs, joined by a balanced tree of Js.Syntax::append<appendKind>;
-// gives the term of the whole list.
-export function chunkedList(defs, name, type, appendKind, items) {
-  const parts = [];
-  for (let i = 0; i < items.length || parts.length === 0; i += CHUNK) {
-    const dn = `${name}${parts.length}`;
-    defs.push(`definition{\n  name: ${dn},\n  parameters: [],\n  result: (List ${type}),\n  body: ${list(type, items.slice(i, i + CHUNK))}\n}\n`);
-    parts.push(dn);
-  }
-  const join = (xs) => (xs.length === 1 ? `(${xs[0]})` : `(${q("append" + appendKind)} ${join(xs.slice(0, xs.length >> 1))} ${join(xs.slice(xs.length >> 1))})`);
-  return join(parts);
-}
+// A definition with no parameters; axioms, when given, are the ones Lean
+// observes for it (authoring/axioms.json), which `lexlean verify` checks
+export const definition = (name, result, body, axioms = null) =>
+  `definition{\n  name: ${name},\n  parameters: [],\n  result: ${result},\n  body: ${body}${axioms ? `,\n  axioms: [${axioms.join(", ")}]` : ""}\n}\n`;
 
-// Definitions for one script, named `<name>Nodes<i>`, ..., and `<name>`;
-// with loads (paths), also `<name>Loads`: the library bodies the script
-// calls, which a host sends with the request's first round
+// Definitions for one script: `<name>`, the script term, and with loads
+// (paths) `<name>Loads`, the library bodies the script calls, which a host
+// sends with the request's first round
 export function emitScript(name, arena, loads = null) {
   const defs = [];
-  const chunked = (kind, type, items, appendKind = kind) => chunkedList(defs, `${name}${kind}`, type, appendKind, items);
-  let hoisted = 0;
-  hoistNats = (xs) => chunked("Codes" + hoisted++ + "_", "Nat", xs, "Lines");
-  hoistList = (kind, type, items) => chunked(kind + hoisted++ + "_", type, items, kind);
-  const nodes = chunked("Nodes", q("Node"), arena.nodes.map(node));
-  const lines = chunked("Lines", "Nat", arena.nodes.map((n) => String(n.line || 0)));
-  const functions = chunked("Functions", q("Function"), arena.functions.map(fn));
-  if (loads !== null)
-    defs.push(`definition{\n  name: ${name}Loads,\n  parameters: [],\n  result: (List String),\n  body: ${chunked("LoadList", "String", loads.map(lexString), "Texts")}\n}\n`);
-  defs.push(`definition{\n  name: ${name},\n  parameters: [],\n  result: ${q("Script")},\n  body: (record ${q("Script")} {nodes := ${nodes}, lines := ${lines}, functions := ${functions}, entry := ${arena.program}, resultSlot := ${none("Nat")}})\n}\n`);
-  hoistNats = null;
-  hoistList = null;
+  if (loads !== null) defs.push(definition(`${name}Loads`, "(List String)", list("String", loads.map(lexString))));
+  defs.push(definition(name, q("Script"), scriptTerm(arena)));
   return defs.join("\n");
 }
 
-// The script as one self-contained term, nothing hoisted: the form a κ
-// object takes (frontend/library.mjs), read by a decoder, not by LexLean.
-// (resultSlot is none in both: the program returns its result itself, see
-// front.mjs)
+// The script as one term (resultSlot is none: the program returns its
+// result itself, see front.mjs)
 export function scriptTerm(arena) {
   const fields = [
     `nodes := ${list(q("Node"), arena.nodes.map(node))}`,

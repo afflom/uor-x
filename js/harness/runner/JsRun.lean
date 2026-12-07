@@ -168,9 +168,42 @@ def runScript (fuel : Nat) (host : Host) (s : Script) : Host × Outcome :=
   | some st => answer fuel host prog (UorXJs.Js.Driver.fromCheckpoint fuel prog st s)
   | none => answer fuel host prog (UorXJs.Js.Driver.runScript fuel s)
 
+open UorXCore.Syntax in
+/-- the app's driver (app App.Drive::drive for JavaScript): each native call
+and each host call takes one of the rounds, and a host call resumes with the
+rounds left as its fuel -/
+def appDrive : Nat → Program → Outcome → Outcome
+  | 0, _, o => o
+  | more + 1, prog, .native r call =>
+    appDrive more prog (UorXCore.Eval.resumeNative call.fuel prog r call (UorXJs.Js.Runtime.step call))
+  | more + 1, prog, o@(.effect op _ st) =>
+    if op == "js.prelude" then appDrive more prog (UorXCore.Eval.resumeEffect more prog st .unit) else o
+  | _, _, o => o
+
+open UorXCore.Syntax in
+/-- The fuel a script needs on Verdant: the least power of two with which
+the app's run of it (one request, every library body it reaches sent with
+it, as the host sends a closure) neither exhausts its fuel nor its rounds. -/
+partial def fuelNeeded (s : Script) : Nat :=
+  let prog := libraryTable.fold (fun p _ b => UorXCore.Eval.withBody p b) (UorXJs.Js.Lower.lowerScript s)
+  let rec go (fuel : Nat) : Nat :=
+    match appDrive fuel prog (UorXCore.Eval.run fuel prog "js/main" []) with
+    | .exhausted | .native _ _ => go (2 * fuel)
+    | _ => fuel
+  go 1
+
 -- jsrun <fuel> <file.wire>... : prints `<source path>\t<outcome>` per file
+-- jsrun --measure <file.wire>... : prints `<source path>\t<fuel>` per file
 def main (args : List String) : IO Unit := do
   match args with
+  | "--measure" :: files =>
+    for f in files do
+      let text ← IO.FS.readFile f
+      let (path, body) := match text.splitOn "\n" with
+        | p :: b :: _ => (p, b) | _ => ("?", "")
+      match decode body with
+      | .error e => IO.println s!"{path}\tdecode error {e}"
+      | .ok s => IO.println s!"{path}\t{fuelNeeded s}"
   | fuel :: files =>
     let mut host : Host := {}
     for f in files do

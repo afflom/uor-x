@@ -9,16 +9,24 @@ engine.
 - **core stayed language-neutral.** Everything JavaScript needs from core
   is asked for in language-neutral terms (table below). There is no
   JavaScript-specific constructor, name or rule in `core/src`.
-- **The differential corpus agrees with node.** 180 programs: **all 180
-  agree** with node byte for byte. What TypeScript's ES5 emit used to lose
+- **The differential corpus agrees with node.** 181 programs: **all 172
+  that the model runs agree** with node byte for byte, and the 9 that use
+  regular expressions are refused, as expected (`corpus/refused.tsv`). What TypeScript's ES5 emit used to lose
   (temporal dead zones, `new` on classes and arrows, decorator order) is put
   back by `frontend/faithful.mjs`. The comparison fails on any difference
   not listed in `corpus/differences.tsv`, which is now empty.
 - **`lexlean verify` passes** for the package with core (13 modules).
 - **No model limits remain in the corpus.** Fractional exponents (fdlibm
   `pow`), Unicode case mapping and normalization, `localeCompare`,
-  `toString(radix)`, JSON, RegExp, Date, Map/Set, Symbol, iterators,
+  `toString(radix)`, JSON, Date, Map/Set, Symbol, iterators,
   generators and Promise/async all run in the model.
+- **No regular expressions.** uor-x carries no regex engine and no regex
+  tables. A regex literal, any use of `RegExp`, and `String.prototype`
+  `match`, `matchAll` and `search` are refused: the run stops with
+  `undefined regular expression` (the front end's `unsupported` node,
+  lowered to the native `js.unsupported`). `replace` and `replaceAll` take a
+  string to search for (`prelude/lib/string.js`); `split` takes a string
+  separator.
 
 ## Runs on Verdant
 
@@ -37,9 +45,9 @@ guest offers:
   store`; `Js.Driver::resumeHost` continues it with the host's answer.
   Randomness and the clock come from the host this way.
 - **The library is κ objects.** Each prelude function is its own object
-  (670 of them, 7.4 MB in all): a `Js.Syntax::Body`, the syntax of that one
+  (565 of them, 3.8 MB in all): a `Js.Syntax::Body`, the syntax of that one
   function under its path `js/pf<i>`, written as one self-contained term in
-  `library/Pf<i>.lex.tex`, which is what the host stores and addresses by κ.
+  `library/pf<i>.term` (the term's bytes alone), which is what the host stores and addresses by κ; `library/index.json` lists each object's path, file and loads.
   It is lowered on load (`Js.Lower::lowerLibrary`), as Rust's MIR bodies are:
   the lowered bodies printed would be 40 to 60 MB. A program unit
   (`Js.Lower::lowerScript`) carries only its own bodies. Calling a body the
@@ -65,14 +73,30 @@ guest offers:
 ## Measured on the guest
 
 `harness/guest/run.mjs CATALOG STORE FILE...` runs corpus programs through
-the javascript κ-root on Verdant's evaluator guest (the uor-x guest with
-unbounded integers), answering `uor.load` rounds from the κ store, and
-decodes each outcome to compare with node. `control/01` and `control/02`
-give node's output exactly, in 650 s and 622 s. A run takes 21 rounds,
-one per library body loaded before the closures above were sent, and
-each round takes 22 to 38 s because it decodes and lowers the
-prelude's top level again (0.69 MB). Sending closures takes this to about two
-rounds. The rest is per-round work on the app side.
+the javascript κ-root on uor-x's evaluator guest (unbounded integers),
+answering `uor.load` from the κ store, and gives each program its measured fuel
+(`corpus/fuel.tsv`). A program is a unit (`app/host/unit.mjs`) whose one
+definition is its script term; its first round carries the bodies it names
+(`unitLoads`); its vectors answer is read back by LexLean
+(`app/host/model.mjs vectorsOf`) and compared with the response the expected
+outcome gives (node's observer text as a JS string value, or the refusal).
+
+- **All 181 programs agree on the guest**: 172 with node, and the 9 that use
+  regular expressions are refused as expected.
+- **One load round.** A unit names the prelude bodies it calls by global
+  name, and every library body lists its static callees (`loads`). The
+  host sends the closure of every path a request names with the first
+  round, so a run takes two requests: one that asks for the closure, and
+  one that answers. `control/01` went from 21 rounds and 650 s to 2 rounds
+  and 11 s, uncached.
+- **Tables are loaded only when used.** The Unicode tables are
+  functions that return their text, so the prelude's top level neither
+  decodes them nor builds their strings.
+- **Times.** The median program takes 21 s with four running at once
+  (store answers not yet cached). The longest are the Unicode programs that
+  decode the tables (`unicode/04` 22 minutes) and a few that run much of the
+  prelude (`collections/04`, `numberformat/03`, `iteration/01`: 11 to 15
+  minutes).
 
 ## No linear structures on the hot paths
 
@@ -99,8 +123,9 @@ Every number the model depends on is named once, in `Js.Constants`, which
 specifications fix (binary64's field widths, UTF-16 and UTF-8, ECMAScript's
 index range, the symbols `prelude/lib/symbol.js` creates) and from the
 model's own enumerations (value kinds, object classes, integrity levels).
-The generators write `@name` for a constant and `lex.module` expands it, so
-no generated module carries a bare width, bit pattern, code point or code.
+The generators refer to a constant as `(Js.Constants::name)`, which LexLean
+resolves, so no generated module carries a bare width, bit pattern, code
+point or code.
 Bounds are derived from the data instead of fixed:
 
 | What | Was | Now |
@@ -115,13 +140,11 @@ Bounds are derived from the data instead of fixed:
 | property-store rebuild | at most 16 entries kept | whenever most entries are dead |
 | `floatToNat` width | 1100 | 1024, the binary64 integer range |
 | observed results | depth 4, then `...` | in full; a cycle is observed as `<cycle>` |
-| regexp back reference | clamped at 10^9 | clamped one past the group count |
-| corpus runs | 60 s wall clock, 4 jobs, fuel 2*10^7 | fuel alone (Verdant's request bound), one job per processor |
+| corpus runs | 60 s wall clock, 4 jobs, fuel 2*10^7 | each program's measured fuel (`corpus/fuel.tsv`: the least power of two with which the app's driver finishes it, `harness/runner/measure-fuel.sh`), one job per processor |
 | node references | 5 s timeout | none |
 
 The prelude's ports keep their sources' constants: fdlibm's in `math.js`,
-V8's (named as V8 names them, `kInfinity`, `kMinYear`, `kYearDelta`) in
-`regexp.js` and `date.js`.
+V8's (named as V8 names them, `kMinYear`, `kYearDelta`) in `date.js`.
 
 ## What core provides for JS
 
@@ -144,7 +167,8 @@ V8's (named as V8 names them, `kInfinity`, `kMinYear`, `kYearDelta`) in
 2. The prelude (`prelude/runtime.js` and `prelude/lib/*` in the order of
    `prelude/lib/ORDER`: Symbol and iterators, Object/Array statics,
    TypeScript's helpers, Promise and the job queue, Number formatting,
-   fdlibm Math, Unicode tables and algorithms, RegExp, Map/Set/WeakMap,
+   fdlibm Math, Unicode tables and algorithms, string replace,
+   Map/Set/WeakMap,
    JSON, Date) becomes one κ object per function in `Js.Library`,
    loaded on demand; `prelude/lib/es2015.js` holds the helpers of
    `frontend/faithful.mjs`; the observer
@@ -174,8 +198,8 @@ V8's (named as V8 names them, `kInfinity`, `kMinYear`, `kYearDelta`) in
 | numberformat | 7 |
 | numbers | 16 |
 | objects | 19 |
-| regexp | 9 |
-| strings | 17 |
+| regexp | 9, refused |
+| strings | 18 |
 | typescript | 18 |
 | unicode | 8 |
 
@@ -189,7 +213,7 @@ change. Two references:
 - **node on the ES5 emit**: node running exactly the text the model
   consumes (`harness/node-es5.mjs`, `corpus/node-es5.tsv`), which separates
   what downlevelling changes from what the model does. It agrees with the
-  model on all 180 programs.
+  model on the 172 programs the model runs.
 
 ## A faithful ES5 emit
 
@@ -218,8 +242,12 @@ not transformed.
   `Constants`, `Values`, `Lower`, `Runtime` and `Driver`; `frontend/library.mjs`
   generates `Library`, the objects in `library/` and the runner's
   `JsLibrary.lean`. Never edit a
-  generated module. `build.sh` also writes `lexlean.toml`, deriving its
-  limits from the modules (`tools/project.py`).
+  generated module. Each generator writes its declarations in dependency
+  order (LexLean refuses a forward reference), and `match` fills a
+  constructor's arms from the constructors LexLean reads: `build.sh` takes
+  the snapshot of core's project and of `syntax.lexlean.toml` (`Js.Syntax`
+  alone), so a change to either syntax reaches the generators with no table
+  of ours to keep. `build.sh` writes both js scopes with `tools/project.py`.
 - `frontend/`: the front end (`front.mjs`, `faithful.mjs`), the wire and
   LexLean writers, and `prelude.mjs` (the prelude's text and wire).
 - `prelude/`: the JS libraries (rules in `prelude/README.md`), their
@@ -230,13 +258,14 @@ not transformed.
 
 ## Reproduce
 
-Needs lexlean 0.4.0 and Lean 4.32.1 on `PATH`, node 22, and `npm install`
-in `js/` (TypeScript 5.9.3).
+Needs the LexLean `tools/lexlean.sh` builds (the commit prism-code pins) with
+elan's `lake` on `PATH`, node 22, and `npm install` in `js/` (TypeScript 5.9.3).
 
 ```sh
 cd js
 sh authoring/build.sh                    # generate the modules and lock
 harness/runner/setup.sh                  # build the runner from the generated Lean
+harness/runner/measure-fuel.sh           # measure each program's fuel (corpus/fuel.tsv)
 harness/runner/run-corpus.sh             # run the corpus, compare, explain
 node harness/expected.mjs > corpus/expected.tsv   # regenerate node's outcomes
 harness/runner/axioms.sh && sh ../tools/lx.sh js verify   # axiom policies, then verify

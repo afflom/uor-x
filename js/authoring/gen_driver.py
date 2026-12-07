@@ -8,8 +8,6 @@ from lex import *  # noqa
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 C = CORE
 O = C + "Outcome"
-TABLES[O] = [("running", 1), ("returned", 1), ("raised", 1), ("effect", 3), ("native", 2), ("ub", 1), ("undefined", 1),
-             ("unlinked", 1), ("aborted", 0), ("exhausted", 0)]
 R = "Js.Runtime::"
 
 
@@ -22,7 +20,7 @@ def join(*parts):
 
 decls = [
     definition("valueText", [("v", C + "Value")], "String",
-               f"(if (({R}kindOf v) =? @kindString) then (Js.Values::unitsText ({R}codesOf v)) else \"a value that is not a string\")"),
+               f"(if (({R}kindOf v) =? (Js.Constants::kindString)) then (Js.Values::unitsText ({R}codesOf v)) else \"a value that is not a string\")"),
     definition("outcomeText", [("o", O)], "String", match("o", O, {
         "running": (["s"], '"running"'),
         "returned": (["v"], "(valueText v)"),
@@ -68,5 +66,5 @@ decls = [
                f"(resumeHost fuel program (withMain checkpoint (Js.Lower::programMain script)) (ctor {C}Value.unit))"),
 ]
 out = ROOT / "src/Js/Driver.lex.tex"
-out.write_text(module("Js.Driver", ["UorXCore.Syntax", "UorXCore.Eval", "Js.Syntax", "Js.Values", "Js.Lower", "Js.Runtime"], decls))
+out.write_text(module("Js.Driver", ["Js.Constants", "UorXCore.Syntax", "UorXCore.Eval", "Js.Syntax", "Js.Values", "Js.Lower", "Js.Runtime"], decls))
 print("wrote", out)

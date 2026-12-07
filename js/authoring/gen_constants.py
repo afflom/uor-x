@@ -10,10 +10,11 @@ specifications fix (binary64's field widths, the UTF-16 and UTF-8 encodings,
 ECMAScript's index range, the symbols prelude/lib/symbol.js creates), so a
 value and its reason cannot drift apart.
 """
+import json
 import math
 import pathlib
-import re
 import struct
+import subprocess
 from lex import *  # noqa
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -63,8 +64,10 @@ HASH_BITS = 32
 KNUTH_PRIME = 2654435761                         # Knuth's multiplicative-hash prime near 2^32/phi
 
 # ----------------------------------------------------------------- symbols
-symbol_js = (ROOT / "prelude/lib/symbol.js").read_text()
-WELL_KNOWN = re.findall(r'"(\w+)"', re.search(r"var wellKnown = \[([^\]]*)\]", symbol_js).group(1))
+# the well-known symbols in the order the prelude creates them, as the
+# front end's TypeScript parser reads prelude/lib/symbol.js
+WELL_KNOWN = json.loads(subprocess.run(["node", str(ROOT / "frontend/prelude.mjs"), "--well-known"],
+                                       check=True, capture_output=True, text=True).stdout)
 
 CONSTANTS = [
     # binary64
@@ -163,8 +166,6 @@ for name, cp in WHITE_SPACE.items():
 
 CONSTANTS.append(("looseEqualityRounds", 2 * 2 + 1,
                   "IsLooselyEqual: each side converts at most twice (object to primitive, boolean to number), then one comparison"))
-CONSTANTS.append(("requestFuelLimit", 2 ** 32 - 1,
-                  "Verdant (prism-code) request integers are u32: the most fuel a run is ever given"))
 CONSTANTS.append(("topLevelFunction", 0,
                   "front.mjs numbers a script's functions in pre-order: its top level is function 0"))
 CONSTANTS.append(("unitModulus", 2 ** UNIT_BITS, "2^unitBits: String.fromCharCode keeps a code mod this"))

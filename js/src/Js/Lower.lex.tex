@@ -498,13 +498,6 @@ definition{
 }
 
 definition{
-  name: other,
-  parameters: [st : LState, what : String],
-  result: LState,
-  body: (emit st (ctor UorXCore.Syntax::Statement.other "javascript" what))
-}
-
-definition{
   name: handlerOf,
   parameters: [stack : (List Frame)],
   result: (Option Nat),
@@ -544,6 +537,13 @@ definition{
   parameters: [st : LState, stack : (List Frame), name : String, args : (List UorXCore.Syntax::Operand), dest : Nat],
   result: LState,
   body: (callWith st stack (ctor UorXCore.Syntax::Callee.native name) args (place dest))
+}
+
+definition{
+  name: other,
+  parameters: [st : LState, what : String],
+  result: LState,
+  body: (native (temps st 1) (nil Frame) "js.unsupported" (cons (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.value (ctor UorXCore.Syntax::Value.text what))) (nil UorXCore.Syntax::Operand)) (project st nextTemp))
 }
 
 definition{

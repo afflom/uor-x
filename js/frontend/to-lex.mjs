@@ -13,18 +13,35 @@ import { unitLoads } from "./library.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const OBSERVER = fs.readFileSync(path.join(here, "../prelude/observe.js"), "utf8");
 
+// The syntax arena of the program in `file`, with the observer after it when
+// `observe` is set
+export function arenaOf(file, observe) {
+  const src = fs.readFileSync(file, "utf8");
+  return frontEnd(observe ? src + "\n" + OBSERVER : src, path.basename(file));
+}
+
 export function scriptName(file) {
-  const base = file.replace(/\.[jt]s$/, "").split(/[\/]/).slice(-2).join("_");
-  return "s" + base.replace(/[^A-Za-z0-9]+(.)?/g, (_, c) => (c ? c.toUpperCase() : ""));
+  // the file's directory and name without its extension, each run of other
+  // characters dropped and the letter after it upper-cased
+  const { dir, name } = path.parse(file);
+  const base = [path.basename(dir), name].filter(Boolean).join("_");
+  const alnum = (c) => (c >= "a" && c <= "z") || (c >= "A" && c <= "Z") || (c >= "0" && c <= "9");
+  let out = "s", upper = false;
+  for (const c of base) {
+    if (!alnum(c)) upper = true;
+    else {
+      out += upper ? c.toUpperCase() : c;
+      upper = false;
+    }
+  }
+  return out;
 }
 
 export function moduleFor(moduleName, files, observe, imports = ["Js.Syntax"]) {
   const defs = [];
   const index = [];
   for (const f of files) {
-    let src = fs.readFileSync(f, "utf8");
-    if (observe) src = src + "\n" + OBSERVER;
-    const arena = frontEnd(src, path.basename(f));
+    const arena = arenaOf(f, observe);
     const name = scriptName(f);
     defs.push(emitScript(name, arena, unitLoads(arena)));
     index.push({ file: f, name, errors: arena.errors });

@@ -1,11 +1,22 @@
 #!/bin/sh
-# Regenerate the generated modules (Js.Library and the runner's table from the
-# prelude, by frontend/library.mjs) and write lexlean.toml: its entrypoints are
-# every module under src/, its [limits] derived from the sources by
-# tools/limits.py.
+# Regenerate the generated modules and write the js proof scopes:
+# syntax.lexlean.toml (Js.Syntax alone, which the generators read the
+# constructors of from LexLean's snapshot, with core's) and lexlean.toml (every
+# module under src/), both from tools/project.py. Then the generators
+# (authoring/gen_*.py) and the library (frontend/library.mjs: Js.Library, the
+# runner's table and library/).
 set -e
 js=$(cd "$(dirname "$0")/.." && pwd)
+W="$js/.."
+cd "$W"
+python3 -c 'import sys; sys.path.insert(0, "tools"); import project
+project.write("js/syntax.lexlean.toml", "uor-x-js-syntax", "UorXJs", ["src/Js/Syntax.lex.tex"], [("core", "core")],
+              build_root=".lexlean-syntax", lockfile="syntax.lexlean.lock")'
+python3 tools/project.py js UorXJs uor-x-js core=core
+held=$(mktemp -d); trap 'rm -rf "$held"' EXIT
+sh tools/lx.sh core snapshot > "$held/core.json"
+sh tools/lx.sh js --project syntax.lexlean.toml snapshot > "$held/js.json"
+export JS_SNAPSHOT_CORE="$held/core.json" JS_SNAPSHOT_JS="$held/js.json"
 cd "$js"
 for g in constants values lower runtime driver; do python3 authoring/gen_$g.py >/dev/null; done
 node frontend/library.mjs >/dev/null
-cd "$js/.." && python3 tools/project.py js UorXJs uor-x-js core=core

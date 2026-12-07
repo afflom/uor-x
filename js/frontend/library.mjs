@@ -6,8 +6,11 @@
 // (Js.Lower::lowerLibrary), so a run reaches only the prelude functions it
 // calls.
 //   node frontend/library.mjs   writes
-//     library/Pf<i>.lex.tex       the objects: each one self-contained term,
-//                                 as the host stores it (app/host/library.mjs)
+//     library/pf<i>.term          the objects: each the bytes of one
+//                                 self-contained Js.Syntax::Body term, which
+//                                 the host stores as they are (κ of the file)
+//     library/index.json          [{path, file, loads}] per object, the host's
+//                                 index (app/host/library.mjs)
 //     src/Js/Library.lex.tex      the same objects as LexLean builds them (long
 //                                 lists cut into definitions), and pf<i>, each
 //                                 lowered, for the runner and verification
@@ -16,7 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { preludeArena } from "./prelude.mjs";
-import { emitScript, scriptTerm, natList, lexString, chunkedList } from "./emit-lex.mjs";
+import { scriptTerm, natList, lexString, definition } from "./emit-lex.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "..");
@@ -237,29 +240,24 @@ const bodyTerm = (i, script, paths, loads) =>
   `(record Js.Syntax::Body {path := ${lexString(pathOf(i))}, script := ${script}, paths := ${paths}, loads := ${loads}})`;
 const listTerm = (type, items) => items.reduceRight((acc, x) => `(cons ${x} ${acc})`, `(nil ${type})`);
 
-// a κ object: one module defining one self-contained term, which the host
-// stores as it is and the app decodes and lowers (Js.Lower::lowerLibrary)
-const objectModule = (module, name, term) =>
-  `\\begin{lexlean}{JsLibrary.${module}}\n\\useglossary{lexlean.std.bool@1.2.0}\n\\useglossary{lexlean.std.nat@1.2.0}\n\\importmodule{Js.Syntax}\n` +
-  `\\title{Natural number addition}\n\\begin{semanticmodule}\ndefinition{\n  name: ${name},\n  parameters: [],\n  result: Js.Syntax::Body,\n  body: ${term}\n}\n\\end{semanticmodule}\n\\end{lexlean}\n`;
-
 export function libraryModule() {
   const arena = preludeArena();
   if (arena.program !== 0) throw new Error("the prelude's top level is not its function 0");
+  // the axioms Lean observes for each lowered body (harness/runner/axioms.sh),
+  // which `lexlean verify` checks as its policy
+  const axiomsFile = path.join(root, "authoring/axioms.json");
+  const axioms = fs.existsSync(axiomsFile) ? JSON.parse(fs.readFileSync(axiomsFile, "utf8")) : {};
   const defs = [], objects = [];
   const owns = arena.functions.map((_, i) => ownNodes(arena, i));
   const callees = staticCallees(arena, owns, bindingsOf(arena, owns));
-  // a long list is cut into definitions, as emitScript cuts its own
-  const chunked = (name, type, append, items) => chunkedList(defs, name, type, append, items);
   for (let i = 0; i < arena.functions.length; i++) {
     const unit = unitOf(arena, i, owns[i]);
     const loads = callees[i].map((g) => lexString(pathOf(g)));
-    defs.push(emitScript(`pf${i}Syntax`, unit));
-    const paths = chunked(`pf${i}Paths`, "Nat", "Lines", unit.paths);
-    const loadList = chunked(`pf${i}Loads`, "String", "Texts", loads);
-    defs.push(`definition{\n  name: pf${i}Source,\n  parameters: [],\n  result: Js.Syntax::Body,\n  body: ${bodyTerm(i, `(pf${i}Syntax)`, paths, loadList)}\n}\n`);
-    defs.push(`definition{\n  name: pf${i},\n  parameters: [],\n  result: UorXCore.Syntax::Body,\n  body: (Js.Lower::lowerLibrary (pf${i}Source))\n}\n`);
-    objects.push({ name: `Pf${i}`, text: objectModule(`Pf${i}`, `pf${i}`, bodyTerm(i, scriptTerm(unit), natList(unit.paths), listTerm("String", loads))) });
+    // the object's term, which Js.Library also declares as pf<i>Source
+    const text = bodyTerm(i, scriptTerm(unit), natList(unit.paths), listTerm("String", loads));
+    defs.push(definition(`pf${i}Source`, "Js.Syntax::Body", text));
+    defs.push(definition(`pf${i}`, "UorXCore.Syntax::Body", `(Js.Lower::lowerLibrary (pf${i}Source))`, axioms[`pf${i}`]));
+    objects.push({ file: `pf${i}.term`, path: pathOf(i), loads: callees[i].map(pathOf), text });
   }
   const head = "\\begin{lexlean}{Js.Library}\n\\useglossary{lexlean.std.bool@1.2.0}\n\\useglossary{lexlean.std.nat@1.2.0}\n" +
     "\\importmodule{UorXCore.Syntax}\n\\importmodule{Js.Syntax}\n\\importmodule{Js.Lower}\n\\title{Natural number addition}\n\\begin{semanticmodule}\n";
@@ -267,12 +265,7 @@ export function libraryModule() {
     "-- host's index gives them.\nimport UorXJs.Js.Library\nimport Std.Data.HashMap\n\n" +
     "def libraryTable : Std.HashMap String UorXCore.Syntax.Body := Std.HashMap.ofList [\n" +
     arena.functions.map((_, i) => `  ("js/pf${i}", UorXJs.Js.Library.pf${i})`).join(",\n") + "]\n";
-  // the axioms Lean observes for each definition (harness/runner/axioms.sh),
-  // which `lexlean verify` checks as its policy
-  const axiomsFile = path.join(root, "authoring/axioms.json");
-  const axioms = fs.existsSync(axiomsFile) ? JSON.parse(fs.readFileSync(axiomsFile, "utf8")) : {};
-  const body = defs.join("\n").replace(/definition\{\n  name: (\w+),([\s\S]*?)\n\}\n/g, (all, name, rest) =>
-    axioms[name] ? `definition{\n  name: ${name},${rest},\n  axioms: [${axioms[name].join(", ")}]\n}\n` : all);
+  const body = defs.join("\n");
   return { text: head + body + "\\end{semanticmodule}\n\\end{lexlean}\n", table, objects };
 }
 
@@ -284,6 +277,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const dir = path.join(root, "library");
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir);
-  for (const o of objects) fs.writeFileSync(path.join(dir, o.name + ".lex.tex"), o.text);
+  for (const o of objects) fs.writeFileSync(path.join(dir, o.file), o.text);
+  // the index a host reads: each object's path, its file and the paths it loads
+  const index = objects.map((o) => ({ path: o.path, file: o.file, loads: o.loads }));
+  fs.writeFileSync(path.join(dir, "index.json"), JSON.stringify(index, null, 1) + "\n");
   console.log("wrote src/Js/Library.lex.tex and library/:", objects.length, "objects,", objects.reduce((n, o) => n + o.text.length, 0), "bytes");
 }
