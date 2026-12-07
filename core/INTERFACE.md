@@ -193,9 +193,23 @@ What a program needs and does, computed from its core syntax alone:
 - `lift (program) : Lift` with `Lift {bodies, lifted, residue, effects}`:
   the honesty count, in the shape of UORust's `uorust/register/1` [lift]
   table. A body is residue when it holds a construct the evaluator does not
-  read, calls a body the program lacks, or calls a residue body (spread to a
-  fixed point over the call graph); the rest are lifted. `effects` counts
-  bodies that make host calls. `residueBodies` lists the residue.
+  read, calls a body the program lacks, or calls a residue body; the rest
+  are lifted. `effects` counts bodies that make host calls. `residueBodies`
+  lists the residue (in the order it is found).
+
+Census's work is near-linear in the program. Names (body paths, dictionary
+names, constructs) are kept in `Index`, a red-black tree ordered by
+`less_than` on `String`, so a lookup or insert costs the log of its size.
+Call targets resolve through one index of body paths and one of the
+dictionary (first binding wins, as `Eval::findBinding`). `frontier` and
+`unlinked` tally each site once against an index of constructs and an index
+of (construct, body) pairs, then sort the ranks with a stable merge sort.
+The residue spreads by a worklist over the reversed call graph (callee to
+callers), marking each body once: O((bodies + calls + sites) log bodies)
+in all. Lean's `String` order brings `propext`, `Quot.sound` and
+`Classical.choice` into these definitions' axioms, and the kernel still
+reduces them: `CensusChecks` checks them by `reflexivity{}`. Rendering builds one list of parts and joins it once (`glue` is
+`join`), so text is linear in its length.
 - `renderValue : Value -> String`, `renderOutcome : Outcome -> String`: one
   text form for outcomes everywhere. Integers read as signed or unsigned
   decimal with a Rust-style suffix (`-5i8`, `7u32`); compound values are
@@ -241,7 +255,8 @@ their contents. Fuel is always the caller's. The decimal base is the length of
 `Bits::decimalGlyphs`, and a digit is its place there (`renderValue`,
 `Float::floatPowTen`). `Float::floatIntegral` takes a `Rounding` mode
 (`towardZero`, `down`, `up`, `halfAway`, `tiesEven`), not a numeric code.
-Census's fixed-point passes are bounded by the program's body count, and
+Census's residue worklist is bounded by the program's body count (each
+body is marked at most once), its merge sort by the count of ranks, and
 `decimal` by its argument. The kernel checks run each example with its
 measured fuel: the fewest steps that finish it, with one fewer shown to
 exhaust (`Checks::fuelRunsOut`).

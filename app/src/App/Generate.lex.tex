@@ -98,7 +98,7 @@ definition{
   parameters: [unit : App.Model::Source],
   result: Bytes,
   body: (UorXFacets.Facets.Coverage::render (UorXCore.Census::frontier (project unit program))),
-  axioms: [Quot.sound, propext]
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
@@ -130,7 +130,7 @@ definition{
   parameters: [unit : App.Model::Source, runs : (List UorXCore.Census::TestRun)],
   result: Bytes,
   body: (UorXFacets.Facets.Vectors::generate (moduleName (project unit name) 0x566563746f7273) runs),
-  axioms: [Classical.choice, Quot.sound, propext]
+  axioms: [Quot.sound, propext]
 }
 
 definition{

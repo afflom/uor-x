@@ -19,7 +19,8 @@ theorem{
   name: frontierRanksByBlockedBodies,
   parameters: [],
   statement: ((Census::frontier (gappy)) = (cons (record Census::Rank {construct := "InlineAsm", blocked := 2, bodies := (cons "b" (cons "a" (nil String)))}) (cons (record Census::Rank {construct := "Yield", blocked := 1, bodies := (cons "a" (nil String))}) (nil Census::Rank)))),
-  proof: reflexivity{}
+  proof: reflexivity{},
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 theorem{
@@ -46,7 +47,8 @@ theorem{
   name: unlinkedCallsRanked,
   parameters: [],
   statement: ((Census::unlinked (callsMissing)) = (cons (record Census::Rank {construct := "nowhere", blocked := 1, bodies := (cons "caller" (nil String))}) (cons (record Census::Rank {construct := "impl::method", blocked := 1, bodies := (cons "caller" (nil String))}) (nil Census::Rank)))),
-  proof: reflexivity{}
+  proof: reflexivity{},
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 definition{
   name: callsOuter,
@@ -59,21 +61,60 @@ theorem{
   name: everyBodyLifted,
   parameters: [],
   statement: ((Census::lift (Checks::sample)) = (record Census::Lift {bodies := 3, lifted := 3, residue := 0, effects := 0})),
-  proof: reflexivity{}
+  proof: reflexivity{},
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 theorem{
   name: residueSpreadsToCallers,
   parameters: [],
   statement: ((Census::lift (callsOuter)) = (record Census::Lift {bodies := 2, lifted := 0, residue := 2, effects := 0})),
-  proof: reflexivity{}
+  proof: reflexivity{},
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 theorem{
   name: hostCallsCounted,
   parameters: [],
   statement: ((Census::lift (Checks::timed)) = (record Census::Lift {bodies := 1, lifted := 1, residue := 0, effects := 1})),
-  proof: reflexivity{}
+  proof: reflexivity{},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+definition{
+  name: caller,
+  parameters: [path : String, next : String],
+  result: Syntax::Body,
+  body: (Checks::body path 0 1 (cons (Checks::block (nil Syntax::Statement) (Checks::callOf 0 (ctor Syntax::Callee.body next) (nil Syntax::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Nat])) (ctor Option.none [Syntax::Place])) (cons (Checks::block (nil Syntax::Statement) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block))))
+}
+
+definition{
+  name: chain,
+  parameters: [],
+  result: Syntax::Program,
+  body: (record Syntax::Program {bodies := (cons (caller "a" "b") (cons (caller "b" "c") (cons (caller "c" "d") (cons (caller "d" "e") (cons (caller "e" "f") (cons (Checks::body "f" 0 1 (cons (Checks::block (cons (ctor Syntax::Statement.other "InlineAsm" "asm!") (nil Syntax::Statement)) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block))) (cons (Checks::body "z" 0 1 (cons (Checks::block (nil Syntax::Statement) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block))) (nil Syntax::Body)))))))), dictionary := (nil Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0})
+}
+
+theorem{
+  name: residueSpreadsUpAChain,
+  parameters: [],
+  statement: ((Census::lift (chain)) = (record Census::Lift {bodies := 7, lifted := 1, residue := 6, effects := 0})),
+  proof: reflexivity{},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: crowded,
+  parameters: [],
+  result: Syntax::Program,
+  body: (record Syntax::Program {bodies := (cons (Checks::body "m" 0 1 (cons (Checks::block (cons (ctor Syntax::Statement.other "Zeta" "asm!") (cons (ctor Syntax::Statement.other "Alpha" "asm!") (cons (ctor Syntax::Statement.other "Mid" "asm!") (cons (ctor Syntax::Statement.other "Alpha" "asm!") (cons (ctor Syntax::Statement.other "Beta" "asm!") (nil Syntax::Statement)))))) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block))) (cons (Checks::body "n" 0 1 (cons (Checks::block (cons (ctor Syntax::Statement.other "Beta" "asm!") (cons (ctor Syntax::Statement.other "Mid" "asm!") (cons (ctor Syntax::Statement.other "Mid" "asm!") (nil Syntax::Statement)))) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block))) (cons (Checks::body "o" 0 1 (cons (Checks::block (cons (ctor Syntax::Statement.other "Mid" "asm!") (nil Syntax::Statement)) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block))) (nil Syntax::Body)))), dictionary := (nil Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0})
+}
+
+theorem{
+  name: frontierKeepsFirstSeenOrderOnTies,
+  parameters: [],
+  statement: ((Census::frontier (crowded)) = (cons (record Census::Rank {construct := "Mid", blocked := 3, bodies := (cons "o" (cons "n" (cons "m" (nil String))))}) (cons (record Census::Rank {construct := "Beta", blocked := 2, bodies := (cons "n" (cons "m" (nil String)))}) (cons (record Census::Rank {construct := "Zeta", blocked := 1, bodies := (cons "m" (nil String))}) (cons (record Census::Rank {construct := "Alpha", blocked := 1, bodies := (cons "m" (nil String))}) (nil Census::Rank)))))),
+  proof: reflexivity{},
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 \end{semanticmodule}
 \end{lexlean}
