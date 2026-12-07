@@ -1,14 +1,7 @@
 {
-  "name": "js",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "name": "uor-x-js",
+  "private": true,
+  "description": "JavaScript and TypeScript front end, prelude and node references of uor-x (the TypeScript emitter the front end uses).",
   "dependencies": {
     "typescript": "5.9.3"
   }
