@@ -3,6 +3,10 @@
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{App.Generate}
 \importmodule{UorXCore.Bits}
+\importmodule{App.Model}
+\importmodule{App.Container}
+\importmodule{App.Language}
+\importmodule{App.Session}
 \title{Natural number addition}
 \begin{semanticmodule}
 theorem{
@@ -38,6 +42,48 @@ theorem{
   parameters: [],
   statement: (((App.Generate::parse (App.Generate::spelling (ctor App.Generate::Facet.behaviour))) = (ctor Option.some [App.Generate::Facet] (ctor App.Generate::Facet.behaviour))) /\ (((App.Generate::parse (App.Generate::spelling (ctor App.Generate::Facet.coverage))) = (ctor Option.some [App.Generate::Facet] (ctor App.Generate::Facet.coverage))) /\ (((App.Generate::parse (App.Generate::spelling (ctor App.Generate::Facet.spdx))) = (ctor Option.some [App.Generate::Facet] (ctor App.Generate::Facet.spdx))) /\ (((App.Generate::parse (App.Generate::spelling (ctor App.Generate::Facet.effects))) = (ctor Option.some [App.Generate::Facet] (ctor App.Generate::Facet.effects))) /\ (((App.Generate::parse (App.Generate::spelling (ctor App.Generate::Facet.vectors))) = (ctor Option.some [App.Generate::Facet] (ctor App.Generate::Facet.vectors))) /\ ((App.Generate::parse (App.Generate::spelling (ctor App.Generate::Facet.bundle))) = (ctor Option.some [App.Generate::Facet] (ctor App.Generate::Facet.bundle)))))))),
   proof: decide{}
+}
+
+theorem{
+  name: routes_behaviour_to_its_generator,
+  parameters: [],
+  statement: ((App.Generate::generate (ctor App.Language::Language.bare) (App.Session::empty) (App.Generate::spelling (ctor App.Generate::Facet.behaviour)) (record App.Model::Source {name := (UorXCore.Bits::bytes "unit"), program := (App.Container::emptyProgram), structure := (App.Container::emptyStructure (UorXCore.Bits::bytes "unit")), manifests := (nil App.Model::Manifest), fuel := 0, absent := (nil Bytes)})) = (App.Generate::produce (ctor App.Language::Language.bare) (App.Session::empty) (ctor App.Generate::Facet.behaviour) (record App.Model::Source {name := (UorXCore.Bits::bytes "unit"), program := (App.Container::emptyProgram), structure := (App.Container::emptyStructure (UorXCore.Bits::bytes "unit")), manifests := (nil App.Model::Manifest), fuel := 0, absent := (nil Bytes)}))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: routes_coverage_to_its_generator,
+  parameters: [],
+  statement: ((App.Generate::generate (ctor App.Language::Language.bare) (App.Session::empty) (App.Generate::spelling (ctor App.Generate::Facet.coverage)) (record App.Model::Source {name := (UorXCore.Bits::bytes "unit"), program := (App.Container::emptyProgram), structure := (App.Container::emptyStructure (UorXCore.Bits::bytes "unit")), manifests := (nil App.Model::Manifest), fuel := 0, absent := (nil Bytes)})) = (App.Generate::produce (ctor App.Language::Language.bare) (App.Session::empty) (ctor App.Generate::Facet.coverage) (record App.Model::Source {name := (UorXCore.Bits::bytes "unit"), program := (App.Container::emptyProgram), structure := (App.Container::emptyStructure (UorXCore.Bits::bytes "unit")), manifests := (nil App.Model::Manifest), fuel := 0, absent := (nil Bytes)}))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: routes_spdx_to_its_generator,
+  parameters: [],
+  statement: ((App.Generate::generate (ctor App.Language::Language.bare) (App.Session::empty) (App.Generate::spelling (ctor App.Generate::Facet.spdx)) (record App.Model::Source {name := (UorXCore.Bits::bytes "unit"), program := (App.Container::emptyProgram), structure := (App.Container::emptyStructure (UorXCore.Bits::bytes "unit")), manifests := (nil App.Model::Manifest), fuel := 0, absent := (nil Bytes)})) = (App.Generate::produce (ctor App.Language::Language.bare) (App.Session::empty) (ctor App.Generate::Facet.spdx) (record App.Model::Source {name := (UorXCore.Bits::bytes "unit"), program := (App.Container::emptyProgram), structure := (App.Container::emptyStructure (UorXCore.Bits::bytes "unit")), manifests := (nil App.Model::Manifest), fuel := 0, absent := (nil Bytes)}))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: routes_effects_to_its_generator,
+  parameters: [],
+  statement: ((App.Generate::generate (ctor App.Language::Language.bare) (App.Session::empty) (App.Generate::spelling (ctor App.Generate::Facet.effects)) (record App.Model::Source {name := (UorXCore.Bits::bytes "unit"), program := (App.Container::emptyProgram), structure := (App.Container::emptyStructure (UorXCore.Bits::bytes "unit")), manifests := (nil App.Model::Manifest), fuel := 0, absent := (nil Bytes)})) = (App.Generate::produce (ctor App.Language::Language.bare) (App.Session::empty) (ctor App.Generate::Facet.effects) (record App.Model::Source {name := (UorXCore.Bits::bytes "unit"), program := (App.Container::emptyProgram), structure := (App.Container::emptyStructure (UorXCore.Bits::bytes "unit")), manifests := (nil App.Model::Manifest), fuel := 0, absent := (nil Bytes)}))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: routes_vectors_to_its_generator,
+  parameters: [],
+  statement: ((App.Generate::generate (ctor App.Language::Language.bare) (App.Session::empty) (App.Generate::spelling (ctor App.Generate::Facet.vectors)) (record App.Model::Source {name := (UorXCore.Bits::bytes "unit"), program := (App.Container::emptyProgram), structure := (App.Container::emptyStructure (UorXCore.Bits::bytes "unit")), manifests := (nil App.Model::Manifest), fuel := 0, absent := (nil Bytes)})) = (App.Generate::produce (ctor App.Language::Language.bare) (App.Session::empty) (ctor App.Generate::Facet.vectors) (record App.Model::Source {name := (UorXCore.Bits::bytes "unit"), program := (App.Container::emptyProgram), structure := (App.Container::emptyStructure (UorXCore.Bits::bytes "unit")), manifests := (nil App.Model::Manifest), fuel := 0, absent := (nil Bytes)}))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: routes_bundle_to_its_generator,
+  parameters: [],
+  statement: ((App.Generate::generate (ctor App.Language::Language.bare) (App.Session::empty) (App.Generate::spelling (ctor App.Generate::Facet.bundle)) (record App.Model::Source {name := (UorXCore.Bits::bytes "unit"), program := (App.Container::emptyProgram), structure := (App.Container::emptyStructure (UorXCore.Bits::bytes "unit")), manifests := (nil App.Model::Manifest), fuel := 0, absent := (nil Bytes)})) = (App.Generate::produce (ctor App.Language::Language.bare) (App.Session::empty) (ctor App.Generate::Facet.bundle) (record App.Model::Source {name := (UorXCore.Bits::bytes "unit"), program := (App.Container::emptyProgram), structure := (App.Container::emptyStructure (UorXCore.Bits::bytes "unit")), manifests := (nil App.Model::Manifest), fuel := 0, absent := (nil Bytes)}))),
+  proof: reflexivity{}
 }
 \end{semanticmodule}
 \end{lexlean}
