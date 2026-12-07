@@ -65,14 +65,23 @@ guest offers:
 ## Measured on the guest
 
 `harness/guest/run.mjs CATALOG STORE FILE...` runs corpus programs through
-the javascript κ-root on Verdant's evaluator guest (the uor-x guest with
-unbounded integers), answering `uor.load` rounds from the κ store, and
-decodes each outcome to compare with node. `control/01` and `control/02`
-give node's output exactly, in 650 s and 622 s. A run takes 21 rounds,
-one per library body loaded before the closures above were sent, and
-each round takes 22 to 38 s because it decodes and lowers the
-prelude's top level again (0.69 MB). Sending closures takes this to about two
-rounds. The rest is per-round work on the app side.
+the javascript κ-root on uor-x's evaluator guest (unbounded integers),
+answering `uor.load` from the κ store, gives each program its measured fuel
+(`corpus/fuel.tsv`), and decodes each outcome to compare with node.
+
+- **All 180 programs agree with node on the guest.**
+- **One load round.** A unit names the prelude bodies it calls by global
+  name, and every library body lists its static callees (`loads`). The
+  host sends the closure of every path a request names with the first
+  round, so a run takes two requests: one that asks for the closure, and
+  one that answers. `control/01` went from 21 rounds and 650 s to 2 rounds
+  and 11 s, uncached.
+- **Tables are loaded only when used.** The Unicode and RegExp tables are
+  functions that return their text, so the prelude's top level neither
+  decodes them nor builds their strings.
+- **Times.** The median program takes 22 s with four running at once. The
+  RegExp and Unicode programs that decode the tables take 5 to 87
+  minutes. That cost is the tables' decoding and the matcher running in the model.
 
 ## No linear structures on the hot paths
 
