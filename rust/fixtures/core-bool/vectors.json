@@ -1,0 +1,51 @@
+{
+  "pointer_width": 64,
+  "program": {
+    "pointer_width": 64,
+    "big_endian": false,
+    "globals": 0,
+    "overflow_checks": true,
+    "ub_checks": false,
+    "contract_checks": false
+  },
+  "scheme": "boundary values per parameter (integer: 0, 1, max, and for signed min and -1, as two's complement bits; bool: false, true; char: 0, 1, 0x10FFFF); tuple i takes parameter j's value (i + j) mod its count, for as many tuples as the parameter with the most values has",
+  "bodies": [],
+  "skipped": [
+    {
+      "path": "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::ok_or",
+      "name": "b21e6bdfad85904a19225d50993597f35",
+      "args": [
+        "bool",
+        "E"
+      ],
+      "reason": "a parameter is not an integer, bool or char: `E`"
+    },
+    {
+      "path": "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::then_some",
+      "name": "b8ffa9a2400205d5dd8879bd2a3e54da7",
+      "args": [
+        "bool",
+        "T"
+      ],
+      "reason": "a parameter is not an integer, bool or char: `T`"
+    },
+    {
+      "path": "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::ok_or_else",
+      "name": "be20341a5a4099d3a455849bc675641fe",
+      "args": [
+        "bool",
+        "F"
+      ],
+      "reason": "a parameter is not an integer, bool or char: `F`"
+    },
+    {
+      "path": "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::then",
+      "name": "be425c1f7a6dc71e9a0b4e0c088e83df9",
+      "args": [
+        "bool",
+        "F"
+      ],
+      "reason": "a parameter is not an integer, bool or char: `F`"
+    }
+  ]
+}

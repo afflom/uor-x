@@ -1,0 +1,136 @@
+// MIR for `first_blank` before ElaborateBoxDerefs
+
+fn first_blank(_1: &[&str]) -> Option<usize> {
+    debug lines => _1;
+    let mut _0: std::option::Option<usize>;
+    let mut _2: usize;
+    let _3: ();
+    let mut _4: ();
+    let mut _5: bool;
+    let mut _6: usize;
+    let mut _7: usize;
+    let mut _8: &[&str];
+    let _9: ();
+    let mut _10: bool;
+    let mut _11: &str;
+    let _12: &str;
+    let mut _13: &str;
+    let _14: usize;
+    let mut _15: usize;
+    let mut _16: bool;
+    let mut _17: !;
+    let mut _18: usize;
+    let mut _19: (usize, bool);
+    let mut _20: !;
+    let _21: ();
+    let mut _22: !;
+    let mut _23: &str;
+    scope 1 {
+        debug i => _2;
+    }
+
+    bb0: {
+        StorageLive(_2);
+        _2 = const 0_usize;
+        StorageLive(_3);
+        goto -> bb1;
+    }
+
+    bb1: {
+        StorageLive(_5);
+        StorageLive(_6);
+        _6 = copy _2;
+        StorageLive(_7);
+        StorageLive(_8);
+        _8 = &(*_1);
+        _7 = core::slice::<impl [&str]>::len(move _8) -> [return: bb2, unwind continue];
+    }
+
+    bb2: {
+        StorageDead(_8);
+        _5 = Lt(move _6, move _7);
+        switchInt(move _5) -> [0: bb10, otherwise: bb3];
+    }
+
+    bb3: {
+        StorageDead(_7);
+        StorageDead(_6);
+        StorageLive(_9);
+        StorageLive(_10);
+        StorageLive(_11);
+        StorageLive(_12);
+        StorageLive(_13);
+        StorageLive(_14);
+        _14 = copy _2;
+        _15 = PtrMetadata(copy _1);
+        _16 = Lt(copy _14, copy _15);
+        assert(move _16, "index out of bounds: the length is {} but the index is {}", move _15, copy _14) -> [success: bb4, unwind continue];
+    }
+
+    bb4: {
+        _23 = no_retag copy (*_1)[_14];
+        _13 = &(*_23);
+        _12 = core::str::<impl str>::trim(move _13) -> [return: bb5, unwind continue];
+    }
+
+    bb5: {
+        _11 = &(*_12);
+        StorageDead(_13);
+        _10 = core::str::<impl str>::is_empty(move _11) -> [return: bb6, unwind continue];
+    }
+
+    bb6: {
+        switchInt(move _10) -> [0: bb8, otherwise: bb7];
+    }
+
+    bb7: {
+        StorageDead(_14);
+        StorageDead(_12);
+        StorageDead(_11);
+        StorageLive(_18);
+        _18 = copy _2;
+        _0 = Option::<usize>::Some(move _18);
+        StorageDead(_18);
+        StorageDead(_10);
+        StorageDead(_9);
+        StorageDead(_5);
+        StorageDead(_3);
+        StorageDead(_2);
+        goto -> bb11;
+    }
+
+    bb8: {
+        StorageDead(_14);
+        StorageDead(_12);
+        StorageDead(_11);
+        _9 = const ();
+        StorageDead(_10);
+        StorageDead(_9);
+        _19 = AddWithOverflow(copy _2, const 1_usize);
+        assert(!move (_19.1: bool), "attempt to compute `{} + {}`, which would overflow", copy _2, const 1_usize) -> [success: bb9, unwind continue];
+    }
+
+    bb9: {
+        _2 = move (_19.0: usize);
+        _4 = const ();
+        StorageDead(_5);
+        goto -> bb1;
+    }
+
+    bb10: {
+        StorageDead(_7);
+        StorageDead(_6);
+        StorageLive(_21);
+        _3 = const ();
+        StorageDead(_21);
+        StorageDead(_5);
+        StorageDead(_3);
+        _0 = Option::<usize>::None;
+        StorageDead(_2);
+        goto -> bb11;
+    }
+
+    bb11: {
+        return;
+    }
+}

@@ -1,0 +1,6 @@
+name = "UorXFacets"
+version = "0.1.0"
+defaultTargets = ["UorXFacets"]
+
+[[lean_lib]]
+name = "UorXFacets"

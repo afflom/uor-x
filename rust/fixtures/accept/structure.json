@@ -1,0 +1,100 @@
+{
+  "name": "accept",
+  "version": "0.1.0",
+  "namespace": "cargo",
+  "created": "1970-01-01T00:00:00Z",
+  "root": 0,
+  "packages": [
+    {
+      "name": "accept",
+      "version": "0.1.0",
+      "ecosystem": "cargo",
+      "source": "path+.",
+      "checksum": {
+        "kind": "none",
+        "hex": ""
+      },
+      "license": "",
+      "dependencies": [],
+      "local": true
+    }
+  ],
+  "targets": [
+    {
+      "name": "accept",
+      "kind": "lib",
+      "roots": [
+        "src/lib.rs"
+      ],
+      "settings": [
+        {
+          "key": "edition",
+          "value": "2021"
+        },
+        {
+          "key": "crate-type",
+          "value": "lib"
+        }
+      ]
+    }
+  ],
+  "modules": [
+    {
+      "path": "crate",
+      "package": 0,
+      "target": 0,
+      "bodies": [
+        "add",
+        "add_overflows",
+        "share",
+        "fib",
+        "clamp_sub",
+        "adds_small"
+      ]
+    },
+    {
+      "path": "tests",
+      "package": 0,
+      "target": 0,
+      "bodies": [
+        "tests::fib_ten",
+        "tests::shares_evenly",
+        "tests::clamps",
+        "tests::share_by_zero",
+        "tests::ignored"
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "add_overflows",
+      "body": "add_overflows",
+      "expectsPanic": true
+    },
+    {
+      "name": "adds_small",
+      "body": "adds_small",
+      "expectsPanic": false
+    },
+    {
+      "name": "tests::clamps",
+      "body": "tests::clamps",
+      "expectsPanic": false
+    },
+    {
+      "name": "tests::fib_ten",
+      "body": "tests::fib_ten",
+      "expectsPanic": false
+    },
+    {
+      "name": "tests::share_by_zero",
+      "body": "tests::share_by_zero",
+      "expectsPanic": true
+    },
+    {
+      "name": "tests::shares_evenly",
+      "body": "tests::shares_evenly",
+      "expectsPanic": false
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+// MIR for `tests::share_by_zero` before ElaborateBoxDerefs
+
+fn tests::share_by_zero() -> () {
+    let mut _0: ();
+    let _1: u32;
+
+    bb0: {
+        StorageLive(_1);
+        _1 = share(const 1_u32, const 0_u32) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        StorageDead(_1);
+        _0 = const ();
+        return;
+    }
+}

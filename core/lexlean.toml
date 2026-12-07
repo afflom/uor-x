@@ -1,0 +1,27 @@
+spec = "lexlean/project/1"
+name = "uor-x-core"
+language = "1.2"
+module_prefix = "UorXCore"
+source_roots = ["src"]
+entrypoints = ["src/Bits.lex.tex", "src/Census.lex.tex", "src/CensusChecks.lex.tex", "src/Checks.lex.tex", "src/Eval.lex.tex", "src/Float.lex.tex", "src/Laws.lex.tex", "src/Structure.lex.tex", "src/Syntax.lex.tex"]
+build_root = ".lexlean"
+lockfile = "lexlean.lock"
+lean_workspace = "."
+lean_toolchain = "leanprover/lean4:v4.32.1"
+
+[[lexicon_source]]
+package = "lexlean.std.nat"
+kind = "builtin"
+
+[limits]
+max_file_bytes = 97908
+max_total_source_bytes = 259219
+max_primitive_atoms = 203018
+max_token_lattice_edges = 203018
+max_parse_states = 203018
+max_ir_nodes = 203018
+max_scope_depth = 97908
+max_import_depth = 9
+max_diagnostics = 203018
+max_child_output_bytes = 9223372036854775807
+child_timeout_ms = 9223372036854775807

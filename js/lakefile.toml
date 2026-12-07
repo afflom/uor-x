@@ -1,0 +1,6 @@
+name = "UorXJs"
+version = "0.1.0"
+defaultTargets = ["UorXJs"]
+
+[[lean_lib]]
+name = "UorXJs"

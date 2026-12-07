@@ -1,0 +1,40 @@
+\begin{lexlean}{App.Export}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXFacets.Facets.Text}
+\importmodule{App.Container}
+\importmodule{App.Language}
+\importmodule{App.Generate}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: answerUnit,
+  parameters: [ask : Bytes, source : Bytes],
+  result: Bytes,
+  body: (match (App.Container::prepare source)
+    | Option.none => (App.Container::refusedUnit)
+    | Option.some ready => (match (App.Language::load ready)
+      | Option.none => (App.Container::refusedLanguage ready)
+      | Option.some loaded => (App.Generate::answer (project loaded runtime) ask (project loaded unit)))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: run,
+  parameters: [request : Bytes],
+  result: Bytes,
+  body: (match (UorXFacets.Facets.Text::find request 0x0a)
+    | Option.none => (answerUnit request (App.Container::bareUnit))
+    | Option.some stop => (answerUnit (UorXFacets.Facets.Text::piece request 0 stop) (UorXFacets.Facets.Text::rest request (stop + 1)))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: refuses_bytes_that_are_not_a_container,
+  parameters: [],
+  statement: ((run 0x746578742f737064780a68656c6c6f) = (App.Container::refusedUnit)),
+  proof: reflexivity{},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

@@ -1,0 +1,389 @@
+\begin{lexlean}{Syntax}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\title{Natural number addition}
+\begin{semanticmodule}
+structure{
+  name: Signed,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: negative, type: Bool}, {name: magnitude, type: Nat}]
+}
+
+inductive{
+  name: Ty,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: int, fields: [Nat, Bool]},
+    {name: boolean, fields: []},
+    {name: character, fields: []},
+    {name: unit, fields: []},
+    {name: float, fields: [Nat, Nat]},
+    {name: other, fields: [String]}
+  ]
+}
+
+inductive{
+  name: Root,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: local, fields: [Nat, Nat]}, {name: heap, fields: [Nat]}]
+}
+
+inductive{
+  name: Value,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: int, fields: [Nat, Bool, Nat]},
+    {name: boolean, fields: [Bool]},
+    {name: character, fields: [Nat]},
+    {name: unit, fields: []},
+    {name: tuple, fields: [(List Value)]},
+    {name: adt, fields: [String, Signed, (List Value)]},
+    {name: pointer, fields: [Root, (List Nat)]},
+    {name: reference, fields: [Value]},
+    {name: function, fields: [String]},
+    {name: closure, fields: [String, (List Value)]},
+    {name: text, fields: [String]},
+    {name: uninit, fields: []}
+  ]
+}
+
+inductive{
+  name: Const,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: int, fields: [Nat, Bool, Nat]},
+    {name: boolean, fields: [Bool]},
+    {name: character, fields: [Nat]},
+    {name: text, fields: [String]},
+    {name: unit, fields: []},
+    {name: function, fields: [String]},
+    {name: variant, fields: [String, Signed]},
+    {name: reference, fields: [Value]},
+    {name: value, fields: [Value]},
+    {name: other, fields: [String]}
+  ]
+}
+
+inductive{
+  name: Proj,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: deref, fields: []},
+    {name: field, fields: [Nat]},
+    {name: index, fields: [Nat]},
+    {name: constantIndex, fields: [Nat, Bool]},
+    {name: downcast, fields: [String]},
+    {name: subslice, fields: [Nat, Nat, Bool]},
+    {name: other, fields: [String, String]}
+  ]
+}
+
+structure{
+  name: Place,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: base, type: Nat}, {name: projection, type: (List Proj)}]
+}
+
+inductive{
+  name: Operand,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: copy, fields: [Place]},
+    {name: move, fields: [Place]},
+    {name: constant, fields: [Const]},
+    {name: context, fields: [Nat]}
+  ]
+}
+
+inductive{
+  name: BinOp,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: add, fields: []},
+    {name: addUnchecked, fields: []},
+    {name: addWithOverflow, fields: []},
+    {name: sub, fields: []},
+    {name: subUnchecked, fields: []},
+    {name: subWithOverflow, fields: []},
+    {name: mul, fields: []},
+    {name: mulUnchecked, fields: []},
+    {name: mulWithOverflow, fields: []},
+    {name: div, fields: []},
+    {name: rem, fields: []},
+    {name: bitXor, fields: []},
+    {name: bitAnd, fields: []},
+    {name: bitOr, fields: []},
+    {name: shl, fields: []},
+    {name: shlUnchecked, fields: []},
+    {name: shr, fields: []},
+    {name: shrUnchecked, fields: []},
+    {name: eq, fields: []},
+    {name: lt, fields: []},
+    {name: le, fields: []},
+    {name: ne, fields: []},
+    {name: ge, fields: []},
+    {name: gt, fields: []},
+    {name: cmp, fields: []},
+    {name: offset, fields: []}
+  ]
+}
+
+inductive{
+  name: UnOp,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: not, fields: []}, {name: neg, fields: []}]
+}
+
+inductive{
+  name: Agg,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: tuple, fields: []},
+    {name: adt, fields: [String, Signed]},
+    {name: closure, fields: [String]},
+    {name: other, fields: [String]}
+  ]
+}
+
+inductive{
+  name: Rvalue,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: value, fields: [Operand]},
+    {name: address, fields: [Place]},
+    {name: binary, fields: [BinOp, Operand, Operand]},
+    {name: unary, fields: [UnOp, Operand]},
+    {name: discriminant, fields: [Place, Ty]},
+    {name: aggregate, fields: [Agg, (List Operand)]},
+    {name: convert, fields: [Operand, Ty]},
+    {name: floatBinary, fields: [Nat, Nat, BinOp, Operand, Operand]},
+    {name: floatNeg, fields: [Nat, Nat, Operand]},
+    {name: numeric, fields: [Ty, Ty, Operand]},
+    {name: repeat, fields: [Operand, Operand]},
+    {name: allocate, fields: [Operand]},
+    {name: native, fields: [String, (List Operand)]},
+    {name: other, fields: [String, String]}
+  ]
+}
+
+inductive{
+  name: Statement,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: assign, fields: [Place, Rvalue]},
+    {name: marker, fields: [String]},
+    {name: other, fields: [String, String]}
+  ]
+}
+
+inductive{
+  name: Callee,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: body, fields: [String]},
+    {name: value, fields: [Operand]},
+    {name: bound, fields: [String]},
+    {name: native, fields: [String]},
+    {name: host, fields: [String]}
+  ]
+}
+
+structure{
+  name: Span,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: file, type: String}, {name: line, type: Nat}, {name: column, type: Nat}]
+}
+
+structure{
+  name: Call,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: destination, type: Place},
+    {name: callee, type: Callee},
+    {name: args, type: (List Operand)},
+    {name: context, type: (List Operand)},
+    {name: target, type: (Option Nat)},
+    {name: unwind, type: (Option Nat)},
+    {name: onReturn, type: (Option String)},
+    {name: site, type: (Option Span)}
+  ]
+}
+
+structure{
+  name: Arm,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: value, type: Nat}, {name: target, type: Nat}]
+}
+
+inductive{
+  name: Terminator,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: jump, fields: [Nat]},
+    {name: switch, fields: [Operand, (List Arm), Nat]},
+    {name: exit, fields: []},
+    {name: unreachable, fields: []},
+    {name: call, fields: [Call]},
+    {name: check, fields: [Operand, Bool, Operand, Nat]},
+    {name: raise, fields: [Operand]},
+    {name: other, fields: [String, String]}
+  ]
+}
+
+structure{
+  name: Block,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: statements, type: (List Statement)}, {name: terminator, type: Terminator}, {name: catch, type: (Option Place)}]
+}
+
+structure{
+  name: Body,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: path, type: String},
+    {name: arity, type: Nat},
+    {name: locals, type: (List Ty)},
+    {name: blocks, type: (List Block)},
+    {name: entry, type: Nat},
+    {name: tracked, type: (Option Bool)}
+  ]
+}
+
+structure{
+  name: Binding,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: name, type: String}, {name: path, type: String}]
+}
+
+structure{
+  name: Program,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: bodies, type: (List Body)},
+    {name: dictionary, type: (List Binding)},
+    {name: pointerWidth, type: Nat},
+    {name: bigEndian, type: Bool},
+    {name: globals, type: Nat}
+  ]
+}
+
+inductive{
+  name: Cells,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: empty, fields: []}, {name: node, fields: [Value, Cells, Cells]}]
+}
+
+structure{
+  name: Heap,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: cells, type: Cells}, {name: size, type: Nat}]
+}
+
+structure{
+  name: Frame,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: body, type: Body},
+    {name: block, type: Nat},
+    {name: statement, type: Nat},
+    {name: locals, type: Heap},
+    {name: destination, type: Place},
+    {name: target, type: (Option Nat)},
+    {name: unwind, type: (Option Nat)},
+    {name: onReturn, type: (Option String)},
+    {name: context, type: (List Value)},
+    {name: caller, type: (Option Span)}
+  ]
+}
+
+structure{
+  name: Store,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: frames, type: (List Frame)}, {name: heap, type: Heap}, {name: state, type: (List Value)}]
+}
+
+inductive{
+  name: Resumption,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: atCall, fields: []},
+    {name: atAssign, fields: []},
+    {name: atReturn, fields: []}
+  ]
+}
+
+structure{
+  name: NativeCall,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: program, type: Program},
+    {name: name, type: String},
+    {name: args, type: (List Value)},
+    {name: destination, type: Place},
+    {name: target, type: (Option Nat)},
+    {name: unwind, type: (Option Nat)},
+    {name: site, type: (Option Span)},
+    {name: fuel, type: Nat},
+    {name: store, type: Store}
+  ]
+}
+
+inductive{
+  name: Outcome,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: running, fields: [Store]},
+    {name: returned, fields: [Value]},
+    {name: raised, fields: [Value]},
+    {name: effect, fields: [String, (List Value), Store]},
+    {name: native, fields: [Resumption, NativeCall]},
+    {name: ub, fields: [String]},
+    {name: undefined, fields: [String]},
+    {name: unlinked, fields: [String]},
+    {name: aborted, fields: []},
+    {name: exhausted, fields: []}
+  ]
+}
+
+inductive{
+  name: Native,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: done, fields: [Value, Store]},
+    {name: resume, fields: [Store]},
+    {name: raised, fields: [Value, Store]},
+    {name: stop, fields: [Outcome]}
+  ]
+}
+\end{semanticmodule}
+\end{lexlean}

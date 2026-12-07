@@ -1,0 +1,705 @@
+{
+  "pointer_width": 64,
+  "program": {
+    "pointer_width": 64,
+    "big_endian": false,
+    "globals": 0,
+    "overflow_checks": true,
+    "ub_checks": false,
+    "contract_checks": false
+  },
+  "scheme": "boundary values per parameter (integer: 0, 1, max, and for signed min and -1, as two's complement bits; bool: false, true; char: 0, 1, 0x10FFFF); tuple i takes parameter j's value (i + j) mod its count, for as many tuples as the parameter with the most values has",
+  "bodies": [
+    {
+      "path": "through_raw",
+      "name": "b84009cc3df66c77b4ded77a55f962be7",
+      "file": "WalkMir/CratePart0.lex.tex",
+      "args": [
+        "u32"
+      ],
+      "result": "u32",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 0)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 4294967295)"
+        ]
+      ]
+    },
+    {
+      "path": "split",
+      "name": "ba2d8dbc6506bc98bb8d31cbb0a44a5cd",
+      "file": "WalkMir/CratePart0.lex.tex",
+      "args": [
+        "u32"
+      ],
+      "result": "u32",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 0)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 4294967295)"
+        ]
+      ]
+    },
+    {
+      "path": "above::promoted[0]",
+      "name": "be33f54f75e21bf3a2982957086d198d3",
+      "file": "WalkMir/CratePart0.lex.tex",
+      "args": [],
+      "result": "&u32",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "largest::promoted[0]",
+      "name": "bec4464c3c8f8f48dcf8ceed024a558c4",
+      "file": "WalkMir/CratePart0.lex.tex",
+      "args": [],
+      "result": "&u32",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::cell::<impl at library/core/src/cell.rs:401:1: 401:16>::replace",
+      "name": "b11c11ff2607672e0e1d59eb2b0b3fee0",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::pattern::<impl at library/core/src/str/pattern.rs:943:1: 945:28>::into_searcher",
+      "name": "b16b5a5981bd53ad0aa7bd1fe45768164",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::without_provenance",
+      "name": "b17fc5bc710a111522b4e5927a95e090d",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::as_bytes",
+      "name": "b1b827ca391dac3ba7ea6ea35ab6a35fa",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::num::<impl at library/core/src/num/mod.rs:1285:1: 1285:9>::saturating_add",
+      "name": "b225cfe4e5c402e0e44391de5827f2e25",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::ptr::mut_ptr::<impl at library/core/src/ptr/mut_ptr.rs:8:1: 8:29>::add",
+      "name": "b2ce5255b7a541ede419ab18155a9d486",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::char_indices",
+      "name": "b2efc9e88dd32afe75ba55cfd5ba31b1e",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::len",
+      "name": "b37a90ae32bcc9e6ddbd89613c8dbccbc",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::cell::<impl at library/core/src/cell.rs:2400:1: 2400:30>::get",
+      "name": "b39baefd7f2d845b5a3d8755c10e7938f",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::non_null::<impl at library/core/src/ptr/non_null.rs:202:1: 202:33>::from_ref",
+      "name": "b3a6abb0729b283c75ffb19f4d5e5c155",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::get_unchecked",
+      "name": "b3ac009ba7a38b963a74ad3ff9480026c",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [
+        "<I as SliceIndex<str>>::get_unchecked"
+      ],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::num::<impl at library/core/src/num/mod.rs:1285:1: 1285:9>::wrapping_add",
+      "name": "b3fe55e88bb1d09a630021741117ac062",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::without_provenance_mut",
+      "name": "b40f001649a01883baeca0f4e3dca7d32",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::option::<impl at library/core/src/option.rs:2115:1: 2115:19>::copied",
+      "name": "b483f01df4f276596759863b30901df3f",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::<T as mem::SizedTypeProperties>::SIZE",
+      "name": "b4a8a1e7c349628f6b938b374e798742a",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::cmp::Ord::min",
+      "name": "b4d5b960e9a836cb7eff02f4d494831a5",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::slice::<impl at library/core/src/slice/mod.rs:101:1: 101:12>::len",
+      "name": "b55b2190eaad1961fb42b21fe8386de93",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::option::<impl at library/core/src/option.rs:2786:1: 2786:75>::from_residual",
+      "name": "b58251a62ef72ec7cf222a470f545eaba",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::cmp::<impl at library/core/src/cmp.rs:417:1: 417:14>::as_raw",
+      "name": "b5bd0bbbeb4dc6ae505a5a4d4400f9994",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::option::<impl at library/core/src/option.rs:612:1: 612:18>::unwrap_or",
+      "name": "b5d1c39b33d00137b4ede7ad2e39e333c",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::cmp::PartialOrd::lt",
+      "name": "b5e88bde3fcd9f9bac6a40b30fcec2af1",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [
+        "<Self as cmp::PartialOrd<Rhs>>::partial_cmp"
+      ],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::convert::num::<impl at library/core/src/convert/num.rs:76:9: 76:43>::from#b63164cfd9b567999bd0c518954e9db1b",
+      "name": "b63164cfd9b567999bd0c518954e9db1b",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::cmp::<impl at library/core/src/cmp.rs:417:1: 417:14>::is_lt",
+      "name": "b68b3c9e5bce4f53f16199b4fc73bb719",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::option::<impl at library/core/src/option.rs:2764:1: 2764:37>::branch",
+      "name": "b8170e1ba4212322b7ffb3c6b48f252b1",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::slice::<impl at library/core/src/slice/mod.rs:101:1: 101:12>::iter",
+      "name": "b833959f35cc36f2341758dfc1ec046bd",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::slice::<impl at library/core/src/slice/mod.rs:101:1: 101:12>::first",
+      "name": "b861831f6cbb5999dab33d39267b0591d",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::option::<impl at library/core/src/option.rs:612:1: 612:18>::is_some_and",
+      "name": "b9b54793384792b677c8842dea749a75e",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [
+        "<impl [const] FnOnce(T) -> bool + [const] Destruct as function::FnOnce<(T,)>>::call_once"
+      ],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::chars",
+      "name": "b9cf0d254845cdd1f6254c556bb172bf1",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::trim_matches",
+      "name": "ba1134df32f4df615b92e3bd88bbea8fb",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [
+        "<<P as pattern::Pattern>::Searcher<'_> as ReverseSearcher<'_>>::next_reject_back",
+        "<<P as pattern::Pattern>::Searcher<'_> as Searcher<'_>>::next_reject"
+      ],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::slice::iter::<impl at library/core/src/slice/iter.rs:92:1: 92:24>::new",
+      "name": "ba423533fe8e9f768adf00cea2f59ca88",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::trim",
+      "name": "ba48a79d71ba4572120b27bb16da7d318",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [
+        "methods::<impl char>::is_whitespace"
+      ],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::mem::replace",
+      "name": "baefd1de1b8b37775ec1360674883c0a1",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::<T as mem::SizedTypeProperties>::IS_ZST",
+      "name": "baff59c062f52ce475a6a470ad1f31f0a",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::cell::<impl at library/core/src/cell.rs:401:1: 401:16>::set",
+      "name": "bb030d346548db3e5cf65b11048937a08",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::cell::<impl at library/core/src/cell.rs:536:1: 536:22>::get",
+      "name": "bb6e8896332e15cc91e2ee7a2aefe95bc",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::pattern::<impl at library/core/src/str/pattern.rs:675:1: 675:55>::into_searcher",
+      "name": "bcf1a6ad0bfa35bfbfd8f9443caebe839",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::is_empty",
+      "name": "bd8d42daac68bbe9cc3df5ac656636375",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::cmp::impls::<impl at library/core/src/cmp.rs:2117:5: 2119:33>::eq",
+      "name": "bd930797856e678c88a03048fc6fbedc0",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [
+        "<A as cmp::PartialEq<B>>::eq"
+      ],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::non_null::<impl at library/core/src/ptr/non_null.rs:202:1: 202:33>::as_ptr",
+      "name": "bec2ec23dd5624757e1006500c468f9fa",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::ptr::metadata::metadata",
+      "name": "bef03c824e4935bd41387f227ed1e4d49",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::slice::<impl at library/core/src/slice/mod.rs:101:1: 101:12>::get",
+      "name": "befbc43f2af258e5fa137f50a88f471b5",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [
+        "<I as SliceIndex<[T]>>::get"
+      ],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::non_null::<impl at library/core/src/ptr/non_null.rs:202:1: 202:33>::cast",
+      "name": "bfedba571b83f05bcae2f5f113b1ae339",
+      "file": "WalkMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    }
+  ],
+  "skipped": [
+    {
+      "path": "sum_until",
+      "name": "b07da33832de0ca87bbe970f1a67d7470",
+      "args": [
+        "&[u8]",
+        "u8"
+      ],
+      "reason": "a parameter is not an integer, bool or char: `&[u8]`"
+    },
+    {
+      "path": "count",
+      "name": "b154b99ea790994291c941d341ab8f070",
+      "args": [
+        "&[u8]",
+        "u8"
+      ],
+      "reason": "a parameter is not an integer, bool or char: `&[u8]`"
+    },
+    {
+      "path": "first_rise",
+      "name": "b18335819f286fdc5d6a3018d574fdf23",
+      "args": [
+        "&[u32]"
+      ],
+      "reason": "a parameter is not an integer, bool or char: `&[u32]`"
+    },
+    {
+      "path": "above",
+      "name": "b578067bb4cbb4a4f8979ec556f745b4d",
+      "args": [
+        "&[u32]",
+        "Option<u32>"
+      ],
+      "reason": "a parameter is not an integer, bool or char: `&[u32]`, `Option<u32>`"
+    },
+    {
+      "path": "any_above",
+      "name": "b664f8af0ccfa9b18fc50a010cb1f3fb1",
+      "args": [
+        "&[u32]",
+        "u32",
+        "u32"
+      ],
+      "reason": "a parameter is not an integer, bool or char: `&[u32]`"
+    },
+    {
+      "path": "largest",
+      "name": "b669c2d2ef11d6aafea3d964549def61b",
+      "args": [
+        "&[Option<u32>]"
+      ],
+      "reason": "a parameter is not an integer, bool or char: `&[Option<u32>]`"
+    },
+    {
+      "path": "first_blank",
+      "name": "b71c48fd48c9723702fd9b215a46fc477",
+      "args": [
+        "&[&str]"
+      ],
+      "reason": "a parameter is not an integer, bool or char: `&[&str]`"
+    },
+    {
+      "path": "first_named::{closure#0}",
+      "name": "b74e738612a0007ea1ad9ed95e2b9c937",
+      "args": [
+        "&mut {closure@src/lib.rs:180:23: 180:26}",
+        "&&&str"
+      ],
+      "reason": "a parameter is not an integer, bool or char: `&mut {closure@src/lib.rs:180:23: 180:26}`, `&&&str`"
+    },
+    {
+      "path": "first_named",
+      "name": "b883ee524a90c311e9f67ed10578fb930",
+      "args": [
+        "&[&str]"
+      ],
+      "reason": "a parameter is not an integer, bool or char: `&[&str]`"
+    },
+    {
+      "path": "any_above::{closure#0}",
+      "name": "b947cad0c4477f6961086959c6b256a8d",
+      "args": [
+        "&mut {closure@src/lib.rs:167:39: 167:42}",
+        "&u32"
+      ],
+      "reason": "a parameter is not an integer, bool or char: `&mut {closure@src/lib.rs:167:39: 167:42}`, `&u32`"
+    },
+    {
+      "path": "capped_sum",
+      "name": "b96496976cb27094e5c4b61d4bb20796b",
+      "args": [
+        "&[u32]",
+        "u32"
+      ],
+      "reason": "a parameter is not an integer, bool or char: `&[u32]`"
+    },
+    {
+      "path": "first_negative",
+      "name": "bb4e38840098a3a2c7a431dca8045360c",
+      "args": [
+        "&[i64]"
+      ],
+      "reason": "a parameter is not an integer, bool or char: `&[i64]`"
+    },
+    {
+      "path": "has_above",
+      "name": "bb619152119b928035f4f9a93e46c090e",
+      "args": [
+        "&[u32]",
+        "u32"
+      ],
+      "reason": "a parameter is not an integer, bool or char: `&[u32]`"
+    },
+    {
+      "path": "second_known",
+      "name": "bbcd35c7836d16374600b833657f1d95b",
+      "args": [
+        "&[&str]",
+        "&BTreeSet<String>"
+      ],
+      "reason": "a parameter is not an integer, bool or char: `&[&str]`, `&BTreeSet<String>`"
+    },
+    {
+      "path": "first_capped",
+      "name": "be44e7ba1dc3049958bb33f3f5f94b46f",
+      "args": [
+        "&[u32]",
+        "u32"
+      ],
+      "reason": "a parameter is not an integer, bool or char: `&[u32]`"
+    },
+    {
+      "path": "bump",
+      "name": "be960b853f78a5dce11742362e9a278c0",
+      "args": [
+        "&Cell<u32>"
+      ],
+      "reason": "a parameter is not an integer, bool or char: `&Cell<u32>`"
+    },
+    {
+      "path": "distinct",
+      "name": "bf35877303a8862267169d82e56428d13",
+      "args": [
+        "&str",
+        "&str"
+      ],
+      "reason": "a parameter is not an integer, bool or char: `&str`, `&str`"
+    }
+  ]
+}

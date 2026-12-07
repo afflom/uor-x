@@ -1,0 +1,32 @@
+[
+  {
+    "name": "add_overflows",
+    "body": "add_overflows",
+    "expectsPanic": true
+  },
+  {
+    "name": "adds_small",
+    "body": "adds_small",
+    "expectsPanic": false
+  },
+  {
+    "name": "tests::clamps",
+    "body": "tests::clamps",
+    "expectsPanic": false
+  },
+  {
+    "name": "tests::fib_ten",
+    "body": "tests::fib_ten",
+    "expectsPanic": false
+  },
+  {
+    "name": "tests::share_by_zero",
+    "body": "tests::share_by_zero",
+    "expectsPanic": true
+  },
+  {
+    "name": "tests::shares_evenly",
+    "body": "tests::shares_evenly",
+    "expectsPanic": false
+  }
+]

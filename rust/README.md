@@ -1,0 +1,152 @@
+# rust: the Rust layer of uor-x
+
+Rust enters as MIR (rustc's typed, lowered IR) and is lowered into `core`.
+
+| Module | What it is |
+| --- | --- |
+| `UorXRust.Mir` | UORust's `Mir.lex.tex` (f4332bf), unchanged but for its title and glossary: the MIR syntax datatype and UORust's own fuelled evaluator, kept as the reference the lowering is checked against, and as the home of Rust's own semantics (layouts, byte encodings, transmutes, intrinsics, exposed provenance, constant pinning). |
+| `UorXRust.Prelude` | UORust's lifted-text and float prelude, which `Mir` imports. Its float half is also `UorXCore.Float`. |
+| `UorXRust.Lower` | `lower : Mir.Program -> UorXCore.Syntax.Program`, total by structural recursion. Language-neutral MIR forms become core constructs; the Rust-specific ones become `native "rust.step"`. |
+| `UorXRust.Natives` | `natives mir call : Native`, Rust's answer to a core `Outcome.native` stop (first-order, and reading no fuel); `rustStep`, one step of Rust: core's `stepStore`, with a native stop answered at once; `runWith` and `runRust`, the run over that step; `observe` (core outcome back to a MIR outcome; a `uor.load` effect reads as `unlinked path`) and `evaluate`, the MIR evaluator through core; `continueLoad fuel mir program body store`, the answer to `uor.load [text path]`: the `Mir.Body` from the store joins both programs and the run goes on. A Mir step inside a native that misses a body stops with `uor.load` too. |
+| `UorXRust.Testing` | `runOne`, `runTests` and `failing`: a unit's `#[test]`s (`Structure.Test`) run through `runRust`, read by `UorXCore.Census.passes`. |
+| `UorXRust.Smoke`, fixtures | Identity theorems `Natives::evaluate f p path args = Mir::evaluate f p path args`, proved by `reflexivity{}` (kernel evaluation). |
+
+## What lowers to core, and what stays Rust's
+
+Lowered to core constructs: places and projections, `Use`, borrows and raw
+pointers (`address`), `CopyForDeref`, integer and float binary and unary ops,
+discriminant reads, tuple/array/ADT/closure aggregates (Rust closures are
+tuples of captures), `IntToInt` casts, pointer coercions and subtyping casts
+(identity), float ops and numeric conversions, `Goto`, `SwitchInt`, `Return`,
+`Unreachable`, `Drop` (a jump: MIR after drop elaboration), calls of bodies,
+of instances (generic arguments become the callee frame's `context`), of
+function values and of trait-bound names, constant items (a call whose
+`onReturn` is `rust.pin`), `Assert` (a `check` that raises the panic's kind),
+and runtime-check flags (constants from the program's flags).
+
+Kept in Rust (`native "rust.step"`, evaluated by `Mir`'s own semantics for
+that one statement or terminator): `PtrMetadata`, exposed-provenance casts,
+`Transmute` (cast and rvalue), float/int casts by `CastKind`, `Repeat`
+(its count is a generic), `Statement::Global`, and every intrinsic,
+layout-query, `size_of`, `transmute`, `write_bytes`, `raw_eq`, float
+intrinsic, `float_to_int_unchecked` and `caller_location` call. A generic
+argument travels through core as the coordinates `(body, block, index)` of
+the call that wrote it, which `Natives` decodes against the MIR program.
+
+A Rust panic is a core `raise` of the assertion kind; `observe` maps an
+uncaught raise of a kind back to `Outcome.panicked`. The exposed-pointer list
+lives in `Store.state`.
+
+## Known differences from `Mir::evaluate`
+
+None by construction for MIR programs: neutral constructs run core code that
+is UORust's code, adapted to core's store, and every Rust-specific statement
+or terminator runs `Mir`'s own code for that step, with frames converted both
+ways. Core values MIR cannot make (heap pointers, closures) have no MIR
+counterpart in `observe`. The fixtures check the claim body by body.
+
+## Tests and structure
+
+`uorx-mir dump [--tests] <pkg> <out>` also writes `structure.json`, the
+package's `Structure` from `cargo metadata` (every resolved package, root
+first, dependency edges as indices, sha256 checksums from Cargo.lock,
+targets with edition and crate types). With `--tests` it dumps the test
+target too and lists the `#[test]`s (should_panic read from the harness's
+descriptors, ignored tests left out) in `tests.json` and in the structure.
+`embed` fills the structure's modules from the bodies it embedded and
+copies both files next to bodies.json. `tools-fixtures.py` turns an
+embedding with `structure.json` into a `<Unit>Unit` module: the unit's
+`Structure` term (effects are `Census.hostCalls` of the lowered program)
+and one `passes` theorem per test (see `fixtures/REPORT.md`, accept).
+
+`build.sh` regenerates every generated module (Lower, Natives, fixtures)
+and marks the certified export's closure executable.
+
+## Proof scopes
+
+Like Verdant Engine's own split configs, the package has three LexLean
+projects over the same `src/`:
+
+* `lexlean.toml`, the model: `Mir`, `Prelude`, `Lower`, `Natives`,
+  `Testing`, `Smoke`. No theorems; `lexlean verify` takes under a minute.
+* `laws.lexlean.toml`, the model and `RustLaws`: `runWithIsDrive` (Rust's
+  run is core's `Laws.drive` over `rustStep`) and `moreFuelKeepsRustsOutcome`
+  (more fuel keeps Rust's outcome, from core's `moreFuelKeepsTheOutcome`).
+  Its build root is `.lexlean-laws`.
+* `fixtures.lexlean.toml`, the fixture programs (`*Mir/`), the library
+  bodies they reach (`RustLibrary/`), their identity cases (`*Identity`) and
+  units (`*Unit`), with its own build root (`.lexlean-fixtures`) and lock.
+  `lexlean --project fixtures.lexlean.toml verify` proves every case in the
+  kernel; `fixtures/tally.sh` runs every case by code instead and writes
+  `fixtures/outcomes.txt`, marking any case whose outcome through core
+  differs from UORust's evaluator, or differs when run from its entry body
+  alone with every other body loaded on demand.
+
+`sh build.sh` regenerates all three and checks them, through
+`../tools/lexlean-run.sh`.
+
+## Library bodies
+
+The bodies `--link` brings in (Rust's core, and the link's own constants) are
+not a unit's. `tools-fixtures.py` writes each as its own module,
+`src/RustLibrary/B<hex>.lex.tex` (`RustLibrary.B<hex>::b<hex>`, named by the
+body's κ), once however many units reach it, and lists them in
+`fixtures/library.json` (path, κ, module). Each defines one self-contained
+`Mir.Body` term; its `path` is the index key the host answers `uor.load` by.
+A unit's `*Identity` module has `own`, the bodies it ships, and `program`,
+the whole, which the identity cases compare against UORust's evaluator.
+
+## On Verdant's guest
+
+`fixtures/guest.mjs CATALOG STORE` runs every fixture case on the evaluator
+guest through the rust κ-root (`tools/roots.sh STORE OUT rust` builds both)
+and compares each outcome with the tally's. Each `*Identity` module holds a
+case body per case (`case<i>x<j>`, path `uorx-case same<i>x<j>`: it calls the
+case's body on its arguments as constants) and the program `cases`, the
+unit's own bodies with those, so every case runs as a test of no arguments;
+library bodies load from the κ store as the run asks. A body is data: a
+float literal is its bit pattern, which the front end computes with the
+prelude's own definition (`frontend/src/mir/prelude_eval.rs`), and long
+lists are balanced `prim append` trees, since LexLean reads a module as JSON
+and bounds its nesting. Last run: all 208 cases, 0 differ.
+
+## Fuel
+
+Only the run reads fuel: one unit per step of `rustStep`. Mir's own worklists
+(transmute's encode and decode, pinning a constant, a Location's text) are
+bounded by their data: a layout's weight (`Mir.layoutWeight`, arrays counted
+by their length) and a value's size (`Mir.valueNodes`); a constant that
+refers to itself is `ub`. So a native answer reads no fuel, and Rust's run is
+one fixed step driven by fuel, which is what `RustLaws` proves.
+
+## No chosen numbers
+
+Every bound comes from the input or from a named, typed source:
+
+* A fixture program's `pointerWidth`, `bigEndian`, `globals` and checks
+  (`overflowChecks`, `ubChecks`, `contractChecks`) come from its dump:
+  `uorx-mir dump` records rustc's target and the build's flags in
+  `target.toml`, and `embed` carries them to `vectors.json` as `program`.
+  `tools-fixtures.py` refuses a fixture without them.
+* LexLean's `[limits]` come from the sources each scope reads
+  (`../tools/withlimits.py`, after `../tools/limits.py`); where LexLean counts
+  more (its builtin lexicons), `../tools/lexlean-run.sh` raises a limit to
+  what LexLean observed.
+* Each case's fuel is measured. `fixtures/tally.sh` runs every case by code,
+  doubling from 1 until no evaluator is exhausted, and writes
+  `fixtures/fuel.json`; `tools-fixtures.py` states each theorem with that
+  fuel, and leaves out a case not yet measured. Core's
+  `steppedMoreFuelKeepsTheOutcome` makes more fuel give the same outcome.
+  Order: `fixtures/link.sh`, `build.sh`, `fixtures/tally.sh`, `build.sh`.
+
+## Bodies on demand
+
+A unit need not carry the library bodies it calls. `runRust` stops with
+core's `Outcome.effect "uor.load" [text path] store` at a call whose body it
+lacks; the host finds the `Mir.Body` for `path` through the library index
+(its κ is BLAKE3 of the term's bytes) and answers with
+`Natives.continueLoad fuel mir program body store`. A path the index lacks is
+answered `unlinked`. `fixtures/tally.sh` checks this on every case.
+* Widths Rust itself fixes are named: `Mir.bitCountWidth` (ctpop, ctlz,
+  cttz return u32), `Mir.compareBytesWidth` (compare_bytes returns i32).
+  Lowered generic keys take the program's `pointerWidth`.

@@ -1,0 +1,163 @@
+# The embedding's census (written by `uorust embed`; do not edit): every
+# body embedded, those whose every construct the evaluator defines, and
+# the constructs it does not, by the bodies each blocks.
+
+bodies = 17
+evaluable = 17
+bound = 7
+
+[[construct]]
+construct = "AggregateKind::Adt"
+bodies = 7
+
+[[construct]]
+construct = "AggregateKind::Closure"
+bodies = 2
+
+[[construct]]
+construct = "AssertKind::BoundsCheck"
+bodies = 8
+
+[[construct]]
+construct = "AssertKind::Overflow"
+bodies = 9
+
+[[construct]]
+construct = "BinOp::AddWithOverflow"
+bodies = 8
+
+[[construct]]
+construct = "BinOp::Eq"
+bodies = 2
+
+[[construct]]
+construct = "BinOp::Ge"
+bodies = 1
+
+[[construct]]
+construct = "BinOp::Gt"
+bodies = 3
+
+[[construct]]
+construct = "BinOp::Lt"
+bodies = 8
+
+[[construct]]
+construct = "BinOp::Ne"
+bodies = 1
+
+[[construct]]
+construct = "BinOp::SubWithOverflow"
+bodies = 2
+
+[[construct]]
+construct = "BorrowKind::Mut"
+bodies = 7
+
+[[construct]]
+construct = "BorrowKind::Shared"
+bodies = 12
+
+[[construct]]
+construct = "Operand::Constant"
+bodies = 15
+
+[[construct]]
+construct = "Operand::Copy"
+bodies = 15
+
+[[construct]]
+construct = "Operand::Move"
+bodies = 17
+
+[[construct]]
+construct = "ProjectionElem::Deref"
+bodies = 16
+
+[[construct]]
+construct = "ProjectionElem::Downcast"
+bodies = 5
+
+[[construct]]
+construct = "ProjectionElem::Field"
+bodies = 13
+
+[[construct]]
+construct = "ProjectionElem::Index"
+bodies = 8
+
+[[construct]]
+construct = "Rvalue::Aggregate"
+bodies = 8
+
+[[construct]]
+construct = "Rvalue::BinaryOp"
+bodies = 11
+
+[[construct]]
+construct = "Rvalue::Discriminant"
+bodies = 5
+
+[[construct]]
+construct = "Rvalue::RawPtr"
+bodies = 1
+
+[[construct]]
+construct = "Rvalue::Ref"
+bodies = 15
+
+[[construct]]
+construct = "Rvalue::UnaryOp"
+bodies = 8
+
+[[construct]]
+construct = "Rvalue::Use"
+bodies = 16
+
+[[construct]]
+construct = "StatementKind::Assign"
+bodies = 17
+
+[[construct]]
+construct = "StatementKind::PlaceMention"
+bodies = 5
+
+[[construct]]
+construct = "StatementKind::StorageDead"
+bodies = 17
+
+[[construct]]
+construct = "StatementKind::StorageLive"
+bodies = 17
+
+[[construct]]
+construct = "TerminatorKind::Assert"
+bodies = 9
+
+[[construct]]
+construct = "TerminatorKind::Call"
+bodies = 16
+
+[[construct]]
+construct = "TerminatorKind::Drop"
+bodies = 1
+
+[[construct]]
+construct = "TerminatorKind::Goto"
+bodies = 13
+
+[[construct]]
+construct = "TerminatorKind::Return"
+bodies = 17
+
+[[construct]]
+construct = "TerminatorKind::SwitchInt"
+bodies = 13
+
+[[construct]]
+construct = "TerminatorKind::Unreachable"
+bodies = 5
+
+[[construct]]
+construct = "UnOp::PtrMetadata"
+bodies = 8

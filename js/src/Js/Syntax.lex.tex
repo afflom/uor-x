@@ -1,0 +1,355 @@
+\begin{lexlean}{Js.Syntax}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\title{Natural number addition}
+\begin{semanticmodule}
+inductive{
+  name: UnaryOp,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: neg, fields: []},
+    {name: plus, fields: []},
+    {name: logicalNot, fields: []},
+    {name: bitNot, fields: []},
+    {name: typeOf, fields: []},
+    {name: void, fields: []}
+  ]
+}
+
+inductive{
+  name: BinaryOp,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: add, fields: []},
+    {name: sub, fields: []},
+    {name: mul, fields: []},
+    {name: div, fields: []},
+    {name: rem, fields: []},
+    {name: exp, fields: []},
+    {name: looseEq, fields: []},
+    {name: looseNe, fields: []},
+    {name: strictEq, fields: []},
+    {name: strictNe, fields: []},
+    {name: lt, fields: []},
+    {name: le, fields: []},
+    {name: gt, fields: []},
+    {name: ge, fields: []},
+    {name: bitAnd, fields: []},
+    {name: bitOr, fields: []},
+    {name: bitXor, fields: []},
+    {name: shl, fields: []},
+    {name: shr, fields: []},
+    {name: ushr, fields: []},
+    {name: instanceOf, fields: []},
+    {name: hasIn, fields: []}
+  ]
+}
+
+inductive{
+  name: LogicalOp,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: conjunction, fields: []},
+    {name: disjunction, fields: []},
+    {name: coalesce, fields: []}
+  ]
+}
+
+inductive{
+  name: UpdateOp,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: increment, fields: []},
+    {name: decrement, fields: []}
+  ]
+}
+
+inductive{
+  name: Ref,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: local, fields: [Nat]},
+    {name: capture, fields: [Nat]},
+    {name: global, fields: [String]}
+  ]
+}
+
+inductive{
+  name: Target,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: binding, fields: [Ref]},
+    {name: member, fields: [Nat, (List Nat)]},
+    {name: index, fields: [Nat, Nat]},
+    {name: unsupported, fields: [String]}
+  ]
+}
+
+inductive{
+  name: Key,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: static, fields: [(List Nat)]},
+    {name: computed, fields: [Nat]}
+  ]
+}
+
+structure{
+  name: Property,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: key, type: (List Nat)},
+    {name: value, type: Nat}
+  ]
+}
+
+structure{
+  name: Case,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: test, type: (Option Nat)},
+    {name: body, type: (List Nat)}
+  ]
+}
+
+inductive{
+  name: Node,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: numberLit, fields: [Nat]},
+    {name: textLit, fields: [(List Nat)]},
+    {name: stringLit, fields: [String]},
+    {name: boolLit, fields: [Bool]},
+    {name: nullLit, fields: []},
+    {name: thisLit, fields: []},
+    {name: read, fields: [Ref]},
+    {name: typeofGlobal, fields: [String]},
+    {name: arrayLit, fields: [(List Nat)]},
+    {name: objectLit, fields: [(List Property)]},
+    {name: functionLit, fields: [Nat]},
+    {name: unary, fields: [UnaryOp, Nat]},
+    {name: binary, fields: [BinaryOp, Nat, Nat]},
+    {name: logical, fields: [LogicalOp, Nat, Nat]},
+    {name: conditional, fields: [Nat, Nat, Nat]},
+    {name: assign, fields: [(Option BinaryOp), Target, Nat]},
+    {name: update, fields: [UpdateOp, Bool, Target]},
+    {name: deleteProp, fields: [Target]},
+    {name: member, fields: [Nat, (List Nat)]},
+    {name: index, fields: [Nat, Nat]},
+    {name: call, fields: [Nat, (List Nat)]},
+    {name: callMember, fields: [Nat, Key, (List Nat)]},
+    {name: construct, fields: [Nat, (List Nat)]},
+    {name: sequence, fields: [(List Nat)]},
+    {name: exprStmt, fields: [Nat]},
+    {name: blockStmt, fields: [(List Nat)]},
+    {name: emptyStmt, fields: []},
+    {name: ifStmt, fields: [Nat, Nat, (Option Nat)]},
+    {name: whileStmt, fields: [Nat, Nat]},
+    {name: doWhileStmt, fields: [Nat, Nat]},
+    {name: forStmt, fields: [(Option Nat), (Option Nat), (Option Nat), Nat]},
+    {name: forInStmt, fields: [Target, Nat, Nat]},
+    {name: returnStmt, fields: [(Option Nat)]},
+    {name: breakStmt, fields: [(Option String)]},
+    {name: continueStmt, fields: [(Option String)]},
+    {name: throwStmt, fields: [Nat]},
+    {name: tryStmt, fields: [(List Nat), (Option Nat), (Option (List Nat)), (Option (List Nat))]},
+    {name: switchStmt, fields: [Nat, (List Case)]},
+    {name: labeledStmt, fields: [String, Nat]},
+    {name: unsupported, fields: [String]}
+  ]
+}
+
+structure{
+  name: Binding,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: name, type: String},
+    {name: captured, type: Bool}
+  ]
+}
+
+inductive{
+  name: Capture,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: fromSlot, fields: [Nat]},
+    {name: fromCapture, fields: [Nat]}
+  ]
+}
+
+structure{
+  name: Hoisted,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: slot, type: Nat},
+    {name: function, type: Nat}
+  ]
+}
+
+structure{
+  name: Function,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: name, type: String},
+    {name: params, type: (List Nat)},
+    {name: bindings, type: (List Binding)},
+    {name: captures, type: (List Capture)},
+    {name: selfSlot, type: (Option Nat)},
+    {name: argumentsSlot, type: (Option Nat)},
+    {name: hoisted, type: (List Hoisted)},
+    {name: body, type: (List Nat)},
+    {name: line, type: Nat},
+    {name: refused, type: (Option String)}
+  ]
+}
+
+structure{
+  name: Script,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: nodes, type: (List Node)},
+    {name: lines, type: (List Nat)},
+    {name: functions, type: (List Function)},
+    {name: entry, type: Nat},
+    {name: resultSlot, type: (Option Nat)}
+  ]
+}
+
+structure{
+  name: Body,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: path, type: String},
+    {name: script, type: Script},
+    {name: paths, type: (List Nat)},
+    {name: loads, type: (List String)}
+  ]
+}
+
+definition{
+  name: textAppend,
+  parameters: [front : String, back : String],
+  result: String,
+  body: (match (prim utf8_decode (prim append (prim utf8_encode front : Bytes) (prim utf8_encode back : Bytes) : Bytes) : (Option String))
+    | Option.none => ""
+    | Option.some text => text),
+  axioms: [Classical.choice, Quot.sound, propext],
+  executable: true
+}
+
+definition{
+  name: appendNodes,
+  parameters: [front : (List Node), back : (List Node)],
+  result: (List Node),
+  body: (match front
+    | List.nil => back
+    | List.cons head rest => (cons head (appendNodes rest back))),
+  recursive_argument: front,
+  executable: true
+}
+
+definition{
+  name: appendTexts,
+  parameters: [front : (List String), back : (List String)],
+  result: (List String),
+  body: (match front
+    | List.nil => back
+    | List.cons head rest => (cons head (appendTexts rest back))),
+  recursive_argument: front,
+  executable: true
+}
+
+definition{
+  name: appendLines,
+  parameters: [front : (List Nat), back : (List Nat)],
+  result: (List Nat),
+  body: (match front
+    | List.nil => back
+    | List.cons head rest => (cons head (appendLines rest back))),
+  recursive_argument: front,
+  executable: true
+}
+
+definition{
+  name: appendBindings,
+  parameters: [front : (List Binding), back : (List Binding)],
+  result: (List Binding),
+  body: (match front
+    | List.nil => back
+    | List.cons head rest => (cons head (appendBindings rest back))),
+  recursive_argument: front,
+  executable: true
+}
+
+definition{
+  name: appendProperties,
+  parameters: [front : (List Property), back : (List Property)],
+  result: (List Property),
+  body: (match front
+    | List.nil => back
+    | List.cons head rest => (cons head (appendProperties rest back))),
+  recursive_argument: front,
+  executable: true
+}
+
+definition{
+  name: appendCases,
+  parameters: [front : (List Case), back : (List Case)],
+  result: (List Case),
+  body: (match front
+    | List.nil => back
+    | List.cons head rest => (cons head (appendCases rest back))),
+  recursive_argument: front,
+  executable: true
+}
+
+definition{
+  name: appendCaptures,
+  parameters: [front : (List Capture), back : (List Capture)],
+  result: (List Capture),
+  body: (match front
+    | List.nil => back
+    | List.cons head rest => (cons head (appendCaptures rest back))),
+  recursive_argument: front,
+  executable: true
+}
+
+definition{
+  name: appendHoisteds,
+  parameters: [front : (List Hoisted), back : (List Hoisted)],
+  result: (List Hoisted),
+  body: (match front
+    | List.nil => back
+    | List.cons head rest => (cons head (appendHoisteds rest back))),
+  recursive_argument: front,
+  executable: true
+}
+
+definition{
+  name: appendFunctions,
+  parameters: [front : (List Function), back : (List Function)],
+  result: (List Function),
+  body: (match front
+    | List.nil => back
+    | List.cons head rest => (cons head (appendFunctions rest back))),
+  recursive_argument: front,
+  executable: true
+}
+\end{semanticmodule}
+\end{lexlean}

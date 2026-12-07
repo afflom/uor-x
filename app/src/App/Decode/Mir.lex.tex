@@ -1,0 +1,1672 @@
+\begin{lexlean}{App.Decode.Mir}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXRust.Mir}
+\importmodule{App.Decode.Term}
+\importmodule{UorXFacets.Facets.Text}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: decodeBinOp,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::BinOp),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::BinOp])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x42696e4f702e616464 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.add)) else (if (App.Decode.Term::isConstructor items 0x42696e4f702e616464556e636865636b6564 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.addUnchecked)) else (if (App.Decode.Term::isConstructor items 0x42696e4f702e616464576974684f766572666c6f77 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.addWithOverflow)) else (if (App.Decode.Term::isConstructor items 0x42696e4f702e737562 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.sub)) else (if (App.Decode.Term::isConstructor items 0x42696e4f702e737562556e636865636b6564 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.subUnchecked)) else (if (App.Decode.Term::isConstructor items 0x42696e4f702e737562576974684f766572666c6f77 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.subWithOverflow)) else (if (App.Decode.Term::isConstructor items 0x42696e4f702e6d756c 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.mul)) else (if (App.Decode.Term::isConstructor items 0x42696e4f702e6d756c556e636865636b6564 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.mulUnchecked)) else (if (App.Decode.Term::isConstructor items 0x42696e4f702e6d756c576974684f766572666c6f77 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.mulWithOverflow)) else (if (App.Decode.Term::isConstructor items 0x42696e4f702e646976 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.div)) else (if (App.Decode.Term::isConstructor items 0x42696e4f702e72656d 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.rem)) else (if (App.Decode.Term::isConstructor items 0x42696e4f702e626974586f72 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.bitXor)) else (if (App.Decode.Term::isConstructor items 0x42696e4f702e626974416e64 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.bitAnd)) else (if (App.Decode.Term::isConstructor items 0x42696e4f702e6269744f72 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.bitOr)) else (if (App.Decode.Term::isConstructor items 0x42696e4f702e73686c 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.shl)) else (if (App.Decode.Term::isConstructor items 0x42696e4f702e73686c556e636865636b6564 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.shlUnchecked)) else (if (App.Decode.Term::isConstructor items 0x42696e4f702e736872 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.shr)) else (if (App.Decode.Term::isConstructor items 0x42696e4f702e736872556e636865636b6564 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.shrUnchecked)) else (if (App.Decode.Term::isConstructor items 0x42696e4f702e6571 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.eq)) else (if (App.Decode.Term::isConstructor items 0x42696e4f702e6c74 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.lt)) else (if (App.Decode.Term::isConstructor items 0x42696e4f702e6c65 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.le)) else (if (App.Decode.Term::isConstructor items 0x42696e4f702e6e65 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.ne)) else (if (App.Decode.Term::isConstructor items 0x42696e4f702e6765 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.ge)) else (if (App.Decode.Term::isConstructor items 0x42696e4f702e6774 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.gt)) else (if (App.Decode.Term::isConstructor items 0x42696e4f702e636d70 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.cmp)) else (if (App.Decode.Term::isConstructor items 0x42696e4f702e6f6666736574 0) then (ctor Option.some [UorXRust.Mir::BinOp] (ctor UorXRust.Mir::BinOp.offset)) else (ctor Option.none [UorXRust.Mir::BinOp])))))))))))))))))))))))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::BinOp])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::BinOp])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::BinOp])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::BinOp])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::BinOp])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::BinOp]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeUnOp,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::UnOp),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::UnOp])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x556e4f702e6e6f74 0) then (ctor Option.some [UorXRust.Mir::UnOp] (ctor UorXRust.Mir::UnOp.not)) else (if (App.Decode.Term::isConstructor items 0x556e4f702e6e6567 0) then (ctor Option.some [UorXRust.Mir::UnOp] (ctor UorXRust.Mir::UnOp.neg)) else (if (App.Decode.Term::isConstructor items 0x556e4f702e7074724d65746164617461 0) then (ctor Option.some [UorXRust.Mir::UnOp] (ctor UorXRust.Mir::UnOp.ptrMetadata)) else (ctor Option.none [UorXRust.Mir::UnOp]))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::UnOp])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::UnOp])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::UnOp])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::UnOp])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::UnOp])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::UnOp]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeCastKind,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::CastKind),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::CastKind])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x436173744b696e642e706f696e7465724578706f736550726f76656e616e6365 0) then (ctor Option.some [UorXRust.Mir::CastKind] (ctor UorXRust.Mir::CastKind.pointerExposeProvenance)) else (if (App.Decode.Term::isConstructor items 0x436173744b696e642e706f696e746572576974684578706f73656450726f76656e616e6365 0) then (ctor Option.some [UorXRust.Mir::CastKind] (ctor UorXRust.Mir::CastKind.pointerWithExposedProvenance)) else (if (App.Decode.Term::isConstructor items 0x436173744b696e642e706f696e746572436f657263696f6e 0) then (ctor Option.some [UorXRust.Mir::CastKind] (ctor UorXRust.Mir::CastKind.pointerCoercion)) else (if (App.Decode.Term::isConstructor items 0x436173744b696e642e696e74546f496e74 0) then (ctor Option.some [UorXRust.Mir::CastKind] (ctor UorXRust.Mir::CastKind.intToInt)) else (if (App.Decode.Term::isConstructor items 0x436173744b696e642e666c6f6174546f496e74 0) then (ctor Option.some [UorXRust.Mir::CastKind] (ctor UorXRust.Mir::CastKind.floatToInt)) else (if (App.Decode.Term::isConstructor items 0x436173744b696e642e666c6f6174546f466c6f6174 0) then (ctor Option.some [UorXRust.Mir::CastKind] (ctor UorXRust.Mir::CastKind.floatToFloat)) else (if (App.Decode.Term::isConstructor items 0x436173744b696e642e696e74546f466c6f6174 0) then (ctor Option.some [UorXRust.Mir::CastKind] (ctor UorXRust.Mir::CastKind.intToFloat)) else (if (App.Decode.Term::isConstructor items 0x436173744b696e642e707472546f507472 0) then (ctor Option.some [UorXRust.Mir::CastKind] (ctor UorXRust.Mir::CastKind.ptrToPtr)) else (if (App.Decode.Term::isConstructor items 0x436173744b696e642e666e507472546f507472 0) then (ctor Option.some [UorXRust.Mir::CastKind] (ctor UorXRust.Mir::CastKind.fnPtrToPtr)) else (if (App.Decode.Term::isConstructor items 0x436173744b696e642e7472616e736d757465 0) then (ctor Option.some [UorXRust.Mir::CastKind] (ctor UorXRust.Mir::CastKind.transmute)) else (if (App.Decode.Term::isConstructor items 0x436173744b696e642e73756274797065 0) then (ctor Option.some [UorXRust.Mir::CastKind] (ctor UorXRust.Mir::CastKind.subtype)) else (ctor Option.none [UorXRust.Mir::CastKind]))))))))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::CastKind])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::CastKind])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::CastKind])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::CastKind])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::CastKind])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::CastKind]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeBorrowKind,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::BorrowKind),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::BorrowKind])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x426f72726f774b696e642e736861726564 0) then (ctor Option.some [UorXRust.Mir::BorrowKind] (ctor UorXRust.Mir::BorrowKind.shared)) else (if (App.Decode.Term::isConstructor items 0x426f72726f774b696e642e66616b65 0) then (ctor Option.some [UorXRust.Mir::BorrowKind] (ctor UorXRust.Mir::BorrowKind.fake)) else (if (App.Decode.Term::isConstructor items 0x426f72726f774b696e642e6d757461626c65 0) then (ctor Option.some [UorXRust.Mir::BorrowKind] (ctor UorXRust.Mir::BorrowKind.mutable)) else (ctor Option.none [UorXRust.Mir::BorrowKind]))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::BorrowKind])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::BorrowKind])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::BorrowKind])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::BorrowKind])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::BorrowKind])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::BorrowKind]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeRuntimeChecks,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::RuntimeChecks),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::RuntimeChecks])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x52756e74696d65436865636b732e7562436865636b73 0) then (ctor Option.some [UorXRust.Mir::RuntimeChecks] (ctor UorXRust.Mir::RuntimeChecks.ubChecks)) else (if (App.Decode.Term::isConstructor items 0x52756e74696d65436865636b732e636f6e7472616374436865636b73 0) then (ctor Option.some [UorXRust.Mir::RuntimeChecks] (ctor UorXRust.Mir::RuntimeChecks.contractChecks)) else (if (App.Decode.Term::isConstructor items 0x52756e74696d65436865636b732e6f766572666c6f77436865636b73 0) then (ctor Option.some [UorXRust.Mir::RuntimeChecks] (ctor UorXRust.Mir::RuntimeChecks.overflowChecks)) else (ctor Option.none [UorXRust.Mir::RuntimeChecks]))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::RuntimeChecks])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::RuntimeChecks])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::RuntimeChecks])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::RuntimeChecks])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::RuntimeChecks])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::RuntimeChecks]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAssertKind,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::AssertKind),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::AssertKind])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x4173736572744b696e642e626f756e6473436865636b 0) then (ctor Option.some [UorXRust.Mir::AssertKind] (ctor UorXRust.Mir::AssertKind.boundsCheck)) else (if (App.Decode.Term::isConstructor items 0x4173736572744b696e642e6f766572666c6f77 0) then (ctor Option.some [UorXRust.Mir::AssertKind] (ctor UorXRust.Mir::AssertKind.overflow)) else (if (App.Decode.Term::isConstructor items 0x4173736572744b696e642e6f766572666c6f774e6567 0) then (ctor Option.some [UorXRust.Mir::AssertKind] (ctor UorXRust.Mir::AssertKind.overflowNeg)) else (if (App.Decode.Term::isConstructor items 0x4173736572744b696e642e6469766973696f6e42795a65726f 0) then (ctor Option.some [UorXRust.Mir::AssertKind] (ctor UorXRust.Mir::AssertKind.divisionByZero)) else (if (App.Decode.Term::isConstructor items 0x4173736572744b696e642e72656d61696e64657242795a65726f 0) then (ctor Option.some [UorXRust.Mir::AssertKind] (ctor UorXRust.Mir::AssertKind.remainderByZero)) else (if (App.Decode.Term::isConstructor items 0x4173736572744b696e642e726573756d6564416674657252657475726e 0) then (ctor Option.some [UorXRust.Mir::AssertKind] (ctor UorXRust.Mir::AssertKind.resumedAfterReturn)) else (if (App.Decode.Term::isConstructor items 0x4173736572744b696e642e726573756d6564416674657250616e6963 0) then (ctor Option.some [UorXRust.Mir::AssertKind] (ctor UorXRust.Mir::AssertKind.resumedAfterPanic)) else (if (App.Decode.Term::isConstructor items 0x4173736572744b696e642e726573756d6564416674657244726f70 0) then (ctor Option.some [UorXRust.Mir::AssertKind] (ctor UorXRust.Mir::AssertKind.resumedAfterDrop)) else (if (App.Decode.Term::isConstructor items 0x4173736572744b696e642e6d6973616c69676e6564506f696e74657244657265666572656e6365 0) then (ctor Option.some [UorXRust.Mir::AssertKind] (ctor UorXRust.Mir::AssertKind.misalignedPointerDereference)) else (if (App.Decode.Term::isConstructor items 0x4173736572744b696e642e6e756c6c506f696e74657244657265666572656e6365 0) then (ctor Option.some [UorXRust.Mir::AssertKind] (ctor UorXRust.Mir::AssertKind.nullPointerDereference)) else (if (App.Decode.Term::isConstructor items 0x4173736572744b696e642e696e76616c6964456e756d436f6e737472756374696f6e 0) then (ctor Option.some [UorXRust.Mir::AssertKind] (ctor UorXRust.Mir::AssertKind.invalidEnumConstruction)) else (ctor Option.none [UorXRust.Mir::AssertKind]))))))))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::AssertKind])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::AssertKind])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::AssertKind])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::AssertKind])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::AssertKind])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::AssertKind]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeSigned,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Signed),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Signed])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term 0x5369676e6564)
+      | Option.none => (ctor Option.none [UorXRust.Mir::Signed])
+      | Option.some fields => (match (App.Decode.Term::boolOf (App.Decode.Term::fieldOf fields 0x6e65676174697665))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Signed])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields 0x6d61676e6974756465))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Signed])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Signed] (record UorXRust.Mir::Signed {negative := v0, magnitude := v1})))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeTy,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Ty),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Ty])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x54792e696e74 2) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Ty])
+      | Option.some v0 => (match (App.Decode.Term::boolOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Ty])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Ty] (ctor UorXRust.Mir::Ty.int v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x54792e626f6f6c65616e 0) then (ctor Option.some [UorXRust.Mir::Ty] (ctor UorXRust.Mir::Ty.boolean)) else (if (App.Decode.Term::isConstructor items 0x54792e636861726163746572 0) then (ctor Option.some [UorXRust.Mir::Ty] (ctor UorXRust.Mir::Ty.character)) else (if (App.Decode.Term::isConstructor items 0x54792e756e6974 0) then (ctor Option.some [UorXRust.Mir::Ty] (ctor UorXRust.Mir::Ty.unit)) else (if (App.Decode.Term::isConstructor items 0x54792e666c6f6174 2) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Ty])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Ty])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Ty] (ctor UorXRust.Mir::Ty.float v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x54792e6f74686572 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Ty])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Ty] (ctor UorXRust.Mir::Ty.other v0))) else (ctor Option.none [UorXRust.Mir::Ty])))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::Ty])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::Ty])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::Ty])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::Ty])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::Ty])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::Ty]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListNat,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List Nat)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List Nat)] (nil Nat)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List Nat)])
+      | Option.some x => (match (decodeListNat env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List Nat)])
+      | Option.some xs => (ctor Option.some [(List Nat)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListNat env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List Nat)])
+      | Option.some xs => (match (decodeListNat env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List Nat)])
+      | Option.some ys => (ctor Option.some [(List Nat)] (prim append xs ys : (List Nat))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListNat env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List Nat)])
+      | Option.some xs => (match (decodeListNat env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List Nat)])
+      | Option.some ys => (ctor Option.some [(List Nat)] (prim append xs ys : (List Nat))))) else (ctor Option.none [(List Nat)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List Nat)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List Nat)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List Nat)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List Nat)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List Nat)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List Nat)]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeValue,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Value),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Value])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x56616c75652e696e74 3) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Value])
+      | Option.some v0 => (match (App.Decode.Term::boolOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Value])
+      | Option.some v1 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Value])
+      | Option.some v2 => (ctor Option.some [UorXRust.Mir::Value] (ctor UorXRust.Mir::Value.int v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items 0x56616c75652e626f6f6c65616e 1) then (match (App.Decode.Term::boolOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Value])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Value] (ctor UorXRust.Mir::Value.boolean v0))) else (if (App.Decode.Term::isConstructor items 0x56616c75652e636861726163746572 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Value])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Value] (ctor UorXRust.Mir::Value.character v0))) else (if (App.Decode.Term::isConstructor items 0x56616c75652e756e6974 0) then (ctor Option.some [UorXRust.Mir::Value] (ctor UorXRust.Mir::Value.unit)) else (if (App.Decode.Term::isConstructor items 0x56616c75652e7475706c65 1) then (match (decodeListValue env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Value])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Value] (ctor UorXRust.Mir::Value.tuple v0))) else (if (App.Decode.Term::isConstructor items 0x56616c75652e616474 3) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Value])
+      | Option.some v0 => (match (decodeSigned env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Value])
+      | Option.some v1 => (match (decodeListValue env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Value])
+      | Option.some v2 => (ctor Option.some [UorXRust.Mir::Value] (ctor UorXRust.Mir::Value.adt v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items 0x56616c75652e706f696e746572 3) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Value])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Value])
+      | Option.some v1 => (match (decodeListNat env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Value])
+      | Option.some v2 => (ctor Option.some [UorXRust.Mir::Value] (ctor UorXRust.Mir::Value.pointer v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items 0x56616c75652e7265666572656e6365 1) then (match (decodeValue env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Value])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Value] (ctor UorXRust.Mir::Value.reference v0))) else (if (App.Decode.Term::isConstructor items 0x56616c75652e66756e6374696f6e 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Value])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Value] (ctor UorXRust.Mir::Value.function v0))) else (if (App.Decode.Term::isConstructor items 0x56616c75652e74657874 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Value])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Value] (ctor UorXRust.Mir::Value.text v0))) else (if (App.Decode.Term::isConstructor items 0x56616c75652e756e696e6974 0) then (ctor Option.some [UorXRust.Mir::Value] (ctor UorXRust.Mir::Value.uninit)) else (ctor Option.none [UorXRust.Mir::Value]))))))))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::Value])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::Value])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::Value])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::Value])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::Value])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::Value]))),
+  mutual: DecodeValue,
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListValue,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXRust.Mir::Value)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXRust.Mir::Value)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXRust.Mir::Value)] (nil UorXRust.Mir::Value)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeValue env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Value)])
+      | Option.some x => (match (decodeListValue env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Value)])
+      | Option.some xs => (ctor Option.some [(List UorXRust.Mir::Value)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListValue env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Value)])
+      | Option.some xs => (match (decodeListValue env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Value)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Value)] (prim append xs ys : (List UorXRust.Mir::Value))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListValue env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Value)])
+      | Option.some xs => (match (decodeListValue env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Value)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Value)] (prim append xs ys : (List UorXRust.Mir::Value))))) else (ctor Option.none [(List UorXRust.Mir::Value)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXRust.Mir::Value)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXRust.Mir::Value)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXRust.Mir::Value)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXRust.Mir::Value)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXRust.Mir::Value)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXRust.Mir::Value)]))),
+  mutual: DecodeValue,
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeConst,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Const),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Const])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x436f6e73742e696e74 3) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Const])
+      | Option.some v0 => (match (App.Decode.Term::boolOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Const])
+      | Option.some v1 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Const])
+      | Option.some v2 => (ctor Option.some [UorXRust.Mir::Const] (ctor UorXRust.Mir::Const.int v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items 0x436f6e73742e626f6f6c65616e 1) then (match (App.Decode.Term::boolOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Const])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Const] (ctor UorXRust.Mir::Const.boolean v0))) else (if (App.Decode.Term::isConstructor items 0x436f6e73742e636861726163746572 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Const])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Const] (ctor UorXRust.Mir::Const.character v0))) else (if (App.Decode.Term::isConstructor items 0x436f6e73742e74657874 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Const])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Const] (ctor UorXRust.Mir::Const.text v0))) else (if (App.Decode.Term::isConstructor items 0x436f6e73742e756e6974 0) then (ctor Option.some [UorXRust.Mir::Const] (ctor UorXRust.Mir::Const.unit)) else (if (App.Decode.Term::isConstructor items 0x436f6e73742e66756e6374696f6e 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Const])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Const] (ctor UorXRust.Mir::Const.function v0))) else (if (App.Decode.Term::isConstructor items 0x436f6e73742e76617269616e74 2) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Const])
+      | Option.some v0 => (match (decodeSigned env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Const])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Const] (ctor UorXRust.Mir::Const.variant v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x436f6e73742e7265666572656e6365 1) then (match (decodeValue env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Const])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Const] (ctor UorXRust.Mir::Const.reference v0))) else (if (App.Decode.Term::isConstructor items 0x436f6e73742e6f74686572 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Const])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Const] (ctor UorXRust.Mir::Const.other v0))) else (ctor Option.none [UorXRust.Mir::Const]))))))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::Const])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::Const])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::Const])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::Const])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::Const])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::Const]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeProj,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Proj),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Proj])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x50726f6a2e6465726566 0) then (ctor Option.some [UorXRust.Mir::Proj] (ctor UorXRust.Mir::Proj.deref)) else (if (App.Decode.Term::isConstructor items 0x50726f6a2e6669656c64 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Proj])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Proj] (ctor UorXRust.Mir::Proj.field v0))) else (if (App.Decode.Term::isConstructor items 0x50726f6a2e696e646578 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Proj])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Proj] (ctor UorXRust.Mir::Proj.index v0))) else (if (App.Decode.Term::isConstructor items 0x50726f6a2e636f6e7374616e74496e646578 2) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Proj])
+      | Option.some v0 => (match (App.Decode.Term::boolOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Proj])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Proj] (ctor UorXRust.Mir::Proj.constantIndex v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x50726f6a2e646f776e63617374 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Proj])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Proj] (ctor UorXRust.Mir::Proj.downcast v0))) else (if (App.Decode.Term::isConstructor items 0x50726f6a2e737562736c696365 3) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Proj])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Proj])
+      | Option.some v1 => (match (App.Decode.Term::boolOf (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Proj])
+      | Option.some v2 => (ctor Option.some [UorXRust.Mir::Proj] (ctor UorXRust.Mir::Proj.subslice v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items 0x50726f6a2e6f74686572 2) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Proj])
+      | Option.some v0 => (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Proj])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Proj] (ctor UorXRust.Mir::Proj.other v0 v1)))) else (ctor Option.none [UorXRust.Mir::Proj]))))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::Proj])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::Proj])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::Proj])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::Proj])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::Proj])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::Proj]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListProj,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXRust.Mir::Proj)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXRust.Mir::Proj)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXRust.Mir::Proj)] (nil UorXRust.Mir::Proj)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeProj env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Proj)])
+      | Option.some x => (match (decodeListProj env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Proj)])
+      | Option.some xs => (ctor Option.some [(List UorXRust.Mir::Proj)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListProj env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Proj)])
+      | Option.some xs => (match (decodeListProj env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Proj)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Proj)] (prim append xs ys : (List UorXRust.Mir::Proj))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListProj env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Proj)])
+      | Option.some xs => (match (decodeListProj env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Proj)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Proj)] (prim append xs ys : (List UorXRust.Mir::Proj))))) else (ctor Option.none [(List UorXRust.Mir::Proj)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXRust.Mir::Proj)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXRust.Mir::Proj)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXRust.Mir::Proj)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXRust.Mir::Proj)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXRust.Mir::Proj)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXRust.Mir::Proj)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodePlace,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Place),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Place])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term 0x506c616365)
+      | Option.none => (ctor Option.none [UorXRust.Mir::Place])
+      | Option.some fields => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields 0x62617365))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Place])
+      | Option.some v0 => (match (decodeListProj env more (App.Decode.Term::fieldOf fields 0x70726f6a656374696f6e))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Place])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Place] (record UorXRust.Mir::Place {base := v0, projection := v1})))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeOperand,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Operand),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Operand])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x4f706572616e642e636f7079 1) then (match (decodePlace env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Operand])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Operand] (ctor UorXRust.Mir::Operand.copy v0))) else (if (App.Decode.Term::isConstructor items 0x4f706572616e642e6d6f7665 1) then (match (decodePlace env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Operand])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Operand] (ctor UorXRust.Mir::Operand.move v0))) else (if (App.Decode.Term::isConstructor items 0x4f706572616e642e636f6e7374616e74 1) then (match (decodeConst env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Operand])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Operand] (ctor UorXRust.Mir::Operand.constant v0))) else (if (App.Decode.Term::isConstructor items 0x4f706572616e642e636865636b 1) then (match (decodeRuntimeChecks env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Operand])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Operand] (ctor UorXRust.Mir::Operand.check v0))) else (ctor Option.none [UorXRust.Mir::Operand])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::Operand])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::Operand])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::Operand])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::Operand])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::Operand])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::Operand]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeAgg,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Agg),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Agg])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x4167672e7475706c65 0) then (ctor Option.some [UorXRust.Mir::Agg] (ctor UorXRust.Mir::Agg.tuple)) else (if (App.Decode.Term::isConstructor items 0x4167672e6172726179 0) then (ctor Option.some [UorXRust.Mir::Agg] (ctor UorXRust.Mir::Agg.array)) else (if (App.Decode.Term::isConstructor items 0x4167672e616474 2) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Agg])
+      | Option.some v0 => (match (decodeSigned env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Agg])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Agg] (ctor UorXRust.Mir::Agg.adt v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x4167672e636c6f73757265 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Agg])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Agg] (ctor UorXRust.Mir::Agg.closure v0))) else (if (App.Decode.Term::isConstructor items 0x4167672e636f726f7574696e65 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Agg])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Agg] (ctor UorXRust.Mir::Agg.coroutine v0))) else (if (App.Decode.Term::isConstructor items 0x4167672e6f74686572 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Agg])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Agg] (ctor UorXRust.Mir::Agg.other v0))) else (ctor Option.none [UorXRust.Mir::Agg])))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::Agg])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::Agg])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::Agg])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::Agg])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::Agg])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::Agg]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListString,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List String)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List String)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List String)] (nil String)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List String)])
+      | Option.some x => (match (decodeListString env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List String)])
+      | Option.some xs => (ctor Option.some [(List String)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListString env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List String)])
+      | Option.some xs => (match (decodeListString env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List String)])
+      | Option.some ys => (ctor Option.some [(List String)] (prim append xs ys : (List String))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListString env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List String)])
+      | Option.some xs => (match (decodeListString env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List String)])
+      | Option.some ys => (ctor Option.some [(List String)] (prim append xs ys : (List String))))) else (ctor Option.none [(List String)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List String)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List String)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List String)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List String)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List String)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List String)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListSigned,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXRust.Mir::Signed)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXRust.Mir::Signed)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXRust.Mir::Signed)] (nil UorXRust.Mir::Signed)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeSigned env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Signed)])
+      | Option.some x => (match (decodeListSigned env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Signed)])
+      | Option.some xs => (ctor Option.some [(List UorXRust.Mir::Signed)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListSigned env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Signed)])
+      | Option.some xs => (match (decodeListSigned env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Signed)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Signed)] (prim append xs ys : (List UorXRust.Mir::Signed))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListSigned env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Signed)])
+      | Option.some xs => (match (decodeListSigned env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Signed)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Signed)] (prim append xs ys : (List UorXRust.Mir::Signed))))) else (ctor Option.none [(List UorXRust.Mir::Signed)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXRust.Mir::Signed)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXRust.Mir::Signed)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXRust.Mir::Signed)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXRust.Mir::Signed)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXRust.Mir::Signed)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXRust.Mir::Signed)]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeLayout,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Layout),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Layout])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x4c61796f75742e696e74 2) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v0 => (match (App.Decode.Term::boolOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Layout] (ctor UorXRust.Mir::Layout.int v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x4c61796f75742e626f6f6c65616e 0) then (ctor Option.some [UorXRust.Mir::Layout] (ctor UorXRust.Mir::Layout.boolean)) else (if (App.Decode.Term::isConstructor items 0x4c61796f75742e636861726163746572 0) then (ctor Option.some [UorXRust.Mir::Layout] (ctor UorXRust.Mir::Layout.character)) else (if (App.Decode.Term::isConstructor items 0x4c61796f75742e706f696e746572 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Layout] (ctor UorXRust.Mir::Layout.pointer v0))) else (if (App.Decode.Term::isConstructor items 0x4c61796f75742e7265636f7264 4) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v0 => (match (App.Decode.Term::boolOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v1 => (match (decodeListNat env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v2 => (match (decodeListLayout env more (App.Decode.Term::argument items 5))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v3 => (ctor Option.some [UorXRust.Mir::Layout] (ctor UorXRust.Mir::Layout.record v0 v1 v2 v3)))))) else (if (App.Decode.Term::isConstructor items 0x4c61796f75742e6172726179 3) then (match (decodeLayout env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v1 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v2 => (ctor Option.some [UorXRust.Mir::Layout] (ctor UorXRust.Mir::Layout.array v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items 0x4c61796f75742e656e756d65726174696f6e 4) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v0 => (match (App.Decode.Term::boolOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v1 => (match (decodeListString env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v2 => (match (decodeListSigned env more (App.Decode.Term::argument items 5))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v3 => (ctor Option.some [UorXRust.Mir::Layout] (ctor UorXRust.Mir::Layout.enumeration v0 v1 v2 v3)))))) else (if (App.Decode.Term::isConstructor items 0x4c61796f75742e72616e676564 3) then (match (decodeLayout env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v1 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v2 => (ctor Option.some [UorXRust.Mir::Layout] (ctor UorXRust.Mir::Layout.ranged v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items 0x4c61796f75742e746167676564 12) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v1 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v2 => (match (App.Decode.Term::boolOf (App.Decode.Term::argument items 5))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v3 => (match (App.Decode.Term::boolOf (App.Decode.Term::argument items 6))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v4 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 7))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v5 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 8))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v6 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 9))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v7 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 10))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v8 => (match (decodeListString env more (App.Decode.Term::argument items 11))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v9 => (match (decodeListSigned env more (App.Decode.Term::argument items 12))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v10 => (match (decodeListLayout env more (App.Decode.Term::argument items 13))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Layout])
+      | Option.some v11 => (ctor Option.some [UorXRust.Mir::Layout] (ctor UorXRust.Mir::Layout.tagged v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11)))))))))))))) else (ctor Option.none [UorXRust.Mir::Layout]))))))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::Layout])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::Layout])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::Layout])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::Layout])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::Layout])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::Layout]))),
+  mutual: DecodeLayout,
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListLayout,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXRust.Mir::Layout)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXRust.Mir::Layout)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXRust.Mir::Layout)] (nil UorXRust.Mir::Layout)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeLayout env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Layout)])
+      | Option.some x => (match (decodeListLayout env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Layout)])
+      | Option.some xs => (ctor Option.some [(List UorXRust.Mir::Layout)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListLayout env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Layout)])
+      | Option.some xs => (match (decodeListLayout env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Layout)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Layout)] (prim append xs ys : (List UorXRust.Mir::Layout))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListLayout env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Layout)])
+      | Option.some xs => (match (decodeListLayout env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Layout)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Layout)] (prim append xs ys : (List UorXRust.Mir::Layout))))) else (ctor Option.none [(List UorXRust.Mir::Layout)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXRust.Mir::Layout)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXRust.Mir::Layout)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXRust.Mir::Layout)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXRust.Mir::Layout)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXRust.Mir::Layout)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXRust.Mir::Layout)]))),
+  mutual: DecodeLayout,
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeGeneric,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Generic),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Generic])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x47656e657269632e6c61796f7574 1) then (match (decodeLayout env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Generic])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Generic] (ctor UorXRust.Mir::Generic.layout v0))) else (if (App.Decode.Term::isConstructor items 0x47656e657269632e616c69676e6564 2) then (match (decodeLayout env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Generic])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Generic])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Generic] (ctor UorXRust.Mir::Generic.aligned v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x47656e657269632e636f756e74 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Generic])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Generic] (ctor UorXRust.Mir::Generic.count v0))) else (if (App.Decode.Term::isConstructor items 0x47656e657269632e736c6f74 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Generic])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Generic] (ctor UorXRust.Mir::Generic.slot v0))) else (if (App.Decode.Term::isConstructor items 0x47656e657269632e756e6b6e6f776e 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Generic])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Generic] (ctor UorXRust.Mir::Generic.unknown v0))) else (ctor Option.none [UorXRust.Mir::Generic]))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::Generic])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::Generic])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::Generic])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::Generic])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::Generic])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::Generic]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListOperand,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXRust.Mir::Operand)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXRust.Mir::Operand)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXRust.Mir::Operand)] (nil UorXRust.Mir::Operand)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeOperand env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Operand)])
+      | Option.some x => (match (decodeListOperand env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Operand)])
+      | Option.some xs => (ctor Option.some [(List UorXRust.Mir::Operand)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListOperand env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Operand)])
+      | Option.some xs => (match (decodeListOperand env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Operand)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Operand)] (prim append xs ys : (List UorXRust.Mir::Operand))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListOperand env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Operand)])
+      | Option.some xs => (match (decodeListOperand env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Operand)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Operand)] (prim append xs ys : (List UorXRust.Mir::Operand))))) else (ctor Option.none [(List UorXRust.Mir::Operand)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXRust.Mir::Operand)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXRust.Mir::Operand)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXRust.Mir::Operand)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXRust.Mir::Operand)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXRust.Mir::Operand)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXRust.Mir::Operand)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeRvalue,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Rvalue),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Rvalue])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x5276616c75652e76616c7565 1) then (match (decodeOperand env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Rvalue] (ctor UorXRust.Mir::Rvalue.value v0))) else (if (App.Decode.Term::isConstructor items 0x5276616c75652e626f72726f77 2) then (match (decodeBorrowKind env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v0 => (match (decodePlace env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Rvalue] (ctor UorXRust.Mir::Rvalue.borrow v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x5276616c75652e636f7079466f724465726566 1) then (match (decodePlace env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Rvalue] (ctor UorXRust.Mir::Rvalue.copyForDeref v0))) else (if (App.Decode.Term::isConstructor items 0x5276616c75652e62696e617279 3) then (match (decodeBinOp env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v0 => (match (decodeOperand env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v1 => (match (decodeOperand env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v2 => (ctor Option.some [UorXRust.Mir::Rvalue] (ctor UorXRust.Mir::Rvalue.binary v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items 0x5276616c75652e756e617279 2) then (match (decodeUnOp env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v0 => (match (decodeOperand env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Rvalue] (ctor UorXRust.Mir::Rvalue.unary v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x5276616c75652e6469736372696d696e616e74 2) then (match (decodePlace env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v0 => (match (decodeTy env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Rvalue] (ctor UorXRust.Mir::Rvalue.discriminant v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x5276616c75652e616767726567617465 2) then (match (decodeAgg env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v0 => (match (decodeListOperand env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Rvalue] (ctor UorXRust.Mir::Rvalue.aggregate v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x5276616c75652e63617374 3) then (match (decodeCastKind env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v0 => (match (decodeOperand env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v1 => (match (decodeTy env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v2 => (ctor Option.some [UorXRust.Mir::Rvalue] (ctor UorXRust.Mir::Rvalue.cast v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items 0x5276616c75652e726177507472 1) then (match (decodePlace env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Rvalue] (ctor UorXRust.Mir::Rvalue.rawPtr v0))) else (if (App.Decode.Term::isConstructor items 0x5276616c75652e726570656174 2) then (match (decodeOperand env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v0 => (match (decodeGeneric env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Rvalue] (ctor UorXRust.Mir::Rvalue.repeat v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x5276616c75652e666c6f617442696e617279 5) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v1 => (match (decodeBinOp env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v2 => (match (decodeOperand env more (App.Decode.Term::argument items 5))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v3 => (match (decodeOperand env more (App.Decode.Term::argument items 6))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v4 => (ctor Option.some [UorXRust.Mir::Rvalue] (ctor UorXRust.Mir::Rvalue.floatBinary v0 v1 v2 v3 v4))))))) else (if (App.Decode.Term::isConstructor items 0x5276616c75652e666c6f61744e6567 3) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v1 => (match (decodeOperand env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v2 => (ctor Option.some [UorXRust.Mir::Rvalue] (ctor UorXRust.Mir::Rvalue.floatNeg v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items 0x5276616c75652e6e756d65726963 3) then (match (decodeTy env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v0 => (match (decodeTy env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v1 => (match (decodeOperand env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v2 => (ctor Option.some [UorXRust.Mir::Rvalue] (ctor UorXRust.Mir::Rvalue.numeric v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items 0x5276616c75652e7472616e736d757465 3) then (match (decodeGeneric env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v0 => (match (decodeGeneric env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v1 => (match (decodeOperand env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v2 => (ctor Option.some [UorXRust.Mir::Rvalue] (ctor UorXRust.Mir::Rvalue.transmute v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items 0x5276616c75652e6f74686572 2) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v0 => (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Rvalue] (ctor UorXRust.Mir::Rvalue.other v0 v1)))) else (ctor Option.none [UorXRust.Mir::Rvalue]))))))))))))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::Rvalue])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::Rvalue]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeStatement,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Statement),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Statement])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x53746174656d656e742e61737369676e 2) then (match (decodePlace env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Statement])
+      | Option.some v0 => (match (decodeRvalue env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Statement])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Statement] (ctor UorXRust.Mir::Statement.assign v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x53746174656d656e742e6d61726b6572 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Statement])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Statement] (ctor UorXRust.Mir::Statement.marker v0))) else (if (App.Decode.Term::isConstructor items 0x53746174656d656e742e617373756d65 1) then (match (decodeOperand env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Statement])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Statement] (ctor UorXRust.Mir::Statement.assume v0))) else (if (App.Decode.Term::isConstructor items 0x53746174656d656e742e676c6f62616c 3) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Statement])
+      | Option.some v0 => (match (decodePlace env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Statement])
+      | Option.some v1 => (match (decodePlace env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Statement])
+      | Option.some v2 => (ctor Option.some [UorXRust.Mir::Statement] (ctor UorXRust.Mir::Statement.global v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items 0x53746174656d656e742e6f74686572 2) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Statement])
+      | Option.some v0 => (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Statement])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Statement] (ctor UorXRust.Mir::Statement.other v0 v1)))) else (ctor Option.none [UorXRust.Mir::Statement]))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::Statement])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::Statement])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::Statement])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::Statement])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::Statement])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::Statement]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeByte,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Byte),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Byte])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x427974652e696e6974 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Byte])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Byte] (ctor UorXRust.Mir::Byte.init v0))) else (if (App.Decode.Term::isConstructor items 0x427974652e667261676d656e74 2) then (match (decodeValue env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Byte])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Byte])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Byte] (ctor UorXRust.Mir::Byte.fragment v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x427974652e756e696e6974 0) then (ctor Option.some [UorXRust.Mir::Byte] (ctor UorXRust.Mir::Byte.uninit)) else (ctor Option.none [UorXRust.Mir::Byte]))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::Byte])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::Byte])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::Byte])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::Byte])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::Byte])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::Byte]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodePiece,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Piece),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Piece])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term 0x5069656365)
+      | Option.none => (ctor Option.none [UorXRust.Mir::Piece])
+      | Option.some fields => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields 0x6f6666736574))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Piece])
+      | Option.some v0 => (match (decodeLayout env more (App.Decode.Term::fieldOf fields 0x6c61796f7574))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Piece])
+      | Option.some v1 => (match (decodeValue env more (App.Decode.Term::fieldOf fields 0x76616c7565))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Piece])
+      | Option.some v2 => (ctor Option.some [UorXRust.Mir::Piece] (record UorXRust.Mir::Piece {offset := v0, layout := v1, value := v2}))))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeTask,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Task),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Task])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x5461736b2e7069656365 2) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Task])
+      | Option.some v0 => (match (decodeLayout env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Task])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Task] (ctor UorXRust.Mir::Task.piece v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x5461736b2e7475706c65 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Task])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Task] (ctor UorXRust.Mir::Task.tuple v0))) else (if (App.Decode.Term::isConstructor items 0x5461736b2e616474 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Task])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Task] (ctor UorXRust.Mir::Task.adt v0))) else (if (App.Decode.Term::isConstructor items 0x5461736b2e636865636b 2) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Task])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Task])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Task] (ctor UorXRust.Mir::Task.check v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x5461736b2e76617269616e74 2) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Task])
+      | Option.some v0 => (match (decodeSigned env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Task])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Task] (ctor UorXRust.Mir::Task.variant v0 v1)))) else (ctor Option.none [UorXRust.Mir::Task]))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::Task])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::Task])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::Task])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::Task])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::Task])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::Task]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodePin,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Pin),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Pin])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x50696e2e7669736974 1) then (match (decodeValue env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Pin])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Pin] (ctor UorXRust.Mir::Pin.visit v0))) else (if (App.Decode.Term::isConstructor items 0x50696e2e7475706c65 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Pin])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Pin] (ctor UorXRust.Mir::Pin.tuple v0))) else (if (App.Decode.Term::isConstructor items 0x50696e2e616474 3) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Pin])
+      | Option.some v0 => (match (decodeSigned env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Pin])
+      | Option.some v1 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Pin])
+      | Option.some v2 => (ctor Option.some [UorXRust.Mir::Pin] (ctor UorXRust.Mir::Pin.adt v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items 0x50696e2e70696e 0) then (ctor Option.some [UorXRust.Mir::Pin] (ctor UorXRust.Mir::Pin.pin)) else (ctor Option.none [UorXRust.Mir::Pin])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::Pin])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::Pin])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::Pin])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::Pin])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::Pin])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::Pin]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListGeneric,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXRust.Mir::Generic)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXRust.Mir::Generic)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXRust.Mir::Generic)] (nil UorXRust.Mir::Generic)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeGeneric env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Generic)])
+      | Option.some x => (match (decodeListGeneric env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Generic)])
+      | Option.some xs => (ctor Option.some [(List UorXRust.Mir::Generic)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListGeneric env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Generic)])
+      | Option.some xs => (match (decodeListGeneric env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Generic)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Generic)] (prim append xs ys : (List UorXRust.Mir::Generic))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListGeneric env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Generic)])
+      | Option.some xs => (match (decodeListGeneric env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Generic)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Generic)] (prim append xs ys : (List UorXRust.Mir::Generic))))) else (ctor Option.none [(List UorXRust.Mir::Generic)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXRust.Mir::Generic)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXRust.Mir::Generic)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXRust.Mir::Generic)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXRust.Mir::Generic)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXRust.Mir::Generic)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXRust.Mir::Generic)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeCallee,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Callee),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Callee])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x43616c6c65652e626f6479 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Callee])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Callee] (ctor UorXRust.Mir::Callee.body v0))) else (if (App.Decode.Term::isConstructor items 0x43616c6c65652e6f706572616e64 1) then (match (decodeOperand env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Callee])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Callee] (ctor UorXRust.Mir::Callee.operand v0))) else (if (App.Decode.Term::isConstructor items 0x43616c6c65652e626f756e64 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Callee])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Callee] (ctor UorXRust.Mir::Callee.bound v0))) else (if (App.Decode.Term::isConstructor items 0x43616c6c65652e696e7472696e736963 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Callee])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Callee] (ctor UorXRust.Mir::Callee.intrinsic v0))) else (if (App.Decode.Term::isConstructor items 0x43616c6c65652e636f6e7374616e74 2) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Callee])
+      | Option.some v0 => (match (decodeListGeneric env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Callee])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Callee] (ctor UorXRust.Mir::Callee.constant v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x43616c6c65652e7472616e736d757465 2) then (match (decodeGeneric env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Callee])
+      | Option.some v0 => (match (decodeGeneric env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Callee])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Callee] (ctor UorXRust.Mir::Callee.transmute v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x43616c6c65652e77726974654279746573 1) then (match (decodeGeneric env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Callee])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Callee] (ctor UorXRust.Mir::Callee.writeBytes v0))) else (if (App.Decode.Term::isConstructor items 0x43616c6c65652e7261774571 1) then (match (decodeGeneric env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Callee])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Callee] (ctor UorXRust.Mir::Callee.rawEq v0))) else (if (App.Decode.Term::isConstructor items 0x43616c6c65652e6d65746164617461 1) then (match (decodeGeneric env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Callee])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Callee] (ctor UorXRust.Mir::Callee.metadata v0))) else (if (App.Decode.Term::isConstructor items 0x43616c6c65652e696e7374616e6365 2) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Callee])
+      | Option.some v0 => (match (decodeListGeneric env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Callee])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Callee] (ctor UorXRust.Mir::Callee.instance v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x43616c6c65652e73697a654f66 1) then (match (decodeGeneric env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Callee])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Callee] (ctor UorXRust.Mir::Callee.sizeOf v0))) else (if (App.Decode.Term::isConstructor items 0x43616c6c65652e636f6e76657274 2) then (match (decodeTy env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Callee])
+      | Option.some v0 => (match (decodeTy env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Callee])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Callee] (ctor UorXRust.Mir::Callee.convert v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x43616c6c65652e666c6f6174 3) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Callee])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Callee])
+      | Option.some v1 => (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Callee])
+      | Option.some v2 => (ctor Option.some [UorXRust.Mir::Callee] (ctor UorXRust.Mir::Callee.float v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items 0x43616c6c65652e6c61796f75745175657279 2) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Callee])
+      | Option.some v0 => (match (decodeGeneric env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Callee])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Callee] (ctor UorXRust.Mir::Callee.layoutQuery v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x43616c6c65652e63616c6c65724c6f636174696f6e 4) then (match (decodeLayout env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Callee])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Callee])
+      | Option.some v1 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Callee])
+      | Option.some v2 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 5))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Callee])
+      | Option.some v3 => (ctor Option.some [UorXRust.Mir::Callee] (ctor UorXRust.Mir::Callee.callerLocation v0 v1 v2 v3)))))) else (ctor Option.none [UorXRust.Mir::Callee]))))))))))))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::Callee])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::Callee])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::Callee])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::Callee])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::Callee])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::Callee]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeArm,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Arm),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Arm])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term 0x41726d)
+      | Option.none => (ctor Option.none [UorXRust.Mir::Arm])
+      | Option.some fields => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields 0x76616c7565))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Arm])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields 0x746172676574))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Arm])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Arm] (record UorXRust.Mir::Arm {value := v0, target := v1})))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeSpan,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Span),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Span])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term 0x5370616e)
+      | Option.none => (ctor Option.none [UorXRust.Mir::Span])
+      | Option.some fields => (match (App.Decode.Term::stringOf env (App.Decode.Term::fieldOf fields 0x66696c65))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Span])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields 0x6c696e65))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Span])
+      | Option.some v1 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields 0x636f6c756d6e))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Span])
+      | Option.some v2 => (ctor Option.some [UorXRust.Mir::Span] (record UorXRust.Mir::Span {file := v0, line := v1, column := v2}))))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListArm,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXRust.Mir::Arm)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXRust.Mir::Arm)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXRust.Mir::Arm)] (nil UorXRust.Mir::Arm)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeArm env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Arm)])
+      | Option.some x => (match (decodeListArm env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Arm)])
+      | Option.some xs => (ctor Option.some [(List UorXRust.Mir::Arm)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListArm env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Arm)])
+      | Option.some xs => (match (decodeListArm env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Arm)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Arm)] (prim append xs ys : (List UorXRust.Mir::Arm))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListArm env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Arm)])
+      | Option.some xs => (match (decodeListArm env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Arm)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Arm)] (prim append xs ys : (List UorXRust.Mir::Arm))))) else (ctor Option.none [(List UorXRust.Mir::Arm)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXRust.Mir::Arm)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXRust.Mir::Arm)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXRust.Mir::Arm)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXRust.Mir::Arm)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXRust.Mir::Arm)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXRust.Mir::Arm)]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeOptionNat,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (Option Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(Option Nat)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x4f7074696f6e2e6e6f6e65 1) then (ctor Option.some [(Option Nat)] (ctor Option.none [Nat])) else (if (App.Decode.Term::isConstructor items 0x4f7074696f6e2e736f6d65 2) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(Option Nat)])
+      | Option.some x => (ctor Option.some [(Option Nat)] (ctor Option.some [Nat] x))) else (ctor Option.none [(Option Nat)])))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(Option Nat)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(Option Nat)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(Option Nat)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(Option Nat)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(Option Nat)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(Option Nat)]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeOptionSpan,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (Option UorXRust.Mir::Span)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(Option UorXRust.Mir::Span)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x4f7074696f6e2e6e6f6e65 1) then (ctor Option.some [(Option UorXRust.Mir::Span)] (ctor Option.none [UorXRust.Mir::Span])) else (if (App.Decode.Term::isConstructor items 0x4f7074696f6e2e736f6d65 2) then (match (decodeSpan env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(Option UorXRust.Mir::Span)])
+      | Option.some x => (ctor Option.some [(Option UorXRust.Mir::Span)] (ctor Option.some [UorXRust.Mir::Span] x))) else (ctor Option.none [(Option UorXRust.Mir::Span)])))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(Option UorXRust.Mir::Span)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(Option UorXRust.Mir::Span)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(Option UorXRust.Mir::Span)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(Option UorXRust.Mir::Span)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(Option UorXRust.Mir::Span)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(Option UorXRust.Mir::Span)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeTerminator,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Terminator),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Terminator])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x5465726d696e61746f722e6a756d70 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Terminator])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Terminator] (ctor UorXRust.Mir::Terminator.jump v0))) else (if (App.Decode.Term::isConstructor items 0x5465726d696e61746f722e737769746368 3) then (match (decodeOperand env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Terminator])
+      | Option.some v0 => (match (decodeListArm env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Terminator])
+      | Option.some v1 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Terminator])
+      | Option.some v2 => (ctor Option.some [UorXRust.Mir::Terminator] (ctor UorXRust.Mir::Terminator.switch v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items 0x5465726d696e61746f722e65786974 0) then (ctor Option.some [UorXRust.Mir::Terminator] (ctor UorXRust.Mir::Terminator.exit)) else (if (App.Decode.Term::isConstructor items 0x5465726d696e61746f722e756e726561636861626c65 0) then (ctor Option.some [UorXRust.Mir::Terminator] (ctor UorXRust.Mir::Terminator.unreachable)) else (if (App.Decode.Term::isConstructor items 0x5465726d696e61746f722e64726f70 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Terminator])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Terminator] (ctor UorXRust.Mir::Terminator.drop v0))) else (if (App.Decode.Term::isConstructor items 0x5465726d696e61746f722e63616c6c 5) then (match (decodePlace env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Terminator])
+      | Option.some v0 => (match (decodeCallee env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Terminator])
+      | Option.some v1 => (match (decodeListOperand env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Terminator])
+      | Option.some v2 => (match (decodeOptionNat env more (App.Decode.Term::argument items 5))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Terminator])
+      | Option.some v3 => (match (decodeOptionSpan env more (App.Decode.Term::argument items 6))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Terminator])
+      | Option.some v4 => (ctor Option.some [UorXRust.Mir::Terminator] (ctor UorXRust.Mir::Terminator.call v0 v1 v2 v3 v4))))))) else (if (App.Decode.Term::isConstructor items 0x5465726d696e61746f722e617373657274 4) then (match (decodeOperand env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Terminator])
+      | Option.some v0 => (match (App.Decode.Term::boolOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Terminator])
+      | Option.some v1 => (match (decodeAssertKind env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Terminator])
+      | Option.some v2 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 5))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Terminator])
+      | Option.some v3 => (ctor Option.some [UorXRust.Mir::Terminator] (ctor UorXRust.Mir::Terminator.assert v0 v1 v2 v3)))))) else (if (App.Decode.Term::isConstructor items 0x5465726d696e61746f722e6f74686572 2) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Terminator])
+      | Option.some v0 => (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Terminator])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Terminator] (ctor UorXRust.Mir::Terminator.other v0 v1)))) else (ctor Option.none [UorXRust.Mir::Terminator])))))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::Terminator])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::Terminator])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::Terminator])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::Terminator])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::Terminator])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::Terminator]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListStatement,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXRust.Mir::Statement)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXRust.Mir::Statement)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXRust.Mir::Statement)] (nil UorXRust.Mir::Statement)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeStatement env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Statement)])
+      | Option.some x => (match (decodeListStatement env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Statement)])
+      | Option.some xs => (ctor Option.some [(List UorXRust.Mir::Statement)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListStatement env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Statement)])
+      | Option.some xs => (match (decodeListStatement env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Statement)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Statement)] (prim append xs ys : (List UorXRust.Mir::Statement))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListStatement env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Statement)])
+      | Option.some xs => (match (decodeListStatement env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Statement)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Statement)] (prim append xs ys : (List UorXRust.Mir::Statement))))) else (ctor Option.none [(List UorXRust.Mir::Statement)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXRust.Mir::Statement)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXRust.Mir::Statement)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXRust.Mir::Statement)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXRust.Mir::Statement)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXRust.Mir::Statement)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXRust.Mir::Statement)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeBlock,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Block),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Block])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term 0x426c6f636b)
+      | Option.none => (ctor Option.none [UorXRust.Mir::Block])
+      | Option.some fields => (match (decodeListStatement env more (App.Decode.Term::fieldOf fields 0x73746174656d656e7473))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Block])
+      | Option.some v0 => (match (decodeTerminator env more (App.Decode.Term::fieldOf fields 0x7465726d696e61746f72))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Block])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Block] (record UorXRust.Mir::Block {statements := v0, terminator := v1})))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListTy,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXRust.Mir::Ty)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXRust.Mir::Ty)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXRust.Mir::Ty)] (nil UorXRust.Mir::Ty)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeTy env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Ty)])
+      | Option.some x => (match (decodeListTy env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Ty)])
+      | Option.some xs => (ctor Option.some [(List UorXRust.Mir::Ty)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListTy env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Ty)])
+      | Option.some xs => (match (decodeListTy env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Ty)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Ty)] (prim append xs ys : (List UorXRust.Mir::Ty))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListTy env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Ty)])
+      | Option.some xs => (match (decodeListTy env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Ty)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Ty)] (prim append xs ys : (List UorXRust.Mir::Ty))))) else (ctor Option.none [(List UorXRust.Mir::Ty)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXRust.Mir::Ty)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXRust.Mir::Ty)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXRust.Mir::Ty)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXRust.Mir::Ty)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXRust.Mir::Ty)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXRust.Mir::Ty)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListBlock,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXRust.Mir::Block)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXRust.Mir::Block)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXRust.Mir::Block)] (nil UorXRust.Mir::Block)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeBlock env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Block)])
+      | Option.some x => (match (decodeListBlock env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Block)])
+      | Option.some xs => (ctor Option.some [(List UorXRust.Mir::Block)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListBlock env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Block)])
+      | Option.some xs => (match (decodeListBlock env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Block)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Block)] (prim append xs ys : (List UorXRust.Mir::Block))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListBlock env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Block)])
+      | Option.some xs => (match (decodeListBlock env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Block)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Block)] (prim append xs ys : (List UorXRust.Mir::Block))))) else (ctor Option.none [(List UorXRust.Mir::Block)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXRust.Mir::Block)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXRust.Mir::Block)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXRust.Mir::Block)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXRust.Mir::Block)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXRust.Mir::Block)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXRust.Mir::Block)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeOptionBool,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (Option Bool)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(Option Bool)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x4f7074696f6e2e6e6f6e65 1) then (ctor Option.some [(Option Bool)] (ctor Option.none [Bool])) else (if (App.Decode.Term::isConstructor items 0x4f7074696f6e2e736f6d65 2) then (match (App.Decode.Term::boolOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(Option Bool)])
+      | Option.some x => (ctor Option.some [(Option Bool)] (ctor Option.some [Bool] x))) else (ctor Option.none [(Option Bool)])))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(Option Bool)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(Option Bool)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(Option Bool)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(Option Bool)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(Option Bool)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(Option Bool)]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeBody,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Body),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Body])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term 0x426f6479)
+      | Option.none => (ctor Option.none [UorXRust.Mir::Body])
+      | Option.some fields => (match (App.Decode.Term::stringOf env (App.Decode.Term::fieldOf fields 0x70617468))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Body])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields 0x6172697479))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Body])
+      | Option.some v1 => (match (decodeListTy env more (App.Decode.Term::fieldOf fields 0x6c6f63616c73))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Body])
+      | Option.some v2 => (match (decodeListBlock env more (App.Decode.Term::fieldOf fields 0x626c6f636b73))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Body])
+      | Option.some v3 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields 0x656e747279))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Body])
+      | Option.some v4 => (match (decodeOptionBool env more (App.Decode.Term::fieldOf fields 0x747261636b6564))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Body])
+      | Option.some v5 => (ctor Option.some [UorXRust.Mir::Body] (record UorXRust.Mir::Body {path := v0, arity := v1, locals := v2, blocks := v3, entry := v4, tracked := v5})))))))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeBinding,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Binding),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Binding])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term 0x42696e64696e67)
+      | Option.none => (ctor Option.none [UorXRust.Mir::Binding])
+      | Option.some fields => (match (App.Decode.Term::stringOf env (App.Decode.Term::fieldOf fields 0x6e616d65))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Binding])
+      | Option.some v0 => (match (App.Decode.Term::stringOf env (App.Decode.Term::fieldOf fields 0x70617468))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Binding])
+      | Option.some v1 => (ctor Option.some [UorXRust.Mir::Binding] (record UorXRust.Mir::Binding {name := v0, path := v1})))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListBody,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXRust.Mir::Body)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXRust.Mir::Body)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXRust.Mir::Body)] (nil UorXRust.Mir::Body)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeBody env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Body)])
+      | Option.some x => (match (decodeListBody env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Body)])
+      | Option.some xs => (ctor Option.some [(List UorXRust.Mir::Body)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListBody env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Body)])
+      | Option.some xs => (match (decodeListBody env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Body)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Body)] (prim append xs ys : (List UorXRust.Mir::Body))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListBody env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Body)])
+      | Option.some xs => (match (decodeListBody env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Body)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Body)] (prim append xs ys : (List UorXRust.Mir::Body))))) else (ctor Option.none [(List UorXRust.Mir::Body)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXRust.Mir::Body)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXRust.Mir::Body)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXRust.Mir::Body)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXRust.Mir::Body)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXRust.Mir::Body)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXRust.Mir::Body)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListBinding,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXRust.Mir::Binding)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXRust.Mir::Binding)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXRust.Mir::Binding)] (nil UorXRust.Mir::Binding)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeBinding env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Binding)])
+      | Option.some x => (match (decodeListBinding env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Binding)])
+      | Option.some xs => (ctor Option.some [(List UorXRust.Mir::Binding)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListBinding env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Binding)])
+      | Option.some xs => (match (decodeListBinding env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Binding)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Binding)] (prim append xs ys : (List UorXRust.Mir::Binding))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListBinding env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Binding)])
+      | Option.some xs => (match (decodeListBinding env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Binding)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Binding)] (prim append xs ys : (List UorXRust.Mir::Binding))))) else (ctor Option.none [(List UorXRust.Mir::Binding)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXRust.Mir::Binding)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXRust.Mir::Binding)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXRust.Mir::Binding)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXRust.Mir::Binding)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXRust.Mir::Binding)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXRust.Mir::Binding)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeProgram,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Program),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Program])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term 0x50726f6772616d)
+      | Option.none => (ctor Option.none [UorXRust.Mir::Program])
+      | Option.some fields => (match (decodeListBody env more (App.Decode.Term::fieldOf fields 0x626f64696573))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Program])
+      | Option.some v0 => (match (decodeListBinding env more (App.Decode.Term::fieldOf fields 0x64696374696f6e617279))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Program])
+      | Option.some v1 => (match (App.Decode.Term::boolOf (App.Decode.Term::fieldOf fields 0x7562436865636b73))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Program])
+      | Option.some v2 => (match (App.Decode.Term::boolOf (App.Decode.Term::fieldOf fields 0x636f6e7472616374436865636b73))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Program])
+      | Option.some v3 => (match (App.Decode.Term::boolOf (App.Decode.Term::fieldOf fields 0x6f766572666c6f77436865636b73))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Program])
+      | Option.some v4 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields 0x706f696e7465725769647468))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Program])
+      | Option.some v5 => (match (App.Decode.Term::boolOf (App.Decode.Term::fieldOf fields 0x626967456e6469616e))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Program])
+      | Option.some v6 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields 0x676c6f62616c73))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Program])
+      | Option.some v7 => (ctor Option.some [UorXRust.Mir::Program] (record UorXRust.Mir::Program {bodies := v0, dictionary := v1, ubChecks := v2, contractChecks := v3, overflowChecks := v4, pointerWidth := v5, bigEndian := v6, globals := v7})))))))))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeFrame,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Frame),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Frame])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term 0x4672616d65)
+      | Option.none => (ctor Option.none [UorXRust.Mir::Frame])
+      | Option.some fields => (match (decodeBody env more (App.Decode.Term::fieldOf fields 0x626f6479))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Frame])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields 0x626c6f636b))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Frame])
+      | Option.some v1 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields 0x73746174656d656e74))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Frame])
+      | Option.some v2 => (match (decodeListValue env more (App.Decode.Term::fieldOf fields 0x6c6f63616c73))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Frame])
+      | Option.some v3 => (match (decodePlace env more (App.Decode.Term::fieldOf fields 0x64657374696e6174696f6e))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Frame])
+      | Option.some v4 => (match (decodeOptionNat env more (App.Decode.Term::fieldOf fields 0x746172676574))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Frame])
+      | Option.some v5 => (match (App.Decode.Term::boolOf (App.Decode.Term::fieldOf fields 0x70696e6e6564))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Frame])
+      | Option.some v6 => (match (decodeListGeneric env more (App.Decode.Term::fieldOf fields 0x67656e6572696373))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Frame])
+      | Option.some v7 => (match (decodeListValue env more (App.Decode.Term::fieldOf fields 0x6578706f736564))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Frame])
+      | Option.some v8 => (match (decodeOptionSpan env more (App.Decode.Term::fieldOf fields 0x63616c6c6572))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Frame])
+      | Option.some v9 => (ctor Option.some [UorXRust.Mir::Frame] (record UorXRust.Mir::Frame {body := v0, block := v1, statement := v2, locals := v3, destination := v4, target := v5, pinned := v6, generics := v7, exposed := v8, caller := v9})))))))))))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListFrame,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXRust.Mir::Frame)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXRust.Mir::Frame)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXRust.Mir::Frame)] (nil UorXRust.Mir::Frame)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeFrame env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Frame)])
+      | Option.some x => (match (decodeListFrame env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Frame)])
+      | Option.some xs => (ctor Option.some [(List UorXRust.Mir::Frame)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListFrame env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Frame)])
+      | Option.some xs => (match (decodeListFrame env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Frame)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Frame)] (prim append xs ys : (List UorXRust.Mir::Frame))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListFrame env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Frame)])
+      | Option.some xs => (match (decodeListFrame env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Frame)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Frame)] (prim append xs ys : (List UorXRust.Mir::Frame))))) else (ctor Option.none [(List UorXRust.Mir::Frame)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXRust.Mir::Frame)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXRust.Mir::Frame)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXRust.Mir::Frame)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXRust.Mir::Frame)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXRust.Mir::Frame)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXRust.Mir::Frame)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeOutcome,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Outcome),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Outcome])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x4f7574636f6d652e72756e6e696e67 1) then (match (decodeListFrame env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Outcome])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Outcome] (ctor UorXRust.Mir::Outcome.running v0))) else (if (App.Decode.Term::isConstructor items 0x4f7574636f6d652e72657475726e6564 1) then (match (decodeValue env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Outcome])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Outcome] (ctor UorXRust.Mir::Outcome.returned v0))) else (if (App.Decode.Term::isConstructor items 0x4f7574636f6d652e70616e69636b6564 1) then (match (decodeAssertKind env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Outcome])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Outcome] (ctor UorXRust.Mir::Outcome.panicked v0))) else (if (App.Decode.Term::isConstructor items 0x4f7574636f6d652e7562 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Outcome])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Outcome] (ctor UorXRust.Mir::Outcome.ub v0))) else (if (App.Decode.Term::isConstructor items 0x4f7574636f6d652e756e646566696e6564 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Outcome])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Outcome] (ctor UorXRust.Mir::Outcome.undefined v0))) else (if (App.Decode.Term::isConstructor items 0x4f7574636f6d652e756e6c696e6b6564 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Outcome])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Outcome] (ctor UorXRust.Mir::Outcome.unlinked v0))) else (if (App.Decode.Term::isConstructor items 0x4f7574636f6d652e61626f72746564 0) then (ctor Option.some [UorXRust.Mir::Outcome] (ctor UorXRust.Mir::Outcome.aborted)) else (if (App.Decode.Term::isConstructor items 0x4f7574636f6d652e657868617573746564 0) then (ctor Option.some [UorXRust.Mir::Outcome] (ctor UorXRust.Mir::Outcome.exhausted)) else (ctor Option.none [UorXRust.Mir::Outcome])))))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::Outcome])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::Outcome])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::Outcome])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::Outcome])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::Outcome])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::Outcome]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeOptionValue,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (Option UorXRust.Mir::Value)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(Option UorXRust.Mir::Value)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x4f7074696f6e2e6e6f6e65 1) then (ctor Option.some [(Option UorXRust.Mir::Value)] (ctor Option.none [UorXRust.Mir::Value])) else (if (App.Decode.Term::isConstructor items 0x4f7074696f6e2e736f6d65 2) then (match (decodeValue env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(Option UorXRust.Mir::Value)])
+      | Option.some x => (ctor Option.some [(Option UorXRust.Mir::Value)] (ctor Option.some [UorXRust.Mir::Value] x))) else (ctor Option.none [(Option UorXRust.Mir::Value)])))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(Option UorXRust.Mir::Value)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(Option UorXRust.Mir::Value)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(Option UorXRust.Mir::Value)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(Option UorXRust.Mir::Value)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(Option UorXRust.Mir::Value)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(Option UorXRust.Mir::Value)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeLocation,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Location),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Location])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term 0x4c6f636174696f6e)
+      | Option.none => (ctor Option.none [UorXRust.Mir::Location])
+      | Option.some fields => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields 0x6672616d65))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Location])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields 0x62617365))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Location])
+      | Option.some v1 => (match (decodeListNat env more (App.Decode.Term::fieldOf fields 0x7374657073))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Location])
+      | Option.some v2 => (match (decodeOptionValue env more (App.Decode.Term::fieldOf fields 0x726f6f74))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Location])
+      | Option.some v3 => (ctor Option.some [UorXRust.Mir::Location] (record UorXRust.Mir::Location {frame := v0, base := v1, steps := v2, root := v3})))))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeLocated,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Located),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Located])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x4c6f63617465642e666f756e64 1) then (match (decodeLocation env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Located])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Located] (ctor UorXRust.Mir::Located.found v0))) else (if (App.Decode.Term::isConstructor items 0x4c6f63617465642e73746f70 1) then (match (decodeOutcome env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Located])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Located] (ctor UorXRust.Mir::Located.stop v0))) else (ctor Option.none [UorXRust.Mir::Located])))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::Located])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::Located])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::Located])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::Located])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::Located])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::Located]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeEvaluated,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Evaluated),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Evaluated])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x4576616c75617465642e666f756e64 1) then (match (decodeValue env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Evaluated])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Evaluated] (ctor UorXRust.Mir::Evaluated.found v0))) else (if (App.Decode.Term::isConstructor items 0x4576616c75617465642e73746f70 1) then (match (decodeOutcome env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Evaluated])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Evaluated] (ctor UorXRust.Mir::Evaluated.stop v0))) else (ctor Option.none [UorXRust.Mir::Evaluated])))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::Evaluated])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::Evaluated])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::Evaluated])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::Evaluated])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::Evaluated])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::Evaluated]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeEvaluatedList,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::EvaluatedList),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::EvaluatedList])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x4576616c75617465644c6973742e666f756e64 1) then (match (decodeListValue env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::EvaluatedList])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::EvaluatedList] (ctor UorXRust.Mir::EvaluatedList.found v0))) else (if (App.Decode.Term::isConstructor items 0x4576616c75617465644c6973742e73746f70 1) then (match (decodeOutcome env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::EvaluatedList])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::EvaluatedList] (ctor UorXRust.Mir::EvaluatedList.stop v0))) else (ctor Option.none [UorXRust.Mir::EvaluatedList])))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::EvaluatedList])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::EvaluatedList])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::EvaluatedList])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::EvaluatedList])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::EvaluatedList])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::EvaluatedList]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListByte,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXRust.Mir::Byte)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXRust.Mir::Byte)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXRust.Mir::Byte)] (nil UorXRust.Mir::Byte)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeByte env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Byte)])
+      | Option.some x => (match (decodeListByte env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Byte)])
+      | Option.some xs => (ctor Option.some [(List UorXRust.Mir::Byte)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListByte env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Byte)])
+      | Option.some xs => (match (decodeListByte env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Byte)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Byte)] (prim append xs ys : (List UorXRust.Mir::Byte))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListByte env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Byte)])
+      | Option.some xs => (match (decodeListByte env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXRust.Mir::Byte)])
+      | Option.some ys => (ctor Option.some [(List UorXRust.Mir::Byte)] (prim append xs ys : (List UorXRust.Mir::Byte))))) else (ctor Option.none [(List UorXRust.Mir::Byte)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXRust.Mir::Byte)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXRust.Mir::Byte)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXRust.Mir::Byte)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXRust.Mir::Byte)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXRust.Mir::Byte)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXRust.Mir::Byte)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeEncoded,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXRust.Mir::Encoded),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXRust.Mir::Encoded])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x456e636f6465642e666f756e64 1) then (match (decodeListByte env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Encoded])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Encoded] (ctor UorXRust.Mir::Encoded.found v0))) else (if (App.Decode.Term::isConstructor items 0x456e636f6465642e73746f70 1) then (match (decodeOutcome env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXRust.Mir::Encoded])
+      | Option.some v0 => (ctor Option.some [UorXRust.Mir::Encoded] (ctor UorXRust.Mir::Encoded.stop v0))) else (ctor Option.none [UorXRust.Mir::Encoded])))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXRust.Mir::Encoded])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXRust.Mir::Encoded])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXRust.Mir::Encoded])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXRust.Mir::Encoded])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXRust.Mir::Encoded])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXRust.Mir::Encoded]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

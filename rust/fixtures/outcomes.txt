@@ -1,0 +1,214 @@
+core-bool same0x0 | ub: a switch on a value that is not a scalar
+core-bool same1x0 | ub: a switch on a value that is not a scalar
+core-bool same2x0 | ub: a switch on a value that is not a scalar
+core-bool same3x0 | ub: a switch on a value that is not a scalar
+walk same0x0 | unlinked: <&[u8] as IntoIterator>::into_iter
+walk same1x0 | ub: a dereference of an uninitialized pointer
+walk same2x0 | unlinked: <&[u32] as IntoIterator>::into_iter
+walk same3x0 | ub: a read of an uninitialized value
+walk same4x0 | unlinked: saturating_add
+walk same5x0 | ub: a dereference of an uninitialized pointer
+walk same6x0 | ub: a dereference of an uninitialized pointer
+walk same7x0 | ub: a dereference of an uninitialized pointer
+walk same8x0 | returned
+walk same8x1 | returned
+walk same8x2 | returned
+walk same9x0 | ub: a dereference of an uninitialized pointer
+walk same10x0 | ub: a dereference of an uninitialized pointer
+walk same11x0 | ub: a dereference of an uninitialized pointer
+walk same12x0 | returned
+walk same12x1 | returned
+walk same12x2 | returned
+walk same13x0 | ub: a dereference of an uninitialized pointer
+walk same14x0 | unlinked: <&[u32] as IntoIterator>::into_iter
+walk same15x0 | ub: a dereference of an uninitialized pointer
+walk same16x0 | returned
+walk same17x0 | ub: a dereference of an uninitialized pointer
+walk same18x0 | ub: a dereference of an uninitialized pointer
+walk same19x0 | returned
+walk same20x0 | unlinked: BTreeSet::<String>::new
+walk same21x0 | ub: a dereference of an uninitialized pointer
+walk same22x0 | ub: a dereference of an uninitialized pointer
+walk same23x0 | undefined: a generic argument whose layout the layout table does not hold
+walk same24x0 | ub: a transmute to a pointer of uninitialized bytes
+walk same25x0 | unlinked: saturating_add
+walk same26x0 | undefined: an offset of a pointer the memory model does not place
+walk same27x0 | ub: a dereference of an uninitialized pointer
+walk same28x0 | ub: a dereference of an uninitialized pointer
+walk same29x0 | ub: a dereference of an uninitialized pointer
+walk same30x0 | ub: a dereference of an uninitialized pointer
+walk same31x0 | ub: a dereference of an uninitialized pointer
+walk same32x0 | ub: a read of an uninitialized value
+walk same33x0 | undefined: a generic argument whose layout the layout table does not hold
+walk same34x0 | ub: a read of an uninitialized value
+walk same35x0 | undefined: a generic argument whose layout the layout table does not hold
+walk same36x0 | unlinked: <Self as cmp::PartialOrd<Rhs>>::partial_cmp
+walk same37x0 | ub: a dereference of an uninitialized pointer
+walk same38x0 | ub: a read of an uninitialized value
+walk same39x0 | ub: a discriminant_value without a pointer to an enum and its result type
+walk same40x0 | ub: a read of an uninitialized value
+walk same41x0 | ub: a dereference of an uninitialized pointer
+walk same42x0 | unlinked: core::num::<impl u32>::MIN
+walk same43x0 | ub: a discriminant_value without a pointer to an enum and its result type
+walk same44x0 | ub: a read of an uninitialized value
+walk same45x0 | ub: a dereference of an uninitialized pointer
+walk same46x0 | undefined: UnOp::PtrMetadata of a value that is not a pointer to an array
+walk same47x0 | ub: a read of an uninitialized value
+walk same48x0 | ub: a dereference of an uninitialized pointer
+walk same49x0 | ub: a dereference of an uninitialized pointer
+walk same50x0 | undefined: a generic argument whose layout the layout table does not hold
+walk same51x0 | ub: a dereference of an uninitialized pointer
+walk same52x0 | ub: a dereference of an uninitialized pointer
+walk same53x0 | undefined: a generic argument whose layout the layout table does not hold
+walk same54x0 | ub: a dereference of an uninitialized pointer
+walk same55x0 | ub: a dereference of an uninitialized pointer
+walk same56x0 | ub: a dereference of an uninitialized pointer
+walk same57x0 | ub: a dereference of an uninitialized pointer
+walk same58x0 | ub: a dereference of an uninitialized pointer
+walk same59x0 | undefined: a generic argument whose layout the layout table does not hold
+walk same60x0 | undefined: a generic argument whose layout the layout table does not hold
+walk same61x0 | ub: a dereference of an uninitialized pointer
+walk same62x0 | undefined: a generic argument whose layout the layout table does not hold
+corpus same0x0 | returned
+corpus same0x1 | returned
+corpus same0x2 | panicked
+corpus same1x0 | returned
+corpus same1x1 | returned
+corpus same1x2 | returned
+corpus same2x0 | returned
+corpus same2x1 | returned
+corpus same2x2 | returned
+corpus same2x3 | returned
+corpus same2x4 | returned
+corpus same3x0 | returned
+corpus same3x1 | returned
+corpus same3x2 | returned
+corpus same3x3 | returned
+corpus same3x4 | returned
+corpus same4x0 | returned
+corpus same4x1 | returned
+corpus same4x2 | returned
+corpus same4x3 | returned
+corpus same4x4 | returned
+corpus same5x0 | returned
+corpus same5x1 | returned
+corpus same5x2 | returned
+corpus same5x3 | panicked
+corpus same5x4 | returned
+corpus same6x0 | returned
+corpus same6x1 | returned
+corpus same6x2 | panicked
+corpus same7x0 | returned
+corpus same7x1 | returned
+corpus same7x2 | returned
+corpus same8x0 | returned
+corpus same8x1 | returned
+corpus same8x2 | returned
+corpus same9x0 | returned
+corpus same9x1 | returned
+corpus same9x2 | returned
+corpus same9x3 | returned
+corpus same9x4 | returned
+corpus same10x0 | returned
+corpus same10x1 | returned
+corpus same10x2 | returned
+corpus same11x0 | returned
+corpus same11x1 | returned
+corpus same11x2 | returned
+corpus same11x3 | returned
+corpus same11x4 | returned
+corpus same12x0 | returned
+corpus same12x1 | returned
+corpus same12x2 | returned
+corpus same13x0 | returned
+corpus same13x1 | returned
+corpus same13x2 | panicked
+corpus same13x3 | returned
+corpus same13x4 | returned
+corpus same14x0 | returned
+corpus same14x1 | returned
+corpus same14x2 | panicked
+corpus same15x0 | returned
+corpus same15x1 | returned
+corpus same15x2 | panicked
+corpus same16x0 | returned
+corpus same16x1 | returned
+corpus same17x0 | ub: a dereference of an uninitialized pointer
+corpus same18x0 | returned
+corpus same18x1 | returned
+corpus same18x2 | returned
+corpus same19x0 | returned
+corpus same19x1 | returned
+corpus same19x2 | returned
+corpus same20x0 | returned
+corpus same20x1 | returned
+corpus same20x2 | returned
+corpus same20x3 | panicked
+corpus same20x4 | panicked
+corpus same21x0 | returned
+corpus same21x1 | returned
+corpus same21x2 | returned
+corpus same21x3 | returned
+corpus same21x4 | returned
+corpus same22x0 | returned
+corpus same23x0 | returned
+corpus same23x1 | panicked
+corpus same23x2 | returned
+corpus same24x0 | returned
+corpus same24x1 | returned
+corpus same24x2 | returned
+corpus same25x0 | returned
+corpus same26x0 | ub: a read of a place that holds no value
+corpus same27x0 | returned
+corpus same27x1 | returned
+corpus same27x2 | returned
+corpus same28x0 | returned
+corpus same28x1 | returned
+corpus same28x2 | returned
+corpus same29x0 | returned
+corpus same29x1 | returned
+corpus same29x2 | returned
+corpus same30x0 | returned
+corpus same30x1 | returned
+corpus same30x2 | returned
+corpus same31x0 | returned
+corpus same31x1 | returned
+corpus same31x2 | returned
+corpus same32x0 | returned
+corpus same32x1 | returned
+corpus same32x2 | returned
+corpus same32x3 | returned
+corpus same32x4 | returned
+corpus same33x0 | returned
+corpus same33x1 | returned
+corpus same33x2 | returned
+corpus same34x0 | ub: a read of an uninitialized value
+corpus same35x0 | ub: a read of an uninitialized value
+corpus same36x0 | returned
+corpus same37x0 | returned
+corpus same38x0 | returned
+accept same0x0 | returned
+accept same0x1 | panicked
+accept same0x2 | returned
+accept same1x0 | panicked
+accept same2x0 | returned
+accept same2x1 | returned
+accept same2x2 | panicked
+accept same3x0 | returned
+accept same3x1 | returned
+accept same3x2 | panicked
+accept same4x0 | returned
+accept same4x1 | returned
+accept same4x2 | returned
+accept same5x0 | returned
+accept same6x0 | returned
+accept same7x0 | returned
+accept same8x0 | returned
+accept same9x0 | panicked
+accept same10x0 | returned
+accept passes0 | passes
+accept passes1 | passes
+accept passes2 | passes
+accept passes3 | passes
+accept passes4 | passes
+accept passes5 | passes

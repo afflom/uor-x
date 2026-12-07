@@ -1,0 +1,1284 @@
+\begin{lexlean}{App.Decode.Core}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Syntax}
+\importmodule{App.Decode.Term}
+\importmodule{UorXFacets.Facets.Text}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: decodeSigned,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Signed),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Signed])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term b"Signed")
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Signed])
+      | Option.some fields => (match (App.Decode.Term::boolOf (App.Decode.Term::fieldOf fields b"negative"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Signed])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields b"magnitude"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Signed])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Signed] (record UorXCore.Syntax::Signed {negative := v0, magnitude := v1})))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeTy,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Ty),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Ty])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items b"Ty.int" 2) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Ty])
+      | Option.some v0 => (match (App.Decode.Term::boolOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Ty])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Ty] (ctor UorXCore.Syntax::Ty.int v0 v1)))) else (if (App.Decode.Term::isConstructor items b"Ty.boolean" 0) then (ctor Option.some [UorXCore.Syntax::Ty] (ctor UorXCore.Syntax::Ty.boolean)) else (if (App.Decode.Term::isConstructor items b"Ty.character" 0) then (ctor Option.some [UorXCore.Syntax::Ty] (ctor UorXCore.Syntax::Ty.character)) else (if (App.Decode.Term::isConstructor items b"Ty.unit" 0) then (ctor Option.some [UorXCore.Syntax::Ty] (ctor UorXCore.Syntax::Ty.unit)) else (if (App.Decode.Term::isConstructor items b"Ty.float" 2) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Ty])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Ty])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Ty] (ctor UorXCore.Syntax::Ty.float v0 v1)))) else (if (App.Decode.Term::isConstructor items b"Ty.other" 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Ty])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Ty] (ctor UorXCore.Syntax::Ty.other v0))) else (ctor Option.none [UorXCore.Syntax::Ty])))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXCore.Syntax::Ty])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXCore.Syntax::Ty])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXCore.Syntax::Ty])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXCore.Syntax::Ty])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXCore.Syntax::Ty])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXCore.Syntax::Ty]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeRoot,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Root),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Root])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items b"Root.local" 2) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Root])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Root])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Root] (ctor UorXCore.Syntax::Root.local v0 v1)))) else (if (App.Decode.Term::isConstructor items b"Root.heap" 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Root])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Root] (ctor UorXCore.Syntax::Root.heap v0))) else (ctor Option.none [UorXCore.Syntax::Root])))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXCore.Syntax::Root])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXCore.Syntax::Root])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXCore.Syntax::Root])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXCore.Syntax::Root])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXCore.Syntax::Root])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXCore.Syntax::Root]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeListNat,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List Nat)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items b"nil") then (ctor Option.some [(List Nat)] (nil Nat)) else (if (App.Decode.Term::isHead items b"cons") then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List Nat)])
+      | Option.some x => (match (decodeListNat env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List Nat)])
+      | Option.some xs => (ctor Option.some [(List Nat)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListNat env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List Nat)])
+      | Option.some xs => (match (decodeListNat env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List Nat)])
+      | Option.some ys => (ctor Option.some [(List Nat)] (prim append xs ys : (List Nat))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListNat env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List Nat)])
+      | Option.some xs => (match (decodeListNat env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List Nat)])
+      | Option.some ys => (ctor Option.some [(List Nat)] (prim append xs ys : (List Nat))))) else (ctor Option.none [(List Nat)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List Nat)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List Nat)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List Nat)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List Nat)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List Nat)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List Nat)]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeValue,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Value),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Value])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items b"Value.int" 3) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Value])
+      | Option.some v0 => (match (App.Decode.Term::boolOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Value])
+      | Option.some v1 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Value])
+      | Option.some v2 => (ctor Option.some [UorXCore.Syntax::Value] (ctor UorXCore.Syntax::Value.int v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items b"Value.boolean" 1) then (match (App.Decode.Term::boolOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Value])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Value] (ctor UorXCore.Syntax::Value.boolean v0))) else (if (App.Decode.Term::isConstructor items b"Value.character" 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Value])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Value] (ctor UorXCore.Syntax::Value.character v0))) else (if (App.Decode.Term::isConstructor items b"Value.unit" 0) then (ctor Option.some [UorXCore.Syntax::Value] (ctor UorXCore.Syntax::Value.unit)) else (if (App.Decode.Term::isConstructor items b"Value.tuple" 1) then (match (decodeListValue env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Value])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Value] (ctor UorXCore.Syntax::Value.tuple v0))) else (if (App.Decode.Term::isConstructor items b"Value.adt" 3) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Value])
+      | Option.some v0 => (match (decodeSigned env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Value])
+      | Option.some v1 => (match (decodeListValue env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Value])
+      | Option.some v2 => (ctor Option.some [UorXCore.Syntax::Value] (ctor UorXCore.Syntax::Value.adt v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items b"Value.pointer" 2) then (match (decodeRoot env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Value])
+      | Option.some v0 => (match (decodeListNat env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Value])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Value] (ctor UorXCore.Syntax::Value.pointer v0 v1)))) else (if (App.Decode.Term::isConstructor items b"Value.reference" 1) then (match (decodeValue env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Value])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Value] (ctor UorXCore.Syntax::Value.reference v0))) else (if (App.Decode.Term::isConstructor items b"Value.function" 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Value])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Value] (ctor UorXCore.Syntax::Value.function v0))) else (if (App.Decode.Term::isConstructor items b"Value.closure" 2) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Value])
+      | Option.some v0 => (match (decodeListValue env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Value])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Value] (ctor UorXCore.Syntax::Value.closure v0 v1)))) else (if (App.Decode.Term::isConstructor items b"Value.text" 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Value])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Value] (ctor UorXCore.Syntax::Value.text v0))) else (if (App.Decode.Term::isConstructor items b"Value.uninit" 0) then (ctor Option.some [UorXCore.Syntax::Value] (ctor UorXCore.Syntax::Value.uninit)) else (ctor Option.none [UorXCore.Syntax::Value])))))))))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXCore.Syntax::Value])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXCore.Syntax::Value])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXCore.Syntax::Value])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXCore.Syntax::Value])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXCore.Syntax::Value])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXCore.Syntax::Value]))),
+  mutual: DecodeValue,
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListValue,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXCore.Syntax::Value)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXCore.Syntax::Value)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items b"nil") then (ctor Option.some [(List UorXCore.Syntax::Value)] (nil UorXCore.Syntax::Value)) else (if (App.Decode.Term::isHead items b"cons") then (match (decodeValue env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Value)])
+      | Option.some x => (match (decodeListValue env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Value)])
+      | Option.some xs => (ctor Option.some [(List UorXCore.Syntax::Value)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListValue env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Value)])
+      | Option.some xs => (match (decodeListValue env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Value)])
+      | Option.some ys => (ctor Option.some [(List UorXCore.Syntax::Value)] (prim append xs ys : (List UorXCore.Syntax::Value))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListValue env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Value)])
+      | Option.some xs => (match (decodeListValue env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Value)])
+      | Option.some ys => (ctor Option.some [(List UorXCore.Syntax::Value)] (prim append xs ys : (List UorXCore.Syntax::Value))))) else (ctor Option.none [(List UorXCore.Syntax::Value)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXCore.Syntax::Value)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXCore.Syntax::Value)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXCore.Syntax::Value)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXCore.Syntax::Value)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXCore.Syntax::Value)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXCore.Syntax::Value)]))),
+  mutual: DecodeValue,
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeConst,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Const),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Const])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items b"Const.int" 3) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Const])
+      | Option.some v0 => (match (App.Decode.Term::boolOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Const])
+      | Option.some v1 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Const])
+      | Option.some v2 => (ctor Option.some [UorXCore.Syntax::Const] (ctor UorXCore.Syntax::Const.int v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items b"Const.boolean" 1) then (match (App.Decode.Term::boolOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Const])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Const] (ctor UorXCore.Syntax::Const.boolean v0))) else (if (App.Decode.Term::isConstructor items b"Const.character" 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Const])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Const] (ctor UorXCore.Syntax::Const.character v0))) else (if (App.Decode.Term::isConstructor items b"Const.text" 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Const])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Const] (ctor UorXCore.Syntax::Const.text v0))) else (if (App.Decode.Term::isConstructor items b"Const.unit" 0) then (ctor Option.some [UorXCore.Syntax::Const] (ctor UorXCore.Syntax::Const.unit)) else (if (App.Decode.Term::isConstructor items b"Const.function" 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Const])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Const] (ctor UorXCore.Syntax::Const.function v0))) else (if (App.Decode.Term::isConstructor items b"Const.variant" 2) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Const])
+      | Option.some v0 => (match (decodeSigned env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Const])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Const] (ctor UorXCore.Syntax::Const.variant v0 v1)))) else (if (App.Decode.Term::isConstructor items b"Const.reference" 1) then (match (decodeValue env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Const])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Const] (ctor UorXCore.Syntax::Const.reference v0))) else (if (App.Decode.Term::isConstructor items b"Const.value" 1) then (match (decodeValue env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Const])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Const] (ctor UorXCore.Syntax::Const.value v0))) else (if (App.Decode.Term::isConstructor items b"Const.other" 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Const])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Const] (ctor UorXCore.Syntax::Const.other v0))) else (ctor Option.none [UorXCore.Syntax::Const])))))))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXCore.Syntax::Const])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXCore.Syntax::Const])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXCore.Syntax::Const])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXCore.Syntax::Const])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXCore.Syntax::Const])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXCore.Syntax::Const]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeProj,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Proj),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Proj])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items b"Proj.deref" 0) then (ctor Option.some [UorXCore.Syntax::Proj] (ctor UorXCore.Syntax::Proj.deref)) else (if (App.Decode.Term::isConstructor items b"Proj.field" 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Proj])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Proj] (ctor UorXCore.Syntax::Proj.field v0))) else (if (App.Decode.Term::isConstructor items b"Proj.index" 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Proj])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Proj] (ctor UorXCore.Syntax::Proj.index v0))) else (if (App.Decode.Term::isConstructor items b"Proj.constantIndex" 2) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Proj])
+      | Option.some v0 => (match (App.Decode.Term::boolOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Proj])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Proj] (ctor UorXCore.Syntax::Proj.constantIndex v0 v1)))) else (if (App.Decode.Term::isConstructor items b"Proj.downcast" 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Proj])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Proj] (ctor UorXCore.Syntax::Proj.downcast v0))) else (if (App.Decode.Term::isConstructor items b"Proj.subslice" 3) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Proj])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Proj])
+      | Option.some v1 => (match (App.Decode.Term::boolOf (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Proj])
+      | Option.some v2 => (ctor Option.some [UorXCore.Syntax::Proj] (ctor UorXCore.Syntax::Proj.subslice v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items b"Proj.other" 2) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Proj])
+      | Option.some v0 => (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Proj])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Proj] (ctor UorXCore.Syntax::Proj.other v0 v1)))) else (ctor Option.none [UorXCore.Syntax::Proj]))))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXCore.Syntax::Proj])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXCore.Syntax::Proj])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXCore.Syntax::Proj])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXCore.Syntax::Proj])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXCore.Syntax::Proj])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXCore.Syntax::Proj]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListProj,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXCore.Syntax::Proj)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXCore.Syntax::Proj)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items b"nil") then (ctor Option.some [(List UorXCore.Syntax::Proj)] (nil UorXCore.Syntax::Proj)) else (if (App.Decode.Term::isHead items b"cons") then (match (decodeProj env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Proj)])
+      | Option.some x => (match (decodeListProj env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Proj)])
+      | Option.some xs => (ctor Option.some [(List UorXCore.Syntax::Proj)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListProj env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Proj)])
+      | Option.some xs => (match (decodeListProj env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Proj)])
+      | Option.some ys => (ctor Option.some [(List UorXCore.Syntax::Proj)] (prim append xs ys : (List UorXCore.Syntax::Proj))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListProj env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Proj)])
+      | Option.some xs => (match (decodeListProj env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Proj)])
+      | Option.some ys => (ctor Option.some [(List UorXCore.Syntax::Proj)] (prim append xs ys : (List UorXCore.Syntax::Proj))))) else (ctor Option.none [(List UorXCore.Syntax::Proj)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXCore.Syntax::Proj)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXCore.Syntax::Proj)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXCore.Syntax::Proj)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXCore.Syntax::Proj)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXCore.Syntax::Proj)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXCore.Syntax::Proj)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodePlace,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Place),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Place])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term b"Place")
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Place])
+      | Option.some fields => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields b"base"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Place])
+      | Option.some v0 => (match (decodeListProj env more (App.Decode.Term::fieldOf fields b"projection"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Place])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Place] (record UorXCore.Syntax::Place {base := v0, projection := v1})))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeOperand,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Operand),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items b"Operand.copy" 1) then (match (decodePlace env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Operand])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Operand] (ctor UorXCore.Syntax::Operand.copy v0))) else (if (App.Decode.Term::isConstructor items b"Operand.move" 1) then (match (decodePlace env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Operand])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Operand] (ctor UorXCore.Syntax::Operand.move v0))) else (if (App.Decode.Term::isConstructor items b"Operand.constant" 1) then (match (decodeConst env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Operand])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Operand] (ctor UorXCore.Syntax::Operand.constant v0))) else (if (App.Decode.Term::isConstructor items b"Operand.context" 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Operand])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Operand] (ctor UorXCore.Syntax::Operand.context v0))) else (ctor Option.none [UorXCore.Syntax::Operand])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXCore.Syntax::Operand])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXCore.Syntax::Operand])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXCore.Syntax::Operand])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXCore.Syntax::Operand])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXCore.Syntax::Operand])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXCore.Syntax::Operand]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeBinOp,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::BinOp),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::BinOp])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items b"BinOp.add" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.add)) else (if (App.Decode.Term::isConstructor items b"BinOp.addUnchecked" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.addUnchecked)) else (if (App.Decode.Term::isConstructor items b"BinOp.addWithOverflow" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.addWithOverflow)) else (if (App.Decode.Term::isConstructor items b"BinOp.sub" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.sub)) else (if (App.Decode.Term::isConstructor items b"BinOp.subUnchecked" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.subUnchecked)) else (if (App.Decode.Term::isConstructor items b"BinOp.subWithOverflow" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.subWithOverflow)) else (if (App.Decode.Term::isConstructor items b"BinOp.mul" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.mul)) else (if (App.Decode.Term::isConstructor items b"BinOp.mulUnchecked" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.mulUnchecked)) else (if (App.Decode.Term::isConstructor items b"BinOp.mulWithOverflow" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.mulWithOverflow)) else (if (App.Decode.Term::isConstructor items b"BinOp.div" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.div)) else (if (App.Decode.Term::isConstructor items b"BinOp.rem" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.rem)) else (if (App.Decode.Term::isConstructor items b"BinOp.bitXor" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.bitXor)) else (if (App.Decode.Term::isConstructor items b"BinOp.bitAnd" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.bitAnd)) else (if (App.Decode.Term::isConstructor items b"BinOp.bitOr" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.bitOr)) else (if (App.Decode.Term::isConstructor items b"BinOp.shl" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.shl)) else (if (App.Decode.Term::isConstructor items b"BinOp.shlUnchecked" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.shlUnchecked)) else (if (App.Decode.Term::isConstructor items b"BinOp.shr" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.shr)) else (if (App.Decode.Term::isConstructor items b"BinOp.shrUnchecked" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.shrUnchecked)) else (if (App.Decode.Term::isConstructor items b"BinOp.eq" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.eq)) else (if (App.Decode.Term::isConstructor items b"BinOp.lt" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.lt)) else (if (App.Decode.Term::isConstructor items b"BinOp.le" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.le)) else (if (App.Decode.Term::isConstructor items b"BinOp.ne" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.ne)) else (if (App.Decode.Term::isConstructor items b"BinOp.ge" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.ge)) else (if (App.Decode.Term::isConstructor items b"BinOp.gt" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.gt)) else (if (App.Decode.Term::isConstructor items b"BinOp.cmp" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.cmp)) else (if (App.Decode.Term::isConstructor items b"BinOp.offset" 0) then (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.offset)) else (ctor Option.none [UorXCore.Syntax::BinOp])))))))))))))))))))))))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXCore.Syntax::BinOp])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXCore.Syntax::BinOp])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXCore.Syntax::BinOp])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXCore.Syntax::BinOp])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXCore.Syntax::BinOp])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXCore.Syntax::BinOp]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeUnOp,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::UnOp),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::UnOp])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items b"UnOp.not" 0) then (ctor Option.some [UorXCore.Syntax::UnOp] (ctor UorXCore.Syntax::UnOp.not)) else (if (App.Decode.Term::isConstructor items b"UnOp.neg" 0) then (ctor Option.some [UorXCore.Syntax::UnOp] (ctor UorXCore.Syntax::UnOp.neg)) else (ctor Option.none [UorXCore.Syntax::UnOp])))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXCore.Syntax::UnOp])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXCore.Syntax::UnOp])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXCore.Syntax::UnOp])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXCore.Syntax::UnOp])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXCore.Syntax::UnOp])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXCore.Syntax::UnOp]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAgg,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Agg),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Agg])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items b"Agg.tuple" 0) then (ctor Option.some [UorXCore.Syntax::Agg] (ctor UorXCore.Syntax::Agg.tuple)) else (if (App.Decode.Term::isConstructor items b"Agg.adt" 2) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Agg])
+      | Option.some v0 => (match (decodeSigned env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Agg])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Agg] (ctor UorXCore.Syntax::Agg.adt v0 v1)))) else (if (App.Decode.Term::isConstructor items b"Agg.closure" 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Agg])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Agg] (ctor UorXCore.Syntax::Agg.closure v0))) else (if (App.Decode.Term::isConstructor items b"Agg.other" 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Agg])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Agg] (ctor UorXCore.Syntax::Agg.other v0))) else (ctor Option.none [UorXCore.Syntax::Agg])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXCore.Syntax::Agg])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXCore.Syntax::Agg])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXCore.Syntax::Agg])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXCore.Syntax::Agg])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXCore.Syntax::Agg])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXCore.Syntax::Agg]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListOperand,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXCore.Syntax::Operand)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXCore.Syntax::Operand)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items b"nil") then (ctor Option.some [(List UorXCore.Syntax::Operand)] (nil UorXCore.Syntax::Operand)) else (if (App.Decode.Term::isHead items b"cons") then (match (decodeOperand env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Operand)])
+      | Option.some x => (match (decodeListOperand env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Operand)])
+      | Option.some xs => (ctor Option.some [(List UorXCore.Syntax::Operand)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListOperand env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Operand)])
+      | Option.some xs => (match (decodeListOperand env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Operand)])
+      | Option.some ys => (ctor Option.some [(List UorXCore.Syntax::Operand)] (prim append xs ys : (List UorXCore.Syntax::Operand))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListOperand env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Operand)])
+      | Option.some xs => (match (decodeListOperand env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Operand)])
+      | Option.some ys => (ctor Option.some [(List UorXCore.Syntax::Operand)] (prim append xs ys : (List UorXCore.Syntax::Operand))))) else (ctor Option.none [(List UorXCore.Syntax::Operand)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXCore.Syntax::Operand)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXCore.Syntax::Operand)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXCore.Syntax::Operand)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXCore.Syntax::Operand)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXCore.Syntax::Operand)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXCore.Syntax::Operand)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeRvalue,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Rvalue),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Rvalue])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items b"Rvalue.value" 1) then (match (decodeOperand env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Rvalue] (ctor UorXCore.Syntax::Rvalue.value v0))) else (if (App.Decode.Term::isConstructor items b"Rvalue.address" 1) then (match (decodePlace env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Rvalue] (ctor UorXCore.Syntax::Rvalue.address v0))) else (if (App.Decode.Term::isConstructor items b"Rvalue.binary" 3) then (match (decodeBinOp env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v0 => (match (decodeOperand env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v1 => (match (decodeOperand env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v2 => (ctor Option.some [UorXCore.Syntax::Rvalue] (ctor UorXCore.Syntax::Rvalue.binary v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items b"Rvalue.unary" 2) then (match (decodeUnOp env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v0 => (match (decodeOperand env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Rvalue] (ctor UorXCore.Syntax::Rvalue.unary v0 v1)))) else (if (App.Decode.Term::isConstructor items b"Rvalue.discriminant" 2) then (match (decodePlace env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v0 => (match (decodeTy env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Rvalue] (ctor UorXCore.Syntax::Rvalue.discriminant v0 v1)))) else (if (App.Decode.Term::isConstructor items b"Rvalue.aggregate" 2) then (match (decodeAgg env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v0 => (match (decodeListOperand env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Rvalue] (ctor UorXCore.Syntax::Rvalue.aggregate v0 v1)))) else (if (App.Decode.Term::isConstructor items b"Rvalue.convert" 2) then (match (decodeOperand env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v0 => (match (decodeTy env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Rvalue] (ctor UorXCore.Syntax::Rvalue.convert v0 v1)))) else (if (App.Decode.Term::isConstructor items b"Rvalue.floatBinary" 5) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v1 => (match (decodeBinOp env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v2 => (match (decodeOperand env more (App.Decode.Term::argument items 5))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v3 => (match (decodeOperand env more (App.Decode.Term::argument items 6))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v4 => (ctor Option.some [UorXCore.Syntax::Rvalue] (ctor UorXCore.Syntax::Rvalue.floatBinary v0 v1 v2 v3 v4))))))) else (if (App.Decode.Term::isConstructor items b"Rvalue.floatNeg" 3) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v1 => (match (decodeOperand env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v2 => (ctor Option.some [UorXCore.Syntax::Rvalue] (ctor UorXCore.Syntax::Rvalue.floatNeg v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items b"Rvalue.numeric" 3) then (match (decodeTy env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v0 => (match (decodeTy env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v1 => (match (decodeOperand env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v2 => (ctor Option.some [UorXCore.Syntax::Rvalue] (ctor UorXCore.Syntax::Rvalue.numeric v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items b"Rvalue.repeat" 2) then (match (decodeOperand env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v0 => (match (decodeOperand env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Rvalue] (ctor UorXCore.Syntax::Rvalue.repeat v0 v1)))) else (if (App.Decode.Term::isConstructor items b"Rvalue.allocate" 1) then (match (decodeOperand env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Rvalue] (ctor UorXCore.Syntax::Rvalue.allocate v0))) else (if (App.Decode.Term::isConstructor items b"Rvalue.native" 2) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v0 => (match (decodeListOperand env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Rvalue] (ctor UorXCore.Syntax::Rvalue.native v0 v1)))) else (if (App.Decode.Term::isConstructor items b"Rvalue.other" 2) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v0 => (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Rvalue] (ctor UorXCore.Syntax::Rvalue.other v0 v1)))) else (ctor Option.none [UorXCore.Syntax::Rvalue])))))))))))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXCore.Syntax::Rvalue])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXCore.Syntax::Rvalue]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeStatement,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Statement),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Statement])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items b"Statement.assign" 2) then (match (decodePlace env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Statement])
+      | Option.some v0 => (match (decodeRvalue env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Statement])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Statement] (ctor UorXCore.Syntax::Statement.assign v0 v1)))) else (if (App.Decode.Term::isConstructor items b"Statement.marker" 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Statement])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Statement] (ctor UorXCore.Syntax::Statement.marker v0))) else (if (App.Decode.Term::isConstructor items b"Statement.other" 2) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Statement])
+      | Option.some v0 => (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Statement])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Statement] (ctor UorXCore.Syntax::Statement.other v0 v1)))) else (ctor Option.none [UorXCore.Syntax::Statement]))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXCore.Syntax::Statement])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXCore.Syntax::Statement])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXCore.Syntax::Statement])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXCore.Syntax::Statement])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXCore.Syntax::Statement])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXCore.Syntax::Statement]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeCallee,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Callee),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Callee])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items b"Callee.body" 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Callee])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Callee] (ctor UorXCore.Syntax::Callee.body v0))) else (if (App.Decode.Term::isConstructor items b"Callee.value" 1) then (match (decodeOperand env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Callee])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Callee] (ctor UorXCore.Syntax::Callee.value v0))) else (if (App.Decode.Term::isConstructor items b"Callee.bound" 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Callee])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Callee] (ctor UorXCore.Syntax::Callee.bound v0))) else (if (App.Decode.Term::isConstructor items b"Callee.native" 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Callee])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Callee] (ctor UorXCore.Syntax::Callee.native v0))) else (if (App.Decode.Term::isConstructor items b"Callee.host" 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Callee])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Callee] (ctor UorXCore.Syntax::Callee.host v0))) else (ctor Option.none [UorXCore.Syntax::Callee]))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXCore.Syntax::Callee])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXCore.Syntax::Callee])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXCore.Syntax::Callee])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXCore.Syntax::Callee])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXCore.Syntax::Callee])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXCore.Syntax::Callee]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeSpan,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Span),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Span])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term b"Span")
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Span])
+      | Option.some fields => (match (App.Decode.Term::stringOf env (App.Decode.Term::fieldOf fields b"file"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Span])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields b"line"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Span])
+      | Option.some v1 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields b"column"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Span])
+      | Option.some v2 => (ctor Option.some [UorXCore.Syntax::Span] (record UorXCore.Syntax::Span {file := v0, line := v1, column := v2}))))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeOptionNat,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (Option Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(Option Nat)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items b"Option.none" 1) then (ctor Option.some [(Option Nat)] (ctor Option.none [Nat])) else (if (App.Decode.Term::isConstructor items b"Option.some" 2) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(Option Nat)])
+      | Option.some x => (ctor Option.some [(Option Nat)] (ctor Option.some [Nat] x))) else (ctor Option.none [(Option Nat)])))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(Option Nat)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(Option Nat)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(Option Nat)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(Option Nat)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(Option Nat)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(Option Nat)]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeOptionString,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (Option String)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(Option String)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items b"Option.none" 1) then (ctor Option.some [(Option String)] (ctor Option.none [String])) else (if (App.Decode.Term::isConstructor items b"Option.some" 2) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(Option String)])
+      | Option.some x => (ctor Option.some [(Option String)] (ctor Option.some [String] x))) else (ctor Option.none [(Option String)])))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(Option String)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(Option String)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(Option String)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(Option String)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(Option String)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(Option String)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeOptionSpan,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (Option UorXCore.Syntax::Span)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(Option UorXCore.Syntax::Span)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items b"Option.none" 1) then (ctor Option.some [(Option UorXCore.Syntax::Span)] (ctor Option.none [UorXCore.Syntax::Span])) else (if (App.Decode.Term::isConstructor items b"Option.some" 2) then (match (decodeSpan env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(Option UorXCore.Syntax::Span)])
+      | Option.some x => (ctor Option.some [(Option UorXCore.Syntax::Span)] (ctor Option.some [UorXCore.Syntax::Span] x))) else (ctor Option.none [(Option UorXCore.Syntax::Span)])))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(Option UorXCore.Syntax::Span)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(Option UorXCore.Syntax::Span)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(Option UorXCore.Syntax::Span)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(Option UorXCore.Syntax::Span)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(Option UorXCore.Syntax::Span)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(Option UorXCore.Syntax::Span)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeCall,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Call),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Call])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term b"Call")
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Call])
+      | Option.some fields => (match (decodePlace env more (App.Decode.Term::fieldOf fields b"destination"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Call])
+      | Option.some v0 => (match (decodeCallee env more (App.Decode.Term::fieldOf fields b"callee"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Call])
+      | Option.some v1 => (match (decodeListOperand env more (App.Decode.Term::fieldOf fields b"args"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Call])
+      | Option.some v2 => (match (decodeListOperand env more (App.Decode.Term::fieldOf fields b"context"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Call])
+      | Option.some v3 => (match (decodeOptionNat env more (App.Decode.Term::fieldOf fields b"target"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Call])
+      | Option.some v4 => (match (decodeOptionNat env more (App.Decode.Term::fieldOf fields b"unwind"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Call])
+      | Option.some v5 => (match (decodeOptionString env more (App.Decode.Term::fieldOf fields b"onReturn"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Call])
+      | Option.some v6 => (match (decodeOptionSpan env more (App.Decode.Term::fieldOf fields b"site"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Call])
+      | Option.some v7 => (ctor Option.some [UorXCore.Syntax::Call] (record UorXCore.Syntax::Call {destination := v0, callee := v1, args := v2, context := v3, target := v4, unwind := v5, onReturn := v6, site := v7})))))))))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeArm,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Arm),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Arm])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term b"Arm")
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Arm])
+      | Option.some fields => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields b"value"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Arm])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields b"target"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Arm])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Arm] (record UorXCore.Syntax::Arm {value := v0, target := v1})))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeListArm,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXCore.Syntax::Arm)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXCore.Syntax::Arm)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items b"nil") then (ctor Option.some [(List UorXCore.Syntax::Arm)] (nil UorXCore.Syntax::Arm)) else (if (App.Decode.Term::isHead items b"cons") then (match (decodeArm env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Arm)])
+      | Option.some x => (match (decodeListArm env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Arm)])
+      | Option.some xs => (ctor Option.some [(List UorXCore.Syntax::Arm)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListArm env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Arm)])
+      | Option.some xs => (match (decodeListArm env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Arm)])
+      | Option.some ys => (ctor Option.some [(List UorXCore.Syntax::Arm)] (prim append xs ys : (List UorXCore.Syntax::Arm))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListArm env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Arm)])
+      | Option.some xs => (match (decodeListArm env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Arm)])
+      | Option.some ys => (ctor Option.some [(List UorXCore.Syntax::Arm)] (prim append xs ys : (List UorXCore.Syntax::Arm))))) else (ctor Option.none [(List UorXCore.Syntax::Arm)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXCore.Syntax::Arm)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXCore.Syntax::Arm)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXCore.Syntax::Arm)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXCore.Syntax::Arm)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXCore.Syntax::Arm)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXCore.Syntax::Arm)]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeTerminator,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Terminator),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Terminator])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items b"Terminator.jump" 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Terminator])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Terminator] (ctor UorXCore.Syntax::Terminator.jump v0))) else (if (App.Decode.Term::isConstructor items b"Terminator.switch" 3) then (match (decodeOperand env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Terminator])
+      | Option.some v0 => (match (decodeListArm env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Terminator])
+      | Option.some v1 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Terminator])
+      | Option.some v2 => (ctor Option.some [UorXCore.Syntax::Terminator] (ctor UorXCore.Syntax::Terminator.switch v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items b"Terminator.exit" 0) then (ctor Option.some [UorXCore.Syntax::Terminator] (ctor UorXCore.Syntax::Terminator.exit)) else (if (App.Decode.Term::isConstructor items b"Terminator.unreachable" 0) then (ctor Option.some [UorXCore.Syntax::Terminator] (ctor UorXCore.Syntax::Terminator.unreachable)) else (if (App.Decode.Term::isConstructor items b"Terminator.call" 1) then (match (decodeCall env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Terminator])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Terminator] (ctor UorXCore.Syntax::Terminator.call v0))) else (if (App.Decode.Term::isConstructor items b"Terminator.check" 4) then (match (decodeOperand env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Terminator])
+      | Option.some v0 => (match (App.Decode.Term::boolOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Terminator])
+      | Option.some v1 => (match (decodeOperand env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Terminator])
+      | Option.some v2 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 5))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Terminator])
+      | Option.some v3 => (ctor Option.some [UorXCore.Syntax::Terminator] (ctor UorXCore.Syntax::Terminator.check v0 v1 v2 v3)))))) else (if (App.Decode.Term::isConstructor items b"Terminator.raise" 1) then (match (decodeOperand env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Terminator])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Terminator] (ctor UorXCore.Syntax::Terminator.raise v0))) else (if (App.Decode.Term::isConstructor items b"Terminator.other" 2) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Terminator])
+      | Option.some v0 => (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Terminator])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Terminator] (ctor UorXCore.Syntax::Terminator.other v0 v1)))) else (ctor Option.none [UorXCore.Syntax::Terminator])))))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXCore.Syntax::Terminator])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXCore.Syntax::Terminator])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXCore.Syntax::Terminator])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXCore.Syntax::Terminator])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXCore.Syntax::Terminator])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXCore.Syntax::Terminator]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListStatement,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXCore.Syntax::Statement)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXCore.Syntax::Statement)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items b"nil") then (ctor Option.some [(List UorXCore.Syntax::Statement)] (nil UorXCore.Syntax::Statement)) else (if (App.Decode.Term::isHead items b"cons") then (match (decodeStatement env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Statement)])
+      | Option.some x => (match (decodeListStatement env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Statement)])
+      | Option.some xs => (ctor Option.some [(List UorXCore.Syntax::Statement)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListStatement env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Statement)])
+      | Option.some xs => (match (decodeListStatement env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Statement)])
+      | Option.some ys => (ctor Option.some [(List UorXCore.Syntax::Statement)] (prim append xs ys : (List UorXCore.Syntax::Statement))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListStatement env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Statement)])
+      | Option.some xs => (match (decodeListStatement env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Statement)])
+      | Option.some ys => (ctor Option.some [(List UorXCore.Syntax::Statement)] (prim append xs ys : (List UorXCore.Syntax::Statement))))) else (ctor Option.none [(List UorXCore.Syntax::Statement)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXCore.Syntax::Statement)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXCore.Syntax::Statement)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXCore.Syntax::Statement)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXCore.Syntax::Statement)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXCore.Syntax::Statement)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXCore.Syntax::Statement)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeOptionPlace,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (Option UorXCore.Syntax::Place)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(Option UorXCore.Syntax::Place)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items b"Option.none" 1) then (ctor Option.some [(Option UorXCore.Syntax::Place)] (ctor Option.none [UorXCore.Syntax::Place])) else (if (App.Decode.Term::isConstructor items b"Option.some" 2) then (match (decodePlace env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(Option UorXCore.Syntax::Place)])
+      | Option.some x => (ctor Option.some [(Option UorXCore.Syntax::Place)] (ctor Option.some [UorXCore.Syntax::Place] x))) else (ctor Option.none [(Option UorXCore.Syntax::Place)])))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(Option UorXCore.Syntax::Place)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(Option UorXCore.Syntax::Place)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(Option UorXCore.Syntax::Place)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(Option UorXCore.Syntax::Place)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(Option UorXCore.Syntax::Place)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(Option UorXCore.Syntax::Place)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeBlock,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Block),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Block])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term b"Block")
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Block])
+      | Option.some fields => (match (decodeListStatement env more (App.Decode.Term::fieldOf fields b"statements"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Block])
+      | Option.some v0 => (match (decodeTerminator env more (App.Decode.Term::fieldOf fields b"terminator"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Block])
+      | Option.some v1 => (match (decodeOptionPlace env more (App.Decode.Term::fieldOf fields b"catch"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Block])
+      | Option.some v2 => (ctor Option.some [UorXCore.Syntax::Block] (record UorXCore.Syntax::Block {statements := v0, terminator := v1, catch := v2}))))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListTy,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXCore.Syntax::Ty)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXCore.Syntax::Ty)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items b"nil") then (ctor Option.some [(List UorXCore.Syntax::Ty)] (nil UorXCore.Syntax::Ty)) else (if (App.Decode.Term::isHead items b"cons") then (match (decodeTy env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Ty)])
+      | Option.some x => (match (decodeListTy env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Ty)])
+      | Option.some xs => (ctor Option.some [(List UorXCore.Syntax::Ty)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListTy env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Ty)])
+      | Option.some xs => (match (decodeListTy env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Ty)])
+      | Option.some ys => (ctor Option.some [(List UorXCore.Syntax::Ty)] (prim append xs ys : (List UorXCore.Syntax::Ty))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListTy env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Ty)])
+      | Option.some xs => (match (decodeListTy env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Ty)])
+      | Option.some ys => (ctor Option.some [(List UorXCore.Syntax::Ty)] (prim append xs ys : (List UorXCore.Syntax::Ty))))) else (ctor Option.none [(List UorXCore.Syntax::Ty)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXCore.Syntax::Ty)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXCore.Syntax::Ty)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXCore.Syntax::Ty)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXCore.Syntax::Ty)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXCore.Syntax::Ty)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXCore.Syntax::Ty)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListBlock,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXCore.Syntax::Block)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXCore.Syntax::Block)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items b"nil") then (ctor Option.some [(List UorXCore.Syntax::Block)] (nil UorXCore.Syntax::Block)) else (if (App.Decode.Term::isHead items b"cons") then (match (decodeBlock env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Block)])
+      | Option.some x => (match (decodeListBlock env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Block)])
+      | Option.some xs => (ctor Option.some [(List UorXCore.Syntax::Block)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListBlock env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Block)])
+      | Option.some xs => (match (decodeListBlock env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Block)])
+      | Option.some ys => (ctor Option.some [(List UorXCore.Syntax::Block)] (prim append xs ys : (List UorXCore.Syntax::Block))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListBlock env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Block)])
+      | Option.some xs => (match (decodeListBlock env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Block)])
+      | Option.some ys => (ctor Option.some [(List UorXCore.Syntax::Block)] (prim append xs ys : (List UorXCore.Syntax::Block))))) else (ctor Option.none [(List UorXCore.Syntax::Block)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXCore.Syntax::Block)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXCore.Syntax::Block)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXCore.Syntax::Block)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXCore.Syntax::Block)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXCore.Syntax::Block)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXCore.Syntax::Block)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeOptionBool,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (Option Bool)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(Option Bool)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items b"Option.none" 1) then (ctor Option.some [(Option Bool)] (ctor Option.none [Bool])) else (if (App.Decode.Term::isConstructor items b"Option.some" 2) then (match (App.Decode.Term::boolOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(Option Bool)])
+      | Option.some x => (ctor Option.some [(Option Bool)] (ctor Option.some [Bool] x))) else (ctor Option.none [(Option Bool)])))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(Option Bool)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(Option Bool)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(Option Bool)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(Option Bool)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(Option Bool)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(Option Bool)]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeBody,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Body),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Body])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term b"Body")
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Body])
+      | Option.some fields => (match (App.Decode.Term::stringOf env (App.Decode.Term::fieldOf fields b"path"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Body])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields b"arity"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Body])
+      | Option.some v1 => (match (decodeListTy env more (App.Decode.Term::fieldOf fields b"locals"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Body])
+      | Option.some v2 => (match (decodeListBlock env more (App.Decode.Term::fieldOf fields b"blocks"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Body])
+      | Option.some v3 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields b"entry"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Body])
+      | Option.some v4 => (match (decodeOptionBool env more (App.Decode.Term::fieldOf fields b"tracked"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Body])
+      | Option.some v5 => (ctor Option.some [UorXCore.Syntax::Body] (record UorXCore.Syntax::Body {path := v0, arity := v1, locals := v2, blocks := v3, entry := v4, tracked := v5})))))))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeBinding,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Binding),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Binding])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term b"Binding")
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Binding])
+      | Option.some fields => (match (App.Decode.Term::stringOf env (App.Decode.Term::fieldOf fields b"name"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Binding])
+      | Option.some v0 => (match (App.Decode.Term::stringOf env (App.Decode.Term::fieldOf fields b"path"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Binding])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Binding] (record UorXCore.Syntax::Binding {name := v0, path := v1})))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListBody,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXCore.Syntax::Body)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXCore.Syntax::Body)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items b"nil") then (ctor Option.some [(List UorXCore.Syntax::Body)] (nil UorXCore.Syntax::Body)) else (if (App.Decode.Term::isHead items b"cons") then (match (decodeBody env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Body)])
+      | Option.some x => (match (decodeListBody env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Body)])
+      | Option.some xs => (ctor Option.some [(List UorXCore.Syntax::Body)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListBody env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Body)])
+      | Option.some xs => (match (decodeListBody env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Body)])
+      | Option.some ys => (ctor Option.some [(List UorXCore.Syntax::Body)] (prim append xs ys : (List UorXCore.Syntax::Body))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListBody env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Body)])
+      | Option.some xs => (match (decodeListBody env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Body)])
+      | Option.some ys => (ctor Option.some [(List UorXCore.Syntax::Body)] (prim append xs ys : (List UorXCore.Syntax::Body))))) else (ctor Option.none [(List UorXCore.Syntax::Body)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXCore.Syntax::Body)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXCore.Syntax::Body)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXCore.Syntax::Body)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXCore.Syntax::Body)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXCore.Syntax::Body)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXCore.Syntax::Body)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListBinding,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXCore.Syntax::Binding)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXCore.Syntax::Binding)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items b"nil") then (ctor Option.some [(List UorXCore.Syntax::Binding)] (nil UorXCore.Syntax::Binding)) else (if (App.Decode.Term::isHead items b"cons") then (match (decodeBinding env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Binding)])
+      | Option.some x => (match (decodeListBinding env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Binding)])
+      | Option.some xs => (ctor Option.some [(List UorXCore.Syntax::Binding)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListBinding env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Binding)])
+      | Option.some xs => (match (decodeListBinding env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Binding)])
+      | Option.some ys => (ctor Option.some [(List UorXCore.Syntax::Binding)] (prim append xs ys : (List UorXCore.Syntax::Binding))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListBinding env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Binding)])
+      | Option.some xs => (match (decodeListBinding env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Binding)])
+      | Option.some ys => (ctor Option.some [(List UorXCore.Syntax::Binding)] (prim append xs ys : (List UorXCore.Syntax::Binding))))) else (ctor Option.none [(List UorXCore.Syntax::Binding)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXCore.Syntax::Binding)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXCore.Syntax::Binding)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXCore.Syntax::Binding)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXCore.Syntax::Binding)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXCore.Syntax::Binding)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXCore.Syntax::Binding)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeProgram,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Program),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Program])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term b"Program")
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Program])
+      | Option.some fields => (match (decodeListBody env more (App.Decode.Term::fieldOf fields b"bodies"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Program])
+      | Option.some v0 => (match (decodeListBinding env more (App.Decode.Term::fieldOf fields b"dictionary"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Program])
+      | Option.some v1 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields b"pointerWidth"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Program])
+      | Option.some v2 => (match (App.Decode.Term::boolOf (App.Decode.Term::fieldOf fields b"bigEndian"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Program])
+      | Option.some v3 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields b"globals"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Program])
+      | Option.some v4 => (ctor Option.some [UorXCore.Syntax::Program] (record UorXCore.Syntax::Program {bodies := v0, dictionary := v1, pointerWidth := v2, bigEndian := v3, globals := v4}))))))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeCells,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Cells),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Cells])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items b"Cells.empty" 0) then (ctor Option.some [UorXCore.Syntax::Cells] (ctor UorXCore.Syntax::Cells.empty)) else (if (App.Decode.Term::isConstructor items b"Cells.node" 3) then (match (decodeValue env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Cells])
+      | Option.some v0 => (match (decodeCells env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Cells])
+      | Option.some v1 => (match (decodeCells env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Cells])
+      | Option.some v2 => (ctor Option.some [UorXCore.Syntax::Cells] (ctor UorXCore.Syntax::Cells.node v0 v1 v2))))) else (ctor Option.none [UorXCore.Syntax::Cells])))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXCore.Syntax::Cells])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXCore.Syntax::Cells])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXCore.Syntax::Cells])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXCore.Syntax::Cells])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXCore.Syntax::Cells])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXCore.Syntax::Cells]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeHeap,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Heap),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Heap])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term b"Heap")
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Heap])
+      | Option.some fields => (match (decodeCells env more (App.Decode.Term::fieldOf fields b"cells"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Heap])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields b"size"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Heap])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Heap] (record UorXCore.Syntax::Heap {cells := v0, size := v1})))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeFrame,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Frame),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Frame])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term b"Frame")
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])
+      | Option.some fields => (match (decodeBody env more (App.Decode.Term::fieldOf fields b"body"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields b"block"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])
+      | Option.some v1 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields b"statement"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])
+      | Option.some v2 => (match (decodeHeap env more (App.Decode.Term::fieldOf fields b"locals"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])
+      | Option.some v3 => (match (decodePlace env more (App.Decode.Term::fieldOf fields b"destination"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])
+      | Option.some v4 => (match (decodeOptionNat env more (App.Decode.Term::fieldOf fields b"target"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])
+      | Option.some v5 => (match (decodeOptionNat env more (App.Decode.Term::fieldOf fields b"unwind"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])
+      | Option.some v6 => (match (decodeOptionString env more (App.Decode.Term::fieldOf fields b"onReturn"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])
+      | Option.some v7 => (match (decodeListValue env more (App.Decode.Term::fieldOf fields b"context"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])
+      | Option.some v8 => (match (decodeOptionSpan env more (App.Decode.Term::fieldOf fields b"caller"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])
+      | Option.some v9 => (ctor Option.some [UorXCore.Syntax::Frame] (record UorXCore.Syntax::Frame {body := v0, block := v1, statement := v2, locals := v3, destination := v4, target := v5, unwind := v6, onReturn := v7, context := v8, caller := v9})))))))))))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListFrame,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXCore.Syntax::Frame)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXCore.Syntax::Frame)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items b"nil") then (ctor Option.some [(List UorXCore.Syntax::Frame)] (nil UorXCore.Syntax::Frame)) else (if (App.Decode.Term::isHead items b"cons") then (match (decodeFrame env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Frame)])
+      | Option.some x => (match (decodeListFrame env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Frame)])
+      | Option.some xs => (ctor Option.some [(List UorXCore.Syntax::Frame)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListFrame env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Frame)])
+      | Option.some xs => (match (decodeListFrame env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Frame)])
+      | Option.some ys => (ctor Option.some [(List UorXCore.Syntax::Frame)] (prim append xs ys : (List UorXCore.Syntax::Frame))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListFrame env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Frame)])
+      | Option.some xs => (match (decodeListFrame env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Frame)])
+      | Option.some ys => (ctor Option.some [(List UorXCore.Syntax::Frame)] (prim append xs ys : (List UorXCore.Syntax::Frame))))) else (ctor Option.none [(List UorXCore.Syntax::Frame)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXCore.Syntax::Frame)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXCore.Syntax::Frame)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXCore.Syntax::Frame)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXCore.Syntax::Frame)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXCore.Syntax::Frame)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXCore.Syntax::Frame)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeStore,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Store),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Store])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term b"Store")
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Store])
+      | Option.some fields => (match (decodeListFrame env more (App.Decode.Term::fieldOf fields b"frames"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Store])
+      | Option.some v0 => (match (decodeHeap env more (App.Decode.Term::fieldOf fields b"heap"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Store])
+      | Option.some v1 => (match (decodeListValue env more (App.Decode.Term::fieldOf fields b"state"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Store])
+      | Option.some v2 => (ctor Option.some [UorXCore.Syntax::Store] (record UorXCore.Syntax::Store {frames := v0, heap := v1, state := v2}))))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeResumption,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Resumption),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Resumption])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items b"Resumption.atCall" 0) then (ctor Option.some [UorXCore.Syntax::Resumption] (ctor UorXCore.Syntax::Resumption.atCall)) else (if (App.Decode.Term::isConstructor items b"Resumption.atAssign" 0) then (ctor Option.some [UorXCore.Syntax::Resumption] (ctor UorXCore.Syntax::Resumption.atAssign)) else (if (App.Decode.Term::isConstructor items b"Resumption.atReturn" 0) then (ctor Option.some [UorXCore.Syntax::Resumption] (ctor UorXCore.Syntax::Resumption.atReturn)) else (ctor Option.none [UorXCore.Syntax::Resumption]))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXCore.Syntax::Resumption])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXCore.Syntax::Resumption])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXCore.Syntax::Resumption])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXCore.Syntax::Resumption])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXCore.Syntax::Resumption])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXCore.Syntax::Resumption]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeNativeCall,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::NativeCall),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::NativeCall])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term b"NativeCall")
+      | Option.none => (ctor Option.none [UorXCore.Syntax::NativeCall])
+      | Option.some fields => (match (decodeProgram env more (App.Decode.Term::fieldOf fields b"program"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::NativeCall])
+      | Option.some v0 => (match (App.Decode.Term::stringOf env (App.Decode.Term::fieldOf fields b"name"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::NativeCall])
+      | Option.some v1 => (match (decodeListValue env more (App.Decode.Term::fieldOf fields b"args"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::NativeCall])
+      | Option.some v2 => (match (decodePlace env more (App.Decode.Term::fieldOf fields b"destination"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::NativeCall])
+      | Option.some v3 => (match (decodeOptionNat env more (App.Decode.Term::fieldOf fields b"target"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::NativeCall])
+      | Option.some v4 => (match (decodeOptionNat env more (App.Decode.Term::fieldOf fields b"unwind"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::NativeCall])
+      | Option.some v5 => (match (decodeOptionSpan env more (App.Decode.Term::fieldOf fields b"site"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::NativeCall])
+      | Option.some v6 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields b"fuel"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::NativeCall])
+      | Option.some v7 => (match (decodeStore env more (App.Decode.Term::fieldOf fields b"store"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::NativeCall])
+      | Option.some v8 => (ctor Option.some [UorXCore.Syntax::NativeCall] (record UorXCore.Syntax::NativeCall {program := v0, name := v1, args := v2, destination := v3, target := v4, unwind := v5, site := v6, fuel := v7, store := v8}))))))))))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeOutcome,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Outcome),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Outcome])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items b"Outcome.running" 1) then (match (decodeStore env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Outcome])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Outcome] (ctor UorXCore.Syntax::Outcome.running v0))) else (if (App.Decode.Term::isConstructor items b"Outcome.returned" 1) then (match (decodeValue env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Outcome])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Outcome] (ctor UorXCore.Syntax::Outcome.returned v0))) else (if (App.Decode.Term::isConstructor items b"Outcome.raised" 1) then (match (decodeValue env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Outcome])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Outcome] (ctor UorXCore.Syntax::Outcome.raised v0))) else (if (App.Decode.Term::isConstructor items b"Outcome.effect" 3) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Outcome])
+      | Option.some v0 => (match (decodeListValue env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Outcome])
+      | Option.some v1 => (match (decodeStore env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Outcome])
+      | Option.some v2 => (ctor Option.some [UorXCore.Syntax::Outcome] (ctor UorXCore.Syntax::Outcome.effect v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items b"Outcome.native" 2) then (match (decodeResumption env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Outcome])
+      | Option.some v0 => (match (decodeNativeCall env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Outcome])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Outcome] (ctor UorXCore.Syntax::Outcome.native v0 v1)))) else (if (App.Decode.Term::isConstructor items b"Outcome.ub" 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Outcome])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Outcome] (ctor UorXCore.Syntax::Outcome.ub v0))) else (if (App.Decode.Term::isConstructor items b"Outcome.undefined" 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Outcome])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Outcome] (ctor UorXCore.Syntax::Outcome.undefined v0))) else (if (App.Decode.Term::isConstructor items b"Outcome.unlinked" 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Outcome])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Outcome] (ctor UorXCore.Syntax::Outcome.unlinked v0))) else (if (App.Decode.Term::isConstructor items b"Outcome.aborted" 0) then (ctor Option.some [UorXCore.Syntax::Outcome] (ctor UorXCore.Syntax::Outcome.aborted)) else (if (App.Decode.Term::isConstructor items b"Outcome.exhausted" 0) then (ctor Option.some [UorXCore.Syntax::Outcome] (ctor UorXCore.Syntax::Outcome.exhausted)) else (ctor Option.none [UorXCore.Syntax::Outcome])))))))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXCore.Syntax::Outcome])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXCore.Syntax::Outcome])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXCore.Syntax::Outcome])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXCore.Syntax::Outcome])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXCore.Syntax::Outcome])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXCore.Syntax::Outcome]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeNative,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Native),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Native])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items b"Native.done" 2) then (match (decodeValue env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Native])
+      | Option.some v0 => (match (decodeStore env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Native])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Native] (ctor UorXCore.Syntax::Native.done v0 v1)))) else (if (App.Decode.Term::isConstructor items b"Native.resume" 1) then (match (decodeStore env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Native])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Native] (ctor UorXCore.Syntax::Native.resume v0))) else (if (App.Decode.Term::isConstructor items b"Native.raised" 2) then (match (decodeValue env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Native])
+      | Option.some v0 => (match (decodeStore env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Native])
+      | Option.some v1 => (ctor Option.some [UorXCore.Syntax::Native] (ctor UorXCore.Syntax::Native.raised v0 v1)))) else (if (App.Decode.Term::isConstructor items b"Native.stop" 1) then (match (decodeOutcome env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Native])
+      | Option.some v0 => (ctor Option.some [UorXCore.Syntax::Native] (ctor UorXCore.Syntax::Native.stop v0))) else (ctor Option.none [UorXCore.Syntax::Native])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXCore.Syntax::Native])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXCore.Syntax::Native])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXCore.Syntax::Native])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXCore.Syntax::Native])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXCore.Syntax::Native])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXCore.Syntax::Native]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

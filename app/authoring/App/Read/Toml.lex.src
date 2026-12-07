@@ -1,0 +1,356 @@
+\begin{lexlean}{App.Read.Toml}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXFacets.Facets.Text}
+\importmodule{App.Read.Json}
+\title{Natural number addition}
+\begin{semanticmodule}
+structure{
+  name: Table,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: path, type: (List Bytes)}, {name: repeated, type: Bool}, {name: entries, type: (List (Bytes * App.Read.Json::Json))}]
+}
+
+definition{
+  name: at,
+  parameters: [source : Bytes, offset : Nat],
+  result: Nat,
+  body: (UorXFacets.Facets.Text::byteAt source offset),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: isBlank,
+  parameters: [byte : Nat],
+  result: Bool,
+  body: ((byte =? (UorXFacets.Facets.Text::code b" ")) || (byte =? (UorXFacets.Facets.Text::code b"\t"))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: isBare,
+  parameters: [byte : Nat],
+  result: Bool,
+  body: ((((UorXFacets.Facets.Text::code b"A") <=? byte) && (byte <=? (UorXFacets.Facets.Text::code b"Z"))) || ((((UorXFacets.Facets.Text::code b"a") <=? byte) && (byte <=? (UorXFacets.Facets.Text::code b"z"))) || ((((UorXFacets.Facets.Text::code b"0") <=? byte) && (byte <=? (UorXFacets.Facets.Text::code b"9"))) || ((byte =? (UorXFacets.Facets.Text::code b"_")) || (byte =? (UorXFacets.Facets.Text::code b"-")))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: skipBlank,
+  parameters: [source : Bytes, offset : Nat, fuel : Nat],
+  result: Nat,
+  body: (match fuel
+    | Nat.zero => offset
+    | Nat.succ more => (if (isBlank (at source offset)) then (skipBlank source (offset + 1) more) else offset)),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: lineEnd,
+  parameters: [source : Bytes, offset : Nat, fuel : Nat],
+  result: Nat,
+  body: (match fuel
+    | Nat.zero => offset
+    | Nat.succ more => (if (((at source offset) =? (UorXFacets.Facets.Text::code b"\n")) || ((at source offset) =? (UorXFacets.Facets.Text::noByte))) then offset else (lineEnd source (offset + 1) more))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: skipSpace,
+  parameters: [source : Bytes, offset : Nat, fuel : Nat],
+  result: Nat,
+  body: (match fuel
+    | Nat.zero => offset
+    | Nat.succ more => (let byte : Nat := (at source offset); (if ((isBlank byte) || ((byte =? (UorXFacets.Facets.Text::code b"\n")) || (byte =? (UorXFacets.Facets.Text::code b"\r")))) then (skipSpace source (offset + 1) more) else (if (byte =? (UorXFacets.Facets.Text::code b"#")) then (skipSpace source (lineEnd source offset (prim length source : Nat)) more) else offset)))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: bareEnd,
+  parameters: [source : Bytes, offset : Nat, fuel : Nat],
+  result: Nat,
+  body: (match fuel
+    | Nat.zero => offset
+    | Nat.succ more => (if (isBare (at source offset)) then (bareEnd source (offset + 1) more) else offset)),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: literalEnd,
+  parameters: [source : Bytes, offset : Nat, fuel : Nat, close : Bytes],
+  result: (Option Nat),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [Nat])
+    | Nat.succ more => (if ((at source offset) =? (UorXFacets.Facets.Text::noByte)) then (ctor Option.none [Nat]) else (if (UorXFacets.Facets.Text::beginsAt source close offset) then (ctor Option.some [Nat] offset) else (literalEnd source (offset + 1) more close)))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: trimNewline,
+  parameters: [source : Bytes, offset : Nat],
+  result: Nat,
+  body: (if ((at source offset) =? (UorXFacets.Facets.Text::code b"\n")) then (offset + 1) else (if (UorXFacets.Facets.Text::beginsAt source b"\r\n" offset) then (offset + (prim length b"\r\n" : Nat)) else offset)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: readBasic,
+  parameters: [source : Bytes, offset : Nat, fuel : Nat, out : Bytes, close : Bytes],
+  result: (Option (Bytes * Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(Bytes * Nat)])
+    | Nat.succ more => (let byte : Nat := (at source offset); (if (byte =? (UorXFacets.Facets.Text::noByte)) then (ctor Option.none [(Bytes * Nat)]) else (if (UorXFacets.Facets.Text::beginsAt source close offset) then (ctor Option.some [(Bytes * Nat)] (out, (offset + (prim length close : Nat)))) else (if (byte =? (UorXFacets.Facets.Text::code b"\\")) then (let next : Nat := (at source (offset + 1)); (if (next =? (UorXFacets.Facets.Text::code b"u")) then (match (UorXFacets.Facets.Text::escapedPoint source offset (UorXFacets.Facets.Text::shortEscape))
+      | Option.none => (ctor Option.none [(Bytes * Nat)])
+      | Option.some point => (readBasic source (offset + (prim length (UorXFacets.Facets.Text::shortEscape) : Nat)) more (UorXFacets.Facets.Text::cat out (UorXFacets.Facets.Text::utf8 point)) close)) else (if (next =? (UorXFacets.Facets.Text::code b"U")) then (match (UorXFacets.Facets.Text::escapedPoint source offset (UorXFacets.Facets.Text::longEscape))
+      | Option.none => (ctor Option.none [(Bytes * Nat)])
+      | Option.some point => (readBasic source (offset + (prim length (UorXFacets.Facets.Text::longEscape) : Nat)) more (UorXFacets.Facets.Text::cat out (UorXFacets.Facets.Text::utf8 point)) close)) else (if ((next =? (UorXFacets.Facets.Text::code b"\n")) || (next =? (UorXFacets.Facets.Text::code b"\r"))) then (readBasic source (skipSpace source (offset + 1) (prim length source : Nat)) more out close) else (if (next =? (UorXFacets.Facets.Text::code b"e")) then (readBasic source (offset + (UorXFacets.Facets.Text::escapePrefix)) more (UorXFacets.Facets.Text::cat out b"\x1b") close) else (if ((prim length (App.Read.Json::simpleEscape next) : Nat) =? 0) then (ctor Option.none [(Bytes * Nat)]) else (readBasic source (offset + (UorXFacets.Facets.Text::escapePrefix)) more (UorXFacets.Facets.Text::cat out (App.Read.Json::simpleEscape next)) close))))))) else (readBasic source (offset + 1) more (UorXFacets.Facets.Text::cat out (UorXFacets.Facets.Text::byteOf byte)) close)))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: readText,
+  parameters: [source : Bytes, offset : Nat],
+  result: (Option (Bytes * Nat)),
+  body: (let size : Nat := (prim length source : Nat); (if (UorXFacets.Facets.Text::beginsAt source b"\"\"\"" offset) then (readBasic source (trimNewline source (offset + (prim length b"\"\"\"" : Nat))) size 0x b"\"\"\"") else (if (UorXFacets.Facets.Text::beginsAt source b"'''" offset) then (match (literalEnd source (trimNewline source (offset + (prim length b"\"\"\"" : Nat))) size b"'''")
+      | Option.none => (ctor Option.none [(Bytes * Nat)])
+      | Option.some close => (ctor Option.some [(Bytes * Nat)] ((UorXFacets.Facets.Text::piece source (trimNewline source (offset + (prim length b"\"\"\"" : Nat))) (prim subtract close (trimNewline source (offset + (prim length b"\"\"\"" : Nat))) : Nat)), (close + (prim length b"\"\"\"" : Nat))))) else (if ((at source offset) =? (UorXFacets.Facets.Text::code b"\"")) then (readBasic source (offset + 1) size 0x b"\"") else (if ((at source offset) =? (UorXFacets.Facets.Text::code b"'")) then (match (literalEnd source (offset + 1) size b"'")
+      | Option.none => (ctor Option.none [(Bytes * Nat)])
+      | Option.some close => (ctor Option.some [(Bytes * Nat)] ((UorXFacets.Facets.Text::piece source (offset + 1) (prim subtract close (offset + 1) : Nat)), (close + 1)))) else (ctor Option.none [(Bytes * Nat)])))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: readKeyFrom,
+  parameters: [source : Bytes, offset : Nat, fuel : Nat, out : (List Bytes)],
+  result: (Option ((List Bytes) * Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [((List Bytes) * Nat)])
+    | Nat.succ more => (let start : Nat := (skipBlank source offset (prim length source : Nat)); (let segment : (Option (Bytes * Nat)) := (if (isBare (at source start)) then (ctor Option.some [(Bytes * Nat)] ((UorXFacets.Facets.Text::piece source start (prim subtract (bareEnd source start (prim length source : Nat)) start : Nat)), (bareEnd source start (prim length source : Nat)))) else (readText source start)); (match segment
+      | Option.none => (ctor Option.none [((List Bytes) * Nat)])
+      | Option.some scanned => (let next : Nat := (skipBlank source (second scanned) (prim length source : Nat)); (if ((at source next) =? (UorXFacets.Facets.Text::code b".")) then (readKeyFrom source (next + 1) more (cons (first scanned) out)) else (ctor Option.some [((List Bytes) * Nat)] ((cons (first scanned) out), next)))))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: reverseKey,
+  parameters: [items : (List Bytes), out : (List Bytes)],
+  result: (List Bytes),
+  body: (match items
+    | List.nil => out
+    | List.cons head tail => (reverseKey tail (cons head out))),
+  recursive_argument: items
+}
+
+definition{
+  name: readKey,
+  parameters: [source : Bytes, offset : Nat],
+  result: (Option ((List Bytes) * Nat)),
+  body: (match (readKeyFrom source offset (prim length source : Nat) (nil Bytes))
+    | Option.none => (ctor Option.none [((List Bytes) * Nat)])
+    | Option.some scanned => (ctor Option.some [((List Bytes) * Nat)] ((reverseKey (first scanned) (nil Bytes)), (second scanned)))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: dotted,
+  parameters: [key : (List Bytes)],
+  result: Bytes,
+  body: (match key
+    | List.nil => 0x
+    | List.cons head tail => (match tail
+      | List.nil => head
+      | List.cons two rest => (let ended : Bytes := (UorXFacets.Facets.Text::cat head (UorXFacets.Facets.Text::cat b"." (dotted tail))); ended))),
+  recursive_argument: key
+}
+
+definition{
+  name: scalarEnd,
+  parameters: [source : Bytes, offset : Nat, fuel : Nat],
+  result: Nat,
+  body: (match fuel
+    | Nat.zero => offset
+    | Nat.succ more => (let byte : Nat := (at source offset); (if ((byte =? (UorXFacets.Facets.Text::noByte)) || ((byte =? (UorXFacets.Facets.Text::code b",")) || ((byte =? (UorXFacets.Facets.Text::code b"]")) || ((byte =? (UorXFacets.Facets.Text::code b"}")) || ((byte =? (UorXFacets.Facets.Text::code b"\n")) || ((byte =? (UorXFacets.Facets.Text::code b"\r")) || ((byte =? (UorXFacets.Facets.Text::code b"#")) || (byte =? (UorXFacets.Facets.Text::code b"\t"))))))))) then offset else (if ((byte =? (UorXFacets.Facets.Text::code b" ")) && (not (isBare (at source (offset + 1))))) then offset else (scalarEnd source (offset + 1) more))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: scalar,
+  parameters: [text : Bytes],
+  result: App.Read.Json::Json,
+  body: (if (UorXFacets.Facets.Text::same text b"true") then (ctor App.Read.Json::Json.boolean true) else (if (UorXFacets.Facets.Text::same text b"false") then (ctor App.Read.Json::Json.boolean false) else (ctor App.Read.Json::Json.number text))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: valueStep,
+  parameters: [source : Bytes, start : Nat, fuel : Nat, stack : (List App.Read.Json::Frame)],
+  result: (Option (App.Read.Json::Json * Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(App.Read.Json::Json * Nat)])
+    | Nat.succ more => (let offset : Nat := (let heldStack : (List App.Read.Json::Frame) := stack; (match heldStack
+      | List.nil => (skipBlank source start (prim length source : Nat))
+      | List.cons top below => (skipSpace source start (prim length source : Nat)))); (let byte : Nat := (at source offset); (if (byte =? (UorXFacets.Facets.Text::code b"[")) then (valueStep source (offset + 1) more (cons (ctor App.Read.Json::Frame.items (nil App.Read.Json::Json)) stack)) else (if (byte =? (UorXFacets.Facets.Text::code b"{")) then (valueStep source (offset + 1) more (cons (ctor App.Read.Json::Frame.members (nil (Bytes * App.Read.Json::Json)) (ctor Option.none [Bytes])) stack)) else (if (byte =? (UorXFacets.Facets.Text::code b",")) then (valueStep source (offset + 1) more stack) else (if (byte =? (UorXFacets.Facets.Text::code b"]")) then (let heldStack : (List App.Read.Json::Frame) := stack; (match heldStack
+      | List.nil => (ctor Option.none [(App.Read.Json::Json * Nat)])
+      | List.cons top below => (match top
+        | App.Read.Json::Frame.items items => (match (App.Read.Json::place (ctor App.Read.Json::Json.array (App.Read.Json::reverseItems items (nil App.Read.Json::Json))) below)
+          | App.Read.Json::Placed.done value => (ctor Option.some [(App.Read.Json::Json * Nat)] (value, (offset + 1)))
+          | App.Read.Json::Placed.more next => (valueStep source (offset + 1) more next)
+          | App.Read.Json::Placed.bad => (ctor Option.none [(App.Read.Json::Json * Nat)]))
+        | App.Read.Json::Frame.members members key => (ctor Option.none [(App.Read.Json::Json * Nat)])))) else (if (byte =? (UorXFacets.Facets.Text::code b"}")) then (let heldStack : (List App.Read.Json::Frame) := stack; (match heldStack
+      | List.nil => (ctor Option.none [(App.Read.Json::Json * Nat)])
+      | List.cons top below => (match top
+        | App.Read.Json::Frame.items items => (ctor Option.none [(App.Read.Json::Json * Nat)])
+        | App.Read.Json::Frame.members members key => (match (App.Read.Json::place (ctor App.Read.Json::Json.object (App.Read.Json::reverseMembers members (nil (Bytes * App.Read.Json::Json)))) below)
+          | App.Read.Json::Placed.done value => (ctor Option.some [(App.Read.Json::Json * Nat)] (value, (offset + 1)))
+          | App.Read.Json::Placed.more next => (valueStep source (offset + 1) more next)
+          | App.Read.Json::Placed.bad => (ctor Option.none [(App.Read.Json::Json * Nat)]))))) else (if (App.Read.Json::awaitsKey stack) then (match (readKey source offset)
+      | Option.none => (ctor Option.none [(App.Read.Json::Json * Nat)])
+      | Option.some scanned => (if ((at source (second scanned)) =? (UorXFacets.Facets.Text::code b"=")) then (valueStep source ((second scanned) + 1) more (App.Read.Json::withKey stack (dotted (first scanned)))) else (ctor Option.none [(App.Read.Json::Json * Nat)]))) else (let found : (Option (App.Read.Json::Json * Nat)) := (if (((at source offset) =? (UorXFacets.Facets.Text::code b"\"")) || ((at source offset) =? (UorXFacets.Facets.Text::code b"'"))) then (match (readText source offset)
+      | Option.none => (ctor Option.none [(App.Read.Json::Json * Nat)])
+      | Option.some scanned => (ctor Option.some [(App.Read.Json::Json * Nat)] ((ctor App.Read.Json::Json.text (first scanned)), (second scanned)))) else (if ((scalarEnd source offset (prim length source : Nat)) =? offset) then (ctor Option.none [(App.Read.Json::Json * Nat)]) else (ctor Option.some [(App.Read.Json::Json * Nat)] ((scalar (UorXFacets.Facets.Text::piece source offset (prim subtract (scalarEnd source offset (prim length source : Nat)) offset : Nat))), (scalarEnd source offset (prim length source : Nat)))))); (match found
+      | Option.none => (ctor Option.none [(App.Read.Json::Json * Nat)])
+      | Option.some value => (match (App.Read.Json::place (first value) stack)
+          | App.Read.Json::Placed.done done => (ctor Option.some [(App.Read.Json::Json * Nat)] (done, (second value)))
+          | App.Read.Json::Placed.more next => (valueStep source (second value) more next)
+          | App.Read.Json::Placed.bad => (ctor Option.none [(App.Read.Json::Json * Nat)]))))))))))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: readValue,
+  parameters: [source : Bytes, offset : Nat],
+  result: (Option (App.Read.Json::Json * Nat)),
+  body: (valueStep source offset ((prim length source : Nat) + 1) (nil App.Read.Json::Frame)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: reverseEntries,
+  parameters: [items : (List (Bytes * App.Read.Json::Json)), out : (List (Bytes * App.Read.Json::Json))],
+  result: (List (Bytes * App.Read.Json::Json)),
+  body: (App.Read.Json::reverseMembers items out)
+}
+
+definition{
+  name: closeTable,
+  parameters: [current : Table, done : (List Table)],
+  result: (List Table),
+  body: (cons (record Table {path := (project current path), repeated := (project current repeated), entries := (reverseEntries (project current entries) (nil (Bytes * App.Read.Json::Json)))}) done)
+}
+
+definition{
+  name: reverseTables,
+  parameters: [items : (List Table), out : (List Table)],
+  result: (List Table),
+  body: (match items
+    | List.nil => out
+    | List.cons head tail => (reverseTables tail (cons head out))),
+  recursive_argument: items
+}
+
+definition{
+  name: afterValue,
+  parameters: [source : Bytes, offset : Nat],
+  result: Bool,
+  body: (let next : Nat := (skipBlank source offset (prim length source : Nat)); (let byte : Nat := (at source next); ((byte =? (UorXFacets.Facets.Text::code b"\n")) || ((byte =? (UorXFacets.Facets.Text::code b"\r")) || ((byte =? (UorXFacets.Facets.Text::code b"#")) || (byte =? (UorXFacets.Facets.Text::noByte))))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: lines,
+  parameters: [source : Bytes, start : Nat, fuel : Nat, current : Table, done : (List Table)],
+  result: (Option (List Table)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List Table)])
+    | Nat.succ more => (let offset : Nat := (skipSpace source start (prim length source : Nat)); (if ((at source offset) =? (UorXFacets.Facets.Text::noByte)) then (ctor Option.some [(List Table)] (reverseTables (closeTable current done) (nil Table))) else (if (UorXFacets.Facets.Text::beginsAt source b"[[" offset) then (match (readKey source (offset + (prim length b"[[" : Nat)))
+      | Option.none => (ctor Option.none [(List Table)])
+      | Option.some scanned => (if (UorXFacets.Facets.Text::beginsAt source b"]]" (second scanned)) then (lines source ((second scanned) + (prim length b"]]" : Nat)) more (record Table {path := (first scanned), repeated := true, entries := (nil (Bytes * App.Read.Json::Json))}) (closeTable current done)) else (ctor Option.none [(List Table)]))) else (if ((at source offset) =? (UorXFacets.Facets.Text::code b"[")) then (match (readKey source (offset + 1))
+      | Option.none => (ctor Option.none [(List Table)])
+      | Option.some scanned => (if ((at source (second scanned)) =? (UorXFacets.Facets.Text::code b"]")) then (lines source ((second scanned) + 1) more (record Table {path := (first scanned), repeated := false, entries := (nil (Bytes * App.Read.Json::Json))}) (closeTable current done)) else (ctor Option.none [(List Table)]))) else (match (readKey source offset)
+      | Option.none => (ctor Option.none [(List Table)])
+      | Option.some scanned => (if ((at source (second scanned)) =? (UorXFacets.Facets.Text::code b"=")) then (match (readValue source ((second scanned) + 1))
+          | Option.none => (ctor Option.none [(List Table)])
+          | Option.some parsed => (if (afterValue source (second parsed)) then (lines source (second parsed) more (record Table {path := (project current path), repeated := (project current repeated), entries := (cons ((dotted (first scanned)), (first parsed)) (project current entries))}) done) else (ctor Option.none [(List Table)]))) else (ctor Option.none [(List Table)])))))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: read,
+  parameters: [source : Bytes],
+  result: (Option (List Table)),
+  body: (lines source 0 ((prim length source : Nat) + 1) (record Table {path := (nil Bytes), repeated := false, entries := (nil (Bytes * App.Read.Json::Json))}) (nil Table)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: samePath,
+  parameters: [left : (List Bytes), right : (List Bytes)],
+  result: Bool,
+  body: (match left
+    | List.nil => (let heldRight : (List Bytes) := right; (match heldRight
+      | List.nil => true
+      | List.cons head tail => false))
+    | List.cons head tail => (let heldRight : (List Bytes) := right; (match heldRight
+      | List.nil => false
+      | List.cons other rest => (let ended : Bool := ((UorXFacets.Facets.Text::same head other) && (samePath tail rest)); ended)))),
+  recursive_argument: left,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: tables,
+  parameters: [document : (List Table), path : (List Bytes)],
+  result: (List (List (Bytes * App.Read.Json::Json))),
+  body: (match document
+    | List.nil => (nil (List (Bytes * App.Read.Json::Json)))
+    | List.cons head tail => (if (samePath (project head path) path) then (cons (project head entries) (tables tail path)) else (tables tail path))),
+  recursive_argument: document,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: table,
+  parameters: [document : (List Table), path : (List Bytes)],
+  result: (List (Bytes * App.Read.Json::Json)),
+  body: (match (tables document path)
+    | List.nil => (nil (Bytes * App.Read.Json::Json))
+    | List.cons head tail => head),
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: reads_array_tables,
+  parameters: [],
+  statement: ((read b"[[p]]\n[[p]]\n") = (ctor Option.some [(List Table)] (cons (record Table {path := (nil Bytes), repeated := false, entries := (nil (Bytes * App.Read.Json::Json))}) (cons (record Table {path := (cons b"p" (nil Bytes)), repeated := true, entries := (nil (Bytes * App.Read.Json::Json))}) (cons (record Table {path := (cons b"p" (nil Bytes)), repeated := true, entries := (nil (Bytes * App.Read.Json::Json))}) (nil Table)))))),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: reads_dotted_keys,
+  parameters: [],
+  statement: ((read b"b.c = 1") = (ctor Option.some [(List Table)] (cons (record Table {path := (nil Bytes), repeated := false, entries := (cons (b"b.c", (ctor App.Read.Json::Json.number b"1")) (nil (Bytes * App.Read.Json::Json)))}) (nil Table)))),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: refuses_a_key_with_no_value,
+  parameters: [],
+  statement: ((read b"[package]\nname\n") = (ctor Option.none [(List Table)])),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

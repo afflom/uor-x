@@ -1,0 +1,23 @@
+[package]
+name = "uor-x-evaluator-guest"
+version = "0.1.0"
+edition = "2021"
+description = "uor-x's evaluator guest: prism-code's evaluator guest with integers as wide as their values."
+license = "MIT OR Apache-2.0"
+publish = false
+
+[features]
+# Count each node's evaluations and append them to the response (tools/guest.sh profile). Never pinned.
+profile = []
+
+[lib]
+crate-type = ["cdylib"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+
+[workspace]

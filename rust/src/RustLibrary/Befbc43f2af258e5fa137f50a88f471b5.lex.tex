@@ -1,0 +1,15 @@
+\begin{lexlean}{RustLibrary.Befbc43f2af258e5fa137f50a88f471b5}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Mir}
+\importmodule{Prelude}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: befbc43f2af258e5fa137f50a88f471b5,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "core::slice::<impl at library/core/src/slice/mod.rs:101:1: 101:12>::get", arity := 2, locals := (prim append (cons (ctor Mir::Ty.other "option::Option<&<I as slice::index::SliceIndex<[T]>>::Output>") (cons (ctor Mir::Ty.other "&[T]") (nil Mir::Ty))) (cons (ctor Mir::Ty.other "I") (cons (ctor Mir::Ty.other "I") (cons (ctor Mir::Ty.other "&[T]") (nil Mir::Ty)))) : (List Mir::Ty)), blocks := (prim append (cons (record Mir::Block {statements := (prim append (cons (ctor Mir::Statement.marker "StatementKind::StorageLive") (cons (ctor Mir::Statement.assign (record Mir::Place {base := 3, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.value (ctor Mir::Operand.move (record Mir::Place {base := 2, projection := (nil Mir::Proj)})))) (nil Mir::Statement))) (cons (ctor Mir::Statement.marker "StatementKind::StorageLive") (cons (ctor Mir::Statement.assign (record Mir::Place {base := 4, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.borrow (ctor Mir::BorrowKind.shared) (record Mir::Place {base := 1, projection := (cons (ctor Mir::Proj.deref) (nil Mir::Proj))}))) (nil Mir::Statement))) : (List Mir::Statement)), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.bound "<I as SliceIndex<[T]>>::get") (cons (ctor Mir::Operand.move (record Mir::Place {base := 3, projection := (nil Mir::Proj)})) (cons (ctor Mir::Operand.move (record Mir::Place {base := 4, projection := (nil Mir::Proj)})) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (nil Mir::Block)) (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.marker "StatementKind::StorageDead") (cons (ctor Mir::Statement.marker "StatementKind::StorageDead") (nil Mir::Statement))), terminator := (ctor Mir::Terminator.exit)}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.other "TerminatorKind::UnwindResume" "resume")}) (nil Mir::Block))) : (List Mir::Block)), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+\end{semanticmodule}
+\end{lexlean}

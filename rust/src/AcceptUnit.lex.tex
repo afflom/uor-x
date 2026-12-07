@@ -1,0 +1,67 @@
+\begin{lexlean}{AcceptUnit}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{AcceptIdentity}
+\importmodule{Lower}
+\importmodule{Testing}
+\importmodule{UorXCore.Census}
+\importmodule{UorXCore.Structure}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: tests,
+  parameters: [],
+  result: (List UorXCore.Structure::Test),
+  body: (cons (record UorXCore.Structure::Test {name := "add_overflows", body := "add_overflows", expectsPanic := true}) (cons (record UorXCore.Structure::Test {name := "adds_small", body := "adds_small", expectsPanic := false}) (cons (record UorXCore.Structure::Test {name := "tests::clamps", body := "tests::clamps", expectsPanic := false}) (cons (record UorXCore.Structure::Test {name := "tests::fib_ten", body := "tests::fib_ten", expectsPanic := false}) (cons (record UorXCore.Structure::Test {name := "tests::share_by_zero", body := "tests::share_by_zero", expectsPanic := true}) (cons (record UorXCore.Structure::Test {name := "tests::shares_evenly", body := "tests::shares_evenly", expectsPanic := false}) (nil UorXCore.Structure::Test)))))))
+}
+
+definition{
+  name: structure,
+  parameters: [],
+  result: UorXCore.Structure::Structure,
+  body: (record UorXCore.Structure::Structure {name := 0x616363657074, version := 0x302e312e30, namespace := 0x636172676f, created := 0x313937302d30312d30315430303a30303a30305a, root := 0, packages := (cons (record UorXCore.Structure::Package {name := 0x616363657074, version := 0x302e312e30, ecosystem := (ctor UorXCore.Structure::Ecosystem.cargo), source := 0x706174682b2e, checksum := (ctor UorXCore.Structure::Checksum.none), license := 0x, dependencies := (nil Nat), local := true}) (nil UorXCore.Structure::Package)), targets := (cons (record UorXCore.Structure::Target {name := 0x616363657074, kind := 0x6c6962, roots := (cons 0x7372632f6c69622e7273 (nil Bytes)), settings := (cons (record UorXCore.Structure::Setting {key := 0x65646974696f6e, value := 0x32303231}) (cons (record UorXCore.Structure::Setting {key := 0x63726174652d74797065, value := 0x6c6962}) (nil UorXCore.Structure::Setting)))}) (nil UorXCore.Structure::Target)), modules := (cons (record UorXCore.Structure::Module {path := 0x6372617465, package := 0, target := 0, bodies := (cons "add" (cons "add_overflows" (cons "share" (cons "fib" (cons "clamp_sub" (cons "adds_small" (nil String)))))))}) (cons (record UorXCore.Structure::Module {path := 0x7465737473, package := 0, target := 0, bodies := (cons "tests::fib_ten" (cons "tests::shares_evenly" (cons "tests::clamps" (cons "tests::share_by_zero" (cons "tests::ignored" (nil String))))))}) (nil UorXCore.Structure::Module))), effects := (UorXCore.Census::hostCalls (Lower::lower (AcceptIdentity::program))), tests := (tests)})
+}
+
+theorem{
+  name: passes0,
+  parameters: [],
+  statement: ((UorXCore.Census::passes (Testing::runOne 8 (AcceptIdentity::program) (record UorXCore.Structure::Test {name := "add_overflows", body := "add_overflows", expectsPanic := true}))) = true),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: passes1,
+  parameters: [],
+  statement: ((UorXCore.Census::passes (Testing::runOne 32 (AcceptIdentity::program) (record UorXCore.Structure::Test {name := "adds_small", body := "adds_small", expectsPanic := false}))) = true),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: passes2,
+  parameters: [],
+  statement: ((UorXCore.Census::passes (Testing::runOne 64 (AcceptIdentity::program) (record UorXCore.Structure::Test {name := "tests::clamps", body := "tests::clamps", expectsPanic := false}))) = true),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: passes3,
+  parameters: [],
+  statement: ((UorXCore.Census::passes (Testing::runOne 512 (AcceptIdentity::program) (record UorXCore.Structure::Test {name := "tests::fib_ten", body := "tests::fib_ten", expectsPanic := false}))) = true),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: passes4,
+  parameters: [],
+  statement: ((UorXCore.Census::passes (Testing::runOne 8 (AcceptIdentity::program) (record UorXCore.Structure::Test {name := "tests::share_by_zero", body := "tests::share_by_zero", expectsPanic := true}))) = true),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: passes5,
+  parameters: [],
+  statement: ((UorXCore.Census::passes (Testing::runOne 32 (AcceptIdentity::program) (record UorXCore.Structure::Test {name := "tests::shares_evenly", body := "tests::shares_evenly", expectsPanic := false}))) = true),
+  proof: reflexivity{}
+}
+\end{semanticmodule}
+\end{lexlean}

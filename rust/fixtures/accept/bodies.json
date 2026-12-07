@@ -1,0 +1,134 @@
+[
+  {
+    "path": "add",
+    "kappa": "10907e7daf2ea4681fae447e650528cf5df7738af8ce3861bd85155c1424d7d1",
+    "name": "b10907e7daf2ea4681fae447e650528cf",
+    "module": "crate",
+    "args": [
+      "u32",
+      "u32"
+    ],
+    "result": "u32",
+    "file": "AcceptMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "add_overflows",
+    "kappa": "2d50a19f857b0a4599680bb786b84f15eeec285dbaf79c3f854c8c41d6e8be0e",
+    "name": "b2d50a19f857b0a4599680bb786b84f15",
+    "module": "crate",
+    "args": [],
+    "result": "()",
+    "file": "AcceptMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "share",
+    "kappa": "36fb508094deeabde97417f5e3158dc59be8f6ecf0ec64225a7b5dbd5fd7e04c",
+    "name": "b36fb508094deeabde97417f5e3158dc5",
+    "module": "crate",
+    "args": [
+      "u32",
+      "u32"
+    ],
+    "result": "u32",
+    "file": "AcceptMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "fib",
+    "kappa": "48fc385a5e8578a5e777beab051cdc47397caf50995e7d08284b2da23b3d83a2",
+    "name": "b48fc385a5e8578a5e777beab051cdc47",
+    "module": "crate",
+    "args": [
+      "u32"
+    ],
+    "result": "u64",
+    "file": "AcceptMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "clamp_sub",
+    "kappa": "788ff0583e011a7a856176ccb87a09fcf8f1e06293b0372a5948cbd8bf2cef9b",
+    "name": "b788ff0583e011a7a856176ccb87a09fc",
+    "module": "crate",
+    "args": [
+      "u8",
+      "u8"
+    ],
+    "result": "u8",
+    "file": "AcceptMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "adds_small",
+    "kappa": "cef88b67e3208fb2fb60226795b4741072eb148df12a2c7f020c8465fb5b5ef4",
+    "name": "bcef88b67e3208fb2fb60226795b47410",
+    "module": "crate",
+    "args": [],
+    "result": "()",
+    "file": "AcceptMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "tests::fib_ten",
+    "kappa": "24d801b921a58382ba883fbe4ccdd7206df5da03aa57f1c4e23ab074ef12e775",
+    "name": "b24d801b921a58382ba883fbe4ccdd720",
+    "module": "tests",
+    "args": [],
+    "result": "()",
+    "file": "AcceptMir/TestsPart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "tests::shares_evenly",
+    "kappa": "69f101754adbee6013ce64106bd5242744d97924f074dc9d1a075796605f4837",
+    "name": "b69f101754adbee6013ce64106bd52427",
+    "module": "tests",
+    "args": [],
+    "result": "()",
+    "file": "AcceptMir/TestsPart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "tests::clamps",
+    "kappa": "7e9650abc0d5037a37008dcf377c52d42ad4c415e186dc01170fd3ca54bbca5f",
+    "name": "b7e9650abc0d5037a37008dcf377c52d4",
+    "module": "tests",
+    "args": [],
+    "result": "()",
+    "file": "AcceptMir/TestsPart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "tests::share_by_zero",
+    "kappa": "b9172b4eb274d82bc72c0edf3a0b41a6504429cd2a19944736617ecacc88ad16",
+    "name": "bb9172b4eb274d82bc72c0edf3a0b41a6",
+    "module": "tests",
+    "args": [],
+    "result": "()",
+    "file": "AcceptMir/TestsPart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "tests::ignored",
+    "kappa": "ff63623a2e3ae4b5f1964f48e3f9370ff6d065f1a3837c7ef47eab0ced3a085c",
+    "name": "bff63623a2e3ae4b5f1964f48e3f9370f",
+    "module": "tests",
+    "args": [],
+    "result": "()",
+    "file": "AcceptMir/TestsPart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  }
+]

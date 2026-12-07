@@ -1,0 +1,12 @@
+// MIR for `above::promoted[0]` before ElaborateBoxDerefs
+
+const above::promoted[0]: &u32 = {
+    let mut _0: &u32;
+    let mut _1: u32;
+
+    bb0: {
+        _1 = const 7_u32;
+        _0 = &_1;
+        return;
+    }
+}

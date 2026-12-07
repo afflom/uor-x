@@ -1,0 +1,384 @@
+definition{
+  name: place,
+  parameters: [base : Nat],
+  result: Place,
+  body: (record Place {base := base, projection := (nil Proj)}),
+  executable: true
+}
+
+definition{
+  name: i32,
+  parameters: [n : Nat],
+  result: Operand,
+  body: (ctor Operand.constant (ctor Const.int 32 false n)),
+  executable: true
+}
+
+definition{
+  name: block,
+  parameters: [statements : (List Statement), terminator : Terminator, catch : (Option Place)],
+  result: Block,
+  body: (record Block {statements := statements, terminator := terminator, catch := catch}),
+  executable: true
+}
+
+definition{
+  name: body,
+  parameters: [path : String, arity : Nat, locals : Nat, blocks : (List Block)],
+  result: Body,
+  body: (record Body {path := path, arity := arity, locals := (Eval::repeatTy locals), blocks := blocks, entry := 0, tracked := (ctor Option.none [Bool])}),
+  executable: true
+}
+
+definition{
+  name: callOf,
+  parameters: [destination : Nat, callee : Callee, args : (List Operand), target : (Option Nat), unwind : (Option Nat)],
+  result: Terminator,
+  body: (ctor Terminator.call (record Call {destination := (place destination), callee := callee, args := args, context := (nil Operand), target := target, unwind := unwind, onReturn := (ctor Option.none [String]), site := (ctor Option.none [Span])})),
+  executable: true
+}
+
+definition{
+  name: add,
+  parameters: [a : Operand, b : Operand],
+  result: Rvalue,
+  body: (ctor Rvalue.binary (ctor BinOp.add) a b),
+  executable: true
+}
+
+definition{
+  name: sample,
+  parameters: [],
+  result: Program,
+  body: (record Program {bodies := (cons (body "thrower" 0 1 (cons (block (nil Statement) (ctor Terminator.raise (i32 7)) (ctor Option.none [Place])) (nil Block))) (cons (body "adder" 2 3 (cons (block (cons (ctor Statement.assign (place 0) (add (ctor Operand.copy (record Place {base := 1, projection := (cons (ctor Proj.field 0) (nil Proj))})) (ctor Operand.copy (place 2)))) (nil Statement)) (ctor Terminator.exit) (ctor Option.none [Place])) (nil Block))) (cons (body "main" 1 5 (cons (block (cons (ctor Statement.assign (place 2) (ctor Rvalue.allocate (ctor Operand.copy (place 1)))) (cons (ctor Statement.assign (place 4) (ctor Rvalue.aggregate (ctor Agg.closure "adder") (cons (ctor Operand.copy (place 1)) (nil Operand)))) (nil Statement))) (callOf 3 (ctor Callee.body "thrower") (nil Operand) (ctor Option.some [Nat] 1) (ctor Option.some [Nat] 2)) (ctor Option.none [Place])) (cons (block (cons (ctor Statement.assign (place 0) (ctor Rvalue.value (ctor Operand.copy (place 1)))) (nil Statement)) (ctor Terminator.exit) (ctor Option.none [Place])) (cons (block (cons (ctor Statement.assign (place 0) (add (ctor Operand.copy (record Place {base := 2, projection := (cons (ctor Proj.deref) (nil Proj))})) (ctor Operand.copy (place 3)))) (nil Statement)) (callOf 0 (ctor Callee.value (ctor Operand.copy (place 4))) (cons (ctor Operand.copy (place 0)) (nil Operand)) (ctor Option.some [Nat] 3) (ctor Option.none [Nat])) (ctor Option.some [Place] (place 3))) (cons (block (nil Statement) (ctor Terminator.exit) (ctor Option.none [Place])) (nil Block)))))) (nil Body)))), dictionary := (nil Binding), pointerWidth := 64, bigEndian := false, globals := 0}),
+  executable: true
+}
+
+theorem{
+  name: heapClosureAndCatch,
+  parameters: [],
+  statement: ((Eval::run 100 (sample) "main" (cons (ctor Value.int 32 false 5) (nil Value))) = (ctor Outcome.returned (ctor Value.int 32 false 17))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: uncaughtRaise,
+  parameters: [],
+  statement: ((Eval::run 100 (sample) "thrower" (nil Value)) = (ctor Outcome.raised (ctor Value.int 32 false 7))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: fuelRunsOut,
+  parameters: [],
+  statement: ((Eval::run 2 (sample) "main" (cons (ctor Value.int 32 false 5) (nil Value))) = (ctor Outcome.exhausted)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: missingBodyUnlinked,
+  parameters: [],
+  statement: ((Eval::run 10 (sample) "nowhere" (nil Value)) = (ctor Outcome.unlinked "nowhere")),
+  proof: reflexivity{}
+}
+
+definition{
+  name: boomNatives,
+  parameters: [call : NativeCall],
+  result: Native,
+  body: (ctor Native.raised (ctor Value.int 32 false 9) (project call store)),
+  executable: true
+}
+
+definition{
+  name: guarded,
+  parameters: [],
+  result: Program,
+  body: (record Program {bodies := (cons (body "guarded" 0 1 (cons (block (nil Statement) (callOf 0 (ctor Callee.native "boom") (nil Operand) (ctor Option.some [Nat] 1) (ctor Option.some [Nat] 1)) (ctor Option.none [Place])) (cons (block (nil Statement) (ctor Terminator.exit) (ctor Option.some [Place] (place 0))) (nil Block)))) (nil Body)), dictionary := (nil Binding), pointerWidth := 64, bigEndian := false, globals := 0}),
+  executable: true
+}
+
+definition{
+  name: boomAnswer,
+  parameters: [outcome : Outcome],
+  result: Outcome,
+  body: (match outcome
+    | Outcome.native resumption call => (Eval::resumeNative (project call fuel) (guarded) resumption call (boomNatives call))
+    | Outcome.effect operation args waiting => outcome
+    | Outcome.running s => outcome
+    | Outcome.returned v => outcome
+    | Outcome.raised v => outcome
+    | Outcome.ub r => outcome
+    | Outcome.undefined k => outcome
+    | Outcome.unlinked p => outcome
+    | Outcome.aborted => outcome
+    | Outcome.exhausted => outcome),
+  executable: true
+}
+
+theorem{
+  name: nativeRaiseLandsInCallUnwind,
+  parameters: [],
+  statement: ((boomAnswer (Eval::run 10 (guarded) "guarded" (nil Value))) = (ctor Outcome.returned (ctor Value.int 32 false 9))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: fiveCells,
+  parameters: [],
+  result: Store,
+  body: (project (Eval::heapAlloc (project (Eval::heapAlloc (project (Eval::heapAlloc (project (Eval::heapAlloc (project (Eval::heapAlloc (record Store {frames := (nil Frame), heap := (Eval::emptyHeap), state := (nil Value)}) (ctor Value.int 8 false 10)) store) (ctor Value.int 8 false 11)) store) (ctor Value.int 8 false 12)) store) (ctor Value.int 8 false 13)) store) (ctor Value.int 8 false 14)) store),
+  executable: true
+}
+
+theorem{
+  name: heapReadsWhatWasAllocated,
+  parameters: [],
+  statement: ((Eval::heapGet (fiveCells) 3) = (ctor Option.some [Value] (ctor Value.int 8 false 13))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: heapSetThenGet,
+  parameters: [],
+  statement: ((Eval::heapGet (Eval::heapSet (fiveCells) 4 (ctor Value.boolean true)) 4) = (ctor Option.some [Value] (ctor Value.boolean true))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: heapPastTheEnd,
+  parameters: [],
+  statement: ((Eval::heapGet (Eval::heapSet (fiveCells) 5 (ctor Value.unit)) 5) = (ctor Option.none [Value])),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: heapSizeCounts,
+  parameters: [],
+  statement: ((Eval::heapSize (fiveCells)) = 5),
+  proof: reflexivity{}
+}
+
+definition{
+  name: timed,
+  parameters: [],
+  result: Program,
+  body: (record Program {bodies := (cons (body "timed" 0 1 (cons (block (nil Statement) (callOf 0 (ctor Callee.host "clock.now") (nil Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Nat])) (ctor Option.none [Place])) (cons (block (nil Statement) (ctor Terminator.exit) (ctor Option.none [Place])) (nil Block)))) (nil Body)), dictionary := (nil Binding), pointerWidth := 64, bigEndian := false, globals := 0}),
+  executable: true
+}
+
+definition{
+  name: answerHost,
+  parameters: [outcome : Outcome, value : Value],
+  result: Outcome,
+  body: (match outcome
+    | Outcome.effect operation args waiting => (Eval::resumeEffect 10 (timed) waiting value)
+    | Outcome.native resumption call => outcome
+    | Outcome.running s => outcome
+    | Outcome.returned v => outcome
+    | Outcome.raised v => outcome
+    | Outcome.ub r => outcome
+    | Outcome.undefined k => outcome
+    | Outcome.unlinked p => outcome
+    | Outcome.aborted => outcome
+    | Outcome.exhausted => outcome),
+  executable: true
+}
+
+theorem{
+  name: hostCallResumes,
+  parameters: [],
+  statement: ((answerHost (Eval::run 10 (timed) "timed" (nil Value)) (ctor Value.int 64 false 42)) = (ctor Outcome.returned (ctor Value.int 64 false 42))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: resumeNeedsAHostCall,
+  parameters: [],
+  statement: ((Eval::resumeEffect 10 (timed) (record Store {frames := (nil Frame), heap := (Eval::emptyHeap), state := (nil Value)}) (ctor Value.unit)) = (ctor Outcome.ub "a resume of a store that waits on no host call")),
+  proof: reflexivity{}
+}
+
+definition{
+  name: asksNative,
+  parameters: [],
+  result: Program,
+  body: (record Program {bodies := (cons (body "asks" 0 1 (cons (block (nil Statement) (callOf 0 (ctor Callee.native "demo.answer") (nil Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Nat])) (ctor Option.none [Place])) (cons (block (nil Statement) (ctor Terminator.exit) (ctor Option.none [Place])) (nil Block)))) (nil Body)), dictionary := (nil Binding), pointerWidth := 64, bigEndian := false, globals := 0}),
+  executable: true
+}
+
+definition{
+  name: answerNative,
+  parameters: [outcome : Outcome, value : Value],
+  result: Outcome,
+  body: (match outcome
+    | Outcome.native resumption call => (Eval::resumeNative (project call fuel) (asksNative) resumption call (ctor Native.done value (project call store)))
+    | Outcome.effect operation args waiting => outcome
+    | Outcome.running s => outcome
+    | Outcome.returned v => outcome
+    | Outcome.raised v => outcome
+    | Outcome.ub r => outcome
+    | Outcome.undefined k => outcome
+    | Outcome.unlinked p => outcome
+    | Outcome.aborted => outcome
+    | Outcome.exhausted => outcome),
+  executable: true
+}
+
+theorem{
+  name: nativeCallResumes,
+  parameters: [],
+  statement: ((answerNative (Eval::run 10 (asksNative) "asks" (nil Value)) (ctor Value.int 64 false 42)) = (ctor Outcome.returned (ctor Value.int 64 false 42))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: nativeName,
+  parameters: [outcome : Outcome],
+  result: String,
+  body: (match outcome
+    | Outcome.native resumption call => (project call name)
+    | Outcome.effect operation args waiting => ""
+    | Outcome.running s => ""
+    | Outcome.returned v => ""
+    | Outcome.raised v => ""
+    | Outcome.ub r => ""
+    | Outcome.undefined k => ""
+    | Outcome.unlinked p => ""
+    | Outcome.aborted => ""
+    | Outcome.exhausted => ""),
+  executable: true
+}
+
+theorem{
+  name: nativeCallStopsTheRun,
+  parameters: [],
+  statement: ((nativeName (Eval::run 10 (asksNative) "asks" (nil Value))) = "demo.answer"),
+  proof: reflexivity{}
+}
+
+definition{
+  name: callsElsewhere,
+  parameters: [],
+  result: Program,
+  body: (record Program {bodies := (cons (body "outer" 0 1 (cons (block (nil Statement) (callOf 0 (ctor Callee.body "elsewhere") (nil Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Nat])) (ctor Option.none [Place])) (cons (block (nil Statement) (ctor Terminator.exit) (ctor Option.none [Place])) (nil Block)))) (nil Body)), dictionary := (nil Binding), pointerWidth := 64, bigEndian := false, globals := 0}),
+  executable: true
+}
+
+definition{
+  name: elsewhere,
+  parameters: [],
+  result: Body,
+  body: (body "elsewhere" 0 1 (cons (block (cons (ctor Statement.assign (place 0) (ctor Rvalue.value (i32 9))) (nil Statement)) (ctor Terminator.exit) (ctor Option.none [Place])) (nil Block))),
+  executable: true
+}
+
+definition{
+  name: supplyBody,
+  parameters: [outcome : Outcome],
+  result: Outcome,
+  body: (match outcome
+    | Outcome.effect operation args waiting => (if (prim equal operation "uor.load" : Bool) then (Eval::continueWith 10 (Eval::withBody (callsElsewhere) (elsewhere)) waiting) else outcome)
+    | Outcome.native resumption call => outcome
+    | Outcome.running s => outcome
+    | Outcome.returned v => outcome
+    | Outcome.raised v => outcome
+    | Outcome.ub r => outcome
+    | Outcome.undefined k => outcome
+    | Outcome.unlinked p => outcome
+    | Outcome.aborted => outcome
+    | Outcome.exhausted => outcome),
+  executable: true
+}
+
+theorem{
+  name: missingBodyIsLoaded,
+  parameters: [],
+  statement: ((supplyBody (Eval::run 10 (callsElsewhere) "outer" (nil Value))) = (ctor Outcome.returned (ctor Value.int 32 false 9))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: powTwoFast0,
+  parameters: [],
+  statement: ((Float::floatPow2 0) = (Float::floatPow2Unary 0)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: powTwoFast1,
+  parameters: [],
+  statement: ((Float::floatPow2 1) = (Float::floatPow2Unary 1)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: powTwoFast8,
+  parameters: [],
+  statement: ((Float::floatPow2 8) = (Float::floatPow2Unary 8)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: powTwoFast52,
+  parameters: [],
+  statement: ((Float::floatPow2 52) = (Float::floatPow2Unary 52)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: powTwoFast64,
+  parameters: [],
+  statement: ((Float::floatPow2 64) = (Float::floatPow2Unary 64)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: powTwoFast1077,
+  parameters: [],
+  statement: ((Float::floatPow2 1077) = (Float::floatPow2Unary 1077)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: powTenFast0,
+  parameters: [],
+  statement: ((Float::floatPowTen 0) = (Float::floatPowTenUnary 0)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: powTenFast1,
+  parameters: [],
+  statement: ((Float::floatPowTen 1) = (Float::floatPowTenUnary 1)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: powTenFast22,
+  parameters: [],
+  statement: ((Float::floatPowTen 22) = (Float::floatPowTenUnary 22)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: powTenFast308,
+  parameters: [],
+  statement: ((Float::floatPowTen 308) = (Float::floatPowTenUnary 308)),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: arrayRoundTrip,
+  parameters: [],
+  statement: ((Eval::arrayList (Eval::arrayOf (cons (ctor Value.unit) (cons (ctor Value.boolean true) (cons (ctor Value.character 65) (cons (ctor Value.uninit) (cons (ctor Value.int 8 false 3) (nil Value)))))))) = (cons (ctor Value.unit) (cons (ctor Value.boolean true) (cons (ctor Value.character 65) (cons (ctor Value.uninit) (cons (ctor Value.int 8 false 3) (nil Value))))))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: arraySetPastTheEndKeepsIt,
+  parameters: [],
+  statement: ((Eval::arrayList (Eval::arraySet (Eval::arrayOf (cons (ctor Value.unit) (nil Value))) 1 (ctor Value.boolean true))) = (cons (ctor Value.unit) (nil Value))),
+  proof: reflexivity{}
+}

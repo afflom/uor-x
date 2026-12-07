@@ -1,0 +1,551 @@
+\begin{lexlean}{Facets.Text}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: everyByte,
+  parameters: [],
+  result: Bytes,
+  body: 0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff
+}
+
+definition{
+  name: byteCount,
+  parameters: [],
+  result: Nat,
+  body: (prim length (everyByte) : Nat)
+}
+
+definition{
+  name: noByte,
+  parameters: [],
+  result: Nat,
+  body: (byteCount)
+}
+
+definition{
+  name: decimalGlyphs,
+  parameters: [],
+  result: Bytes,
+  body: 0x30313233343536373839
+}
+
+definition{
+  name: decimalBase,
+  parameters: [],
+  result: Nat,
+  body: (prim length (decimalGlyphs) : Nat)
+}
+
+definition{
+  name: hexGlyphs,
+  parameters: [],
+  result: Bytes,
+  body: 0x30313233343536373839616263646566
+}
+
+definition{
+  name: upperHexGlyphs,
+  parameters: [],
+  result: Bytes,
+  body: 0x30313233343536373839414243444546
+}
+
+definition{
+  name: hexBase,
+  parameters: [],
+  result: Nat,
+  body: (prim length (hexGlyphs) : Nat)
+}
+definition{
+  name: byteAt,
+  parameters: [value : Bytes, offset : Nat],
+  result: Nat,
+  body: (match (prim index value offset : (Option UInt8))
+    | Option.none => (noByte)
+    | Option.some byte => (prim to_nat byte : Nat)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: code,
+  parameters: [glyph : Bytes],
+  result: Nat,
+  body: (byteAt glyph 0),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: piece,
+  parameters: [value : Bytes, offset : Nat, count : Nat],
+  result: Bytes,
+  body: (match (prim slice value offset count : (Option Bytes))
+    | Option.none => 0x
+    | Option.some part => part)
+}
+
+definition{
+  name: rest,
+  parameters: [value : Bytes, offset : Nat],
+  result: Bytes,
+  body: (piece value offset (prim subtract (prim length value : Nat) offset : Nat))
+}
+
+definition{
+  name: sameFrom,
+  parameters: [left : Bytes, right : Bytes, offset : Nat, fuel : Nat],
+  result: Bool,
+  body: (match fuel
+    | Nat.zero => true
+    | Nat.succ more => (let ended : Bool := (((byteAt left offset) =? (byteAt right offset)) && (sameFrom left right (offset + 1) more)); ended)),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: same,
+  parameters: [left : Bytes, right : Bytes],
+  result: Bool,
+  body: (((prim length left : Nat) =? (prim length right : Nat)) && (sameFrom left right 0 (prim length right : Nat))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: cat,
+  parameters: [left : Bytes, right : Bytes],
+  result: Bytes,
+  body: (prim append left right : Bytes)
+}
+
+definition{
+  name: join,
+  parameters: [parts : (List Bytes)],
+  result: Bytes,
+  body: (match parts
+    | List.nil => 0x
+    | List.cons head tail => (let ended : Bytes := (cat head (join tail)); ended)),
+  recursive_argument: parts
+}
+
+definition{
+  name: line,
+  parameters: [text : Bytes],
+  result: Bytes,
+  body: (cat text 0x0a)
+}
+
+definition{
+  name: field,
+  parameters: [tag : Bytes, value : Bytes],
+  result: Bytes,
+  body: (line (cat tag (cat 0x3a20 value)))
+}
+
+definition{
+  name: beginsAt,
+  parameters: [value : Bytes, pattern : Bytes, offset : Nat],
+  result: Bool,
+  body: (same (piece value offset (prim length pattern : Nat)) pattern),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: begins,
+  parameters: [value : Bytes, pattern : Bytes],
+  result: Bool,
+  body: (beginsAt value pattern 0),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: ends,
+  parameters: [value : Bytes, pattern : Bytes],
+  result: Bool,
+  body: (((prim length pattern : Nat) <=? (prim length value : Nat)) && (beginsAt value pattern (prim subtract (prim length value : Nat) (prim length pattern : Nat) : Nat))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: findFrom,
+  parameters: [value : Bytes, pattern : Bytes, offset : Nat, fuel : Nat],
+  result: (Option Nat),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [Nat])
+    | Nat.succ more => (if (beginsAt value pattern offset) then (ctor Option.some [Nat] offset) else (findFrom value pattern (offset + 1) more))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: find,
+  parameters: [value : Bytes, pattern : Bytes],
+  result: (Option Nat),
+  body: (findFrom value pattern 0 ((prim length value : Nat) + 1)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: digitGlyph,
+  parameters: [digit : Nat],
+  result: Bytes,
+  body: (piece (hexGlyphs) digit 1)
+}
+
+definition{
+  name: decimalFrom,
+  parameters: [value : Nat, fuel : Nat, out : Bytes],
+  result: Bytes,
+  body: (match fuel
+    | Nat.zero => out
+    | Nat.succ more => (if (value <? (decimalBase)) then (let ended : Bytes := (cat (digitGlyph value) out); ended) else (decimalFrom (prim quotient value (decimalBase) 0 : Nat) more (cat (digitGlyph (prim remainder value (decimalBase) 0 : Nat)) out)))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: decimal,
+  parameters: [value : Nat],
+  result: Bytes,
+  body: (decimalFrom value (value + 1) 0x)
+}
+
+definition{
+  name: hexFrom,
+  parameters: [value : Bytes, offset : Nat, fuel : Nat, out : Bytes],
+  result: Bytes,
+  body: (match fuel
+    | Nat.zero => out
+    | Nat.succ more => (if ((byteAt value offset) <? (byteCount)) then (hexFrom value (offset + 1) more (cat out (cat (digitGlyph (prim quotient (byteAt value offset) (hexBase) 0 : Nat)) (digitGlyph (prim remainder (byteAt value offset) (hexBase) 0 : Nat))))) else out)),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: hex,
+  parameters: [value : Bytes],
+  result: Bytes,
+  body: (hexFrom value 0 (prim length value : Nat) 0x),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: byteOf,
+  parameters: [value : Nat],
+  result: Bytes,
+  body: (piece (everyByte) (prim remainder value (byteCount) 0 : Nat) 1)
+}
+
+definition{
+  name: digitValue,
+  parameters: [glyphs : Bytes, byte : Nat],
+  result: Nat,
+  body: (match (find glyphs (byteOf byte))
+    | Option.none => (prim length glyphs : Nat)
+    | Option.some place => place),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: hexValue,
+  parameters: [byte : Nat],
+  result: Nat,
+  body: (let lower : Nat := (digitValue (hexGlyphs) byte); (if (lower <? (hexBase)) then lower else (digitValue (upperHexGlyphs) byte))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: hexNumberFrom,
+  parameters: [source : Bytes, offset : Nat, count : Nat, value : Nat],
+  result: (Option Nat),
+  body: (match count
+    | Nat.zero => (ctor Option.some [Nat] value)
+    | Nat.succ more => (let digit : Nat := (hexValue (byteAt source offset)); (if (digit <? (hexBase)) then (hexNumberFrom source (offset + 1) more ((prim multiply value (hexBase) : Nat) + digit)) else (ctor Option.none [Nat])))),
+  recursive_argument: count,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: hexNumber,
+  parameters: [source : Bytes, offset : Nat, count : Nat],
+  result: (Option Nat),
+  body: (hexNumberFrom source offset count 0),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: hexOf,
+  parameters: [spelling : Bytes],
+  result: Nat,
+  body: (match (hexNumber spelling 0 (prim length spelling : Nat))
+    | Option.none => 0
+    | Option.some value => value),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: byteDigits,
+  parameters: [],
+  result: Nat,
+  body: (prim length (hex 0x00) : Nat),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: escapePrefix,
+  parameters: [],
+  result: Nat,
+  body: (prim length 0x5c75 : Nat)
+}
+
+definition{
+  name: shortEscape,
+  parameters: [],
+  result: Bytes,
+  body: 0x5c7558585858
+}
+
+definition{
+  name: longEscape,
+  parameters: [],
+  result: Bytes,
+  body: 0x5c555858585858585858
+}
+
+definition{
+  name: escapedPoint,
+  parameters: [source : Bytes, offset : Nat, spelling : Bytes],
+  result: (Option Nat),
+  body: (hexNumber source (offset + (escapePrefix)) (prim subtract (prim length spelling : Nat) (escapePrefix) : Nat)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: halved,
+  parameters: [value : Nat, times : Nat],
+  result: Nat,
+  body: (match times
+    | Nat.zero => value
+    | Nat.succ more => (let ended : Nat := (halved (prim quotient value 2 0 : Nat) more); ended)),
+  recursive_argument: times
+}
+
+definition{
+  name: power,
+  parameters: [base : Nat, times : Nat],
+  result: Nat,
+  body: (match times
+    | Nat.zero => 1
+    | Nat.succ more => (let ended : Nat := (prim multiply base (power base more) : Nat); ended)),
+  recursive_argument: times
+}
+
+definition{
+  name: utf8Unit,
+  parameters: [],
+  result: Nat,
+  body: (halved (byteCount) 2)
+}
+
+definition{
+  name: utf8Room,
+  parameters: [count : Nat],
+  result: Nat,
+  body: (if (count <=? 1) then (halved (byteCount) count) else (prim multiply (halved (byteCount) (count + 1)) (power (utf8Unit) (prim subtract count 1 : Nat)) : Nat))
+}
+
+definition{
+  name: utf8Count,
+  parameters: [point : Nat, count : Nat, fuel : Nat],
+  result: Nat,
+  body: (match fuel
+    | Nat.zero => count
+    | Nat.succ more => (if (point <? (utf8Room count)) then count else (utf8Count point (count + 1) more))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: utf8Trail,
+  parameters: [point : Nat, place : Nat, out : Bytes],
+  result: Bytes,
+  body: (match place
+    | Nat.zero => out
+    | Nat.succ more => (let ended : Bytes := (utf8Trail point more (cat out (byteOf ((halved (byteCount) 1) + (prim remainder (prim quotient point (power (utf8Unit) more) 0 : Nat) (utf8Unit) 0 : Nat))))); ended)),
+  recursive_argument: place
+}
+
+definition{
+  name: utf8,
+  parameters: [point : Nat],
+  result: Bytes,
+  body: (let count : Nat := (utf8Count point 1 (point + 1)); (let trail : Nat := (prim subtract count 1 : Nat); (let lead : Nat := (if (count <=? 1) then point else ((prim subtract (byteCount) (halved (byteCount) count) : Nat) + (prim quotient point (power (utf8Unit) trail) 0 : Nat))); (cat (byteOf lead) (utf8Trail point trail 0x)))))
+}
+
+definition{
+  name: sizeOf,
+  parameters: [items : (List Bytes)],
+  result: Nat,
+  body: (match items
+    | List.nil => 0
+    | List.cons head tail => (let ended : Nat := (1 + (sizeOf tail)); ended)),
+  recursive_argument: items
+}
+
+definition{
+  name: member,
+  parameters: [value : Bytes, items : (List Bytes)],
+  result: Bool,
+  body: (match items
+    | List.nil => false
+    | List.cons head tail => (let ended : Bool := ((same head value) || (member value tail)); ended)),
+  recursive_argument: items,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: lines,
+  parameters: [items : (List Bytes)],
+  result: Bytes,
+  body: (match items
+    | List.nil => 0x
+    | List.cons head tail => (let ended : Bytes := (cat (line head) (lines tail)); ended)),
+  recursive_argument: items
+}
+
+theorem{
+  name: writes_decimals,
+  parameters: [],
+  statement: ((decimal 4096) = 0x34303936),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: writes_lower_case_hex,
+  parameters: [],
+  statement: ((hex 0x00abff) = 0x303061626666),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: finds_and_bounds,
+  parameters: [],
+  statement: (((find 0x6e616d65203d2078 0x3d) = (ctor Option.some [Nat] 5)) /\ (((find 0x616263 0x64) = (ctor Option.none [Nat])) /\ (((begins 0x5b5b7061636b6167655d5d 0x5b5b) = true) /\ ((ends 0x782e6a736f6e 0x2e6a736f6e) = true)))),
+  proof: decide{},
+  axioms: [Quot.sound, propext]
+}
+theorem{
+  name: names_bytes_by_their_glyphs_1,
+  parameters: [],
+  statement: ((code 0x41) = 65),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: names_bytes_by_their_glyphs_2,
+  parameters: [],
+  statement: ((code 0x0a) = 10),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: names_bytes_by_their_glyphs_3,
+  parameters: [],
+  statement: ((byteCount) = 256),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: names_bytes_by_their_glyphs_4,
+  parameters: [],
+  statement: ((noByte) = (byteAt 0x 0)),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: reads_hex_spellings_1,
+  parameters: [],
+  statement: ((hexOf 0x44383030) = 55296),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: reads_hex_spellings_2,
+  parameters: [],
+  statement: ((hexOf 0x3130303030) = 65536),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: reads_hex_spellings_3,
+  parameters: [],
+  statement: ((hexNumber 0x7a7a 0 2) = (ctor Option.none [Nat])),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: reads_hex_spellings_4,
+  parameters: [],
+  statement: ((hexValue (code 0x46)) = 15),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: encodes_utf8_by_rfc_3629_1,
+  parameters: [],
+  statement: ((utf8 65) = 0x41),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: encodes_utf8_by_rfc_3629_2,
+  parameters: [],
+  statement: ((utf8 233) = 0xc3a9),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: encodes_utf8_by_rfc_3629_3,
+  parameters: [],
+  statement: ((utf8 8364) = 0xe282ac),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: encodes_utf8_by_rfc_3629_4,
+  parameters: [],
+  statement: ((utf8 128512) = 0xf09f9880),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: reads_escaped_points_1,
+  parameters: [],
+  statement: ((escapedPoint 0x5c7530306539 0 (shortEscape)) = (ctor Option.some [Nat] 233)),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: reads_escaped_points_2,
+  parameters: [],
+  statement: ((escapedPoint 0x5c553030303146363030 0 (longEscape)) = (ctor Option.some [Nat] 128512)),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: reads_escaped_points_3,
+  parameters: [],
+  statement: ((byteDigits) = 2),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

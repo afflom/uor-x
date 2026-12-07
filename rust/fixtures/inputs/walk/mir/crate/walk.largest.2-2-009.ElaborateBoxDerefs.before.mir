@@ -1,0 +1,190 @@
+// MIR for `largest` before ElaborateBoxDerefs
+
+fn largest(_1: &[Option<u32>]) -> u32 {
+    debug xs => _1;
+    let mut _0: u32;
+    let mut _2: u32;
+    let _4: ();
+    let mut _5: ();
+    let mut _6: bool;
+    let mut _7: usize;
+    let mut _8: usize;
+    let mut _9: &[std::option::Option<u32>];
+    let mut _11: std::option::Option<u32>;
+    let _12: usize;
+    let mut _13: usize;
+    let mut _14: bool;
+    let _15: ();
+    let mut _16: bool;
+    let mut _17: u32;
+    let mut _18: u32;
+    let mut _19: u32;
+    let mut _20: (usize, bool);
+    let mut _21: !;
+    let _22: ();
+    let mut _23: !;
+    let _25: &u32;
+    let _26: u32;
+    let _27: ();
+    let mut _28: bool;
+    let mut _29: u32;
+    let mut _30: u32;
+    let mut _31: !;
+    scope 1 {
+        debug best => _2;
+        let mut _3: usize;
+        scope 2 {
+            debug i => _3;
+            let _10: u32;
+            let _24: &u32;
+            let mut _32: &u32;
+            scope 3 {
+                debug x => _10;
+            }
+            scope 4 {
+                debug floor => _24;
+            }
+        }
+    }
+
+    bb0: {
+        StorageLive(_2);
+        _2 = const 0_u32;
+        StorageLive(_3);
+        _3 = const 0_usize;
+        StorageLive(_4);
+        goto -> bb1;
+    }
+
+    bb1: {
+        StorageLive(_6);
+        StorageLive(_7);
+        _7 = copy _3;
+        StorageLive(_8);
+        StorageLive(_9);
+        _9 = &(*_1);
+        _8 = core::slice::<impl [Option<u32>]>::len(move _9) -> [return: bb2, unwind continue];
+    }
+
+    bb2: {
+        StorageDead(_9);
+        _6 = Lt(move _7, move _8);
+        switchInt(move _6) -> [0: bb10, otherwise: bb3];
+    }
+
+    bb3: {
+        StorageDead(_8);
+        StorageDead(_7);
+        StorageLive(_10);
+        StorageLive(_11);
+        StorageLive(_12);
+        _12 = copy _3;
+        _13 = PtrMetadata(copy _1);
+        _14 = Lt(copy _12, copy _13);
+        assert(move _14, "index out of bounds: the length is {} but the index is {}", move _13, copy _12) -> [success: bb4, unwind continue];
+    }
+
+    bb4: {
+        _11 = copy (*_1)[_12];
+        _10 = Option::<u32>::unwrap_or(move _11, const 0_u32) -> [return: bb5, unwind continue];
+    }
+
+    bb5: {
+        StorageDead(_11);
+        StorageDead(_12);
+        StorageLive(_15);
+        StorageLive(_16);
+        StorageLive(_17);
+        _17 = copy _10;
+        StorageLive(_18);
+        _18 = copy _2;
+        _16 = Gt(move _17, move _18);
+        switchInt(move _16) -> [0: bb7, otherwise: bb6];
+    }
+
+    bb6: {
+        StorageDead(_18);
+        StorageDead(_17);
+        StorageLive(_19);
+        _19 = copy _10;
+        _2 = move _19;
+        StorageDead(_19);
+        _15 = const ();
+        goto -> bb8;
+    }
+
+    bb7: {
+        StorageDead(_18);
+        StorageDead(_17);
+        _15 = const ();
+        goto -> bb8;
+    }
+
+    bb8: {
+        StorageDead(_16);
+        StorageDead(_15);
+        _20 = AddWithOverflow(copy _3, const 1_usize);
+        assert(!move (_20.1: bool), "attempt to compute `{} + {}`, which would overflow", copy _3, const 1_usize) -> [success: bb9, unwind continue];
+    }
+
+    bb9: {
+        _3 = move (_20.0: usize);
+        _5 = const ();
+        StorageDead(_10);
+        StorageDead(_6);
+        goto -> bb1;
+    }
+
+    bb10: {
+        StorageDead(_8);
+        StorageDead(_7);
+        StorageLive(_22);
+        _4 = const ();
+        StorageDead(_22);
+        StorageDead(_6);
+        StorageDead(_4);
+        StorageLive(_24);
+        StorageLive(_25);
+        _32 = const largest::promoted[0];
+        _25 = &(*_32);
+        _24 = &(*_25);
+        StorageDead(_25);
+        StorageLive(_27);
+        StorageLive(_28);
+        StorageLive(_29);
+        _29 = copy _2;
+        StorageLive(_30);
+        _30 = copy (*_24);
+        _28 = Lt(move _29, move _30);
+        switchInt(move _28) -> [0: bb12, otherwise: bb11];
+    }
+
+    bb11: {
+        StorageDead(_30);
+        StorageDead(_29);
+        _0 = copy (*_24);
+        StorageDead(_28);
+        StorageDead(_27);
+        StorageDead(_24);
+        StorageDead(_3);
+        StorageDead(_2);
+        goto -> bb13;
+    }
+
+    bb12: {
+        StorageDead(_30);
+        StorageDead(_29);
+        _27 = const ();
+        StorageDead(_28);
+        StorageDead(_27);
+        _0 = copy _2;
+        StorageDead(_24);
+        StorageDead(_3);
+        StorageDead(_2);
+        goto -> bb13;
+    }
+
+    bb13: {
+        return;
+    }
+}

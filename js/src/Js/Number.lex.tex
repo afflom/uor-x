@@ -1,0 +1,396 @@
+\begin{lexlean}{Js.Number}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Js.Constants}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: powBy,
+  parameters: [fuel : Nat, base : Nat, ex : Nat],
+  result: Nat,
+  body: (match fuel
+    | Nat.zero => 1
+    | Nat.succ r => (if (ex =? 0) then 1 else (let h : Nat := (powBy r base (prim quotient ex 2 0 : Nat)); (let sq : Nat := (prim multiply h h : Nat); (if ((prim remainder ex 2 0 : Nat) =? 1) then (let ended : Nat := (prim multiply sq base : Nat); ended) else sq))))),
+  recursive_argument: fuel
+}
+
+definition{name: pow2, parameters: [ex : Nat], result: Nat, body: (powBy (ex + 1) 2 ex)}
+
+definition{name: pow10, parameters: [ex : Nat], result: Nat, body: (powBy (ex + 1) (Js.Constants::decimalBase) ex)}
+
+definition{
+  name: log2Go,
+  parameters: [level : Nat, t : Nat, acc : Nat],
+  result: Nat,
+  body: (match level
+    | Nat.zero => acc
+    | Nat.succ r => (let st : Nat := (pow2 r); (let big : Nat := (pow2 st); (if (big <=? t) then (log2Go r (prim quotient t big 0 : Nat) (acc + st)) else (log2Go r t acc))))),
+  recursive_argument: level
+}
+
+definition{name: floorLog2, parameters: [t : Nat], result: Nat, body: (log2Go (Js.Constants::log2Levels) t 0)}
+
+definition{
+  name: roundHalfEven,
+  parameters: [num : Nat, den : Nat],
+  result: Nat,
+  body: (let qq : Nat := (prim quotient num den 0 : Nat); (let twice : Nat := (prim multiply (prim remainder num den 0 : Nat) 2 : Nat); (if ((den <? twice) || ((twice =? den) && ((prim remainder qq 2 0 : Nat) =? 1))) then (qq + 1) else qq)))
+}
+
+definition{
+  name: roundRatio,
+  parameters: [negative : Bool, p : Nat, q : Nat],
+  result: Nat,
+  body: (let sgn : Nat := (if negative then (Js.Constants::signBit) else 0); (if (p =? 0) then sgn else (if (q =? 0) then (sgn + (Js.Constants::infinityBits)) else (if ((prim multiply q (pow2 ((Js.Constants::integerBits) + 1)) : Nat) <=? p) then (sgn + (Js.Constants::infinityBits)) else (if ((prim multiply p (pow2 ((Js.Constants::integralExponent) + 1)) : Nat) <? q) then sgn else (let a : Nat := (prim multiply p (pow2 (prim subtract (Js.Constants::integralExponent) 1 : Nat)) : Nat); (let t : Nat := (prim quotient a q 0 : Nat); (if (t <? (Js.Constants::twoPow53)) then (sgn + (roundHalfEven a q)) else (let k : Nat := (prim subtract (floorLog2 t) (Js.Constants::fractionBits) : Nat); (let m0 : Nat := (roundHalfEven a (prim multiply q (pow2 k) : Nat)); (let carry : Bool := (m0 =? (Js.Constants::twoPow53)); (let m : Nat := (if carry then (Js.Constants::twoPow52) else m0); (let be : Nat := ((k + 1) + (if carry then 1 else 0)); (if ((Js.Constants::maxBiasedExponent) <=? be) then (sgn + (Js.Constants::infinityBits)) else ((sgn + (prim multiply be (Js.Constants::twoPow52) : Nat)) + (prim subtract m (Js.Constants::twoPow52) : Nat))))))))))))))))
+}
+
+definition{name: fromNat, parameters: [n : Nat], result: Nat, body: (roundRatio false n 1)}
+
+definition{
+  name: fromSigned,
+  parameters: [negative : Bool, n : Nat],
+  result: Nat,
+  body: (roundRatio negative n 1)
+}
+
+definition{
+  name: magnitude,
+  parameters: [bits : Nat],
+  result: Nat,
+  body: (prim remainder bits (Js.Constants::signBit) 0 : Nat)
+}
+
+definition{
+  name: isNaN,
+  parameters: [bits : Nat],
+  result: Bool,
+  body: ((Js.Constants::infinityBits) <? (magnitude bits))
+}
+
+definition{
+  name: isFinite,
+  parameters: [bits : Nat],
+  result: Bool,
+  body: ((magnitude bits) <? (Js.Constants::infinityBits))
+}
+
+definition{name: isNegativeZero, parameters: [bits : Nat], result: Bool, body: (bits =? (Js.Constants::signBit))}
+
+definition{
+  name: toInt32,
+  parameters: [bits : Nat],
+  result: Nat,
+  body: (let be : Nat := (prim quotient (magnitude bits) (Js.Constants::twoPow52) 0 : Nat); (let neg : Bool := ((Js.Constants::signBit) <=? bits); (if ((be =? (Js.Constants::maxBiasedExponent)) || (be <? (Js.Constants::exponentBias))) then 0 else (if (((Js.Constants::integralExponent) + (Js.Constants::int32Bits)) <=? be) then 0 else (let sig : Nat := ((Js.Constants::twoPow52) + (prim remainder bits (Js.Constants::twoPow52) 0 : Nat)); (let whole : Nat := (if ((Js.Constants::integralExponent) <=? be) then (prim multiply sig (pow2 (prim subtract be (Js.Constants::integralExponent) : Nat)) : Nat) else (prim quotient sig (pow2 (prim subtract (Js.Constants::integralExponent) be : Nat)) 0 : Nat)); (let low : Nat := (prim remainder whole (Js.Constants::twoPow32) 0 : Nat); (if neg then (prim remainder (prim subtract (Js.Constants::twoPow32) low : Nat) (Js.Constants::twoPow32) 0 : Nat) else low))))))))
+}
+
+definition{name: toUint32, parameters: [bits : Nat], result: Nat, body: (toInt32 bits)}
+
+definition{
+  name: int32Value,
+  parameters: [u : Nat],
+  result: Nat,
+  body: (let v : Nat := (prim remainder u (Js.Constants::twoPow32) 0 : Nat); (if ((Js.Constants::twoPow31) <=? v) then (fromSigned true (prim subtract (Js.Constants::twoPow32) v : Nat)) else (fromNat v)))
+}
+
+definition{
+  name: uint32Value,
+  parameters: [u : Nat],
+  result: Nat,
+  body: (fromNat (prim remainder u (Js.Constants::twoPow32) 0 : Nat))
+}
+
+definition{
+  name: orderKey,
+  parameters: [bits : Nat],
+  result: Nat,
+  body: (if ((Js.Constants::signBit) <=? bits) then (prim subtract (Js.Constants::signBit) (magnitude bits) : Nat) else ((Js.Constants::signBit) + bits))
+}
+
+definition{
+  name: numberLess,
+  parameters: [a : Nat, b : Nat],
+  result: (Option Bool),
+  body: (if ((isNaN a) || (isNaN b)) then (ctor Option.none [Bool]) else (ctor Option.some [Bool] ((orderKey a) <? (orderKey b))))
+}
+
+definition{
+  name: numberEqual,
+  parameters: [a : Nat, b : Nat],
+  result: Bool,
+  body: ((not ((isNaN a) || (isNaN b))) && ((orderKey a) =? (orderKey b)))
+}
+
+definition{
+  name: appendCodes,
+  parameters: [front : (List Nat), back : (List Nat)],
+  result: (List Nat),
+  body: (match front | List.nil => back | List.cons h rest => (cons h (appendCodes rest back))),
+  recursive_argument: front
+}
+
+definition{
+  name: takeCodes,
+  parameters: [n : Nat, xs : (List Nat)],
+  result: (List Nat),
+  body: (match n
+    | Nat.zero => (nil Nat)
+    | Nat.succ r => (let heldXs : (List Nat) := xs; (match heldXs
+      | List.nil => (nil Nat)
+      | List.cons h rest => (cons h (takeCodes r rest))))),
+  recursive_argument: n
+}
+
+definition{
+  name: dropCodes,
+  parameters: [n : Nat, xs : (List Nat)],
+  result: (List Nat),
+  body: (match n
+    | Nat.zero => xs
+    | Nat.succ r => (match xs | List.nil => (nil Nat) | List.cons h rest => (dropCodes r rest))),
+  recursive_argument: n
+}
+
+definition{
+  name: codesLength,
+  parameters: [xs : (List Nat)],
+  result: Nat,
+  body: (match xs | List.nil => 0 | List.cons h rest => (let ended : Nat := (1 + (codesLength rest)); ended)),
+  recursive_argument: xs
+}
+
+definition{
+  name: zeroCodes,
+  parameters: [n : Nat],
+  result: (List Nat),
+  body: (match n | Nat.zero => (nil Nat) | Nat.succ r => (cons (Js.Constants::codeZero) (zeroCodes r))),
+  recursive_argument: n
+}
+
+definition{
+  name: decimalGo,
+  parameters: [fuel : Nat, n : Nat, acc : (List Nat)],
+  result: (List Nat),
+  body: (match fuel
+    | Nat.zero => acc
+    | Nat.succ r => (let digit : (List Nat) := (cons ((Js.Constants::codeZero) + (prim remainder n (Js.Constants::decimalBase) 0 : Nat)) acc); (if (n <? (Js.Constants::decimalBase)) then digit else (decimalGo r (prim quotient n (Js.Constants::decimalBase) 0 : Nat) digit)))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: decimalCodes,
+  parameters: [n : Nat],
+  result: (List Nat),
+  body: (decimalGo (n + 1) n (nil Nat))
+}
+
+definition{
+  name: atLeastPow10,
+  parameters: [num : Nat, den : Nat, jOff : Nat],
+  result: Bool,
+  body: (if ((Js.Constants::decimalOffset) <=? jOff) then ((prim multiply den (pow10 (prim subtract jOff (Js.Constants::decimalOffset) : Nat)) : Nat) <=? num) else (den <=? (prim multiply num (pow10 (prim subtract (Js.Constants::decimalOffset) jOff : Nat)) : Nat)))
+}
+
+definition{
+  name: adjustDigits,
+  parameters: [fuel : Nat, num : Nat, den : Nat, nOff : Nat],
+  result: Nat,
+  body: (match fuel
+    | Nat.zero => nOff
+    | Nat.succ r => (if (not (atLeastPow10 num den (prim subtract nOff 1 : Nat))) then (adjustDigits r num den (prim subtract nOff 1 : Nat)) else (if (atLeastPow10 num den nOff) then (adjustDigits r num den (nOff + 1)) else nOff))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: decimalRoundTrips,
+  parameters: [bits : Nat, s : Nat, jOff : Nat],
+  result: Bool,
+  body: (if ((Js.Constants::decimalOffset) <=? jOff) then ((roundRatio false (prim multiply s (pow10 (prim subtract jOff (Js.Constants::decimalOffset) : Nat)) : Nat) 1) =? bits) else ((roundRatio false s (pow10 (prim subtract (Js.Constants::decimalOffset) jOff : Nat))) =? bits))
+}
+
+definition{
+  name: normalizeDigits,
+  parameters: [k : Nat, s : Nat, jOff : Nat],
+  result: (Nat * Nat),
+  body: (if ((pow10 k) <=? s) then ((prim quotient s (Js.Constants::decimalBase) 0 : Nat), (jOff + 1)) else (s, jOff))
+}
+
+definition{
+  name: shortestGo,
+  parameters: [fuel : Nat, k : Nat, bits : Nat, num : Nat, den : Nat, nOff : Nat],
+  result: (Nat * Nat),
+  body: (match fuel
+    | Nat.zero => (0, (Js.Constants::decimalOffset))
+    | Nat.succ r => (let jOff : Nat := (prim subtract nOff k : Nat); (let sn : Nat := (if ((Js.Constants::decimalOffset) <=? jOff) then num else (prim multiply num (pow10 (prim subtract (Js.Constants::decimalOffset) jOff : Nat)) : Nat)); (let sd : Nat := (if ((Js.Constants::decimalOffset) <=? jOff) then (prim multiply den (pow10 (prim subtract jOff (Js.Constants::decimalOffset) : Nat)) : Nat) else den); (let fl : Nat := (prim quotient sn sd 0 : Nat); (let near : Nat := (roundHalfEven sn sd); (let other : Nat := (if (near =? fl) then (fl + 1) else fl); (if (decimalRoundTrips bits near jOff) then (let ended : (Nat * Nat) := (normalizeDigits k near jOff); ended) else (if ((not ((prim remainder sn sd 0 : Nat) =? 0)) && (decimalRoundTrips bits other jOff)) then (let ended : (Nat * Nat) := (normalizeDigits k other jOff); ended) else (shortestGo r (k + 1) bits num den nOff)))))))))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: formatDecimal,
+  parameters: [ds : (List Nat), nOff : Nat],
+  result: (List Nat),
+  body: (let k : Nat := (codesLength ds); (if (((k + (Js.Constants::decimalOffset)) <=? nOff) && (nOff <=? ((Js.Constants::decimalOffset) + (Js.Constants::plainMaxExponent)))) then (appendCodes ds (zeroCodes (prim subtract nOff (k + (Js.Constants::decimalOffset)) : Nat))) else (if ((((Js.Constants::decimalOffset) + 1) <=? nOff) && (nOff <=? ((Js.Constants::decimalOffset) + (Js.Constants::plainMaxExponent)))) then (appendCodes (takeCodes (prim subtract nOff (Js.Constants::decimalOffset) : Nat) ds) (cons (Js.Constants::codeDot) (dropCodes (prim subtract nOff (Js.Constants::decimalOffset) : Nat) ds))) else (if (((prim subtract (Js.Constants::decimalOffset) (Js.Constants::plainMinExponent) : Nat) <=? nOff) && (nOff <=? (Js.Constants::decimalOffset))) then (cons (Js.Constants::codeZero) (cons (Js.Constants::codeDot) (appendCodes (zeroCodes (prim subtract (Js.Constants::decimalOffset) nOff : Nat)) ds))) else (let expPart : (List Nat) := (cons (Js.Constants::codeLowerE) (if (((Js.Constants::decimalOffset) + 1) <=? nOff) then (cons (Js.Constants::codePlus) (decimalCodes (prim subtract nOff ((Js.Constants::decimalOffset) + 1) : Nat))) else (cons (Js.Constants::codeMinus) (decimalCodes (prim subtract ((Js.Constants::decimalOffset) + 1) nOff : Nat))))); (if (k =? 1) then (appendCodes ds expPart) else (appendCodes (takeCodes 1 ds) (cons (Js.Constants::codeDot) (appendCodes (dropCodes 1 ds) expPart)))))))))
+}
+
+definition{
+  name: positiveToString,
+  parameters: [bits : Nat],
+  result: (List Nat),
+  body: (let be : Nat := (prim quotient bits (Js.Constants::twoPow52) 0 : Nat); (let fr : Nat := (prim remainder bits (Js.Constants::twoPow52) 0 : Nat); (let sig : Nat := (if (be =? 0) then fr else ((Js.Constants::twoPow52) + fr)); (let eb : Nat := (if (be =? 0) then 1 else be); (let num : Nat := (if ((Js.Constants::integralExponent) <=? eb) then (prim multiply sig (pow2 (prim subtract eb (Js.Constants::integralExponent) : Nat)) : Nat) else sig); (let den : Nat := (if ((Js.Constants::integralExponent) <=? eb) then 1 else (pow2 (prim subtract (Js.Constants::integralExponent) eb : Nat))); (let lOff : Nat := ((floorLog2 sig) + eb); (let est : Nat := ((prim quotient ((prim multiply lOff (Js.Constants::log10TwoNumerator) : Nat) + (Js.Constants::decimalEstimateBias)) (Js.Constants::log10TwoDenominator) 0 : Nat) + 1); (let nOff : Nat := (adjustDigits (prim multiply 2 (Js.Constants::decimalOffset) : Nat) num den est); (let found : (Nat * Nat) := (shortestGo (Js.Constants::significantDigits) 1 bits num den nOff); (let ds : (List Nat) := (decimalCodes (first found)); (formatDecimal ds ((second found) + (codesLength ds))))))))))))))
+}
+
+definition{
+  name: nanCodes,
+  parameters: [],
+  result: (List Nat),
+  body: (cons (Js.Constants::codeUpperN) (cons (Js.Constants::codeLowerA) (cons (Js.Constants::codeUpperN) (nil Nat))))
+}
+
+definition{
+  name: infinityCodes,
+  parameters: [],
+  result: (List Nat),
+  body: (cons (Js.Constants::codeUpperI) (cons (Js.Constants::codeLowerN) (cons (Js.Constants::codeLowerF) (cons (Js.Constants::codeLowerI) (cons (Js.Constants::codeLowerN) (cons (Js.Constants::codeLowerI) (cons (Js.Constants::codeLowerT) (cons (Js.Constants::codeLowerY) (nil Nat)))))))))
+}
+
+definition{
+  name: numberToString,
+  parameters: [bits : Nat],
+  result: (List Nat),
+  body: (let mag : Nat := (magnitude bits); (if ((Js.Constants::infinityBits) <? mag) then (nanCodes) else (if (mag =? 0) then (cons (Js.Constants::codeZero) (nil Nat)) else (let body : (List Nat) := (if (mag =? (Js.Constants::infinityBits)) then (infinityCodes) else (positiveToString mag)); (if ((Js.Constants::signBit) <=? bits) then (cons (Js.Constants::codeMinus) body) else body)))))
+}
+
+definition{
+  name: isSpaceCode,
+  parameters: [c : Nat],
+  result: Bool,
+  body: ((((Js.Constants::codeTab) <=? c) && (c <=? (Js.Constants::codeCarriageReturn))) || ((c =? (Js.Constants::codeSpace)) || ((c =? (Js.Constants::codeNoBreakSpace)) || ((c =? (Js.Constants::codeOghamSpace)) || ((((Js.Constants::codeEnQuad) <=? c) && (c <=? (Js.Constants::codeHairSpace))) || ((c =? (Js.Constants::codeLineSeparator)) || ((c =? (Js.Constants::codeParagraphSeparator)) || ((c =? (Js.Constants::codeNarrowNoBreakSpace)) || ((c =? (Js.Constants::codeMathSpace)) || ((c =? (Js.Constants::codeIdeographicSpace)) || (c =? (Js.Constants::codeByteOrderMark))))))))))))
+}
+
+definition{
+  name: dropSpaces,
+  parameters: [xs : (List Nat)],
+  result: (List Nat),
+  body: (match xs
+    | List.nil => (nil Nat)
+    | List.cons h rest => (if (isSpaceCode h) then (dropSpaces rest) else (cons h rest))),
+  recursive_argument: xs
+}
+
+definition{
+  name: reverseGo,
+  parameters: [xs : (List Nat), acc : (List Nat)],
+  result: (List Nat),
+  body: (match xs | List.nil => acc | List.cons h rest => (reverseGo rest (cons h acc))),
+  recursive_argument: xs
+}
+
+definition{
+  name: trimSpaces,
+  parameters: [xs : (List Nat)],
+  result: (List Nat),
+  body: (reverseGo (dropSpaces (reverseGo (dropSpaces xs) (nil Nat))) (nil Nat))
+}
+
+definition{
+  name: codesEqual,
+  parameters: [xs : (List Nat), ys : (List Nat)],
+  result: Bool,
+  body: (match xs
+    | List.nil => (match ys | List.nil => true | List.cons h rest => false)
+    | List.cons h rest => (let heldYs : (List Nat) := ys; (match heldYs
+      | List.nil => false
+      | List.cons g more => (let ended : Bool := ((h =? g) && (codesEqual rest more)); ended)))),
+  recursive_argument: xs
+}
+
+definition{
+  name: digitValue,
+  parameters: [c : Nat],
+  result: Nat,
+  body: (if (((Js.Constants::codeZero) <=? c) && (c <=? (Js.Constants::codeNine))) then (prim subtract c (Js.Constants::codeZero) : Nat) else (if (((Js.Constants::codeLowerA) <=? c) && (c <=? (Js.Constants::codeLowerZ))) then ((prim subtract c (Js.Constants::codeLowerA) : Nat) + (Js.Constants::decimalBase)) else (if (((Js.Constants::codeUpperA) <=? c) && (c <=? (Js.Constants::codeUpperZ))) then ((prim subtract c (Js.Constants::codeUpperA) : Nat) + (Js.Constants::decimalBase)) else (Js.Constants::radixLimit))))
+}
+
+definition{
+  name: radixGo,
+  parameters: [xs : (List Nat), radix : Nat, acc : Nat],
+  result: Nat,
+  body: (match xs
+    | List.nil => (let ended : Nat := (roundRatio false acc 1); ended)
+    | List.cons h rest => (let d : Nat := (digitValue h); (if (d <? radix) then (radixGo rest radix ((prim multiply acc radix : Nat) + d)) else (Js.Constants::nanBits)))),
+  recursive_argument: xs
+}
+
+definition{
+  name: radixNumber,
+  parameters: [xs : (List Nat), radix : Nat],
+  result: Nat,
+  body: (match xs | List.nil => (Js.Constants::nanBits) | List.cons h rest => (radixGo (cons h rest) radix 0))
+}
+
+definition{
+  name: decimalFinish,
+  parameters: [
+    neg : Bool,
+    mant : Nat,
+    sig : Nat,
+    eP : Nat,
+    eN : Nat,
+    sticky : Bool,
+    eneg : Bool,
+    ev : Nat
+  ],
+  result: Nat,
+  body: (let m : Nat := (if sticky then ((prim multiply mant (Js.Constants::decimalBase) : Nat) + 1) else mant); (let dc : Nat := (if sticky then (sig + 1) else sig); (let up : Nat := (eP + (if eneg then 0 else ev)); (let down : Nat := ((eN + (if sticky then 1 else 0)) + (if eneg then ev else 0)); (if (m =? 0) then (roundRatio neg 0 1) else (if (down <=? up) then (let e : Nat := (prim subtract up down : Nat); (if ((Js.Constants::decimalOffset) <? (e + dc)) then (roundRatio neg 1 0) else (roundRatio neg (prim multiply m (pow10 e) : Nat) 1))) else (let e : Nat := (prim subtract down up : Nat); (if ((dc + (Js.Constants::decimalOffset)) <? e) then (roundRatio neg 0 1) else (roundRatio neg m (pow10 e))))))))))
+}
+
+definition{
+  name: decimalGoParse,
+  parameters: [
+    xs : (List Nat),
+    neg : Bool,
+    phase : Nat,
+    saw : Bool,
+    mant : Nat,
+    sig : Nat,
+    eP : Nat,
+    eN : Nat,
+    sticky : Bool,
+    eneg : Bool,
+    ev : Nat
+  ],
+  result: Nat,
+  body: (match xs
+    | List.nil => (if (saw && ((phase <=? 1) || (phase =? 4))) then (let ended : Nat := (decimalFinish neg mant sig eP eN sticky eneg ev); ended) else (Js.Constants::nanBits))
+    | List.cons h rest => (if (((Js.Constants::codeZero) <=? h) && (h <=? (Js.Constants::codeNine))) then (let d : Nat := (prim subtract h (Js.Constants::codeZero) : Nat); (if (phase =? 0) then (if ((mant =? 0) && (d =? 0)) then (decimalGoParse rest neg 0 true mant sig eP eN sticky eneg ev) else (if (sig <? (Js.Constants::maxSignificantDecimalDigits)) then (decimalGoParse rest neg 0 true ((prim multiply mant (Js.Constants::decimalBase) : Nat) + d) (sig + 1) eP eN sticky eneg ev) else (decimalGoParse rest neg 0 true mant sig (eP + 1) eN (sticky || (0 <? d)) eneg ev))) else (if (phase =? 1) then (if ((mant =? 0) && (d =? 0)) then (decimalGoParse rest neg 1 true mant sig eP (eN + 1) sticky eneg ev) else (if (sig <? (Js.Constants::maxSignificantDecimalDigits)) then (decimalGoParse rest neg 1 true ((prim multiply mant (Js.Constants::decimalBase) : Nat) + d) (sig + 1) eP (eN + 1) sticky eneg ev) else (decimalGoParse rest neg 1 true mant sig eP eN (sticky || (0 <? d)) eneg ev))) else (let bound : Nat := (((eN + eP) + sig) + ((Js.Constants::decimalOffset) + (Js.Constants::decimalOffset))); (let ev2 : Nat := ((prim multiply ev (Js.Constants::decimalBase) : Nat) + d); (decimalGoParse rest neg 4 saw mant sig eP eN sticky eneg (if (bound <? ev2) then bound else ev2))))))) else (if ((h =? (Js.Constants::codeDot)) && (phase =? 0)) then (decimalGoParse rest neg 1 saw mant sig eP eN sticky eneg ev) else (if (((h =? (Js.Constants::codeLowerE)) || (h =? (Js.Constants::codeUpperE))) && (saw && (phase <=? 1))) then (decimalGoParse rest neg 2 saw mant sig eP eN sticky eneg ev) else (if (((h =? (Js.Constants::codePlus)) || (h =? (Js.Constants::codeMinus))) && (phase =? 2)) then (decimalGoParse rest neg 3 saw mant sig eP eN sticky (h =? (Js.Constants::codeMinus)) ev) else (Js.Constants::nanBits)))))),
+  recursive_argument: xs
+}
+
+
+definition{
+  name: signedDecimal,
+  parameters: [neg : Bool, xs : (List Nat)],
+  result: Nat,
+  body: (if (codesEqual xs (infinityCodes)) then (roundRatio neg 1 0) else (decimalGoParse xs neg 0 false 0 0 0 0 false false 0))
+}
+
+definition{
+  name: unsignedOrSigned,
+  parameters: [xs : (List Nat)],
+  result: Nat,
+  body: (match xs
+    | List.nil => 0
+    | List.cons h rest => (if (h =? (Js.Constants::codePlus)) then (signedDecimal false rest) else (if (h =? (Js.Constants::codeMinus)) then (signedDecimal true rest) else (signedDecimal false (cons h rest)))))
+}
+
+definition{
+  name: stringToNumber,
+  parameters: [s : (List Nat)],
+  result: Nat,
+  body: (let t : (List Nat) := (trimSpaces s); (match t
+    | List.nil => 0
+    | List.cons c0 r0 => (if (c0 =? (Js.Constants::codeZero)) then (match r0
+      | List.nil => 0
+      | List.cons c1 r1 => (if ((c1 =? (Js.Constants::codeLowerX)) || (c1 =? (Js.Constants::codeUpperX))) then (radixNumber r1 (Js.Constants::hexBase)) else (if ((c1 =? (Js.Constants::codeLowerO)) || (c1 =? (Js.Constants::codeUpperO))) then (radixNumber r1 (Js.Constants::octalBase)) else (if ((c1 =? (Js.Constants::codeLowerB)) || (c1 =? (Js.Constants::codeUpperB))) then (radixNumber r1 (Js.Constants::binaryBase)) else (unsignedOrSigned t))))) else (unsignedOrSigned t))))
+}
+\end{semanticmodule}
+\end{lexlean}

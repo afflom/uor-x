@@ -1,0 +1,271 @@
+\begin{lexlean}{App.Generate}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Syntax}
+\importmodule{UorXCore.Structure}
+\importmodule{UorXCore.Census}
+\importmodule{UorXFacets.Facets.Text}
+\importmodule{UorXFacets.Facets.Behaviour}
+\importmodule{UorXFacets.Facets.Coverage}
+\importmodule{UorXFacets.Facets.Spdx}
+\importmodule{UorXFacets.Facets.Effects}
+\importmodule{UorXFacets.Facets.Vectors}
+\importmodule{App.Bundle.Bag}
+\importmodule{App.Model}
+\importmodule{App.Language}
+\importmodule{App.Drive}
+\title{Natural number addition}
+\begin{semanticmodule}
+inductive{
+  name: Facet,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: behaviour, fields: []},
+    {name: coverage, fields: []},
+    {name: spdx, fields: []},
+    {name: effects, fields: []},
+    {name: vectors, fields: []},
+    {name: bundle, fields: []}
+  ]
+}
+
+definition{
+  name: spelling,
+  parameters: [facet : Facet],
+  result: Bytes,
+  body: (match facet
+    | Facet.behaviour => (UorXFacets.Facets.Behaviour::mediaType)
+    | Facet.coverage => (UorXFacets.Facets.Coverage::mediaType)
+    | Facet.spdx => (UorXFacets.Facets.Spdx::mediaType)
+    | Facet.effects => (UorXFacets.Facets.Effects::mediaType)
+    | Facet.vectors => (UorXFacets.Facets.Vectors::mediaType)
+    | Facet.bundle => (App.Bundle.Bag::mediaType))
+}
+
+definition{
+  name: parse,
+  parameters: [mediaType : Bytes],
+  result: (Option Facet),
+  body: (if (UorXFacets.Facets.Text::same mediaType (spelling (ctor Facet.behaviour))) then (ctor Option.some [Facet] (ctor Facet.behaviour)) else (if (UorXFacets.Facets.Text::same mediaType (spelling (ctor Facet.coverage))) then (ctor Option.some [Facet] (ctor Facet.coverage)) else (if (UorXFacets.Facets.Text::same mediaType (spelling (ctor Facet.spdx))) then (ctor Option.some [Facet] (ctor Facet.spdx)) else (if (UorXFacets.Facets.Text::same mediaType (spelling (ctor Facet.effects))) then (ctor Option.some [Facet] (ctor Facet.effects)) else (if (UorXFacets.Facets.Text::same mediaType (spelling (ctor Facet.vectors))) then (ctor Option.some [Facet] (ctor Facet.vectors)) else (if (UorXFacets.Facets.Text::same mediaType (spelling (ctor Facet.bundle))) then (ctor Option.some [Facet] (ctor Facet.bundle)) else (ctor Option.none [Facet]))))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: listing,
+  parameters: [],
+  result: Bytes,
+  body: (UorXFacets.Facets.Text::lines (cons (spelling (ctor Facet.behaviour)) (cons (spelling (ctor Facet.coverage)) (cons (spelling (ctor Facet.spdx)) (cons (spelling (ctor Facet.effects)) (cons (spelling (ctor Facet.vectors)) (cons (spelling (ctor Facet.bundle)) (nil Bytes))))))))
+}
+
+definition{
+  name: refusal,
+  parameters: [mediaType : Bytes],
+  result: Bytes,
+  body: (UorXFacets.Facets.Text::join (cons b"refused: no facet has media type " (cons mediaType (cons b"; an empty request lists the facets" (nil Bytes)))))
+}
+
+definition{
+  name: moduleFrom,
+  parameters: [value : Bytes, offset : Nat, fuel : Nat, upper : Bool, out : Bytes],
+  result: Bytes,
+  body: (match fuel
+    | Nat.zero => out
+    | Nat.succ more => (let byte : Nat := (UorXFacets.Facets.Text::byteAt value offset); (if (byte =? (UorXFacets.Facets.Text::noByte)) then out else (if (((UorXFacets.Facets.Text::code b"a") <=? byte) && (byte <=? (UorXFacets.Facets.Text::code b"z"))) then (moduleFrom value (offset + 1) more false (UorXFacets.Facets.Text::cat out (UorXFacets.Facets.Text::byteOf (if upper then (prim subtract byte (prim subtract (UorXFacets.Facets.Text::code b"a") (UorXFacets.Facets.Text::code b"A") : Nat) : Nat) else byte)))) else (if ((((UorXFacets.Facets.Text::code b"A") <=? byte) && (byte <=? (UorXFacets.Facets.Text::code b"Z"))) || (((UorXFacets.Facets.Text::code b"0") <=? byte) && (byte <=? (UorXFacets.Facets.Text::code b"9")))) then (moduleFrom value (offset + 1) more false (UorXFacets.Facets.Text::cat out (UorXFacets.Facets.Text::byteOf byte))) else (moduleFrom value (offset + 1) more true out)))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: moduleName,
+  parameters: [name : Bytes, facet : Bytes],
+  result: Bytes,
+  body: (let base : Bytes := (moduleFrom name 0 (prim length name : Nat) true 0x); (let lead : Nat := (UorXFacets.Facets.Text::byteAt base 0); (if (((UorXFacets.Facets.Text::code b"0") <=? lead) && (lead <=? (UorXFacets.Facets.Text::code b"9"))) then (UorXFacets.Facets.Text::join (cons b"Unit" (cons base (cons b"." (cons facet (nil Bytes)))))) else (if (lead =? (UorXFacets.Facets.Text::noByte)) then (UorXFacets.Facets.Text::cat b"Unit." facet) else (UorXFacets.Facets.Text::join (cons base (cons b"." (cons facet (nil Bytes))))))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: behaviourOf,
+  parameters: [unit : App.Model::Source],
+  result: Bytes,
+  body: (UorXFacets.Facets.Behaviour::generate (moduleName (project unit name) b"Behaviour") (project unit program)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: coverageOf,
+  parameters: [unit : App.Model::Source],
+  result: Bytes,
+  body: (UorXFacets.Facets.Coverage::render (UorXCore.Census::frontier (project unit program))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: spdxOf,
+  parameters: [unit : App.Model::Source],
+  result: Bytes,
+  body: (UorXFacets.Facets.Spdx::generate (App.Model::structure unit)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: effectsOf,
+  parameters: [unit : App.Model::Source],
+  result: Bytes,
+  body: (UorXFacets.Facets.Effects::generate (moduleName (project unit name) b"Effects") (UorXCore.Census::hostCalls (project unit program))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: runsOf,
+  parameters: [language : App.Language::Language, unit : App.Model::Source],
+  result: (List UorXCore.Census::TestRun),
+  body: (App.Drive::settled (project unit absent) (App.Drive::runTests language (project unit fuel) (project unit program) (project (project unit structure) tests))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: vectorsOf,
+  parameters: [unit : App.Model::Source, runs : (List UorXCore.Census::TestRun)],
+  result: Bytes,
+  body: (UorXFacets.Facets.Vectors::generate (moduleName (project unit name) b"Vectors") runs),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: part,
+  parameters: [facet : Facet, data : Bytes],
+  result: App.Bundle.Bag::Part,
+  body: (record App.Bundle.Bag::Part {mediaType := (spelling facet), data := data})
+}
+
+definition{
+  name: bundleOf,
+  parameters: [unit : App.Model::Source, runs : (List UorXCore.Census::TestRun)],
+  result: Bytes,
+  body: (App.Bundle.Bag::bag (cons (part (ctor Facet.behaviour) (behaviourOf unit)) (cons (part (ctor Facet.coverage) (coverageOf unit)) (cons (part (ctor Facet.spdx) (spdxOf unit)) (cons (part (ctor Facet.effects) (effectsOf unit)) (cons (part (ctor Facet.vectors) (vectorsOf unit runs)) (nil App.Bundle.Bag::Part))))))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: produce,
+  parameters: [language : App.Language::Language, facet : Facet, unit : App.Model::Source],
+  result: Bytes,
+  body: (match facet
+    | Facet.behaviour => (behaviourOf unit)
+    | Facet.coverage => (coverageOf unit)
+    | Facet.spdx => (spdxOf unit)
+    | Facet.effects => (effectsOf unit)
+    | Facet.vectors => (let runs : (List UorXCore.Census::TestRun) := (runsOf language unit); (match (App.Drive::loads runs)
+      | List.nil => (vectorsOf unit runs)
+      | List.cons path rest => (App.Drive::loadAnswer (cons path rest))))
+    | Facet.bundle => (let ran : (List UorXCore.Census::TestRun) := (runsOf language unit); (match (App.Drive::loads ran)
+      | List.nil => (bundleOf unit ran)
+      | List.cons missing others => (App.Drive::loadAnswer (cons missing others))))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: generate,
+  parameters: [language : App.Language::Language, mediaType : Bytes, unit : App.Model::Source],
+  result: Bytes,
+  body: (if ((prim length mediaType : Nat) =? 0) then (listing) else (match (parse mediaType)
+    | Option.none => (refusal mediaType)
+    | Option.some facet => (produce language facet unit))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: findTest,
+  parameters: [tests : (List UorXCore.Structure::Test), name : Bytes],
+  result: (Option UorXCore.Structure::Test),
+  body: (match tests
+    | List.nil => (ctor Option.none [UorXCore.Structure::Test])
+    | List.cons head tail => (if (UorXFacets.Facets.Text::same (prim utf8_encode (project head name) : Bytes) name) then (ctor Option.some [UorXCore.Structure::Test] head) else (findTest tail name))),
+  recursive_argument: tests,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: answerTest,
+  parameters: [language : App.Language::Language, name : Bytes, unit : App.Model::Source],
+  result: Bytes,
+  body: (match (findTest (project (project unit structure) tests) name)
+    | Option.none => (UorXFacets.Facets.Text::cat b"refused: no test is named " name)
+    | Option.some test => (match (App.Drive::settled (project unit absent) (App.Drive::runTests language (project unit fuel) (project unit program) (cons test (nil UorXCore.Structure::Test))))
+      | List.nil => (UorXFacets.Facets.Text::cat b"refused: no test is named " name)
+      | List.cons run rest => (match (App.Drive::loads (cons run rest))
+        | List.nil => (UorXFacets.Facets.Vectors::response run)
+        | List.cons path paths => (App.Drive::loadAnswer (cons path paths))))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: answer,
+  parameters: [language : App.Language::Language, request : Bytes, unit : App.Model::Source],
+  result: Bytes,
+  body: (if (UorXFacets.Facets.Text::begins request b"test ") then (answerTest language (UorXFacets.Facets.Text::rest request (prim length b"test " : Nat)) unit) else (generate language request unit)),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: parses_each_spelling_back,
+  parameters: [facet : Facet],
+  statement: ((parse (spelling facet)) = (ctor Option.some [Facet] facet)),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: behaviour},
+      {proof: reflexivity{}, binders: [], constructor: coverage},
+      {proof: reflexivity{}, binders: [], constructor: spdx},
+      {proof: reflexivity{}, binders: [], constructor: effects},
+      {proof: reflexivity{}, binders: [], constructor: vectors},
+      {proof: reflexivity{}, binders: [], constructor: bundle}
+    ],
+    scrutinee: facet
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: routes_every_facet_to_its_generator,
+  parameters: [language : App.Language::Language, facet : Facet, unit : App.Model::Source],
+  statement: ((generate language (spelling facet) unit) = (produce language facet unit)),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: behaviour},
+      {proof: reflexivity{}, binders: [], constructor: coverage},
+      {proof: reflexivity{}, binders: [], constructor: spdx},
+      {proof: reflexivity{}, binders: [], constructor: effects},
+      {proof: reflexivity{}, binders: [], constructor: vectors},
+      {proof: reflexivity{}, binders: [], constructor: bundle}
+    ],
+    scrutinee: facet
+  },
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: lists_the_facets,
+  parameters: [language : App.Language::Language, unit : App.Model::Source],
+  statement: ((generate language 0x unit) = b"text/x-lexlean;facet=behaviour\ntext/tab-separated-values\ntext/spdx\ntext/x-lexlean;facet=effects\ntext/x-lexlean;facet=vectors\napplication/zip\n"),
+  proof: reflexivity{},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: refuses_a_media_type_it_has_not,
+  parameters: [language : App.Language::Language, unit : App.Model::Source],
+  statement: ((generate language b"image/png" unit) = b"refused: no facet has media type image/png; an empty request lists the facets"),
+  proof: reflexivity{},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: names_a_facet_module_from_the_unit,
+  parameters: [],
+  statement: ((moduleName b"uor-x_js" b"Vectors") = b"UorXJs.Vectors"),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

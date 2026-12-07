@@ -1,0 +1,30 @@
+[
+ {
+  "theorem": "same0x0",
+  "arguments": "args0x0",
+  "body": "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::ok_or",
+  "args": [],
+  "case": "uorx-case same0x0"
+ },
+ {
+  "theorem": "same1x0",
+  "arguments": "args1x0",
+  "body": "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::then_some",
+  "args": [],
+  "case": "uorx-case same1x0"
+ },
+ {
+  "theorem": "same2x0",
+  "arguments": "args2x0",
+  "body": "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::ok_or_else",
+  "args": [],
+  "case": "uorx-case same2x0"
+ },
+ {
+  "theorem": "same3x0",
+  "arguments": "args3x0",
+  "body": "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::then",
+  "args": [],
+  "case": "uorx-case same3x0"
+ }
+]

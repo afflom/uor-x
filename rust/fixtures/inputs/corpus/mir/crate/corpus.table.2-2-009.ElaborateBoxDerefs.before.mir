@@ -1,0 +1,39 @@
+// MIR for `table` before ElaborateBoxDerefs
+
+fn table(_1: usize) -> u8 {
+    debug i => _1;
+    let mut _0: u8;
+    let mut _2: &[u8; 3];
+    let _3: usize;
+    let mut _4: usize;
+    let mut _5: bool;
+    let mut _6: bool;
+
+    bb0: {
+        StorageLive(_2);
+        _2 = const <static(DefId(0:42 ~ corpus[a2d7]::TABLE))>;
+        StorageLive(_3);
+        StorageLive(_4);
+        _4 = copy _1;
+        _5 = Eq(const 3_usize, const 0_usize);
+        assert(!move _5, "attempt to calculate the remainder of `{}` with a divisor of zero", copy _4) -> [success: bb1, unwind continue];
+    }
+
+    bb1: {
+        _3 = Rem(move _4, const 3_usize);
+        StorageDead(_4);
+        _6 = Lt(copy _3, const 3_usize);
+        assert(move _6, "index out of bounds: the length is {} but the index is {}", const 3_usize, copy _3) -> [success: bb2, unwind continue];
+    }
+
+    bb2: {
+        _0 = copy (*_2)[_3];
+        StorageDead(_3);
+        StorageDead(_2);
+        return;
+    }
+}
+
+alloc1 (static: TABLE, size: 3, align: 1) {
+    07 08 09                                        │ ...
+}

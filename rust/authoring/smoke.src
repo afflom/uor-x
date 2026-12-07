@@ -1,0 +1,27 @@
+definition{
+  name: add8,
+  parameters: [],
+  result: M::Program,
+  body: (record M::Program {bodies := (cons (record M::Body {path := "f", arity := 2, locals := (cons (ctor M::Ty.int 8 false) (cons (ctor M::Ty.int 8 false) (cons (ctor M::Ty.int 8 false) (cons (ctor M::Ty.other "(u8, bool)") (nil M::Ty))))), blocks := (cons (record M::Block {statements := (cons (ctor M::Statement.assign (record M::Place {base := 3, projection := (nil M::Proj)}) (ctor M::Rvalue.binary (ctor M::BinOp.addWithOverflow) (ctor M::Operand.copy (record M::Place {base := 1, projection := (nil M::Proj)})) (ctor M::Operand.copy (record M::Place {base := 2, projection := (nil M::Proj)})))) (nil M::Statement)), terminator := (ctor M::Terminator.assert (ctor M::Operand.move (record M::Place {base := 3, projection := (cons (ctor M::Proj.field 1) (nil M::Proj))})) false (ctor M::AssertKind.overflow) 1)}) (cons (record M::Block {statements := (cons (ctor M::Statement.assign (record M::Place {base := 0, projection := (nil M::Proj)}) (ctor M::Rvalue.value (ctor M::Operand.move (record M::Place {base := 3, projection := (cons (ctor M::Proj.field 0) (nil M::Proj))})))) (nil M::Statement)), terminator := (ctor M::Terminator.exit)}) (nil M::Block))), entry := 0, tracked := (ctor Option.none [Bool])}) (nil M::Body)), dictionary := (nil M::Binding), ubChecks := false, contractChecks := false, overflowChecks := true, pointerWidth := 64, bigEndian := false, globals := 0})
+}
+
+theorem{
+  name: addAgrees,
+  parameters: [],
+  statement: ((Natives::evaluate 50 (add8) "f" (cons (ctor M::Value.int 8 false 20) (cons (ctor M::Value.int 8 false 22) (nil M::Value)))) = (M::evaluate 50 (add8) "f" (cons (ctor M::Value.int 8 false 20) (cons (ctor M::Value.int 8 false 22) (nil M::Value))))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: addReturns,
+  parameters: [],
+  statement: ((Natives::evaluate 50 (add8) "f" (cons (ctor M::Value.int 8 false 20) (cons (ctor M::Value.int 8 false 22) (nil M::Value)))) = (ctor M::Outcome.returned (ctor M::Value.int 8 false 42))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: overflowAgrees,
+  parameters: [],
+  statement: ((Natives::evaluate 50 (add8) "f" (cons (ctor M::Value.int 8 false 200) (cons (ctor M::Value.int 8 false 100) (nil M::Value)))) = (ctor M::Outcome.panicked (ctor M::AssertKind.overflow))),
+  proof: reflexivity{}
+}

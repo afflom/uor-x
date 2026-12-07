@@ -1,0 +1,868 @@
+{
+  "pointer_width": 64,
+  "program": {
+    "pointer_width": 64,
+    "big_endian": false,
+    "globals": 1,
+    "overflow_checks": true,
+    "ub_checks": false,
+    "contract_checks": false
+  },
+  "scheme": "boundary values per parameter (integer: 0, 1, max, and for signed min and -1, as two's complement bits; bool: false, true; char: 0, 1, 0x10FFFF); tuple i takes parameter j's value (i + j) mod its count, for as many tuples as the parameter with the most values has",
+  "bodies": [
+    {
+      "path": "closure",
+      "name": "b035a76cd47a4ce20be34337c95d616b7",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "u32"
+      ],
+      "result": "u32",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 0)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 4294967295)"
+        ]
+      ]
+    },
+    {
+      "path": "gcd",
+      "name": "b0390818a9be9360752c96e70a6305b49",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "u32",
+        "u32"
+      ],
+      "result": "u32",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 0)",
+          "(ctor UorXRust.Mir::Value.int 32 false 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 1)",
+          "(ctor UorXRust.Mir::Value.int 32 false 4294967295)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 4294967295)",
+          "(ctor UorXRust.Mir::Value.int 32 false 0)"
+        ]
+      ]
+    },
+    {
+      "path": "as_byte",
+      "name": "b03ecbb153b27e28b5a98640fa2bc3049",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "i32"
+      ],
+      "result": "u8",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 0)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 2147483647)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 2147483648)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 4294967295)"
+        ]
+      ]
+    },
+    {
+      "path": "classify",
+      "name": "b085382574816e9f9a7e6428b20657afb",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "i16"
+      ],
+      "result": "u8",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 16 true 0)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 16 true 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 16 true 32767)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 16 true 32768)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 16 true 65535)"
+        ]
+      ]
+    },
+    {
+      "path": "sign_of",
+      "name": "b1f46ccaf7ec05c05080f4154cd572ead",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "i32"
+      ],
+      "result": "Sign",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 0)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 2147483647)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 2147483648)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 4294967295)"
+        ]
+      ]
+    },
+    {
+      "path": "neg",
+      "name": "b25a35d6947594314183dd9a99d006c02",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "i64"
+      ],
+      "result": "i64",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 64 true 0)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 64 true 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 64 true 9223372036854775807)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 64 true 9223372036854775808)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 64 true 18446744073709551615)"
+        ]
+      ]
+    },
+    {
+      "path": "at",
+      "name": "b2822fc7e4c89fb511d496a1c8a27940b",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "usize"
+      ],
+      "result": "u8",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 64 false 0)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 64 false 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 64 false 18446744073709551615)"
+        ]
+      ]
+    },
+    {
+      "path": "shifts",
+      "name": "b2e5fc79b75136f6132bbaa5700d90a30",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "u32",
+        "u32"
+      ],
+      "result": "u32",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 0)",
+          "(ctor UorXRust.Mir::Value.int 32 false 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 1)",
+          "(ctor UorXRust.Mir::Value.int 32 false 4294967295)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 4294967295)",
+          "(ctor UorXRust.Mir::Value.int 32 false 0)"
+        ]
+      ]
+    },
+    {
+      "path": "table",
+      "name": "b31c589ebf11787bb610546ef4586c5a5",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "usize"
+      ],
+      "result": "u8",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 64 false 0)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 64 false 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 64 false 18446744073709551615)"
+        ]
+      ]
+    },
+    {
+      "path": "widen",
+      "name": "b3472dcf31fac9aea64476165bb7d2ae7",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "i8"
+      ],
+      "result": "i64",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 8 true 0)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 8 true 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 8 true 127)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 8 true 128)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 8 true 255)"
+        ]
+      ]
+    },
+    {
+      "path": "is_digit",
+      "name": "b39314106b1bc88e5872a6057887ec285",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "char"
+      ],
+      "result": "bool",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.character 0)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.character 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.character 1114111)"
+        ]
+      ]
+    },
+    {
+      "path": "float_cmp",
+      "name": "b408c745bdd85bbfc57a962171faca2d1",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "i32",
+        "i32"
+      ],
+      "result": "bool",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 0)",
+          "(ctor UorXRust.Mir::Value.int 32 true 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 1)",
+          "(ctor UorXRust.Mir::Value.int 32 true 2147483647)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 2147483647)",
+          "(ctor UorXRust.Mir::Value.int 32 true 2147483648)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 2147483648)",
+          "(ctor UorXRust.Mir::Value.int 32 true 4294967295)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 4294967295)",
+          "(ctor UorXRust.Mir::Value.int 32 true 0)"
+        ]
+      ]
+    },
+    {
+      "path": "char_next",
+      "name": "b41f78c541e61d8bfea85c9cdebdd2965",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "char"
+      ],
+      "result": "u32",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.character 0)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.character 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.character 1114111)"
+        ]
+      ]
+    },
+    {
+      "path": "sub_i8",
+      "name": "b689fb08c5a1b49e24fddacaf740e183f",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "i8",
+        "i8"
+      ],
+      "result": "i8",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 8 true 0)",
+          "(ctor UorXRust.Mir::Value.int 8 true 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 8 true 1)",
+          "(ctor UorXRust.Mir::Value.int 8 true 127)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 8 true 127)",
+          "(ctor UorXRust.Mir::Value.int 8 true 128)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 8 true 128)",
+          "(ctor UorXRust.Mir::Value.int 8 true 255)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 8 true 255)",
+          "(ctor UorXRust.Mir::Value.int 8 true 0)"
+        ]
+      ]
+    },
+    {
+      "path": "fact",
+      "name": "b6d19da7e50fb113d6c9b8131d6a962a1",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "u8"
+      ],
+      "result": "u64",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 8 false 0)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 8 false 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 8 false 255)"
+        ]
+      ]
+    },
+    {
+      "path": "rem",
+      "name": "b7756aab74d5e430b0242f4b81d4bc3d8",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "u16",
+        "u16"
+      ],
+      "result": "u16",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 16 false 0)",
+          "(ctor UorXRust.Mir::Value.int 16 false 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 16 false 1)",
+          "(ctor UorXRust.Mir::Value.int 16 false 65535)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 16 false 65535)",
+          "(ctor UorXRust.Mir::Value.int 16 false 0)"
+        ]
+      ]
+    },
+    {
+      "path": "bool_ops",
+      "name": "b8689317c740df5d08c82f3277c12442e",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "bool",
+        "bool"
+      ],
+      "result": "bool",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.boolean false)",
+          "(ctor UorXRust.Mir::Value.boolean true)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.boolean true)",
+          "(ctor UorXRust.Mir::Value.boolean false)"
+        ]
+      ]
+    },
+    {
+      "path": "pick",
+      "name": "b9a48e7636a0bd1200231183e0a16e91a",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "bool",
+        "u16",
+        "u16"
+      ],
+      "result": "u16",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.boolean false)",
+          "(ctor UorXRust.Mir::Value.int 16 false 1)",
+          "(ctor UorXRust.Mir::Value.int 16 false 65535)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.boolean true)",
+          "(ctor UorXRust.Mir::Value.int 16 false 65535)",
+          "(ctor UorXRust.Mir::Value.int 16 false 0)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.boolean false)",
+          "(ctor UorXRust.Mir::Value.int 16 false 0)",
+          "(ctor UorXRust.Mir::Value.int 16 false 1)"
+        ]
+      ]
+    },
+    {
+      "path": "not_bits",
+      "name": "b9a7481ce1504e4908799b231762e32b4",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "u8"
+      ],
+      "result": "u8",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 8 false 0)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 8 false 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 8 false 255)"
+        ]
+      ]
+    },
+    {
+      "path": "div",
+      "name": "ba13d1bb72bf168300791732a61e3ced6",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "i32",
+        "i32"
+      ],
+      "result": "i32",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 0)",
+          "(ctor UorXRust.Mir::Value.int 32 true 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 1)",
+          "(ctor UorXRust.Mir::Value.int 32 true 2147483647)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 2147483647)",
+          "(ctor UorXRust.Mir::Value.int 32 true 2147483648)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 2147483648)",
+          "(ctor UorXRust.Mir::Value.int 32 true 4294967295)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 4294967295)",
+          "(ctor UorXRust.Mir::Value.int 32 true 0)"
+        ]
+      ]
+    },
+    {
+      "path": "sign",
+      "name": "ba2629259b496a3f63a9b583c11dee8f4",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "i32"
+      ],
+      "result": "i8",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 0)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 2147483647)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 2147483648)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 4294967295)"
+        ]
+      ]
+    },
+    {
+      "path": "TABLE",
+      "name": "ba7f03eeeeabf8d17cb08a7a661aa3cdf",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [],
+      "result": "[u8; 3]",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "add",
+      "name": "baa42f5ce7519e194ec723e3ffb85328c",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "u32",
+        "u32"
+      ],
+      "result": "u32",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 0)",
+          "(ctor UorXRust.Mir::Value.int 32 false 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 1)",
+          "(ctor UorXRust.Mir::Value.int 32 false 4294967295)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 4294967295)",
+          "(ctor UorXRust.Mir::Value.int 32 false 0)"
+        ]
+      ]
+    },
+    {
+      "path": "max3",
+      "name": "bac0bdad718bf31ac07994dd17330dd5b",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "u8",
+        "u8",
+        "u8"
+      ],
+      "result": "u8",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 8 false 0)",
+          "(ctor UorXRust.Mir::Value.int 8 false 1)",
+          "(ctor UorXRust.Mir::Value.int 8 false 255)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 8 false 1)",
+          "(ctor UorXRust.Mir::Value.int 8 false 255)",
+          "(ctor UorXRust.Mir::Value.int 8 false 0)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 8 false 255)",
+          "(ctor UorXRust.Mir::Value.int 8 false 0)",
+          "(ctor UorXRust.Mir::Value.int 8 false 1)"
+        ]
+      ]
+    },
+    {
+      "path": "<{closure@src/lib.rs:52:55: 52:63} as Fn<(u32,)>>::call",
+      "name": "bb940459ea07d2d14e67190e81008028e",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "mul_wide",
+      "name": "bbcbcd64c4a338619c845ac8ed58cc7c4",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "u16",
+        "u16"
+      ],
+      "result": "u32",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 16 false 0)",
+          "(ctor UorXRust.Mir::Value.int 16 false 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 16 false 1)",
+          "(ctor UorXRust.Mir::Value.int 16 false 65535)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 16 false 65535)",
+          "(ctor UorXRust.Mir::Value.int 16 false 0)"
+        ]
+      ]
+    },
+    {
+      "path": "tuple_swap",
+      "name": "bbe0f166fb84eb3109a41a8c6cedfd2a6",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "u8",
+        "u8"
+      ],
+      "result": "u16",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 8 false 0)",
+          "(ctor UorXRust.Mir::Value.int 8 false 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 8 false 1)",
+          "(ctor UorXRust.Mir::Value.int 8 false 255)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 8 false 255)",
+          "(ctor UorXRust.Mir::Value.int 8 false 0)"
+        ]
+      ]
+    },
+    {
+      "path": "to_float_and_back",
+      "name": "bc5250059813923b8711726b2204f4faa",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "u32"
+      ],
+      "result": "u32",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 0)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 4294967295)"
+        ]
+      ]
+    },
+    {
+      "path": "triangle",
+      "name": "bcdec2f62402d13e2b70a29126636d1d9",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "u8"
+      ],
+      "result": "u32",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 8 false 0)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 8 false 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 8 false 255)"
+        ]
+      ]
+    },
+    {
+      "path": "generic",
+      "name": "be054bf40910807e93b555661c36afe8c",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "u64",
+        "bool"
+      ],
+      "result": "u64",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 64 false 0)",
+          "(ctor UorXRust.Mir::Value.boolean true)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 64 false 1)",
+          "(ctor UorXRust.Mir::Value.boolean false)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 64 false 18446744073709551615)",
+          "(ctor UorXRust.Mir::Value.boolean true)"
+        ]
+      ]
+    },
+    {
+      "path": "manhattan",
+      "name": "be79a0517abfe492cd4ecf1f69e334fa5",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "i32",
+        "i32"
+      ],
+      "result": "i64",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 0)",
+          "(ctor UorXRust.Mir::Value.int 32 true 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 1)",
+          "(ctor UorXRust.Mir::Value.int 32 true 2147483647)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 2147483647)",
+          "(ctor UorXRust.Mir::Value.int 32 true 2147483648)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 2147483648)",
+          "(ctor UorXRust.Mir::Value.int 32 true 4294967295)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 true 4294967295)",
+          "(ctor UorXRust.Mir::Value.int 32 true 0)"
+        ]
+      ]
+    },
+    {
+      "path": "bytes",
+      "name": "bf3cad2b9fb76b1211149aa66f8ba4ae2",
+      "file": "CorpusMir/CratePart0.lex.tex",
+      "args": [
+        "u32"
+      ],
+      "result": "u8",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 0)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 4294967295)"
+        ]
+      ]
+    },
+    {
+      "path": "core::num::<impl at library/core/src/num/mod.rs:1317:1: 1317:9>::wrapping_sub",
+      "name": "b108cfab0af7a18c5fa7bceb3b9b62599",
+      "file": "CorpusMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "core::num::<impl at library/core/src/num/mod.rs:449:1: 449:9>::abs_diff",
+      "name": "b15ca1f79add2101089e524dd51957c59",
+      "file": "CorpusMir/CorePart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "i32::MIN",
+      "name": "b0ee1adace9209e47d5dce0fc96cf4a5c",
+      "file": "CorpusMir/LinkedPart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "i64::MIN",
+      "name": "b38b3ba5b60b95f49f49bb09061d79abb",
+      "file": "CorpusMir/LinkedPart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "i16::MIN",
+      "name": "b7b085f1bafeea55785920ea93158208b",
+      "file": "CorpusMir/LinkedPart0.lex.tex",
+      "args": [],
+      "result": "",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    }
+  ],
+  "skipped": [
+    {
+      "path": "closure::{closure#0}",
+      "name": "b8b1a482d7d1dccf6ae4ca2e7b1443700",
+      "args": [
+        "&{closure@src/lib.rs:52:55: 52:63}",
+        "u32"
+      ],
+      "reason": "a parameter is not an integer, bool or char: `&{closure@src/lib.rs:52:55: 52:63}`"
+    },
+    {
+      "path": "id",
+      "name": "bb2f9434161bedc9de5b65920a1fc8a6a",
+      "args": [
+        "T"
+      ],
+      "reason": "a parameter is not an integer, bool or char: `T`"
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+# The embedding's census (written by `uorust embed`; do not edit): every
+# body embedded, those whose every construct the evaluator defines, and
+# the constructs it does not, by the bodies each blocks.
+
+bodies = 4
+evaluable = 0
+bound = 2
+
+[[blocked]]
+construct = "AggregateKind::Adt of an enum whose discriminants the crate's source does not give"
+bodies = 4
+
+[[construct]]
+construct = "AggregateKind::Adt"
+bodies = 4
+
+[[construct]]
+construct = "AggregateKind::Tuple"
+bodies = 3
+
+[[construct]]
+construct = "Operand::Constant"
+bodies = 4
+
+[[construct]]
+construct = "Operand::Copy"
+bodies = 4
+
+[[construct]]
+construct = "Operand::Move"
+bodies = 4
+
+[[construct]]
+construct = "Rvalue::Aggregate"
+bodies = 4
+
+[[construct]]
+construct = "Rvalue::Use"
+bodies = 4
+
+[[construct]]
+construct = "StatementKind::Assign"
+bodies = 4
+
+[[construct]]
+construct = "StatementKind::StorageDead"
+bodies = 4
+
+[[construct]]
+construct = "StatementKind::StorageLive"
+bodies = 4
+
+[[construct]]
+construct = "TerminatorKind::Call"
+bodies = 2
+
+[[construct]]
+construct = "TerminatorKind::Drop"
+bodies = 4
+
+[[construct]]
+construct = "TerminatorKind::Goto"
+bodies = 4
+
+[[construct]]
+construct = "TerminatorKind::Return"
+bodies = 4
+
+[[construct]]
+construct = "TerminatorKind::SwitchInt"
+bodies = 4

@@ -1,0 +1,6 @@
+name = "UorXCore"
+version = "0.1.0"
+defaultTargets = ["UorXCore"]
+
+[[lean_lib]]
+name = "UorXCore"

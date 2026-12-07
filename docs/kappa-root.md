@@ -1,0 +1,125 @@
+# uor-x as κ objects and κ-roots
+
+Alex: "Everything needs to be kappa." A holo is not a package to be sized and split. uor-x is a
+set of κ objects, and each language has a κ-root that names what that language's units run. A run
+links only what its root reaches. "Per language" is not a packaging choice: it is just which objects
+a unit's root reaches.
+
+## Why this shape, from what we already have
+
+These are the project's settled choices, and what prism-code and Verdant Engine do today:
+
+* **Verdant is the only runtime, and prism-code is its runtime.** So uor-x puts no interpreter of its
+  own inside the guest (LexLean lowered into core, run by core `Eval`, run by the guest): that would be
+  bloat, a second runtime in all but name.
+* **Verdant is a base, not a ceiling (Alex).** prism-code's guest holds a number in 128 signed bits and
+  traps past them, while its reference evaluator (model-eval.mjs) holds any integer. uor-x's guest
+  (`app/guest`, built by `tools/guest.sh`) is prism-code's guest with that cap removed: a number is
+  as many 32-bit limbs as its value needs, and a constant is written in as many bytes as it has
+  (`app/host/program.mjs`, program magic `UEV1`). The nodes, primitives and ABI are prism-code's, and
+  its answers are the reference evaluator's. Deep values are compared and freed with a worklist, so
+  their depth is bounded by memory and not by the wasm stack. The remaining widths are the target's:
+  a position, a length and the request and response sizes are wasm32 addresses (`u32`), which bound
+  nothing memory can hold.
+* **prism-code's unit of identity is the declaration closure.** `closureDigest` (model-guest.mjs) is
+  BLAKE3 over a definition and everything it calls; jets are keyed by it, and `check` caches proof
+  verdicts by declaration κ. So a uor-x object is a definition, as prism-code already sees it.
+* **Linking is prism-code's.** `encodeProgram` writes the definitions an entry reaches, and `linkGuest`
+  attaches them to the pinned evaluator guest. The guest itself loads nothing, so linking happens
+  when a root is opened. It reads the objects from the κ store, the same steps `prism-code build` takes.
+* **Verdant names its pieces by κ** (capsules, catalog pins, `core-wasm@3` checkpoints) and memoizes
+  transitions by κ. A root is a catalog entry, and an answer is a transition kept under κ(root) and
+  κ(request).
+* **No bloat.** Objects that two roots share are stored once, and nothing carries a copy.
+
+## What is built
+
+* **Object** (`uor-x/kappa-object/1`): one strongly connected group of definitions from LexLean's
+  semantic snapshot, usually a single definition. Every name in it is written with its module. A
+  `calls` map names, by κ, each object it calls. Groups make cycles impossible, so the objects form a
+  Merkle DAG: a change re-addresses only the objects that rest on it.
+* **Root** (`uor-x/kappa-root/1`): the evaluator guest's κ, the application and entry (name and object
+  κ), the snapshot's identity (`semantic_id`, compiler semantics), and every source file by κ.
+* **Catalog** (`uor-x/kappa-catalog/1`): language to root κ.
+* `tools/roots.sh STORE OUT`: `tools/closure.py` assembles each language's closure as one LexLean
+  project, and `prism-code lock` locks it. Then `app/host/roots.mjs` has LexLean take its snapshot,
+  stores the objects and the root (`app/host/kappa.mjs`), opens the root, and replays its acceptance
+  vectors before the catalog names it.
+* `app/host/verdant.mjs`: `openCatalog(path, store).rootFor(language)` opens a root. Each object is
+  checked against its κ as it is read. The objects are encoded by `app/host/program.mjs`, linked to the
+  root's evaluator guest (checked against the κ the root names) by prism-code's `linkGuest`, and run by
+  its runtime.
+  The linked guest is kept under κ(root), so a root is linked once per store, and every answer is
+  kept by κ.
+
+Measured on 6 Dec 2026, late: the core, rust and javascript roots reach 694, 1055 and 1572 objects
+(1.8, 3.3 and 4.1 MB). Together that is 1963 distinct objects (5.6 MB), and 679 of them (1.8 MB) are
+shared by all three. Opening a root takes about 0.15 s. The example bag is byte-identical to the one
+the holos made (3.3 s, and 0.5 s from the store). Each root passes 3 of 3 acceptance vectors. Before
+the catalog names a root, the root also runs the units in app/host/examples/checks.json end to end on
+the guest (app/host/check.mjs), and with rust, every Rust fixture case runs on the rust root and is
+compared with the tally (rust/fixtures/guest.mjs: 208 cases, 0 differ). All three roots pass.
+
+## Library bodies
+
+Rust's core and std bodies (and later the ECMAScript built-ins) are κ objects in the same store. A unit
+carries only its own bodies. Agreed with the core/Rust thread on 6 Dec, and decided from the same
+principles:
+
+* **The effect names a path.** When a call reaches a missing body, core stops with
+  `Outcome.effect "uor.load" [text path] store`, because core knows only the callee's path. Rust's
+  natives do the same for a body that a native step needs.
+* **A body object is the bytes the app reads.** It is the printed `UorXRust.Mir::Body` term, which is
+  self-contained (records and constructors only), and its κ is the κ of those bytes. A κ of anything
+  else would not check what is read. The model's code stays `kappa-object/1`.
+* **The index belongs to the library, not to the unit.** `uor-x/library-index/1` {bodies: {path: κ}}
+  is stored once. The catalog names it per language (`libraries`). tools/roots.sh builds it with
+  app/host/library.mjs from the member's package (rust/src/RustLibrary/, one body per file, keyed by
+  the body's own `path` field).
+* **The app stays a pure request-to-answer function.** prism-code's evaluator guest runs one request
+  to its answer and cannot read the store mid-run. So when a test run stops on a load, App.Generate
+  answers `load: <path>\n...`, with each missing path once, gathered over every test in the request.
+  The host (library.mjs withLibrary) appends one `body` record per path, or an `absent` record when the
+  index lacks it, and asks again. App.Load.Rust decodes the bodies into the MIR program before
+  lowering. App.Drive::settled reads an absent path as `unlinked path`, as core does. Each round is its
+  own request, memoized by κ. Each round adds paths not given before, so the reach of the run bounds
+  the rounds. A path asked for twice is refused.
+* **Checked.** With the published RustLibrary (47 bodies), the walk fixture's own bodies alone give the same
+  vectors as the whole linked program for all 19 of its crate entries. The library loads in three
+  rounds. The roots and the example bag are unchanged (the `accept` unit now ships `own`). An entry path
+  that is itself a library body is not loaded: core runs only an entry the unit holds, and a unit's
+  tests name its own functions.
+* **JavaScript.** js/library holds 670 objects, one `Js.Syntax::Body` each (path `js/pf<i>`, the
+  function's syntax). App.Load.JavaScript decodes each one and lowers it with
+  `Js.Lower::lowerLibrary`. The JS thread measured that printing the lowered core bodies would be
+  5x the bytes (40 MB against 7.4 MB), so the object is the syntax and lowering is linear on load.
+  The prelude's `js.prelude` host call is answered inside the same run (`App.Language::host`,
+  `Eval::resumeEffect`). Js.Number stays exact: its powers reach about 2^2049, which uor-x's guest
+  holds (see above).
+* **Reach.** The index records, for each body, every index path its bytes name as a string literal
+  (`reaches`): a Mir call names its callee's path, and a JavaScript body lists its static callees in
+  `loads`. When a run asks for a path, the host sends everything the path reaches. The first round
+  already carries the reach of every index path the request itself names (a JavaScript unit lists the
+  prelude bodies it calls in `<name>Loads`). A run takes one
+  round per path it reaches only dynamically, not one per call depth: a JavaScript unit now takes 2
+  rounds where it took 20.
+* **Cost.** A round reruns the tests from the start. Resuming from a κ checkpoint (Verdant Engine's
+  `core-wasm@3`) would remove that. It needs a guest that can stop and continue, which the guest's
+  explicit stack makes possible.
+* **Measured** (7 Dec, `app/host/profile.mjs`, which counts each function's own steps on a profiling build
+  of the guest, `tools/guest.sh profile`). The js-true unit went from 20 rounds and 20.0 billion steps
+  (18 min) to 2 rounds and 0.39 billion steps (22 s). Two changes did this: reach, and folding constant
+  calls at link (`app/host/program.mjs`: a glyph such as `Text::code b"("` is one constant node, not a call
+  per byte read). Core's block, statement and value lookups then became one `prim index` each, and the
+  guest reads a list in place up to the position asked for, so the same unit now takes 0.20 billion steps
+  (12 s). What remains is spread out: the term reader's byte classes (about 40%) and the JS runtime's own
+  work. A byte-class table would make the reader cheaper on the guest, but the kernel runs out of memory
+  building one in the reader's theorems, so the reader keeps its comparisons.
+
+## Next
+
+* **Proofs.** Each member proves its theorems with `lexlean verify`. Keyed by declaration κ, a verdict
+  belongs beside the object it judges: store prism-code's per-declaration verdicts as κ objects that
+  the root names.
+* **Publishing.** A root and its objects are what a Verdant catalog pins and verdant-x carries
+  (OPFS, IPNS). A holo for holospace is one rendering of a root, built when one is wanted.

@@ -1,0 +1,38 @@
+// The prelude: the part of the JS runtime written in JavaScript. It is
+// prelude/runtime.js followed by the libraries listed in prelude/lib/ORDER.
+// No unit carries it: frontend/library.mjs makes each of its functions a
+// library object of Js.Library.
+//   node frontend/prelude.mjs OUT.wire   writes its wire form
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { frontEnd } from "./front.mjs";
+import { emitWire } from "./emit-wire.mjs";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.join(here, "..");
+
+export function preludeFiles() {
+  const order = path.join(root, "prelude/lib/ORDER");
+  const libs = fs.existsSync(order)
+    ? fs.readFileSync(order, "utf8").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"))
+    : [];
+  return [path.join(root, "prelude/runtime.js"), ...libs.map((l) => path.join(root, "prelude/lib", l))];
+}
+
+export function preludeText() {
+  return preludeFiles().map((f) => fs.readFileSync(f, "utf8")).join("\n");
+}
+
+export function preludeArena() {
+  const arena = frontEnd(preludeText(), "prelude.js", { program: false });
+  if (arena.errors.length) throw new Error("prelude: " + arena.errors.join("; "));
+  const refused = arena.nodes.filter((n) => n.k === "unsupported");
+  if (refused.length) throw new Error("prelude uses unsupported constructs: " + refused.map((n) => n.what + "@" + n.line).join(", "));
+  return arena;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  fs.writeFileSync(process.argv[2], emitWire(preludeArena()) + "\n");
+  console.log("wrote", process.argv[2]);
+}

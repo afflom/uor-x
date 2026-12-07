@@ -1,0 +1,136 @@
+\begin{lexlean}{Structure}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\title{Natural number addition}
+\begin{semanticmodule}
+inductive{
+  name: Ecosystem,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: cargo, fields: []}, {name: npm, fields: []}]
+}
+
+inductive{
+  name: Checksum,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: none, fields: []},
+    {name: sha1, fields: [Bytes]},
+    {name: sha256, fields: [Bytes]},
+    {name: sha512, fields: [Bytes]}
+  ]
+}
+
+structure{
+  name: Package,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: name, type: Bytes},
+    {name: version, type: Bytes},
+    {name: ecosystem, type: Ecosystem},
+    {name: source, type: Bytes},
+    {name: checksum, type: Checksum},
+    {name: license, type: Bytes},
+    {name: dependencies, type: (List Nat)},
+    {name: local, type: Bool}
+  ]
+}
+
+structure{
+  name: Setting,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: key, type: Bytes}, {name: value, type: Bytes}]
+}
+
+structure{
+  name: Target,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: name, type: Bytes},
+    {name: kind, type: Bytes},
+    {name: roots, type: (List Bytes)},
+    {name: settings, type: (List Setting)}
+  ]
+}
+
+structure{
+  name: Module,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: path, type: Bytes},
+    {name: package, type: Nat},
+    {name: target, type: Nat},
+    {name: bodies, type: (List String)}
+  ]
+}
+
+structure{
+  name: Effect,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: body, type: String}, {name: operation, type: String}]
+}
+
+structure{
+  name: Test,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: name, type: String}, {name: body, type: String}, {name: expectsPanic, type: Bool}]
+}
+
+structure{
+  name: Structure,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: name, type: Bytes},
+    {name: version, type: Bytes},
+    {name: namespace, type: Bytes},
+    {name: created, type: Bytes},
+    {name: root, type: Nat},
+    {name: packages, type: (List Package)},
+    {name: targets, type: (List Target)},
+    {name: modules, type: (List Module)},
+    {name: effects, type: (List Effect)},
+    {name: tests, type: (List Test)}
+  ]
+}
+
+definition{
+  name: empty,
+  parameters: [],
+  result: Structure,
+  body: (record Structure {name := 0x, version := 0x, namespace := 0x, created := 0x313937302d30312d30315430303a30303a30305a, root := 0, packages := (nil Package), targets := (nil Target), modules := (nil Module), effects := (nil Effect), tests := (nil Test)}),
+  executable: true
+}
+
+definition{
+  name: packageAt,
+  parameters: [packages : (List Package), index : Nat],
+  result: (Option Package),
+  body: (match packages
+    | List.nil => (ctor Option.none [Package])
+    | List.cons head tail => (match index
+      | Nat.zero => (ctor Option.some [Package] head)
+      | Nat.succ before => (packageAt tail before))),
+  recursive_argument: packages,
+  executable: true
+}
+
+definition{
+  name: packageCount,
+  parameters: [packages : (List Package)],
+  result: Nat,
+  body: (match packages
+    | List.nil => 0
+    | List.cons head tail => (1 + (packageCount tail))),
+  recursive_argument: packages,
+  executable: true
+}
+\end{semanticmodule}
+\end{lexlean}

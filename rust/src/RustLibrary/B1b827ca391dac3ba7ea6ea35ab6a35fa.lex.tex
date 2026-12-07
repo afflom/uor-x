@@ -1,0 +1,15 @@
+\begin{lexlean}{RustLibrary.B1b827ca391dac3ba7ea6ea35ab6a35fa}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Mir}
+\importmodule{Prelude}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: b1b827ca391dac3ba7ea6ea35ab6a35fa,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::as_bytes", arity := 1, locals := (prim append (cons (ctor Mir::Ty.other "&[u8]") (nil Mir::Ty)) (cons (ctor Mir::Ty.other "&str") (cons (ctor Mir::Ty.other "&str") (nil Mir::Ty))) : (List Mir::Ty)), blocks := (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.marker "StatementKind::StorageLive") (cons (ctor Mir::Statement.assign (record Mir::Place {base := 2, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.value (ctor Mir::Operand.copy (record Mir::Place {base := 1, projection := (nil Mir::Proj)})))) (nil Mir::Statement))), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.transmute (ctor Mir::Generic.layout (ctor Mir::Layout.pointer 16)) (ctor Mir::Generic.layout (ctor Mir::Layout.pointer 16))) (cons (ctor Mir::Operand.move (record Mir::Place {base := 2, projection := (nil Mir::Proj)})) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.marker "StatementKind::StorageDead") (nil Mir::Statement)), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+\end{semanticmodule}
+\end{lexlean}

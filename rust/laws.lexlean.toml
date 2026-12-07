@@ -1,0 +1,33 @@
+spec = "lexlean/project/1"
+name = "uor-x-rust-laws"
+language = "1.2"
+module_prefix = "UorXRust"
+source_roots = ["src"]
+entrypoints = ["src/Lower.lex.tex", "src/Mir.lex.tex", "src/Natives.lex.tex", "src/Prelude.lex.tex", "src/RustLaws.lex.tex", "src/Smoke.lex.tex", "src/Testing.lex.tex"]
+build_root = ".lexlean-laws"
+lockfile = "laws.lexlean.lock"
+lean_workspace = "."
+lean_toolchain = "leanprover/lean4:v4.32.1"
+
+[[lexicon_source]]
+package = "lexlean.std.nat"
+kind = "builtin"
+
+[[source_package]]
+package = "core"
+version = "0.1.0"
+kind = "path"
+path = "core"
+
+[limits]
+max_file_bytes = 223645
+max_total_source_bytes = 1380869
+max_primitive_atoms = 1380869
+max_token_lattice_edges = 1380869
+max_parse_states = 1380869
+max_ir_nodes = 1380869
+max_scope_depth = 223645
+max_import_depth = 73
+max_diagnostics = 1380869
+max_child_output_bytes = 9223372036854775807
+child_timeout_ms = 9223372036854775807

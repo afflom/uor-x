@@ -1,0 +1,923 @@
+\begin{lexlean}{Js.Constants}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: exponentBits,
+  parameters: [],
+  result: Nat,
+  body: 11
+}
+
+definition{
+  name: fractionBits,
+  parameters: [],
+  result: Nat,
+  body: 52
+}
+
+definition{
+  name: numberBits,
+  parameters: [],
+  result: Nat,
+  body: 64
+}
+
+definition{
+  name: exponentBias,
+  parameters: [],
+  result: Nat,
+  body: 1023
+}
+
+definition{
+  name: maxBiasedExponent,
+  parameters: [],
+  result: Nat,
+  body: 2047
+}
+
+definition{
+  name: integralExponent,
+  parameters: [],
+  result: Nat,
+  body: 1075
+}
+
+definition{
+  name: integerBits,
+  parameters: [],
+  result: Nat,
+  body: 1024
+}
+
+definition{
+  name: twoPow52,
+  parameters: [],
+  result: Nat,
+  body: 4503599627370496
+}
+
+definition{
+  name: twoPow53,
+  parameters: [],
+  result: Nat,
+  body: 9007199254740992
+}
+
+definition{
+  name: signBit,
+  parameters: [],
+  result: Nat,
+  body: 9223372036854775808
+}
+
+definition{
+  name: infinityBits,
+  parameters: [],
+  result: Nat,
+  body: 9218868437227405312
+}
+
+definition{
+  name: negativeInfinityBits,
+  parameters: [],
+  result: Nat,
+  body: 18442240474082181120
+}
+
+definition{
+  name: nanBits,
+  parameters: [],
+  result: Nat,
+  body: 9221120237041090560
+}
+
+definition{
+  name: oneBits,
+  parameters: [],
+  result: Nat,
+  body: 4607182418800017408
+}
+
+definition{
+  name: minusOneBits,
+  parameters: [],
+  result: Nat,
+  body: 13830554455654793216
+}
+
+definition{
+  name: minusTwoBits,
+  parameters: [],
+  result: Nat,
+  body: 13835058055282163712
+}
+
+definition{
+  name: halfBits,
+  parameters: [],
+  result: Nat,
+  body: 4602678819172646912
+}
+
+definition{
+  name: tenBits,
+  parameters: [],
+  result: Nat,
+  body: 4621819117588971520
+}
+
+definition{
+  name: maxIndexBits,
+  parameters: [],
+  result: Nat,
+  body: 4751297606873776128
+}
+
+definition{
+  name: significantDigits,
+  parameters: [],
+  result: Nat,
+  body: 17
+}
+
+definition{
+  name: log10TwoNumerator,
+  parameters: [],
+  result: Nat,
+  body: 30103
+}
+
+definition{
+  name: log10TwoDenominator,
+  parameters: [],
+  result: Nat,
+  body: 100000
+}
+
+definition{
+  name: decimalOffset,
+  parameters: [],
+  result: Nat,
+  body: 341
+}
+
+definition{
+  name: decimalEstimateBias,
+  parameters: [],
+  result: Nat,
+  body: 1739275
+}
+
+definition{
+  name: plainMinExponent,
+  parameters: [],
+  result: Nat,
+  body: 5
+}
+
+definition{
+  name: plainMaxExponent,
+  parameters: [],
+  result: Nat,
+  body: 21
+}
+
+definition{
+  name: log2Levels,
+  parameters: [],
+  result: Nat,
+  body: 12
+}
+
+definition{
+  name: maxSignificantDecimalDigits,
+  parameters: [],
+  result: Nat,
+  body: 780
+}
+
+definition{
+  name: indexBits,
+  parameters: [],
+  result: Nat,
+  body: 32
+}
+
+definition{
+  name: twoPow32,
+  parameters: [],
+  result: Nat,
+  body: 4294967296
+}
+
+definition{
+  name: maxIndex,
+  parameters: [],
+  result: Nat,
+  body: 4294967295
+}
+
+definition{
+  name: int32Bits,
+  parameters: [],
+  result: Nat,
+  body: 32
+}
+
+definition{
+  name: twoPow31,
+  parameters: [],
+  result: Nat,
+  body: 2147483648
+}
+
+definition{
+  name: decimalBase,
+  parameters: [],
+  result: Nat,
+  body: 10
+}
+
+definition{
+  name: hexBase,
+  parameters: [],
+  result: Nat,
+  body: 16
+}
+
+definition{
+  name: octalBase,
+  parameters: [],
+  result: Nat,
+  body: 8
+}
+
+definition{
+  name: binaryBase,
+  parameters: [],
+  result: Nat,
+  body: 2
+}
+
+definition{
+  name: radixLimit,
+  parameters: [],
+  result: Nat,
+  body: 36
+}
+
+definition{
+  name: unitBits,
+  parameters: [],
+  result: Nat,
+  body: 16
+}
+
+definition{
+  name: codePointLimit,
+  parameters: [],
+  result: Nat,
+  body: 1114112
+}
+
+definition{
+  name: highSurrogate,
+  parameters: [],
+  result: Nat,
+  body: 55296
+}
+
+definition{
+  name: lowSurrogate,
+  parameters: [],
+  result: Nat,
+  body: 56320
+}
+
+definition{
+  name: surrogateEnd,
+  parameters: [],
+  result: Nat,
+  body: 57344
+}
+
+definition{
+  name: surrogateSpan,
+  parameters: [],
+  result: Nat,
+  body: 1024
+}
+
+definition{
+  name: supplementary,
+  parameters: [],
+  result: Nat,
+  body: 65536
+}
+
+definition{
+  name: replacementCharacter,
+  parameters: [],
+  result: Nat,
+  body: 65533
+}
+
+definition{
+  name: asciiLimit,
+  parameters: [],
+  result: Nat,
+  body: 128
+}
+
+definition{
+  name: utf8Continuation,
+  parameters: [],
+  result: Nat,
+  body: 64
+}
+
+definition{
+  name: utf8TwoBytes,
+  parameters: [],
+  result: Nat,
+  body: 64
+}
+
+definition{
+  name: utf8ThreeBytes,
+  parameters: [],
+  result: Nat,
+  body: 4096
+}
+
+definition{
+  name: utf8FourBytes,
+  parameters: [],
+  result: Nat,
+  body: 262144
+}
+
+definition{
+  name: utf8TwoLead,
+  parameters: [],
+  result: Nat,
+  body: 192
+}
+
+definition{
+  name: utf8ThreeLead,
+  parameters: [],
+  result: Nat,
+  body: 224
+}
+
+definition{
+  name: utf8FourLead,
+  parameters: [],
+  result: Nat,
+  body: 240
+}
+
+definition{
+  name: utf8TwoLimit,
+  parameters: [],
+  result: Nat,
+  body: 2048
+}
+
+definition{
+  name: byteLimit,
+  parameters: [],
+  result: Nat,
+  body: 256
+}
+
+definition{
+  name: emojiHighFirst,
+  parameters: [],
+  result: Nat,
+  body: 55356
+}
+
+definition{
+  name: emojiHighLast,
+  parameters: [],
+  result: Nat,
+  body: 55359
+}
+
+definition{
+  name: lowSurrogateLast,
+  parameters: [],
+  result: Nat,
+  body: 57343
+}
+
+definition{
+  name: hashBits,
+  parameters: [],
+  result: Nat,
+  body: 32
+}
+
+definition{
+  name: hashModulus,
+  parameters: [],
+  result: Nat,
+  body: 4294967296
+}
+
+definition{
+  name: hashTopBit,
+  parameters: [],
+  result: Nat,
+  body: 2147483648
+}
+
+definition{
+  name: hashMultiplier,
+  parameters: [],
+  result: Nat,
+  body: 2654435761
+}
+
+definition{
+  name: symbolToPrimitive,
+  parameters: [],
+  result: Nat,
+  body: 3
+}
+
+definition{
+  name: symbolToStringTag,
+  parameters: [],
+  result: Nat,
+  body: 4
+}
+
+definition{
+  name: symbolBuiltinTag,
+  parameters: [],
+  result: Nat,
+  body: 13
+}
+
+definition{
+  name: symbolKeyBase,
+  parameters: [],
+  result: Nat,
+  body: 1114113
+}
+
+definition{
+  name: hiddenKey,
+  parameters: [],
+  result: Nat,
+  body: 1114112
+}
+
+definition{
+  name: codeZero,
+  parameters: [],
+  result: Nat,
+  body: 48
+}
+
+definition{
+  name: codeNine,
+  parameters: [],
+  result: Nat,
+  body: 57
+}
+
+definition{
+  name: codeLowerA,
+  parameters: [],
+  result: Nat,
+  body: 97
+}
+
+definition{
+  name: codeLowerF,
+  parameters: [],
+  result: Nat,
+  body: 102
+}
+
+definition{
+  name: codeLowerZ,
+  parameters: [],
+  result: Nat,
+  body: 122
+}
+
+definition{
+  name: codeUpperA,
+  parameters: [],
+  result: Nat,
+  body: 65
+}
+
+definition{
+  name: codeUpperF,
+  parameters: [],
+  result: Nat,
+  body: 70
+}
+
+definition{
+  name: codeUpperZ,
+  parameters: [],
+  result: Nat,
+  body: 90
+}
+
+definition{
+  name: codePlus,
+  parameters: [],
+  result: Nat,
+  body: 43
+}
+
+definition{
+  name: codeMinus,
+  parameters: [],
+  result: Nat,
+  body: 45
+}
+
+definition{
+  name: codeDot,
+  parameters: [],
+  result: Nat,
+  body: 46
+}
+
+definition{
+  name: codeLowerE,
+  parameters: [],
+  result: Nat,
+  body: 101
+}
+
+definition{
+  name: codeLowerX,
+  parameters: [],
+  result: Nat,
+  body: 120
+}
+
+definition{
+  name: codeUpperX,
+  parameters: [],
+  result: Nat,
+  body: 88
+}
+
+definition{
+  name: codeLowerO,
+  parameters: [],
+  result: Nat,
+  body: 111
+}
+
+definition{
+  name: codeUpperO,
+  parameters: [],
+  result: Nat,
+  body: 79
+}
+
+definition{
+  name: codeLowerB,
+  parameters: [],
+  result: Nat,
+  body: 98
+}
+
+definition{
+  name: codeUpperB,
+  parameters: [],
+  result: Nat,
+  body: 66
+}
+
+definition{
+  name: codeSpace,
+  parameters: [],
+  result: Nat,
+  body: 32
+}
+
+definition{
+  name: codeComma,
+  parameters: [],
+  result: Nat,
+  body: 44
+}
+
+definition{
+  name: codeUpperE,
+  parameters: [],
+  result: Nat,
+  body: 69
+}
+
+definition{
+  name: codeUpperN,
+  parameters: [],
+  result: Nat,
+  body: 78
+}
+
+definition{
+  name: codeUpperI,
+  parameters: [],
+  result: Nat,
+  body: 73
+}
+
+definition{
+  name: codeLowerN,
+  parameters: [],
+  result: Nat,
+  body: 110
+}
+
+definition{
+  name: codeLowerI,
+  parameters: [],
+  result: Nat,
+  body: 105
+}
+
+definition{
+  name: codeLowerT,
+  parameters: [],
+  result: Nat,
+  body: 116
+}
+
+definition{
+  name: codeLowerY,
+  parameters: [],
+  result: Nat,
+  body: 121
+}
+
+definition{
+  name: caseOffset,
+  parameters: [],
+  result: Nat,
+  body: 32
+}
+
+definition{
+  name: codeTab,
+  parameters: [],
+  result: Nat,
+  body: 9
+}
+
+definition{
+  name: codeCarriageReturn,
+  parameters: [],
+  result: Nat,
+  body: 13
+}
+
+definition{
+  name: codeNoBreakSpace,
+  parameters: [],
+  result: Nat,
+  body: 160
+}
+
+definition{
+  name: codeOghamSpace,
+  parameters: [],
+  result: Nat,
+  body: 5760
+}
+
+definition{
+  name: codeEnQuad,
+  parameters: [],
+  result: Nat,
+  body: 8192
+}
+
+definition{
+  name: codeHairSpace,
+  parameters: [],
+  result: Nat,
+  body: 8202
+}
+
+definition{
+  name: codeLineSeparator,
+  parameters: [],
+  result: Nat,
+  body: 8232
+}
+
+definition{
+  name: codeParagraphSeparator,
+  parameters: [],
+  result: Nat,
+  body: 8233
+}
+
+definition{
+  name: codeNarrowNoBreakSpace,
+  parameters: [],
+  result: Nat,
+  body: 8239
+}
+
+definition{
+  name: codeMathSpace,
+  parameters: [],
+  result: Nat,
+  body: 8287
+}
+
+definition{
+  name: codeIdeographicSpace,
+  parameters: [],
+  result: Nat,
+  body: 12288
+}
+
+definition{
+  name: codeByteOrderMark,
+  parameters: [],
+  result: Nat,
+  body: 65279
+}
+
+definition{
+  name: looseEqualityRounds,
+  parameters: [],
+  result: Nat,
+  body: 5
+}
+
+definition{
+  name: requestFuelLimit,
+  parameters: [],
+  result: Nat,
+  body: 4294967295
+}
+
+definition{
+  name: topLevelFunction,
+  parameters: [],
+  result: Nat,
+  body: 0
+}
+
+definition{
+  name: unitModulus,
+  parameters: [],
+  result: Nat,
+  body: 65536
+}
+
+definition{
+  name: storedNatBits,
+  parameters: [],
+  result: Nat,
+  body: 64
+}
+
+definition{
+  name: kindUndefined,
+  parameters: [],
+  result: Nat,
+  body: 0
+}
+
+definition{
+  name: kindNull,
+  parameters: [],
+  result: Nat,
+  body: 1
+}
+
+definition{
+  name: kindBoolean,
+  parameters: [],
+  result: Nat,
+  body: 2
+}
+
+definition{
+  name: kindNumber,
+  parameters: [],
+  result: Nat,
+  body: 3
+}
+
+definition{
+  name: kindString,
+  parameters: [],
+  result: Nat,
+  body: 4
+}
+
+definition{
+  name: kindObject,
+  parameters: [],
+  result: Nat,
+  body: 5
+}
+
+definition{
+  name: kindOther,
+  parameters: [],
+  result: Nat,
+  body: 6
+}
+
+definition{
+  name: kindSymbol,
+  parameters: [],
+  result: Nat,
+  body: 7
+}
+
+definition{
+  name: classOrdinary,
+  parameters: [],
+  result: Nat,
+  body: 0
+}
+
+definition{
+  name: classArray,
+  parameters: [],
+  result: Nat,
+  body: 1
+}
+
+definition{
+  name: classFunction,
+  parameters: [],
+  result: Nat,
+  body: 2
+}
+
+definition{
+  name: classError,
+  parameters: [],
+  result: Nat,
+  body: 3
+}
+
+definition{
+  name: classArguments,
+  parameters: [],
+  result: Nat,
+  body: 4
+}
+
+definition{
+  name: classArrow,
+  parameters: [],
+  result: Nat,
+  body: 5
+}
+
+definition{
+  name: integrityExtensible,
+  parameters: [],
+  result: Nat,
+  body: 0
+}
+
+definition{
+  name: integrityNonExtensible,
+  parameters: [],
+  result: Nat,
+  body: 1
+}
+
+definition{
+  name: integritySealed,
+  parameters: [],
+  result: Nat,
+  body: 2
+}
+
+definition{
+  name: integrityFrozen,
+  parameters: [],
+  result: Nat,
+  body: 3
+}
+\end{semanticmodule}
+\end{lexlean}

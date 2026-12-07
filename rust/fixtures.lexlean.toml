@@ -1,0 +1,33 @@
+spec = "lexlean/project/1"
+name = "uor-x-rust-fixtures"
+language = "1.2"
+module_prefix = "UorXRust"
+source_roots = ["src"]
+entrypoints = ["src/AcceptIdentity.lex.tex", "src/AcceptMir/CratePart0.lex.tex", "src/AcceptMir/TestsPart0.lex.tex", "src/AcceptUnit.lex.tex", "src/CoreBoolIdentity.lex.tex", "src/CoreMir/BoolPart0.lex.tex", "src/CorpusIdentity.lex.tex", "src/CorpusMir/CratePart0.lex.tex", "src/RustLibrary/B0ee1adace9209e47d5dce0fc96cf4a5c.lex.tex", "src/RustLibrary/B108cfab0af7a18c5fa7bceb3b9b62599.lex.tex", "src/RustLibrary/B11c11ff2607672e0e1d59eb2b0b3fee0.lex.tex", "src/RustLibrary/B15ca1f79add2101089e524dd51957c59.lex.tex", "src/RustLibrary/B16b5a5981bd53ad0aa7bd1fe45768164.lex.tex", "src/RustLibrary/B17fc5bc710a111522b4e5927a95e090d.lex.tex", "src/RustLibrary/B1b827ca391dac3ba7ea6ea35ab6a35fa.lex.tex", "src/RustLibrary/B225cfe4e5c402e0e44391de5827f2e25.lex.tex", "src/RustLibrary/B2ce5255b7a541ede419ab18155a9d486.lex.tex", "src/RustLibrary/B2efc9e88dd32afe75ba55cfd5ba31b1e.lex.tex", "src/RustLibrary/B37a90ae32bcc9e6ddbd89613c8dbccbc.lex.tex", "src/RustLibrary/B38b3ba5b60b95f49f49bb09061d79abb.lex.tex", "src/RustLibrary/B39baefd7f2d845b5a3d8755c10e7938f.lex.tex", "src/RustLibrary/B3a6abb0729b283c75ffb19f4d5e5c155.lex.tex", "src/RustLibrary/B3ac009ba7a38b963a74ad3ff9480026c.lex.tex", "src/RustLibrary/B3fe55e88bb1d09a630021741117ac062.lex.tex", "src/RustLibrary/B40f001649a01883baeca0f4e3dca7d32.lex.tex", "src/RustLibrary/B483f01df4f276596759863b30901df3f.lex.tex", "src/RustLibrary/B4a8a1e7c349628f6b938b374e798742a.lex.tex", "src/RustLibrary/B4d5b960e9a836cb7eff02f4d494831a5.lex.tex", "src/RustLibrary/B55b2190eaad1961fb42b21fe8386de93.lex.tex", "src/RustLibrary/B58251a62ef72ec7cf222a470f545eaba.lex.tex", "src/RustLibrary/B5bd0bbbeb4dc6ae505a5a4d4400f9994.lex.tex", "src/RustLibrary/B5d1c39b33d00137b4ede7ad2e39e333c.lex.tex", "src/RustLibrary/B5e88bde3fcd9f9bac6a40b30fcec2af1.lex.tex", "src/RustLibrary/B63164cfd9b567999bd0c518954e9db1b.lex.tex", "src/RustLibrary/B68b3c9e5bce4f53f16199b4fc73bb719.lex.tex", "src/RustLibrary/B7b085f1bafeea55785920ea93158208b.lex.tex", "src/RustLibrary/B8170e1ba4212322b7ffb3c6b48f252b1.lex.tex", "src/RustLibrary/B833959f35cc36f2341758dfc1ec046bd.lex.tex", "src/RustLibrary/B861831f6cbb5999dab33d39267b0591d.lex.tex", "src/RustLibrary/B9b54793384792b677c8842dea749a75e.lex.tex", "src/RustLibrary/B9cf0d254845cdd1f6254c556bb172bf1.lex.tex", "src/RustLibrary/Ba1134df32f4df615b92e3bd88bbea8fb.lex.tex", "src/RustLibrary/Ba423533fe8e9f768adf00cea2f59ca88.lex.tex", "src/RustLibrary/Ba48a79d71ba4572120b27bb16da7d318.lex.tex", "src/RustLibrary/Baefd1de1b8b37775ec1360674883c0a1.lex.tex", "src/RustLibrary/Baff59c062f52ce475a6a470ad1f31f0a.lex.tex", "src/RustLibrary/Bb030d346548db3e5cf65b11048937a08.lex.tex", "src/RustLibrary/Bb6e8896332e15cc91e2ee7a2aefe95bc.lex.tex", "src/RustLibrary/Bcf1a6ad0bfa35bfbfd8f9443caebe839.lex.tex", "src/RustLibrary/Bd8d42daac68bbe9cc3df5ac656636375.lex.tex", "src/RustLibrary/Bd930797856e678c88a03048fc6fbedc0.lex.tex", "src/RustLibrary/Bec2ec23dd5624757e1006500c468f9fa.lex.tex", "src/RustLibrary/Bef03c824e4935bd41387f227ed1e4d49.lex.tex", "src/RustLibrary/Befbc43f2af258e5fa137f50a88f471b5.lex.tex", "src/RustLibrary/Bfedba571b83f05bcae2f5f113b1ae339.lex.tex", "src/WalkIdentity.lex.tex", "src/WalkMir/CratePart0.lex.tex"]
+build_root = ".lexlean-fixtures"
+lockfile = "fixtures.lexlean.lock"
+lean_workspace = "."
+lean_toolchain = "leanprover/lean4:v4.32.1"
+
+[[lexicon_source]]
+package = "lexlean.std.nat"
+kind = "builtin"
+
+[[source_package]]
+package = "core"
+version = "0.1.0"
+kind = "path"
+path = "core"
+
+[limits]
+max_file_bytes = 223645
+max_total_source_bytes = 1398099
+max_primitive_atoms = 1380869
+max_token_lattice_edges = 1380869
+max_parse_states = 1380869
+max_ir_nodes = 1380869
+max_scope_depth = 223645
+max_import_depth = 73
+max_diagnostics = 1380869
+max_child_output_bytes = 9223372036854775807
+child_timeout_ms = 9223372036854775807

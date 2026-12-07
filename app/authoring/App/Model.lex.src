@@ -1,0 +1,146 @@
+\begin{lexlean}{App.Model}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Syntax}
+\importmodule{UorXCore.Structure}
+\importmodule{UorXCore.Census}
+\importmodule{UorXFacets.Facets.Text}
+\importmodule{App.Bundle.Digest}
+\importmodule{App.Read.Json}
+\importmodule{App.Read.Toml}
+\importmodule{App.Read.Cargo}
+\importmodule{App.Read.Npm}
+\importmodule{App.Read.Tsconfig}
+\title{Natural number addition}
+\begin{semanticmodule}
+structure{
+  name: Manifest,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: path, type: Bytes}, {name: content, type: Bytes}]
+}
+
+structure{
+  name: Source,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: name, type: Bytes},
+    {name: program, type: UorXCore.Syntax::Program},
+    {name: structure, type: UorXCore.Structure::Structure},
+    {name: manifests, type: (List Manifest)},
+    {name: fuel, type: Nat},
+    {name: absent, type: (List Bytes)}
+  ]
+}
+
+definition{
+  name: baseName,
+  parameters: [path : Bytes],
+  result: Bytes,
+  body: (match (App.Read.Npm::lastSlash path)
+    | Option.none => path
+    | Option.some offset => (UorXFacets.Facets.Text::rest path (offset + 1))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: named,
+  parameters: [manifests : (List Manifest), name : Bytes],
+  result: (Option Bytes),
+  body: (match manifests
+    | List.nil => (ctor Option.none [Bytes])
+    | List.cons head tail => (if (UorXFacets.Facets.Text::same (baseName (project head path)) name) then (ctor Option.some [Bytes] (project head content)) else (named tail name))),
+  recursive_argument: manifests,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: allContent,
+  parameters: [manifests : (List Manifest)],
+  result: Bytes,
+  body: (match manifests
+    | List.nil => 0x
+    | List.cons head tail => (let ended : Bytes := (UorXFacets.Facets.Text::join (cons (project head path) (cons b"\x00" (cons (project head content) (cons b"\x00" (cons (allContent tail) (nil Bytes))))))); ended)),
+  recursive_argument: manifests
+}
+
+definition{
+  name: namespace,
+  parameters: [unit : Source],
+  result: Bytes,
+  body: (if ((prim length (project (project unit structure) namespace) : Nat) =? 0) then (UorXFacets.Facets.Text::cat b"urn:uor-x:spdx:" (UorXFacets.Facets.Text::hex (App.Bundle.Digest::sha256 (allContent (project unit manifests))))) else (project (project unit structure) namespace)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: created,
+  parameters: [unit : Source],
+  result: Bytes,
+  body: (if ((prim length (project (project unit structure) created) : Nat) =? 0) then b"1970-01-01T00:00:00Z" else (project (project unit structure) created))
+}
+
+definition{
+  name: tomlOf,
+  parameters: [source : (Option Bytes)],
+  result: (List App.Read.Toml::Table),
+  body: (match source
+    | Option.none => (nil App.Read.Toml::Table)
+    | Option.some text => (match (App.Read.Toml::read text)
+      | Option.none => (nil App.Read.Toml::Table)
+      | Option.some tables => tables)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: jsonOf,
+  parameters: [source : (Option Bytes)],
+  result: (Option App.Read.Json::Json),
+  body: (match source
+    | Option.none => (ctor Option.none [App.Read.Json::Json])
+    | Option.some text => (App.Read.Json::read text)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: tsTargets,
+  parameters: [manifests : (List Manifest)],
+  result: (List UorXCore.Structure::Target),
+  body: (match manifests
+    | List.nil => (nil UorXCore.Structure::Target)
+    | List.cons head tail => (if ((UorXFacets.Facets.Text::begins (baseName (project head path)) b"tsconfig") && (UorXFacets.Facets.Text::ends (project head path) b".json")) then (cons (App.Read.Tsconfig::target (project head path) (App.Read.Json::readLenient (project head content))) (tsTargets tail)) else (tsTargets tail))),
+  recursive_argument: manifests,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: appendTargets,
+  parameters: [left : (List UorXCore.Structure::Target), right : (List UorXCore.Structure::Target)],
+  result: (List UorXCore.Structure::Target),
+  body: (match left
+    | List.nil => right
+    | List.cons head tail => (cons head (appendTargets tail right))),
+  recursive_argument: left
+}
+
+definition{
+  name: read,
+  parameters: [unit : Source],
+  result: UorXCore.Structure::Structure,
+  body: (let files : (List Manifest) := (project unit manifests); (match (named files b"Cargo.toml")
+    | Option.some cargo => (App.Read.Cargo::structure (tomlOf (ctor Option.some [Bytes] cargo)) (tomlOf (named files b"Cargo.lock")) (namespace unit) (created unit))
+    | Option.none => (match (named files b"package.json")
+      | Option.some npm => (App.Read.Npm::structure (App.Read.Json::read npm) (jsonOf (named files b"package-lock.json")) (namespace unit) (created unit))
+      | Option.none => (project unit structure)))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: structure,
+  parameters: [unit : Source],
+  result: UorXCore.Structure::Structure,
+  body: (let fromManifests : UorXCore.Structure::Structure := (read unit); (let given : UorXCore.Structure::Structure := (project unit structure); (record UorXCore.Structure::Structure {name := (if ((prim length (project fromManifests name) : Nat) =? 0) then (project given name) else (project fromManifests name)), version := (if ((prim length (project fromManifests version) : Nat) =? 0) then (project given version) else (project fromManifests version)), namespace := (namespace unit), created := (created unit), root := (project fromManifests root), packages := (project fromManifests packages), targets := (appendTargets (project fromManifests targets) (tsTargets (project unit manifests))), modules := (project given modules), effects := (UorXCore.Census::hostCalls (project unit program)), tests := (project given tests)}))),
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

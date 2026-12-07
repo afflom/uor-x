@@ -1,0 +1,40 @@
+// MIR for `bump` before ElaborateBoxDerefs
+
+fn bump(_1: &Cell<u32>) -> () {
+    debug n => _1;
+    let mut _0: ();
+    let _2: ();
+    let mut _3: &std::cell::Cell<u32>;
+    let mut _4: u32;
+    let mut _5: u32;
+    let mut _6: &std::cell::Cell<u32>;
+
+    bb0: {
+        StorageLive(_2);
+        StorageLive(_3);
+        _3 = &(*_1);
+        StorageLive(_4);
+        StorageLive(_5);
+        StorageLive(_6);
+        _6 = &(*_1);
+        _5 = Cell::<u32>::get(move _6) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        StorageDead(_6);
+        _4 = core::num::<impl u32>::wrapping_add(move _5, const 1_u32) -> [return: bb2, unwind continue];
+    }
+
+    bb2: {
+        StorageDead(_5);
+        _2 = Cell::<u32>::set(move _3, move _4) -> [return: bb3, unwind continue];
+    }
+
+    bb3: {
+        StorageDead(_4);
+        StorageDead(_3);
+        StorageDead(_2);
+        _0 = const ();
+        return;
+    }
+}

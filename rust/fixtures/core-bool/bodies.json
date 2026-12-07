@@ -1,0 +1,70 @@
+[
+  {
+    "path": "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::ok_or",
+    "kappa": "21e6bdfad85904a19225d50993597f35cea88c68771f609f6b271a80d883da05",
+    "name": "b21e6bdfad85904a19225d50993597f35",
+    "module": "bool",
+    "args": [
+      "bool",
+      "E"
+    ],
+    "result": "result::Result<(), E>",
+    "file": "CoreMir/BoolPart0.lex.tex",
+    "blocked": [
+      "AggregateKind::Adt of an enum whose discriminants the crate's source does not give"
+    ],
+    "bound": []
+  },
+  {
+    "path": "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::then_some",
+    "kappa": "8ffa9a2400205d5dd8879bd2a3e54da763447e4c8d02781f3422ac7b004401d4",
+    "name": "b8ffa9a2400205d5dd8879bd2a3e54da7",
+    "module": "bool",
+    "args": [
+      "bool",
+      "T"
+    ],
+    "result": "option::Option<T>",
+    "file": "CoreMir/BoolPart0.lex.tex",
+    "blocked": [
+      "AggregateKind::Adt of an enum whose discriminants the crate's source does not give"
+    ],
+    "bound": []
+  },
+  {
+    "path": "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::ok_or_else",
+    "kappa": "e20341a5a4099d3a455849bc675641fe262d67db1aa5ef425fe186f8d49cafa4",
+    "name": "be20341a5a4099d3a455849bc675641fe",
+    "module": "bool",
+    "args": [
+      "bool",
+      "F"
+    ],
+    "result": "result::Result<(), E>",
+    "file": "CoreMir/BoolPart0.lex.tex",
+    "blocked": [
+      "AggregateKind::Adt of an enum whose discriminants the crate's source does not give"
+    ],
+    "bound": [
+      "<F as function::FnOnce<()>>::call_once"
+    ]
+  },
+  {
+    "path": "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::then",
+    "kappa": "e425c1f7a6dc71e9a0b4e0c088e83df9486f85842f215c89c8f52f33e35b9196",
+    "name": "be425c1f7a6dc71e9a0b4e0c088e83df9",
+    "module": "bool",
+    "args": [
+      "bool",
+      "F"
+    ],
+    "result": "option::Option<T>",
+    "file": "CoreMir/BoolPart0.lex.tex",
+    "blocked": [
+      "AggregateKind::Adt of an enum whose discriminants the crate's source does not give"
+    ],
+    "bound": [
+      "<F as function::FnOnce<()>>::call_once"
+    ]
+  }
+]

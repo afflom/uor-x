@@ -1,0 +1,59 @@
+// MIR for `classify` before ElaborateBoxDerefs
+
+fn classify(_1: i16) -> u8 {
+    debug x => _1;
+    let mut _0: u8;
+    let mut _2: bool;
+    let mut _3: bool;
+    let mut _4: bool;
+    let mut _5: bool;
+
+    bb0: {
+        PlaceMention(_1);
+        _4 = Le(const i16::MIN, copy _1);
+        switchInt(move _4) -> [0: bb3, otherwise: bb7];
+    }
+
+    bb1: {
+        _0 = const 3_u8;
+        goto -> bb9;
+    }
+
+    bb2: {
+        _0 = const 0_u8;
+        goto -> bb9;
+    }
+
+    bb3: {
+        switchInt(copy _1) -> [0: bb8, otherwise: bb4];
+    }
+
+    bb4: {
+        _2 = Le(const 1_i16, copy _1);
+        switchInt(move _2) -> [0: bb1, otherwise: bb6];
+    }
+
+    bb5: {
+        _0 = const 2_u8;
+        goto -> bb9;
+    }
+
+    bb6: {
+        _3 = Le(copy _1, const 9_i16);
+        switchInt(move _3) -> [0: bb1, otherwise: bb5];
+    }
+
+    bb7: {
+        _5 = Le(copy _1, const -1_i16);
+        switchInt(move _5) -> [0: bb3, otherwise: bb2];
+    }
+
+    bb8: {
+        _0 = const 1_u8;
+        goto -> bb9;
+    }
+
+    bb9: {
+        return;
+    }
+}

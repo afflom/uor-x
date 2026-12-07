@@ -1,0 +1,10 @@
+[workspace]
+resolver = "2"
+
+[package]
+name = "walk"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+description = "Functions the MIR path of the lift translates: a capped sum over a slice, a count whose bound needs a loop invariant, a write through a mutable borrow, and a write through a raw pointer."

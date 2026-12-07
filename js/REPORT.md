@@ -1,0 +1,249 @@
+# js: JavaScript and TypeScript on the uor-x core
+
+A second, very different language lowered into the same `core` program
+model, run by the same evaluator Verdant runs, and checked against a real
+engine.
+
+## Result
+
+- **core stayed language-neutral.** Everything JavaScript needs from core
+  is asked for in language-neutral terms (table below). There is no
+  JavaScript-specific constructor, name or rule in `core/src`.
+- **The differential corpus agrees with node.** 180 programs: **all 180
+  agree** with node byte for byte. What TypeScript's ES5 emit used to lose
+  (temporal dead zones, `new` on classes and arrows, decorator order) is put
+  back by `frontend/faithful.mjs`. The comparison fails on any difference
+  not listed in `corpus/differences.tsv`, which is now empty.
+- **`lexlean verify` passes** for the package with core (13 modules).
+- **No model limits remain in the corpus.** Fractional exponents (fdlibm
+  `pow`), Unicode case mapping and normalization, `localeCompare`,
+  `toString(radix)`, JSON, RegExp, Date, Map/Set, Symbol, iterators,
+  generators and Promise/async all run in the model.
+
+## Runs on Verdant
+
+uor-x has one runtime: Verdant's evaluator guest running the uor-x Prism
+holo (the facets/app packages build it). The js package keeps to what that
+guest offers:
+
+- **First-order natives.** Core stops at every native call
+  (`Outcome.native`); `Js.Runtime::step (call) : Native` answers it and
+  `Js.Driver::drive` resumes with `Eval::resumeNative`. No function value is
+  passed to core.
+- **No `prim join`.** Text is joined through its UTF-8 bytes
+  (`Js.Syntax::textAppend`), which the guest's `append` supports.
+- **Host calls.** `__host` is a function object over the body `js/host`,
+  whose `Callee.host "js"` stops the run with `Outcome.effect "js" args
+  store`; `Js.Driver::resumeHost` continues it with the host's answer.
+  Randomness and the clock come from the host this way.
+- **The library is κ objects.** Each prelude function is its own object
+  (670 of them, 7.4 MB in all): a `Js.Syntax::Body`, the syntax of that one
+  function under its path `js/pf<i>`, written as one self-contained term in
+  `library/Pf<i>.lex.tex`, which is what the host stores and addresses by κ.
+  It is lowered on load (`Js.Lower::lowerLibrary`), as Rust's MIR bodies are:
+  the lowered bodies printed would be 40 to 60 MB. A program unit
+  (`Js.Lower::lowerScript`) carries only its own bodies. Calling a body the
+  run has not loaded stops with `Outcome.effect "uor.load" [path] store`;
+  the host answers with the object of that path, and the call runs again.
+  Each object also lists its `loads`: the bodies it calls by a name the
+  syntax fixes (immediate calls, local or captured function variables,
+  globals bound only to functions, `f.call`/`f.apply`, and `G.k(...)` for a
+  `__define(G, "k", f)`), so the host can send a body's whole static
+  closure in one round. From the prelude's top level that closure is
+  exactly the 18 bodies it runs. Well-formed string literals are kept as
+  text in the syntax (`Node.stringLit`) and turned into UTF-16 units when
+  lowered, not at run time.
+  `Js.Library` holds the same objects as LexLean builds them, lowered, for
+  the runner and for verification.
+- **The prelude checkpoint.** After the prelude's top level, the unit makes
+  the host call `js.prelude`, answered with `Js.Driver::resumeHost`. A host
+  that can keep a store (the runner; Verdant Engine's `core-wasm@3` guest)
+  keeps that one as a κ object and starts every later unit there with
+  `Js.Driver::fromCheckpoint`. The app answers it within the request, so
+  there the prelude's top level runs once per request.
+
+## Measured on the guest
+
+`harness/guest/run.mjs CATALOG STORE FILE...` runs corpus programs through
+the javascript κ-root on Verdant's evaluator guest (the uor-x guest with
+unbounded integers), answering `uor.load` rounds from the κ store, and
+decodes each outcome to compare with node. `control/01` and `control/02`
+give node's output exactly, in 650 s and 622 s. A run takes 21 rounds,
+one per library body loaded before the closures above were sent, and
+each round takes 22 to 38 s because it decodes and lowers the
+prelude's top level again (0.69 MB). Sending closures takes this to about two
+rounds. The rest is per-round work on the app side.
+
+## No linear structures on the hot paths
+
+Running out of time or memory meant the implementation was unfinished, so
+every per-operation cost that grew with the size of the data is gone:
+
+| What | Was | Now |
+|---|---|---|
+| Array elements | a list: index and push O(n) | a Braun tree `[count, tree]`: get, set, push, pop O(log n) |
+| Strings | a list of units: `length`, `charCodeAt`, `s[i]` O(n), and every property access decoded the string | `Value.adt "string"` with the length as discriminant and a Braun tree of units (`Js.Values`): length O(1), a unit O(log n) |
+| Object properties | a list decoded and re-encoded on every access | a property store: entries in insertion order in a Braun tree, keys in a binary trie over a 32-bit hash; find, define, delete O(log n), only the found entry is decoded; rebuilt when most entries are deleted |
+| `Array.prototype.join`, `String(array)` | fixed depth 16 (arrays over 16 elements failed) | primitive elements natively, others through the prelude's `__arrayJoin` under the run's fuel; cycles join as `""` |
+| `Array.prototype.sort` | insertion sort, O(n²) | stable bottom-up merge sort |
+| Prototype chain walks | fixed depth 64 | bounded by the heap size (`setPrototypeOf` refuses cycles, with V8's errors) |
+| Lowered temporaries | one new local per expression temporary | a statement's temporaries are reused by the next statement |
+
+Core did its part: the heap and frame locals are Braun-tree arrays, and
+`floatPow2` is square-and-multiply.
+
+## No magic numbers
+
+Every number the model depends on is named once, in `Js.Constants`, which
+`authoring/gen_constants.py` derives from the few parameters the
+specifications fix (binary64's field widths, UTF-16 and UTF-8, ECMAScript's
+index range, the symbols `prelude/lib/symbol.js` creates) and from the
+model's own enumerations (value kinds, object classes, integrity levels).
+The generators write `@name` for a constant and `lex.module` expands it, so
+no generated module carries a bare width, bit pattern, code point or code.
+Bounds are derived from the data instead of fixed:
+
+| What | Was | Now |
+|---|---|---|
+| decimal conversion offset | 400 | ceil(1074 log10 2) + 17 = 341 |
+| exponent of a decimal literal | saturated at 100000 | saturated past the digits seen plus twice the offset |
+| decimal text of a natural | fuel 20 or 64 | fuel n + 1 |
+| integer powers | fuel 64 | fuel exponent + 1 |
+| loose equality | 8 rounds | 5: each side converts at most twice, then compares |
+| lowering depth | 8 size + 256 | (task kinds + 2)(size + 1), from the task table |
+| prelude snapshot | 10^9 steps | a host checkpoint, taken under the request's own fuel |
+| property-store rebuild | at most 16 entries kept | whenever most entries are dead |
+| `floatToNat` width | 1100 | 1024, the binary64 integer range |
+| observed results | depth 4, then `...` | in full; a cycle is observed as `<cycle>` |
+| regexp back reference | clamped at 10^9 | clamped one past the group count |
+| corpus runs | 60 s wall clock, 4 jobs, fuel 2*10^7 | fuel alone (Verdant's request bound), one job per processor |
+| node references | 5 s timeout | none |
+
+The prelude's ports keep their sources' constants: fdlibm's in `math.js`,
+V8's (named as V8 names them, `kInfinity`, `kMinYear`, `kYearDelta`) in
+`regexp.js` and `date.js`.
+
+## What core provides for JS
+
+| Core construct | What JS uses it for |
+|---|---|
+| `Root.heap`, `Rvalue.allocate`, `Store.heap` | objects, arrays, functions, captured variables (boxed cells) |
+| `Value.closure path captures` | JS functions with their captured cells |
+| `Terminator.raise`, `Block.catch`, `Call.unwind` | `throw`, `try/catch/finally` |
+| `Outcome.native`, `Eval::resumeNative` | every JS operator and built-in lives in `Js.Runtime`, not in core |
+| `Native.resume` (push a frame and continue) | built-ins that call back into JS: getters, setters, `call/apply`, conversions |
+| `Native.raised value store`, `NativeCall.unwind` | built-ins that throw into a JS `catch` |
+| `Callee.host`, `Outcome.effect`, `Eval::resumeEffect` | host capabilities (randomness, clock) answered by Verdant |
+| `Store.state` | the realm: the global object, intrinsic prototypes, symbol table |
+
+## How a JS or TS program runs
+
+1. `frontend/front.mjs` (node): TypeScript's emitter reduces TS or JS to
+   ES5 (with `downlevelIteration`), scopes are resolved, and the program is
+   written as a `Js.Syntax` node arena.
+2. The prelude (`prelude/runtime.js` and `prelude/lib/*` in the order of
+   `prelude/lib/ORDER`: Symbol and iterators, Object/Array statics,
+   TypeScript's helpers, Promise and the job queue, Number formatting,
+   fdlibm Math, Unicode tables and algorithms, RegExp, Map/Set/WeakMap,
+   JSON, Date) becomes one κ object per function in `Js.Library`,
+   loaded on demand; `prelude/lib/es2015.js` holds the helpers of
+   `frontend/faithful.mjs`; the observer
+   (`prelude/observe.js`) follows the program and drains the job queue.
+3. `Js.Lower` lowers each JS function to a core `Body`.
+4. `Js.Runtime` answers native calls: operators, property access,
+   conversions, the realm and 63 built-ins, over `Js.Number` (binary64)
+   and `Js.Values` (strings and trees).
+5. `Js.Driver::runScript fuel script` runs a unit with `drive`, loading
+   library bodies as it calls them, and renders the outcome; with a prelude
+   checkpoint, `Js.Driver::fromCheckpoint` starts there instead.
+
+## The differential corpus
+
+| directory | programs |
+|---|---|
+| arrays | 14 |
+| collections | 6 |
+| control | 13 |
+| date | 6 |
+| downlevel | 3 |
+| exceptions | 15 |
+| functions | 14 |
+| iteration | 1 |
+| json | 6 |
+| math | 8 |
+| numberformat | 7 |
+| numbers | 16 |
+| objects | 19 |
+| regexp | 9 |
+| strings | 17 |
+| typescript | 18 |
+| unicode | 8 |
+
+Each program defines `main()`; the observer renders its result or its
+uncaught exception as one string (numbers by their binary64 bit pattern).
+`downlevel/` holds the programs that test what TypeScript's ES5 emit would
+change. Two references:
+
+- **node**: type erasure only (ES2022), strict mode, a fresh context
+  (`harness/node-run.mjs`, `corpus/expected.tsv`).
+- **node on the ES5 emit**: node running exactly the text the model
+  consumes (`harness/node-es5.mjs`, `corpus/node-es5.tsv`), which separates
+  what downlevelling changes from what the model does. It agrees with the
+  model on all 180 programs.
+
+## A faithful ES5 emit
+
+TypeScript's ES5 emit loses four ES2015 behaviours. `frontend/faithful.mjs`,
+an "after" transformer of a program's emit, puts each back, using the source
+node each emitted node came from:
+
+| ES2015 behaviour | Plain ES5 emit | Faithful emit |
+|---|---|---|
+| `let`, `const`, `class` have a temporal dead zone | `var`: reads `undefined` | the block sets the binding to `__uninitialized`; a reference that may run early goes through `__tdz`, which throws V8's ReferenceError |
+| a class constructor needs `new` | a plain function | `__classCallCheck(this, C)` first (V8's TypeError) |
+| an arrow is not a constructor | a plain function | `__arrow(function ...)`: the runtime re-classes it (`classArrow`) and drops `prototype` |
+| a decorator sees the class binding | `__decorate` inside the class IIFE | moved after the class's `var` |
+
+A reference is checked only where it can run before its declaration: it
+comes first in the text, or it is in a nested function that is not a
+function expression made after the declaration. The corpus runs in the same
+time with the checks as without. The prelude is written against ES5 and is
+not transformed.
+
+## Layout
+
+- `src/Js/Syntax.lex.tex`, `Number.lex.tex` (+ `NumberTests`): hand-written.
+- `authoring/gen_constants.py`, `gen_values.py`, `gen_lower.py`,
+  `gen_runtime.py`, `gen_driver.py` (helpers in `lex.py`) generate
+  `Constants`, `Values`, `Lower`, `Runtime` and `Driver`; `frontend/library.mjs`
+  generates `Library`, the objects in `library/` and the runner's
+  `JsLibrary.lean`. Never edit a
+  generated module. `build.sh` also writes `lexlean.toml`, deriving its
+  limits from the modules (`tools/project.py`).
+- `frontend/`: the front end (`front.mjs`, `faithful.mjs`), the wire and
+  LexLean writers, and `prelude.mjs` (the prelude's text and wire).
+- `prelude/`: the JS libraries (rules in `prelude/README.md`), their
+  differential tests against node (`prelude/tests/*.test.mjs`, each loads
+  the prelude in ORDER with node's missing built-ins removed; all pass) and
+  table generators.
+- `harness/`: the node references and the Lake runner.
+
+## Reproduce
+
+Needs lexlean 0.4.0 and Lean 4.32.1 on `PATH`, node 22, and `npm install`
+in `js/` (TypeScript 5.9.3).
+
+```sh
+cd js
+sh authoring/build.sh                    # generate the modules and lock
+harness/runner/setup.sh                  # build the runner from the generated Lean
+harness/runner/run-corpus.sh             # run the corpus, compare, explain
+node harness/expected.mjs > corpus/expected.tsv   # regenerate node's outcomes
+harness/runner/axioms.sh && sh ../tools/lx.sh js verify   # axiom policies, then verify
+node harness/guest/run.mjs CATALOG STORE corpus/control/01-*.js   # on the guest (tools/roots.sh builds the root)
+```
+
+`harness/runner` compiles the Lean that `lexlean build` generates for
+`core` and `js` and decodes each program from a compact wire form
+(`frontend/emit-wire.mjs`); the same script can be written as a LexLean
+term (`frontend/to-lex.mjs`).

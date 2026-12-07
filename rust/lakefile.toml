@@ -1,0 +1,6 @@
+name = "UorXRust"
+version = "0.1.0"
+defaultTargets = ["UorXRust"]
+
+[[lean_lib]]
+name = "UorXRust"

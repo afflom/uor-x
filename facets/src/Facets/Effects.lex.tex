@@ -1,0 +1,152 @@
+\begin{lexlean}{Facets.Effects}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Structure}
+\importmodule{Facets.Text}
+\importmodule{Facets.Print}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: mediaType,
+  parameters: [],
+  result: Bytes,
+  body: 0x746578742f782d6c65786c65616e3b66616365743d65666665637473
+}
+
+definition{
+  name: utf8,
+  parameters: [value : String],
+  result: Bytes,
+  body: (prim utf8_encode value : Bytes)
+}
+
+definition{
+  name: indexIn,
+  parameters: [items : (List Bytes), value : Bytes, index : Nat],
+  result: (Option Nat),
+  body: (match items
+    | List.nil => (ctor Option.none [Nat])
+    | List.cons head tail => (if (Facets.Text::same head value) then (ctor Option.some [Nat] index) else (indexIn tail value (index + 1)))),
+  recursive_argument: items,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: snoc,
+  parameters: [items : (List Bytes), value : Bytes],
+  result: (List Bytes),
+  body: (match items
+    | List.nil => (cons value (nil Bytes))
+    | List.cons head tail => (cons head (snoc tail value))),
+  recursive_argument: items
+}
+
+definition{
+  name: distinct,
+  parameters: [items : (List Bytes), seen : (List Bytes)],
+  result: (List Bytes),
+  body: (match items
+    | List.nil => seen
+    | List.cons head tail => (match (indexIn seen head 0)
+      | Option.none => (distinct tail (snoc seen head))
+      | Option.some index => (distinct tail seen))),
+  recursive_argument: items,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: operationsOf,
+  parameters: [effects : (List UorXCore.Structure::Effect)],
+  result: (List Bytes),
+  body: (match effects
+    | List.nil => (nil Bytes)
+    | List.cons head tail => (cons (utf8 (project head operation)) (operationsOf tail))),
+  recursive_argument: effects
+}
+
+definition{
+  name: componentsOf,
+  parameters: [effects : (List UorXCore.Structure::Effect)],
+  result: (List Bytes),
+  body: (match effects
+    | List.nil => (nil Bytes)
+    | List.cons head tail => (cons (utf8 (project head body)) (componentsOf tail))),
+  recursive_argument: effects
+}
+
+definition{
+  name: pairKey,
+  parameters: [effect : UorXCore.Structure::Effect],
+  result: Bytes,
+  body: (Facets.Text::join (cons (utf8 (project effect operation)) (cons 0x00 (cons (utf8 (project effect body)) (nil Bytes)))))
+}
+
+definition{
+  name: pairsOf,
+  parameters: [effects : (List UorXCore.Structure::Effect)],
+  result: (List Bytes),
+  body: (match effects
+    | List.nil => (nil Bytes)
+    | List.cons head tail => (cons (pairKey head) (pairsOf tail))),
+  recursive_argument: effects
+}
+
+definition{
+  name: stringList,
+  parameters: [items : (List Bytes)],
+  result: Bytes,
+  body: (match items
+    | List.nil => 0x286e696c20537472696e6729
+    | List.cons head tail => (let ended : Bytes := (Facets.Text::join (cons 0x28636f6e7320 (cons (Facets.Print::lexString head) (cons 0x20 (cons (stringList tail) (cons 0x29 (nil Bytes))))))); ended)),
+  recursive_argument: items,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: indexOrZero,
+  parameters: [items : (List Bytes), value : Bytes],
+  result: Nat,
+  body: (match (indexIn items value 0)
+    | Option.none => 0
+    | Option.some index => index),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: assets,
+  parameters: [effects : (List UorXCore.Structure::Effect), seen : (List Bytes), operations : (List Bytes), components : (List Bytes), index : Nat],
+  result: Bytes,
+  body: (match effects
+    | List.nil => 0x286e696c20556f72584661636574732e466f756e646174696f6e2e5365633a3a417373657429
+    | List.cons head tail => (match (indexIn seen (pairKey head) 0)
+      | Option.some found => (assets tail seen operations components index)
+      | Option.none => (let ended : Bytes := (Facets.Text::join (cons 0x28636f6e7320287265636f726420556f72584661636574732e466f756e646174696f6e2e5365633a3a4173736574207b696e646578203a3d20 (cons (Facets.Text::decimal (indexOrZero operations (utf8 (project head operation)))) (cons 0x2c20636f6d706f6e656e74496e646578203a3d20 (cons (Facets.Text::decimal (indexOrZero components (utf8 (project head body)))) (cons 0x7d2920 (cons (assets tail (snoc seen (pairKey head)) operations components (index + 1)) (cons 0x29 (nil Bytes))))))))); ended))),
+  recursive_argument: effects,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: generate,
+  parameters: [name : Bytes, effects : (List UorXCore.Structure::Effect)],
+  result: Bytes,
+  body: (let operations : (List Bytes) := (distinct (operationsOf effects) (nil Bytes)); (let components : (List Bytes) := (distinct (componentsOf effects) (nil Bytes)); (Facets.Text::join (cons 0x5c626567696e7b6c65786c65616e7d7b (cons name (cons 0x7d0a5c757365676c6f73736172797b6c65786c65616e2e7374642e626f6f6c40312e322e307d0a5c757365676c6f73736172797b6c65786c65616e2e7374642e6e617440312e322e307d0a5c696d706f72746d6f64756c657b556f72584661636574732e466f756e646174696f6e2e5365637d0a5c7469746c657b4e61747572616c206e756d626572206164646974696f6e7d0a5c626567696e7b73656d616e7469636d6f64756c657d0a646566696e6974696f6e7b0a20206e616d653a206f7065726174696f6e732c0a2020706172616d65746572733a205b5d2c0a2020726573756c743a20284c69737420537472696e67292c0a2020626f64793a20 (cons (stringList operations) (cons 0x0a7d0a0a646566696e6974696f6e7b0a20206e616d653a20636f6d706f6e656e74732c0a2020706172616d65746572733a205b5d2c0a2020726573756c743a20284c69737420537472696e67292c0a2020626f64793a20 (cons (stringList components) (cons 0x0a7d0a0a646566696e6974696f6e7b0a20206e616d653a206173736574732c0a2020706172616d65746572733a205b5d2c0a2020726573756c743a20284c69737420556f72584661636574732e466f756e646174696f6e2e5365633a3a4173736574292c0a2020626f64793a20 (cons (assets effects (nil Bytes) operations components 0) (cons 0x0a7d0a5c656e647b73656d616e7469636d6f64756c657d0a5c656e647b6c65786c65616e7d0a (nil Bytes))))))))))))),
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: keeps_each_operation_once_in_first_order,
+  parameters: [],
+  statement: ((distinct (cons 0x66732e72656164 (cons 0x636c6f636b2e6e6f77 (cons 0x66732e72656164 (nil Bytes)))) (nil Bytes)) = (cons 0x66732e72656164 (cons 0x636c6f636b2e6e6f77 (nil Bytes)))),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: writes_no_asset_without_an_effect,
+  parameters: [],
+  statement: ((assets (nil UorXCore.Structure::Effect) (nil Bytes) (nil Bytes) (nil Bytes) 0) = 0x286e696c20556f72584661636574732e466f756e646174696f6e2e5365633a3a417373657429),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

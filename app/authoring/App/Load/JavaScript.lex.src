@@ -1,0 +1,50 @@
+\begin{lexlean}{App.Load.JavaScript}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXJs.Js.Lower}
+\importmodule{App.Model}
+\importmodule{App.Container}
+\importmodule{UorXCore.Syntax}
+\importmodule{App.Decode.Term}
+\importmodule{App.Decode.Js}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: libraryBodies,
+  parameters: [ready : App.Container::Prepared, payloads : (List Bytes)],
+  result: (Option (List UorXCore.Syntax::Body)),
+  body: (match payloads
+    | List.nil => (ctor Option.some [(List UorXCore.Syntax::Body)] (nil UorXCore.Syntax::Body))
+    | List.cons payload tail => (match (App.Decode.Term::read payload)
+      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Body)])
+      | Option.some term => (match (App.Decode.Js::decodeBody (project ready env) (project ready depth) term)
+        | Option.none => (ctor Option.none [(List UorXCore.Syntax::Body)])
+        | Option.some body => (match (libraryBodies ready tail)
+          | Option.none => (ctor Option.none [(List UorXCore.Syntax::Body)])
+          | Option.some rest => (ctor Option.some [(List UorXCore.Syntax::Body)] (cons (UorXJs.Js.Lower::lowerLibrary body) rest)))))),
+  recursive_argument: payloads,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: withLibrary,
+  parameters: [program : UorXCore.Syntax::Program, library : (List UorXCore.Syntax::Body)],
+  result: UorXCore.Syntax::Program,
+  body: (record UorXCore.Syntax::Program {bodies := (prim append (project program bodies) library : (List UorXCore.Syntax::Body)), dictionary := (project program dictionary), pointerWidth := (project program pointerWidth), bigEndian := (project program bigEndian), globals := (project program globals)})
+}
+
+definition{
+  name: load,
+  parameters: [ready : App.Container::Prepared],
+  result: (Option App.Model::Source),
+  body: (match (project ready program)
+    | Option.none => (ctor Option.none [App.Model::Source])
+    | Option.some term => (match (App.Decode.Js::decodeScript (project ready env) (project ready depth) term)
+      | Option.none => (ctor Option.none [App.Model::Source])
+      | Option.some script => (match (libraryBodies ready (App.Container::allOf (project ready entries) b"body"))
+        | Option.none => (ctor Option.none [App.Model::Source])
+        | Option.some library => (App.Container::unitOf ready (withLibrary (UorXJs.Js.Lower::lowerScript script) library))))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

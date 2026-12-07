@@ -1,0 +1,188 @@
+{
+  "pointer_width": 64,
+  "program": {
+    "pointer_width": 64,
+    "big_endian": false,
+    "globals": 0,
+    "overflow_checks": true,
+    "ub_checks": false,
+    "contract_checks": false
+  },
+  "scheme": "boundary values per parameter (integer: 0, 1, max, and for signed min and -1, as two's complement bits; bool: false, true; char: 0, 1, 0x10FFFF); tuple i takes parameter j's value (i + j) mod its count, for as many tuples as the parameter with the most values has",
+  "bodies": [
+    {
+      "path": "add",
+      "name": "b10907e7daf2ea4681fae447e650528cf",
+      "file": "AcceptMir/CratePart0.lex.tex",
+      "args": [
+        "u32",
+        "u32"
+      ],
+      "result": "u32",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 0)",
+          "(ctor UorXRust.Mir::Value.int 32 false 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 1)",
+          "(ctor UorXRust.Mir::Value.int 32 false 4294967295)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 4294967295)",
+          "(ctor UorXRust.Mir::Value.int 32 false 0)"
+        ]
+      ]
+    },
+    {
+      "path": "add_overflows",
+      "name": "b2d50a19f857b0a4599680bb786b84f15",
+      "file": "AcceptMir/CratePart0.lex.tex",
+      "args": [],
+      "result": "()",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "share",
+      "name": "b36fb508094deeabde97417f5e3158dc5",
+      "file": "AcceptMir/CratePart0.lex.tex",
+      "args": [
+        "u32",
+        "u32"
+      ],
+      "result": "u32",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 0)",
+          "(ctor UorXRust.Mir::Value.int 32 false 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 1)",
+          "(ctor UorXRust.Mir::Value.int 32 false 4294967295)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 4294967295)",
+          "(ctor UorXRust.Mir::Value.int 32 false 0)"
+        ]
+      ]
+    },
+    {
+      "path": "fib",
+      "name": "b48fc385a5e8578a5e777beab051cdc47",
+      "file": "AcceptMir/CratePart0.lex.tex",
+      "args": [
+        "u32"
+      ],
+      "result": "u64",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 0)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 32 false 4294967295)"
+        ]
+      ]
+    },
+    {
+      "path": "clamp_sub",
+      "name": "b788ff0583e011a7a856176ccb87a09fc",
+      "file": "AcceptMir/CratePart0.lex.tex",
+      "args": [
+        "u8",
+        "u8"
+      ],
+      "result": "u8",
+      "bound": [],
+      "vectors": [
+        [
+          "(ctor UorXRust.Mir::Value.int 8 false 0)",
+          "(ctor UorXRust.Mir::Value.int 8 false 1)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 8 false 1)",
+          "(ctor UorXRust.Mir::Value.int 8 false 255)"
+        ],
+        [
+          "(ctor UorXRust.Mir::Value.int 8 false 255)",
+          "(ctor UorXRust.Mir::Value.int 8 false 0)"
+        ]
+      ]
+    },
+    {
+      "path": "adds_small",
+      "name": "bcef88b67e3208fb2fb60226795b47410",
+      "file": "AcceptMir/CratePart0.lex.tex",
+      "args": [],
+      "result": "()",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "tests::fib_ten",
+      "name": "b24d801b921a58382ba883fbe4ccdd720",
+      "file": "AcceptMir/TestsPart0.lex.tex",
+      "args": [],
+      "result": "()",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "tests::shares_evenly",
+      "name": "b69f101754adbee6013ce64106bd52427",
+      "file": "AcceptMir/TestsPart0.lex.tex",
+      "args": [],
+      "result": "()",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "tests::clamps",
+      "name": "b7e9650abc0d5037a37008dcf377c52d4",
+      "file": "AcceptMir/TestsPart0.lex.tex",
+      "args": [],
+      "result": "()",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "tests::share_by_zero",
+      "name": "bb9172b4eb274d82bc72c0edf3a0b41a6",
+      "file": "AcceptMir/TestsPart0.lex.tex",
+      "args": [],
+      "result": "()",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    },
+    {
+      "path": "tests::ignored",
+      "name": "bff63623a2e3ae4b5f1964f48e3f9370f",
+      "file": "AcceptMir/TestsPart0.lex.tex",
+      "args": [],
+      "result": "()",
+      "bound": [],
+      "vectors": [
+        []
+      ]
+    }
+  ],
+  "skipped": []
+}

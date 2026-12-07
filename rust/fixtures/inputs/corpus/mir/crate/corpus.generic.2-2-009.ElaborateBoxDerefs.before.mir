@@ -1,0 +1,44 @@
+// MIR for `generic` before ElaborateBoxDerefs
+
+fn generic(_1: u64, _2: bool) -> u64 {
+    debug a => _1;
+    debug b => _2;
+    let mut _0: u64;
+    let mut _3: bool;
+    let mut _4: bool;
+    let mut _5: u64;
+
+    bb0: {
+        StorageLive(_3);
+        StorageLive(_4);
+        _4 = copy _2;
+        _3 = id::<bool>(move _4) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        switchInt(move _3) -> [0: bb4, otherwise: bb2];
+    }
+
+    bb2: {
+        StorageDead(_4);
+        StorageLive(_5);
+        _5 = copy _1;
+        _0 = id::<u64>(move _5) -> [return: bb3, unwind continue];
+    }
+
+    bb3: {
+        StorageDead(_5);
+        goto -> bb5;
+    }
+
+    bb4: {
+        StorageDead(_4);
+        _0 = const 0_u64;
+        goto -> bb5;
+    }
+
+    bb5: {
+        StorageDead(_3);
+        return;
+    }
+}

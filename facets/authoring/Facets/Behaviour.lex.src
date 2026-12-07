@@ -1,0 +1,113 @@
+\begin{lexlean}{Facets.Behaviour}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Syntax}
+\importmodule{Facets.Text}
+\importmodule{Facets.Print}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: mediaType,
+  parameters: [],
+  result: Bytes,
+  body: b"text/x-lexlean;facet=behaviour"
+}
+
+definition{
+  name: chunk,
+  parameters: [],
+  result: Nat,
+  body: 32
+}
+
+definition{
+  name: bodyName,
+  parameters: [index : Nat],
+  result: Bytes,
+  body: (Facets.Text::cat b"body" (Facets.Text::decimal index))
+}
+
+definition{
+  name: bodyDefinitions,
+  parameters: [bodies : (List UorXCore.Syntax::Body), index : Nat],
+  result: Bytes,
+  body: (match bodies
+    | List.nil => 0x
+    | List.cons head tail => (let ended : Bytes := (Facets.Text::join (cons b"definition{\n  name: " (cons (bodyName index) (cons b",\n  parameters: [],\n  result: UorXCore.Syntax::Body,\n  body: " (cons (Facets.Print::printBody head) (cons b"\n}\n\n" (cons (bodyDefinitions tail (index + 1)) (nil Bytes)))))))); ended)),
+  recursive_argument: bodies,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: chunkList,
+  parameters: [from : Nat, fuel : Nat, total : Nat],
+  result: Bytes,
+  body: (match fuel
+    | Nat.zero => b"(nil UorXCore.Syntax::Body)"
+    | Nat.succ more => (if (from <? total) then (let ended : Bytes := (Facets.Text::join (cons b"(cons (" (cons (bodyName from) (cons b") " (cons (chunkList (from + 1) more total) (cons b")" (nil Bytes))))))); ended) else b"(nil UorXCore.Syntax::Body)")),
+  recursive_argument: fuel
+}
+
+definition{
+  name: chunkDefinitions,
+  parameters: [index : Nat, fuel : Nat, total : Nat],
+  result: Bytes,
+  body: (match fuel
+    | Nat.zero => 0x
+    | Nat.succ more => (if ((prim multiply index (chunk) : Nat) <? total) then (let ended : Bytes := (Facets.Text::join (cons b"definition{\n  name: bodies" (cons (Facets.Text::decimal index) (cons b",\n  parameters: [],\n  result: (List UorXCore.Syntax::Body),\n  body: " (cons (chunkList (prim multiply index (chunk) : Nat) (chunk) total) (cons b"\n}\n\n" (cons (chunkDefinitions (index + 1) more total) (nil Bytes)))))))); ended) else 0x)),
+  recursive_argument: fuel
+}
+
+definition{
+  name: chunkChain,
+  parameters: [index : Nat, fuel : Nat, total : Nat],
+  result: Bytes,
+  body: (match fuel
+    | Nat.zero => b"(nil UorXCore.Syntax::Body)"
+    | Nat.succ more => (if ((prim multiply (index + 1) (chunk) : Nat) <? total) then (let ended : Bytes := (Facets.Text::join (cons b"(prim append (bodies" (cons (Facets.Text::decimal index) (cons b") " (cons (chunkChain (index + 1) more total) (cons b" : (List UorXCore.Syntax::Body))" (nil Bytes))))))); ended) else (if ((prim multiply index (chunk) : Nat) <? total) then (let ended : Bytes := (Facets.Text::cat b"(bodies" (Facets.Text::cat (Facets.Text::decimal index) b")")); ended) else b"(nil UorXCore.Syntax::Body)"))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: bodyCount,
+  parameters: [bodies : (List UorXCore.Syntax::Body)],
+  result: Nat,
+  body: (match bodies
+    | List.nil => 0
+    | List.cons head tail => (let ended : Nat := (1 + (bodyCount tail)); ended)),
+  recursive_argument: bodies
+}
+
+definition{
+  name: programDefinition,
+  parameters: [program : UorXCore.Syntax::Program],
+  result: Bytes,
+  body: (let total : Nat := (bodyCount (project program bodies)); (Facets.Text::join (cons b"definition{\n  name: program,\n  parameters: [],\n  result: UorXCore.Syntax::Program,\n  body: (record UorXCore.Syntax::Program {bodies := " (cons (chunkChain 0 ((prim quotient total (chunk) 0 : Nat) + 1) total) (cons b", dictionary := " (cons (Facets.Print::printListBinding (project program dictionary)) (cons b", pointerWidth := " (cons (Facets.Text::decimal (project program pointerWidth)) (cons b", bigEndian := " (cons (if (project program bigEndian) then b"true" else b"false") (cons b", globals := " (cons (Facets.Text::decimal (project program globals)) (cons b"})\n}\n" (nil Bytes)))))))))))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: generate,
+  parameters: [name : Bytes, program : UorXCore.Syntax::Program],
+  result: Bytes,
+  body: (let total : Nat := (bodyCount (project program bodies)); (Facets.Text::join (cons b"\\begin{lexlean}{" (cons name (cons b"}\n\\useglossary{lexlean.std.bool@1.2.0}\n\\useglossary{lexlean.std.nat@1.2.0}\n\\importmodule{UorXCore.Syntax}\n\\title{Natural number addition}\n\\begin{semanticmodule}\n" (cons (bodyDefinitions (project program bodies) 0) (cons (chunkDefinitions 0 ((prim quotient total (chunk) 0 : Nat) + 1) total) (cons (programDefinition program) (cons b"\\end{semanticmodule}\n\\end{lexlean}\n" (nil Bytes)))))))))),
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: writes_an_empty_program,
+  parameters: [],
+  statement: ((generate b"Unit" (record UorXCore.Syntax::Program {bodies := (nil UorXCore.Syntax::Body), dictionary := (nil UorXCore.Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0})) = b"\\begin{lexlean}{Unit}\n\\useglossary{lexlean.std.bool@1.2.0}\n\\useglossary{lexlean.std.nat@1.2.0}\n\\importmodule{UorXCore.Syntax}\n\\title{Natural number addition}\n\\begin{semanticmodule}\ndefinition{\n  name: program,\n  parameters: [],\n  result: UorXCore.Syntax::Program,\n  body: (record UorXCore.Syntax::Program {bodies := (nil UorXCore.Syntax::Body), dictionary := (nil UorXCore.Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0})\n}\n\\end{semanticmodule}\n\\end{lexlean}\n"),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: writes_a_block_as_its_term,
+  parameters: [],
+  statement: ((Facets.Print::printBlock (record UorXCore.Syntax::Block {statements := (nil UorXCore.Syntax::Statement), terminator := (ctor UorXCore.Syntax::Terminator.exit), catch := (ctor Option.none [UorXCore.Syntax::Place])})) = b"(record UorXCore.Syntax::Block {statements := (nil UorXCore.Syntax::Statement), terminator := (ctor UorXCore.Syntax::Terminator.exit), catch := (ctor Option.none [UorXCore.Syntax::Place])})"),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

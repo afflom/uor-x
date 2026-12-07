@@ -1,0 +1,230 @@
+// The part of the JS runtime written in JavaScript: built-ins that call back
+// into user code (array iteration, sort), the helpers the TypeScript emitter
+// references when noEmitHelpers is set, and a few ES2015+ string and array
+// methods. It runs, through the same front end and lowering, before every
+// program. Methods are installed non-enumerable, as the built-ins are.
+// ES5 only: this text is lowered as is.
+
+function __define(o, name, fn) {
+  Object.defineProperty(o, name, { value: fn, writable: true, enumerable: false, configurable: true });
+}
+
+// -------------------------------------------------- TypeScript's helpers --
+
+var __extends = function (d, b) {
+  if (typeof b !== "function" && b !== null)
+    throw new TypeError("Class extends value " + String(b) + " is not a constructor or null");
+  Object.setPrototypeOf(d, b);
+  function __() {
+    // a class's prototype.constructor is not enumerable
+    Object.defineProperty(this, "constructor", { value: d, writable: true, enumerable: false, configurable: true });
+  }
+  d.prototype = b === null ? Object.create(b) : ((__.prototype = b.prototype), new __());
+};
+
+
+
+
+
+// ------------------------------------------------------ Array.prototype --
+
+__define(Array.prototype, "forEach", function (f, thisArg) {
+  for (var i = 0, n = this.length; i < n; i++) if (i in this) f.call(thisArg, this[i], i, this);
+});
+__define(Array.prototype, "map", function (f, thisArg) {
+  var out = [], n = this.length;
+  for (var i = 0; i < n; i++) if (i in this) out[i] = f.call(thisArg, this[i], i, this);
+  out.length = n;
+  return out;
+});
+__define(Array.prototype, "filter", function (f, thisArg) {
+  var out = [];
+  for (var i = 0, n = this.length; i < n; i++) if (i in this && f.call(thisArg, this[i], i, this)) out.push(this[i]);
+  return out;
+});
+__define(Array.prototype, "some", function (f, thisArg) {
+  for (var i = 0, n = this.length; i < n; i++) if (i in this && f.call(thisArg, this[i], i, this)) return true;
+  return false;
+});
+__define(Array.prototype, "every", function (f, thisArg) {
+  for (var i = 0, n = this.length; i < n; i++) if (i in this && !f.call(thisArg, this[i], i, this)) return false;
+  return true;
+});
+__define(Array.prototype, "find", function (f, thisArg) {
+  for (var i = 0, n = this.length; i < n; i++) if (f.call(thisArg, this[i], i, this)) return this[i];
+  return undefined;
+});
+__define(Array.prototype, "findIndex", function (f, thisArg) {
+  for (var i = 0, n = this.length; i < n; i++) if (f.call(thisArg, this[i], i, this)) return i;
+  return -1;
+});
+__define(Array.prototype, "reduce", function (f) {
+  var i = 0, n = this.length, acc;
+  if (arguments.length > 1) acc = arguments[1];
+  else {
+    while (i < n && !(i in this)) i++;
+    if (i >= n) throw new TypeError("Reduce of empty array with no initial value");
+    acc = this[i++];
+  }
+  for (; i < n; i++) if (i in this) acc = f(acc, this[i], i, this);
+  return acc;
+});
+__define(Array.prototype, "reduceRight", function (f) {
+  var i = this.length - 1, acc;
+  if (arguments.length > 1) acc = arguments[1];
+  else {
+    while (i >= 0 && !(i in this)) i--;
+    if (i < 0) throw new TypeError("Reduce of empty array with no initial value");
+    acc = this[i--];
+  }
+  for (; i >= 0; i--) if (i in this) acc = f(acc, this[i], i, this);
+  return acc;
+});
+__define(Array.prototype, "includes", function (v) {
+  for (var i = 0; i < this.length; i++) {
+    var x = this[i];
+    if (x === v || (x !== x && v !== v)) return true;
+  }
+  return false;
+});
+function __toInteger(x) {
+  x = Number(x);
+  return x !== x ? 0 : Math.trunc(x);
+}
+__define(Array.prototype, "indexOf", function (v, from) {
+  var n = this.length, k = from === undefined ? 0 : __toInteger(from);
+  if (k < 0) k = Math.max(n + k, 0);
+  for (var i = k; i < n; i++) if (i in this && this[i] === v) return i;
+  return -1;
+});
+__define(Array.prototype, "lastIndexOf", function (v, from) {
+  var n = this.length, k = arguments.length > 1 ? __toInteger(from) : n - 1;
+  k = k < 0 ? n + k : Math.min(k, n - 1);
+  for (var i = k; i >= 0; i--) if (i in this && this[i] === v) return i;
+  return -1;
+});
+// Array.prototype.join and toString when an element is an object or a
+// symbol (the native join handles primitive elements): nested arrays recurse
+// through String, and an array already being joined joins as "".
+var __joining = [];
+function __arrayJoin(sep) {
+  for (var i = 0; i < __joining.length; i++) if (__joining[i] === this) return "";
+  __joining.push(this);
+  try {
+    var out = "", n = this.length;
+    for (var j = 0; j < n; j++) {
+      if (j > 0) out += sep;
+      var e = this[j];
+      if (e !== undefined && e !== null) out += String(e);
+    }
+    return out;
+  } finally {
+    __joining.pop();
+  }
+}
+// a stable merge sort (bottom-up, O(n log n) comparisons); holes dropped,
+// undefined last, the default order by string
+__define(Array.prototype, "sort", function (compare) {
+  if (compare !== undefined && typeof compare !== "function")
+    throw new TypeError("The comparison function must be either a function or undefined: " +
+      (typeof compare === "object" && compare !== null ? "#<Object>" : String(compare)));
+  var n = this.length, items = [], undefs = 0;
+  for (var i = 0; i < n; i++) {
+    if (!(i in this)) continue;
+    if (this[i] === undefined) undefs++;
+    else items.push(this[i]);
+  }
+  var keys = items;
+  if (compare === undefined) {
+    keys = [];
+    for (var q = 0; q < items.length; q++) keys.push(String(items[q]));
+  }
+  // sort indices; ties keep their order
+  var idx = [], tmp = [];
+  for (var w = 0; w < items.length; w++) idx.push(w);
+  for (var width = 1; width < idx.length; width *= 2) {
+    for (var lo = 0; lo < idx.length; lo += 2 * width) {
+      var mid = Math.min(lo + width, idx.length), hi = Math.min(lo + 2 * width, idx.length), a = lo, b = mid, t = lo;
+      while (a < mid && b < hi) {
+        var after = compare === undefined ? keys[idx[a]] > keys[idx[b]] : compare(items[idx[a]], items[idx[b]]) > 0;
+        tmp[t++] = after ? idx[b++] : idx[a++];
+      }
+      while (a < mid) tmp[t++] = idx[a++];
+      while (b < hi) tmp[t++] = idx[b++];
+    }
+    var sw = idx; idx = tmp; tmp = sw;
+  }
+  var sorted = [];
+  for (var z = 0; z < idx.length; z++) sorted.push(items[idx[z]]);
+  items = sorted;
+  var m = 0;
+  for (; m < items.length; m++) this[m] = items[m];
+  for (var u = 0; u < undefs; u++) this[m++] = undefined;
+  for (; m < n; m++) delete this[m];
+  return this;
+});
+__define(Array.prototype, "fill", function (v, start, end) {
+  var n = this.length;
+  var lo = start === undefined ? 0 : start < 0 ? Math.max(n + start, 0) : Math.min(start, n);
+  var hi = end === undefined ? n : end < 0 ? Math.max(n + end, 0) : Math.min(end, n);
+  for (var i = lo; i < hi; i++) this[i] = v;
+  return this;
+});
+
+// ----------------------------------------------------- String.prototype --
+
+__define(String.prototype, "includes", function (s, pos) {
+  return this.indexOf(s, pos) !== -1;
+});
+__define(String.prototype, "startsWith", function (s, pos) {
+  s = String(s);
+  var n = this.length, k = pos === undefined ? 0 : Math.min(Math.max(__toInteger(pos), 0), n);
+  return this.slice(k, k + s.length) === s;
+});
+__define(String.prototype, "endsWith", function (s, end) {
+  s = String(s);
+  var n = this.length, e = end === undefined ? n : Math.min(Math.max(__toInteger(end), 0), n);
+  return s.length <= e && this.slice(e - s.length, e) === s;
+});
+__define(String.prototype, "repeat", function (n) {
+  if (n < 0 || n === Infinity) throw new RangeError("Invalid count value: " + n);
+  var out = "";
+  for (var i = 0; i < n; i++) out = out + this;
+  return out;
+});
+function __isSpace(c) {
+  return c === 9 || c === 10 || c === 11 || c === 12 || c === 13 || c === 32 || c === 160 || c === 5760 ||
+    (c >= 8192 && c <= 8202) || c === 8232 || c === 8233 || c === 8239 || c === 8287 || c === 12288 || c === 65279;
+}
+__define(String.prototype, "trim", function () {
+  var lo = 0, hi = this.length;
+  while (lo < hi && __isSpace(this.charCodeAt(lo))) lo++;
+  while (hi > lo && __isSpace(this.charCodeAt(hi - 1))) hi--;
+  return this.slice(lo, hi);
+});
+
+// ------------------------------------------------------------ conversions --
+
+// OrdinaryToPrimitive, for objects whose toString or valueOf is user code;
+// the runtime calls it (hint "default", "number" or "string") and retries
+// the operation that needed the primitive.
+function __toPrimitive(v, hint) {
+  if (typeof Symbol === "function") {
+    var exotic = v[Symbol.toPrimitive];
+    if (exotic !== undefined && exotic !== null) {
+      if (typeof exotic !== "function") throw new TypeError(String(exotic) + " is not a function");
+      var p = exotic.call(v, hint);
+      if (p === null || (typeof p !== "object" && typeof p !== "function")) return p;
+      throw new TypeError("Cannot convert object to primitive value");
+    }
+  }
+  var order = hint === "string" ? ["toString", "valueOf"] : ["valueOf", "toString"];
+  for (var i = 0; i < 2; i++) {
+    var f = v[order[i]];
+    if (typeof f === "function") {
+      var r = f.call(v);
+      if (r === null || (typeof r !== "object" && typeof r !== "function")) return r;
+    }
+  }
+  throw new TypeError("Cannot convert object to primitive value");
+}

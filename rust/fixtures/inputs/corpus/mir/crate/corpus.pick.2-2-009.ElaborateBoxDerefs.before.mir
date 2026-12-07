@@ -1,0 +1,30 @@
+// MIR for `pick` before ElaborateBoxDerefs
+
+fn pick(_1: bool, _2: u16, _3: u16) -> u16 {
+    debug b => _1;
+    debug x => _2;
+    debug y => _3;
+    let mut _0: u16;
+    let mut _4: bool;
+
+    bb0: {
+        StorageLive(_4);
+        _4 = copy _1;
+        switchInt(move _4) -> [0: bb2, otherwise: bb1];
+    }
+
+    bb1: {
+        _0 = copy _2;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _0 = copy _3;
+        goto -> bb3;
+    }
+
+    bb3: {
+        StorageDead(_4);
+        return;
+    }
+}

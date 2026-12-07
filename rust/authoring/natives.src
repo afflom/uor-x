@@ -1,0 +1,546 @@
+definition{
+  name: mirBodyOf,
+  parameters: [mir : M::Program, path : String],
+  result: M::Body,
+  body: (if (prim equal path "" : Bool) then (project (M::globalsFrame (project mir globals)) body) else (match (M::findBody (project mir bodies) path)
+    | Option.some found => found
+    | Option.none => (record M::Body {path := path, arity := 0, locals := (nil M::Ty), blocks := (nil M::Block), entry := 0, tracked := (ctor Option.none [Bool])}))),
+  executable: true
+}
+
+definition{
+  name: coreBodyOf,
+  parameters: [program : C::Program, path : String],
+  result: C::Body,
+  body: (if (prim equal path "" : Bool) then (project (E::globalsFrame 0) body) else (match (E::findBody (project program bodies) path)
+    | Option.some found => found
+    | Option.none => (record C::Body {path := path, arity := 0, locals := (nil C::Ty), blocks := (nil C::Block), entry := 0, tracked := (ctor Option.none [Bool])}))),
+  executable: true
+}
+
+definition{
+  name: unsupplied,
+  parameters: [],
+  result: M::Generic,
+  body: (ctor M::Generic.unknown "a generic argument its caller does not supply"),
+  executable: true
+}
+
+definition{
+  name: genericOfCall,
+  parameters: [terminator : M::Terminator, index : Nat],
+  result: M::Generic,
+  body: (match terminator
+    | M::Terminator.call destination callee args target site => (match callee
+      | M::Callee.instance path generics => (M::nthGeneric generics index)
+      | M::Callee.constant path generics => (M::nthGeneric generics index)
+      | M::Callee.body p => (unsupplied)
+      | M::Callee.operand p => (unsupplied)
+      | M::Callee.bound p => (unsupplied)
+      | M::Callee.intrinsic p => (unsupplied)
+      | M::Callee.transmute p q => (unsupplied)
+      | M::Callee.writeBytes p => (unsupplied)
+      | M::Callee.rawEq p => (unsupplied)
+      | M::Callee.metadata p => (unsupplied)
+      | M::Callee.sizeOf p => (unsupplied)
+      | M::Callee.convert p q => (unsupplied)
+      | M::Callee.float p q r => (unsupplied)
+      | M::Callee.layoutQuery p q => (unsupplied)
+      | M::Callee.callerLocation p q r s => (unsupplied))
+    | M::Terminator.jump p => (unsupplied)
+    | M::Terminator.switch p q r => (unsupplied)
+    | M::Terminator.exit => (unsupplied)
+    | M::Terminator.unreachable => (unsupplied)
+    | M::Terminator.drop p => (unsupplied)
+    | M::Terminator.assert p q r s => (unsupplied)
+    | M::Terminator.other p q => (unsupplied)),
+  executable: true
+}
+
+definition{
+  name: genericAtCall,
+  parameters: [mir : M::Program, path : String, block : Nat, index : Nat],
+  result: M::Generic,
+  body: (match (M::findBody (project mir bodies) path)
+    | Option.none => (unsupplied)
+    | Option.some found => (match (M::nthBlock (project found blocks) block)
+      | Option.none => (unsupplied)
+      | Option.some at => (genericOfCall (project at terminator) index))),
+  executable: true
+}
+
+definition{
+  name: decodeGeneric,
+  parameters: [mir : M::Program, v : C::Value],
+  result: M::Generic,
+  body: (match v
+    | C::Value.tuple parts => (match parts
+      | List.nil => (unsupplied)
+      | List.cons headPart rest => (match rest
+        | List.nil => (unsupplied)
+        | List.cons blockPart more => (match more
+          | List.nil => (unsupplied)
+          | List.cons indexPart others => (match headPart
+            | C::Value.text path => (match blockPart
+              | C::Value.int w s block => (match indexPart
+                | C::Value.int w2 s2 index => (genericAtCall mir path block index)
+                | C::Value.boolean p => (unsupplied)
+                | C::Value.character p => (unsupplied)
+                | C::Value.unit => (unsupplied)
+                | C::Value.tuple p => (unsupplied)
+                | C::Value.adt p q r => (unsupplied)
+                | C::Value.pointer p q => (unsupplied)
+                | C::Value.reference p => (unsupplied)
+                | C::Value.function p => (unsupplied)
+                | C::Value.closure p q => (unsupplied)
+                | C::Value.text p => (unsupplied)
+                | C::Value.uninit => (unsupplied))
+              | C::Value.boolean p => (unsupplied)
+              | C::Value.character p => (unsupplied)
+              | C::Value.unit => (unsupplied)
+              | C::Value.tuple p => (unsupplied)
+              | C::Value.adt p q r => (unsupplied)
+              | C::Value.pointer p q => (unsupplied)
+              | C::Value.reference p => (unsupplied)
+              | C::Value.function p => (unsupplied)
+              | C::Value.closure p q => (unsupplied)
+              | C::Value.text p => (unsupplied)
+              | C::Value.uninit => (unsupplied))
+            | C::Value.int p q r => (unsupplied)
+            | C::Value.boolean p => (unsupplied)
+            | C::Value.character p => (unsupplied)
+            | C::Value.unit => (unsupplied)
+            | C::Value.tuple p => (unsupplied)
+            | C::Value.adt p q r => (unsupplied)
+            | C::Value.pointer p q => (unsupplied)
+            | C::Value.reference p => (unsupplied)
+            | C::Value.function p => (unsupplied)
+            | C::Value.closure p q => (unsupplied)
+            | C::Value.uninit => (unsupplied)))))
+    | C::Value.int p q r => (unsupplied)
+    | C::Value.boolean p => (unsupplied)
+    | C::Value.character p => (unsupplied)
+    | C::Value.unit => (unsupplied)
+    | C::Value.adt p q r => (unsupplied)
+    | C::Value.pointer p q => (unsupplied)
+    | C::Value.reference p => (unsupplied)
+    | C::Value.function p => (unsupplied)
+    | C::Value.closure p q => (unsupplied)
+    | C::Value.text p => (unsupplied)
+    | C::Value.uninit => (unsupplied)),
+  executable: true
+}
+
+definition{
+  name: decodeGenerics,
+  parameters: [mir : M::Program, vs : (List C::Value)],
+  result: (List M::Generic),
+  body: (match vs
+    | List.nil => (nil M::Generic)
+    | List.cons head rest => (cons (decodeGeneric mir head) (decodeGenerics mir rest))),
+  recursive_argument: vs,
+  executable: true
+}
+
+definition{
+  name: spanBack,
+  parameters: [site : (Option C::Span)],
+  result: (Option M::Span),
+  body: (match site
+    | Option.none => (ctor Option.none [M::Span])
+    | Option.some s => (ctor Option.some [M::Span] (record M::Span {file := (project s file), line := (project s line), column := (project s column)}))),
+  executable: true
+}
+
+definition{
+  name: isPin,
+  parameters: [onReturn : (Option String)],
+  result: Bool,
+  body: (match onReturn
+    | Option.none => false
+    | Option.some name => (prim equal name "rust.pin" : Bool)),
+  executable: true
+}
+
+definition{
+  name: frameBack,
+  parameters: [mir : M::Program, exposed : (List M::Value), f : C::Frame],
+  result: M::Frame,
+  body: (record M::Frame {body := (mirBodyOf mir (project (project f body) path)), block := (project f block), statement := (project f statement), locals := (valuesBack (E::arrayList (project f locals))), destination := (placeBack (project f destination)), target := (project f target), pinned := (isPin (project f onReturn)), generics := (decodeGenerics mir (project f context)), exposed := exposed, caller := (spanBack (project f caller))}),
+  executable: true
+}
+
+definition{
+  name: framesBack,
+  parameters: [mir : M::Program, state : (List C::Value), frames : (List C::Frame)],
+  result: (List M::Frame),
+  body: (match frames
+    | List.nil => (nil M::Frame)
+    | List.cons head rest => (cons (frameBack mir (match rest | List.nil => (valuesBack state) | List.cons a b => (nil M::Value)) head) (framesBack mir state rest))),
+  recursive_argument: frames,
+  executable: true
+}
+
+definition{
+  name: frameTo,
+  parameters: [program : C::Program, old : (Option C::Frame), f : M::Frame],
+  result: C::Frame,
+  body: (record C::Frame {body := (coreBodyOf program (project (project f body) path)), block := (project f block), statement := (project f statement), locals := (E::arrayOf (valuesTo (project f locals))), destination := (placeTo (project f destination)), target := (project f target), unwind := (ctor Option.none [Nat]), onReturn := (if (project f pinned) then (ctor Option.some [String] "rust.pin") else (ctor Option.none [String])), context := (match old | Option.none => (nil C::Value) | Option.some was => (project was context)), caller := (spanTo (project f caller))}),
+  executable: true
+}
+
+definition{
+  name: framesTo,
+  parameters: [program : C::Program, old : (List C::Frame), frames : (List M::Frame)],
+  result: (List C::Frame),
+  body: (match frames
+    | List.nil => (nil C::Frame)
+    | List.cons head rest => (cons (frameTo program (E::frameAt old (M::countFrames rest)) head) (framesTo program old rest))),
+  recursive_argument: frames,
+  executable: true
+}
+
+definition{
+  name: storeFrom,
+  parameters: [program : C::Program, store : C::Store, frames : (List M::Frame)],
+  result: C::Store,
+  body: (record C::Store {frames := (framesTo program (project store frames) frames), heap := (project store heap), state := (valuesTo (M::rootExposed frames))}),
+  executable: true
+}
+
+definition{
+  name: kindName,
+  parameters: [kind : M::AssertKind],
+  result: String,
+  body: (match kind
+    | M::AssertKind.boundsCheck => "boundsCheck"
+    | M::AssertKind.overflow => "overflow"
+    | M::AssertKind.overflowNeg => "overflowNeg"
+    | M::AssertKind.divisionByZero => "divisionByZero"
+    | M::AssertKind.remainderByZero => "remainderByZero"
+    | M::AssertKind.resumedAfterReturn => "resumedAfterReturn"
+    | M::AssertKind.resumedAfterPanic => "resumedAfterPanic"
+    | M::AssertKind.resumedAfterDrop => "resumedAfterDrop"
+    | M::AssertKind.misalignedPointerDereference => "misalignedPointerDereference"
+    | M::AssertKind.nullPointerDereference => "nullPointerDereference"
+    | M::AssertKind.invalidEnumConstruction => "invalidEnumConstruction"),
+  executable: true
+}
+
+definition{
+  name: panicValue,
+  parameters: [kind : M::AssertKind],
+  result: C::Value,
+  body: (ctor C::Value.adt (kindName kind) (record C::Signed {negative := false, magnitude := 0}) (nil C::Value)),
+  executable: true
+}
+
+definition{
+  name: nativeOf,
+  parameters: [program : C::Program, store : C::Store, outcome : M::Outcome],
+  result: C::Native,
+  body: (match outcome
+    | M::Outcome.running frames => (ctor C::Native.resume (storeFrom program store frames))
+    | M::Outcome.returned value => (ctor C::Native.stop (ctor C::Outcome.returned (valueTo value)))
+    | M::Outcome.panicked kind => (ctor C::Native.raised (panicValue kind) store)
+    | M::Outcome.ub reason => (ctor C::Native.stop (ctor C::Outcome.ub reason))
+    | M::Outcome.undefined kind => (ctor C::Native.stop (ctor C::Outcome.undefined kind))
+    | M::Outcome.unlinked path => (ctor C::Native.stop (ctor C::Outcome.effect "uor.load" (cons (ctor C::Value.text path) (nil C::Value)) store))
+    | M::Outcome.aborted => (ctor C::Native.stop (ctor C::Outcome.aborted))
+    | M::Outcome.exhausted => (ctor C::Native.stop (ctor C::Outcome.exhausted))),
+  executable: true
+}
+
+definition{
+  name: notDelegated,
+  parameters: [],
+  result: M::Outcome,
+  body: (ctor M::Outcome.ub "a terminator core evaluates itself, not Rust's semantics"),
+  executable: true
+}
+
+definition{
+  name: stepCall,
+  parameters: [
+    program : M::Program,
+    frames : (List M::Frame),
+    callee : M::Callee,
+    args : (List M::Operand),
+    destination : M::Place,
+    target : (Option Nat),
+    caller : (Option M::Span)
+  ],
+  result: M::Outcome,
+  body: (match callee
+    | M::Callee.body path => (ctor M::Outcome.ub "a call core makes itself, not Rust's semantics")
+    | M::Callee.instance path generics => (ctor M::Outcome.ub "a call core makes itself, not Rust's semantics")
+    | M::Callee.sizeOf generic => (match (M::genericLayout frames generic)
+      | Option.none => (ctor M::Outcome.undefined "a generic argument whose layout the layout table does not hold")
+      | Option.some layout => (M::finishCall frames destination target (ctor M::Value.int (project program pointerWidth) false (M::layoutSize layout))))
+    | M::Callee.operand op => (ctor M::Outcome.ub "a call core makes itself, not Rust's semantics")
+    | M::Callee.bound name => (ctor M::Outcome.ub "a call core makes itself, not Rust's semantics")
+    | M::Callee.intrinsic name => (M::evalIntrinsic program frames name args destination target caller)
+    | M::Callee.callerLocation layout fileAt lineAt columnAt => (match caller
+      | Option.none => (ctor M::Outcome.undefined "a caller location at a call site the dump does not place")
+      | Option.some span => (match (M::locationValue layout fileAt lineAt columnAt span)
+        | Option.none => (ctor M::Outcome.undefined "a Location of a layout the evaluator does not build")
+        | Option.some location => (M::finishCall frames destination target (ctor M::Value.reference location))))
+    | M::Callee.constant path generics => (ctor M::Outcome.ub "a call core makes itself, not Rust's semantics")
+    | M::Callee.layoutQuery query generic => (if (prim equal query "align_of" : Bool) then (match (M::genericAlign frames generic)
+      | Option.none => (ctor M::Outcome.undefined "a generic argument whose alignment the layout table does not hold")
+      | Option.some align => (M::finishCall frames destination target (ctor M::Value.int (project program pointerWidth) false align))) else (if (prim equal query "assert_inhabited" : Bool) then (match (M::genericLayout frames generic)
+      | Option.none => (ctor M::Outcome.undefined "a generic argument whose layout the layout table does not hold")
+      | Option.some layout => (M::finishCall frames destination target (ctor M::Value.unit))) else (if (prim equal query "field_offset" : Bool) then (match (M::genericCount frames generic)
+      | Option.none => (ctor M::Outcome.undefined "a field whose offset the layout table does not hold")
+      | Option.some offset => (M::finishCall frames destination target (ctor M::Value.int (project program pointerWidth) false offset))) else (if ((prim equal query "assert_zero_valid" : Bool) || (prim equal query "assert_mem_uninitialized_valid" : Bool)) then (match (M::genericCount frames generic)
+      | Option.none => (ctor M::Outcome.undefined "a type whose validity the layout table does not hold")
+      | Option.some valid => (if (valid =? 0) then (ctor M::Outcome.aborted) else (M::finishCall frames destination target (ctor M::Value.unit)))) else (ctor M::Outcome.unlinked query)))))
+    | M::Callee.float e m op => (match (M::evalOperands program frames args)
+      | M::EvaluatedList.stop outcome => outcome
+      | M::EvaluatedList.found values => (match (M::floatIntrinsic e m op values)
+        | Option.none => (ctor M::Outcome.ub "a float intrinsic of a value that is not a float")
+        | Option.some bits => (M::finishCall frames destination target (M::floatValue e m bits))))
+    | M::Callee.convert source target2 => (match (M::evalOperands program frames args)
+      | M::EvaluatedList.stop outcome => outcome
+      | M::EvaluatedList.found values => (match values
+        | List.nil => (ctor M::Outcome.ub "a float_to_int_unchecked of no value")
+        | List.cons value others => (match (M::evalUnchecked source target2 value)
+          | M::Evaluated.stop outcome => outcome
+          | M::Evaluated.found result => (M::finishCall frames destination target result))))
+    | M::Callee.metadata generic => (match (M::genericLayout frames generic)
+      | Option.none => (ctor M::Outcome.undefined "a generic argument whose layout the layout table does not hold")
+      | Option.some layout => (match (M::evalOperands program frames args)
+        | M::EvaluatedList.stop outcome => outcome
+        | M::EvaluatedList.found values => (match values
+          | List.nil => (ctor M::Outcome.ub "a ptr_metadata of no pointer")
+          | List.cons pointer others => (if ((M::layoutSize layout) =? 0) then (M::finishCall frames destination target (ctor M::Value.unit)) else (match (M::metadataOf program frames pointer)
+            | M::Evaluated.stop outcome => outcome
+            | M::Evaluated.found length => (M::finishCall frames destination target length))))))
+    | M::Callee.rawEq generic => (match (M::genericLayout frames generic)
+      | Option.none => (ctor M::Outcome.undefined "a generic argument whose layout the layout table does not hold")
+      | Option.some layout => (match (M::evalOperands program frames args)
+        | M::EvaluatedList.stop outcome => outcome
+        | M::EvaluatedList.found values => (M::rawEqual (project program bigEndian) frames layout values destination target)))
+    | M::Callee.writeBytes generic => (match (M::genericLayout frames generic)
+      | Option.none => (ctor M::Outcome.undefined "a generic argument whose layout the layout table does not hold")
+      | Option.some element => (match (M::evalOperands program frames args)
+        | M::EvaluatedList.stop outcome => outcome
+        | M::EvaluatedList.found values => (M::writeBytes (project program bigEndian) frames element values destination target)))
+    | M::Callee.transmute from to => (match (M::genericLayout frames from)
+      | Option.none => (ctor M::Outcome.undefined "a generic argument whose layout the layout table does not hold")
+      | Option.some source => (match (M::genericLayout frames to)
+      | Option.none => (ctor M::Outcome.undefined "a generic argument whose layout the layout table does not hold")
+      | Option.some target2 => (match (M::evalOperands program frames args)
+      | M::EvaluatedList.stop outcome => outcome
+      | M::EvaluatedList.found values => (match values
+        | List.nil => (ctor M::Outcome.ub "a transmute of no value")
+        | List.cons value others => (match (M::transmuteValue (project program bigEndian) source target2 value)
+          | M::Evaluated.stop outcome => outcome
+          | M::Evaluated.found result => (M::finishCall frames destination target result))))))),
+  executable: true
+}
+
+definition{
+  name: stepTerminator,
+  parameters: [mir : M::Program, frames : (List M::Frame), frame : M::Frame, terminator : M::Terminator],
+  result: M::Outcome,
+  body: (match terminator
+    | M::Terminator.call destination callee args target site => (stepCall mir frames callee args destination target (M::passedCaller frame site))
+    | M::Terminator.jump block => (notDelegated)
+    | M::Terminator.switch op arms otherwise => (notDelegated)
+    | M::Terminator.exit => (notDelegated)
+    | M::Terminator.unreachable => (notDelegated)
+    | M::Terminator.drop block => (notDelegated)
+    | M::Terminator.assert condition expected kind block => (notDelegated)
+    | M::Terminator.other kind text => (notDelegated)),
+  executable: true
+}
+
+definition{
+  name: stepNative,
+  parameters: [mir : M::Program, call : C::NativeCall],
+  result: C::Native,
+  body: (let store : C::Store := (project call store); (let frames : (List M::Frame) := (framesBack mir (project store state) (project store frames)); (match frames
+    | List.nil => (ctor C::Native.stop (ctor C::Outcome.ub "a step with no frame"))
+    | List.cons top rest => (match (M::nthBlock (project (project top body) blocks) (project top block))
+      | Option.none => (ctor C::Native.stop (ctor C::Outcome.ub "a jump to a block the body does not have"))
+      | Option.some at => (nativeOf (project call program) store (match (M::nthStatement (project at statements) (project top statement))
+        | Option.some statement => (M::evalStatement mir frames top statement)
+        | Option.none => (stepTerminator mir frames top (project at terminator)))))))),
+  executable: true
+}
+
+definition{
+  name: pinNative,
+  parameters: [mir : M::Program, call : C::NativeCall],
+  result: C::Native,
+  body: (let store : C::Store := (project call store); (let frames : (List M::Frame) := (framesBack mir (project store state) (project store frames)); (match (project call args)
+    | List.nil => (ctor C::Native.stop (ctor C::Outcome.ub "a pin of no value"))
+    | List.cons returned others => (match frames
+      | List.nil => (ctor C::Native.stop (ctor C::Outcome.ub "a return with no frame"))
+      | List.cons top rest => (match (M::pinWork (M::pinBound (valueBack returned) (project top locals)) (M::countFrames rest) frames (cons (ctor M::Pin.visit (valueBack returned)) (nil M::Pin)) (nil M::Value))
+        | M::Evaluated.stop outcome => (nativeOf (project call program) store outcome)
+        | M::Evaluated.found result => (ctor C::Native.done (valueTo result) store)))))),
+  executable: true
+}
+
+definition{
+  name: natives,
+  parameters: [mir : M::Program, call : C::NativeCall],
+  result: C::Native,
+  body: (if (prim equal (project call name) "rust.step" : Bool) then (stepNative mir call) else (if (prim equal (project call name) "rust.pin" : Bool) then (pinNative mir call) else (ctor C::Native.stop (ctor C::Outcome.unlinked (project call name))))),
+  executable: true
+}
+
+definition{
+  name: effectOutcome,
+  parameters: [operation : String, args : (List C::Value)],
+  result: M::Outcome,
+  body: (match args
+    | List.nil => (ctor M::Outcome.unlinked operation)
+    | List.cons head rest => (match head
+      | C::Value.text loadPath => (if (prim equal operation "uor.load" : Bool) then (ctor M::Outcome.unlinked loadPath) else (ctor M::Outcome.unlinked operation))
+      | C::Value.int p q r => (ctor M::Outcome.unlinked operation)
+      | C::Value.boolean p => (ctor M::Outcome.unlinked operation)
+      | C::Value.character p => (ctor M::Outcome.unlinked operation)
+      | C::Value.unit => (ctor M::Outcome.unlinked operation)
+      | C::Value.tuple p => (ctor M::Outcome.unlinked operation)
+      | C::Value.adt p q r => (ctor M::Outcome.unlinked operation)
+      | C::Value.pointer p q => (ctor M::Outcome.unlinked operation)
+      | C::Value.reference p => (ctor M::Outcome.unlinked operation)
+      | C::Value.function p => (ctor M::Outcome.unlinked operation)
+      | C::Value.closure p q => (ctor M::Outcome.unlinked operation)
+      | C::Value.uninit => (ctor M::Outcome.unlinked operation))),
+  executable: true
+}
+
+definition{
+  name: kindOf,
+  parameters: [name : String],
+  result: (Option M::AssertKind),
+  body: (if (prim equal name "boundsCheck" : Bool) then (ctor Option.some [M::AssertKind] (ctor M::AssertKind.boundsCheck)) else (if (prim equal name "overflow" : Bool) then (ctor Option.some [M::AssertKind] (ctor M::AssertKind.overflow)) else (if (prim equal name "overflowNeg" : Bool) then (ctor Option.some [M::AssertKind] (ctor M::AssertKind.overflowNeg)) else (if (prim equal name "divisionByZero" : Bool) then (ctor Option.some [M::AssertKind] (ctor M::AssertKind.divisionByZero)) else (if (prim equal name "remainderByZero" : Bool) then (ctor Option.some [M::AssertKind] (ctor M::AssertKind.remainderByZero)) else (if (prim equal name "resumedAfterReturn" : Bool) then (ctor Option.some [M::AssertKind] (ctor M::AssertKind.resumedAfterReturn)) else (if (prim equal name "resumedAfterPanic" : Bool) then (ctor Option.some [M::AssertKind] (ctor M::AssertKind.resumedAfterPanic)) else (if (prim equal name "resumedAfterDrop" : Bool) then (ctor Option.some [M::AssertKind] (ctor M::AssertKind.resumedAfterDrop)) else (if (prim equal name "misalignedPointerDereference" : Bool) then (ctor Option.some [M::AssertKind] (ctor M::AssertKind.misalignedPointerDereference)) else (if (prim equal name "nullPointerDereference" : Bool) then (ctor Option.some [M::AssertKind] (ctor M::AssertKind.nullPointerDereference)) else (if (prim equal name "invalidEnumConstruction" : Bool) then (ctor Option.some [M::AssertKind] (ctor M::AssertKind.invalidEnumConstruction)) else (ctor Option.none [M::AssertKind])))))))))))),
+  executable: true
+}
+
+definition{
+  name: notPanic,
+  parameters: [],
+  result: M::Outcome,
+  body: (ctor M::Outcome.ub "an uncaught raise of a value that is not a Rust panic"),
+  executable: true
+}
+
+definition{
+  name: observe,
+  parameters: [outcome : C::Outcome],
+  result: M::Outcome,
+  body: (match outcome
+    | C::Outcome.running store => (ctor M::Outcome.ub "a run that is still running")
+    | C::Outcome.returned value => (ctor M::Outcome.returned (valueBack value))
+    | C::Outcome.raised value => (match value
+      | C::Value.adt name discriminant fields => (match (kindOf name)
+        | Option.some kind => (ctor M::Outcome.panicked kind)
+        | Option.none => (notPanic))
+      | C::Value.int p q r => (notPanic)
+      | C::Value.boolean p => (notPanic)
+      | C::Value.character p => (notPanic)
+      | C::Value.unit => (notPanic)
+      | C::Value.tuple p => (notPanic)
+      | C::Value.pointer p q => (notPanic)
+      | C::Value.reference p => (notPanic)
+      | C::Value.function p => (notPanic)
+      | C::Value.closure p q => (notPanic)
+      | C::Value.text p => (notPanic)
+      | C::Value.uninit => (notPanic))
+    | C::Outcome.effect operation args waiting => (effectOutcome operation args)
+    | C::Outcome.native resumption call => (ctor M::Outcome.unlinked (project call name))
+    | C::Outcome.ub reason => (ctor M::Outcome.ub reason)
+    | C::Outcome.undefined kind => (ctor M::Outcome.undefined kind)
+    | C::Outcome.unlinked path => (ctor M::Outcome.unlinked path)
+    | C::Outcome.aborted => (ctor M::Outcome.aborted)
+    | C::Outcome.exhausted => (ctor M::Outcome.exhausted)),
+  executable: true
+}
+
+definition{
+  name: rustStep,
+  parameters: [mir : M::Program, program : C::Program, store : C::Store],
+  result: C::Outcome,
+  body: (let outcome : C::Outcome := (E::stepStore program store); (match outcome
+    | C::Outcome.native resumption call => (E::nativeAnswer resumption call (natives mir call))
+    | C::Outcome.running s => outcome
+    | C::Outcome.returned v => outcome
+    | C::Outcome.raised v => outcome
+    | C::Outcome.effect o a w => outcome
+    | C::Outcome.ub r => outcome
+    | C::Outcome.undefined k => outcome
+    | C::Outcome.unlinked p => outcome
+    | C::Outcome.aborted => outcome
+    | C::Outcome.exhausted => outcome)),
+  executable: true
+}
+
+definition{
+  name: runWith,
+  parameters: [fuel : Nat, mir : M::Program, program : C::Program, outcome : C::Outcome],
+  result: C::Outcome,
+  body: (match fuel
+    | Nat.zero => (match outcome
+      | C::Outcome.running s => (ctor C::Outcome.exhausted)
+      | C::Outcome.returned v => outcome
+      | C::Outcome.raised v => outcome
+      | C::Outcome.effect o a w => outcome
+      | C::Outcome.native r c => outcome
+      | C::Outcome.ub r => outcome
+      | C::Outcome.undefined k => outcome
+      | C::Outcome.unlinked p => outcome
+      | C::Outcome.aborted => outcome
+      | C::Outcome.exhausted => outcome)
+    | Nat.succ rest => (match outcome
+      | C::Outcome.running s => (runWith rest mir program (rustStep mir program s))
+      | C::Outcome.returned v => outcome
+      | C::Outcome.raised v => outcome
+      | C::Outcome.effect o a w => outcome
+      | C::Outcome.native r c => outcome
+      | C::Outcome.ub r => outcome
+      | C::Outcome.undefined k => outcome
+      | C::Outcome.unlinked p => outcome
+      | C::Outcome.aborted => outcome
+      | C::Outcome.exhausted => outcome)),
+  recursive_argument: fuel,
+  executable: true
+}
+
+definition{
+  name: runRust,
+  parameters: [fuel : Nat, mir : M::Program, path : String, args : (List C::Value)],
+  result: C::Outcome,
+  body: (let program : C::Program := (lower mir); (match (E::findBody (project program bodies) path)
+    | Option.none => (ctor C::Outcome.unlinked path)
+    | Option.some callee => (runWith fuel mir program (ctor C::Outcome.running (E::initialStore program callee args))))),
+  executable: true
+}
+
+definition{
+  name: withMirBody,
+  parameters: [mir : M::Program, found : M::Body],
+  result: M::Program,
+  body: (record M::Program {bodies := (cons found (project mir bodies)), dictionary := (project mir dictionary), ubChecks := (project mir ubChecks), contractChecks := (project mir contractChecks), overflowChecks := (project mir overflowChecks), pointerWidth := (project mir pointerWidth), bigEndian := (project mir bigEndian), globals := (project mir globals)}),
+  executable: true
+}
+
+definition{
+  name: continueLoad,
+  parameters: [fuel : Nat, mir : M::Program, program : C::Program, found : M::Body, store : C::Store],
+  result: C::Outcome,
+  body: (let grown : M::Program := (withMirBody mir found); (let lowered : C::Program := (E::withBody program (bodyTo grown found)); (runWith fuel grown lowered (ctor C::Outcome.running store)))),
+  executable: true
+}
+
+definition{
+  name: evaluate,
+  parameters: [fuel : Nat, mir : M::Program, path : String, args : (List M::Value)],
+  result: M::Outcome,
+  body: (observe (runRust fuel mir path (valuesTo args))),
+  executable: true
+}

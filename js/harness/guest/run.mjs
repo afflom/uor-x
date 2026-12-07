@@ -1,0 +1,90 @@
+// Run corpus programs as Verdant runs them: each one is a unit container
+// (app/host/unit.mjs) asked for its vectors facet and answered by the
+// JavaScript κ-root on uor-x's evaluator guest (app/host/verdant.mjs), which
+// loads the prelude bodies a run calls from the library's κ objects
+// (app/host/library.mjs). Prints path<TAB>outcome<TAB>milliseconds, the
+// outcome as the observer (prelude/observe.js) renders it.
+//   node harness/guest/run.mjs CATALOG STORE FILE...
+// CATALOG and STORE are what tools/roots.sh STORE OUT javascript writes.
+// UORX_REQUESTS=DIR also writes each program's request to DIR/<name>.request,
+// for app/host/profile.mjs CATALOG STORE PROFILE_GUEST javascript FILE.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { moduleFor } from "../../frontend/to-lex.mjs";
+import { escape } from "../expected.mjs";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const host = path.join(here, "../../../app/host");
+const load = (m) => import(pathToFileURL(path.join(host, m)).href);
+const { container } = await load("unit.mjs");
+const { folderStore, openKappa } = await load("verdant.mjs");
+const { openLibrary, withLibrary } = await load("library.mjs");
+
+// the root and library the catalog names for JavaScript, opened as
+// verdant.mjs openCatalog opens them, with each request round timed
+// (UORX_TRACE=1 prints them)
+const [catalogFile, storeDir, ...files] = process.argv.slice(2);
+const catalog = JSON.parse(fs.readFileSync(catalogFile, "utf8"));
+const store = folderStore(storeDir);
+const kappaRoot = await openKappa(catalog.roots.javascript, store);
+const library = openLibrary(catalog.libraries.javascript, store);
+const round = async (request) => {
+  const started = Date.now();
+  const answer = await kappaRoot.dispatch(request);
+  if (process.env.UORX_TRACE)
+    console.error(`  ${request.length} bytes in ${Date.now() - started} ms -> ${new TextDecoder().decode(answer.subarray(0, 60)).replace(/\n/g, " ")}`);
+  return answer;
+};
+const root = { dispatch: (request) => withLibrary(round, library, request) };
+
+// the unit's one test: js/main, the program's main() under the observer
+const TESTS = "definition{\n  name: tests,\n  parameters: [],\n  result: (List UorXCore.Structure::Test),\n" +
+  '  body: (cons (record UorXCore.Structure::Test {name := "main", body := "js/main", expectsPanic := false}) (nil UorXCore.Structure::Test))\n}\n';
+// a vector's response: the outcome, after "pass " when the run returned
+const RESPONSE = /response := \(prim utf8_encode ("(?:[^"\\]|\\.)*")/;
+
+// The outcome a vector carries is the core value the observer returned: a
+// JS string, adt "string" over a Braun tree of its UTF-16 units (Js.Values).
+// Read back as its text; anything else is shown as the guest printed it.
+function braun(text) {
+  let at = 0;
+  const tree = () => {
+    if (text.startsWith("()", at)) return (at += 2), [];
+    const m = /^\(tuple (\d+)u16 /.exec(text.slice(at, at + 32));
+    if (!m) throw new Error("not a unit tree at " + at);
+    at += m[0].length;
+    const unit = Number(m[1]), odd = tree();
+    at += 1;
+    const even = tree();
+    at += 1;
+    const out = [unit];
+    for (let j = 0; j < Math.max(odd.length, even.length); j++) {
+      if (j < odd.length) out[2 * j + 1] = odd[j];
+      if (j < even.length) out[2 * j + 2] = even[j];
+    }
+    return out;
+  };
+  return tree();
+}
+function outcomeOf(response) {
+  const m = /^pass returned \(adt string \d+ (.*)\)$/s.exec(response);
+  return m ? String.fromCharCode(...braun(m[1])) : response;
+}
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "uorx-guest-"));
+for (const file of files) {
+  const { text, index } = moduleFor("Unit", [file], true);
+  const unit = path.join(tmp, "unit.lex.tex");
+  fs.writeFileSync(unit, text.replace("\\end{semanticmodule}", TESTS + "\\end{semanticmodule}"));
+  const bytes = container({ name: "unit", language: "javascript", modules: [unit], program: index[0].name, tests: "tests" });
+  const request = Buffer.concat([Buffer.from("text/x-lexlean;facet=vectors\n"), bytes]);
+  if (process.env.UORX_REQUESTS) fs.writeFileSync(path.join(process.env.UORX_REQUESTS, path.basename(file) + ".request"), request);
+  const started = Date.now();
+  const answer = new TextDecoder().decode(await root.dispatch(request));
+  const m = RESPONSE.exec(answer);
+  const outcome = m ? outcomeOf(JSON.parse(m[1])) : "no vector: " + answer.slice(0, 200);
+  console.log(`${file}\t${escape(outcome)}\t${Date.now() - started}`);
+}
+fs.rmSync(tmp, { recursive: true, force: true });

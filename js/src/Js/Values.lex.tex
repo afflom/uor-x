@@ -1,0 +1,347 @@
+\begin{lexlean}{Js.Values}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Js.Constants}
+\importmodule{UorXCore.Syntax}
+\importmodule{UorXCore.Eval}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: field,
+  parameters: [vs : (List UorXCore.Syntax::Value), i : Nat],
+  result: UorXCore.Syntax::Value,
+  body: (match (UorXCore.Eval::nthValue vs i)
+    | Option.none => (ctor UorXCore.Syntax::Value.unit)
+    | Option.some v => v)
+}
+
+definition{
+  name: btNode,
+  parameters: [v : UorXCore.Syntax::Value, odd : UorXCore.Syntax::Value, even : UorXCore.Syntax::Value],
+  result: UorXCore.Syntax::Value,
+  body: (ctor UorXCore.Syntax::Value.tuple (cons v (cons odd (cons even (nil UorXCore.Syntax::Value)))))
+}
+
+definition{
+  name: btGet,
+  parameters: [fuel : Nat, t : UorXCore.Syntax::Value, i : Nat],
+  result: (Option UorXCore.Syntax::Value),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Value])
+    | Nat.succ r => (match t
+    | UorXCore.Syntax::Value.int u1 u2 u3 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.boolean u4 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.character u5 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.unit => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.tuple fs => (if (i =? 0) then (UorXCore.Eval::nthValue fs 0) else (if ((prim remainder i 2 0 : Nat) =? 1) then (btGet r (field fs 1) (prim quotient i 2 0 : Nat)) else (btGet r (field fs 2) (prim subtract (prim quotient i 2 0 : Nat) 1 : Nat))))
+    | UorXCore.Syntax::Value.adt u6 u7 u8 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.pointer u9 u10 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.reference u11 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.function u12 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.closure u13 u14 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.text u15 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.uninit => (ctor Option.none [UorXCore.Syntax::Value]))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: btSet,
+  parameters: [fuel : Nat, t : UorXCore.Syntax::Value, i : Nat, v : UorXCore.Syntax::Value],
+  result: UorXCore.Syntax::Value,
+  body: (match fuel
+    | Nat.zero => t
+    | Nat.succ r => (match t
+    | UorXCore.Syntax::Value.int u16 u17 u18 => (if (i =? 0) then (btNode v (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit)) else t)
+    | UorXCore.Syntax::Value.boolean u19 => (if (i =? 0) then (btNode v (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit)) else t)
+    | UorXCore.Syntax::Value.character u20 => (if (i =? 0) then (btNode v (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit)) else t)
+    | UorXCore.Syntax::Value.unit => (if (i =? 0) then (btNode v (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit)) else t)
+    | UorXCore.Syntax::Value.tuple fs => (if (i =? 0) then (btNode v (field fs 1) (field fs 2)) else (if ((prim remainder i 2 0 : Nat) =? 1) then (btNode (field fs 0) (btSet r (field fs 1) (prim quotient i 2 0 : Nat) v) (field fs 2)) else (btNode (field fs 0) (field fs 1) (btSet r (field fs 2) (prim subtract (prim quotient i 2 0 : Nat) 1 : Nat) v))))
+    | UorXCore.Syntax::Value.adt u21 u22 u23 => (if (i =? 0) then (btNode v (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit)) else t)
+    | UorXCore.Syntax::Value.pointer u24 u25 => (if (i =? 0) then (btNode v (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit)) else t)
+    | UorXCore.Syntax::Value.reference u26 => (if (i =? 0) then (btNode v (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit)) else t)
+    | UorXCore.Syntax::Value.function u27 => (if (i =? 0) then (btNode v (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit)) else t)
+    | UorXCore.Syntax::Value.closure u28 u29 => (if (i =? 0) then (btNode v (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit)) else t)
+    | UorXCore.Syntax::Value.text u30 => (if (i =? 0) then (btNode v (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit)) else t)
+    | UorXCore.Syntax::Value.uninit => (if (i =? 0) then (btNode v (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit)) else t))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: btDropLast,
+  parameters: [fuel : Nat, t : UorXCore.Syntax::Value, i : Nat],
+  result: UorXCore.Syntax::Value,
+  body: (match fuel
+    | Nat.zero => t
+    | Nat.succ r => (match t
+    | UorXCore.Syntax::Value.int u31 u32 u33 => t
+    | UorXCore.Syntax::Value.boolean u34 => t
+    | UorXCore.Syntax::Value.character u35 => t
+    | UorXCore.Syntax::Value.unit => t
+    | UorXCore.Syntax::Value.tuple fs => (if (i =? 0) then (ctor UorXCore.Syntax::Value.unit) else (if ((prim remainder i 2 0 : Nat) =? 1) then (btNode (field fs 0) (btDropLast r (field fs 1) (prim quotient i 2 0 : Nat)) (field fs 2)) else (btNode (field fs 0) (field fs 1) (btDropLast r (field fs 2) (prim subtract (prim quotient i 2 0 : Nat) 1 : Nat)))))
+    | UorXCore.Syntax::Value.adt u36 u37 u38 => t
+    | UorXCore.Syntax::Value.pointer u39 u40 => t
+    | UorXCore.Syntax::Value.reference u41 => t
+    | UorXCore.Syntax::Value.function u42 => t
+    | UorXCore.Syntax::Value.closure u43 u44 => t
+    | UorXCore.Syntax::Value.text u45 => t
+    | UorXCore.Syntax::Value.uninit => t)),
+  recursive_argument: fuel
+}
+
+definition{
+  name: interleave,
+  parameters: [a : (List UorXCore.Syntax::Value), b : (List UorXCore.Syntax::Value)],
+  result: (List UorXCore.Syntax::Value),
+  body: (match a
+    | List.nil => b
+    | List.cons h t => (match b
+    | List.nil => (cons h t)
+    | List.cons h2 t2 => (cons h (cons h2 (interleave t t2))))),
+  recursive_argument: a
+}
+
+definition{
+  name: btList,
+  parameters: [fuel : Nat, t : UorXCore.Syntax::Value],
+  result: (List UorXCore.Syntax::Value),
+  body: (match fuel
+    | Nat.zero => (nil UorXCore.Syntax::Value)
+    | Nat.succ r => (match t
+    | UorXCore.Syntax::Value.int u46 u47 u48 => (nil UorXCore.Syntax::Value)
+    | UorXCore.Syntax::Value.boolean u49 => (nil UorXCore.Syntax::Value)
+    | UorXCore.Syntax::Value.character u50 => (nil UorXCore.Syntax::Value)
+    | UorXCore.Syntax::Value.unit => (nil UorXCore.Syntax::Value)
+    | UorXCore.Syntax::Value.tuple fs => (cons (field fs 0) (interleave (btList r (field fs 1)) (btList r (field fs 2))))
+    | UorXCore.Syntax::Value.adt u51 u52 u53 => (nil UorXCore.Syntax::Value)
+    | UorXCore.Syntax::Value.pointer u54 u55 => (nil UorXCore.Syntax::Value)
+    | UorXCore.Syntax::Value.reference u56 => (nil UorXCore.Syntax::Value)
+    | UorXCore.Syntax::Value.function u57 => (nil UorXCore.Syntax::Value)
+    | UorXCore.Syntax::Value.closure u58 u59 => (nil UorXCore.Syntax::Value)
+    | UorXCore.Syntax::Value.text u60 => (nil UorXCore.Syntax::Value)
+    | UorXCore.Syntax::Value.uninit => (nil UorXCore.Syntax::Value))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: alternate,
+  parameters: [vs : (List UorXCore.Syntax::Value), take : Bool],
+  result: (List UorXCore.Syntax::Value),
+  body: (match vs
+    | List.nil => (nil UorXCore.Syntax::Value)
+    | List.cons h t => (if take then (cons h (alternate t false)) else (alternate t true))),
+  recursive_argument: vs
+}
+
+definition{
+  name: btOf,
+  parameters: [fuel : Nat, vs : (List UorXCore.Syntax::Value)],
+  result: UorXCore.Syntax::Value,
+  body: (match fuel
+    | Nat.zero => (ctor UorXCore.Syntax::Value.unit)
+    | Nat.succ r => (match vs
+    | List.nil => (ctor UorXCore.Syntax::Value.unit)
+    | List.cons h t => (btNode h (btOf r (alternate t true)) (btOf r (alternate t false))))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: unitValues,
+  parameters: [units : (List Nat)],
+  result: (List UorXCore.Syntax::Value),
+  body: (match units
+    | List.nil => (nil UorXCore.Syntax::Value)
+    | List.cons h t => (cons (ctor UorXCore.Syntax::Value.int (Js.Constants::unitBits) false h) (unitValues t))),
+  recursive_argument: units
+}
+
+definition{
+  name: valueUnits,
+  parameters: [vs : (List UorXCore.Syntax::Value)],
+  result: (List Nat),
+  body: (match vs
+    | List.nil => (nil Nat)
+    | List.cons h t => (match h
+    | UorXCore.Syntax::Value.int w s u => (cons u (valueUnits t))
+    | UorXCore.Syntax::Value.boolean u61 => (valueUnits t)
+    | UorXCore.Syntax::Value.character u62 => (valueUnits t)
+    | UorXCore.Syntax::Value.unit => (valueUnits t)
+    | UorXCore.Syntax::Value.tuple u63 => (valueUnits t)
+    | UorXCore.Syntax::Value.adt u64 u65 u66 => (valueUnits t)
+    | UorXCore.Syntax::Value.pointer u67 u68 => (valueUnits t)
+    | UorXCore.Syntax::Value.reference u69 => (valueUnits t)
+    | UorXCore.Syntax::Value.function u70 => (valueUnits t)
+    | UorXCore.Syntax::Value.closure u71 u72 => (valueUnits t)
+    | UorXCore.Syntax::Value.text u73 => (valueUnits t)
+    | UorXCore.Syntax::Value.uninit => (valueUnits t))),
+  recursive_argument: vs
+}
+
+definition{
+  name: stringOf,
+  parameters: [units : (List Nat)],
+  result: UorXCore.Syntax::Value,
+  body: (let n : Nat := (UorXCore.Eval::countValues (unitValues units)); (ctor UorXCore.Syntax::Value.adt "string" (record UorXCore.Syntax::Signed {negative := false, magnitude := n}) (cons (btOf (n + 1) (unitValues units)) (nil UorXCore.Syntax::Value))))
+}
+
+definition{
+  name: stringLength,
+  parameters: [v : UorXCore.Syntax::Value],
+  result: Nat,
+  body: (match v
+    | UorXCore.Syntax::Value.int u74 u75 u76 => 0
+    | UorXCore.Syntax::Value.boolean u77 => 0
+    | UorXCore.Syntax::Value.character u78 => 0
+    | UorXCore.Syntax::Value.unit => 0
+    | UorXCore.Syntax::Value.tuple u79 => 0
+    | UorXCore.Syntax::Value.adt name d fs => (project d magnitude)
+    | UorXCore.Syntax::Value.pointer u80 u81 => 0
+    | UorXCore.Syntax::Value.reference u82 => 0
+    | UorXCore.Syntax::Value.function u83 => 0
+    | UorXCore.Syntax::Value.closure u84 u85 => 0
+    | UorXCore.Syntax::Value.text u86 => 0
+    | UorXCore.Syntax::Value.uninit => 0)
+}
+
+definition{
+  name: stringTree,
+  parameters: [v : UorXCore.Syntax::Value],
+  result: UorXCore.Syntax::Value,
+  body: (match v
+    | UorXCore.Syntax::Value.int u87 u88 u89 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.boolean u90 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.character u91 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.unit => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.tuple u92 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.adt name d fs => (field fs 0)
+    | UorXCore.Syntax::Value.pointer u93 u94 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.reference u95 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.function u96 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.closure u97 u98 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.text u99 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.uninit => (ctor UorXCore.Syntax::Value.unit))
+}
+
+definition{
+  name: stringUnits,
+  parameters: [v : UorXCore.Syntax::Value],
+  result: (List Nat),
+  body: (valueUnits (btList ((stringLength v) + 1) (stringTree v)))
+}
+
+definition{
+  name: stringUnit,
+  parameters: [v : UorXCore.Syntax::Value, i : Nat],
+  result: (Option Nat),
+  body: (if (i <? (stringLength v)) then (match (btGet (i + 1) (stringTree v) i)
+    | Option.none => (ctor Option.none [Nat])
+    | Option.some u => (match u
+    | UorXCore.Syntax::Value.int w s x => (ctor Option.some [Nat] x)
+    | UorXCore.Syntax::Value.boolean u100 => (ctor Option.none [Nat])
+    | UorXCore.Syntax::Value.character u101 => (ctor Option.none [Nat])
+    | UorXCore.Syntax::Value.unit => (ctor Option.none [Nat])
+    | UorXCore.Syntax::Value.tuple u102 => (ctor Option.none [Nat])
+    | UorXCore.Syntax::Value.adt u103 u104 u105 => (ctor Option.none [Nat])
+    | UorXCore.Syntax::Value.pointer u106 u107 => (ctor Option.none [Nat])
+    | UorXCore.Syntax::Value.reference u108 => (ctor Option.none [Nat])
+    | UorXCore.Syntax::Value.function u109 => (ctor Option.none [Nat])
+    | UorXCore.Syntax::Value.closure u110 u111 => (ctor Option.none [Nat])
+    | UorXCore.Syntax::Value.text u112 => (ctor Option.none [Nat])
+    | UorXCore.Syntax::Value.uninit => (ctor Option.none [Nat]))) else (ctor Option.none [Nat]))
+}
+
+definition{
+  name: codesEq,
+  parameters: [a : (List Nat), b : (List Nat)],
+  result: Bool,
+  body: (match a
+    | List.nil => (match b
+    | List.nil => true
+    | List.cons h t => false)
+    | List.cons h t => (match b
+    | List.nil => false
+    | List.cons g u => (if (h =? g) then (codesEq t u) else false))),
+  recursive_argument: a
+}
+
+definition{
+  name: countCodes,
+  parameters: [a : (List Nat)],
+  result: Nat,
+  body: (match a
+    | List.nil => 0
+    | List.cons h t => ((countCodes t) + 1)),
+  recursive_argument: a
+}
+
+definition{
+  name: utf8Byte,
+  parameters: [bytes : Bytes, i : Nat],
+  result: Nat,
+  body: (match (prim index bytes i : (Option UInt8))
+    | Option.none => (Js.Constants::asciiLimit)
+    | Option.some b => (prim to_nat b : Nat)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: utf8Units,
+  parameters: [fuel : Nat, bytes : Bytes, i : Nat],
+  result: (List Nat),
+  body: (match fuel
+    | Nat.zero => (nil Nat)
+    | Nat.succ r => (match (prim index bytes i : (Option UInt8))
+      | Option.none => (nil Nat)
+      | Option.some b0 => (let c0 : Nat := (prim to_nat b0 : Nat); (let byteAt : Nat := 0; (if (c0 <? (Js.Constants::asciiLimit)) then (cons c0 (utf8Units r bytes (i + 1))) else (let c1 : Nat := (utf8Byte bytes (i + 1)); (let c2 : Nat := (utf8Byte bytes (i + 2)); (let c3 : Nat := (utf8Byte bytes (i + 3)); (if (c0 <? (Js.Constants::utf8ThreeLead)) then (cons ((prim multiply (prim subtract c0 (Js.Constants::utf8TwoLead) : Nat) (Js.Constants::utf8TwoBytes) : Nat) + (prim subtract c1 (Js.Constants::asciiLimit) : Nat)) (utf8Units r bytes (i + 2))) else (if (c0 <? (Js.Constants::utf8FourLead)) then (cons (((prim multiply (prim subtract c0 (Js.Constants::utf8ThreeLead) : Nat) (Js.Constants::utf8ThreeBytes) : Nat) + (prim multiply (prim subtract c1 (Js.Constants::asciiLimit) : Nat) (Js.Constants::utf8TwoBytes) : Nat)) + (prim subtract c2 (Js.Constants::asciiLimit) : Nat)) (utf8Units r bytes (i + 3))) else (let cp : Nat := ((((prim multiply (prim subtract c0 (Js.Constants::utf8FourLead) : Nat) (Js.Constants::utf8FourBytes) : Nat) + (prim multiply (prim subtract c1 (Js.Constants::asciiLimit) : Nat) (Js.Constants::utf8ThreeBytes) : Nat)) + (prim multiply (prim subtract c2 (Js.Constants::asciiLimit) : Nat) (Js.Constants::utf8TwoBytes) : Nat)) + (prim subtract c3 (Js.Constants::asciiLimit) : Nat)); (let off : Nat := (prim subtract cp (Js.Constants::supplementary) : Nat); (cons ((Js.Constants::highSurrogate) + (prim quotient off (Js.Constants::surrogateSpan) 0 : Nat)) (cons ((Js.Constants::lowSurrogate) + (prim remainder off (Js.Constants::surrogateSpan) 0 : Nat)) (utf8Units r bytes (i + 4)))))))))))))))),
+  axioms: [Quot.sound, propext],
+  recursive_argument: fuel
+}
+
+definition{
+  name: textUnits,
+  parameters: [t : String],
+  result: (List Nat),
+  body: (let bytes : Bytes := (prim utf8_encode t : Bytes); (utf8Units (prim length bytes : Nat) bytes 0)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: byteOf,
+  parameters: [n : Nat],
+  result: Bytes,
+  body: (match (prim slice 0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff n 1 : (Option Bytes))
+    | Option.none => 0x
+    | Option.some b => b)
+}
+
+definition{
+  name: pointBytes,
+  parameters: [cp : Nat],
+  result: Bytes,
+  body: (if (cp <? (Js.Constants::asciiLimit)) then (byteOf cp) else (if (cp <? (Js.Constants::utf8TwoLimit)) then (prim append (byteOf ((Js.Constants::utf8TwoLead) + (prim quotient cp (Js.Constants::utf8TwoBytes) 0 : Nat))) (byteOf ((Js.Constants::asciiLimit) + (prim remainder cp (Js.Constants::utf8Continuation) 0 : Nat))) : Bytes) else (if (cp <? (Js.Constants::supplementary)) then (prim append (byteOf ((Js.Constants::utf8ThreeLead) + (prim quotient cp (Js.Constants::utf8ThreeBytes) 0 : Nat))) (prim append (byteOf ((Js.Constants::asciiLimit) + (prim remainder (prim quotient cp (Js.Constants::utf8TwoBytes) 0 : Nat) (Js.Constants::utf8Continuation) 0 : Nat))) (byteOf ((Js.Constants::asciiLimit) + (prim remainder cp (Js.Constants::utf8Continuation) 0 : Nat))) : Bytes) : Bytes) else (prim append (byteOf ((Js.Constants::utf8FourLead) + (prim quotient cp (Js.Constants::utf8FourBytes) 0 : Nat))) (prim append (byteOf ((Js.Constants::asciiLimit) + (prim remainder (prim quotient cp (Js.Constants::utf8ThreeBytes) 0 : Nat) (Js.Constants::utf8Continuation) 0 : Nat))) (prim append (byteOf ((Js.Constants::asciiLimit) + (prim remainder (prim quotient cp (Js.Constants::utf8TwoBytes) 0 : Nat) (Js.Constants::utf8Continuation) 0 : Nat))) (byteOf ((Js.Constants::asciiLimit) + (prim remainder cp (Js.Constants::utf8Continuation) 0 : Nat))) : Bytes) : Bytes) : Bytes))))
+}
+
+definition{
+  name: unitsBytes,
+  parameters: [fuel : Nat, codes : (List Nat)],
+  result: Bytes,
+  body: (match fuel
+    | Nat.zero => 0x
+    | Nat.succ r => (match codes
+    | List.nil => 0x
+    | List.cons h t => (if (((Js.Constants::highSurrogate) <=? h) && (h <? (Js.Constants::lowSurrogate))) then (match t
+      | List.nil => (pointBytes (Js.Constants::replacementCharacter))
+      | List.cons l rest => (if (((Js.Constants::lowSurrogate) <=? l) && (l <? (Js.Constants::surrogateEnd))) then (prim append (pointBytes (((Js.Constants::supplementary) + (prim multiply (prim subtract h (Js.Constants::highSurrogate) : Nat) (Js.Constants::surrogateSpan) : Nat)) + (prim subtract l (Js.Constants::lowSurrogate) : Nat))) (unitsBytes r rest) : Bytes) else (prim append (pointBytes (Js.Constants::replacementCharacter)) (unitsBytes r t) : Bytes))) else (prim append (pointBytes (if (((Js.Constants::lowSurrogate) <=? h) && (h <? (Js.Constants::surrogateEnd))) then (Js.Constants::replacementCharacter) else h)) (unitsBytes r t) : Bytes)))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: unitsText,
+  parameters: [codes : (List Nat)],
+  result: String,
+  body: (match (prim utf8_decode (unitsBytes ((countCodes codes) + 1) codes) : (Option String))
+    | Option.none => ""
+    | Option.some t => t),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

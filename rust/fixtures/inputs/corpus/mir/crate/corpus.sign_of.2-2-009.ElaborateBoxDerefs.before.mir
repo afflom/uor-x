@@ -1,0 +1,55 @@
+// MIR for `sign_of` before ElaborateBoxDerefs
+
+fn sign_of(_1: i32) -> Sign {
+    debug x => _1;
+    let mut _0: Sign;
+    let mut _2: bool;
+    let mut _3: i32;
+    let mut _4: bool;
+    let mut _5: i32;
+
+    bb0: {
+        StorageLive(_2);
+        StorageLive(_3);
+        _3 = copy _1;
+        _2 = Lt(move _3, const 0_i32);
+        switchInt(move _2) -> [0: bb2, otherwise: bb1];
+    }
+
+    bb1: {
+        StorageDead(_3);
+        _0 = Sign::Negative;
+        goto -> bb6;
+    }
+
+    bb2: {
+        StorageDead(_3);
+        StorageLive(_4);
+        StorageLive(_5);
+        _5 = copy _1;
+        _4 = Eq(move _5, const 0_i32);
+        switchInt(move _4) -> [0: bb4, otherwise: bb3];
+    }
+
+    bb3: {
+        StorageDead(_5);
+        _0 = Sign::Zero;
+        goto -> bb5;
+    }
+
+    bb4: {
+        StorageDead(_5);
+        _0 = Sign::Positive;
+        goto -> bb5;
+    }
+
+    bb5: {
+        StorageDead(_4);
+        goto -> bb6;
+    }
+
+    bb6: {
+        StorageDead(_2);
+        return;
+    }
+}

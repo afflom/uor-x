@@ -1,0 +1,92 @@
+// MIR for `max3` before ElaborateBoxDerefs
+
+fn max3(_1: u8, _2: u8, _3: u8) -> u8 {
+    debug a => _1;
+    debug b => _2;
+    debug c => _3;
+    let mut _0: u8;
+    let mut _4: u8;
+    let _5: ();
+    let mut _6: bool;
+    let mut _7: u8;
+    let mut _8: u8;
+    let mut _9: u8;
+    let _10: ();
+    let mut _11: bool;
+    let mut _12: u8;
+    let mut _13: u8;
+    let mut _14: u8;
+    scope 1 {
+        debug m => _4;
+    }
+
+    bb0: {
+        StorageLive(_4);
+        _4 = copy _1;
+        StorageLive(_5);
+        StorageLive(_6);
+        StorageLive(_7);
+        _7 = copy _2;
+        StorageLive(_8);
+        _8 = copy _4;
+        _6 = Gt(move _7, move _8);
+        switchInt(move _6) -> [0: bb2, otherwise: bb1];
+    }
+
+    bb1: {
+        StorageDead(_8);
+        StorageDead(_7);
+        StorageLive(_9);
+        _9 = copy _2;
+        _4 = move _9;
+        _5 = const ();
+        StorageDead(_9);
+        goto -> bb3;
+    }
+
+    bb2: {
+        StorageDead(_8);
+        StorageDead(_7);
+        _5 = const ();
+        goto -> bb3;
+    }
+
+    bb3: {
+        StorageDead(_6);
+        StorageDead(_5);
+        StorageLive(_10);
+        StorageLive(_11);
+        StorageLive(_12);
+        _12 = copy _3;
+        StorageLive(_13);
+        _13 = copy _4;
+        _11 = Gt(move _12, move _13);
+        switchInt(move _11) -> [0: bb5, otherwise: bb4];
+    }
+
+    bb4: {
+        StorageDead(_13);
+        StorageDead(_12);
+        StorageLive(_14);
+        _14 = copy _3;
+        _4 = move _14;
+        _10 = const ();
+        StorageDead(_14);
+        goto -> bb6;
+    }
+
+    bb5: {
+        StorageDead(_13);
+        StorageDead(_12);
+        _10 = const ();
+        goto -> bb6;
+    }
+
+    bb6: {
+        StorageDead(_11);
+        StorageDead(_10);
+        _0 = copy _4;
+        StorageDead(_4);
+        return;
+    }
+}

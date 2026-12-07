@@ -1,0 +1,35 @@
+// MIR for `is_digit` before ElaborateBoxDerefs
+
+fn is_digit(_1: char) -> bool {
+    debug c => _1;
+    let mut _0: bool;
+    let mut _2: bool;
+    let mut _3: bool;
+    scope 1 {
+    }
+
+    bb0: {
+        PlaceMention(_1);
+        _2 = Le(const '0', copy _1);
+        switchInt(move _2) -> [0: bb1, otherwise: bb3];
+    }
+
+    bb1: {
+        _0 = const false;
+        goto -> bb4;
+    }
+
+    bb2: {
+        _0 = const true;
+        goto -> bb4;
+    }
+
+    bb3: {
+        _3 = Le(copy _1, const '9');
+        switchInt(move _3) -> [0: bb1, otherwise: bb2];
+    }
+
+    bb4: {
+        return;
+    }
+}

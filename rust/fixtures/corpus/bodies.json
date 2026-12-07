@@ -1,0 +1,512 @@
+[
+  {
+    "path": "closure",
+    "kappa": "035a76cd47a4ce20be34337c95d616b7899208515c175f8758845929919dec09",
+    "name": "b035a76cd47a4ce20be34337c95d616b7",
+    "module": "crate",
+    "args": [
+      "u32"
+    ],
+    "result": "u32",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "gcd",
+    "kappa": "0390818a9be9360752c96e70a6305b498fdb969414a975627141904fa00ff5d3",
+    "name": "b0390818a9be9360752c96e70a6305b49",
+    "module": "crate",
+    "args": [
+      "u32",
+      "u32"
+    ],
+    "result": "u32",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "as_byte",
+    "kappa": "03ecbb153b27e28b5a98640fa2bc30498c25c0af229cdb3de63b552a9a285abc",
+    "name": "b03ecbb153b27e28b5a98640fa2bc3049",
+    "module": "crate",
+    "args": [
+      "i32"
+    ],
+    "result": "u8",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "classify",
+    "kappa": "085382574816e9f9a7e6428b20657afb5f2fcaf5abda0e0f28e7d8c0a344e945",
+    "name": "b085382574816e9f9a7e6428b20657afb",
+    "module": "crate",
+    "args": [
+      "i16"
+    ],
+    "result": "u8",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "sign_of",
+    "kappa": "1f46ccaf7ec05c05080f4154cd572ead4a903658273e59ccc0701d4d5b8cfa7f",
+    "name": "b1f46ccaf7ec05c05080f4154cd572ead",
+    "module": "crate",
+    "args": [
+      "i32"
+    ],
+    "result": "Sign",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "neg",
+    "kappa": "25a35d6947594314183dd9a99d006c02b6d2f4e1230d25cb3fa9b26d6eab83b9",
+    "name": "b25a35d6947594314183dd9a99d006c02",
+    "module": "crate",
+    "args": [
+      "i64"
+    ],
+    "result": "i64",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "at",
+    "kappa": "2822fc7e4c89fb511d496a1c8a27940b0734ee50675d6adc103bcb901f1606ae",
+    "name": "b2822fc7e4c89fb511d496a1c8a27940b",
+    "module": "crate",
+    "args": [
+      "usize"
+    ],
+    "result": "u8",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "shifts",
+    "kappa": "2e5fc79b75136f6132bbaa5700d90a30b5f3d32188ae12d7b6e0b8b787eb6b0b",
+    "name": "b2e5fc79b75136f6132bbaa5700d90a30",
+    "module": "crate",
+    "args": [
+      "u32",
+      "u32"
+    ],
+    "result": "u32",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "table",
+    "kappa": "31c589ebf11787bb610546ef4586c5a58fd3bf84d43853e9b638394e845f2575",
+    "name": "b31c589ebf11787bb610546ef4586c5a5",
+    "module": "crate",
+    "args": [
+      "usize"
+    ],
+    "result": "u8",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "widen",
+    "kappa": "3472dcf31fac9aea64476165bb7d2ae7a84b0304ec0dd6221906b37d3edebd65",
+    "name": "b3472dcf31fac9aea64476165bb7d2ae7",
+    "module": "crate",
+    "args": [
+      "i8"
+    ],
+    "result": "i64",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "is_digit",
+    "kappa": "39314106b1bc88e5872a6057887ec2854e91256f273f99f7cfaf207afe6ff5f2",
+    "name": "b39314106b1bc88e5872a6057887ec285",
+    "module": "crate",
+    "args": [
+      "char"
+    ],
+    "result": "bool",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "float_cmp",
+    "kappa": "408c745bdd85bbfc57a962171faca2d15fa6c975e267e5950ca1014146e34c4a",
+    "name": "b408c745bdd85bbfc57a962171faca2d1",
+    "module": "crate",
+    "args": [
+      "i32",
+      "i32"
+    ],
+    "result": "bool",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "char_next",
+    "kappa": "41f78c541e61d8bfea85c9cdebdd2965dc303be3995885e4cf37fd6f0dc88794",
+    "name": "b41f78c541e61d8bfea85c9cdebdd2965",
+    "module": "crate",
+    "args": [
+      "char"
+    ],
+    "result": "u32",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "sub_i8",
+    "kappa": "689fb08c5a1b49e24fddacaf740e183f97ddc99899595b8cc603b17646da8ed7",
+    "name": "b689fb08c5a1b49e24fddacaf740e183f",
+    "module": "crate",
+    "args": [
+      "i8",
+      "i8"
+    ],
+    "result": "i8",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "fact",
+    "kappa": "6d19da7e50fb113d6c9b8131d6a962a13c93f31e568d82f1ce4b14b402990883",
+    "name": "b6d19da7e50fb113d6c9b8131d6a962a1",
+    "module": "crate",
+    "args": [
+      "u8"
+    ],
+    "result": "u64",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "rem",
+    "kappa": "7756aab74d5e430b0242f4b81d4bc3d875f3cd4bbdc875b5ca6e6e393a1639bd",
+    "name": "b7756aab74d5e430b0242f4b81d4bc3d8",
+    "module": "crate",
+    "args": [
+      "u16",
+      "u16"
+    ],
+    "result": "u16",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "bool_ops",
+    "kappa": "8689317c740df5d08c82f3277c12442e2b82a30bceb1954e5bd5938a180455df",
+    "name": "b8689317c740df5d08c82f3277c12442e",
+    "module": "crate",
+    "args": [
+      "bool",
+      "bool"
+    ],
+    "result": "bool",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "closure::{closure#0}",
+    "kappa": "8b1a482d7d1dccf6ae4ca2e7b1443700fd70f97c9b34822ee642cf3877de160f",
+    "name": "b8b1a482d7d1dccf6ae4ca2e7b1443700",
+    "module": "crate",
+    "args": [
+      "&{closure@src/lib.rs:52:55: 52:63}",
+      "u32"
+    ],
+    "result": "u32",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "pick",
+    "kappa": "9a48e7636a0bd1200231183e0a16e91a70ea00a9080813c3382a7df6582279d7",
+    "name": "b9a48e7636a0bd1200231183e0a16e91a",
+    "module": "crate",
+    "args": [
+      "bool",
+      "u16",
+      "u16"
+    ],
+    "result": "u16",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "not_bits",
+    "kappa": "9a7481ce1504e4908799b231762e32b47ac38d5c3d433f76a6e164ba0b8bdbb1",
+    "name": "b9a7481ce1504e4908799b231762e32b4",
+    "module": "crate",
+    "args": [
+      "u8"
+    ],
+    "result": "u8",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "div",
+    "kappa": "a13d1bb72bf168300791732a61e3ced69993d22cddd53be3963f5e362cb83dfe",
+    "name": "ba13d1bb72bf168300791732a61e3ced6",
+    "module": "crate",
+    "args": [
+      "i32",
+      "i32"
+    ],
+    "result": "i32",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "sign",
+    "kappa": "a2629259b496a3f63a9b583c11dee8f4be6552c0b95685b5ebae18288b901fd5",
+    "name": "ba2629259b496a3f63a9b583c11dee8f4",
+    "module": "crate",
+    "args": [
+      "i32"
+    ],
+    "result": "i8",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "TABLE",
+    "kappa": "a7f03eeeeabf8d17cb08a7a661aa3cdff6c598b498376c23fec02e93b81d3383",
+    "name": "ba7f03eeeeabf8d17cb08a7a661aa3cdf",
+    "module": "crate",
+    "args": [],
+    "result": "[u8; 3]",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "add",
+    "kappa": "aa42f5ce7519e194ec723e3ffb85328c3170d772fad6bfeb13ab6b311a3a535c",
+    "name": "baa42f5ce7519e194ec723e3ffb85328c",
+    "module": "crate",
+    "args": [
+      "u32",
+      "u32"
+    ],
+    "result": "u32",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "max3",
+    "kappa": "ac0bdad718bf31ac07994dd17330dd5b197d6b3813e022c45dd71e164ca0f579",
+    "name": "bac0bdad718bf31ac07994dd17330dd5b",
+    "module": "crate",
+    "args": [
+      "u8",
+      "u8",
+      "u8"
+    ],
+    "result": "u8",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "id",
+    "kappa": "b2f9434161bedc9de5b65920a1fc8a6a997a8116f0ac9c3433accbf59e3735d3",
+    "name": "bb2f9434161bedc9de5b65920a1fc8a6a",
+    "module": "crate",
+    "args": [
+      "T"
+    ],
+    "result": "T",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "<{closure@src/lib.rs:52:55: 52:63} as Fn<(u32,)>>::call",
+    "kappa": "b940459ea07d2d14e67190e81008028eea61b78811cc5a59a05d31a66b4d8f5e",
+    "name": "bb940459ea07d2d14e67190e81008028e",
+    "module": "crate",
+    "args": [],
+    "result": "",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "mul_wide",
+    "kappa": "bcbcd64c4a338619c845ac8ed58cc7c4de39af2cb591c306ae75b736869fd052",
+    "name": "bbcbcd64c4a338619c845ac8ed58cc7c4",
+    "module": "crate",
+    "args": [
+      "u16",
+      "u16"
+    ],
+    "result": "u32",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "tuple_swap",
+    "kappa": "be0f166fb84eb3109a41a8c6cedfd2a6a6236569849b4245414a5bf48c320ce3",
+    "name": "bbe0f166fb84eb3109a41a8c6cedfd2a6",
+    "module": "crate",
+    "args": [
+      "u8",
+      "u8"
+    ],
+    "result": "u16",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "to_float_and_back",
+    "kappa": "c5250059813923b8711726b2204f4faa3b9bc876b336d87ff801fe3f84eeb6aa",
+    "name": "bc5250059813923b8711726b2204f4faa",
+    "module": "crate",
+    "args": [
+      "u32"
+    ],
+    "result": "u32",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "triangle",
+    "kappa": "cdec2f62402d13e2b70a29126636d1d9bb12555b222eaafbb4d10553537cee9f",
+    "name": "bcdec2f62402d13e2b70a29126636d1d9",
+    "module": "crate",
+    "args": [
+      "u8"
+    ],
+    "result": "u32",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "generic",
+    "kappa": "e054bf40910807e93b555661c36afe8cf0e16664e666c8a6619a32e1c526c133",
+    "name": "be054bf40910807e93b555661c36afe8c",
+    "module": "crate",
+    "args": [
+      "u64",
+      "bool"
+    ],
+    "result": "u64",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "manhattan",
+    "kappa": "e79a0517abfe492cd4ecf1f69e334fa5bc10ee419df0f89de82247a6be389fe8",
+    "name": "be79a0517abfe492cd4ecf1f69e334fa5",
+    "module": "crate",
+    "args": [
+      "i32",
+      "i32"
+    ],
+    "result": "i64",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "bytes",
+    "kappa": "f3cad2b9fb76b1211149aa66f8ba4ae269b1074687e3ad53f9f96d32fdc1131c",
+    "name": "bf3cad2b9fb76b1211149aa66f8ba4ae2",
+    "module": "crate",
+    "args": [
+      "u32"
+    ],
+    "result": "u8",
+    "file": "CorpusMir/CratePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::num::<impl at library/core/src/num/mod.rs:1317:1: 1317:9>::wrapping_sub",
+    "kappa": "108cfab0af7a18c5fa7bceb3b9b62599f132afcf73378d8e65c0d5f051e2bd4d",
+    "name": "b108cfab0af7a18c5fa7bceb3b9b62599",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "CorpusMir/CorePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::num::<impl at library/core/src/num/mod.rs:449:1: 449:9>::abs_diff",
+    "kappa": "15ca1f79add2101089e524dd51957c59f020f12730e5afa32869200bbdfdd3a5",
+    "name": "b15ca1f79add2101089e524dd51957c59",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "CorpusMir/CorePart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "i32::MIN",
+    "kappa": "0ee1adace9209e47d5dce0fc96cf4a5c7213f58ade3ab5c5e426d8bf563677b9",
+    "name": "b0ee1adace9209e47d5dce0fc96cf4a5c",
+    "module": "linked",
+    "args": [],
+    "result": "",
+    "file": "CorpusMir/LinkedPart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "i64::MIN",
+    "kappa": "38b3ba5b60b95f49f49bb09061d79abb21c681dc523afe2cc9d7196d618b18fd",
+    "name": "b38b3ba5b60b95f49f49bb09061d79abb",
+    "module": "linked",
+    "args": [],
+    "result": "",
+    "file": "CorpusMir/LinkedPart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "i16::MIN",
+    "kappa": "7b085f1bafeea55785920ea93158208bc4e6ca13ef920a13384e1c719f3e466f",
+    "name": "b7b085f1bafeea55785920ea93158208b",
+    "module": "linked",
+    "args": [],
+    "result": "",
+    "file": "CorpusMir/LinkedPart0.lex.tex",
+    "blocked": [],
+    "bound": []
+  }
+]

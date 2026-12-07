@@ -1,0 +1,111 @@
+# The embedding's census (written by `uorust embed`; do not edit): every
+# body embedded, those whose every construct the evaluator defines, and
+# the constructs it does not, by the bodies each blocks.
+
+bodies = 11
+evaluable = 11
+bound = 0
+
+[[construct]]
+construct = "AggregateKind::Tuple"
+bodies = 1
+
+[[construct]]
+construct = "AssertKind::DivisionByZero"
+bodies = 2
+
+[[construct]]
+construct = "AssertKind::Overflow"
+bodies = 7
+
+[[construct]]
+construct = "BinOp::AddWithOverflow"
+bodies = 3
+
+[[construct]]
+construct = "BinOp::Div"
+bodies = 2
+
+[[construct]]
+construct = "BinOp::Eq"
+bodies = 2
+
+[[construct]]
+construct = "BinOp::Gt"
+bodies = 1
+
+[[construct]]
+construct = "BinOp::Lt"
+bodies = 1
+
+[[construct]]
+construct = "BinOp::Ne"
+bodies = 1
+
+[[construct]]
+construct = "BinOp::SubWithOverflow"
+bodies = 5
+
+[[construct]]
+construct = "Operand::Constant"
+bodies = 10
+
+[[construct]]
+construct = "Operand::Copy"
+bodies = 8
+
+[[construct]]
+construct = "Operand::Move"
+bodies = 8
+
+[[construct]]
+construct = "ProjectionElem::Field"
+bodies = 7
+
+[[construct]]
+construct = "Rvalue::Aggregate"
+bodies = 1
+
+[[construct]]
+construct = "Rvalue::BinaryOp"
+bodies = 8
+
+[[construct]]
+construct = "Rvalue::Use"
+bodies = 11
+
+[[construct]]
+construct = "StatementKind::Assign"
+bodies = 11
+
+[[construct]]
+construct = "StatementKind::PlaceMention"
+bodies = 5
+
+[[construct]]
+construct = "StatementKind::StorageDead"
+bodies = 10
+
+[[construct]]
+construct = "StatementKind::StorageLive"
+bodies = 10
+
+[[construct]]
+construct = "TerminatorKind::Assert"
+bodies = 8
+
+[[construct]]
+construct = "TerminatorKind::Call"
+bodies = 6
+
+[[construct]]
+construct = "TerminatorKind::Goto"
+bodies = 3
+
+[[construct]]
+construct = "TerminatorKind::Return"
+bodies = 11
+
+[[construct]]
+construct = "TerminatorKind::SwitchInt"
+bodies = 3

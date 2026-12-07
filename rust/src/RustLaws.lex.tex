@@ -1,0 +1,94 @@
+\begin{lexlean}{RustLaws}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Mir}
+\importmodule{Natives}
+\importmodule{UorXCore.Laws}
+\importmodule{UorXCore.Syntax}
+\title{Natural number addition}
+\begin{semanticmodule}
+theorem{
+  name: runWithRunning,
+  parameters: [rest : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program, store : UorXCore.Syntax::Store],
+  statement: ((Natives::runWith (rest + 1) mir program (ctor UorXCore.Syntax::Outcome.running store)) = (Natives::runWith rest mir program (Natives::rustStep mir program store))),
+  proof: simplify{definitions: [Natives::runWith]},
+  axioms: [propext]
+}
+
+theorem{
+  name: driveRunning,
+  parameters: [rest : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program, store : UorXCore.Syntax::Store],
+  statement: ((UorXCore.Laws::drive (fun [mir, program] (current : UorXCore.Syntax::Store) => (Natives::rustStep mir program current)) (rest + 1) (ctor UorXCore.Syntax::Outcome.running store)) = (UorXCore.Laws::drive (fun [mir, program] (current : UorXCore.Syntax::Store) => (Natives::rustStep mir program current)) rest (Natives::rustStep mir program store))),
+  proof: simplify{definitions: [UorXCore.Laws::drive]},
+  axioms: [propext]
+}
+
+theorem{
+  name: runWithIsDrive,
+  parameters: [fuel : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program, outcome : UorXCore.Syntax::Outcome],
+  statement: ((Natives::runWith fuel mir program outcome) = (UorXCore.Laws::drive (fun [mir, program] (current : UorXCore.Syntax::Store) => (Natives::rustStep mir program current)) fuel outcome)),
+  proof: induction{
+    branches: [
+      {
+        proof: cases{
+          branches: [
+            {proof: simplify{definitions: [Natives::runWith, UorXCore.Laws::drive]}, binders: [store], constructor: running},
+            {proof: simplify{definitions: [Natives::runWith, UorXCore.Laws::drive]}, binders: [value], constructor: returned},
+            {proof: simplify{definitions: [Natives::runWith, UorXCore.Laws::drive]}, binders: [value], constructor: raised},
+            {proof: simplify{definitions: [Natives::runWith, UorXCore.Laws::drive]}, binders: [operation, args, waiting], constructor: effect},
+            {proof: simplify{definitions: [Natives::runWith, UorXCore.Laws::drive]}, binders: [resumption, call], constructor: native},
+            {proof: simplify{definitions: [Natives::runWith, UorXCore.Laws::drive]}, binders: [reason], constructor: ub},
+            {proof: simplify{definitions: [Natives::runWith, UorXCore.Laws::drive]}, binders: [kind], constructor: undefined},
+            {proof: simplify{definitions: [Natives::runWith, UorXCore.Laws::drive]}, binders: [path], constructor: unlinked},
+            {proof: simplify{definitions: [Natives::runWith, UorXCore.Laws::drive]}, binders: [], constructor: aborted},
+            {proof: simplify{definitions: [Natives::runWith, UorXCore.Laws::drive]}, binders: [], constructor: exhausted}
+          ],
+          scrutinee: outcome
+        },
+        binders: [],
+        constructor: zero
+      },
+      {
+        proof: cases{
+          branches: [
+            {proof: simplify{definitions: [driveRunning, hypothesis, runWithRunning]}, binders: [store], constructor: running},
+            {proof: simplify{definitions: [Natives::runWith, UorXCore.Laws::drive]}, binders: [value], constructor: returned},
+            {proof: simplify{definitions: [Natives::runWith, UorXCore.Laws::drive]}, binders: [value], constructor: raised},
+            {proof: simplify{definitions: [Natives::runWith, UorXCore.Laws::drive]}, binders: [operation, args, waiting], constructor: effect},
+            {proof: simplify{definitions: [Natives::runWith, UorXCore.Laws::drive]}, binders: [resumption, call], constructor: native},
+            {proof: simplify{definitions: [Natives::runWith, UorXCore.Laws::drive]}, binders: [reason], constructor: ub},
+            {proof: simplify{definitions: [Natives::runWith, UorXCore.Laws::drive]}, binders: [kind], constructor: undefined},
+            {proof: simplify{definitions: [Natives::runWith, UorXCore.Laws::drive]}, binders: [path], constructor: unlinked},
+            {proof: simplify{definitions: [Natives::runWith, UorXCore.Laws::drive]}, binders: [], constructor: aborted},
+            {proof: simplify{definitions: [Natives::runWith, UorXCore.Laws::drive]}, binders: [], constructor: exhausted}
+          ],
+          scrutinee: outcome
+        },
+        binders: [rest, hypothesis],
+        constructor: succ
+      }
+    ],
+    generalizing: [outcome],
+    scrutinee: fuel
+  },
+  axioms: [propext]
+}
+
+
+theorem{
+  name: rustDriveMoreFuel,
+  parameters: [extra : Nat, fuel : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program, outcome : UorXCore.Syntax::Outcome],
+  statement: ((UorXCore.Laws::settle (UorXCore.Laws::drive (fun [mir, program] (current : UorXCore.Syntax::Store) => (Natives::rustStep mir program current)) fuel outcome) (UorXCore.Laws::drive (fun [mir, program] (current : UorXCore.Syntax::Store) => (Natives::rustStep mir program current)) (UorXCore.Laws::plus extra fuel) outcome)) = (UorXCore.Laws::drive (fun [mir, program] (current : UorXCore.Syntax::Store) => (Natives::rustStep mir program current)) (UorXCore.Laws::plus extra fuel) outcome)),
+  proof: simplify{definitions: [UorXCore.Laws::moreFuelKeepsTheOutcome]},
+  axioms: [propext]
+}
+
+theorem{
+  name: moreFuelKeepsRustsOutcome,
+  parameters: [extra : Nat, fuel : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program, outcome : UorXCore.Syntax::Outcome],
+  statement: ((UorXCore.Laws::settle (Natives::runWith fuel mir program outcome) (Natives::runWith (UorXCore.Laws::plus extra fuel) mir program outcome)) = (Natives::runWith (UorXCore.Laws::plus extra fuel) mir program outcome)),
+  proof: simplify{definitions: [runWithIsDrive, rustDriveMoreFuel]},
+  axioms: [propext]
+}
+\end{semanticmodule}
+\end{lexlean}

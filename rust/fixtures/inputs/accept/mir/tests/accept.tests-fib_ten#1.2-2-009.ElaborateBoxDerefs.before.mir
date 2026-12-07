@@ -1,0 +1,30 @@
+// MIR for `tests::fib_ten` before ElaborateBoxDerefs
+
+fn tests::fib_ten() -> () {
+    let mut _0: ();
+    let mut _1: u64;
+    let mut _2: u64;
+    let mut _3: (u64, bool);
+    scope 1 {
+    }
+
+    bb0: {
+        StorageLive(_1);
+        StorageLive(_2);
+        _2 = fib(const 10_u32) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        _3 = SubWithOverflow(copy _2, const 55_u64);
+        assert(!move (_3.1: bool), "attempt to compute `{} - {}`, which would overflow", move _2, const 55_u64) -> [success: bb2, unwind continue];
+    }
+
+    bb2: {
+        _1 = move (_3.0: u64);
+        StorageDead(_2);
+        PlaceMention(_1);
+        StorageDead(_1);
+        _0 = const ();
+        return;
+    }
+}

@@ -1,0 +1,139 @@
+\begin{lexlean}{Js.Driver}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Js.Constants}
+\importmodule{UorXCore.Syntax}
+\importmodule{UorXCore.Eval}
+\importmodule{Js.Syntax}
+\importmodule{Js.Values}
+\importmodule{Js.Lower}
+\importmodule{Js.Runtime}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: valueText,
+  parameters: [v : UorXCore.Syntax::Value],
+  result: String,
+  body: (if ((Js.Runtime::kindOf v) =? (Js.Constants::kindString)) then (Js.Values::unitsText (Js.Runtime::codesOf v)) else "a value that is not a string"),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: outcomeText,
+  parameters: [o : UorXCore.Syntax::Outcome],
+  result: String,
+  body: (match o
+    | UorXCore.Syntax::Outcome.running s => "running"
+    | UorXCore.Syntax::Outcome.returned v => (valueText v)
+    | UorXCore.Syntax::Outcome.raised v => (Js.Syntax::textAppend "uncaught " (valueText v))
+    | UorXCore.Syntax::Outcome.effect op args st => (Js.Syntax::textAppend "effect " (Js.Syntax::textAppend op (Js.Syntax::textAppend " " (valueText (match args
+      | List.nil => (ctor UorXCore.Syntax::Value.unit)
+      | List.cons h t => (Js.Runtime::nthOr (Js.Runtime::tupleOf h) 0))))))
+    | UorXCore.Syntax::Outcome.native r c => (Js.Syntax::textAppend "native " (project c name))
+    | UorXCore.Syntax::Outcome.ub why => (Js.Syntax::textAppend "ub " why)
+    | UorXCore.Syntax::Outcome.undefined what => (Js.Syntax::textAppend "undefined " what)
+    | UorXCore.Syntax::Outcome.unlinked path => (Js.Syntax::textAppend "unlinked " path)
+    | UorXCore.Syntax::Outcome.aborted => "aborted"
+    | UorXCore.Syntax::Outcome.exhausted => "exhausted"),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: drive,
+  parameters: [rounds : Nat, program : UorXCore.Syntax::Program, outcome : UorXCore.Syntax::Outcome],
+  result: UorXCore.Syntax::Outcome,
+  body: (match rounds
+    | Nat.zero => (match outcome
+    | UorXCore.Syntax::Outcome.running u1 => outcome
+    | UorXCore.Syntax::Outcome.returned u2 => outcome
+    | UorXCore.Syntax::Outcome.raised u3 => outcome
+    | UorXCore.Syntax::Outcome.effect u4 u5 u6 => outcome
+    | UorXCore.Syntax::Outcome.native r c => (ctor UorXCore.Syntax::Outcome.exhausted)
+    | UorXCore.Syntax::Outcome.ub u7 => outcome
+    | UorXCore.Syntax::Outcome.undefined u8 => outcome
+    | UorXCore.Syntax::Outcome.unlinked u9 => outcome
+    | UorXCore.Syntax::Outcome.aborted => outcome
+    | UorXCore.Syntax::Outcome.exhausted => outcome)
+    | Nat.succ rest => (match outcome
+    | UorXCore.Syntax::Outcome.running u10 => outcome
+    | UorXCore.Syntax::Outcome.returned u11 => outcome
+    | UorXCore.Syntax::Outcome.raised u12 => outcome
+    | UorXCore.Syntax::Outcome.effect u13 u14 u15 => outcome
+    | UorXCore.Syntax::Outcome.native r c => (drive rest program (UorXCore.Eval::resumeNative (project c fuel) program r c (Js.Runtime::step c)))
+    | UorXCore.Syntax::Outcome.ub u16 => outcome
+    | UorXCore.Syntax::Outcome.undefined u17 => outcome
+    | UorXCore.Syntax::Outcome.unlinked u18 => outcome
+    | UorXCore.Syntax::Outcome.aborted => outcome
+    | UorXCore.Syntax::Outcome.exhausted => outcome)),
+  axioms: [Classical.choice, Quot.sound, propext],
+  recursive_argument: rounds
+}
+
+definition{
+  name: stepOnce,
+  parameters: [program : UorXCore.Syntax::Program, store : UorXCore.Syntax::Store],
+  result: UorXCore.Syntax::Outcome,
+  body: (let o : UorXCore.Syntax::Outcome := (UorXCore.Eval::stepStore program store); (match o
+    | UorXCore.Syntax::Outcome.running u19 => o
+    | UorXCore.Syntax::Outcome.returned u20 => o
+    | UorXCore.Syntax::Outcome.raised u21 => o
+    | UorXCore.Syntax::Outcome.effect u22 u23 u24 => o
+    | UorXCore.Syntax::Outcome.native r c => (UorXCore.Eval::nativeAnswer r c (Js.Runtime::step c))
+    | UorXCore.Syntax::Outcome.ub u25 => o
+    | UorXCore.Syntax::Outcome.undefined u26 => o
+    | UorXCore.Syntax::Outcome.unlinked u27 => o
+    | UorXCore.Syntax::Outcome.aborted => o
+    | UorXCore.Syntax::Outcome.exhausted => o)),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: runScript,
+  parameters: [fuel : Nat, script : Js.Syntax::Script],
+  result: UorXCore.Syntax::Outcome,
+  body: (let program : UorXCore.Syntax::Program := (Js.Lower::lowerScript script); (drive fuel program (UorXCore.Eval::run fuel program "js/main" (nil UorXCore.Syntax::Value)))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: runText,
+  parameters: [fuel : Nat, script : Js.Syntax::Script],
+  result: String,
+  body: (outcomeText (runScript fuel script)),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: continueLoad,
+  parameters: [fuel : Nat, program : UorXCore.Syntax::Program, store : UorXCore.Syntax::Store],
+  result: UorXCore.Syntax::Outcome,
+  body: (drive fuel program (UorXCore.Eval::continueWith fuel program store)),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: resumeHost,
+  parameters: [fuel : Nat, program : UorXCore.Syntax::Program, store : UorXCore.Syntax::Store, value : UorXCore.Syntax::Value],
+  result: UorXCore.Syntax::Outcome,
+  body: (drive fuel program (UorXCore.Eval::resumeEffect fuel program store value)),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: withMain,
+  parameters: [store : UorXCore.Syntax::Store, main : UorXCore.Syntax::Body],
+  result: UorXCore.Syntax::Store,
+  body: (match (project store frames)
+    | List.nil => store
+    | List.cons f t => (record UorXCore.Syntax::Store {frames := (cons (record UorXCore.Syntax::Frame {body := main, block := (project f block), statement := (project f statement), locals := (project f locals), destination := (project f destination), target := (project f target), unwind := (project f unwind), onReturn := (project f onReturn), context := (project f context), caller := (project f caller)}) t), heap := (project store heap), state := (project store state)}))
+}
+
+definition{
+  name: fromCheckpoint,
+  parameters: [fuel : Nat, program : UorXCore.Syntax::Program, checkpoint : UorXCore.Syntax::Store, script : Js.Syntax::Script],
+  result: UorXCore.Syntax::Outcome,
+  body: (resumeHost fuel program (withMain checkpoint (Js.Lower::programMain script)) (ctor UorXCore.Syntax::Value.unit)),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

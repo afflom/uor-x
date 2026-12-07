@@ -1,0 +1,6 @@
+name = "UorXApp"
+version = "0.1.0"
+defaultTargets = ["UorXApp"]
+
+[[lean_lib]]
+name = "UorXApp"

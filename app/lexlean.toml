@@ -1,0 +1,51 @@
+spec = "lexlean/project/1"
+name = "uor-x-app"
+language = "1.2"
+module_prefix = "UorXApp"
+source_roots = ["src"]
+entrypoints = ["src/App/Bundle/Archive.lex.tex", "src/App/Bundle/Bag.lex.tex", "src/App/Bundle/Crc.lex.tex", "src/App/Bundle/Digest.lex.tex", "src/App/Container.lex.tex", "src/App/Decode/Core.lex.tex", "src/App/Decode/Js.lex.tex", "src/App/Decode/Mir.lex.tex", "src/App/Decode/Structure.lex.tex", "src/App/Decode/Term.lex.tex", "src/App/Decode/TermChecks.lex.tex", "src/App/Drive.lex.tex", "src/App/Export.lex.tex", "src/App/Generate.lex.tex", "src/App/Holo.lex.tex", "src/App/Language.lex.tex", "src/App/Language/Core.lex.tex", "src/App/Language/JavaScript.lex.tex", "src/App/Language/Rust.lex.tex", "src/App/Load/Core.lex.tex", "src/App/Load/JavaScript.lex.tex", "src/App/Load/Rust.lex.tex", "src/App/Model.lex.tex", "src/App/Read/Cargo.lex.tex", "src/App/Read/Json.lex.tex", "src/App/Read/Npm.lex.tex", "src/App/Read/Toml.lex.tex", "src/App/Read/Tsconfig.lex.tex"]
+build_root = ".lexlean"
+lockfile = "lexlean.lock"
+lean_workspace = "."
+lean_toolchain = "leanprover/lean4:v4.32.1"
+
+[[lexicon_source]]
+package = "lexlean.std.nat"
+kind = "builtin"
+
+[[source_package]]
+package = "core"
+version = "0.1.0"
+kind = "path"
+path = "core"
+
+[[source_package]]
+package = "facets"
+version = "0.1.0"
+kind = "path"
+path = "facets"
+
+[[source_package]]
+package = "js"
+version = "0.1.0"
+kind = "path"
+path = "js"
+
+[[source_package]]
+package = "rust"
+version = "0.1.0"
+kind = "path"
+path = "rust"
+
+[limits]
+max_file_bytes = 6249771
+max_total_source_bytes = 8568531
+max_primitive_atoms = 8568531
+max_token_lattice_edges = 8568531
+max_parse_states = 8568531
+max_ir_nodes = 8568531
+max_scope_depth = 6249771
+max_import_depth = 75
+max_diagnostics = 8568531
+max_child_output_bytes = 9223372036854775807
+child_timeout_ms = 9223372036854775807

@@ -1,0 +1,114 @@
+\begin{lexlean}{CoreBoolIdentity}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Mir}
+\importmodule{Natives}
+\importmodule{CoreMir.BoolPart0}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: program,
+  parameters: [],
+  result: Mir::Program,
+  body: (record Mir::Program {bodies := (prim append (prim append (cons (CoreMir.BoolPart0::b21e6bdfad85904a19225d50993597f35) (nil Mir::Body)) (cons (CoreMir.BoolPart0::b8ffa9a2400205d5dd8879bd2a3e54da7) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CoreMir.BoolPart0::be20341a5a4099d3a455849bc675641fe) (nil Mir::Body)) (cons (CoreMir.BoolPart0::be425c1f7a6dc71e9a0b4e0c088e83df9) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)), dictionary := (nil Mir::Binding), ubChecks := false, contractChecks := false, overflowChecks := true, pointerWidth := 64, bigEndian := false, globals := 0})
+}
+
+definition{
+  name: own,
+  parameters: [],
+  result: Mir::Program,
+  body: (record Mir::Program {bodies := (prim append (prim append (cons (CoreMir.BoolPart0::b21e6bdfad85904a19225d50993597f35) (nil Mir::Body)) (cons (CoreMir.BoolPart0::b8ffa9a2400205d5dd8879bd2a3e54da7) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CoreMir.BoolPart0::be20341a5a4099d3a455849bc675641fe) (nil Mir::Body)) (cons (CoreMir.BoolPart0::be425c1f7a6dc71e9a0b4e0c088e83df9) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)), dictionary := (nil Mir::Binding), ubChecks := false, contractChecks := false, overflowChecks := true, pointerWidth := 64, bigEndian := false, globals := 0})
+}
+
+definition{
+  name: args0x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (nil Mir::Value)
+}
+
+definition{
+  name: case0x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same0x0", arity := 0, locals := (cons (ctor Mir::Ty.other "result::Result<(), E>") (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::ok_or") (nil Mir::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same0x0,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::ok_or" (args0x0)) = (Mir::evaluate 8 (program) "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::ok_or" (args0x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args1x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (nil Mir::Value)
+}
+
+definition{
+  name: case1x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same1x0", arity := 0, locals := (cons (ctor Mir::Ty.other "option::Option<T>") (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::then_some") (nil Mir::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same1x0,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::then_some" (args1x0)) = (Mir::evaluate 8 (program) "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::then_some" (args1x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args2x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (nil Mir::Value)
+}
+
+definition{
+  name: case2x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same2x0", arity := 0, locals := (cons (ctor Mir::Ty.other "result::Result<(), E>") (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::ok_or_else") (nil Mir::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same2x0,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::ok_or_else" (args2x0)) = (Mir::evaluate 8 (program) "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::ok_or_else" (args2x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args3x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (nil Mir::Value)
+}
+
+definition{
+  name: case3x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same3x0", arity := 0, locals := (cons (ctor Mir::Ty.other "option::Option<T>") (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::then") (nil Mir::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same3x0,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::then" (args3x0)) = (Mir::evaluate 8 (program) "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::then" (args3x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: cases,
+  parameters: [],
+  result: Mir::Program,
+  body: (record Mir::Program {bodies := (prim append (prim append (prim append (cons (CoreMir.BoolPart0::b21e6bdfad85904a19225d50993597f35) (nil Mir::Body)) (cons (CoreMir.BoolPart0::b8ffa9a2400205d5dd8879bd2a3e54da7) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CoreMir.BoolPart0::be20341a5a4099d3a455849bc675641fe) (nil Mir::Body)) (cons (CoreMir.BoolPart0::be425c1f7a6dc71e9a0b4e0c088e83df9) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (case0x0) (nil Mir::Body)) (cons (case1x0) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case2x0) (nil Mir::Body)) (cons (case3x0) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)), dictionary := (nil Mir::Binding), ubChecks := false, contractChecks := false, overflowChecks := true, pointerWidth := 64, bigEndian := false, globals := 0})
+}
+\end{semanticmodule}
+\end{lexlean}

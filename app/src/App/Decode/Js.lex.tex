@@ -1,0 +1,828 @@
+\begin{lexlean}{App.Decode.Js}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXJs.Js.Syntax}
+\importmodule{App.Decode.Term}
+\importmodule{UorXFacets.Facets.Text}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: decodeUnaryOp,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXJs.Js.Syntax::UnaryOp),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXJs.Js.Syntax::UnaryOp])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x556e6172794f702e6e6567 0) then (ctor Option.some [UorXJs.Js.Syntax::UnaryOp] (ctor UorXJs.Js.Syntax::UnaryOp.neg)) else (if (App.Decode.Term::isConstructor items 0x556e6172794f702e706c7573 0) then (ctor Option.some [UorXJs.Js.Syntax::UnaryOp] (ctor UorXJs.Js.Syntax::UnaryOp.plus)) else (if (App.Decode.Term::isConstructor items 0x556e6172794f702e6c6f676963616c4e6f74 0) then (ctor Option.some [UorXJs.Js.Syntax::UnaryOp] (ctor UorXJs.Js.Syntax::UnaryOp.logicalNot)) else (if (App.Decode.Term::isConstructor items 0x556e6172794f702e6269744e6f74 0) then (ctor Option.some [UorXJs.Js.Syntax::UnaryOp] (ctor UorXJs.Js.Syntax::UnaryOp.bitNot)) else (if (App.Decode.Term::isConstructor items 0x556e6172794f702e747970654f66 0) then (ctor Option.some [UorXJs.Js.Syntax::UnaryOp] (ctor UorXJs.Js.Syntax::UnaryOp.typeOf)) else (if (App.Decode.Term::isConstructor items 0x556e6172794f702e766f6964 0) then (ctor Option.some [UorXJs.Js.Syntax::UnaryOp] (ctor UorXJs.Js.Syntax::UnaryOp.void)) else (ctor Option.none [UorXJs.Js.Syntax::UnaryOp])))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXJs.Js.Syntax::UnaryOp])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXJs.Js.Syntax::UnaryOp])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXJs.Js.Syntax::UnaryOp])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXJs.Js.Syntax::UnaryOp])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXJs.Js.Syntax::UnaryOp])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXJs.Js.Syntax::UnaryOp]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeBinaryOp,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXJs.Js.Syntax::BinaryOp),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXJs.Js.Syntax::BinaryOp])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x42696e6172794f702e616464 0) then (ctor Option.some [UorXJs.Js.Syntax::BinaryOp] (ctor UorXJs.Js.Syntax::BinaryOp.add)) else (if (App.Decode.Term::isConstructor items 0x42696e6172794f702e737562 0) then (ctor Option.some [UorXJs.Js.Syntax::BinaryOp] (ctor UorXJs.Js.Syntax::BinaryOp.sub)) else (if (App.Decode.Term::isConstructor items 0x42696e6172794f702e6d756c 0) then (ctor Option.some [UorXJs.Js.Syntax::BinaryOp] (ctor UorXJs.Js.Syntax::BinaryOp.mul)) else (if (App.Decode.Term::isConstructor items 0x42696e6172794f702e646976 0) then (ctor Option.some [UorXJs.Js.Syntax::BinaryOp] (ctor UorXJs.Js.Syntax::BinaryOp.div)) else (if (App.Decode.Term::isConstructor items 0x42696e6172794f702e72656d 0) then (ctor Option.some [UorXJs.Js.Syntax::BinaryOp] (ctor UorXJs.Js.Syntax::BinaryOp.rem)) else (if (App.Decode.Term::isConstructor items 0x42696e6172794f702e657870 0) then (ctor Option.some [UorXJs.Js.Syntax::BinaryOp] (ctor UorXJs.Js.Syntax::BinaryOp.exp)) else (if (App.Decode.Term::isConstructor items 0x42696e6172794f702e6c6f6f73654571 0) then (ctor Option.some [UorXJs.Js.Syntax::BinaryOp] (ctor UorXJs.Js.Syntax::BinaryOp.looseEq)) else (if (App.Decode.Term::isConstructor items 0x42696e6172794f702e6c6f6f73654e65 0) then (ctor Option.some [UorXJs.Js.Syntax::BinaryOp] (ctor UorXJs.Js.Syntax::BinaryOp.looseNe)) else (if (App.Decode.Term::isConstructor items 0x42696e6172794f702e7374726963744571 0) then (ctor Option.some [UorXJs.Js.Syntax::BinaryOp] (ctor UorXJs.Js.Syntax::BinaryOp.strictEq)) else (if (App.Decode.Term::isConstructor items 0x42696e6172794f702e7374726963744e65 0) then (ctor Option.some [UorXJs.Js.Syntax::BinaryOp] (ctor UorXJs.Js.Syntax::BinaryOp.strictNe)) else (if (App.Decode.Term::isConstructor items 0x42696e6172794f702e6c74 0) then (ctor Option.some [UorXJs.Js.Syntax::BinaryOp] (ctor UorXJs.Js.Syntax::BinaryOp.lt)) else (if (App.Decode.Term::isConstructor items 0x42696e6172794f702e6c65 0) then (ctor Option.some [UorXJs.Js.Syntax::BinaryOp] (ctor UorXJs.Js.Syntax::BinaryOp.le)) else (if (App.Decode.Term::isConstructor items 0x42696e6172794f702e6774 0) then (ctor Option.some [UorXJs.Js.Syntax::BinaryOp] (ctor UorXJs.Js.Syntax::BinaryOp.gt)) else (if (App.Decode.Term::isConstructor items 0x42696e6172794f702e6765 0) then (ctor Option.some [UorXJs.Js.Syntax::BinaryOp] (ctor UorXJs.Js.Syntax::BinaryOp.ge)) else (if (App.Decode.Term::isConstructor items 0x42696e6172794f702e626974416e64 0) then (ctor Option.some [UorXJs.Js.Syntax::BinaryOp] (ctor UorXJs.Js.Syntax::BinaryOp.bitAnd)) else (if (App.Decode.Term::isConstructor items 0x42696e6172794f702e6269744f72 0) then (ctor Option.some [UorXJs.Js.Syntax::BinaryOp] (ctor UorXJs.Js.Syntax::BinaryOp.bitOr)) else (if (App.Decode.Term::isConstructor items 0x42696e6172794f702e626974586f72 0) then (ctor Option.some [UorXJs.Js.Syntax::BinaryOp] (ctor UorXJs.Js.Syntax::BinaryOp.bitXor)) else (if (App.Decode.Term::isConstructor items 0x42696e6172794f702e73686c 0) then (ctor Option.some [UorXJs.Js.Syntax::BinaryOp] (ctor UorXJs.Js.Syntax::BinaryOp.shl)) else (if (App.Decode.Term::isConstructor items 0x42696e6172794f702e736872 0) then (ctor Option.some [UorXJs.Js.Syntax::BinaryOp] (ctor UorXJs.Js.Syntax::BinaryOp.shr)) else (if (App.Decode.Term::isConstructor items 0x42696e6172794f702e75736872 0) then (ctor Option.some [UorXJs.Js.Syntax::BinaryOp] (ctor UorXJs.Js.Syntax::BinaryOp.ushr)) else (if (App.Decode.Term::isConstructor items 0x42696e6172794f702e696e7374616e63654f66 0) then (ctor Option.some [UorXJs.Js.Syntax::BinaryOp] (ctor UorXJs.Js.Syntax::BinaryOp.instanceOf)) else (if (App.Decode.Term::isConstructor items 0x42696e6172794f702e686173496e 0) then (ctor Option.some [UorXJs.Js.Syntax::BinaryOp] (ctor UorXJs.Js.Syntax::BinaryOp.hasIn)) else (ctor Option.none [UorXJs.Js.Syntax::BinaryOp])))))))))))))))))))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXJs.Js.Syntax::BinaryOp])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXJs.Js.Syntax::BinaryOp])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXJs.Js.Syntax::BinaryOp])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXJs.Js.Syntax::BinaryOp])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXJs.Js.Syntax::BinaryOp])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXJs.Js.Syntax::BinaryOp]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeLogicalOp,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXJs.Js.Syntax::LogicalOp),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXJs.Js.Syntax::LogicalOp])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x4c6f676963616c4f702e636f6e6a756e6374696f6e 0) then (ctor Option.some [UorXJs.Js.Syntax::LogicalOp] (ctor UorXJs.Js.Syntax::LogicalOp.conjunction)) else (if (App.Decode.Term::isConstructor items 0x4c6f676963616c4f702e6469736a756e6374696f6e 0) then (ctor Option.some [UorXJs.Js.Syntax::LogicalOp] (ctor UorXJs.Js.Syntax::LogicalOp.disjunction)) else (if (App.Decode.Term::isConstructor items 0x4c6f676963616c4f702e636f616c65736365 0) then (ctor Option.some [UorXJs.Js.Syntax::LogicalOp] (ctor UorXJs.Js.Syntax::LogicalOp.coalesce)) else (ctor Option.none [UorXJs.Js.Syntax::LogicalOp]))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXJs.Js.Syntax::LogicalOp])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXJs.Js.Syntax::LogicalOp])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXJs.Js.Syntax::LogicalOp])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXJs.Js.Syntax::LogicalOp])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXJs.Js.Syntax::LogicalOp])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXJs.Js.Syntax::LogicalOp]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeUpdateOp,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXJs.Js.Syntax::UpdateOp),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXJs.Js.Syntax::UpdateOp])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x5570646174654f702e696e6372656d656e74 0) then (ctor Option.some [UorXJs.Js.Syntax::UpdateOp] (ctor UorXJs.Js.Syntax::UpdateOp.increment)) else (if (App.Decode.Term::isConstructor items 0x5570646174654f702e64656372656d656e74 0) then (ctor Option.some [UorXJs.Js.Syntax::UpdateOp] (ctor UorXJs.Js.Syntax::UpdateOp.decrement)) else (ctor Option.none [UorXJs.Js.Syntax::UpdateOp])))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXJs.Js.Syntax::UpdateOp])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXJs.Js.Syntax::UpdateOp])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXJs.Js.Syntax::UpdateOp])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXJs.Js.Syntax::UpdateOp])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXJs.Js.Syntax::UpdateOp])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXJs.Js.Syntax::UpdateOp]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeRef,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXJs.Js.Syntax::Ref),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXJs.Js.Syntax::Ref])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x5265662e6c6f63616c 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Ref])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Ref] (ctor UorXJs.Js.Syntax::Ref.local v0))) else (if (App.Decode.Term::isConstructor items 0x5265662e63617074757265 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Ref])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Ref] (ctor UorXJs.Js.Syntax::Ref.capture v0))) else (if (App.Decode.Term::isConstructor items 0x5265662e676c6f62616c 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Ref])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Ref] (ctor UorXJs.Js.Syntax::Ref.global v0))) else (ctor Option.none [UorXJs.Js.Syntax::Ref]))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXJs.Js.Syntax::Ref])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXJs.Js.Syntax::Ref])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXJs.Js.Syntax::Ref])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXJs.Js.Syntax::Ref])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXJs.Js.Syntax::Ref])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXJs.Js.Syntax::Ref]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListNat,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List Nat)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List Nat)] (nil Nat)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List Nat)])
+      | Option.some x => (match (decodeListNat env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List Nat)])
+      | Option.some xs => (ctor Option.some [(List Nat)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListNat env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List Nat)])
+      | Option.some xs => (match (decodeListNat env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List Nat)])
+      | Option.some ys => (ctor Option.some [(List Nat)] (prim append xs ys : (List Nat))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListNat env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List Nat)])
+      | Option.some xs => (match (decodeListNat env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List Nat)])
+      | Option.some ys => (ctor Option.some [(List Nat)] (prim append xs ys : (List Nat))))) else (ctor Option.none [(List Nat)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List Nat)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List Nat)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List Nat)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List Nat)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List Nat)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List Nat)]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeTarget,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXJs.Js.Syntax::Target),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXJs.Js.Syntax::Target])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x5461726765742e62696e64696e67 1) then (match (decodeRef env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Target])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Target] (ctor UorXJs.Js.Syntax::Target.binding v0))) else (if (App.Decode.Term::isConstructor items 0x5461726765742e6d656d626572 2) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Target])
+      | Option.some v0 => (match (decodeListNat env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Target])
+      | Option.some v1 => (ctor Option.some [UorXJs.Js.Syntax::Target] (ctor UorXJs.Js.Syntax::Target.member v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x5461726765742e696e646578 2) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Target])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Target])
+      | Option.some v1 => (ctor Option.some [UorXJs.Js.Syntax::Target] (ctor UorXJs.Js.Syntax::Target.index v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x5461726765742e756e737570706f72746564 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Target])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Target] (ctor UorXJs.Js.Syntax::Target.unsupported v0))) else (ctor Option.none [UorXJs.Js.Syntax::Target])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXJs.Js.Syntax::Target])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXJs.Js.Syntax::Target])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXJs.Js.Syntax::Target])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXJs.Js.Syntax::Target])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXJs.Js.Syntax::Target])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXJs.Js.Syntax::Target]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeKey,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXJs.Js.Syntax::Key),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXJs.Js.Syntax::Key])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x4b65792e737461746963 1) then (match (decodeListNat env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Key])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Key] (ctor UorXJs.Js.Syntax::Key.static v0))) else (if (App.Decode.Term::isConstructor items 0x4b65792e636f6d7075746564 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Key])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Key] (ctor UorXJs.Js.Syntax::Key.computed v0))) else (ctor Option.none [UorXJs.Js.Syntax::Key])))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXJs.Js.Syntax::Key])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXJs.Js.Syntax::Key])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXJs.Js.Syntax::Key])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXJs.Js.Syntax::Key])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXJs.Js.Syntax::Key])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXJs.Js.Syntax::Key]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeProperty,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXJs.Js.Syntax::Property),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXJs.Js.Syntax::Property])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term 0x50726f7065727479)
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Property])
+      | Option.some fields => (match (decodeListNat env more (App.Decode.Term::fieldOf fields 0x6b6579))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Property])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields 0x76616c7565))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Property])
+      | Option.some v1 => (ctor Option.some [UorXJs.Js.Syntax::Property] (record UorXJs.Js.Syntax::Property {key := v0, value := v1})))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeOptionNat,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (Option Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(Option Nat)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x4f7074696f6e2e6e6f6e65 1) then (ctor Option.some [(Option Nat)] (ctor Option.none [Nat])) else (if (App.Decode.Term::isConstructor items 0x4f7074696f6e2e736f6d65 2) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(Option Nat)])
+      | Option.some x => (ctor Option.some [(Option Nat)] (ctor Option.some [Nat] x))) else (ctor Option.none [(Option Nat)])))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(Option Nat)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(Option Nat)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(Option Nat)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(Option Nat)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(Option Nat)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(Option Nat)]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeCase,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXJs.Js.Syntax::Case),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXJs.Js.Syntax::Case])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term 0x43617365)
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Case])
+      | Option.some fields => (match (decodeOptionNat env more (App.Decode.Term::fieldOf fields 0x74657374))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Case])
+      | Option.some v0 => (match (decodeListNat env more (App.Decode.Term::fieldOf fields 0x626f6479))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Case])
+      | Option.some v1 => (ctor Option.some [UorXJs.Js.Syntax::Case] (record UorXJs.Js.Syntax::Case {test := v0, body := v1})))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeListProperty,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXJs.Js.Syntax::Property)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXJs.Js.Syntax::Property)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXJs.Js.Syntax::Property)] (nil UorXJs.Js.Syntax::Property)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeProperty env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Property)])
+      | Option.some x => (match (decodeListProperty env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Property)])
+      | Option.some xs => (ctor Option.some [(List UorXJs.Js.Syntax::Property)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListProperty env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Property)])
+      | Option.some xs => (match (decodeListProperty env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Property)])
+      | Option.some ys => (ctor Option.some [(List UorXJs.Js.Syntax::Property)] (prim append xs ys : (List UorXJs.Js.Syntax::Property))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListProperty env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Property)])
+      | Option.some xs => (match (decodeListProperty env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Property)])
+      | Option.some ys => (ctor Option.some [(List UorXJs.Js.Syntax::Property)] (prim append xs ys : (List UorXJs.Js.Syntax::Property))))) else (ctor Option.none [(List UorXJs.Js.Syntax::Property)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXJs.Js.Syntax::Property)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXJs.Js.Syntax::Property)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXJs.Js.Syntax::Property)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXJs.Js.Syntax::Property)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXJs.Js.Syntax::Property)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXJs.Js.Syntax::Property)]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeOptionBinaryOp,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (Option UorXJs.Js.Syntax::BinaryOp)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(Option UorXJs.Js.Syntax::BinaryOp)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x4f7074696f6e2e6e6f6e65 1) then (ctor Option.some [(Option UorXJs.Js.Syntax::BinaryOp)] (ctor Option.none [UorXJs.Js.Syntax::BinaryOp])) else (if (App.Decode.Term::isConstructor items 0x4f7074696f6e2e736f6d65 2) then (match (decodeBinaryOp env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(Option UorXJs.Js.Syntax::BinaryOp)])
+      | Option.some x => (ctor Option.some [(Option UorXJs.Js.Syntax::BinaryOp)] (ctor Option.some [UorXJs.Js.Syntax::BinaryOp] x))) else (ctor Option.none [(Option UorXJs.Js.Syntax::BinaryOp)])))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(Option UorXJs.Js.Syntax::BinaryOp)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(Option UorXJs.Js.Syntax::BinaryOp)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(Option UorXJs.Js.Syntax::BinaryOp)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(Option UorXJs.Js.Syntax::BinaryOp)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(Option UorXJs.Js.Syntax::BinaryOp)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(Option UorXJs.Js.Syntax::BinaryOp)]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeOptionString,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (Option String)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(Option String)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x4f7074696f6e2e6e6f6e65 1) then (ctor Option.some [(Option String)] (ctor Option.none [String])) else (if (App.Decode.Term::isConstructor items 0x4f7074696f6e2e736f6d65 2) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(Option String)])
+      | Option.some x => (ctor Option.some [(Option String)] (ctor Option.some [String] x))) else (ctor Option.none [(Option String)])))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(Option String)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(Option String)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(Option String)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(Option String)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(Option String)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(Option String)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeOptionListNat,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (Option (List Nat))),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(Option (List Nat))])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x4f7074696f6e2e6e6f6e65 1) then (ctor Option.some [(Option (List Nat))] (ctor Option.none [(List Nat)])) else (if (App.Decode.Term::isConstructor items 0x4f7074696f6e2e736f6d65 2) then (match (decodeListNat env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(Option (List Nat))])
+      | Option.some x => (ctor Option.some [(Option (List Nat))] (ctor Option.some [(List Nat)] x))) else (ctor Option.none [(Option (List Nat))])))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(Option (List Nat))])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(Option (List Nat))])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(Option (List Nat))])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(Option (List Nat))])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(Option (List Nat))])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(Option (List Nat))]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeListCase,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXJs.Js.Syntax::Case)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXJs.Js.Syntax::Case)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXJs.Js.Syntax::Case)] (nil UorXJs.Js.Syntax::Case)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeCase env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Case)])
+      | Option.some x => (match (decodeListCase env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Case)])
+      | Option.some xs => (ctor Option.some [(List UorXJs.Js.Syntax::Case)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListCase env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Case)])
+      | Option.some xs => (match (decodeListCase env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Case)])
+      | Option.some ys => (ctor Option.some [(List UorXJs.Js.Syntax::Case)] (prim append xs ys : (List UorXJs.Js.Syntax::Case))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListCase env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Case)])
+      | Option.some xs => (match (decodeListCase env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Case)])
+      | Option.some ys => (ctor Option.some [(List UorXJs.Js.Syntax::Case)] (prim append xs ys : (List UorXJs.Js.Syntax::Case))))) else (ctor Option.none [(List UorXJs.Js.Syntax::Case)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXJs.Js.Syntax::Case)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXJs.Js.Syntax::Case)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXJs.Js.Syntax::Case)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXJs.Js.Syntax::Case)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXJs.Js.Syntax::Case)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXJs.Js.Syntax::Case)]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeNode,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXJs.Js.Syntax::Node),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXJs.Js.Syntax::Node])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x4e6f64652e6e756d6265724c6974 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.numberLit v0))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e746578744c6974 1) then (match (decodeListNat env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.textLit v0))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e737472696e674c6974 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.stringLit v0))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e626f6f6c4c6974 1) then (match (App.Decode.Term::boolOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.boolLit v0))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e6e756c6c4c6974 0) then (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.nullLit)) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e746869734c6974 0) then (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.thisLit)) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e72656164 1) then (match (decodeRef env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.read v0))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e747970656f66476c6f62616c 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.typeofGlobal v0))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e61727261794c6974 1) then (match (decodeListNat env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.arrayLit v0))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e6f626a6563744c6974 1) then (match (decodeListProperty env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.objectLit v0))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e66756e6374696f6e4c6974 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.functionLit v0))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e756e617279 2) then (match (decodeUnaryOp env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v1 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.unary v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e62696e617279 3) then (match (decodeBinaryOp env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v1 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v2 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.binary v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e6c6f676963616c 3) then (match (decodeLogicalOp env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v1 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v2 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.logical v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e636f6e646974696f6e616c 3) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v1 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v2 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.conditional v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e61737369676e 3) then (match (decodeOptionBinaryOp env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (match (decodeTarget env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v1 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v2 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.assign v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e757064617465 3) then (match (decodeUpdateOp env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (match (App.Decode.Term::boolOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v1 => (match (decodeTarget env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v2 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.update v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e64656c65746550726f70 1) then (match (decodeTarget env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.deleteProp v0))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e6d656d626572 2) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (match (decodeListNat env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v1 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.member v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e696e646578 2) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v1 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.index v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e63616c6c 2) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (match (decodeListNat env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v1 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.call v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e63616c6c4d656d626572 3) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (match (decodeKey env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v1 => (match (decodeListNat env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v2 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.callMember v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e636f6e737472756374 2) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (match (decodeListNat env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v1 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.construct v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e73657175656e6365 1) then (match (decodeListNat env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.sequence v0))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e6578707253746d74 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.exprStmt v0))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e626c6f636b53746d74 1) then (match (decodeListNat env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.blockStmt v0))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e656d70747953746d74 0) then (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.emptyStmt)) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e696653746d74 3) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v1 => (match (decodeOptionNat env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v2 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.ifStmt v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e7768696c6553746d74 2) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v1 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.whileStmt v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e646f5768696c6553746d74 2) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v1 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.doWhileStmt v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e666f7253746d74 4) then (match (decodeOptionNat env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (match (decodeOptionNat env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v1 => (match (decodeOptionNat env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v2 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 5))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v3 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.forStmt v0 v1 v2 v3)))))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e666f72496e53746d74 3) then (match (decodeTarget env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v1 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v2 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.forInStmt v0 v1 v2))))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e72657475726e53746d74 1) then (match (decodeOptionNat env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.returnStmt v0))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e627265616b53746d74 1) then (match (decodeOptionString env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.breakStmt v0))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e636f6e74696e756553746d74 1) then (match (decodeOptionString env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.continueStmt v0))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e7468726f7753746d74 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.throwStmt v0))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e74727953746d74 4) then (match (decodeListNat env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (match (decodeOptionNat env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v1 => (match (decodeOptionListNat env more (App.Decode.Term::argument items 4))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v2 => (match (decodeOptionListNat env more (App.Decode.Term::argument items 5))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v3 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.tryStmt v0 v1 v2 v3)))))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e73776974636853746d74 2) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (match (decodeListCase env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v1 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.switchStmt v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e6c6162656c656453746d74 2) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v1 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.labeledStmt v0 v1)))) else (if (App.Decode.Term::isConstructor items 0x4e6f64652e756e737570706f72746564 1) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Node] (ctor UorXJs.Js.Syntax::Node.unsupported v0))) else (ctor Option.none [UorXJs.Js.Syntax::Node])))))))))))))))))))))))))))))))))))))))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXJs.Js.Syntax::Node])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXJs.Js.Syntax::Node]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeBinding,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXJs.Js.Syntax::Binding),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXJs.Js.Syntax::Binding])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term 0x42696e64696e67)
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Binding])
+      | Option.some fields => (match (App.Decode.Term::stringOf env (App.Decode.Term::fieldOf fields 0x6e616d65))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Binding])
+      | Option.some v0 => (match (App.Decode.Term::boolOf (App.Decode.Term::fieldOf fields 0x6361707475726564))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Binding])
+      | Option.some v1 => (ctor Option.some [UorXJs.Js.Syntax::Binding] (record UorXJs.Js.Syntax::Binding {name := v0, captured := v1})))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeCapture,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXJs.Js.Syntax::Capture),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXJs.Js.Syntax::Capture])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x436170747572652e66726f6d536c6f74 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Capture])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Capture] (ctor UorXJs.Js.Syntax::Capture.fromSlot v0))) else (if (App.Decode.Term::isConstructor items 0x436170747572652e66726f6d43617074757265 1) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Capture])
+      | Option.some v0 => (ctor Option.some [UorXJs.Js.Syntax::Capture] (ctor UorXJs.Js.Syntax::Capture.fromCapture v0))) else (ctor Option.none [UorXJs.Js.Syntax::Capture])))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [UorXJs.Js.Syntax::Capture])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [UorXJs.Js.Syntax::Capture])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXJs.Js.Syntax::Capture])
+      | App.Decode.Term::Term.number value => (ctor Option.none [UorXJs.Js.Syntax::Capture])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [UorXJs.Js.Syntax::Capture])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [UorXJs.Js.Syntax::Capture]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeHoisted,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXJs.Js.Syntax::Hoisted),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXJs.Js.Syntax::Hoisted])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term 0x486f6973746564)
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Hoisted])
+      | Option.some fields => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields 0x736c6f74))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Hoisted])
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields 0x66756e6374696f6e))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Hoisted])
+      | Option.some v1 => (ctor Option.some [UorXJs.Js.Syntax::Hoisted] (record UorXJs.Js.Syntax::Hoisted {slot := v0, function := v1})))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeListBinding,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXJs.Js.Syntax::Binding)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXJs.Js.Syntax::Binding)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXJs.Js.Syntax::Binding)] (nil UorXJs.Js.Syntax::Binding)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeBinding env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Binding)])
+      | Option.some x => (match (decodeListBinding env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Binding)])
+      | Option.some xs => (ctor Option.some [(List UorXJs.Js.Syntax::Binding)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListBinding env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Binding)])
+      | Option.some xs => (match (decodeListBinding env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Binding)])
+      | Option.some ys => (ctor Option.some [(List UorXJs.Js.Syntax::Binding)] (prim append xs ys : (List UorXJs.Js.Syntax::Binding))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListBinding env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Binding)])
+      | Option.some xs => (match (decodeListBinding env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Binding)])
+      | Option.some ys => (ctor Option.some [(List UorXJs.Js.Syntax::Binding)] (prim append xs ys : (List UorXJs.Js.Syntax::Binding))))) else (ctor Option.none [(List UorXJs.Js.Syntax::Binding)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXJs.Js.Syntax::Binding)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXJs.Js.Syntax::Binding)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXJs.Js.Syntax::Binding)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXJs.Js.Syntax::Binding)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXJs.Js.Syntax::Binding)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXJs.Js.Syntax::Binding)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListCapture,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXJs.Js.Syntax::Capture)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXJs.Js.Syntax::Capture)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXJs.Js.Syntax::Capture)] (nil UorXJs.Js.Syntax::Capture)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeCapture env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Capture)])
+      | Option.some x => (match (decodeListCapture env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Capture)])
+      | Option.some xs => (ctor Option.some [(List UorXJs.Js.Syntax::Capture)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListCapture env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Capture)])
+      | Option.some xs => (match (decodeListCapture env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Capture)])
+      | Option.some ys => (ctor Option.some [(List UorXJs.Js.Syntax::Capture)] (prim append xs ys : (List UorXJs.Js.Syntax::Capture))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListCapture env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Capture)])
+      | Option.some xs => (match (decodeListCapture env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Capture)])
+      | Option.some ys => (ctor Option.some [(List UorXJs.Js.Syntax::Capture)] (prim append xs ys : (List UorXJs.Js.Syntax::Capture))))) else (ctor Option.none [(List UorXJs.Js.Syntax::Capture)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXJs.Js.Syntax::Capture)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXJs.Js.Syntax::Capture)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXJs.Js.Syntax::Capture)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXJs.Js.Syntax::Capture)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXJs.Js.Syntax::Capture)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXJs.Js.Syntax::Capture)]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeListHoisted,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXJs.Js.Syntax::Hoisted)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXJs.Js.Syntax::Hoisted)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXJs.Js.Syntax::Hoisted)] (nil UorXJs.Js.Syntax::Hoisted)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeHoisted env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Hoisted)])
+      | Option.some x => (match (decodeListHoisted env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Hoisted)])
+      | Option.some xs => (ctor Option.some [(List UorXJs.Js.Syntax::Hoisted)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListHoisted env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Hoisted)])
+      | Option.some xs => (match (decodeListHoisted env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Hoisted)])
+      | Option.some ys => (ctor Option.some [(List UorXJs.Js.Syntax::Hoisted)] (prim append xs ys : (List UorXJs.Js.Syntax::Hoisted))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListHoisted env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Hoisted)])
+      | Option.some xs => (match (decodeListHoisted env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Hoisted)])
+      | Option.some ys => (ctor Option.some [(List UorXJs.Js.Syntax::Hoisted)] (prim append xs ys : (List UorXJs.Js.Syntax::Hoisted))))) else (ctor Option.none [(List UorXJs.Js.Syntax::Hoisted)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXJs.Js.Syntax::Hoisted)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXJs.Js.Syntax::Hoisted)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXJs.Js.Syntax::Hoisted)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXJs.Js.Syntax::Hoisted)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXJs.Js.Syntax::Hoisted)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXJs.Js.Syntax::Hoisted)]))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeFunction,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXJs.Js.Syntax::Function),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXJs.Js.Syntax::Function])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term 0x46756e6374696f6e)
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Function])
+      | Option.some fields => (match (App.Decode.Term::stringOf env (App.Decode.Term::fieldOf fields 0x6e616d65))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Function])
+      | Option.some v0 => (match (decodeListNat env more (App.Decode.Term::fieldOf fields 0x706172616d73))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Function])
+      | Option.some v1 => (match (decodeListBinding env more (App.Decode.Term::fieldOf fields 0x62696e64696e6773))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Function])
+      | Option.some v2 => (match (decodeListCapture env more (App.Decode.Term::fieldOf fields 0x6361707475726573))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Function])
+      | Option.some v3 => (match (decodeOptionNat env more (App.Decode.Term::fieldOf fields 0x73656c66536c6f74))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Function])
+      | Option.some v4 => (match (decodeOptionNat env more (App.Decode.Term::fieldOf fields 0x617267756d656e7473536c6f74))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Function])
+      | Option.some v5 => (match (decodeListHoisted env more (App.Decode.Term::fieldOf fields 0x686f6973746564))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Function])
+      | Option.some v6 => (match (decodeListNat env more (App.Decode.Term::fieldOf fields 0x626f6479))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Function])
+      | Option.some v7 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields 0x6c696e65))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Function])
+      | Option.some v8 => (match (decodeOptionString env more (App.Decode.Term::fieldOf fields 0x72656675736564))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Function])
+      | Option.some v9 => (ctor Option.some [UorXJs.Js.Syntax::Function] (record UorXJs.Js.Syntax::Function {name := v0, params := v1, bindings := v2, captures := v3, selfSlot := v4, argumentsSlot := v5, hoisted := v6, body := v7, line := v8, refused := v9})))))))))))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListNode,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXJs.Js.Syntax::Node)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXJs.Js.Syntax::Node)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXJs.Js.Syntax::Node)] (nil UorXJs.Js.Syntax::Node)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeNode env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Node)])
+      | Option.some x => (match (decodeListNode env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Node)])
+      | Option.some xs => (ctor Option.some [(List UorXJs.Js.Syntax::Node)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListNode env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Node)])
+      | Option.some xs => (match (decodeListNode env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Node)])
+      | Option.some ys => (ctor Option.some [(List UorXJs.Js.Syntax::Node)] (prim append xs ys : (List UorXJs.Js.Syntax::Node))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListNode env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Node)])
+      | Option.some xs => (match (decodeListNode env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Node)])
+      | Option.some ys => (ctor Option.some [(List UorXJs.Js.Syntax::Node)] (prim append xs ys : (List UorXJs.Js.Syntax::Node))))) else (ctor Option.none [(List UorXJs.Js.Syntax::Node)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXJs.Js.Syntax::Node)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXJs.Js.Syntax::Node)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXJs.Js.Syntax::Node)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXJs.Js.Syntax::Node)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXJs.Js.Syntax::Node)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXJs.Js.Syntax::Node)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListFunction,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List UorXJs.Js.Syntax::Function)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List UorXJs.Js.Syntax::Function)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXJs.Js.Syntax::Function)] (nil UorXJs.Js.Syntax::Function)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeFunction env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Function)])
+      | Option.some x => (match (decodeListFunction env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Function)])
+      | Option.some xs => (ctor Option.some [(List UorXJs.Js.Syntax::Function)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListFunction env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Function)])
+      | Option.some xs => (match (decodeListFunction env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Function)])
+      | Option.some ys => (ctor Option.some [(List UorXJs.Js.Syntax::Function)] (prim append xs ys : (List UorXJs.Js.Syntax::Function))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListFunction env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Function)])
+      | Option.some xs => (match (decodeListFunction env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List UorXJs.Js.Syntax::Function)])
+      | Option.some ys => (ctor Option.some [(List UorXJs.Js.Syntax::Function)] (prim append xs ys : (List UorXJs.Js.Syntax::Function))))) else (ctor Option.none [(List UorXJs.Js.Syntax::Function)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List UorXJs.Js.Syntax::Function)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List UorXJs.Js.Syntax::Function)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List UorXJs.Js.Syntax::Function)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List UorXJs.Js.Syntax::Function)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List UorXJs.Js.Syntax::Function)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List UorXJs.Js.Syntax::Function)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeScript,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXJs.Js.Syntax::Script),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXJs.Js.Syntax::Script])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term 0x536372697074)
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Script])
+      | Option.some fields => (match (decodeListNode env more (App.Decode.Term::fieldOf fields 0x6e6f646573))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Script])
+      | Option.some v0 => (match (decodeListNat env more (App.Decode.Term::fieldOf fields 0x6c696e6573))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Script])
+      | Option.some v1 => (match (decodeListFunction env more (App.Decode.Term::fieldOf fields 0x66756e6374696f6e73))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Script])
+      | Option.some v2 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields 0x656e747279))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Script])
+      | Option.some v3 => (match (decodeOptionNat env more (App.Decode.Term::fieldOf fields 0x726573756c74536c6f74))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Script])
+      | Option.some v4 => (ctor Option.some [UorXJs.Js.Syntax::Script] (record UorXJs.Js.Syntax::Script {nodes := v0, lines := v1, functions := v2, entry := v3, resultSlot := v4}))))))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeListString,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option (List String)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List String)])
+    | Nat.succ more => (match (App.Decode.Term::resolve env term)
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List String)] (nil String)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List String)])
+      | Option.some x => (match (decodeListString env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List String)])
+      | Option.some xs => (ctor Option.some [(List String)] (cons x xs)))) else (if (App.Decode.Term::isAppend items) then (match (decodeListString env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List String)])
+      | Option.some xs => (match (decodeListString env more (App.Decode.Term::argument items 3))
+      | Option.none => (ctor Option.none [(List String)])
+      | Option.some ys => (ctor Option.some [(List String)] (prim append xs ys : (List String))))) else (if (App.Decode.Term::isAppendCall items) then (match (decodeListString env more (App.Decode.Term::argument items 1))
+      | Option.none => (ctor Option.none [(List String)])
+      | Option.some xs => (match (decodeListString env more (App.Decode.Term::argument items 2))
+      | Option.none => (ctor Option.none [(List String)])
+      | Option.some ys => (ctor Option.some [(List String)] (prim append xs ys : (List String))))) else (ctor Option.none [(List String)])))))
+      | App.Decode.Term::Term.braces items => (ctor Option.none [(List String)])
+      | App.Decode.Term::Term.atom word => (ctor Option.none [(List String)])
+      | App.Decode.Term::Term.text bytes => (ctor Option.none [(List String)])
+      | App.Decode.Term::Term.number value => (ctor Option.none [(List String)])
+      | App.Decode.Term::Term.hexBytes bytes => (ctor Option.none [(List String)])
+      | App.Decode.Term::Term.typeArgument text => (ctor Option.none [(List String)]))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeBody,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXJs.Js.Syntax::Body),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXJs.Js.Syntax::Body])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term 0x426f6479)
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Body])
+      | Option.some fields => (match (App.Decode.Term::stringOf env (App.Decode.Term::fieldOf fields 0x70617468))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Body])
+      | Option.some v0 => (match (decodeScript env more (App.Decode.Term::fieldOf fields 0x736372697074))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Body])
+      | Option.some v1 => (match (decodeListNat env more (App.Decode.Term::fieldOf fields 0x7061746873))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Body])
+      | Option.some v2 => (match (decodeListString env more (App.Decode.Term::fieldOf fields 0x6c6f616473))
+      | Option.none => (ctor Option.none [UorXJs.Js.Syntax::Body])
+      | Option.some v3 => (ctor Option.some [UorXJs.Js.Syntax::Body] (record UorXJs.Js.Syntax::Body {path := v0, script := v1, paths := v2, loads := v3})))))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

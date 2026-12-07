@@ -1,0 +1,290 @@
+\begin{lexlean}{Laws}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Eval}
+\importmodule{Syntax}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: drive,
+  parameters: [step : (Fn (Syntax::Store) Syntax::Outcome), fuel : Nat, outcome : Syntax::Outcome],
+  result: Syntax::Outcome,
+  body: (match fuel
+    | Nat.zero => (match outcome
+      | Syntax::Outcome.running store => (ctor Syntax::Outcome.exhausted)
+      | Syntax::Outcome.returned value => (ctor Syntax::Outcome.returned value)
+      | Syntax::Outcome.raised value => (ctor Syntax::Outcome.raised value)
+      | Syntax::Outcome.effect operation args waiting => (ctor Syntax::Outcome.effect operation args waiting)
+      | Syntax::Outcome.native resumption call => (ctor Syntax::Outcome.native resumption call)
+      | Syntax::Outcome.ub reason => (ctor Syntax::Outcome.ub reason)
+      | Syntax::Outcome.undefined kind => (ctor Syntax::Outcome.undefined kind)
+      | Syntax::Outcome.unlinked path => (ctor Syntax::Outcome.unlinked path)
+      | Syntax::Outcome.aborted => (ctor Syntax::Outcome.aborted)
+      | Syntax::Outcome.exhausted => (ctor Syntax::Outcome.exhausted))
+    | Nat.succ rest => (match outcome
+      | Syntax::Outcome.running store => (drive step rest (apply step store))
+      | Syntax::Outcome.returned value => (ctor Syntax::Outcome.returned value)
+      | Syntax::Outcome.raised value => (ctor Syntax::Outcome.raised value)
+      | Syntax::Outcome.effect operation args waiting => (ctor Syntax::Outcome.effect operation args waiting)
+      | Syntax::Outcome.native resumption call => (ctor Syntax::Outcome.native resumption call)
+      | Syntax::Outcome.ub reason => (ctor Syntax::Outcome.ub reason)
+      | Syntax::Outcome.undefined kind => (ctor Syntax::Outcome.undefined kind)
+      | Syntax::Outcome.unlinked path => (ctor Syntax::Outcome.unlinked path)
+      | Syntax::Outcome.aborted => (ctor Syntax::Outcome.aborted)
+      | Syntax::Outcome.exhausted => (ctor Syntax::Outcome.exhausted))),
+  recursive_argument: fuel,
+  executable: true
+}
+
+definition{
+  name: settle,
+  parameters: [earlier : Syntax::Outcome, later : Syntax::Outcome],
+  result: Syntax::Outcome,
+  body: (match earlier
+    | Syntax::Outcome.exhausted => later
+    | Syntax::Outcome.running store => (ctor Syntax::Outcome.running store)
+    | Syntax::Outcome.returned value => (ctor Syntax::Outcome.returned value)
+    | Syntax::Outcome.raised value => (ctor Syntax::Outcome.raised value)
+    | Syntax::Outcome.effect operation args waiting => (ctor Syntax::Outcome.effect operation args waiting)
+    | Syntax::Outcome.native resumption call => (ctor Syntax::Outcome.native resumption call)
+    | Syntax::Outcome.ub reason => (ctor Syntax::Outcome.ub reason)
+    | Syntax::Outcome.undefined kind => (ctor Syntax::Outcome.undefined kind)
+    | Syntax::Outcome.unlinked path => (ctor Syntax::Outcome.unlinked path)
+    | Syntax::Outcome.aborted => (ctor Syntax::Outcome.aborted)),
+  executable: true
+}
+
+definition{
+  name: runFixed,
+  parameters: [fuel : Nat, program : Syntax::Program, store : Syntax::Store],
+  result: Syntax::Outcome,
+  body: (drive (fun [program] (current : Syntax::Store) => (Eval::stepStore program current)) fuel (ctor Syntax::Outcome.running store)),
+  executable: true
+}
+
+theorem{
+  name: plusSucc,
+  parameters: [extra : Nat, count : Nat],
+  statement: ((extra + (count + 1)) = ((extra + count) + 1)),
+  proof: linear_arithmetic{},
+  axioms: [propext]
+}
+
+theorem{
+  name: plusZero,
+  parameters: [extra : Nat],
+  statement: ((extra + 0) = extra),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+definition{
+  name: plus,
+  parameters: [extra : Nat, fuel : Nat],
+  result: Nat,
+  body: (match fuel
+    | Nat.zero => extra
+    | Nat.succ rest => ((plus extra rest) + 1)),
+  recursive_argument: fuel,
+  executable: true
+}
+
+theorem{
+  name: plusIsAdd,
+  parameters: [extra : Nat, fuel : Nat],
+  statement: ((plus extra fuel) = (extra + fuel)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [plus, plusZero]}, binders: [], constructor: zero},
+      {proof: linear_arithmetic{definitions: [plus]}, binders: [rest, hypothesis], constructor: succ}
+    ],
+    scrutinee: fuel
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: driveReturned,
+  parameters: [step : (Fn (Syntax::Store) Syntax::Outcome), fuel : Nat, value : Syntax::Value],
+  statement: ((drive step fuel (ctor Syntax::Outcome.returned value)) = (ctor Syntax::Outcome.returned value)),
+  proof: cases{
+    branches: [
+      {proof: simplify{definitions: [drive]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [drive]}, binders: [rest], constructor: succ}
+    ],
+    scrutinee: fuel
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: driveRaised,
+  parameters: [step : (Fn (Syntax::Store) Syntax::Outcome), fuel : Nat, value : Syntax::Value],
+  statement: ((drive step fuel (ctor Syntax::Outcome.raised value)) = (ctor Syntax::Outcome.raised value)),
+  proof: cases{
+    branches: [
+      {proof: simplify{definitions: [drive]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [drive]}, binders: [rest], constructor: succ}
+    ],
+    scrutinee: fuel
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: driveEffect,
+  parameters: [step : (Fn (Syntax::Store) Syntax::Outcome), fuel : Nat, operation : String, args : (List Syntax::Value), waiting : Syntax::Store],
+  statement: ((drive step fuel (ctor Syntax::Outcome.effect operation args waiting)) = (ctor Syntax::Outcome.effect operation args waiting)),
+  proof: cases{
+    branches: [
+      {proof: simplify{definitions: [drive]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [drive]}, binders: [rest], constructor: succ}
+    ],
+    scrutinee: fuel
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: driveNative,
+  parameters: [step : (Fn (Syntax::Store) Syntax::Outcome), fuel : Nat, resumption : Syntax::Resumption, call : Syntax::NativeCall],
+  statement: ((drive step fuel (ctor Syntax::Outcome.native resumption call)) = (ctor Syntax::Outcome.native resumption call)),
+  proof: cases{
+    branches: [
+      {proof: simplify{definitions: [drive]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [drive]}, binders: [rest], constructor: succ}
+    ],
+    scrutinee: fuel
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: driveUb,
+  parameters: [step : (Fn (Syntax::Store) Syntax::Outcome), fuel : Nat, reason : String],
+  statement: ((drive step fuel (ctor Syntax::Outcome.ub reason)) = (ctor Syntax::Outcome.ub reason)),
+  proof: cases{
+    branches: [
+      {proof: simplify{definitions: [drive]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [drive]}, binders: [rest], constructor: succ}
+    ],
+    scrutinee: fuel
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: driveUndefined,
+  parameters: [step : (Fn (Syntax::Store) Syntax::Outcome), fuel : Nat, kind : String],
+  statement: ((drive step fuel (ctor Syntax::Outcome.undefined kind)) = (ctor Syntax::Outcome.undefined kind)),
+  proof: cases{
+    branches: [
+      {proof: simplify{definitions: [drive]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [drive]}, binders: [rest], constructor: succ}
+    ],
+    scrutinee: fuel
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: driveUnlinked,
+  parameters: [step : (Fn (Syntax::Store) Syntax::Outcome), fuel : Nat, path : String],
+  statement: ((drive step fuel (ctor Syntax::Outcome.unlinked path)) = (ctor Syntax::Outcome.unlinked path)),
+  proof: cases{
+    branches: [
+      {proof: simplify{definitions: [drive]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [drive]}, binders: [rest], constructor: succ}
+    ],
+    scrutinee: fuel
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: driveAborted,
+  parameters: [step : (Fn (Syntax::Store) Syntax::Outcome), fuel : Nat],
+  statement: ((drive step fuel (ctor Syntax::Outcome.aborted)) = (ctor Syntax::Outcome.aborted)),
+  proof: cases{
+    branches: [
+      {proof: simplify{definitions: [drive]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [drive]}, binders: [rest], constructor: succ}
+    ],
+    scrutinee: fuel
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: driveExhausted,
+  parameters: [step : (Fn (Syntax::Store) Syntax::Outcome), fuel : Nat],
+  statement: ((drive step fuel (ctor Syntax::Outcome.exhausted)) = (ctor Syntax::Outcome.exhausted)),
+  proof: cases{
+    branches: [
+      {proof: simplify{definitions: [drive]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [drive]}, binders: [rest], constructor: succ}
+    ],
+    scrutinee: fuel
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: moreFuelKeepsTheOutcome,
+  parameters: [step : (Fn (Syntax::Store) Syntax::Outcome), extra : Nat, fuel : Nat, outcome : Syntax::Outcome],
+  statement: ((settle (drive step fuel outcome) (drive step (plus extra fuel) outcome)) = (drive step (plus extra fuel) outcome)),
+  proof: induction{
+    branches: [
+      {
+        proof: cases{
+          branches: [
+            {proof: simplify{definitions: [drive, plus, settle]}, binders: [store], constructor: running},
+            {proof: simplify{definitions: [drive, driveReturned, plus, settle]}, binders: [value], constructor: returned},
+            {proof: simplify{definitions: [drive, driveRaised, plus, settle]}, binders: [value], constructor: raised},
+            {proof: simplify{definitions: [drive, driveEffect, plus, settle]}, binders: [operation, args, waiting], constructor: effect},
+            {proof: simplify{definitions: [drive, driveNative, plus, settle]}, binders: [resumption, call], constructor: native},
+            {proof: simplify{definitions: [drive, driveUb, plus, settle]}, binders: [reason], constructor: ub},
+            {proof: simplify{definitions: [drive, driveUndefined, plus, settle]}, binders: [kind], constructor: undefined},
+            {proof: simplify{definitions: [drive, driveUnlinked, plus, settle]}, binders: [path], constructor: unlinked},
+            {proof: simplify{definitions: [drive, driveAborted, plus, settle]}, binders: [], constructor: aborted},
+            {proof: simplify{definitions: [drive, driveExhausted, plus, settle]}, binders: [], constructor: exhausted}
+          ],
+          scrutinee: outcome
+        },
+        binders: [],
+        constructor: zero
+      },
+      {
+        proof: cases{
+          branches: [
+            {proof: simplify{definitions: [drive, hypothesis, plus]}, binders: [store], constructor: running},
+            {proof: simplify{definitions: [drive, driveReturned, plus, settle]}, binders: [value], constructor: returned},
+            {proof: simplify{definitions: [drive, driveRaised, plus, settle]}, binders: [value], constructor: raised},
+            {proof: simplify{definitions: [drive, driveEffect, plus, settle]}, binders: [operation, args, waiting], constructor: effect},
+            {proof: simplify{definitions: [drive, driveNative, plus, settle]}, binders: [resumption, call], constructor: native},
+            {proof: simplify{definitions: [drive, driveUb, plus, settle]}, binders: [reason], constructor: ub},
+            {proof: simplify{definitions: [drive, driveUndefined, plus, settle]}, binders: [kind], constructor: undefined},
+            {proof: simplify{definitions: [drive, driveUnlinked, plus, settle]}, binders: [path], constructor: unlinked},
+            {proof: simplify{definitions: [drive, driveAborted, plus, settle]}, binders: [], constructor: aborted},
+            {proof: simplify{definitions: [drive, driveExhausted, plus, settle]}, binders: [], constructor: exhausted}
+          ],
+          scrutinee: outcome
+        },
+        binders: [rest, hypothesis],
+        constructor: succ
+      }
+    ],
+    generalizing: [outcome],
+    scrutinee: fuel
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: steppedMoreFuelKeepsTheOutcome,
+  parameters: [extra : Nat, fuel : Nat, program : Syntax::Program, store : Syntax::Store],
+  statement: ((settle (runFixed fuel program store) (runFixed (plus extra fuel) program store)) = (runFixed (plus extra fuel) program store)),
+  proof: simplify{definitions: [moreFuelKeepsTheOutcome, runFixed]},
+  axioms: [propext]
+}
+\end{semanticmodule}
+\end{lexlean}

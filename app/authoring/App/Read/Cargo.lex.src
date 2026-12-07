@@ -1,0 +1,206 @@
+\begin{lexlean}{App.Read.Cargo}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXFacets.Facets.Text}
+\importmodule{UorXCore.Structure}
+\importmodule{App.Read.Json}
+\importmodule{App.Read.Toml}
+\title{Natural number addition}
+\begin{semanticmodule}
+structure{
+  name: Locked,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: name, type: Bytes}, {name: version, type: Bytes}, {name: source, type: Bytes}, {name: checksum, type: Bytes}, {name: dependencies, type: (List Bytes)}]
+}
+
+definition{
+  name: text,
+  parameters: [entries : (List (Bytes * App.Read.Json::Json)), key : Bytes],
+  result: Bytes,
+  body: (App.Read.Json::textOf (App.Read.Json::lookup entries key)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: texts,
+  parameters: [items : (List App.Read.Json::Json)],
+  result: (List Bytes),
+  body: (match items
+    | List.nil => (nil Bytes)
+    | List.cons head tail => (cons (App.Read.Json::textOf (ctor Option.some [App.Read.Json::Json] head)) (texts tail))),
+  recursive_argument: items
+}
+
+definition{
+  name: locked,
+  parameters: [entries : (List (Bytes * App.Read.Json::Json))],
+  result: Locked,
+  body: (record Locked {name := (text entries b"name"), version := (text entries b"version"), source := (text entries b"source"), checksum := (text entries b"checksum"), dependencies := (texts (App.Read.Json::itemsOf (App.Read.Json::lookup entries b"dependencies")))}),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: lockedAll,
+  parameters: [tables : (List (List (Bytes * App.Read.Json::Json)))],
+  result: (List Locked),
+  body: (match tables
+    | List.nil => (nil Locked)
+    | List.cons head tail => (cons (locked head) (lockedAll tail))),
+  recursive_argument: tables,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: wordEnd,
+  parameters: [value : Bytes, offset : Nat, fuel : Nat],
+  result: Nat,
+  body: (match fuel
+    | Nat.zero => offset
+    | Nat.succ more => (if (((UorXFacets.Facets.Text::byteAt value offset) =? (UorXFacets.Facets.Text::code b" ")) || ((UorXFacets.Facets.Text::byteAt value offset) =? (UorXFacets.Facets.Text::noByte))) then offset else (wordEnd value (offset + 1) more))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: depName,
+  parameters: [reference : Bytes],
+  result: Bytes,
+  body: (UorXFacets.Facets.Text::piece reference 0 (wordEnd reference 0 (prim length reference : Nat))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: depVersion,
+  parameters: [reference : Bytes],
+  result: Bytes,
+  body: (let space : Nat := (wordEnd reference 0 (prim length reference : Nat)); (if (space <? (prim length reference : Nat)) then (UorXFacets.Facets.Text::piece reference (space + 1) (prim subtract (wordEnd reference (space + 1) (prim length reference : Nat)) (space + 1) : Nat)) else 0x)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: matches,
+  parameters: [package : Locked, reference : Bytes],
+  result: Bool,
+  body: ((UorXFacets.Facets.Text::same (project package name) (depName reference)) && (((prim length (depVersion reference) : Nat) =? 0) || (UorXFacets.Facets.Text::same (project package version) (depVersion reference)))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: indexOf,
+  parameters: [packages : (List Locked), reference : Bytes, index : Nat],
+  result: (Option Nat),
+  body: (match packages
+    | List.nil => (ctor Option.none [Nat])
+    | List.cons head tail => (if (matches head reference) then (ctor Option.some [Nat] index) else (indexOf tail reference (index + 1)))),
+  recursive_argument: packages,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: resolve,
+  parameters: [all : (List Locked), references : (List Bytes)],
+  result: (List Nat),
+  body: (match references
+    | List.nil => (nil Nat)
+    | List.cons head tail => (match (indexOf all head 0)
+      | Option.none => (resolve all tail)
+      | Option.some index => (cons index (resolve all tail)))),
+  recursive_argument: references,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: download,
+  parameters: [package : Locked],
+  result: Bytes,
+  body: (let source : Bytes := (project package source); (if ((UorXFacets.Facets.Text::same source b"registry+https://github.com/rust-lang/crates.io-index") || (UorXFacets.Facets.Text::same source b"sparse+https://index.crates.io/")) then (UorXFacets.Facets.Text::join (cons b"https://crates.io/api/v1/crates/" (cons (project package name) (cons b"/" (cons (project package version) (cons b"/download" (nil Bytes))))))) else (if (UorXFacets.Facets.Text::begins source b"git+") then source else 0x))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: toPackage,
+  parameters: [all : (List Locked), package : Locked, rootName : Bytes, rootLicense : Bytes],
+  result: UorXCore.Structure::Package,
+  body: (record UorXCore.Structure::Package {name := (project package name), version := (project package version), ecosystem := (ctor UorXCore.Structure::Ecosystem.cargo), source := (download package), checksum := (if ((prim length (project package checksum) : Nat) =? 0) then (ctor UorXCore.Structure::Checksum.none) else (ctor UorXCore.Structure::Checksum.sha256 (project package checksum))), license := (if (((prim length (project package source) : Nat) =? 0) && (UorXFacets.Facets.Text::same (project package name) rootName)) then rootLicense else 0x), dependencies := (resolve all (project package dependencies)), local := ((prim length (project package source) : Nat) =? 0)}),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: toPackages,
+  parameters: [all : (List Locked), items : (List Locked), rootName : Bytes, rootLicense : Bytes],
+  result: (List UorXCore.Structure::Package),
+  body: (match items
+    | List.nil => (nil UorXCore.Structure::Package)
+    | List.cons head tail => (cons (toPackage all head rootName rootLicense) (toPackages all tail rootName rootLicense))),
+  recursive_argument: items,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: rootIndex,
+  parameters: [items : (List Locked), rootName : Bytes, index : Nat],
+  result: Nat,
+  body: (match items
+    | List.nil => 0
+    | List.cons head tail => (if ((UorXFacets.Facets.Text::same (project head name) rootName) && ((prim length (project head source) : Nat) =? 0)) then index else (rootIndex tail rootName (index + 1)))),
+  recursive_argument: items,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: targetOf,
+  parameters: [entries : (List (Bytes * App.Read.Json::Json)), kind : Bytes, edition : Bytes],
+  result: UorXCore.Structure::Target,
+  body: (record UorXCore.Structure::Target {name := (text entries b"name"), kind := kind, roots := (if ((prim length (text entries b"path") : Nat) =? 0) then (nil Bytes) else (cons (text entries b"path") (nil Bytes))), settings := (if ((prim length edition : Nat) =? 0) then (nil UorXCore.Structure::Setting) else (cons (record UorXCore.Structure::Setting {key := b"edition", value := edition}) (nil UorXCore.Structure::Setting)))}),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: targetsOf,
+  parameters: [tables : (List (List (Bytes * App.Read.Json::Json))), kind : Bytes, edition : Bytes],
+  result: (List UorXCore.Structure::Target),
+  body: (match tables
+    | List.nil => (nil UorXCore.Structure::Target)
+    | List.cons head tail => (cons (targetOf head kind edition) (targetsOf tail kind edition))),
+  recursive_argument: tables,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: appendTargets,
+  parameters: [left : (List UorXCore.Structure::Target), right : (List UorXCore.Structure::Target)],
+  result: (List UorXCore.Structure::Target),
+  body: (match left
+    | List.nil => right
+    | List.cons head tail => (cons head (appendTargets tail right))),
+  recursive_argument: left
+}
+
+definition{
+  name: targets,
+  parameters: [manifest : (List App.Read.Toml::Table)],
+  result: (List UorXCore.Structure::Target),
+  body: (let edition : Bytes := (text (App.Read.Toml::table manifest (cons b"package" (nil Bytes))) b"edition"); (appendTargets (targetsOf (App.Read.Toml::tables manifest (cons b"lib" (nil Bytes))) b"lib" edition) (appendTargets (targetsOf (App.Read.Toml::tables manifest (cons b"bin" (nil Bytes))) b"bin" edition) (appendTargets (targetsOf (App.Read.Toml::tables manifest (cons b"test" (nil Bytes))) b"test" edition) (appendTargets (targetsOf (App.Read.Toml::tables manifest (cons b"example" (nil Bytes))) b"example" edition) (targetsOf (App.Read.Toml::tables manifest (cons b"bench" (nil Bytes))) b"bench" edition)))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: manifestOnly,
+  parameters: [manifest : (List App.Read.Toml::Table)],
+  result: (List Locked),
+  body: (let package : (List (Bytes * App.Read.Json::Json)) := (App.Read.Toml::table manifest (cons b"package" (nil Bytes))); (cons (record Locked {name := (text package b"name"), version := (text package b"version"), source := 0x, checksum := 0x, dependencies := (nil Bytes)}) (nil Locked))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: structure,
+  parameters: [manifest : (List App.Read.Toml::Table), lock : (List App.Read.Toml::Table), namespace : Bytes, created : Bytes],
+  result: UorXCore.Structure::Structure,
+  body: (let package : (List (Bytes * App.Read.Json::Json)) := (App.Read.Toml::table manifest (cons b"package" (nil Bytes))); (let rootName : Bytes := (text package b"name"); (let fromLock : (List Locked) := (lockedAll (App.Read.Toml::tables lock (cons b"package" (nil Bytes)))); (let all : (List Locked) := (match fromLock
+      | List.nil => (manifestOnly manifest)
+      | List.cons head tail => fromLock); (record UorXCore.Structure::Structure {name := rootName, version := (text package b"version"), namespace := namespace, created := created, root := (rootIndex all rootName 0), packages := (toPackages all all rootName (text package b"license")), targets := (targets manifest), modules := (nil UorXCore.Structure::Module), effects := (nil UorXCore.Structure::Effect), tests := (nil UorXCore.Structure::Test)}))))),
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

@@ -1,0 +1,2513 @@
+\begin{lexlean}{CorpusIdentity}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Mir}
+\importmodule{Natives}
+\importmodule{CorpusMir.CratePart0}
+\importmodule{RustLibrary.B0ee1adace9209e47d5dce0fc96cf4a5c}
+\importmodule{RustLibrary.B108cfab0af7a18c5fa7bceb3b9b62599}
+\importmodule{RustLibrary.B15ca1f79add2101089e524dd51957c59}
+\importmodule{RustLibrary.B38b3ba5b60b95f49f49bb09061d79abb}
+\importmodule{RustLibrary.B7b085f1bafeea55785920ea93158208b}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: program,
+  parameters: [],
+  result: Mir::Program,
+  body: (record Mir::Program {bodies := (prim append (prim append (prim append (prim append (prim append (cons (CorpusMir.CratePart0::b035a76cd47a4ce20be34337c95d616b7) (nil Mir::Body)) (cons (CorpusMir.CratePart0::b0390818a9be9360752c96e70a6305b49) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CorpusMir.CratePart0::b03ecbb153b27e28b5a98640fa2bc3049) (nil Mir::Body)) (cons (CorpusMir.CratePart0::b085382574816e9f9a7e6428b20657afb) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (CorpusMir.CratePart0::b1f46ccaf7ec05c05080f4154cd572ead) (nil Mir::Body)) (cons (CorpusMir.CratePart0::b25a35d6947594314183dd9a99d006c02) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CorpusMir.CratePart0::b2822fc7e4c89fb511d496a1c8a27940b) (nil Mir::Body)) (prim append (cons (CorpusMir.CratePart0::b2e5fc79b75136f6132bbaa5700d90a30) (nil Mir::Body)) (cons (CorpusMir.CratePart0::b31c589ebf11787bb610546ef4586c5a5) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (prim append (cons (CorpusMir.CratePart0::b3472dcf31fac9aea64476165bb7d2ae7) (nil Mir::Body)) (cons (CorpusMir.CratePart0::b39314106b1bc88e5872a6057887ec285) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CorpusMir.CratePart0::b408c745bdd85bbfc57a962171faca2d1) (nil Mir::Body)) (prim append (cons (CorpusMir.CratePart0::b41f78c541e61d8bfea85c9cdebdd2965) (nil Mir::Body)) (cons (CorpusMir.CratePart0::b689fb08c5a1b49e24fddacaf740e183f) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (CorpusMir.CratePart0::b6d19da7e50fb113d6c9b8131d6a962a1) (nil Mir::Body)) (cons (CorpusMir.CratePart0::b7756aab74d5e430b0242f4b81d4bc3d8) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CorpusMir.CratePart0::b8689317c740df5d08c82f3277c12442e) (nil Mir::Body)) (prim append (cons (CorpusMir.CratePart0::b8b1a482d7d1dccf6ae4ca2e7b1443700) (nil Mir::Body)) (cons (CorpusMir.CratePart0::b9a48e7636a0bd1200231183e0a16e91a) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (prim append (prim append (cons (CorpusMir.CratePart0::b9a7481ce1504e4908799b231762e32b4) (nil Mir::Body)) (cons (CorpusMir.CratePart0::ba13d1bb72bf168300791732a61e3ced6) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CorpusMir.CratePart0::ba2629259b496a3f63a9b583c11dee8f4) (nil Mir::Body)) (prim append (cons (CorpusMir.CratePart0::ba7f03eeeeabf8d17cb08a7a661aa3cdf) (nil Mir::Body)) (cons (CorpusMir.CratePart0::baa42f5ce7519e194ec723e3ffb85328c) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (CorpusMir.CratePart0::bac0bdad718bf31ac07994dd17330dd5b) (nil Mir::Body)) (cons (CorpusMir.CratePart0::bb2f9434161bedc9de5b65920a1fc8a6a) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CorpusMir.CratePart0::bb940459ea07d2d14e67190e81008028e) (nil Mir::Body)) (prim append (cons (CorpusMir.CratePart0::bbcbcd64c4a338619c845ac8ed58cc7c4) (nil Mir::Body)) (cons (CorpusMir.CratePart0::bbe0f166fb84eb3109a41a8c6cedfd2a6) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (prim append (cons (CorpusMir.CratePart0::bc5250059813923b8711726b2204f4faa) (nil Mir::Body)) (cons (CorpusMir.CratePart0::bcdec2f62402d13e2b70a29126636d1d9) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CorpusMir.CratePart0::be054bf40910807e93b555661c36afe8c) (nil Mir::Body)) (prim append (cons (CorpusMir.CratePart0::be79a0517abfe492cd4ecf1f69e334fa5) (nil Mir::Body)) (cons (CorpusMir.CratePart0::bf3cad2b9fb76b1211149aa66f8ba4ae2) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (RustLibrary.B108cfab0af7a18c5fa7bceb3b9b62599::b108cfab0af7a18c5fa7bceb3b9b62599) (nil Mir::Body)) (cons (RustLibrary.B15ca1f79add2101089e524dd51957c59::b15ca1f79add2101089e524dd51957c59) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (RustLibrary.B0ee1adace9209e47d5dce0fc96cf4a5c::b0ee1adace9209e47d5dce0fc96cf4a5c) (nil Mir::Body)) (prim append (cons (RustLibrary.B38b3ba5b60b95f49f49bb09061d79abb::b38b3ba5b60b95f49f49bb09061d79abb) (nil Mir::Body)) (cons (RustLibrary.B7b085f1bafeea55785920ea93158208b::b7b085f1bafeea55785920ea93158208b) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)), dictionary := (nil Mir::Binding), ubChecks := false, contractChecks := false, overflowChecks := true, pointerWidth := 64, bigEndian := false, globals := 1})
+}
+
+definition{
+  name: own,
+  parameters: [],
+  result: Mir::Program,
+  body: (record Mir::Program {bodies := (prim append (prim append (prim append (prim append (prim append (cons (CorpusMir.CratePart0::b035a76cd47a4ce20be34337c95d616b7) (nil Mir::Body)) (cons (CorpusMir.CratePart0::b0390818a9be9360752c96e70a6305b49) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CorpusMir.CratePart0::b03ecbb153b27e28b5a98640fa2bc3049) (nil Mir::Body)) (cons (CorpusMir.CratePart0::b085382574816e9f9a7e6428b20657afb) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (CorpusMir.CratePart0::b1f46ccaf7ec05c05080f4154cd572ead) (nil Mir::Body)) (cons (CorpusMir.CratePart0::b25a35d6947594314183dd9a99d006c02) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CorpusMir.CratePart0::b2822fc7e4c89fb511d496a1c8a27940b) (nil Mir::Body)) (cons (CorpusMir.CratePart0::b2e5fc79b75136f6132bbaa5700d90a30) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (prim append (cons (CorpusMir.CratePart0::b31c589ebf11787bb610546ef4586c5a5) (nil Mir::Body)) (cons (CorpusMir.CratePart0::b3472dcf31fac9aea64476165bb7d2ae7) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CorpusMir.CratePart0::b39314106b1bc88e5872a6057887ec285) (nil Mir::Body)) (cons (CorpusMir.CratePart0::b408c745bdd85bbfc57a962171faca2d1) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (CorpusMir.CratePart0::b41f78c541e61d8bfea85c9cdebdd2965) (nil Mir::Body)) (cons (CorpusMir.CratePart0::b689fb08c5a1b49e24fddacaf740e183f) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CorpusMir.CratePart0::b6d19da7e50fb113d6c9b8131d6a962a1) (nil Mir::Body)) (prim append (cons (CorpusMir.CratePart0::b7756aab74d5e430b0242f4b81d4bc3d8) (nil Mir::Body)) (cons (CorpusMir.CratePart0::b8689317c740df5d08c82f3277c12442e) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (prim append (prim append (cons (CorpusMir.CratePart0::b8b1a482d7d1dccf6ae4ca2e7b1443700) (nil Mir::Body)) (cons (CorpusMir.CratePart0::b9a48e7636a0bd1200231183e0a16e91a) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CorpusMir.CratePart0::b9a7481ce1504e4908799b231762e32b4) (nil Mir::Body)) (cons (CorpusMir.CratePart0::ba13d1bb72bf168300791732a61e3ced6) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (CorpusMir.CratePart0::ba2629259b496a3f63a9b583c11dee8f4) (nil Mir::Body)) (cons (CorpusMir.CratePart0::ba7f03eeeeabf8d17cb08a7a661aa3cdf) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CorpusMir.CratePart0::baa42f5ce7519e194ec723e3ffb85328c) (nil Mir::Body)) (cons (CorpusMir.CratePart0::bac0bdad718bf31ac07994dd17330dd5b) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (prim append (cons (CorpusMir.CratePart0::bb2f9434161bedc9de5b65920a1fc8a6a) (nil Mir::Body)) (cons (CorpusMir.CratePart0::bb940459ea07d2d14e67190e81008028e) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CorpusMir.CratePart0::bbcbcd64c4a338619c845ac8ed58cc7c4) (nil Mir::Body)) (cons (CorpusMir.CratePart0::bbe0f166fb84eb3109a41a8c6cedfd2a6) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (CorpusMir.CratePart0::bc5250059813923b8711726b2204f4faa) (nil Mir::Body)) (cons (CorpusMir.CratePart0::bcdec2f62402d13e2b70a29126636d1d9) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CorpusMir.CratePart0::be054bf40910807e93b555661c36afe8c) (nil Mir::Body)) (prim append (cons (CorpusMir.CratePart0::be79a0517abfe492cd4ecf1f69e334fa5) (nil Mir::Body)) (cons (CorpusMir.CratePart0::bf3cad2b9fb76b1211149aa66f8ba4ae2) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)), dictionary := (nil Mir::Binding), ubChecks := false, contractChecks := false, overflowChecks := true, pointerWidth := 64, bigEndian := false, globals := 1})
+}
+
+definition{
+  name: args0x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 false 0) (nil Mir::Value))
+}
+
+definition{
+  name: case0x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same0x0", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "closure") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 0)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same0x0,
+  parameters: [],
+  statement: ((Natives::evaluate 64 (program) "closure" (args0x0)) = (Mir::evaluate 64 (program) "closure" (args0x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args0x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 false 1) (nil Mir::Value))
+}
+
+definition{
+  name: case0x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same0x1", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "closure") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 1)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same0x1,
+  parameters: [],
+  statement: ((Natives::evaluate 64 (program) "closure" (args0x1)) = (Mir::evaluate 64 (program) "closure" (args0x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args0x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 false 4294967295) (nil Mir::Value))
+}
+
+definition{
+  name: case0x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same0x2", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "closure") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 4294967295)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same0x2,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (program) "closure" (args0x2)) = (Mir::evaluate 32 (program) "closure" (args0x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args1x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 false 0) (cons (ctor Mir::Value.int 32 false 1) (nil Mir::Value)))
+}
+
+definition{
+  name: case1x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same1x0", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "gcd") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 0)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 1)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same1x0,
+  parameters: [],
+  statement: ((Natives::evaluate 64 (program) "gcd" (args1x0)) = (Mir::evaluate 64 (program) "gcd" (args1x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args1x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 false 1) (cons (ctor Mir::Value.int 32 false 4294967295) (nil Mir::Value)))
+}
+
+definition{
+  name: case1x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same1x1", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "gcd") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 1)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 4294967295)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same1x1,
+  parameters: [],
+  statement: ((Natives::evaluate 64 (program) "gcd" (args1x1)) = (Mir::evaluate 64 (program) "gcd" (args1x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args1x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 false 4294967295) (cons (ctor Mir::Value.int 32 false 0) (nil Mir::Value)))
+}
+
+definition{
+  name: case1x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same1x2", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "gcd") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 4294967295)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 0)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same1x2,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "gcd" (args1x2)) = (Mir::evaluate 16 (program) "gcd" (args1x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args2x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 0) (nil Mir::Value))
+}
+
+definition{
+  name: case2x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same2x0", arity := 0, locals := (cons (ctor Mir::Ty.int 8 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "as_byte") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 0)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same2x0,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "as_byte" (args2x0)) = (Mir::evaluate 8 (program) "as_byte" (args2x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args2x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 1) (nil Mir::Value))
+}
+
+definition{
+  name: case2x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same2x1", arity := 0, locals := (cons (ctor Mir::Ty.int 8 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "as_byte") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 1)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same2x1,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "as_byte" (args2x1)) = (Mir::evaluate 8 (program) "as_byte" (args2x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args2x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 2147483647) (nil Mir::Value))
+}
+
+definition{
+  name: case2x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same2x2", arity := 0, locals := (cons (ctor Mir::Ty.int 8 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "as_byte") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 2147483647)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same2x2,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "as_byte" (args2x2)) = (Mir::evaluate 8 (program) "as_byte" (args2x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args2x3,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 2147483648) (nil Mir::Value))
+}
+
+definition{
+  name: case2x3,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same2x3", arity := 0, locals := (cons (ctor Mir::Ty.int 8 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "as_byte") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 2147483648)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same2x3,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "as_byte" (args2x3)) = (Mir::evaluate 8 (program) "as_byte" (args2x3))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args2x4,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 4294967295) (nil Mir::Value))
+}
+
+definition{
+  name: case2x4,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same2x4", arity := 0, locals := (cons (ctor Mir::Ty.int 8 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "as_byte") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 4294967295)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same2x4,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "as_byte" (args2x4)) = (Mir::evaluate 8 (program) "as_byte" (args2x4))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args3x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 16 true 0) (nil Mir::Value))
+}
+
+definition{
+  name: case3x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same3x0", arity := 0, locals := (cons (ctor Mir::Ty.int 8 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "classify") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 16 true 0)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same3x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "classify" (args3x0)) = (Mir::evaluate 16 (program) "classify" (args3x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args3x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 16 true 1) (nil Mir::Value))
+}
+
+definition{
+  name: case3x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same3x1", arity := 0, locals := (cons (ctor Mir::Ty.int 8 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "classify") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 16 true 1)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same3x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "classify" (args3x1)) = (Mir::evaluate 16 (program) "classify" (args3x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args3x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 16 true 32767) (nil Mir::Value))
+}
+
+definition{
+  name: case3x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same3x2", arity := 0, locals := (cons (ctor Mir::Ty.int 8 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "classify") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 16 true 32767)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same3x2,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "classify" (args3x2)) = (Mir::evaluate 16 (program) "classify" (args3x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args3x3,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 16 true 32768) (nil Mir::Value))
+}
+
+definition{
+  name: case3x3,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same3x3", arity := 0, locals := (cons (ctor Mir::Ty.int 8 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "classify") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 16 true 32768)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same3x3,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "classify" (args3x3)) = (Mir::evaluate 16 (program) "classify" (args3x3))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args3x4,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 16 true 65535) (nil Mir::Value))
+}
+
+definition{
+  name: case3x4,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same3x4", arity := 0, locals := (cons (ctor Mir::Ty.int 8 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "classify") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 16 true 65535)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same3x4,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "classify" (args3x4)) = (Mir::evaluate 16 (program) "classify" (args3x4))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args4x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 0) (nil Mir::Value))
+}
+
+definition{
+  name: case4x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same4x0", arity := 0, locals := (cons (ctor Mir::Ty.other "Sign") (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "sign_of") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 0)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same4x0,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (program) "sign_of" (args4x0)) = (Mir::evaluate 32 (program) "sign_of" (args4x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args4x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 1) (nil Mir::Value))
+}
+
+definition{
+  name: case4x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same4x1", arity := 0, locals := (cons (ctor Mir::Ty.other "Sign") (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "sign_of") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 1)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same4x1,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (program) "sign_of" (args4x1)) = (Mir::evaluate 32 (program) "sign_of" (args4x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args4x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 2147483647) (nil Mir::Value))
+}
+
+definition{
+  name: case4x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same4x2", arity := 0, locals := (cons (ctor Mir::Ty.other "Sign") (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "sign_of") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 2147483647)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same4x2,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (program) "sign_of" (args4x2)) = (Mir::evaluate 32 (program) "sign_of" (args4x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args4x3,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 2147483648) (nil Mir::Value))
+}
+
+definition{
+  name: case4x3,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same4x3", arity := 0, locals := (cons (ctor Mir::Ty.other "Sign") (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "sign_of") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 2147483648)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same4x3,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "sign_of" (args4x3)) = (Mir::evaluate 16 (program) "sign_of" (args4x3))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args4x4,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 4294967295) (nil Mir::Value))
+}
+
+definition{
+  name: case4x4,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same4x4", arity := 0, locals := (cons (ctor Mir::Ty.other "Sign") (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "sign_of") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 4294967295)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same4x4,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "sign_of" (args4x4)) = (Mir::evaluate 16 (program) "sign_of" (args4x4))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args5x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 64 true 0) (nil Mir::Value))
+}
+
+definition{
+  name: case5x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same5x0", arity := 0, locals := (cons (ctor Mir::Ty.int 64 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "neg") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 64 true 0)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same5x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "neg" (args5x0)) = (Mir::evaluate 16 (program) "neg" (args5x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args5x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 64 true 1) (nil Mir::Value))
+}
+
+definition{
+  name: case5x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same5x1", arity := 0, locals := (cons (ctor Mir::Ty.int 64 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "neg") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 64 true 1)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same5x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "neg" (args5x1)) = (Mir::evaluate 16 (program) "neg" (args5x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args5x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 64 true 9223372036854775807) (nil Mir::Value))
+}
+
+definition{
+  name: case5x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same5x2", arity := 0, locals := (cons (ctor Mir::Ty.int 64 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "neg") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 64 true 9223372036854775807)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same5x2,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "neg" (args5x2)) = (Mir::evaluate 16 (program) "neg" (args5x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args5x3,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 64 true 9223372036854775808) (nil Mir::Value))
+}
+
+definition{
+  name: case5x3,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same5x3", arity := 0, locals := (cons (ctor Mir::Ty.int 64 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "neg") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 64 true 9223372036854775808)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same5x3,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "neg" (args5x3)) = (Mir::evaluate 8 (program) "neg" (args5x3))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args5x4,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 64 true 18446744073709551615) (nil Mir::Value))
+}
+
+definition{
+  name: case5x4,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same5x4", arity := 0, locals := (cons (ctor Mir::Ty.int 64 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "neg") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 64 true 18446744073709551615)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same5x4,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "neg" (args5x4)) = (Mir::evaluate 16 (program) "neg" (args5x4))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args6x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 64 false 0) (nil Mir::Value))
+}
+
+definition{
+  name: case6x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same6x0", arity := 0, locals := (cons (ctor Mir::Ty.int 8 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "at") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 64 false 0)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same6x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "at" (args6x0)) = (Mir::evaluate 16 (program) "at" (args6x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args6x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 64 false 1) (nil Mir::Value))
+}
+
+definition{
+  name: case6x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same6x1", arity := 0, locals := (cons (ctor Mir::Ty.int 8 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "at") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 64 false 1)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same6x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "at" (args6x1)) = (Mir::evaluate 16 (program) "at" (args6x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args6x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 64 false 18446744073709551615) (nil Mir::Value))
+}
+
+definition{
+  name: case6x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same6x2", arity := 0, locals := (cons (ctor Mir::Ty.int 8 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "at") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 64 false 18446744073709551615)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same6x2,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "at" (args6x2)) = (Mir::evaluate 8 (program) "at" (args6x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args7x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 false 0) (cons (ctor Mir::Value.int 32 false 1) (nil Mir::Value)))
+}
+
+definition{
+  name: case7x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same7x0", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "shifts") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 0)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 1)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same7x0,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (program) "shifts" (args7x0)) = (Mir::evaluate 32 (program) "shifts" (args7x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args7x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 false 1) (cons (ctor Mir::Value.int 32 false 4294967295) (nil Mir::Value)))
+}
+
+definition{
+  name: case7x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same7x1", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "shifts") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 1)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 4294967295)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same7x1,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (program) "shifts" (args7x1)) = (Mir::evaluate 32 (program) "shifts" (args7x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args7x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 false 4294967295) (cons (ctor Mir::Value.int 32 false 0) (nil Mir::Value)))
+}
+
+definition{
+  name: case7x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same7x2", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "shifts") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 4294967295)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 0)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same7x2,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (program) "shifts" (args7x2)) = (Mir::evaluate 32 (program) "shifts" (args7x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args8x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 64 false 0) (nil Mir::Value))
+}
+
+definition{
+  name: case8x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same8x0", arity := 0, locals := (cons (ctor Mir::Ty.int 8 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "table") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 64 false 0)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same8x0,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (program) "table" (args8x0)) = (Mir::evaluate 32 (program) "table" (args8x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args8x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 64 false 1) (nil Mir::Value))
+}
+
+definition{
+  name: case8x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same8x1", arity := 0, locals := (cons (ctor Mir::Ty.int 8 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "table") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 64 false 1)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same8x1,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (program) "table" (args8x1)) = (Mir::evaluate 32 (program) "table" (args8x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args8x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 64 false 18446744073709551615) (nil Mir::Value))
+}
+
+definition{
+  name: case8x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same8x2", arity := 0, locals := (cons (ctor Mir::Ty.int 8 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "table") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 64 false 18446744073709551615)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same8x2,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (program) "table" (args8x2)) = (Mir::evaluate 32 (program) "table" (args8x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args9x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 8 true 0) (nil Mir::Value))
+}
+
+definition{
+  name: case9x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same9x0", arity := 0, locals := (cons (ctor Mir::Ty.int 64 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "widen") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 true 0)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same9x0,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "widen" (args9x0)) = (Mir::evaluate 8 (program) "widen" (args9x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args9x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 8 true 1) (nil Mir::Value))
+}
+
+definition{
+  name: case9x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same9x1", arity := 0, locals := (cons (ctor Mir::Ty.int 64 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "widen") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 true 1)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same9x1,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "widen" (args9x1)) = (Mir::evaluate 8 (program) "widen" (args9x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args9x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 8 true 127) (nil Mir::Value))
+}
+
+definition{
+  name: case9x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same9x2", arity := 0, locals := (cons (ctor Mir::Ty.int 64 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "widen") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 true 127)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same9x2,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "widen" (args9x2)) = (Mir::evaluate 8 (program) "widen" (args9x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args9x3,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 8 true 128) (nil Mir::Value))
+}
+
+definition{
+  name: case9x3,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same9x3", arity := 0, locals := (cons (ctor Mir::Ty.int 64 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "widen") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 true 128)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same9x3,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "widen" (args9x3)) = (Mir::evaluate 8 (program) "widen" (args9x3))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args9x4,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 8 true 255) (nil Mir::Value))
+}
+
+definition{
+  name: case9x4,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same9x4", arity := 0, locals := (cons (ctor Mir::Ty.int 64 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "widen") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 true 255)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same9x4,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "widen" (args9x4)) = (Mir::evaluate 8 (program) "widen" (args9x4))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args10x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.character 0) (nil Mir::Value))
+}
+
+definition{
+  name: case10x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same10x0", arity := 0, locals := (cons (ctor Mir::Ty.boolean) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "is_digit") (cons (ctor Mir::Operand.constant (ctor Mir::Const.character 0)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same10x0,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "is_digit" (args10x0)) = (Mir::evaluate 8 (program) "is_digit" (args10x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args10x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.character 1) (nil Mir::Value))
+}
+
+definition{
+  name: case10x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same10x1", arity := 0, locals := (cons (ctor Mir::Ty.boolean) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "is_digit") (cons (ctor Mir::Operand.constant (ctor Mir::Const.character 1)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same10x1,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "is_digit" (args10x1)) = (Mir::evaluate 8 (program) "is_digit" (args10x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args10x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.character 1114111) (nil Mir::Value))
+}
+
+definition{
+  name: case10x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same10x2", arity := 0, locals := (cons (ctor Mir::Ty.boolean) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "is_digit") (cons (ctor Mir::Operand.constant (ctor Mir::Const.character 1114111)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same10x2,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "is_digit" (args10x2)) = (Mir::evaluate 8 (program) "is_digit" (args10x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args11x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 0) (cons (ctor Mir::Value.int 32 true 1) (nil Mir::Value)))
+}
+
+definition{
+  name: case11x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same11x0", arity := 0, locals := (cons (ctor Mir::Ty.boolean) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "float_cmp") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 0)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 1)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same11x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "float_cmp" (args11x0)) = (Mir::evaluate 16 (program) "float_cmp" (args11x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args11x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 1) (cons (ctor Mir::Value.int 32 true 2147483647) (nil Mir::Value)))
+}
+
+definition{
+  name: case11x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same11x1", arity := 0, locals := (cons (ctor Mir::Ty.boolean) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "float_cmp") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 1)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 2147483647)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same11x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "float_cmp" (args11x1)) = (Mir::evaluate 16 (program) "float_cmp" (args11x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args11x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 2147483647) (cons (ctor Mir::Value.int 32 true 2147483648) (nil Mir::Value)))
+}
+
+definition{
+  name: case11x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same11x2", arity := 0, locals := (cons (ctor Mir::Ty.boolean) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "float_cmp") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 2147483647)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 2147483648)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same11x2,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "float_cmp" (args11x2)) = (Mir::evaluate 16 (program) "float_cmp" (args11x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args11x3,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 2147483648) (cons (ctor Mir::Value.int 32 true 4294967295) (nil Mir::Value)))
+}
+
+definition{
+  name: case11x3,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same11x3", arity := 0, locals := (cons (ctor Mir::Ty.boolean) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "float_cmp") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 2147483648)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 4294967295)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same11x3,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "float_cmp" (args11x3)) = (Mir::evaluate 16 (program) "float_cmp" (args11x3))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args11x4,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 4294967295) (cons (ctor Mir::Value.int 32 true 0) (nil Mir::Value)))
+}
+
+definition{
+  name: case11x4,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same11x4", arity := 0, locals := (cons (ctor Mir::Ty.boolean) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "float_cmp") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 4294967295)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 0)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same11x4,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "float_cmp" (args11x4)) = (Mir::evaluate 16 (program) "float_cmp" (args11x4))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args12x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.character 0) (nil Mir::Value))
+}
+
+definition{
+  name: case12x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same12x0", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "char_next") (cons (ctor Mir::Operand.constant (ctor Mir::Const.character 0)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same12x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "char_next" (args12x0)) = (Mir::evaluate 16 (program) "char_next" (args12x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args12x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.character 1) (nil Mir::Value))
+}
+
+definition{
+  name: case12x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same12x1", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "char_next") (cons (ctor Mir::Operand.constant (ctor Mir::Const.character 1)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same12x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "char_next" (args12x1)) = (Mir::evaluate 16 (program) "char_next" (args12x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args12x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.character 1114111) (nil Mir::Value))
+}
+
+definition{
+  name: case12x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same12x2", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "char_next") (cons (ctor Mir::Operand.constant (ctor Mir::Const.character 1114111)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same12x2,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "char_next" (args12x2)) = (Mir::evaluate 16 (program) "char_next" (args12x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args13x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 8 true 0) (cons (ctor Mir::Value.int 8 true 1) (nil Mir::Value)))
+}
+
+definition{
+  name: case13x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same13x0", arity := 0, locals := (cons (ctor Mir::Ty.int 8 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "sub_i8") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 true 0)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 true 1)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same13x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "sub_i8" (args13x0)) = (Mir::evaluate 16 (program) "sub_i8" (args13x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args13x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 8 true 1) (cons (ctor Mir::Value.int 8 true 127) (nil Mir::Value)))
+}
+
+definition{
+  name: case13x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same13x1", arity := 0, locals := (cons (ctor Mir::Ty.int 8 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "sub_i8") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 true 1)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 true 127)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same13x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "sub_i8" (args13x1)) = (Mir::evaluate 16 (program) "sub_i8" (args13x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args13x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 8 true 127) (cons (ctor Mir::Value.int 8 true 128) (nil Mir::Value)))
+}
+
+definition{
+  name: case13x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same13x2", arity := 0, locals := (cons (ctor Mir::Ty.int 8 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "sub_i8") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 true 127)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 true 128)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same13x2,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "sub_i8" (args13x2)) = (Mir::evaluate 8 (program) "sub_i8" (args13x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args13x3,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 8 true 128) (cons (ctor Mir::Value.int 8 true 255) (nil Mir::Value)))
+}
+
+definition{
+  name: case13x3,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same13x3", arity := 0, locals := (cons (ctor Mir::Ty.int 8 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "sub_i8") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 true 128)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 true 255)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same13x3,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "sub_i8" (args13x3)) = (Mir::evaluate 16 (program) "sub_i8" (args13x3))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args13x4,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 8 true 255) (cons (ctor Mir::Value.int 8 true 0) (nil Mir::Value)))
+}
+
+definition{
+  name: case13x4,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same13x4", arity := 0, locals := (cons (ctor Mir::Ty.int 8 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "sub_i8") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 true 255)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 true 0)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same13x4,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "sub_i8" (args13x4)) = (Mir::evaluate 16 (program) "sub_i8" (args13x4))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args14x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 8 false 0) (nil Mir::Value))
+}
+
+definition{
+  name: case14x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same14x0", arity := 0, locals := (cons (ctor Mir::Ty.int 64 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "fact") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 false 0)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same14x0,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (program) "fact" (args14x0)) = (Mir::evaluate 32 (program) "fact" (args14x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args14x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 8 false 1) (nil Mir::Value))
+}
+
+definition{
+  name: case14x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same14x1", arity := 0, locals := (cons (ctor Mir::Ty.int 64 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "fact") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 false 1)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same14x1,
+  parameters: [],
+  statement: ((Natives::evaluate 64 (program) "fact" (args14x1)) = (Mir::evaluate 64 (program) "fact" (args14x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args14x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 8 false 255) (nil Mir::Value))
+}
+
+definition{
+  name: case14x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same14x2", arity := 0, locals := (cons (ctor Mir::Ty.int 64 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "fact") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 false 255)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same14x2,
+  parameters: [],
+  statement: ((Natives::evaluate 512 (program) "fact" (args14x2)) = (Mir::evaluate 512 (program) "fact" (args14x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args15x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 16 false 0) (cons (ctor Mir::Value.int 16 false 1) (nil Mir::Value)))
+}
+
+definition{
+  name: case15x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same15x0", arity := 0, locals := (cons (ctor Mir::Ty.int 16 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "rem") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 16 false 0)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 16 false 1)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same15x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "rem" (args15x0)) = (Mir::evaluate 16 (program) "rem" (args15x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args15x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 16 false 1) (cons (ctor Mir::Value.int 16 false 65535) (nil Mir::Value)))
+}
+
+definition{
+  name: case15x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same15x1", arity := 0, locals := (cons (ctor Mir::Ty.int 16 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "rem") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 16 false 1)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 16 false 65535)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same15x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "rem" (args15x1)) = (Mir::evaluate 16 (program) "rem" (args15x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args15x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 16 false 65535) (cons (ctor Mir::Value.int 16 false 0) (nil Mir::Value)))
+}
+
+definition{
+  name: case15x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same15x2", arity := 0, locals := (cons (ctor Mir::Ty.int 16 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "rem") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 16 false 65535)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 16 false 0)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same15x2,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "rem" (args15x2)) = (Mir::evaluate 8 (program) "rem" (args15x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args16x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.boolean false) (cons (ctor Mir::Value.boolean true) (nil Mir::Value)))
+}
+
+definition{
+  name: case16x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same16x0", arity := 0, locals := (cons (ctor Mir::Ty.boolean) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "bool_ops") (cons (ctor Mir::Operand.constant (ctor Mir::Const.boolean false)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.boolean true)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same16x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "bool_ops" (args16x0)) = (Mir::evaluate 16 (program) "bool_ops" (args16x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args16x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.boolean true) (cons (ctor Mir::Value.boolean false) (nil Mir::Value)))
+}
+
+definition{
+  name: case16x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same16x1", arity := 0, locals := (cons (ctor Mir::Ty.boolean) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "bool_ops") (cons (ctor Mir::Operand.constant (ctor Mir::Const.boolean true)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.boolean false)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same16x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "bool_ops" (args16x1)) = (Mir::evaluate 16 (program) "bool_ops" (args16x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args17x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (nil Mir::Value)
+}
+
+definition{
+  name: case17x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same17x0", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "closure::{closure#0}") (nil Mir::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same17x0,
+  parameters: [],
+  statement: ((Natives::evaluate 4 (program) "closure::{closure#0}" (args17x0)) = (Mir::evaluate 4 (program) "closure::{closure#0}" (args17x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args18x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.boolean false) (cons (ctor Mir::Value.int 16 false 1) (cons (ctor Mir::Value.int 16 false 65535) (nil Mir::Value))))
+}
+
+definition{
+  name: case18x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same18x0", arity := 0, locals := (cons (ctor Mir::Ty.int 16 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "pick") (cons (ctor Mir::Operand.constant (ctor Mir::Const.boolean false)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 16 false 1)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 16 false 65535)) (nil Mir::Operand)))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same18x0,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "pick" (args18x0)) = (Mir::evaluate 8 (program) "pick" (args18x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args18x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.boolean true) (cons (ctor Mir::Value.int 16 false 65535) (cons (ctor Mir::Value.int 16 false 0) (nil Mir::Value))))
+}
+
+definition{
+  name: case18x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same18x1", arity := 0, locals := (cons (ctor Mir::Ty.int 16 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "pick") (cons (ctor Mir::Operand.constant (ctor Mir::Const.boolean true)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 16 false 65535)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 16 false 0)) (nil Mir::Operand)))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same18x1,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "pick" (args18x1)) = (Mir::evaluate 8 (program) "pick" (args18x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args18x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.boolean false) (cons (ctor Mir::Value.int 16 false 0) (cons (ctor Mir::Value.int 16 false 1) (nil Mir::Value))))
+}
+
+definition{
+  name: case18x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same18x2", arity := 0, locals := (cons (ctor Mir::Ty.int 16 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "pick") (cons (ctor Mir::Operand.constant (ctor Mir::Const.boolean false)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 16 false 0)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 16 false 1)) (nil Mir::Operand)))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same18x2,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "pick" (args18x2)) = (Mir::evaluate 8 (program) "pick" (args18x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args19x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 8 false 0) (nil Mir::Value))
+}
+
+definition{
+  name: case19x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same19x0", arity := 0, locals := (cons (ctor Mir::Ty.int 8 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "not_bits") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 false 0)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same19x0,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "not_bits" (args19x0)) = (Mir::evaluate 8 (program) "not_bits" (args19x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args19x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 8 false 1) (nil Mir::Value))
+}
+
+definition{
+  name: case19x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same19x1", arity := 0, locals := (cons (ctor Mir::Ty.int 8 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "not_bits") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 false 1)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same19x1,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "not_bits" (args19x1)) = (Mir::evaluate 8 (program) "not_bits" (args19x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args19x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 8 false 255) (nil Mir::Value))
+}
+
+definition{
+  name: case19x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same19x2", arity := 0, locals := (cons (ctor Mir::Ty.int 8 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "not_bits") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 false 255)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same19x2,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "not_bits" (args19x2)) = (Mir::evaluate 8 (program) "not_bits" (args19x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args20x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 0) (cons (ctor Mir::Value.int 32 true 1) (nil Mir::Value)))
+}
+
+definition{
+  name: case20x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same20x0", arity := 0, locals := (cons (ctor Mir::Ty.int 32 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "div") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 0)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 1)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same20x0,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (program) "div" (args20x0)) = (Mir::evaluate 32 (program) "div" (args20x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args20x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 1) (cons (ctor Mir::Value.int 32 true 2147483647) (nil Mir::Value)))
+}
+
+definition{
+  name: case20x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same20x1", arity := 0, locals := (cons (ctor Mir::Ty.int 32 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "div") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 1)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 2147483647)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same20x1,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (program) "div" (args20x1)) = (Mir::evaluate 32 (program) "div" (args20x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args20x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 2147483647) (cons (ctor Mir::Value.int 32 true 2147483648) (nil Mir::Value)))
+}
+
+definition{
+  name: case20x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same20x2", arity := 0, locals := (cons (ctor Mir::Ty.int 32 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "div") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 2147483647)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 2147483648)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same20x2,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (program) "div" (args20x2)) = (Mir::evaluate 32 (program) "div" (args20x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args20x3,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 2147483648) (cons (ctor Mir::Value.int 32 true 4294967295) (nil Mir::Value)))
+}
+
+definition{
+  name: case20x3,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same20x3", arity := 0, locals := (cons (ctor Mir::Ty.int 32 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "div") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 2147483648)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 4294967295)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same20x3,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "div" (args20x3)) = (Mir::evaluate 16 (program) "div" (args20x3))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args20x4,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 4294967295) (cons (ctor Mir::Value.int 32 true 0) (nil Mir::Value)))
+}
+
+definition{
+  name: case20x4,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same20x4", arity := 0, locals := (cons (ctor Mir::Ty.int 32 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "div") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 4294967295)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 0)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same20x4,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "div" (args20x4)) = (Mir::evaluate 16 (program) "div" (args20x4))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args21x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 0) (nil Mir::Value))
+}
+
+definition{
+  name: case21x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same21x0", arity := 0, locals := (cons (ctor Mir::Ty.int 8 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "sign") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 0)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same21x0,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (program) "sign" (args21x0)) = (Mir::evaluate 32 (program) "sign" (args21x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args21x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 1) (nil Mir::Value))
+}
+
+definition{
+  name: case21x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same21x1", arity := 0, locals := (cons (ctor Mir::Ty.int 8 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "sign") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 1)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same21x1,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (program) "sign" (args21x1)) = (Mir::evaluate 32 (program) "sign" (args21x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args21x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 2147483647) (nil Mir::Value))
+}
+
+definition{
+  name: case21x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same21x2", arity := 0, locals := (cons (ctor Mir::Ty.int 8 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "sign") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 2147483647)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same21x2,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (program) "sign" (args21x2)) = (Mir::evaluate 32 (program) "sign" (args21x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args21x3,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 2147483648) (nil Mir::Value))
+}
+
+definition{
+  name: case21x3,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same21x3", arity := 0, locals := (cons (ctor Mir::Ty.int 8 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "sign") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 2147483648)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same21x3,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (program) "sign" (args21x3)) = (Mir::evaluate 32 (program) "sign" (args21x3))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args21x4,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 4294967295) (nil Mir::Value))
+}
+
+definition{
+  name: case21x4,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same21x4", arity := 0, locals := (cons (ctor Mir::Ty.int 8 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "sign") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 4294967295)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same21x4,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (program) "sign" (args21x4)) = (Mir::evaluate 32 (program) "sign" (args21x4))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args22x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (nil Mir::Value)
+}
+
+definition{
+  name: case22x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same22x0", arity := 0, locals := (cons (ctor Mir::Ty.other "[u8; 3]") (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "TABLE") (nil Mir::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same22x0,
+  parameters: [],
+  statement: ((Natives::evaluate 2 (program) "TABLE" (args22x0)) = (Mir::evaluate 2 (program) "TABLE" (args22x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args23x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 false 0) (cons (ctor Mir::Value.int 32 false 1) (nil Mir::Value)))
+}
+
+definition{
+  name: case23x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same23x0", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "add") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 0)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 1)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same23x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "add" (args23x0)) = (Mir::evaluate 16 (program) "add" (args23x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args23x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 false 1) (cons (ctor Mir::Value.int 32 false 4294967295) (nil Mir::Value)))
+}
+
+definition{
+  name: case23x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same23x1", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "add") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 1)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 4294967295)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same23x1,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "add" (args23x1)) = (Mir::evaluate 8 (program) "add" (args23x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args23x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 false 4294967295) (cons (ctor Mir::Value.int 32 false 0) (nil Mir::Value)))
+}
+
+definition{
+  name: case23x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same23x2", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "add") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 4294967295)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 0)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same23x2,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "add" (args23x2)) = (Mir::evaluate 16 (program) "add" (args23x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args24x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 8 false 0) (cons (ctor Mir::Value.int 8 false 1) (cons (ctor Mir::Value.int 8 false 255) (nil Mir::Value))))
+}
+
+definition{
+  name: case24x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same24x0", arity := 0, locals := (cons (ctor Mir::Ty.int 8 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "max3") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 false 0)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 false 1)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 false 255)) (nil Mir::Operand)))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same24x0,
+  parameters: [],
+  statement: ((Natives::evaluate 64 (program) "max3" (args24x0)) = (Mir::evaluate 64 (program) "max3" (args24x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args24x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 8 false 1) (cons (ctor Mir::Value.int 8 false 255) (cons (ctor Mir::Value.int 8 false 0) (nil Mir::Value))))
+}
+
+definition{
+  name: case24x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same24x1", arity := 0, locals := (cons (ctor Mir::Ty.int 8 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "max3") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 false 1)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 false 255)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 false 0)) (nil Mir::Operand)))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same24x1,
+  parameters: [],
+  statement: ((Natives::evaluate 64 (program) "max3" (args24x1)) = (Mir::evaluate 64 (program) "max3" (args24x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args24x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 8 false 255) (cons (ctor Mir::Value.int 8 false 0) (cons (ctor Mir::Value.int 8 false 1) (nil Mir::Value))))
+}
+
+definition{
+  name: case24x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same24x2", arity := 0, locals := (cons (ctor Mir::Ty.int 8 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "max3") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 false 255)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 false 0)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 false 1)) (nil Mir::Operand)))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same24x2,
+  parameters: [],
+  statement: ((Natives::evaluate 64 (program) "max3" (args24x2)) = (Mir::evaluate 64 (program) "max3" (args24x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args25x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (nil Mir::Value)
+}
+
+definition{
+  name: case25x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same25x0", arity := 0, locals := (cons (ctor Mir::Ty.other "T") (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "id") (nil Mir::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same25x0,
+  parameters: [],
+  statement: ((Natives::evaluate 2 (program) "id" (args25x0)) = (Mir::evaluate 2 (program) "id" (args25x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args26x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (nil Mir::Value)
+}
+
+definition{
+  name: case26x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same26x0", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "<{closure@src/lib.rs:52:55: 52:63} as Fn<(u32,)>>::call") (nil Mir::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same26x0,
+  parameters: [],
+  statement: ((Natives::evaluate 1 (program) "<{closure@src/lib.rs:52:55: 52:63} as Fn<(u32,)>>::call" (args26x0)) = (Mir::evaluate 1 (program) "<{closure@src/lib.rs:52:55: 52:63} as Fn<(u32,)>>::call" (args26x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args27x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 16 false 0) (cons (ctor Mir::Value.int 16 false 1) (nil Mir::Value)))
+}
+
+definition{
+  name: case27x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same27x0", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "mul_wide") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 16 false 0)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 16 false 1)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same27x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "mul_wide" (args27x0)) = (Mir::evaluate 16 (program) "mul_wide" (args27x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args27x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 16 false 1) (cons (ctor Mir::Value.int 16 false 65535) (nil Mir::Value)))
+}
+
+definition{
+  name: case27x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same27x1", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "mul_wide") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 16 false 1)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 16 false 65535)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same27x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "mul_wide" (args27x1)) = (Mir::evaluate 16 (program) "mul_wide" (args27x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args27x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 16 false 65535) (cons (ctor Mir::Value.int 16 false 0) (nil Mir::Value)))
+}
+
+definition{
+  name: case27x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same27x2", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "mul_wide") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 16 false 65535)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 16 false 0)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same27x2,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "mul_wide" (args27x2)) = (Mir::evaluate 16 (program) "mul_wide" (args27x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args28x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 8 false 0) (cons (ctor Mir::Value.int 8 false 1) (nil Mir::Value)))
+}
+
+definition{
+  name: case28x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same28x0", arity := 0, locals := (cons (ctor Mir::Ty.int 16 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "tuple_swap") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 false 0)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 false 1)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same28x0,
+  parameters: [],
+  statement: ((Natives::evaluate 64 (program) "tuple_swap" (args28x0)) = (Mir::evaluate 64 (program) "tuple_swap" (args28x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args28x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 8 false 1) (cons (ctor Mir::Value.int 8 false 255) (nil Mir::Value)))
+}
+
+definition{
+  name: case28x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same28x1", arity := 0, locals := (cons (ctor Mir::Ty.int 16 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "tuple_swap") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 false 1)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 false 255)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same28x1,
+  parameters: [],
+  statement: ((Natives::evaluate 64 (program) "tuple_swap" (args28x1)) = (Mir::evaluate 64 (program) "tuple_swap" (args28x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args28x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 8 false 255) (cons (ctor Mir::Value.int 8 false 0) (nil Mir::Value)))
+}
+
+definition{
+  name: case28x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same28x2", arity := 0, locals := (cons (ctor Mir::Ty.int 16 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "tuple_swap") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 false 255)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 false 0)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same28x2,
+  parameters: [],
+  statement: ((Natives::evaluate 64 (program) "tuple_swap" (args28x2)) = (Mir::evaluate 64 (program) "tuple_swap" (args28x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args29x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 false 0) (nil Mir::Value))
+}
+
+definition{
+  name: case29x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same29x0", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "to_float_and_back") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 0)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same29x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "to_float_and_back" (args29x0)) = (Mir::evaluate 16 (program) "to_float_and_back" (args29x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args29x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 false 1) (nil Mir::Value))
+}
+
+definition{
+  name: case29x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same29x1", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "to_float_and_back") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 1)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same29x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "to_float_and_back" (args29x1)) = (Mir::evaluate 16 (program) "to_float_and_back" (args29x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args29x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 false 4294967295) (nil Mir::Value))
+}
+
+definition{
+  name: case29x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same29x2", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "to_float_and_back") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 4294967295)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same29x2,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "to_float_and_back" (args29x2)) = (Mir::evaluate 16 (program) "to_float_and_back" (args29x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args30x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 8 false 0) (nil Mir::Value))
+}
+
+definition{
+  name: case30x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same30x0", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "triangle") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 false 0)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same30x0,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (program) "triangle" (args30x0)) = (Mir::evaluate 32 (program) "triangle" (args30x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args30x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 8 false 1) (nil Mir::Value))
+}
+
+definition{
+  name: case30x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same30x1", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "triangle") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 false 1)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same30x1,
+  parameters: [],
+  statement: ((Natives::evaluate 64 (program) "triangle" (args30x1)) = (Mir::evaluate 64 (program) "triangle" (args30x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args30x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 8 false 255) (nil Mir::Value))
+}
+
+definition{
+  name: case30x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same30x2", arity := 0, locals := (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "triangle") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 8 false 255)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same30x2,
+  parameters: [],
+  statement: ((Natives::evaluate 8192 (program) "triangle" (args30x2)) = (Mir::evaluate 8192 (program) "triangle" (args30x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args31x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 64 false 0) (cons (ctor Mir::Value.boolean true) (nil Mir::Value)))
+}
+
+definition{
+  name: case31x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same31x0", arity := 0, locals := (cons (ctor Mir::Ty.int 64 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "generic") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 64 false 0)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.boolean true)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same31x0,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (program) "generic" (args31x0)) = (Mir::evaluate 32 (program) "generic" (args31x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args31x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 64 false 1) (cons (ctor Mir::Value.boolean false) (nil Mir::Value)))
+}
+
+definition{
+  name: case31x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same31x1", arity := 0, locals := (cons (ctor Mir::Ty.int 64 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "generic") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 64 false 1)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.boolean false)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same31x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "generic" (args31x1)) = (Mir::evaluate 16 (program) "generic" (args31x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args31x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 64 false 18446744073709551615) (cons (ctor Mir::Value.boolean true) (nil Mir::Value)))
+}
+
+definition{
+  name: case31x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same31x2", arity := 0, locals := (cons (ctor Mir::Ty.int 64 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "generic") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 64 false 18446744073709551615)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.boolean true)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same31x2,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (program) "generic" (args31x2)) = (Mir::evaluate 32 (program) "generic" (args31x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args32x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 0) (cons (ctor Mir::Value.int 32 true 1) (nil Mir::Value)))
+}
+
+definition{
+  name: case32x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same32x0", arity := 0, locals := (cons (ctor Mir::Ty.int 64 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "manhattan") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 0)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 1)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same32x0,
+  parameters: [],
+  statement: ((Natives::evaluate 128 (program) "manhattan" (args32x0)) = (Mir::evaluate 128 (program) "manhattan" (args32x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args32x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 1) (cons (ctor Mir::Value.int 32 true 2147483647) (nil Mir::Value)))
+}
+
+definition{
+  name: case32x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same32x1", arity := 0, locals := (cons (ctor Mir::Ty.int 64 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "manhattan") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 1)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 2147483647)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same32x1,
+  parameters: [],
+  statement: ((Natives::evaluate 128 (program) "manhattan" (args32x1)) = (Mir::evaluate 128 (program) "manhattan" (args32x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args32x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 2147483647) (cons (ctor Mir::Value.int 32 true 2147483648) (nil Mir::Value)))
+}
+
+definition{
+  name: case32x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same32x2", arity := 0, locals := (cons (ctor Mir::Ty.int 64 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "manhattan") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 2147483647)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 2147483648)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same32x2,
+  parameters: [],
+  statement: ((Natives::evaluate 128 (program) "manhattan" (args32x2)) = (Mir::evaluate 128 (program) "manhattan" (args32x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args32x3,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 2147483648) (cons (ctor Mir::Value.int 32 true 4294967295) (nil Mir::Value)))
+}
+
+definition{
+  name: case32x3,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same32x3", arity := 0, locals := (cons (ctor Mir::Ty.int 64 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "manhattan") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 2147483648)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 4294967295)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same32x3,
+  parameters: [],
+  statement: ((Natives::evaluate 128 (program) "manhattan" (args32x3)) = (Mir::evaluate 128 (program) "manhattan" (args32x3))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args32x4,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 true 4294967295) (cons (ctor Mir::Value.int 32 true 0) (nil Mir::Value)))
+}
+
+definition{
+  name: case32x4,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same32x4", arity := 0, locals := (cons (ctor Mir::Ty.int 64 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "manhattan") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 4294967295)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 0)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same32x4,
+  parameters: [],
+  statement: ((Natives::evaluate 128 (program) "manhattan" (args32x4)) = (Mir::evaluate 128 (program) "manhattan" (args32x4))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args33x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 false 0) (nil Mir::Value))
+}
+
+definition{
+  name: case33x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same33x0", arity := 0, locals := (cons (ctor Mir::Ty.int 8 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "bytes") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 0)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same33x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "bytes" (args33x0)) = (Mir::evaluate 16 (program) "bytes" (args33x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args33x1,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 false 1) (nil Mir::Value))
+}
+
+definition{
+  name: case33x1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same33x1", arity := 0, locals := (cons (ctor Mir::Ty.int 8 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "bytes") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 1)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same33x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "bytes" (args33x1)) = (Mir::evaluate 16 (program) "bytes" (args33x1))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args33x2,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (cons (ctor Mir::Value.int 32 false 4294967295) (nil Mir::Value))
+}
+
+definition{
+  name: case33x2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same33x2", arity := 0, locals := (cons (ctor Mir::Ty.int 8 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "bytes") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 4294967295)) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same33x2,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (program) "bytes" (args33x2)) = (Mir::evaluate 16 (program) "bytes" (args33x2))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args34x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (nil Mir::Value)
+}
+
+definition{
+  name: case34x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same34x0", arity := 0, locals := (cons (ctor Mir::Ty.int 64 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "core::num::<impl at library/core/src/num/mod.rs:1317:1: 1317:9>::wrapping_sub") (nil Mir::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same34x0,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "core::num::<impl at library/core/src/num/mod.rs:1317:1: 1317:9>::wrapping_sub" (args34x0)) = (Mir::evaluate 8 (program) "core::num::<impl at library/core/src/num/mod.rs:1317:1: 1317:9>::wrapping_sub" (args34x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args35x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (nil Mir::Value)
+}
+
+definition{
+  name: case35x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same35x0", arity := 0, locals := (cons (ctor Mir::Ty.int 64 false) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "core::num::<impl at library/core/src/num/mod.rs:449:1: 449:9>::abs_diff") (nil Mir::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same35x0,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (program) "core::num::<impl at library/core/src/num/mod.rs:449:1: 449:9>::abs_diff" (args35x0)) = (Mir::evaluate 8 (program) "core::num::<impl at library/core/src/num/mod.rs:449:1: 449:9>::abs_diff" (args35x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args36x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (nil Mir::Value)
+}
+
+definition{
+  name: case36x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same36x0", arity := 0, locals := (cons (ctor Mir::Ty.int 32 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "i32::MIN") (nil Mir::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same36x0,
+  parameters: [],
+  statement: ((Natives::evaluate 2 (program) "i32::MIN" (args36x0)) = (Mir::evaluate 2 (program) "i32::MIN" (args36x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args37x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (nil Mir::Value)
+}
+
+definition{
+  name: case37x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same37x0", arity := 0, locals := (cons (ctor Mir::Ty.int 64 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "i64::MIN") (nil Mir::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same37x0,
+  parameters: [],
+  statement: ((Natives::evaluate 2 (program) "i64::MIN" (args37x0)) = (Mir::evaluate 2 (program) "i64::MIN" (args37x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: args38x0,
+  parameters: [],
+  result: (List Mir::Value),
+  body: (nil Mir::Value)
+}
+
+definition{
+  name: case38x0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "uorx-case same38x0", arity := 0, locals := (cons (ctor Mir::Ty.int 16 true) (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "i16::MIN") (nil Mir::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+
+theorem{
+  name: same38x0,
+  parameters: [],
+  statement: ((Natives::evaluate 2 (program) "i16::MIN" (args38x0)) = (Mir::evaluate 2 (program) "i16::MIN" (args38x0))),
+  proof: reflexivity{}
+}
+
+definition{
+  name: cases,
+  parameters: [],
+  result: Mir::Program,
+  body: (record Mir::Program {bodies := (prim append (prim append (prim append (prim append (prim append (prim append (prim append (cons (CorpusMir.CratePart0::b035a76cd47a4ce20be34337c95d616b7) (nil Mir::Body)) (cons (CorpusMir.CratePart0::b0390818a9be9360752c96e70a6305b49) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CorpusMir.CratePart0::b03ecbb153b27e28b5a98640fa2bc3049) (nil Mir::Body)) (cons (CorpusMir.CratePart0::b085382574816e9f9a7e6428b20657afb) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (CorpusMir.CratePart0::b1f46ccaf7ec05c05080f4154cd572ead) (nil Mir::Body)) (cons (CorpusMir.CratePart0::b25a35d6947594314183dd9a99d006c02) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CorpusMir.CratePart0::b2822fc7e4c89fb511d496a1c8a27940b) (nil Mir::Body)) (prim append (cons (CorpusMir.CratePart0::b2e5fc79b75136f6132bbaa5700d90a30) (nil Mir::Body)) (cons (CorpusMir.CratePart0::b31c589ebf11787bb610546ef4586c5a5) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (prim append (cons (CorpusMir.CratePart0::b3472dcf31fac9aea64476165bb7d2ae7) (nil Mir::Body)) (cons (CorpusMir.CratePart0::b39314106b1bc88e5872a6057887ec285) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CorpusMir.CratePart0::b408c745bdd85bbfc57a962171faca2d1) (nil Mir::Body)) (prim append (cons (CorpusMir.CratePart0::b41f78c541e61d8bfea85c9cdebdd2965) (nil Mir::Body)) (cons (CorpusMir.CratePart0::b689fb08c5a1b49e24fddacaf740e183f) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (CorpusMir.CratePart0::b6d19da7e50fb113d6c9b8131d6a962a1) (nil Mir::Body)) (cons (CorpusMir.CratePart0::b7756aab74d5e430b0242f4b81d4bc3d8) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CorpusMir.CratePart0::b8689317c740df5d08c82f3277c12442e) (nil Mir::Body)) (prim append (cons (CorpusMir.CratePart0::b8b1a482d7d1dccf6ae4ca2e7b1443700) (nil Mir::Body)) (cons (CorpusMir.CratePart0::b9a48e7636a0bd1200231183e0a16e91a) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (prim append (prim append (cons (CorpusMir.CratePart0::b9a7481ce1504e4908799b231762e32b4) (nil Mir::Body)) (cons (CorpusMir.CratePart0::ba13d1bb72bf168300791732a61e3ced6) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CorpusMir.CratePart0::ba2629259b496a3f63a9b583c11dee8f4) (nil Mir::Body)) (cons (CorpusMir.CratePart0::ba7f03eeeeabf8d17cb08a7a661aa3cdf) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (CorpusMir.CratePart0::baa42f5ce7519e194ec723e3ffb85328c) (nil Mir::Body)) (cons (CorpusMir.CratePart0::bac0bdad718bf31ac07994dd17330dd5b) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CorpusMir.CratePart0::bb2f9434161bedc9de5b65920a1fc8a6a) (nil Mir::Body)) (prim append (cons (CorpusMir.CratePart0::bb940459ea07d2d14e67190e81008028e) (nil Mir::Body)) (cons (CorpusMir.CratePart0::bbcbcd64c4a338619c845ac8ed58cc7c4) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (prim append (cons (CorpusMir.CratePart0::bbe0f166fb84eb3109a41a8c6cedfd2a6) (nil Mir::Body)) (cons (CorpusMir.CratePart0::bc5250059813923b8711726b2204f4faa) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CorpusMir.CratePart0::bcdec2f62402d13e2b70a29126636d1d9) (nil Mir::Body)) (prim append (cons (CorpusMir.CratePart0::be054bf40910807e93b555661c36afe8c) (nil Mir::Body)) (cons (CorpusMir.CratePart0::be79a0517abfe492cd4ecf1f69e334fa5) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (CorpusMir.CratePart0::bf3cad2b9fb76b1211149aa66f8ba4ae2) (nil Mir::Body)) (cons (case0x0) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case0x1) (nil Mir::Body)) (prim append (cons (case0x2) (nil Mir::Body)) (cons (case1x0) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (prim append (prim append (prim append (cons (case1x1) (nil Mir::Body)) (cons (case1x2) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case2x0) (nil Mir::Body)) (cons (case2x1) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (case2x2) (nil Mir::Body)) (cons (case2x3) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case2x4) (nil Mir::Body)) (prim append (cons (case3x0) (nil Mir::Body)) (cons (case3x1) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (prim append (cons (case3x2) (nil Mir::Body)) (cons (case3x3) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case3x4) (nil Mir::Body)) (prim append (cons (case4x0) (nil Mir::Body)) (cons (case4x1) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (case4x2) (nil Mir::Body)) (cons (case4x3) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case4x4) (nil Mir::Body)) (prim append (cons (case5x0) (nil Mir::Body)) (cons (case5x1) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (prim append (prim append (cons (case5x2) (nil Mir::Body)) (cons (case5x3) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case5x4) (nil Mir::Body)) (cons (case6x0) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (case6x1) (nil Mir::Body)) (cons (case6x2) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case7x0) (nil Mir::Body)) (prim append (cons (case7x1) (nil Mir::Body)) (cons (case7x2) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (prim append (cons (case8x0) (nil Mir::Body)) (cons (case8x1) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case8x2) (nil Mir::Body)) (prim append (cons (case9x0) (nil Mir::Body)) (cons (case9x1) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (case9x2) (nil Mir::Body)) (cons (case9x3) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case9x4) (nil Mir::Body)) (prim append (cons (case10x0) (nil Mir::Body)) (cons (case10x1) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (prim append (prim append (prim append (prim append (cons (case10x2) (nil Mir::Body)) (cons (case11x0) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case11x1) (nil Mir::Body)) (cons (case11x2) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (case11x3) (nil Mir::Body)) (cons (case11x4) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case12x0) (nil Mir::Body)) (prim append (cons (case12x1) (nil Mir::Body)) (cons (case12x2) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (prim append (cons (case13x0) (nil Mir::Body)) (cons (case13x1) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case13x2) (nil Mir::Body)) (prim append (cons (case13x3) (nil Mir::Body)) (cons (case13x4) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (case14x0) (nil Mir::Body)) (cons (case14x1) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case14x2) (nil Mir::Body)) (prim append (cons (case15x0) (nil Mir::Body)) (cons (case15x1) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (prim append (prim append (cons (case15x2) (nil Mir::Body)) (cons (case16x0) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case16x1) (nil Mir::Body)) (cons (case17x0) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (case18x0) (nil Mir::Body)) (cons (case18x1) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case18x2) (nil Mir::Body)) (prim append (cons (case19x0) (nil Mir::Body)) (cons (case19x1) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (prim append (cons (case19x2) (nil Mir::Body)) (cons (case20x0) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case20x1) (nil Mir::Body)) (prim append (cons (case20x2) (nil Mir::Body)) (cons (case20x3) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (case20x4) (nil Mir::Body)) (cons (case21x0) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case21x1) (nil Mir::Body)) (prim append (cons (case21x2) (nil Mir::Body)) (cons (case21x3) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (prim append (prim append (prim append (cons (case21x4) (nil Mir::Body)) (cons (case22x0) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case23x0) (nil Mir::Body)) (cons (case23x1) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (case23x2) (nil Mir::Body)) (cons (case24x0) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case24x1) (nil Mir::Body)) (prim append (cons (case24x2) (nil Mir::Body)) (cons (case25x0) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (prim append (cons (case26x0) (nil Mir::Body)) (cons (case27x0) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case27x1) (nil Mir::Body)) (prim append (cons (case27x2) (nil Mir::Body)) (cons (case28x0) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (case28x1) (nil Mir::Body)) (cons (case28x2) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case29x0) (nil Mir::Body)) (prim append (cons (case29x1) (nil Mir::Body)) (cons (case29x2) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (prim append (prim append (cons (case30x0) (nil Mir::Body)) (cons (case30x1) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case30x2) (nil Mir::Body)) (cons (case31x0) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (case31x1) (nil Mir::Body)) (cons (case31x2) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case32x0) (nil Mir::Body)) (prim append (cons (case32x1) (nil Mir::Body)) (cons (case32x2) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (prim append (cons (case32x3) (nil Mir::Body)) (cons (case32x4) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case33x0) (nil Mir::Body)) (prim append (cons (case33x1) (nil Mir::Body)) (cons (case33x2) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (case34x0) (nil Mir::Body)) (cons (case35x0) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case36x0) (nil Mir::Body)) (prim append (cons (case37x0) (nil Mir::Body)) (cons (case38x0) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)), dictionary := (nil Mir::Binding), ubChecks := false, contractChecks := false, overflowChecks := true, pointerWidth := 64, bigEndian := false, globals := 1})
+}
+\end{semanticmodule}
+\end{lexlean}

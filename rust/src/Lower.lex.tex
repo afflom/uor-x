@@ -1,0 +1,514 @@
+\begin{lexlean}{Lower}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Mir}
+\importmodule{UorXCore.Syntax}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: signedTo,
+  parameters: [s : Mir::Signed],
+  result: UorXCore.Syntax::Signed,
+  body: (record UorXCore.Syntax::Signed {negative := (project s negative), magnitude := (project s magnitude)}),
+  executable: true
+}
+
+definition{
+  name: signedBack,
+  parameters: [s : UorXCore.Syntax::Signed],
+  result: Mir::Signed,
+  body: (record Mir::Signed {negative := (project s negative), magnitude := (project s magnitude)}),
+  executable: true
+}
+
+definition{
+  name: tyTo,
+  parameters: [t : Mir::Ty],
+  result: UorXCore.Syntax::Ty,
+  body: (match t
+    | Mir::Ty.int bits signed => (ctor UorXCore.Syntax::Ty.int bits signed)
+    | Mir::Ty.boolean => (ctor UorXCore.Syntax::Ty.boolean)
+    | Mir::Ty.character => (ctor UorXCore.Syntax::Ty.character)
+    | Mir::Ty.unit => (ctor UorXCore.Syntax::Ty.unit)
+    | Mir::Ty.float e m => (ctor UorXCore.Syntax::Ty.float e m)
+    | Mir::Ty.other printed => (ctor UorXCore.Syntax::Ty.other printed)),
+  executable: true
+}
+
+definition{
+  name: tysTo,
+  parameters: [ts : (List Mir::Ty)],
+  result: (List UorXCore.Syntax::Ty),
+  body: (match ts
+    | List.nil => (nil UorXCore.Syntax::Ty)
+    | List.cons head rest => (cons (tyTo head) (tysTo rest))),
+  recursive_argument: ts,
+  executable: true
+}
+
+definition{
+  name: valueTo,
+  parameters: [v : Mir::Value],
+  result: UorXCore.Syntax::Value,
+  body: (match v
+    | Mir::Value.int bits signed repr => (ctor UorXCore.Syntax::Value.int bits signed repr)
+    | Mir::Value.boolean b => (ctor UorXCore.Syntax::Value.boolean b)
+    | Mir::Value.character code => (ctor UorXCore.Syntax::Value.character code)
+    | Mir::Value.unit => (ctor UorXCore.Syntax::Value.unit)
+    | Mir::Value.tuple fields => (ctor UorXCore.Syntax::Value.tuple (valuesTo fields))
+    | Mir::Value.adt name discriminant fields => (ctor UorXCore.Syntax::Value.adt name (signedTo discriminant) (valuesTo fields))
+    | Mir::Value.pointer frame base steps => (ctor UorXCore.Syntax::Value.pointer (ctor UorXCore.Syntax::Root.local frame base) steps)
+    | Mir::Value.reference target => (ctor UorXCore.Syntax::Value.reference (valueTo target))
+    | Mir::Value.function path => (ctor UorXCore.Syntax::Value.function path)
+    | Mir::Value.text content => (ctor UorXCore.Syntax::Value.text content)
+    | Mir::Value.uninit => (ctor UorXCore.Syntax::Value.uninit)),
+  mutual: ValueTo,
+  recursive_argument: v,
+  executable: true
+}
+
+definition{
+  name: valuesTo,
+  parameters: [vs : (List Mir::Value)],
+  result: (List UorXCore.Syntax::Value),
+  body: (match vs
+    | List.nil => (nil UorXCore.Syntax::Value)
+    | List.cons head rest => (cons (valueTo head) (valuesTo rest))),
+  mutual: ValueTo,
+  recursive_argument: vs,
+  executable: true
+}
+
+definition{
+  name: valueBack,
+  parameters: [v : UorXCore.Syntax::Value],
+  result: Mir::Value,
+  body: (match v
+    | UorXCore.Syntax::Value.int bits signed repr => (ctor Mir::Value.int bits signed repr)
+    | UorXCore.Syntax::Value.boolean b => (ctor Mir::Value.boolean b)
+    | UorXCore.Syntax::Value.character code => (ctor Mir::Value.character code)
+    | UorXCore.Syntax::Value.unit => (ctor Mir::Value.unit)
+    | UorXCore.Syntax::Value.tuple fields => (ctor Mir::Value.tuple (valuesBack fields))
+    | UorXCore.Syntax::Value.adt name discriminant fields => (ctor Mir::Value.adt name (signedBack discriminant) (valuesBack fields))
+    | UorXCore.Syntax::Value.pointer root steps => (match root
+      | UorXCore.Syntax::Root.local frame base => (ctor Mir::Value.pointer frame base steps)
+      | UorXCore.Syntax::Root.heap address => (ctor Mir::Value.text "a heap pointer, which MIR has no value for"))
+    | UorXCore.Syntax::Value.reference target => (ctor Mir::Value.reference (valueBack target))
+    | UorXCore.Syntax::Value.function path => (ctor Mir::Value.function path)
+    | UorXCore.Syntax::Value.closure path captures => (ctor Mir::Value.text "a closure value, which MIR has no value for")
+    | UorXCore.Syntax::Value.text content => (ctor Mir::Value.text content)
+    | UorXCore.Syntax::Value.uninit => (ctor Mir::Value.uninit)),
+  mutual: ValueBack,
+  recursive_argument: v,
+  executable: true
+}
+
+definition{
+  name: valuesBack,
+  parameters: [vs : (List UorXCore.Syntax::Value)],
+  result: (List Mir::Value),
+  body: (match vs
+    | List.nil => (nil Mir::Value)
+    | List.cons head rest => (cons (valueBack head) (valuesBack rest))),
+  mutual: ValueBack,
+  recursive_argument: vs,
+  executable: true
+}
+
+definition{
+  name: constTo,
+  parameters: [c : Mir::Const],
+  result: UorXCore.Syntax::Const,
+  body: (match c
+    | Mir::Const.int bits signed repr => (ctor UorXCore.Syntax::Const.int bits signed repr)
+    | Mir::Const.boolean b => (ctor UorXCore.Syntax::Const.boolean b)
+    | Mir::Const.character code => (ctor UorXCore.Syntax::Const.character code)
+    | Mir::Const.text content => (ctor UorXCore.Syntax::Const.text content)
+    | Mir::Const.unit => (ctor UorXCore.Syntax::Const.unit)
+    | Mir::Const.function path => (ctor UorXCore.Syntax::Const.function path)
+    | Mir::Const.variant name discriminant => (ctor UorXCore.Syntax::Const.variant name (signedTo discriminant))
+    | Mir::Const.reference target => (ctor UorXCore.Syntax::Const.reference (valueTo target))
+    | Mir::Const.other text => (ctor UorXCore.Syntax::Const.other text)),
+  executable: true
+}
+
+definition{
+  name: projTo,
+  parameters: [p : Mir::Proj],
+  result: UorXCore.Syntax::Proj,
+  body: (match p
+    | Mir::Proj.deref => (ctor UorXCore.Syntax::Proj.deref)
+    | Mir::Proj.field index => (ctor UorXCore.Syntax::Proj.field index)
+    | Mir::Proj.index base => (ctor UorXCore.Syntax::Proj.index base)
+    | Mir::Proj.constantIndex offset fromEnd => (ctor UorXCore.Syntax::Proj.constantIndex offset fromEnd)
+    | Mir::Proj.downcast variant => (ctor UorXCore.Syntax::Proj.downcast variant)
+    | Mir::Proj.subslice start finish fromEnd => (ctor UorXCore.Syntax::Proj.subslice start finish fromEnd)
+    | Mir::Proj.other kind text => (ctor UorXCore.Syntax::Proj.other kind text)),
+  executable: true
+}
+
+definition{
+  name: projsTo,
+  parameters: [ps : (List Mir::Proj)],
+  result: (List UorXCore.Syntax::Proj),
+  body: (match ps
+    | List.nil => (nil UorXCore.Syntax::Proj)
+    | List.cons head rest => (cons (projTo head) (projsTo rest))),
+  recursive_argument: ps,
+  executable: true
+}
+
+definition{
+  name: placeTo,
+  parameters: [p : Mir::Place],
+  result: UorXCore.Syntax::Place,
+  body: (record UorXCore.Syntax::Place {base := (project p base), projection := (projsTo (project p projection))}),
+  executable: true
+}
+
+definition{
+  name: projBack,
+  parameters: [p : UorXCore.Syntax::Proj],
+  result: Mir::Proj,
+  body: (match p
+    | UorXCore.Syntax::Proj.deref => (ctor Mir::Proj.deref)
+    | UorXCore.Syntax::Proj.field index => (ctor Mir::Proj.field index)
+    | UorXCore.Syntax::Proj.index base => (ctor Mir::Proj.index base)
+    | UorXCore.Syntax::Proj.constantIndex offset fromEnd => (ctor Mir::Proj.constantIndex offset fromEnd)
+    | UorXCore.Syntax::Proj.downcast variant => (ctor Mir::Proj.downcast variant)
+    | UorXCore.Syntax::Proj.subslice start finish fromEnd => (ctor Mir::Proj.subslice start finish fromEnd)
+    | UorXCore.Syntax::Proj.other kind text => (ctor Mir::Proj.other kind text)),
+  executable: true
+}
+
+definition{
+  name: projsBack,
+  parameters: [ps : (List UorXCore.Syntax::Proj)],
+  result: (List Mir::Proj),
+  body: (match ps
+    | List.nil => (nil Mir::Proj)
+    | List.cons head rest => (cons (projBack head) (projsBack rest))),
+  recursive_argument: ps,
+  executable: true
+}
+
+definition{
+  name: placeBack,
+  parameters: [p : UorXCore.Syntax::Place],
+  result: Mir::Place,
+  body: (record Mir::Place {base := (project p base), projection := (projsBack (project p projection))}),
+  executable: true
+}
+
+definition{
+  name: operandTo,
+  parameters: [program : Mir::Program, op : Mir::Operand],
+  result: UorXCore.Syntax::Operand,
+  body: (match op
+    | Mir::Operand.copy source => (ctor UorXCore.Syntax::Operand.copy (placeTo source))
+    | Mir::Operand.move source => (ctor UorXCore.Syntax::Operand.move (placeTo source))
+    | Mir::Operand.constant value => (ctor UorXCore.Syntax::Operand.constant (constTo value))
+    | Mir::Operand.check kind => (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.boolean (match kind
+      | Mir::RuntimeChecks.ubChecks => (project program ubChecks)
+      | Mir::RuntimeChecks.contractChecks => (project program contractChecks)
+      | Mir::RuntimeChecks.overflowChecks => (project program overflowChecks))))),
+  executable: true
+}
+
+definition{
+  name: operandsTo,
+  parameters: [program : Mir::Program, ops : (List Mir::Operand)],
+  result: (List UorXCore.Syntax::Operand),
+  body: (match ops
+    | List.nil => (nil UorXCore.Syntax::Operand)
+    | List.cons head rest => (cons (operandTo program head) (operandsTo program rest))),
+  recursive_argument: ops,
+  executable: true
+}
+
+definition{
+  name: binOpTo,
+  parameters: [op : Mir::BinOp],
+  result: UorXCore.Syntax::BinOp,
+  body: (match op
+    | Mir::BinOp.add => (ctor UorXCore.Syntax::BinOp.add)
+    | Mir::BinOp.addUnchecked => (ctor UorXCore.Syntax::BinOp.addUnchecked)
+    | Mir::BinOp.addWithOverflow => (ctor UorXCore.Syntax::BinOp.addWithOverflow)
+    | Mir::BinOp.sub => (ctor UorXCore.Syntax::BinOp.sub)
+    | Mir::BinOp.subUnchecked => (ctor UorXCore.Syntax::BinOp.subUnchecked)
+    | Mir::BinOp.subWithOverflow => (ctor UorXCore.Syntax::BinOp.subWithOverflow)
+    | Mir::BinOp.mul => (ctor UorXCore.Syntax::BinOp.mul)
+    | Mir::BinOp.mulUnchecked => (ctor UorXCore.Syntax::BinOp.mulUnchecked)
+    | Mir::BinOp.mulWithOverflow => (ctor UorXCore.Syntax::BinOp.mulWithOverflow)
+    | Mir::BinOp.div => (ctor UorXCore.Syntax::BinOp.div)
+    | Mir::BinOp.rem => (ctor UorXCore.Syntax::BinOp.rem)
+    | Mir::BinOp.bitXor => (ctor UorXCore.Syntax::BinOp.bitXor)
+    | Mir::BinOp.bitAnd => (ctor UorXCore.Syntax::BinOp.bitAnd)
+    | Mir::BinOp.bitOr => (ctor UorXCore.Syntax::BinOp.bitOr)
+    | Mir::BinOp.shl => (ctor UorXCore.Syntax::BinOp.shl)
+    | Mir::BinOp.shlUnchecked => (ctor UorXCore.Syntax::BinOp.shlUnchecked)
+    | Mir::BinOp.shr => (ctor UorXCore.Syntax::BinOp.shr)
+    | Mir::BinOp.shrUnchecked => (ctor UorXCore.Syntax::BinOp.shrUnchecked)
+    | Mir::BinOp.eq => (ctor UorXCore.Syntax::BinOp.eq)
+    | Mir::BinOp.lt => (ctor UorXCore.Syntax::BinOp.lt)
+    | Mir::BinOp.le => (ctor UorXCore.Syntax::BinOp.le)
+    | Mir::BinOp.ne => (ctor UorXCore.Syntax::BinOp.ne)
+    | Mir::BinOp.ge => (ctor UorXCore.Syntax::BinOp.ge)
+    | Mir::BinOp.gt => (ctor UorXCore.Syntax::BinOp.gt)
+    | Mir::BinOp.cmp => (ctor UorXCore.Syntax::BinOp.cmp)
+    | Mir::BinOp.offset => (ctor UorXCore.Syntax::BinOp.offset)),
+  executable: true
+}
+
+definition{
+  name: delegated,
+  parameters: [],
+  result: UorXCore.Syntax::Rvalue,
+  body: (ctor UorXCore.Syntax::Rvalue.native "rust.step" (nil UorXCore.Syntax::Operand)),
+  executable: true
+}
+
+definition{
+  name: rvalueTo,
+  parameters: [program : Mir::Program, rv : Mir::Rvalue],
+  result: UorXCore.Syntax::Rvalue,
+  body: (match rv
+    | Mir::Rvalue.value op => (ctor UorXCore.Syntax::Rvalue.value (operandTo program op))
+    | Mir::Rvalue.borrow kind source => (ctor UorXCore.Syntax::Rvalue.address (placeTo source))
+    | Mir::Rvalue.copyForDeref source => (ctor UorXCore.Syntax::Rvalue.value (ctor UorXCore.Syntax::Operand.copy (placeTo source)))
+    | Mir::Rvalue.binary op left right => (ctor UorXCore.Syntax::Rvalue.binary (binOpTo op) (operandTo program left) (operandTo program right))
+    | Mir::Rvalue.unary op inner => (match op
+      | Mir::UnOp.not => (ctor UorXCore.Syntax::Rvalue.unary (ctor UorXCore.Syntax::UnOp.not) (operandTo program inner))
+      | Mir::UnOp.neg => (ctor UorXCore.Syntax::Rvalue.unary (ctor UorXCore.Syntax::UnOp.neg) (operandTo program inner))
+      | Mir::UnOp.ptrMetadata => (delegated))
+    | Mir::Rvalue.discriminant source ty => (ctor UorXCore.Syntax::Rvalue.discriminant (placeTo source) (tyTo ty))
+    | Mir::Rvalue.aggregate kind ops => (match kind
+      | Mir::Agg.tuple => (ctor UorXCore.Syntax::Rvalue.aggregate (ctor UorXCore.Syntax::Agg.tuple) (operandsTo program ops))
+      | Mir::Agg.array => (ctor UorXCore.Syntax::Rvalue.aggregate (ctor UorXCore.Syntax::Agg.tuple) (operandsTo program ops))
+      | Mir::Agg.adt variant discriminant => (ctor UorXCore.Syntax::Rvalue.aggregate (ctor UorXCore.Syntax::Agg.adt variant (signedTo discriminant)) (operandsTo program ops))
+      | Mir::Agg.closure printed => (ctor UorXCore.Syntax::Rvalue.aggregate (ctor UorXCore.Syntax::Agg.tuple) (operandsTo program ops))
+      | Mir::Agg.coroutine printed => (ctor UorXCore.Syntax::Rvalue.aggregate (ctor UorXCore.Syntax::Agg.adt "Unresumed" (record UorXCore.Syntax::Signed {negative := false, magnitude := 0})) (operandsTo program ops))
+      | Mir::Agg.other construct => (ctor UorXCore.Syntax::Rvalue.aggregate (ctor UorXCore.Syntax::Agg.other construct) (operandsTo program ops)))
+    | Mir::Rvalue.cast kind inner ty => (match kind
+      | Mir::CastKind.intToInt => (ctor UorXCore.Syntax::Rvalue.convert (operandTo program inner) (tyTo ty))
+      | Mir::CastKind.pointerCoercion => (ctor UorXCore.Syntax::Rvalue.value (operandTo program inner))
+      | Mir::CastKind.ptrToPtr => (ctor UorXCore.Syntax::Rvalue.value (operandTo program inner))
+      | Mir::CastKind.fnPtrToPtr => (ctor UorXCore.Syntax::Rvalue.value (operandTo program inner))
+      | Mir::CastKind.subtype => (ctor UorXCore.Syntax::Rvalue.value (operandTo program inner))
+      | Mir::CastKind.pointerExposeProvenance => (delegated)
+      | Mir::CastKind.pointerWithExposedProvenance => (delegated)
+      | Mir::CastKind.floatToInt => (delegated)
+      | Mir::CastKind.floatToFloat => (delegated)
+      | Mir::CastKind.intToFloat => (delegated)
+      | Mir::CastKind.transmute => (delegated))
+    | Mir::Rvalue.rawPtr source => (ctor UorXCore.Syntax::Rvalue.address (placeTo source))
+    | Mir::Rvalue.repeat inner generic => (delegated)
+    | Mir::Rvalue.floatBinary e m op left right => (ctor UorXCore.Syntax::Rvalue.floatBinary e m (binOpTo op) (operandTo program left) (operandTo program right))
+    | Mir::Rvalue.floatNeg e m inner => (ctor UorXCore.Syntax::Rvalue.floatNeg e m (operandTo program inner))
+    | Mir::Rvalue.numeric source target inner => (ctor UorXCore.Syntax::Rvalue.numeric (tyTo source) (tyTo target) (operandTo program inner))
+    | Mir::Rvalue.transmute from to inner => (delegated)
+    | Mir::Rvalue.other kind text => (ctor UorXCore.Syntax::Rvalue.other kind text)),
+  executable: true
+}
+
+definition{
+  name: statementTo,
+  parameters: [program : Mir::Program, s : Mir::Statement],
+  result: UorXCore.Syntax::Statement,
+  body: (match s
+    | Mir::Statement.assign target value => (ctor UorXCore.Syntax::Statement.assign (placeTo target) (rvalueTo program value))
+    | Mir::Statement.marker kind => (ctor UorXCore.Syntax::Statement.marker kind)
+    | Mir::Statement.assume condition => (ctor UorXCore.Syntax::Statement.marker "assume")
+    | Mir::Statement.global index value address => (ctor UorXCore.Syntax::Statement.assign (placeTo address) (delegated))
+    | Mir::Statement.other kind text => (ctor UorXCore.Syntax::Statement.other kind text)),
+  executable: true
+}
+
+definition{
+  name: statementsTo,
+  parameters: [program : Mir::Program, ss : (List Mir::Statement)],
+  result: (List UorXCore.Syntax::Statement),
+  body: (match ss
+    | List.nil => (nil UorXCore.Syntax::Statement)
+    | List.cons head rest => (cons (statementTo program head) (statementsTo program rest))),
+  recursive_argument: ss,
+  executable: true
+}
+
+definition{
+  name: genericAt,
+  parameters: [width : Nat, path : String, block : Nat, index : Nat],
+  result: UorXCore.Syntax::Value,
+  body: (ctor UorXCore.Syntax::Value.tuple (cons (ctor UorXCore.Syntax::Value.text path) (cons (ctor UorXCore.Syntax::Value.int width false block) (cons (ctor UorXCore.Syntax::Value.int width false index) (nil UorXCore.Syntax::Value))))),
+  executable: true
+}
+
+definition{
+  name: genericTo,
+  parameters: [width : Nat, path : String, block : Nat, index : Nat, g : Mir::Generic],
+  result: UorXCore.Syntax::Operand,
+  body: (match g
+    | Mir::Generic.slot n => (ctor UorXCore.Syntax::Operand.context n)
+    | Mir::Generic.layout layout => (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.value (genericAt width path block index)))
+    | Mir::Generic.aligned layout align => (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.value (genericAt width path block index)))
+    | Mir::Generic.count count => (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.value (genericAt width path block index)))
+    | Mir::Generic.unknown text => (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.value (genericAt width path block index)))),
+  executable: true
+}
+
+definition{
+  name: genericsTo,
+  parameters: [width : Nat, path : String, block : Nat, index : Nat, gs : (List Mir::Generic)],
+  result: (List UorXCore.Syntax::Operand),
+  body: (match gs
+    | List.nil => (nil UorXCore.Syntax::Operand)
+    | List.cons head rest => (cons (genericTo width path block index head) (genericsTo width path block (index + 1) rest))),
+  recursive_argument: gs,
+  executable: true
+}
+
+definition{
+  name: spanTo,
+  parameters: [site : (Option Mir::Span)],
+  result: (Option UorXCore.Syntax::Span),
+  body: (match site
+    | Option.none => (ctor Option.none [UorXCore.Syntax::Span])
+    | Option.some s => (ctor Option.some [UorXCore.Syntax::Span] (record UorXCore.Syntax::Span {file := (project s file), line := (project s line), column := (project s column)}))),
+  executable: true
+}
+
+definition{
+  name: callTo,
+  parameters: [destination : Mir::Place, callee : UorXCore.Syntax::Callee, args : (List UorXCore.Syntax::Operand), context : (List UorXCore.Syntax::Operand), target : (Option Nat), onReturn : (Option String), site : (Option Mir::Span)],
+  result: UorXCore.Syntax::Terminator,
+  body: (ctor UorXCore.Syntax::Terminator.call (record UorXCore.Syntax::Call {destination := (placeTo destination), callee := callee, args := args, context := context, target := target, unwind := (ctor Option.none [Nat]), onReturn := onReturn, site := (spanTo site)})),
+  executable: true
+}
+
+definition{
+  name: delegatedCall,
+  parameters: [destination : Mir::Place, target : (Option Nat), site : (Option Mir::Span)],
+  result: UorXCore.Syntax::Terminator,
+  body: (callTo destination (ctor UorXCore.Syntax::Callee.native "rust.step") (nil UorXCore.Syntax::Operand) (nil UorXCore.Syntax::Operand) target (ctor Option.none [String]) site),
+  executable: true
+}
+
+definition{
+  name: assertPayload,
+  parameters: [kind : Mir::AssertKind],
+  result: UorXCore.Syntax::Operand,
+  body: (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.variant (match kind
+    | Mir::AssertKind.boundsCheck => "boundsCheck"
+    | Mir::AssertKind.overflow => "overflow"
+    | Mir::AssertKind.overflowNeg => "overflowNeg"
+    | Mir::AssertKind.divisionByZero => "divisionByZero"
+    | Mir::AssertKind.remainderByZero => "remainderByZero"
+    | Mir::AssertKind.resumedAfterReturn => "resumedAfterReturn"
+    | Mir::AssertKind.resumedAfterPanic => "resumedAfterPanic"
+    | Mir::AssertKind.resumedAfterDrop => "resumedAfterDrop"
+    | Mir::AssertKind.misalignedPointerDereference => "misalignedPointerDereference"
+    | Mir::AssertKind.nullPointerDereference => "nullPointerDereference"
+    | Mir::AssertKind.invalidEnumConstruction => "invalidEnumConstruction") (record UorXCore.Syntax::Signed {negative := false, magnitude := 0}))),
+  executable: true
+}
+
+definition{
+  name: armTo,
+  parameters: [arm : Mir::Arm],
+  result: UorXCore.Syntax::Arm,
+  body: (record UorXCore.Syntax::Arm {value := (project arm value), target := (project arm target)}),
+  executable: true
+}
+
+definition{
+  name: armsTo,
+  parameters: [arms : (List Mir::Arm)],
+  result: (List UorXCore.Syntax::Arm),
+  body: (match arms
+    | List.nil => (nil UorXCore.Syntax::Arm)
+    | List.cons head rest => (cons (armTo head) (armsTo rest))),
+  recursive_argument: arms,
+  executable: true
+}
+
+definition{
+  name: terminatorTo,
+  parameters: [program : Mir::Program, path : String, block : Nat, t : Mir::Terminator],
+  result: UorXCore.Syntax::Terminator,
+  body: (match t
+    | Mir::Terminator.jump target => (ctor UorXCore.Syntax::Terminator.jump target)
+    | Mir::Terminator.switch op arms otherwise => (ctor UorXCore.Syntax::Terminator.switch (operandTo program op) (armsTo arms) otherwise)
+    | Mir::Terminator.exit => (ctor UorXCore.Syntax::Terminator.exit)
+    | Mir::Terminator.unreachable => (ctor UorXCore.Syntax::Terminator.unreachable)
+    | Mir::Terminator.drop target => (ctor UorXCore.Syntax::Terminator.jump target)
+    | Mir::Terminator.call destination callee args target site => (match callee
+      | Mir::Callee.body callPath => (callTo destination (ctor UorXCore.Syntax::Callee.body callPath) (operandsTo program args) (nil UorXCore.Syntax::Operand) target (ctor Option.none [String]) site)
+      | Mir::Callee.instance callPath generics => (callTo destination (ctor UorXCore.Syntax::Callee.body callPath) (operandsTo program args) (genericsTo (project program pointerWidth) path block 0 generics) target (ctor Option.none [String]) site)
+      | Mir::Callee.operand op => (callTo destination (ctor UorXCore.Syntax::Callee.value (operandTo program op)) (operandsTo program args) (nil UorXCore.Syntax::Operand) target (ctor Option.none [String]) site)
+      | Mir::Callee.bound name => (callTo destination (ctor UorXCore.Syntax::Callee.bound name) (operandsTo program args) (nil UorXCore.Syntax::Operand) target (ctor Option.none [String]) site)
+      | Mir::Callee.constant callPath generics => (callTo destination (ctor UorXCore.Syntax::Callee.body callPath) (nil UorXCore.Syntax::Operand) (genericsTo (project program pointerWidth) path block 0 generics) target (ctor Option.some [String] "rust.pin") site)
+      | Mir::Callee.intrinsic name => (delegatedCall destination target site)
+      | Mir::Callee.transmute from to => (delegatedCall destination target site)
+      | Mir::Callee.writeBytes generic => (delegatedCall destination target site)
+      | Mir::Callee.rawEq generic => (delegatedCall destination target site)
+      | Mir::Callee.metadata generic => (delegatedCall destination target site)
+      | Mir::Callee.sizeOf generic => (delegatedCall destination target site)
+      | Mir::Callee.convert source target2 => (delegatedCall destination target site)
+      | Mir::Callee.float e m op => (delegatedCall destination target site)
+      | Mir::Callee.layoutQuery query generic => (delegatedCall destination target site)
+      | Mir::Callee.callerLocation layout fileAt lineAt columnAt => (delegatedCall destination target site))
+    | Mir::Terminator.assert condition expected kind target => (ctor UorXCore.Syntax::Terminator.check (operandTo program condition) expected (assertPayload kind) target)
+    | Mir::Terminator.other kind text => (ctor UorXCore.Syntax::Terminator.other kind text)),
+  executable: true
+}
+
+definition{
+  name: blocksTo,
+  parameters: [program : Mir::Program, path : String, index : Nat, blocks : (List Mir::Block)],
+  result: (List UorXCore.Syntax::Block),
+  body: (match blocks
+    | List.nil => (nil UorXCore.Syntax::Block)
+    | List.cons head rest => (cons (record UorXCore.Syntax::Block {statements := (statementsTo program (project head statements)), terminator := (terminatorTo program path index (project head terminator)), catch := (ctor Option.none [UorXCore.Syntax::Place])}) (blocksTo program path (index + 1) rest))),
+  recursive_argument: blocks,
+  executable: true
+}
+
+definition{
+  name: bodyTo,
+  parameters: [program : Mir::Program, b : Mir::Body],
+  result: UorXCore.Syntax::Body,
+  body: (record UorXCore.Syntax::Body {path := (project b path), arity := (project b arity), locals := (tysTo (project b locals)), blocks := (blocksTo program (project b path) 0 (project b blocks)), entry := (project b entry), tracked := (project b tracked)}),
+  executable: true
+}
+
+definition{
+  name: bodiesTo,
+  parameters: [program : Mir::Program, bs : (List Mir::Body)],
+  result: (List UorXCore.Syntax::Body),
+  body: (match bs
+    | List.nil => (nil UorXCore.Syntax::Body)
+    | List.cons head rest => (cons (bodyTo program head) (bodiesTo program rest))),
+  recursive_argument: bs,
+  executable: true
+}
+
+definition{
+  name: bindingsTo,
+  parameters: [bs : (List Mir::Binding)],
+  result: (List UorXCore.Syntax::Binding),
+  body: (match bs
+    | List.nil => (nil UorXCore.Syntax::Binding)
+    | List.cons head rest => (cons (record UorXCore.Syntax::Binding {name := (project head name), path := (project head path)}) (bindingsTo rest))),
+  recursive_argument: bs,
+  executable: true
+}
+
+definition{
+  name: lower,
+  parameters: [program : Mir::Program],
+  result: UorXCore.Syntax::Program,
+  body: (record UorXCore.Syntax::Program {bodies := (bodiesTo program (project program bodies)), dictionary := (bindingsTo (project program dictionary)), pointerWidth := (project program pointerWidth), bigEndian := (project program bigEndian), globals := (project program globals)}),
+  executable: true
+}
+\end{semanticmodule}
+\end{lexlean}

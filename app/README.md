@@ -1,0 +1,179 @@
+# uor-x app
+
+The app turns one *unit* (a program and the manifests around it) into the facets `facets/`
+defines. It is uor-x's one entry point: `App.Holo` is a Prism text application whose `dispatch`
+is `App.Export.run`, built by prism-code into one holo per language and run by Verdant. Nothing
+else runs uor-x.
+How Verdant, prism-code and uor-x fit together is in [docs/runtime.md](../docs/runtime.md).
+
+## Request
+
+`run` reads its request as one line, a newline, then a unit container. A request with no newline
+is a media type alone, answered for an empty unit.
+
+| First line | Answer |
+| --- | --- |
+| *(empty)* | the list of facets and their media types |
+| `text/x-lexlean;facet=behaviour` | the program as a LexLean module of `UorXCore.Syntax` terms |
+| `text/tab-separated-values` | the coverage frontier, one row per blocked body |
+| `text/spdx` | an SPDX 2.3 tag-value document from the unit's lock files |
+| `text/x-lexlean;facet=effects` | host effects as `Foundation.Sec::Asset` rows |
+| `text/x-lexlean;facet=vectors` | the unit's tests as acceptance vectors |
+| `application/zip` | a BagIt 1.0 bag (RFC 8493) holding every facet above |
+| `test <name>` | `pass ` or `fail ` and the outcome of running that test |
+
+Any other media type is refused with
+`refused: no facet has media type X; an empty request lists the facets`, and bytes that are
+not a container with `refused: the unit is not a uor-x unit container`. These three answers are
+the holo's acceptance vectors (`App.Holo::vectors`).
+
+## Unit container
+
+`uor-x-unit 1\n`, then records `<tag> <byte length>\n<payload>\n`:
+
+| Tag | Payload |
+| --- | --- |
+| `name` | the unit's name |
+| `language` | `core` (a `UorXCore.Syntax::Program`), `rust` (a `UorXRust.Mir::Program`, lowered by `UorXRust.Lower`), `javascript` (a `UorXJs.Js.Syntax::Script`, lowered by `UorXJs.Js.Lower`), or `none` |
+| `define` | `<name>\n<term>`: a definition a term may name as `(name)` or `(Module::name)` |
+| `program` | the program term |
+| `structure` | a `UorXCore.Structure::Structure` term |
+| `tests` | a `(List UorXCore.Structure::Test)` term that replaces the structure's tests |
+| `manifest` | `<path>\n<content>`: Cargo.toml, Cargo.lock, package.json, package-lock.json, tsconfig.json |
+| `fuel` | evaluation fuel, in decimal (default: the container's length in bytes plus one, the same bound its parser uses) |
+
+A term is the printed LexLean term, the canonical byte form of the edge. `App.Decode.*` reads
+it back (`decode (print p) = p`). The decoders are generated from the type declarations by
+`tools/gen_decoder.py`, the inverse of `tools/gen_printer.py`.
+
+## One evaluator, and one module that names the languages
+
+`UorXCore.Eval` is the only evaluator. A language step stops the run with `Outcome.native`, and
+`App.Drive` resumes it with `Eval::resumeNative` and the answer `App.Language::answer` gives:
+`rust.*` from `UorXRust.Natives::natives`, `js.*` from `UorXJs.Js.Runtime::step`, and nothing for a
+bare core unit. No function value crosses a module, so the evaluator guest runs all of it.
+
+`App.Language` is the only module that names a language: its `Language` tag, `load` (through
+`App.Load.Core`, `App.Load.Rust` and `App.Load.JavaScript`) and `answer`. It reads every language.
+`App.Language.Core`, `.Rust` and `.JavaScript` are the same module for one root each, and
+`tools/closure.py` links the one a root needs in its place. A unit in a language its root does not
+read is refused with `refused: this uor-x holo does not read a <language> program`.
+
+## Modules
+
+| Module | Role |
+| --- | --- |
+| `App.Read.Json`, `App.Read.Toml` | JSON (and lenient JSONC) and TOML readers |
+| `App.Read.Cargo`, `App.Read.Npm`, `App.Read.Tsconfig` | manifests and lock files to a `Structure` |
+| `App.Model` | a unit (`Source`) and the structure its manifests and program give |
+| `App.Container` | the unit container: its records, `prepare` and `unitOf` |
+| `App.Load.*` | a unit's program read and lowered: core, Rust MIR, JavaScript |
+| `App.Language` | the language tag, `load` and `answer`; `.Core`, `.Rust`, `.JavaScript` for one root each |
+| `App.Drive` | the one drive loop over `Outcome.native`, `runTests`, and the library loads a run stops on (`loads`, `loadAnswer`, `settled`) |
+| `App.Generate` | `generate language mediaType unit`, the dispatcher, and `answer` |
+| `App.Bundle.*` | CRC-32, SHA-256/512, stored ZIP and the BagIt bag |
+| `App.Decode.Term` | reads a printed term; `Core`, `Structure`, `Mir`, `Js` are the generated typed decoders |
+| `App.Export` | `run`: a request to its answer |
+| `App.Holo` | the text application: `dispatch`, its acceptance vectors, and the UInt32 contract's own maximum as its request, response and allocation bounds |
+
+## Building and running
+
+```sh
+cd app/host && npm install && cd ../..    # prism-code 0.11.14, the runtime Verdant Engine vendors
+sh tools/roots.sh /tmp/uor-x-kappa /tmp/uor-x-roots   # κ objects and the core, rust and javascript roots
+node app/host/convert.mjs app/host/examples/workspace.plan.json OUT.zip \
+  --catalog /tmp/uor-x-roots/catalog.json --store /tmp/uor-x-kappa
+python3 app/host/check-bag.py OUT.zip
+```
+
+uor-x is not packaged. Every definition it runs is a κ object in the store, and each language has a
+κ-root that names the pinned evaluator guest, the application and its entry (`host/kappa.mjs`, design
+in `docs/kappa-root.md`). An object is a definition together with any definitions it calls that call
+it back. It names every object it calls by κ, so the objects form a Merkle graph and a change
+re-addresses only what rests on it. `tools/closure.py` assembles each language's closure as one LexLean
+project. LexLean takes its semantic snapshot, and `host/roots.mjs` stores the objects and the root,
+opens the root and replays its 3 acceptance vectors. Then it runs real units of the root's languages
+on the guest (`host/check.mjs`, units in `host/examples/checks.json`), loading library bodies as the
+runs ask for them. `catalog.json` names a root only if every check passes, and otherwise
+`tools/roots.sh` exits 1 and says why. With rust it then runs every Rust fixture case on the rust
+root and compares each with the tally (`rust/fixtures/guest.mjs`). When the guest traps,
+`host/reference.mjs` answers the same request on prism-code's reference evaluator, to compare with.
+`host/profile.mjs CATALOG STORE PROFILE_GUEST UNIT` shows where a run's steps go, by function, on the
+profiling guest that `tools/guest.sh profile` builds.
+The guest is uor-x's own (`guest/`, built by `tools/guest.sh`, pinned by κ in `host/program.mjs`):
+prism-code's evaluator guest with integers as wide as their values, so Js.Number's exact powers run.
+All three roots pass:
+
+| Root | Reads | Objects it reaches | Their bytes |
+| --- | --- | --- | --- |
+| `uor-x-core` | core units | 694 | 1.8 MB |
+| `uor-x-rust` | core and Rust units | 1055 | 3.3 MB |
+| `uor-x-javascript` | core and JavaScript units | 1572 | 4.1 MB |
+
+The three roots reach 1963 distinct objects (5.6 MB), and 679 of them (1.8 MB) are shared by all
+three and stored once. The libraries are separate: Rust's 47 bodies (0.2 MB) and JavaScript's 670
+(6.3 MB), loaded only by the runs that reach them. A unit loads only the objects its language's root reaches: a Rust unit never
+reads a JavaScript object.
+
+`host/verdant.mjs` opens the root a unit's language needs. Every object is checked against its κ as
+it is read, and the objects are linked to the evaluator guest by `host/program.mjs` (prism-code's `encodeProgram`,
+with constants as long as their values) and prism-code's `linkGuest`, then run by prism-code's runtime. Every answer is kept by κ, under κ(root) and κ(request).
+A conversion already made is read back, not run again (3.8 s, and 0.5 s from the store). Library
+bodies (Rust's core and std) are κ objects too. A unit carries only its own bodies. When a run reaches
+one it lacks, the answer is `load: <path>...`. The host (`host/library.mjs`) finds each path in the
+language's library index, which the catalog names under `libraries`, and asks again with the bodies
+appended as `body` records. A path the index lacks is appended as an `absent` record and runs as
+`unlinked` (design in `docs/kappa-root.md`). `host/unit.mjs`
+assembles a container from LexLean modules and manifests. `--structure-json FILE` takes the front
+end's `structure.json` (`uorx-mir dump`). `host/convert.mjs` converts a plan one unit at a time
+and writes one bag with `data/<unit>/<media type>`. `host/examples/workspace.plan.json` converts
+three units of this workspace into `host/examples/workspace-bag.zip`. The `accept` crate's six
+tests all pass there as vectors, on the guest. `host/bag.mjs` writes the same stored ZIP as
+`App.Bundle.Archive`. `host/same-bag.mjs` rebuilds a holo-made bag on the host and compares the
+bytes, and `host/check-bag.py` checks a bag's CRCs, `bagit.txt`, manifests and `Payload-Oxum`.
+
+## What is proved, and what is tested
+
+Proved by Lean's kernel, in each member's `lexlean verify`:
+* routing: `routes_every_facet_to_its_generator`, `parses_each_spelling_back`, and the refusals;
+* the drive loop keeps a finished outcome (`App.Drive`);
+* each reader, decoder and bundle step on small inputs.
+
+Tested, by running on the evaluator guest: the holo's acceptance vectors, and the example bag.
+That bag holds SPDX for the Rust front end's `Cargo.lock` and `js/package-lock.json`, and the
+`accept` crate's tests as passing vectors.
+
+## Checking a member
+
+```sh
+for p in facets app; do python3 tools/lexsrc.py $p; done   # authoring/*.lex.src -> src/*.lex.tex
+python3 tools/project.py app UorXApp uor-x-app core=core facets=facets js=js rust=rust
+sh tools/lx.sh app check
+sh tools/scratch-verify-loop.sh app                        # verify in a scratch copy, setting axiom policies
+```
+
+## Where every number comes from
+
+No bound, size, width or fuel in facets, app, the host or the tools is a number chosen here.
+Each one is derived from the input, or comes from a named source:
+
+* **Bytes and digits.** A byte is named by its glyph, `Facets.Text::code b"{"`. The byte range is the length of
+  `Text::everyByte`, and `byteAt`'s past-the-end answer is `noByte`, the first value past it. The decimal and hex bases are the
+  lengths of `decimalGlyphs` and `hexGlyphs`, and a digit's value is its place in them. Base 64 (`App.Read.Npm`) uses
+  its alphabet the same way: its quantum and split come from the byte range and the alphabet's length.
+* **Unicode.** `Text::utf8` derives RFC 3629's lead markers, continuation unit and length thresholds from the byte
+  range alone. `\u` and `\U` escapes are read as `Text::shortEscape` and `longEscape` spell them, and the UTF-16
+  surrogates are written as the spec writes them (`hexOf b"D800"`). Offsets past a matched token are that token's length.
+* **Fuel.** A unit's default fuel is its container's length plus one, the bound its parser already uses. A unit can
+  state `fuel`. More fuel never changes a finished outcome (core's fuel law).
+* **The holo.** `App.Holo` bounds requests, responses and the guest allocation by `contractMaximum`, which is
+  the UInt32 the contract's fields hold. The holo project's `[limits]` and Lean toolchain are prism-code's own,
+  from `tools/holo-template/`.
+* **LexLean limits of a member.** `tools/project.py` takes them from the sources (`tools/limits.py`): file and total
+  bytes, counts bounded by the bytes, depths bounded by the largest file and the module count. When LexLean still
+  finds one exceeded, `tools/lx.sh` raises it to what LexLean observed and runs again.
+* **Runs.** The verify loops run until a round changes nothing, under the memory the machine has free
+  (`tools/memory.sh`), with no clock.
+* **ZIP.** `host/bag.mjs` writes and `host/same-bag.mjs` reads each record from a field-and-width table laid out as
+  APPNOTE.TXT does, so every offset is a sum of widths.
+

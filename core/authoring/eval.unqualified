@@ -1,0 +1,1791 @@
+\begin{lexlean}{Eval}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Bits}
+\importmodule{Float}
+\importmodule{Syntax}
+\title{Natural number addition}
+\begin{semanticmodule}
+structure{
+  name: Location,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: address, type: Root}, {name: steps, type: (List Nat)}, {name: constant, type: (Option Value)}]
+}
+
+inductive{
+  name: Located,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: found, fields: [Location]}, {name: stop, fields: [Outcome]}]
+}
+
+inductive{
+  name: Evaluated,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: found, fields: [Value]}, {name: stop, fields: [Outcome]}]
+}
+
+inductive{
+  name: EvaluatedList,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: found, fields: [(List Value)]}, {name: stop, fields: [Outcome]}]
+}
+
+definition{
+  name: nthValue,
+  parameters: [values : (List Value), index : Nat],
+  result: (Option Value),
+  body: (prim index values index : (Option Value)),
+  executable: true
+}
+
+definition{
+  name: setValue,
+  parameters: [values : (List Value), index : Nat, value : Value],
+  result: (List Value),
+  body: (match values
+    | List.nil => (nil Value)
+    | List.cons head rest => (if (index =? 0) then (cons value rest) else (cons head (setValue rest (prim subtract index 1 : Nat) value)))),
+  recursive_argument: values,
+  executable: true
+}
+
+definition{
+  name: countValues,
+  parameters: [values : (List Value)],
+  result: Nat,
+  body: (match values | List.nil => 0 | List.cons head rest => ((countValues rest) + 1)),
+  recursive_argument: values,
+  executable: true
+}
+
+definition{
+  name: uninits,
+  parameters: [count : Nat],
+  result: (List Value),
+  body: (match count
+    | Nat.zero => (nil Value)
+    | Nat.succ rest => (cons (ctor Value.uninit) (uninits rest))),
+  recursive_argument: count,
+  executable: true
+}
+
+definition{
+  name: appendValues,
+  parameters: [front : (List Value), back : (List Value)],
+  result: (List Value),
+  body: (match front
+    | List.nil => back
+    | List.cons head rest => (cons head (appendValues rest back))),
+  recursive_argument: front,
+  executable: true
+}
+
+definition{
+  name: snoc,
+  parameters: [steps : (List Nat), step : Nat],
+  result: (List Nat),
+  body: (match steps
+    | List.nil => (cons step (nil Nat))
+    | List.cons head rest => (cons head (snoc rest step))),
+  recursive_argument: steps,
+  executable: true
+}
+
+definition{
+  name: fieldsOf,
+  parameters: [value : Value],
+  result: (Option (List Value)),
+  body: (match value
+    | Value.tuple fields => (ctor Option.some [(List Value)] fields)
+    | Value.adt variant discriminant fields => (ctor Option.some [(List Value)] fields)
+    | Value.int p q r => (ctor Option.none [(List Value)])
+    | Value.boolean p => (ctor Option.none [(List Value)])
+    | Value.character p => (ctor Option.none [(List Value)])
+    | Value.unit => (ctor Option.none [(List Value)])
+    | Value.reference r => (ctor Option.none [(List Value)])
+    | Value.pointer p q => (ctor Option.none [(List Value)])
+    | Value.closure cp cq => (ctor Option.none [(List Value)])
+    | Value.function p => (ctor Option.none [(List Value)])
+    | Value.text p => (ctor Option.none [(List Value)])
+    | Value.uninit => (ctor Option.none [(List Value)])),
+  executable: true
+}
+
+definition{
+  name: withFields,
+  parameters: [value : Value, fields : (List Value)],
+  result: Value,
+  body: (match value
+    | Value.adt variant discriminant old => (ctor Value.adt variant discriminant fields)
+    | Value.tuple old => (ctor Value.tuple fields)
+    | Value.int p q r => (ctor Value.tuple fields)
+    | Value.boolean p => (ctor Value.tuple fields)
+    | Value.character p => (ctor Value.tuple fields)
+    | Value.unit => (ctor Value.tuple fields)
+    | Value.reference r => (ctor Value.tuple fields)
+    | Value.pointer p q => (ctor Value.tuple fields)
+    | Value.closure cp cq => (ctor Value.tuple fields)
+    | Value.function p => (ctor Value.tuple fields)
+    | Value.text p => (ctor Value.tuple fields)
+    | Value.uninit => (ctor Value.tuple fields)),
+  executable: true
+}
+
+definition{
+  name: readSteps,
+  parameters: [steps : (List Nat), value : Value],
+  result: (Option Value),
+  body: (match steps
+    | List.nil => (ctor Option.some [Value] value)
+    | List.cons step rest => (match (fieldsOf value)
+      | Option.none => (ctor Option.none [Value])
+      | Option.some fields => (match (nthValue fields step)
+        | Option.none => (ctor Option.none [Value])
+        | Option.some inner => (readSteps rest inner)))),
+  recursive_argument: steps,
+  executable: true
+}
+
+definition{
+  name: writeSteps,
+  parameters: [steps : (List Nat), value : Value, replacement : Value],
+  result: (Option Value),
+  body: (match steps
+    | List.nil => (ctor Option.some [Value] replacement)
+    | List.cons step rest => (match (fieldsOf value)
+      | Option.none => (match value
+        | Value.uninit => (match (writeSteps rest (ctor Value.uninit) replacement)
+          | Option.none => (ctor Option.none [Value])
+          | Option.some inner => (ctor Option.some [Value] (ctor Value.tuple (setValue (uninits (step + 1)) step inner))))
+        | Value.int p q r => (ctor Option.none [Value])
+        | Value.boolean p => (ctor Option.none [Value])
+        | Value.character p => (ctor Option.none [Value])
+        | Value.unit => (ctor Option.none [Value])
+        | Value.tuple p => (ctor Option.none [Value])
+        | Value.adt p q r => (ctor Option.none [Value])
+        | Value.reference r => (ctor Option.none [Value])
+        | Value.pointer p q => (ctor Option.none [Value])
+        | Value.closure cp cq => (ctor Option.none [Value])
+        | Value.function p => (ctor Option.none [Value])
+        | Value.text p => (ctor Option.none [Value]))
+      | Option.some fields => (let padded : (List Value) := (if ((step + 1) <=? (countValues fields)) then fields else (appendValues fields (uninits (prim subtract (step + 1) (countValues fields) : Nat)))); (match (nthValue padded step)
+        | Option.none => (ctor Option.none [Value])
+        | Option.some inner => (match (writeSteps rest inner replacement)
+          | Option.none => (ctor Option.none [Value])
+          | Option.some updated => (ctor Option.some [Value] (withFields value (setValue padded step updated)))))))),
+  recursive_argument: steps,
+  executable: true
+}
+
+definition{
+  name: takeValues,
+  parameters: [count : Nat, values : (List Value)],
+  result: (List Value),
+  body: (match count
+    | Nat.zero => (nil Value)
+    | Nat.succ rest => (match values
+      | List.nil => (nil Value)
+      | List.cons v vs => (cons v (takeValues rest vs)))),
+  recursive_argument: count,
+  executable: true
+}
+
+definition{
+  name: skipValues,
+  parameters: [count : Nat, values : (List Value)],
+  result: (List Value),
+  body: (match count
+    | Nat.zero => values
+    | Nat.succ rest => (match values
+      | List.nil => (nil Value)
+      | List.cons v vs => (skipValues rest vs))),
+  recursive_argument: count,
+  executable: true
+}
+
+definition{
+  name: repeatValue,
+  parameters: [count : Nat, value : Value],
+  result: (List Value),
+  body: (match count
+    | Nat.zero => (nil Value)
+    | Nat.succ rest => (cons value (repeatValue rest value))),
+  recursive_argument: count,
+  executable: true
+}
+
+definition{
+  name: countFrames,
+  parameters: [frames : (List Frame)],
+  result: Nat,
+  body: (match frames | List.nil => 0 | List.cons head rest => ((countFrames rest) + 1)),
+  recursive_argument: frames,
+  executable: true
+}
+
+definition{
+  name: nthStatement,
+  parameters: [statements : (List Statement), index : Nat],
+  result: (Option Statement),
+  body: (prim index statements index : (Option Statement)),
+  executable: true
+}
+
+definition{
+  name: nthBlock,
+  parameters: [blocks : (List Block), index : Nat],
+  result: (Option Block),
+  body: (prim index blocks index : (Option Block)),
+  executable: true
+}
+
+definition{
+  name: findBody,
+  parameters: [bodies : (List Body), path : String],
+  result: (Option Body),
+  body: (match bodies
+    | List.nil => (ctor Option.none [Body])
+    | List.cons head rest => (if (prim equal (project head path) path : Bool) then (ctor Option.some [Body] head) else (findBody rest path))),
+  recursive_argument: bodies,
+  executable: true
+}
+
+definition{
+  name: findBinding,
+  parameters: [bindings : (List Binding), name : String],
+  result: (Option String),
+  body: (match bindings
+    | List.nil => (ctor Option.none [String])
+    | List.cons head rest => (if (prim equal (project head name) name : Bool) then (ctor Option.some [String] (project head path)) else (findBinding rest name))),
+  recursive_argument: bindings,
+  executable: true
+}
+
+definition{
+  name: switchTarget,
+  parameters: [arms : (List Arm), value : Signed, repr : Nat, otherwise : Nat],
+  result: Nat,
+  body: (match arms
+    | List.nil => otherwise
+    | List.cons arm rest => (if (((project arm value) =? repr) || ((not (project value negative)) && ((project arm value) =? (project value magnitude)))) then (project arm target) else (switchTarget rest value repr otherwise))),
+  recursive_argument: arms,
+  executable: true
+}
+
+definition{
+  name: reprOfValue,
+  parameters: [value : Value],
+  result: Nat,
+  body: (match value
+    | Value.int bits signed repr => repr
+    | Value.boolean b => (if b then 1 else 0)
+    | Value.character code => code
+    | Value.unit => 0
+    | Value.tuple p => 0
+    | Value.adt p q r => 0
+    | Value.reference r => 0
+    | Value.pointer p q => 0
+    | Value.closure cp cq => 0
+    | Value.function p => 0
+    | Value.text p => 0
+    | Value.uninit => 0),
+  executable: true
+}
+
+definition{
+  name: scalarOf,
+  parameters: [value : Value],
+  result: (Option Signed),
+  body: (match value
+    | Value.int bits signed repr => (ctor Option.some [Signed] (signedOf bits signed repr))
+    | Value.boolean b => (ctor Option.some [Signed] (record Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | Value.character code => (ctor Option.some [Signed] (record Signed {negative := false, magnitude := code}))
+    | Value.unit => (ctor Option.none [Signed])
+    | Value.tuple fields => (ctor Option.none [Signed])
+    | Value.adt variant discriminant fields => (ctor Option.none [Signed])
+    | Value.reference steps => (ctor Option.none [Signed])
+    | Value.pointer frame base => (ctor Option.none [Signed])
+    | Value.closure cp cq => (ctor Option.none [Signed])
+    | Value.function path => (ctor Option.none [Signed])
+    | Value.text content => (ctor Option.none [Signed])
+    | Value.uninit => (ctor Option.none [Signed])),
+  executable: true
+}
+
+definition{
+  name: boolValue,
+  parameters: [b : Bool],
+  result: Evaluated,
+  body: (ctor Evaluated.found (ctor Value.boolean b)),
+  executable: true
+}
+
+definition{
+  name: orderingOf,
+  parameters: [a : Signed, b : Signed],
+  result: Value,
+  body: (if (signedLess a b) then (ctor Value.adt "Less" (record Signed {negative := true, magnitude := 1}) (nil Value)) else (if (signedEqual a b) then (ctor Value.adt "Equal" (record Signed {negative := false, magnitude := 0}) (nil Value)) else (ctor Value.adt "Greater" (record Signed {negative := false, magnitude := 1}) (nil Value)))),
+  executable: true
+}
+
+definition{
+  name: evalCompare,
+  parameters: [op : BinOp, a : Signed, b : Signed],
+  result: Evaluated,
+  body: (match op
+    | BinOp.add => (ctor Evaluated.stop (ctor Outcome.ub "an arithmetic operator on values that are not integers"))
+    | BinOp.addUnchecked => (ctor Evaluated.stop (ctor Outcome.ub "an arithmetic operator on values that are not integers"))
+    | BinOp.addWithOverflow => (ctor Evaluated.stop (ctor Outcome.ub "an arithmetic operator on values that are not integers"))
+    | BinOp.sub => (ctor Evaluated.stop (ctor Outcome.ub "an arithmetic operator on values that are not integers"))
+    | BinOp.subUnchecked => (ctor Evaluated.stop (ctor Outcome.ub "an arithmetic operator on values that are not integers"))
+    | BinOp.subWithOverflow => (ctor Evaluated.stop (ctor Outcome.ub "an arithmetic operator on values that are not integers"))
+    | BinOp.mul => (ctor Evaluated.stop (ctor Outcome.ub "an arithmetic operator on values that are not integers"))
+    | BinOp.mulUnchecked => (ctor Evaluated.stop (ctor Outcome.ub "an arithmetic operator on values that are not integers"))
+    | BinOp.mulWithOverflow => (ctor Evaluated.stop (ctor Outcome.ub "an arithmetic operator on values that are not integers"))
+    | BinOp.div => (ctor Evaluated.stop (ctor Outcome.ub "an arithmetic operator on values that are not integers"))
+    | BinOp.rem => (ctor Evaluated.stop (ctor Outcome.ub "an arithmetic operator on values that are not integers"))
+    | BinOp.bitXor => (ctor Evaluated.stop (ctor Outcome.ub "an arithmetic operator on values that are not integers"))
+    | BinOp.bitAnd => (ctor Evaluated.stop (ctor Outcome.ub "an arithmetic operator on values that are not integers"))
+    | BinOp.bitOr => (ctor Evaluated.stop (ctor Outcome.ub "an arithmetic operator on values that are not integers"))
+    | BinOp.shl => (ctor Evaluated.stop (ctor Outcome.ub "an arithmetic operator on values that are not integers"))
+    | BinOp.shlUnchecked => (ctor Evaluated.stop (ctor Outcome.ub "an arithmetic operator on values that are not integers"))
+    | BinOp.shr => (ctor Evaluated.stop (ctor Outcome.ub "an arithmetic operator on values that are not integers"))
+    | BinOp.shrUnchecked => (ctor Evaluated.stop (ctor Outcome.ub "an arithmetic operator on values that are not integers"))
+    | BinOp.eq => (boolValue (signedEqual a b))
+    | BinOp.lt => (boolValue (signedLess a b))
+    | BinOp.le => (boolValue (signedAtMost a b))
+    | BinOp.ne => (boolValue (not (signedEqual a b)))
+    | BinOp.ge => (boolValue (signedAtMost b a))
+    | BinOp.gt => (boolValue (signedLess b a))
+    | BinOp.cmp => (ctor Evaluated.found (orderingOf a b))
+    | BinOp.offset => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp::Offset"))),
+  executable: true
+}
+
+definition{
+  name: compareRepr,
+  parameters: [op : BinOp, bits : Nat, signed : Bool, a : Nat, b : Nat],
+  result: Evaluated,
+  body: (match op
+    | BinOp.eq => (boolValue (a =? b))
+    | BinOp.ne => (boolValue (not (a =? b)))
+    | BinOp.lt => (boolValue (reprLess bits signed a b))
+    | BinOp.le => (boolValue (reprAtMost bits signed a b))
+    | BinOp.gt => (boolValue (reprLess bits signed b a))
+    | BinOp.ge => (boolValue (reprAtMost bits signed b a))
+    | BinOp.add => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
+    | BinOp.addUnchecked => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
+    | BinOp.addWithOverflow => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
+    | BinOp.sub => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
+    | BinOp.subUnchecked => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
+    | BinOp.subWithOverflow => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
+    | BinOp.mul => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
+    | BinOp.mulUnchecked => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
+    | BinOp.mulWithOverflow => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
+    | BinOp.div => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
+    | BinOp.rem => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
+    | BinOp.bitXor => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
+    | BinOp.bitAnd => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
+    | BinOp.bitOr => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
+    | BinOp.shl => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
+    | BinOp.shlUnchecked => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
+    | BinOp.shr => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
+    | BinOp.shrUnchecked => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
+    | BinOp.cmp => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
+    | BinOp.offset => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))),
+  executable: true
+}
+
+definition{
+  name: intValue,
+  parameters: [bits : Nat, signed : Bool, value : Signed],
+  result: Value,
+  body: (ctor Value.int bits signed (reprOf bits value)),
+  executable: true
+}
+
+definition{
+  name: exactValue,
+  parameters: [bits : Nat, signed : Bool, value : Signed],
+  result: Evaluated,
+  body: (if (fitsIn bits signed value) then (ctor Evaluated.found (intValue bits signed value)) else (ctor Evaluated.stop (ctor Outcome.ub "an unchecked operation overflowed"))),
+  executable: true
+}
+
+definition{
+  name: flaggedValue,
+  parameters: [bits : Nat, signed : Bool, value : Signed],
+  result: Evaluated,
+  body: (ctor Evaluated.found (ctor Value.tuple (cons (intValue bits signed value) (cons (ctor Value.boolean (not (fitsIn bits signed value))) (nil Value))))),
+  executable: true
+}
+
+definition{
+  name: evalDivide,
+  parameters: [bits : Nat, signed : Bool, a : Signed, b : Signed, remainder : Bool],
+  result: Evaluated,
+  body: (if ((project b magnitude) =? 0) then (ctor Evaluated.stop (ctor Outcome.ub "a division by zero")) else (let q : Signed := (signedQuotient a b); (if (fitsIn bits signed q) then (ctor Evaluated.found (intValue bits signed (if remainder then (signedRemainder a b) else q))) else (ctor Evaluated.stop (ctor Outcome.ub "a division that overflows"))))),
+  executable: true
+}
+
+definition{
+  name: evalArithmetic,
+  parameters: [op : BinOp, bits : Nat, signed : Bool, a : Nat, b : Nat, amount : Signed],
+  result: Evaluated,
+  body: (let x : Signed := (signedOf bits signed a); (let y : Signed := (signedOf bits signed b); (match op
+    | BinOp.add => (ctor Evaluated.found (intValue bits signed (signedAdd x y)))
+    | BinOp.addUnchecked => (exactValue bits signed (signedAdd x y))
+    | BinOp.addWithOverflow => (flaggedValue bits signed (signedAdd x y))
+    | BinOp.sub => (ctor Evaluated.found (intValue bits signed (signedAdd x (signedNegate y))))
+    | BinOp.subUnchecked => (exactValue bits signed (signedAdd x (signedNegate y)))
+    | BinOp.subWithOverflow => (flaggedValue bits signed (signedAdd x (signedNegate y)))
+    | BinOp.mul => (ctor Evaluated.found (intValue bits signed (signedMultiply x y)))
+    | BinOp.mulUnchecked => (exactValue bits signed (signedMultiply x y))
+    | BinOp.mulWithOverflow => (flaggedValue bits signed (signedMultiply x y))
+    | BinOp.div => (evalDivide bits signed x y false)
+    | BinOp.rem => (evalDivide bits signed x y true)
+    | BinOp.bitXor => (ctor Evaluated.found (ctor Value.int bits signed (bitsXor bits a b)))
+    | BinOp.bitAnd => (ctor Evaluated.found (ctor Value.int bits signed (bitsAnd bits a b)))
+    | BinOp.bitOr => (ctor Evaluated.found (ctor Value.int bits signed (bitsOr bits a b)))
+    | BinOp.shl => (ctor Evaluated.found (ctor Value.int bits signed (wrapBits bits (prim multiply a (pow2 (prim remainder (reprOf bits amount) bits 0 : Nat)) : Nat))))
+    | BinOp.shlUnchecked => (if ((not (project amount negative)) && (((project amount magnitude) + 1) <=? bits)) then (ctor Evaluated.found (ctor Value.int bits signed (wrapBits bits (prim multiply a (pow2 (project amount magnitude)) : Nat)))) else (ctor Evaluated.stop (ctor Outcome.ub "an unchecked shift by the width or more")))
+    | BinOp.shr => (ctor Evaluated.found (ctor Value.int bits signed (shiftRight bits signed a (prim remainder (reprOf bits amount) bits 0 : Nat))))
+    | BinOp.shrUnchecked => (if ((not (project amount negative)) && (((project amount magnitude) + 1) <=? bits)) then (ctor Evaluated.found (ctor Value.int bits signed (shiftRight bits signed a (project amount magnitude)))) else (ctor Evaluated.stop (ctor Outcome.ub "an unchecked shift by the width or more")))
+    | BinOp.eq => (compareRepr op bits signed a b)
+    | BinOp.lt => (compareRepr op bits signed a b)
+    | BinOp.le => (compareRepr op bits signed a b)
+    | BinOp.ne => (compareRepr op bits signed a b)
+    | BinOp.ge => (compareRepr op bits signed a b)
+    | BinOp.gt => (compareRepr op bits signed a b)
+    | BinOp.cmp => (evalCompare op x y)
+    | BinOp.offset => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp::Offset"))))),
+  executable: true
+}
+
+definition{
+  name: evalLogic,
+  parameters: [op : BinOp, a : Bool, b : Bool],
+  result: Evaluated,
+  body: (match op
+    | BinOp.bitXor => (boolValue (not (sameBool a b)))
+    | BinOp.bitAnd => (boolValue (a && b))
+    | BinOp.bitOr => (boolValue (a || b))
+    | BinOp.add => (evalCompare op (record Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | BinOp.addUnchecked => (evalCompare op (record Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | BinOp.addWithOverflow => (evalCompare op (record Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | BinOp.sub => (evalCompare op (record Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | BinOp.subUnchecked => (evalCompare op (record Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | BinOp.subWithOverflow => (evalCompare op (record Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | BinOp.mul => (evalCompare op (record Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | BinOp.mulUnchecked => (evalCompare op (record Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | BinOp.mulWithOverflow => (evalCompare op (record Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | BinOp.div => (evalCompare op (record Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | BinOp.rem => (evalCompare op (record Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | BinOp.shl => (evalCompare op (record Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | BinOp.shlUnchecked => (evalCompare op (record Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | BinOp.shr => (evalCompare op (record Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | BinOp.shrUnchecked => (evalCompare op (record Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | BinOp.eq => (boolValue (sameBool a b))
+    | BinOp.lt => (boolValue ((not a) && b))
+    | BinOp.le => (boolValue ((not a) || b))
+    | BinOp.ne => (boolValue (not (sameBool a b)))
+    | BinOp.ge => (boolValue (a || (not b)))
+    | BinOp.gt => (boolValue (a && (not b)))
+    | BinOp.cmp => (evalCompare op (record Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | BinOp.offset => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp::Offset"))),
+  executable: true
+}
+
+definition{
+  name: evalBinary,
+  parameters: [op : BinOp, a : Value, b : Value],
+  result: Evaluated,
+  body: (match a
+    | Value.int bits signed x => (match b
+      | Value.int bitsB signedB y => (evalArithmetic op bits signed x (if (bits =? bitsB) then y else (wrapBits bits y)) (signedOf bitsB signedB y))
+      | Value.boolean q => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.character q => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.unit => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.tuple q => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.adt q r s => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.reference s => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.pointer q r => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.closure cp cq => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.function q => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.text q => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.uninit => (ctor Evaluated.stop (ctor Outcome.ub "a read of an uninitialized value")))
+    | Value.boolean p => (match b
+      | Value.boolean q => (evalLogic op p q)
+      | Value.int q r s => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.character q => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.unit => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.tuple q => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.adt q r s => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.reference s => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.pointer q r => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.closure cp cq => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.function q => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.text q => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.uninit => (ctor Evaluated.stop (ctor Outcome.ub "a read of an uninitialized value")))
+    | Value.character p => (match b
+      | Value.character q => (evalCompare op (record Signed {negative := false, magnitude := p}) (record Signed {negative := false, magnitude := q}))
+      | Value.int q r s => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.boolean q => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.unit => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.tuple q => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.adt q r s => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.reference s => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.pointer q r => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.closure cp cq => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.function q => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.text q => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
+      | Value.uninit => (ctor Evaluated.stop (ctor Outcome.ub "a read of an uninitialized value")))
+    | Value.unit => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on a value that is not a scalar"))
+    | Value.tuple p => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on a value that is not a scalar"))
+    | Value.adt p q r => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on a value that is not a scalar"))
+    | Value.reference r => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on a pointer"))
+    | Value.pointer p q => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on a pointer"))
+    | Value.closure cp cq => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on a value that is not a scalar"))
+    | Value.function p => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on a value that is not a scalar"))
+    | Value.text p => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on a value that is not a scalar"))
+    | Value.uninit => (ctor Evaluated.stop (ctor Outcome.ub "a read of an uninitialized value"))),
+  executable: true
+}
+
+definition{
+  name: evalUnary,
+  parameters: [op : UnOp, a : Value],
+  result: Evaluated,
+  body: (match op
+    | UnOp.not => (match a
+      | Value.int bits signed x => (ctor Evaluated.found (ctor Value.int bits signed (prim subtract (prim subtract (pow2 bits) 1 : Nat) x : Nat)))
+      | Value.boolean p => (boolValue (not p))
+      | Value.character p => (ctor Evaluated.stop (ctor Outcome.ub "a unary operator on a value it does not apply to"))
+      | Value.unit => (ctor Evaluated.stop (ctor Outcome.ub "a unary operator on a value it does not apply to"))
+      | Value.tuple p => (ctor Evaluated.stop (ctor Outcome.ub "a unary operator on a value it does not apply to"))
+      | Value.adt p q r => (ctor Evaluated.stop (ctor Outcome.ub "a unary operator on a value it does not apply to"))
+      | Value.reference r => (ctor Evaluated.stop (ctor Outcome.ub "a unary operator on a value it does not apply to"))
+      | Value.pointer p q => (ctor Evaluated.stop (ctor Outcome.ub "a unary operator on a value it does not apply to"))
+      | Value.closure cp cq => (ctor Evaluated.stop (ctor Outcome.ub "a unary operator on a value it does not apply to"))
+      | Value.function p => (ctor Evaluated.stop (ctor Outcome.ub "a unary operator on a value it does not apply to"))
+      | Value.text p => (ctor Evaluated.stop (ctor Outcome.ub "a unary operator on a value it does not apply to"))
+      | Value.uninit => (ctor Evaluated.stop (ctor Outcome.ub "a read of an uninitialized value")))
+    | UnOp.neg => (match a
+      | Value.int bits signed x => (ctor Evaluated.found (intValue bits signed (signedNegate (signedOf bits signed x))))
+      | Value.boolean p => (ctor Evaluated.stop (ctor Outcome.ub "a unary operator on a value it does not apply to"))
+      | Value.character p => (ctor Evaluated.stop (ctor Outcome.ub "a unary operator on a value it does not apply to"))
+      | Value.unit => (ctor Evaluated.stop (ctor Outcome.ub "a unary operator on a value it does not apply to"))
+      | Value.tuple p => (ctor Evaluated.stop (ctor Outcome.ub "a unary operator on a value it does not apply to"))
+      | Value.adt p q r => (ctor Evaluated.stop (ctor Outcome.ub "a unary operator on a value it does not apply to"))
+      | Value.reference r => (ctor Evaluated.stop (ctor Outcome.ub "a unary operator on a value it does not apply to"))
+      | Value.pointer p q => (ctor Evaluated.stop (ctor Outcome.ub "a unary operator on a value it does not apply to"))
+      | Value.closure cp cq => (ctor Evaluated.stop (ctor Outcome.ub "a unary operator on a value it does not apply to"))
+      | Value.function p => (ctor Evaluated.stop (ctor Outcome.ub "a unary operator on a value it does not apply to"))
+      | Value.text p => (ctor Evaluated.stop (ctor Outcome.ub "a unary operator on a value it does not apply to"))
+      | Value.uninit => (ctor Evaluated.stop (ctor Outcome.ub "a read of an uninitialized value")))),
+  executable: true
+}
+
+definition{
+  name: evalConvert,
+  parameters: [a : Value, target : Ty],
+  result: Evaluated,
+  body: (match target
+    | Ty.int bits signed => (match (scalarOf a)
+      | Option.some value => (ctor Evaluated.found (intValue bits signed value))
+      | Option.none => (ctor Evaluated.stop (ctor Outcome.ub "an integer cast of a value that is not a scalar")))
+    | Ty.character => (match (scalarOf a)
+      | Option.some value => (ctor Evaluated.found (ctor Value.character (project value magnitude)))
+      | Option.none => (ctor Evaluated.stop (ctor Outcome.ub "an integer cast of a value that is not a scalar")))
+    | Ty.boolean => (ctor Evaluated.stop (ctor Outcome.ub "an integer cast to bool"))
+    | Ty.unit => (ctor Evaluated.stop (ctor Outcome.ub "an integer cast to ()"))
+    | Ty.float e m => (ctor Evaluated.stop (ctor Outcome.undefined "CastKind::IntToInt to a type that is not an integer"))
+    | Ty.other printed => (ctor Evaluated.stop (ctor Outcome.undefined "CastKind::IntToInt to a type that is not an integer"))),
+  executable: true
+}
+
+definition{
+  name: floatBitsOf,
+  parameters: [value : Value],
+  result: (Option Nat),
+  body: (match value
+    | Value.int bits signed repr => (ctor Option.some [Nat] repr)
+    | Value.boolean b => (ctor Option.none [Nat])
+    | Value.character code => (ctor Option.none [Nat])
+    | Value.unit => (ctor Option.none [Nat])
+    | Value.tuple fields => (ctor Option.none [Nat])
+    | Value.adt variant discriminant fields => (ctor Option.none [Nat])
+    | Value.pointer frame base => (ctor Option.none [Nat])
+    | Value.reference inner => (ctor Option.none [Nat])
+    | Value.closure cp cq => (ctor Option.none [Nat])
+    | Value.function path => (ctor Option.none [Nat])
+    | Value.text printed => (ctor Option.none [Nat])
+    | Value.uninit => (ctor Option.none [Nat])),
+  executable: true
+}
+
+definition{
+  name: floatValue,
+  parameters: [e : Nat, m : Nat, x : Nat],
+  result: Value,
+  body: (ctor Value.int ((e + m) + 1) false x),
+  executable: true
+}
+
+definition{
+  name: floatArith,
+  parameters: [e : Nat, m : Nat, op : BinOp, x : Nat, y : Nat],
+  result: Evaluated,
+  body: (match op
+    | BinOp.add => (ctor Evaluated.found (floatValue e m (Prelude::floatAdd e m x y)))
+    | BinOp.addUnchecked => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
+    | BinOp.addWithOverflow => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
+    | BinOp.sub => (ctor Evaluated.found (floatValue e m (Prelude::floatSub e m x y)))
+    | BinOp.subUnchecked => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
+    | BinOp.subWithOverflow => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
+    | BinOp.mul => (ctor Evaluated.found (floatValue e m (Prelude::floatMul e m x y)))
+    | BinOp.mulUnchecked => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
+    | BinOp.mulWithOverflow => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
+    | BinOp.div => (ctor Evaluated.found (floatValue e m (Prelude::floatDiv e m x y)))
+    | BinOp.rem => (ctor Evaluated.found (floatValue e m (Prelude::floatRem e m x y)))
+    | BinOp.bitXor => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
+    | BinOp.bitAnd => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
+    | BinOp.bitOr => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
+    | BinOp.shl => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
+    | BinOp.shlUnchecked => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
+    | BinOp.shr => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
+    | BinOp.shrUnchecked => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
+    | BinOp.eq => (ctor Evaluated.found (ctor Value.boolean (Prelude::floatEq e m x y)))
+    | BinOp.lt => (ctor Evaluated.found (ctor Value.boolean (Prelude::floatLt e m x y)))
+    | BinOp.le => (ctor Evaluated.found (ctor Value.boolean (Prelude::floatLe e m x y)))
+    | BinOp.ne => (ctor Evaluated.found (ctor Value.boolean (Prelude::floatNe e m x y)))
+    | BinOp.ge => (ctor Evaluated.found (ctor Value.boolean (Prelude::floatGe e m x y)))
+    | BinOp.gt => (ctor Evaluated.found (ctor Value.boolean (Prelude::floatGt e m x y)))
+    | BinOp.cmp => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
+    | BinOp.offset => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))),
+  executable: true
+}
+
+definition{
+  name: evalNumeric,
+  parameters: [source : Ty, target : Ty, a : Value],
+  result: Evaluated,
+  body: (match (floatBitsOf a)
+    | Option.none => (ctor Evaluated.stop (ctor Outcome.ub "a numeric cast of a value that is not a number"))
+    | Option.some x => (match source
+      | Ty.int width sgn => (match target
+        | Ty.int bits signed => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read"))
+        | Ty.boolean => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read"))
+        | Ty.character => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read"))
+        | Ty.unit => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read"))
+        | Ty.float e m => (ctor Evaluated.found (floatValue e m (if sgn then (Prelude::floatOfInt e m width x) else (Prelude::floatOfNat e m x))))
+        | Ty.other printed => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read")))
+      | Ty.boolean => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read"))
+      | Ty.character => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read"))
+      | Ty.unit => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read"))
+      | Ty.float se sm => (match target
+        | Ty.int bits signed => (ctor Evaluated.found (ctor Value.int bits signed (if signed then (Prelude::floatToInt se sm bits x) else (Prelude::floatToNat se sm bits x))))
+        | Ty.boolean => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read"))
+        | Ty.character => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read"))
+        | Ty.unit => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read"))
+        | Ty.float e m => (ctor Evaluated.found (floatValue e m (Prelude::floatConvert e m se sm x)))
+        | Ty.other printed => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read")))
+      | Ty.other printed => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read")))),
+  executable: true
+}
+
+definition{
+  name: evalAggregate,
+  parameters: [kind : Agg, values : (List Value)],
+  result: Evaluated,
+  body: (match kind
+    | Agg.tuple => (ctor Evaluated.found (ctor Value.tuple values))
+    | Agg.adt variant discriminant => (ctor Evaluated.found (ctor Value.adt variant discriminant values))
+    | Agg.closure path => (ctor Evaluated.found (ctor Value.closure path values))
+    | Agg.other construct => (ctor Evaluated.stop (ctor Outcome.undefined construct))),
+  executable: true
+}
+
+definition{
+  name: cellsGet,
+  parameters: [cells : Cells, index : Nat],
+  result: (Option Value),
+  body: (match cells
+    | Cells.empty => (ctor Option.none [Value])
+    | Cells.node value left right => (if (index =? 0) then (ctor Option.some [Value] value) else (if ((prim remainder index 2 0 : Nat) =? 1) then (cellsGet left (prim quotient index 2 0 : Nat)) else (cellsGet right (prim subtract (prim quotient index 2 0 : Nat) 1 : Nat))))),
+  recursive_argument: cells,
+  executable: true
+}
+
+definition{
+  name: cellsSet,
+  parameters: [cells : Cells, index : Nat, value : Value],
+  result: Cells,
+  body: (match cells
+    | Cells.empty => (if (index =? 0) then (ctor Cells.node value (ctor Cells.empty) (ctor Cells.empty)) else (ctor Cells.empty))
+    | Cells.node old left right => (if (index =? 0) then (ctor Cells.node value left right) else (if ((prim remainder index 2 0 : Nat) =? 1) then (ctor Cells.node old (cellsSet left (prim quotient index 2 0 : Nat) value) right) else (ctor Cells.node old left (cellsSet right (prim subtract (prim quotient index 2 0 : Nat) 1 : Nat) value))))),
+  recursive_argument: cells,
+  executable: true
+}
+
+definition{
+  name: arrayGet,
+  parameters: [array : Heap, index : Nat],
+  result: (Option Value),
+  body: (cellsGet (project array cells) index),
+  executable: true
+}
+
+definition{
+  name: arraySet,
+  parameters: [array : Heap, index : Nat, value : Value],
+  result: Heap,
+  body: (if (index <? (project array size)) then (record Heap {cells := (cellsSet (project array cells) index value), size := (project array size)}) else array),
+  executable: true
+}
+
+definition{
+  name: arrayPush,
+  parameters: [array : Heap, value : Value],
+  result: Heap,
+  body: (record Heap {cells := (cellsSet (project array cells) (project array size) value), size := ((project array size) + 1)}),
+  executable: true
+}
+
+definition{
+  name: arrayFrom,
+  parameters: [array : Heap, values : (List Value)],
+  result: Heap,
+  body: (match values
+    | List.nil => array
+    | List.cons head rest => (arrayFrom (arrayPush array head) rest)),
+  recursive_argument: values,
+  executable: true
+}
+
+definition{
+  name: arrayOf,
+  parameters: [values : (List Value)],
+  result: Heap,
+  body: (arrayFrom (record Heap {cells := (ctor Cells.empty), size := 0}) values),
+  executable: true
+}
+
+definition{
+  name: arrayTake,
+  parameters: [count : Nat, array : Heap, index : Nat],
+  result: (List Value),
+  body: (match count
+    | Nat.zero => (nil Value)
+    | Nat.succ rest => (match (arrayGet array index)
+      | Option.none => (nil Value)
+      | Option.some value => (cons value (arrayTake rest array (index + 1))))),
+  recursive_argument: count,
+  executable: true
+}
+
+definition{
+  name: arrayList,
+  parameters: [array : Heap],
+  result: (List Value),
+  body: (arrayTake (project array size) array 0),
+  executable: true
+}
+
+definition{
+  name: frameNth,
+  parameters: [frames : (List Frame), index : Nat],
+  result: (Option Frame),
+  body: (match frames
+    | List.nil => (ctor Option.none [Frame])
+    | List.cons head rest => (if (index =? 0) then (ctor Option.some [Frame] head) else (frameNth rest (prim subtract index 1 : Nat)))),
+  recursive_argument: frames,
+  executable: true
+}
+
+definition{
+  name: frameAt,
+  parameters: [frames : (List Frame), depth : Nat],
+  result: (Option Frame),
+  body: (let count : Nat := (countFrames frames); (if (depth <? count) then (frameNth frames (prim subtract (prim subtract count 1 : Nat) depth : Nat)) else (ctor Option.none [Frame]))),
+  executable: true
+}
+
+definition{
+  name: withLocals,
+  parameters: [frame : Frame, locals : Heap],
+  result: Frame,
+  body: (record Frame {body := (project frame body), block := (project frame block), statement := (project frame statement), locals := locals, destination := (project frame destination), target := (project frame target), unwind := (project frame unwind), onReturn := (project frame onReturn), context := (project frame context), caller := (project frame caller)}),
+  executable: true
+}
+
+definition{
+  name: withLocal,
+  parameters: [frame : Frame, base : Nat, value : Value],
+  result: Frame,
+  body: (withLocals frame (arraySet (project frame locals) base value)),
+  executable: true
+}
+
+definition{
+  name: setFrameNth,
+  parameters: [frames : (List Frame), index : Nat, base : Nat, value : Value],
+  result: (List Frame),
+  body: (match frames
+    | List.nil => (nil Frame)
+    | List.cons head rest => (if (index =? 0) then (cons (withLocal head base value) rest) else (cons head (setFrameNth rest (prim subtract index 1 : Nat) base value)))),
+  recursive_argument: frames,
+  executable: true
+}
+
+definition{
+  name: setFrame,
+  parameters: [frames : (List Frame), depth : Nat, base : Nat, value : Value],
+  result: (List Frame),
+  body: (let count : Nat := (countFrames frames); (if (depth <? count) then (setFrameNth frames (prim subtract (prim subtract count 1 : Nat) depth : Nat) base value) else frames)),
+  executable: true
+}
+
+definition{
+  name: withFrames,
+  parameters: [store : Store, frames : (List Frame)],
+  result: Store,
+  body: (record Store {frames := frames, heap := (project store heap), state := (project store state)}),
+  executable: true
+}
+
+definition{
+  name: withHeap,
+  parameters: [store : Store, heap : Heap],
+  result: Store,
+  body: (record Store {frames := (project store frames), heap := heap, state := (project store state)}),
+  executable: true
+}
+
+definition{
+  name: withState,
+  parameters: [store : Store, state : (List Value)],
+  result: Store,
+  body: (record Store {frames := (project store frames), heap := (project store heap), state := state}),
+  executable: true
+}
+
+definition{
+  name: emptyHeap,
+  parameters: [],
+  result: Heap,
+  body: (record Heap {cells := (ctor Cells.empty), size := 0}),
+  executable: true
+}
+
+definition{
+  name: heapSize,
+  parameters: [store : Store],
+  result: Nat,
+  body: (project (project store heap) size),
+  executable: true
+}
+
+definition{
+  name: heapGet,
+  parameters: [store : Store, address : Nat],
+  result: (Option Value),
+  body: (arrayGet (project store heap) address),
+  executable: true
+}
+
+definition{
+  name: heapSet,
+  parameters: [store : Store, address : Nat, value : Value],
+  result: Store,
+  body: (withHeap store (arraySet (project store heap) address value)),
+  executable: true
+}
+
+structure{
+  name: Allocated,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: address, type: Nat}, {name: store, type: Store}]
+}
+
+definition{
+  name: heapAlloc,
+  parameters: [store : Store, value : Value],
+  result: Allocated,
+  body: (record Allocated {address := (heapSize store), store := (withHeap store (arrayPush (project store heap) value))}),
+  executable: true
+}
+
+
+definition{
+  name: rootValue,
+  parameters: [store : Store, root : Root],
+  result: (Option Value),
+  body: (match root
+    | Root.local depth base => (match (frameAt (project store frames) depth)
+      | Option.none => (ctor Option.none [Value])
+      | Option.some frame => (arrayGet (project frame locals) base))
+    | Root.heap address => (heapGet store address)),
+  executable: true
+}
+
+definition{
+  name: setRoot,
+  parameters: [store : Store, root : Root, value : Value],
+  result: Store,
+  body: (match root
+    | Root.local depth base => (withFrames store (setFrame (project store frames) depth base value))
+    | Root.heap address => (heapSet store address value)),
+  executable: true
+}
+
+definition{
+  name: readAt,
+  parameters: [store : Store, loc : Location],
+  result: (Option Value),
+  body: (match (project loc constant)
+    | Option.some pinned => (readSteps (project loc steps) pinned)
+    | Option.none => (match (rootValue store (project loc address))
+      | Option.none => (ctor Option.none [Value])
+      | Option.some whole => (readSteps (project loc steps) whole))),
+  executable: true
+}
+
+definition{
+  name: writeAt,
+  parameters: [store : Store, loc : Location, value : Value],
+  result: (Option Store),
+  body: (match (project loc constant)
+    | Option.some pinned => (ctor Option.none [Store])
+    | Option.none => (match (rootValue store (project loc address))
+      | Option.none => (ctor Option.none [Store])
+      | Option.some whole => (match (writeSteps (project loc steps) whole value)
+        | Option.none => (ctor Option.none [Store])
+        | Option.some updated => (ctor Option.some [Store] (setRoot store (project loc address) updated))))),
+  executable: true
+}
+
+definition{
+  name: locationOf,
+  parameters: [root : Root, steps : (List Nat)],
+  result: Location,
+  body: (record Location {address := root, steps := steps, constant := (ctor Option.none [Value])}),
+  executable: true
+}
+
+definition{
+  name: localAt,
+  parameters: [depth : Nat, base : Nat],
+  result: Location,
+  body: (locationOf (ctor Root.local depth base) (nil Nat)),
+  executable: true
+}
+
+definition{
+  name: extendAt,
+  parameters: [loc : Location, index : Nat],
+  result: Location,
+  body: (record Location {address := (project loc address), steps := (snoc (project loc steps) index), constant := (project loc constant)}),
+  executable: true
+}
+
+definition{
+  name: pinnedAt,
+  parameters: [target : Value],
+  result: Location,
+  body: (record Location {address := (ctor Root.local 0 0), steps := (nil Nat), constant := (ctor Option.some [Value] target)}),
+  executable: true
+}
+
+definition{
+  name: locateSteps,
+  parameters: [projection : (List Proj), store : Store, here : Nat, loc : Location],
+  result: Located,
+  body: (match projection
+    | List.nil => (ctor Located.found loc)
+    | List.cons step rest => (match step
+      | Proj.deref => (match (readAt store loc)
+        | Option.some value => (match value
+          | Value.pointer root steps => (locateSteps rest store here (locationOf root steps))
+          | Value.reference target => (locateSteps rest store here (pinnedAt target))
+          | Value.int p q r => (ctor Located.stop (ctor Outcome.undefined "ProjectionElem::Deref of a value that is not a reference"))
+          | Value.boolean p => (ctor Located.stop (ctor Outcome.ub "a dereference of a value that is not a pointer"))
+          | Value.character p => (ctor Located.stop (ctor Outcome.ub "a dereference of a value that is not a pointer"))
+          | Value.unit => (ctor Located.stop (ctor Outcome.ub "a dereference of a value that is not a pointer"))
+          | Value.tuple p => (ctor Located.stop (ctor Outcome.undefined "ProjectionElem::Deref of a value that is not a reference"))
+          | Value.adt p q r => (ctor Located.stop (ctor Outcome.undefined "ProjectionElem::Deref of a value that is not a reference"))
+          | Value.function p => (ctor Located.stop (ctor Outcome.ub "a dereference of a value that is not a pointer"))
+          | Value.closure p q => (ctor Located.stop (ctor Outcome.ub "a dereference of a value that is not a pointer"))
+          | Value.text p => (ctor Located.stop (ctor Outcome.undefined "ProjectionElem::Deref of a value that is not a reference"))
+          | Value.uninit => (ctor Located.stop (ctor Outcome.ub "a dereference of an uninitialized pointer")))
+        | Option.none => (ctor Located.stop (ctor Outcome.ub "a dereference of a place that holds no value")))
+      | Proj.field index => (locateSteps rest store here (extendAt loc index))
+      | Proj.index base => (match (readAt store (localAt here base))
+        | Option.some value => (match (scalarOf value)
+          | Option.some offset => (locateSteps rest store here (extendAt loc (project offset magnitude)))
+          | Option.none => (ctor Located.stop (ctor Outcome.ub "an index that is not an integer")))
+        | Option.none => (ctor Located.stop (ctor Outcome.ub "an index that holds no value")))
+      | Proj.constantIndex offset fromEnd => (if fromEnd then (match (readAt store loc)
+        | Option.some value => (match (fieldsOf value)
+          | Option.some fields => (locateSteps rest store here (extendAt loc (prim subtract (countValues fields) offset : Nat)))
+          | Option.none => (ctor Located.stop (ctor Outcome.ub "a constant index into a value that is not an array")))
+        | Option.none => (ctor Located.stop (ctor Outcome.ub "a constant index into a place that holds no value"))) else (locateSteps rest store here (extendAt loc offset)))
+      | Proj.downcast variant => (locateSteps rest store here loc)
+      | Proj.subslice start finish fromEnd => (match (readAt store loc)
+        | Option.some value => (match (fieldsOf value)
+          | Option.some fields => (locateSteps rest store here (pinnedAt (ctor Value.tuple (takeValues (prim subtract (if fromEnd then (prim subtract (countValues fields) finish : Nat) else finish) start : Nat) (skipValues start fields)))))
+          | Option.none => (ctor Located.stop (ctor Outcome.ub "a subslice of a value that is not an array")))
+        | Option.none => (ctor Located.stop (ctor Outcome.ub "a subslice of a place that holds no value")))
+      | Proj.other kind text => (ctor Located.stop (ctor Outcome.undefined kind)))),
+  recursive_argument: projection,
+  executable: true
+}
+
+definition{
+  name: depthOf,
+  parameters: [store : Store],
+  result: Nat,
+  body: (prim subtract (countFrames (project store frames)) 1 : Nat),
+  executable: true
+}
+
+definition{
+  name: placeOf,
+  parameters: [store : Store, target : Place],
+  result: Located,
+  body: (locateSteps (project target projection) store (depthOf store) (localAt (depthOf store) (project target base))),
+  executable: true
+}
+
+definition{
+  name: readPlace,
+  parameters: [store : Store, target : Place],
+  result: Evaluated,
+  body: (match (placeOf store target)
+    | Located.stop outcome => (ctor Evaluated.stop outcome)
+    | Located.found loc => (match (readAt store loc)
+      | Option.some value => (ctor Evaluated.found value)
+      | Option.none => (ctor Evaluated.stop (ctor Outcome.ub "a read of a place that holds no value")))),
+  executable: true
+}
+
+definition{
+  name: evalConstant,
+  parameters: [value : Const],
+  result: Evaluated,
+  body: (match value
+    | Const.int bits signed repr => (ctor Evaluated.found (ctor Value.int bits signed repr))
+    | Const.boolean b => (boolValue b)
+    | Const.character code => (ctor Evaluated.found (ctor Value.character code))
+    | Const.text content => (ctor Evaluated.found (ctor Value.text content))
+    | Const.unit => (ctor Evaluated.found (ctor Value.unit))
+    | Const.function path => (ctor Evaluated.found (ctor Value.function path))
+    | Const.variant name discriminant => (ctor Evaluated.found (ctor Value.adt name discriminant (nil Value)))
+    | Const.reference target => (ctor Evaluated.found (ctor Value.reference target))
+    | Const.value held => (ctor Evaluated.found held)
+    | Const.other text => (ctor Evaluated.stop (ctor Outcome.undefined "Operand::Constant of a constant the embedding does not read"))),
+  executable: true
+}
+
+definition{
+  name: contextValue,
+  parameters: [store : Store, index : Nat],
+  result: Value,
+  body: (match (project store frames)
+    | List.nil => (ctor Value.uninit)
+    | List.cons top rest => (match (nthValue (project top context) index)
+      | Option.none => (ctor Value.uninit)
+      | Option.some value => value)),
+  executable: true
+}
+
+definition{
+  name: evalOperand,
+  parameters: [store : Store, op : Operand],
+  result: Evaluated,
+  body: (match op
+    | Operand.copy source => (readPlace store source)
+    | Operand.move source => (readPlace store source)
+    | Operand.constant value => (evalConstant value)
+    | Operand.context index => (ctor Evaluated.found (contextValue store index))),
+  executable: true
+}
+
+definition{
+  name: evalOperands,
+  parameters: [store : Store, ops : (List Operand)],
+  result: EvaluatedList,
+  body: (match ops
+    | List.nil => (ctor EvaluatedList.found (nil Value))
+    | List.cons head rest => (match (evalOperand store head)
+      | Evaluated.stop outcome => (ctor EvaluatedList.stop outcome)
+      | Evaluated.found value => (match (evalOperands store rest)
+        | EvaluatedList.stop outcome => (ctor EvaluatedList.stop outcome)
+        | EvaluatedList.found values => (ctor EvaluatedList.found (cons value values))))),
+  recursive_argument: ops,
+  executable: true
+}
+
+definition{
+  name: pointerTo,
+  parameters: [loc : Location],
+  result: Evaluated,
+  body: (match (project loc constant)
+    | Option.some pinned => (match (readSteps (project loc steps) pinned)
+      | Option.some target => (ctor Evaluated.found (ctor Value.reference target))
+      | Option.none => (ctor Evaluated.stop (ctor Outcome.ub "a borrow of a place that holds no value")))
+    | Option.none => (ctor Evaluated.found (ctor Value.pointer (project loc address) (project loc steps)))),
+  executable: true
+}
+
+definition{
+  name: notEnum,
+  parameters: [],
+  result: Evaluated,
+  body: (ctor Evaluated.stop (ctor Outcome.undefined "Rvalue::Discriminant of a value that is not an enum")),
+  executable: true
+}
+
+definition{
+  name: notDiscriminantType,
+  parameters: [],
+  result: Evaluated,
+  body: (ctor Evaluated.stop (ctor Outcome.ub "a discriminant read at a type that is not an integer")),
+  executable: true
+}
+
+definition{
+  name: notFloat,
+  parameters: [],
+  result: Evaluated,
+  body: (ctor Evaluated.stop (ctor Outcome.ub "a float operation on a value that is not a float")),
+  executable: true
+}
+
+definition{
+  name: evalRvalue,
+  parameters: [store : Store, value : Rvalue],
+  result: Evaluated,
+  body: (match value
+    | Rvalue.value op => (evalOperand store op)
+    | Rvalue.address source => (match (placeOf store source)
+      | Located.stop outcome => (ctor Evaluated.stop outcome)
+      | Located.found loc => (pointerTo loc))
+    | Rvalue.binary op left right => (match (evalOperand store left)
+      | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
+      | Evaluated.found a => (match (evalOperand store right)
+        | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
+        | Evaluated.found b => (evalBinary op a b)))
+    | Rvalue.unary op inner => (match (evalOperand store inner)
+      | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
+      | Evaluated.found a => (evalUnary op a))
+    | Rvalue.discriminant source target => (match (readPlace store source)
+      | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
+      | Evaluated.found whole => (match whole
+        | Value.adt variant discriminant fields => (match target
+          | Ty.int bits signed => (ctor Evaluated.found (intValue bits signed discriminant))
+          | Ty.boolean => (notDiscriminantType)
+          | Ty.character => (notDiscriminantType)
+          | Ty.unit => (notDiscriminantType)
+          | Ty.float e m => (notDiscriminantType)
+          | Ty.other printed => (ctor Evaluated.stop (ctor Outcome.undefined "Rvalue::Discriminant at a type the embedding does not read")))
+        | Value.int p q r => (notEnum)
+        | Value.boolean p => (notEnum)
+        | Value.character p => (notEnum)
+        | Value.unit => (notEnum)
+        | Value.tuple p => (notEnum)
+        | Value.reference r => (notEnum)
+        | Value.pointer p q => (notEnum)
+        | Value.function p => (notEnum)
+        | Value.closure p q => (notEnum)
+        | Value.text p => (notEnum)
+        | Value.uninit => (ctor Evaluated.stop (ctor Outcome.ub "a read of an uninitialized value"))))
+    | Rvalue.aggregate kind ops => (match (evalOperands store ops)
+      | EvaluatedList.stop outcome => (ctor Evaluated.stop outcome)
+      | EvaluatedList.found values => (evalAggregate kind values))
+    | Rvalue.convert inner target => (match (evalOperand store inner)
+      | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
+      | Evaluated.found a => (evalConvert a target))
+    | Rvalue.floatBinary e m op left right => (match (evalOperand store left)
+      | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
+      | Evaluated.found a => (match (evalOperand store right)
+        | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
+        | Evaluated.found b => (match (floatBitsOf a)
+          | Option.none => (notFloat)
+          | Option.some x => (match (floatBitsOf b)
+            | Option.none => (notFloat)
+            | Option.some y => (floatArith e m op x y)))))
+    | Rvalue.floatNeg e m inner => (match (evalOperand store inner)
+      | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
+      | Evaluated.found a => (match (floatBitsOf a)
+        | Option.none => (notFloat)
+        | Option.some x => (ctor Evaluated.found (floatValue e m (Float::floatNeg e m x)))))
+    | Rvalue.numeric source target inner => (match (evalOperand store inner)
+      | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
+      | Evaluated.found a => (evalNumeric source target a))
+    | Rvalue.repeat inner count => (match (evalOperand store count)
+      | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
+      | Evaluated.found n => (match (scalarOf n)
+        | Option.none => (ctor Evaluated.stop (ctor Outcome.ub "a repeat count that is not an integer"))
+        | Option.some times => (match (evalOperand store inner)
+          | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
+          | Evaluated.found a => (ctor Evaluated.found (ctor Value.tuple (repeatValue (project times magnitude) a))))))
+    | Rvalue.allocate inner => (ctor Evaluated.stop (ctor Outcome.ub "an allocation outside an assignment"))
+    | Rvalue.native name ops => (ctor Evaluated.stop (ctor Outcome.ub "a native operation outside an assignment"))
+    | Rvalue.other kind text => (ctor Evaluated.stop (ctor Outcome.undefined kind))),
+  executable: true
+}
+
+definition{
+  name: countTys,
+  parameters: [tys : (List Ty)],
+  result: Nat,
+  body: (match tys | List.nil => 0 | List.cons head rest => ((countTys rest) + 1)),
+  recursive_argument: tys,
+  executable: true
+}
+
+definition{
+  name: enterFrame,
+  parameters: [callee : Body, args : (List Value), destination : Place, target : (Option Nat), unwind : (Option Nat), onReturn : (Option String), context : (List Value), caller : (Option Span)],
+  result: Frame,
+  body: (record Frame {body := callee, block := (project callee entry), statement := 0, locals := (arrayOf (cons (ctor Value.uninit) (appendValues args (uninits (prim subtract (countTys (project callee locals)) ((countValues args) + 1) : Nat))))), destination := destination, target := target, unwind := unwind, onReturn := onReturn, context := context, caller := caller}),
+  executable: true
+}
+
+definition{
+  name: moveTo,
+  parameters: [frame : Frame, block : Nat],
+  result: Frame,
+  body: (record Frame {body := (project frame body), block := block, statement := 0, locals := (project frame locals), destination := (project frame destination), target := (project frame target), unwind := (project frame unwind), onReturn := (project frame onReturn), context := (project frame context), caller := (project frame caller)}),
+  executable: true
+}
+
+definition{
+  name: advanceFrame,
+  parameters: [frame : Frame],
+  result: Frame,
+  body: (record Frame {body := (project frame body), block := (project frame block), statement := ((project frame statement) + 1), locals := (project frame locals), destination := (project frame destination), target := (project frame target), unwind := (project frame unwind), onReturn := (project frame onReturn), context := (project frame context), caller := (project frame caller)}),
+  executable: true
+}
+
+definition{
+  name: replaceTop,
+  parameters: [frames : (List Frame), frame : Frame],
+  result: (List Frame),
+  body: (match frames | List.nil => (nil Frame) | List.cons head rest => (cons frame rest)),
+  executable: true
+}
+
+definition{
+  name: running,
+  parameters: [store : Store, frames : (List Frame)],
+  result: Outcome,
+  body: (ctor Outcome.running (withFrames store frames)),
+  executable: true
+}
+
+definition{
+  name: assignValue,
+  parameters: [store : Store, target : Place, result : Value],
+  result: Outcome,
+  body: (match (placeOf store target)
+    | Located.stop outcome => outcome
+    | Located.found loc => (match (writeAt store loc result)
+      | Option.none => (ctor Outcome.ub "a write to a place that holds no value")
+      | Option.some written => (match (project written frames)
+        | List.nil => (ctor Outcome.ub "a write with no frame")
+        | List.cons top rest => (running written (cons (advanceFrame top) rest))))),
+  executable: true
+}
+
+definition{
+  name: assignEvaluated,
+  parameters: [store : Store, target : Place, evaluated : Evaluated],
+  result: Outcome,
+  body: (match evaluated
+    | Evaluated.stop outcome => outcome
+    | Evaluated.found result => (assignValue store target result)),
+  executable: true
+}
+
+definition{
+  name: finishCall,
+  parameters: [store : Store, destination : Place, target : (Option Nat), value : Value],
+  result: Outcome,
+  body: (match target
+    | Option.none => (ctor Outcome.ub "a return from a call that does not return")
+    | Option.some block => (match (placeOf store destination)
+      | Located.stop outcome => outcome
+      | Located.found loc => (match (writeAt store loc value)
+        | Option.none => (ctor Outcome.ub "a write to a place that holds no value")
+        | Option.some written => (match (project written frames)
+          | List.nil => (ctor Outcome.ub "a write with no frame")
+          | List.cons top rest => (running written (cons (moveTo top block) rest)))))),
+  executable: true
+}
+
+definition{
+  name: landIn,
+  parameters: [store : Store, caller : Frame, below : (List Frame), block : Nat, payload : Value],
+  result: Outcome,
+  body: (let landed : (List Frame) := (cons (moveTo caller block) below); (match (nthBlock (project (project caller body) blocks) block)
+    | Option.none => (ctor Outcome.ub "an unwind to a block the body does not have")
+    | Option.some landing => (match (project landing catch)
+      | Option.none => (running store landed)
+      | Option.some place => (let back : Store := (withFrames store landed); (match (placeOf back place)
+        | Located.stop outcome => outcome
+        | Located.found loc => (match (writeAt back loc payload)
+          | Option.none => (ctor Outcome.ub "a catch into a place that holds no value")
+          | Option.some written => (ctor Outcome.running written))))))),
+  executable: true
+}
+
+definition{
+  name: unwindTo,
+  parameters: [store : Store, frames : (List Frame), payload : Value],
+  result: Outcome,
+  body: (match frames
+    | List.nil => (ctor Outcome.raised payload)
+    | List.cons top rest => (match rest
+      | List.nil => (ctor Outcome.raised payload)
+      | List.cons caller below => (if (prim equal (project (project caller body) path) "" : Bool) then (ctor Outcome.raised payload) else (match (project top unwind)
+        | Option.none => (unwindTo store rest payload)
+        | Option.some block => (landIn store caller below block payload))))),
+  recursive_argument: frames,
+  executable: true
+}
+
+definition{
+  name: raiseFrom,
+  parameters: [store : Store, payload : Value],
+  result: Outcome,
+  body: (unwindTo store (project store frames) payload),
+  executable: true
+}
+
+definition{
+  name: raiseAt,
+  parameters: [store : Store, unwind : (Option Nat), payload : Value],
+  result: Outcome,
+  body: (match unwind
+    | Option.none => (raiseFrom store payload)
+    | Option.some block => (match (project store frames)
+      | List.nil => (ctor Outcome.raised payload)
+      | List.cons top below => (landIn store top below block payload))),
+  executable: true
+}
+
+definition{
+  name: passedCaller,
+  parameters: [frame : Frame, site : (Option Span)],
+  result: (Option Span),
+  body: (match (project (project frame body) tracked)
+    | Option.none => (ctor Option.none [Span])
+    | Option.some tracked => (if tracked then (project frame caller) else site)),
+  executable: true
+}
+
+definition{
+  name: nativeCall,
+  parameters: [program : Program, name : String, args : (List Value), destination : Place, target : (Option Nat), unwind : (Option Nat), site : (Option Span), fuel : Nat, store : Store],
+  result: NativeCall,
+  body: (record NativeCall {program := program, name := name, args := args, destination := destination, target := target, unwind := unwind, site := site, fuel := fuel, store := store}),
+  executable: true
+}
+
+definition{
+  name: enterBody,
+  parameters: [program : Program, store : Store, path : String, args : (List Value), context : (List Value), call : Call, caller : (Option Span)],
+  result: Outcome,
+  body: (match (findBody (project program bodies) path)
+    | Option.none => (ctor Outcome.unlinked path)
+    | Option.some callee => (running store (cons (enterFrame callee args (project call destination) (project call target) (project call unwind) (project call onReturn) context caller) (project store frames)))),
+  executable: true
+}
+
+definition{
+  name: notCallable,
+  parameters: [],
+  result: Outcome,
+  body: (ctor Outcome.ub "a call of a value that is not a function"),
+  executable: true
+}
+
+definition{
+  name: notFunctionItem,
+  parameters: [],
+  result: Outcome,
+  body: (ctor Outcome.undefined "TerminatorKind::Call of a value that is not a function item"),
+  executable: true
+}
+
+definition{
+  name: loadBody,
+  parameters: [path : String, store : Store],
+  result: Outcome,
+  body: (ctor Outcome.effect "uor.load" (cons (ctor Value.text path) (nil Value)) store),
+  executable: true
+}
+
+definition{
+  name: withBody,
+  parameters: [program : Program, found : Body],
+  result: Program,
+  body: (record Program {bodies := (cons found (project program bodies)), dictionary := (project program dictionary), pointerWidth := (project program pointerWidth), bigEndian := (project program bigEndian), globals := (project program globals)}),
+  executable: true
+}
+
+definition{
+  name: evalCall,
+  parameters: [program : Program, store : Store, call : Call, caller : (Option Span)],
+  result: Outcome,
+  body: (match (evalOperands store (project call context))
+    | EvaluatedList.stop outcome => outcome
+    | EvaluatedList.found context => (match (project call callee)
+      | Callee.body path => (match (findBody (project program bodies) path)
+        | Option.none => (loadBody path store)
+        | Option.some found => (match (evalOperands store (project call args))
+          | EvaluatedList.stop outcome => outcome
+          | EvaluatedList.found values => (enterBody program store path values context call caller)))
+      | Callee.value op => (match (evalOperand store op)
+        | Evaluated.stop outcome => outcome
+        | Evaluated.found value => (match value
+          | Value.function path => (match (findBody (project program bodies) path)
+            | Option.none => (loadBody path store)
+            | Option.some found => (match (evalOperands store (project call args))
+              | EvaluatedList.stop outcome => outcome
+              | EvaluatedList.found values => (enterBody program store path values context call caller)))
+          | Value.closure path captures => (match (findBody (project program bodies) path)
+            | Option.none => (loadBody path store)
+            | Option.some found => (match (evalOperands store (project call args))
+              | EvaluatedList.stop outcome => outcome
+              | EvaluatedList.found values => (enterBody program store path (cons (ctor Value.tuple captures) values) context call caller)))
+          | Value.int p q r => (notFunctionItem)
+          | Value.boolean p => (notCallable)
+          | Value.character p => (notCallable)
+          | Value.unit => (notCallable)
+          | Value.tuple p => (notFunctionItem)
+          | Value.adt p q r => (notFunctionItem)
+          | Value.reference r => (notFunctionItem)
+          | Value.pointer p q => (notFunctionItem)
+          | Value.text p => (notCallable)
+          | Value.uninit => (ctor Outcome.ub "a call of an uninitialized value")))
+      | Callee.bound name => (match (findBinding (project program dictionary) name)
+        | Option.none => (ctor Outcome.unlinked name)
+        | Option.some path => (match (findBody (project program bodies) path)
+          | Option.none => (loadBody path store)
+          | Option.some found => (match (evalOperands store (project call args))
+            | EvaluatedList.stop outcome => outcome
+            | EvaluatedList.found values => (enterBody program store path values context call caller))))
+      | Callee.native name => (match (evalOperands store (project call args))
+        | EvaluatedList.stop outcome => outcome
+        | EvaluatedList.found values => (ctor Outcome.native (ctor Resumption.atCall) (nativeCall program name values (project call destination) (project call target) (project call unwind) caller 0 store)))
+      | Callee.host operation => (match (evalOperands store (project call args))
+        | EvaluatedList.stop outcome => outcome
+        | EvaluatedList.found values => (ctor Outcome.effect operation values store)))),
+  executable: true
+}
+
+definition{
+  name: returnInto,
+  parameters: [store : Store, top : Frame, rest : (List Frame), result : Value],
+  result: Outcome,
+  body: (match rest
+    | List.nil => (ctor Outcome.returned result)
+    | List.cons caller below => (if (prim equal (project (project caller body) path) "" : Bool) then (ctor Outcome.returned result) else (match (project top target)
+      | Option.none => (ctor Outcome.ub "a return from a call that does not return")
+      | Option.some block => (let back : Store := (withFrames store rest); (match (placeOf back (project top destination))
+        | Located.stop outcome => outcome
+        | Located.found loc => (match (writeAt back loc result)
+          | Option.none => (ctor Outcome.ub "a return into a place that holds no value")
+          | Option.some written => (match (project written frames)
+            | List.nil => (ctor Outcome.ub "a return with no frame")
+            | List.cons again others => (running written (cons (moveTo again block) others))))))))),
+  executable: true
+}
+
+definition{
+  name: evalReturn,
+  parameters: [program : Program, store : Store],
+  result: Outcome,
+  body: (match (project store frames)
+    | List.nil => (ctor Outcome.ub "a return with no frame")
+    | List.cons top rest => (match (arrayGet (project top locals) 0)
+      | Option.none => (ctor Outcome.ub "a return with no return place")
+      | Option.some returned => (match (project top onReturn)
+        | Option.none => (returnInto store top rest returned)
+        | Option.some name => (ctor Outcome.native (ctor Resumption.atReturn) (nativeCall program name (cons returned (nil Value)) (project top destination) (project top target) (project top unwind) (project top caller) 0 store))))),
+  executable: true
+}
+
+definition{
+  name: notBool,
+  parameters: [],
+  result: Outcome,
+  body: (ctor Outcome.ub "an assert on a value that is not a bool"),
+  executable: true
+}
+
+definition{
+  name: evalTerminator,
+  parameters: [program : Program, store : Store, frame : Frame, terminator : Terminator],
+  result: Outcome,
+  body: (match terminator
+    | Terminator.jump block => (running store (replaceTop (project store frames) (moveTo frame block)))
+    | Terminator.switch op arms otherwise => (match (evalOperand store op)
+      | Evaluated.stop outcome => outcome
+      | Evaluated.found value => (match (scalarOf value)
+        | Option.none => (ctor Outcome.ub "a switch on a value that is not a scalar")
+        | Option.some number => (running store (replaceTop (project store frames) (moveTo frame (switchTarget arms number (reprOfValue value) otherwise))))))
+    | Terminator.exit => (evalReturn program store)
+    | Terminator.unreachable => (ctor Outcome.ub "an unreachable terminator reached")
+    | Terminator.call call => (evalCall program store call (passedCaller frame (project call site)))
+    | Terminator.check condition expected payload block => (match (evalOperand store condition)
+      | Evaluated.stop outcome => outcome
+      | Evaluated.found value => (match value
+        | Value.boolean b => (if (sameBool b expected) then (running store (replaceTop (project store frames) (moveTo frame block))) else (match (evalOperand store payload)
+          | Evaluated.stop outcome => outcome
+          | Evaluated.found raised => (raiseFrom store raised)))
+        | Value.int p q r => (notBool)
+        | Value.character p => (notBool)
+        | Value.unit => (notBool)
+        | Value.tuple p => (notBool)
+        | Value.adt p q r => (notBool)
+        | Value.reference r => (notBool)
+        | Value.pointer p q => (notBool)
+        | Value.function p => (notBool)
+        | Value.closure p q => (notBool)
+        | Value.text p => (notBool)
+        | Value.uninit => (ctor Outcome.ub "a read of an uninitialized value")))
+    | Terminator.raise op => (match (evalOperand store op)
+      | Evaluated.stop outcome => outcome
+      | Evaluated.found payload => (raiseFrom store payload))
+    | Terminator.other kind text => (ctor Outcome.undefined kind)),
+  executable: true
+}
+
+definition{
+  name: allocate,
+  parameters: [store : Store, value : Value],
+  result: Store,
+  body: (project (heapAlloc store value) store),
+  executable: true
+}
+
+definition{
+  name: evalAssign,
+  parameters: [program : Program, store : Store, frame : Frame, target : Place, value : Rvalue],
+  result: Outcome,
+  body: (match value
+    | Rvalue.allocate inner => (match (evalOperand store inner)
+      | Evaluated.stop outcome => outcome
+      | Evaluated.found initial => (assignValue (allocate store initial) target (ctor Value.pointer (ctor Root.heap (heapSize store)) (nil Nat))))
+    | Rvalue.native name ops => (match (evalOperands store ops)
+      | EvaluatedList.stop outcome => outcome
+      | EvaluatedList.found values => (ctor Outcome.native (ctor Resumption.atAssign) (nativeCall program name values target (ctor Option.none [Nat]) (ctor Option.none [Nat]) (project frame caller) 0 store)))
+    | Rvalue.value a => (assignEvaluated store target (evalRvalue store value))
+    | Rvalue.address a => (assignEvaluated store target (evalRvalue store value))
+    | Rvalue.binary a b c => (assignEvaluated store target (evalRvalue store value))
+    | Rvalue.unary a b => (assignEvaluated store target (evalRvalue store value))
+    | Rvalue.discriminant a b => (assignEvaluated store target (evalRvalue store value))
+    | Rvalue.aggregate a b => (assignEvaluated store target (evalRvalue store value))
+    | Rvalue.convert a b => (assignEvaluated store target (evalRvalue store value))
+    | Rvalue.floatBinary a b c d f => (assignEvaluated store target (evalRvalue store value))
+    | Rvalue.floatNeg a b c => (assignEvaluated store target (evalRvalue store value))
+    | Rvalue.numeric a b c => (assignEvaluated store target (evalRvalue store value))
+    | Rvalue.repeat a b => (assignEvaluated store target (evalRvalue store value))
+    | Rvalue.other a b => (assignEvaluated store target (evalRvalue store value))),
+  executable: true
+}
+
+definition{
+  name: evalStatement,
+  parameters: [program : Program, store : Store, frame : Frame, statement : Statement],
+  result: Outcome,
+  body: (match statement
+    | Statement.assign target value => (evalAssign program store frame target value)
+    | Statement.marker kind => (running store (replaceTop (project store frames) (advanceFrame frame)))
+    | Statement.other kind text => (ctor Outcome.undefined kind)),
+  executable: true
+}
+
+definition{
+  name: withFuel,
+  parameters: [call : NativeCall, fuel : Nat],
+  result: NativeCall,
+  body: (record NativeCall {program := (project call program), name := (project call name), args := (project call args), destination := (project call destination), target := (project call target), unwind := (project call unwind), site := (project call site), fuel := fuel, store := (project call store)}),
+  executable: true
+}
+
+definition{
+  name: stepStore,
+  parameters: [program : Program, store : Store],
+  result: Outcome,
+  body: (match (project store frames)
+    | List.nil => (ctor Outcome.ub "a step with no frame")
+    | List.cons frame rest => (match (nthBlock (project (project frame body) blocks) (project frame block))
+      | Option.none => (ctor Outcome.ub "a jump to a block the body does not have")
+      | Option.some block => (match (nthStatement (project block statements) (project frame statement))
+        | Option.some statement => (evalStatement program store frame statement)
+        | Option.none => (evalTerminator program store frame (project block terminator))))),
+  executable: true
+}
+
+definition{
+  name: runStore,
+  parameters: [fuel : Nat, program : Program, store : Store],
+  result: Outcome,
+  body: (match fuel
+    | Nat.zero => (ctor Outcome.exhausted)
+    | Nat.succ rest => (match (stepStore program store)
+      | Outcome.running next => (runStore rest program next)
+      | Outcome.returned value => (ctor Outcome.returned value)
+      | Outcome.raised value => (ctor Outcome.raised value)
+      | Outcome.effect operation args waiting => (ctor Outcome.effect operation args waiting)
+      | Outcome.native resumption call => (ctor Outcome.native resumption (withFuel call rest))
+      | Outcome.ub reason => (ctor Outcome.ub reason)
+      | Outcome.undefined kind => (ctor Outcome.undefined kind)
+      | Outcome.unlinked path => (ctor Outcome.unlinked path)
+      | Outcome.aborted => (ctor Outcome.aborted)
+      | Outcome.exhausted => (ctor Outcome.exhausted))),
+  recursive_argument: fuel,
+  executable: true
+}
+
+definition{
+  name: pendingHost,
+  parameters: [store : Store],
+  result: (Option Call),
+  body: (match (project store frames)
+    | List.nil => (ctor Option.none [Call])
+    | List.cons frame rest => (match (nthBlock (project (project frame body) blocks) (project frame block))
+      | Option.none => (ctor Option.none [Call])
+      | Option.some block => (match (nthStatement (project block statements) (project frame statement))
+        | Option.some statement => (ctor Option.none [Call])
+        | Option.none => (match (project block terminator)
+          | Terminator.call call => (match (project call callee)
+            | Callee.host operation => (ctor Option.some [Call] call)
+            | Callee.body path => (ctor Option.none [Call])
+            | Callee.value op => (ctor Option.none [Call])
+            | Callee.bound name => (ctor Option.none [Call])
+            | Callee.native name => (ctor Option.none [Call]))
+          | Terminator.jump b => (ctor Option.none [Call])
+          | Terminator.switch op arms otherwise => (ctor Option.none [Call])
+          | Terminator.exit => (ctor Option.none [Call])
+          | Terminator.unreachable => (ctor Option.none [Call])
+          | Terminator.check c e p b => (ctor Option.none [Call])
+          | Terminator.raise op => (ctor Option.none [Call])
+          | Terminator.other kind text => (ctor Option.none [Call]))))),
+  executable: true
+}
+
+definition{
+  name: resumeEffect,
+  parameters: [fuel : Nat, program : Program, store : Store, value : Value],
+  result: Outcome,
+  body: (match (pendingHost store)
+    | Option.none => (ctor Outcome.ub "a resume of a store that waits on no host call")
+    | Option.some call => (match (finishCall store (project call destination) (project call target) value)
+      | Outcome.running next => (runStore fuel program next)
+      | Outcome.returned v => (ctor Outcome.returned v)
+      | Outcome.raised v => (ctor Outcome.raised v)
+      | Outcome.effect operation args waiting => (ctor Outcome.effect operation args waiting)
+      | Outcome.native resumption pending => (ctor Outcome.native resumption pending)
+      | Outcome.ub reason => (ctor Outcome.ub reason)
+      | Outcome.undefined kind => (ctor Outcome.undefined kind)
+      | Outcome.unlinked path => (ctor Outcome.unlinked path)
+      | Outcome.aborted => (ctor Outcome.aborted)
+      | Outcome.exhausted => (ctor Outcome.exhausted))),
+  executable: true
+}
+
+definition{
+  name: nativeAnswer,
+  parameters: [resumption : Resumption, call : NativeCall, answer : Native],
+  result: Outcome,
+  body: (match answer
+    | Native.done result after => (match resumption
+      | Resumption.atCall => (finishCall after (project call destination) (project call target) result)
+      | Resumption.atAssign => (assignValue after (project call destination) result)
+      | Resumption.atReturn => (match (project after frames)
+        | List.nil => (ctor Outcome.ub "a return with no frame")
+        | List.cons again below => (returnInto after again below result)))
+    | Native.resume after => (ctor Outcome.running after)
+    | Native.raised payload after => (match resumption
+      | Resumption.atCall => (raiseAt after (project call unwind) payload)
+      | Resumption.atAssign => (raiseFrom after payload)
+      | Resumption.atReturn => (raiseFrom after payload))
+    | Native.stop outcome => outcome),
+  executable: true
+}
+
+definition{
+  name: resumeNative,
+  parameters: [fuel : Nat, program : Program, resumption : Resumption, call : NativeCall, answer : Native],
+  result: Outcome,
+  body: (match (nativeAnswer resumption call answer)
+    | Outcome.running next => (runStore fuel program next)
+    | Outcome.returned v => (ctor Outcome.returned v)
+    | Outcome.raised v => (ctor Outcome.raised v)
+    | Outcome.effect operation args waiting => (ctor Outcome.effect operation args waiting)
+    | Outcome.native again pending => (ctor Outcome.native again pending)
+    | Outcome.ub reason => (ctor Outcome.ub reason)
+    | Outcome.undefined kind => (ctor Outcome.undefined kind)
+    | Outcome.unlinked path => (ctor Outcome.unlinked path)
+    | Outcome.aborted => (ctor Outcome.aborted)
+    | Outcome.exhausted => (ctor Outcome.exhausted)),
+  executable: true
+}
+
+definition{
+  name: continueWith,
+  parameters: [fuel : Nat, program : Program, store : Store],
+  result: Outcome,
+  body: (runStore fuel program store),
+  executable: true
+}
+
+definition{
+  name: globalsFrame,
+  parameters: [count : Nat],
+  result: Frame,
+  body: (record Frame {body := (record Body {path := "", arity := 0, locals := (nil Ty), blocks := (nil Block), entry := 0, tracked := (ctor Option.some [Bool] false)}), block := 0, statement := 0, locals := (arrayOf (uninits count)), destination := (record Place {base := 0, projection := (nil Proj)}), target := (ctor Option.none [Nat]), unwind := (ctor Option.none [Nat]), onReturn := (ctor Option.none [String]), context := (nil Value), caller := (ctor Option.none [Span])}),
+  executable: true
+}
+
+definition{
+  name: initialStore,
+  parameters: [program : Program, callee : Body, args : (List Value)],
+  result: Store,
+  body: (record Store {frames := (cons (enterFrame callee args (record Place {base := 0, projection := (nil Proj)}) (ctor Option.none [Nat]) (ctor Option.none [Nat]) (ctor Option.none [String]) (nil Value) (ctor Option.none [Span])) (cons (globalsFrame (project program globals)) (nil Frame))), heap := (emptyHeap), state := (nil Value)}),
+  executable: true
+}
+
+definition{
+  name: run,
+  parameters: [fuel : Nat, program : Program, path : String, args : (List Value)],
+  result: Outcome,
+  body: (match (findBody (project program bodies) path)
+    | Option.none => (ctor Outcome.unlinked path)
+    | Option.some callee => (runStore fuel program (initialStore program callee args))),
+  executable: true
+}
+
+definition{
+  name: repeatTy,
+  parameters: [count : Nat],
+  result: (List Ty),
+  body: (match count
+    | Nat.zero => (nil Ty)
+    | Nat.succ rest => (cons (ctor Ty.other "") (repeatTy rest))),
+  recursive_argument: count,
+  executable: true
+}
+\end{semanticmodule}
+\end{lexlean}

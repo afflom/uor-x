@@ -1,0 +1,85 @@
+// MIR for `fact` before ElaborateBoxDerefs
+
+fn fact(_1: u8) -> u64 {
+    debug n => _1;
+    let mut _0: u64;
+    let mut _2: u64;
+    let _4: ();
+    let mut _5: ();
+    let mut _6: bool;
+    let mut _7: u64;
+    let mut _8: u64;
+    let mut _9: u8;
+    let mut _10: u64;
+    let mut _11: (u64, bool);
+    let mut _12: (u64, bool);
+    let mut _13: !;
+    let _14: ();
+    let mut _15: !;
+    scope 1 {
+        debug r => _2;
+        let mut _3: u64;
+        scope 2 {
+            debug i => _3;
+        }
+    }
+
+    bb0: {
+        StorageLive(_2);
+        _2 = const 1_u64;
+        StorageLive(_3);
+        _3 = const 1_u64;
+        StorageLive(_4);
+        goto -> bb1;
+    }
+
+    bb1: {
+        StorageLive(_6);
+        StorageLive(_7);
+        _7 = copy _3;
+        StorageLive(_8);
+        StorageLive(_9);
+        _9 = copy _1;
+        _8 = move _9 as u64 (IntToInt);
+        StorageDead(_9);
+        _6 = Le(move _7, move _8);
+        switchInt(move _6) -> [0: bb5, otherwise: bb2];
+    }
+
+    bb2: {
+        StorageDead(_8);
+        StorageDead(_7);
+        StorageLive(_10);
+        _10 = copy _3;
+        _11 = MulWithOverflow(copy _2, copy _10);
+        assert(!move (_11.1: bool), "attempt to compute `{} * {}`, which would overflow", copy _2, move _10) -> [success: bb3, unwind continue];
+    }
+
+    bb3: {
+        _2 = move (_11.0: u64);
+        StorageDead(_10);
+        _12 = AddWithOverflow(copy _3, const 1_u64);
+        assert(!move (_12.1: bool), "attempt to compute `{} + {}`, which would overflow", copy _3, const 1_u64) -> [success: bb4, unwind continue];
+    }
+
+    bb4: {
+        _3 = move (_12.0: u64);
+        _5 = const ();
+        StorageDead(_6);
+        goto -> bb1;
+    }
+
+    bb5: {
+        StorageDead(_8);
+        StorageDead(_7);
+        StorageLive(_14);
+        _4 = const ();
+        StorageDead(_14);
+        StorageDead(_6);
+        StorageDead(_4);
+        _0 = copy _2;
+        StorageDead(_3);
+        StorageDead(_2);
+        return;
+    }
+}

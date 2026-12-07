@@ -1,0 +1,29 @@
+# LexLean / Lean build outputs and caches
+.lexlean/
+.lake/
+*.olean
+*.ilean
+
+# κ stores and roots built by tools/roots.sh (rebuildable)
+/store/
+/out/
+
+# Rust
+target/
+
+# Node
+node_modules/
+
+# Python
+__pycache__/
+*.pyc
+
+# Editors / OS
+.DS_Store
+*.swp
+
+# Secrets
+.env
+.env.*
+*.pem
+*.key

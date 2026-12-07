@@ -1,0 +1,93 @@
+// MIR for `distinct` before ElaborateBoxDerefs
+
+fn distinct(_1: &str, _2: &str) -> usize {
+    debug a => _1;
+    debug b => _2;
+    let mut _0: usize;
+    let mut _3: std::collections::BTreeSet<std::string::String>;
+    let _4: bool;
+    let mut _5: &mut std::collections::BTreeSet<std::string::String>;
+    let mut _6: std::string::String;
+    let mut _7: &str;
+    let _8: bool;
+    let mut _9: &mut std::collections::BTreeSet<std::string::String>;
+    let mut _10: std::string::String;
+    let mut _11: &str;
+    let mut _12: &std::collections::BTreeSet<std::string::String>;
+    scope 1 {
+        debug seen => _3;
+    }
+
+    bb0: {
+        StorageLive(_3);
+        _3 = BTreeSet::<String>::new() -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        StorageLive(_4);
+        StorageLive(_5);
+        _5 = &mut _3;
+        StorageLive(_6);
+        StorageLive(_7);
+        _7 = &(*_1);
+        _6 = <str as ToString>::to_string(move _7) -> [return: bb2, unwind: bb10];
+    }
+
+    bb2: {
+        StorageDead(_7);
+        _4 = BTreeSet::<String>::insert(move _5, move _6) -> [return: bb3, unwind: bb9];
+    }
+
+    bb3: {
+        StorageDead(_6);
+        StorageDead(_5);
+        StorageDead(_4);
+        StorageLive(_8);
+        StorageLive(_9);
+        _9 = &mut _3;
+        StorageLive(_10);
+        StorageLive(_11);
+        _11 = &(*_2);
+        _10 = <str as ToString>::to_string(move _11) -> [return: bb4, unwind: bb10];
+    }
+
+    bb4: {
+        StorageDead(_11);
+        _8 = BTreeSet::<String>::insert(move _9, move _10) -> [return: bb5, unwind: bb8];
+    }
+
+    bb5: {
+        StorageDead(_10);
+        StorageDead(_9);
+        StorageDead(_8);
+        StorageLive(_12);
+        _12 = &_3;
+        _0 = BTreeSet::<String>::len(move _12) -> [return: bb6, unwind: bb10];
+    }
+
+    bb6: {
+        StorageDead(_12);
+        drop(_3) -> [return: bb7, unwind: bb11];
+    }
+
+    bb7: {
+        StorageDead(_3);
+        return;
+    }
+
+    bb8 (cleanup): {
+        goto -> bb10;
+    }
+
+    bb9 (cleanup): {
+        goto -> bb10;
+    }
+
+    bb10 (cleanup): {
+        drop(_3) -> [return: bb11, unwind terminate(cleanup)];
+    }
+
+    bb11 (cleanup): {
+        resume;
+    }
+}

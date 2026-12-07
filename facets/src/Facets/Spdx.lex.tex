@@ -1,0 +1,155 @@
+\begin{lexlean}{Facets.Spdx}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Facets.Text}
+\importmodule{UorXCore.Structure}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: mediaType,
+  parameters: [],
+  result: Bytes,
+  body: 0x746578742f73706478
+}
+
+definition{
+  name: noAssertion,
+  parameters: [],
+  result: Bytes,
+  body: 0x4e4f415353455254494f4e
+}
+
+definition{
+  name: orNoAssertion,
+  parameters: [value : Bytes],
+  result: Bytes,
+  body: (if ((prim length value : Nat) =? 0) then (noAssertion) else value)
+}
+
+definition{
+  name: packageId,
+  parameters: [index : Nat],
+  result: Bytes,
+  body: (Facets.Text::cat 0x535044585265662d5061636b6167652d (Facets.Text::decimal index))
+}
+
+definition{
+  name: purlName,
+  parameters: [ecosystem : UorXCore.Structure::Ecosystem, name : Bytes],
+  result: Bytes,
+  body: (match ecosystem
+    | UorXCore.Structure::Ecosystem.cargo => (Facets.Text::cat 0x706b673a636172676f2f name)
+    | UorXCore.Structure::Ecosystem.npm => (if (Facets.Text::begins name 0x40) then (Facets.Text::cat 0x706b673a6e706d2f253430 (Facets.Text::rest name 1)) else (Facets.Text::cat 0x706b673a6e706d2f name))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: purl,
+  parameters: [package : UorXCore.Structure::Package],
+  result: Bytes,
+  body: (let base : Bytes := (purlName (project package ecosystem) (project package name)); (if ((prim length (project package version) : Nat) =? 0) then base else (Facets.Text::cat base (Facets.Text::cat 0x40 (project package version))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: checksumLine,
+  parameters: [checksum : UorXCore.Structure::Checksum],
+  result: Bytes,
+  body: (match checksum
+    | UorXCore.Structure::Checksum.none => 0x
+    | UorXCore.Structure::Checksum.sha1 digest => (Facets.Text::field 0x5061636b616765436865636b73756d (Facets.Text::cat 0x534841313a20 digest))
+    | UorXCore.Structure::Checksum.sha256 digest => (Facets.Text::field 0x5061636b616765436865636b73756d (Facets.Text::cat 0x5348413235363a20 digest))
+    | UorXCore.Structure::Checksum.sha512 digest => (Facets.Text::field 0x5061636b616765436865636b73756d (Facets.Text::cat 0x5348413531323a20 digest)))
+}
+
+definition{
+  name: versionLine,
+  parameters: [version : Bytes],
+  result: Bytes,
+  body: (if ((prim length version : Nat) =? 0) then 0x else (Facets.Text::field 0x5061636b61676556657273696f6e version))
+}
+
+definition{
+  name: packageBlock,
+  parameters: [package : UorXCore.Structure::Package, index : Nat],
+  result: Bytes,
+  body: (Facets.Text::join (cons 0x0a (cons (Facets.Text::field 0x5061636b6167654e616d65 (project package name)) (cons (Facets.Text::field 0x535044584944 (packageId index)) (cons (versionLine (project package version)) (cons (Facets.Text::field 0x5061636b616765446f776e6c6f61644c6f636174696f6e (orNoAssertion (project package source))) (cons (Facets.Text::field 0x46696c6573416e616c797a6564 0x66616c7365) (cons (checksumLine (project package checksum)) (cons (Facets.Text::field 0x5061636b6167654c6963656e7365436f6e636c75646564 (noAssertion)) (cons (Facets.Text::field 0x5061636b6167654c6963656e73654465636c61726564 (orNoAssertion (project package license))) (cons (Facets.Text::field 0x5061636b616765436f7079726967687454657874 (noAssertion)) (cons (Facets.Text::field 0x45787465726e616c526566 (Facets.Text::cat 0x5041434b4147452d4d414e41474552207075726c20 (purl package))) (nil Bytes))))))))))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: packageBlocks,
+  parameters: [packages : (List UorXCore.Structure::Package), index : Nat],
+  result: Bytes,
+  body: (match packages
+    | List.nil => 0x
+    | List.cons head tail => (let ended : Bytes := (Facets.Text::cat (packageBlock head index) (packageBlocks tail (index + 1))); ended)),
+  recursive_argument: packages,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: dependsOn,
+  parameters: [from : Nat, targets : (List Nat)],
+  result: Bytes,
+  body: (match targets
+    | List.nil => 0x
+    | List.cons head tail => (let ended : Bytes := (Facets.Text::cat (Facets.Text::field 0x52656c6174696f6e73686970 (Facets.Text::join (cons (packageId from) (cons 0x20444550454e44535f4f4e20 (cons (packageId head) (nil Bytes)))))) (dependsOn from tail)); ended)),
+  recursive_argument: targets
+}
+
+definition{
+  name: relationships,
+  parameters: [packages : (List UorXCore.Structure::Package), index : Nat],
+  result: Bytes,
+  body: (match packages
+    | List.nil => 0x
+    | List.cons head tail => (let ended : Bytes := (Facets.Text::cat (dependsOn index (project head dependencies)) (relationships tail (index + 1))); ended)),
+  recursive_argument: packages
+}
+
+definition{
+  name: documentName,
+  parameters: [structure : UorXCore.Structure::Structure],
+  result: Bytes,
+  body: (if ((prim length (project structure version) : Nat) =? 0) then (orNoAssertion (project structure name)) else (Facets.Text::join (cons (project structure name) (cons 0x2d (cons (project structure version) (nil Bytes))))))
+}
+
+definition{
+  name: header,
+  parameters: [structure : UorXCore.Structure::Structure],
+  result: Bytes,
+  body: (Facets.Text::join (cons (Facets.Text::field 0x5350445856657273696f6e 0x535044582d322e33) (cons (Facets.Text::field 0x446174614c6963656e7365 0x4343302d312e30) (cons (Facets.Text::field 0x535044584944 0x535044585265662d444f43554d454e54) (cons (Facets.Text::field 0x446f63756d656e744e616d65 (documentName structure)) (cons (Facets.Text::field 0x446f63756d656e744e616d657370616365 (project structure namespace)) (cons (Facets.Text::field 0x43726561746f72 0x546f6f6c3a20756f722d78) (cons (Facets.Text::field 0x43726561746564 (project structure created)) (nil Bytes)))))))))
+}
+
+definition{
+  name: describes,
+  parameters: [structure : UorXCore.Structure::Structure],
+  result: Bytes,
+  body: (if ((project structure root) <? (UorXCore.Structure::packageCount (project structure packages))) then (Facets.Text::field 0x52656c6174696f6e73686970 (Facets.Text::cat 0x535044585265662d444f43554d454e542044455343524942455320 (packageId (project structure root)))) else 0x)
+}
+
+definition{
+  name: generate,
+  parameters: [structure : UorXCore.Structure::Structure],
+  result: Bytes,
+  body: (Facets.Text::join (cons (header structure) (cons (packageBlocks (project structure packages) 0) (cons 0x0a (cons (describes structure) (cons (relationships (project structure packages) 0) (nil Bytes))))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: sample,
+  parameters: [],
+  result: UorXCore.Structure::Structure,
+  body: (record UorXCore.Structure::Structure {name := 0x64656d6f, version := 0x302e312e30, namespace := 0x75726e3a756f722d783a737064783a64656d6f, created := 0x313937302d30312d30315430303a30303a30305a, root := 0, packages := (cons (record UorXCore.Structure::Package {name := 0x64656d6f, version := 0x302e312e30, ecosystem := (ctor UorXCore.Structure::Ecosystem.cargo), source := 0x, checksum := (ctor UorXCore.Structure::Checksum.none), license := 0x4d4954, dependencies := (cons 1 (nil Nat)), local := true}) (cons (record UorXCore.Structure::Package {name := 0x4073636f70652f6c6566742d706164, version := 0x312e332e30, ecosystem := (ctor UorXCore.Structure::Ecosystem.npm), source := 0x68747470733a2f2f72656769737472792e6e706d6a732e6f72672f4073636f70652f6c6566742d7061642f2d2f6c6566742d7061642d312e332e302e74677a, checksum := (ctor UorXCore.Structure::Checksum.sha256 0x30306666), license := 0x, dependencies := (nil Nat), local := false}) (nil UorXCore.Structure::Package))), targets := (nil UorXCore.Structure::Target), modules := (nil UorXCore.Structure::Module), effects := (nil UorXCore.Structure::Effect), tests := (nil UorXCore.Structure::Test)})
+}
+
+theorem{
+  name: writes_a_tag_value_document,
+  parameters: [],
+  statement: ((generate (sample)) = 0x5350445856657273696f6e3a20535044582d322e330a446174614c6963656e73653a204343302d312e300a5350445849443a20535044585265662d444f43554d454e540a446f63756d656e744e616d653a2064656d6f2d302e312e300a446f63756d656e744e616d6573706163653a2075726e3a756f722d783a737064783a64656d6f0a43726561746f723a20546f6f6c3a20756f722d780a437265617465643a20313937302d30312d30315430303a30303a30305a0a0a5061636b6167654e616d653a2064656d6f0a5350445849443a20535044585265662d5061636b6167652d300a5061636b61676556657273696f6e3a20302e312e300a5061636b616765446f776e6c6f61644c6f636174696f6e3a204e4f415353455254494f4e0a46696c6573416e616c797a65643a2066616c73650a5061636b6167654c6963656e7365436f6e636c756465643a204e4f415353455254494f4e0a5061636b6167654c6963656e73654465636c617265643a204d49540a5061636b616765436f70797269676874546578743a204e4f415353455254494f4e0a45787465726e616c5265663a205041434b4147452d4d414e41474552207075726c20706b673a636172676f2f64656d6f40302e312e300a0a5061636b6167654e616d653a204073636f70652f6c6566742d7061640a5350445849443a20535044585265662d5061636b6167652d310a5061636b61676556657273696f6e3a20312e332e300a5061636b616765446f776e6c6f61644c6f636174696f6e3a2068747470733a2f2f72656769737472792e6e706d6a732e6f72672f4073636f70652f6c6566742d7061642f2d2f6c6566742d7061642d312e332e302e74677a0a46696c6573416e616c797a65643a2066616c73650a5061636b616765436865636b73756d3a205348413235363a20303066660a5061636b6167654c6963656e7365436f6e636c756465643a204e4f415353455254494f4e0a5061636b6167654c6963656e73654465636c617265643a204e4f415353455254494f4e0a5061636b616765436f70797269676874546578743a204e4f415353455254494f4e0a45787465726e616c5265663a205041434b4147452d4d414e41474552207075726c20706b673a6e706d2f25343073636f70652f6c6566742d70616440312e332e300a0a52656c6174696f6e736869703a20535044585265662d444f43554d454e542044455343524942455320535044585265662d5061636b6167652d300a52656c6174696f6e736869703a20535044585265662d5061636b6167652d3020444550454e44535f4f4e20535044585265662d5061636b6167652d310a),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

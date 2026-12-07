@@ -1,0 +1,43 @@
+\begin{lexlean}{Testing}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Lower}
+\importmodule{Mir}
+\importmodule{Natives}
+\importmodule{UorXCore.Census}
+\importmodule{UorXCore.Eval}
+\importmodule{UorXCore.Structure}
+\importmodule{UorXCore.Syntax}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: runOne,
+  parameters: [fuel : Nat, mir : Mir::Program, test : UorXCore.Structure::Test],
+  result: UorXCore.Census::TestRun,
+  body: (record UorXCore.Census::TestRun {test := test, outcome := (Natives::runRust fuel mir (project test body) (nil UorXCore.Syntax::Value))}),
+  executable: true
+}
+
+definition{
+  name: runTests,
+  parameters: [fuel : Nat, mir : Mir::Program, tests : (List UorXCore.Structure::Test)],
+  result: (List UorXCore.Census::TestRun),
+  body: (match tests
+    | List.nil => (nil UorXCore.Census::TestRun)
+    | List.cons head rest => (cons (runOne fuel mir head) (runTests fuel mir rest))),
+  recursive_argument: tests,
+  executable: true
+}
+
+definition{
+  name: failing,
+  parameters: [runs : (List UorXCore.Census::TestRun)],
+  result: (List UorXCore.Structure::Test),
+  body: (match runs
+    | List.nil => (nil UorXCore.Structure::Test)
+    | List.cons head rest => (if (UorXCore.Census::passes head) then (failing rest) else (cons (project head test) (failing rest)))),
+  recursive_argument: runs,
+  executable: true
+}
+\end{semanticmodule}
+\end{lexlean}

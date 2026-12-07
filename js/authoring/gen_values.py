@@ -1,0 +1,115 @@
+"""Generate src/Js/Values.lex.tex: the indexed representations shared by
+Js.Lower and Js.Runtime.
+
+    python3 authoring/gen_values.py
+
+A JS string is Value.adt "string" with its length (in UTF-16 code units) as
+the discriminant and one field, a Braun tree of its units (Value.int unitBits):
+length is O(1) and a unit is found in O(log n). Arrays keep their elements
+in the same kind of tree (Js.Runtime: elements).
+"""
+import pathlib
+from lex import *  # noqa
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+C = CORE
+E = "UorXCore.Eval::"
+V = C + "Value"
+LV = f"(List {V})"
+LN = "(List Nat)"
+decls = []
+D = decls.append
+
+D(definition("field", [("vs", LV), ("i", "Nat")], V,
+             match(f"({E}nthValue vs i)", "Option", {"none": ([], f"(ctor {V}.unit)"), "some": (["v"], "v")})))
+# A Braun tree of values: unit, or a tuple [value, odd, even]. Index 0 is the
+# root; an odd index i is (i - 1) / 2 in the odd subtree, an even one i / 2 - 1
+# in the even subtree. get, set, push and pop walk one path: O(log n).
+D(definition("btNode", [("v", V), ("odd", V), ("even", V)], V, f"(ctor {V}.tuple (cons v (cons odd (cons even (nil {V})))))"))
+D(definition("btGet", [("fuel", "Nat"), ("t", V), ("i", "Nat")], f"(Option {V})",
+             "(match fuel\n    | Nat.zero => (ctor Option.none [%s])\n    | Nat.succ r => " % V
+             + match("t", V, {"tuple": (["fs"], f"(if (i =? 0) then ({E}nthValue fs 0) else (if ((prim remainder i 2 0 : Nat) =? 1) then (btGet r (field fs 1) (prim quotient i 2 0 : Nat)) else (btGet r (field fs 2) (prim subtract (prim quotient i 2 0 : Nat) 1 : Nat))))")}, default=none(V))
+             + ")", recursive="fuel"))
+D(definition("btSet", [("fuel", "Nat"), ("t", V), ("i", "Nat"), ("v", V)], V,
+             "(match fuel\n    | Nat.zero => t\n    | Nat.succ r => "
+             + match("t", V, {"tuple": (["fs"], "(if (i =? 0) then (btNode v (field fs 1) (field fs 2)) else (if ((prim remainder i 2 0 : Nat) =? 1) then (btNode (field fs 0) (btSet r (field fs 1) (prim quotient i 2 0 : Nat) v) (field fs 2)) else (btNode (field fs 0) (field fs 1) (btSet r (field fs 2) (prim subtract (prim quotient i 2 0 : Nat) 1 : Nat) v))))")},
+                     default=f"(if (i =? 0) then (btNode v (ctor {V}.unit) (ctor {V}.unit)) else t)")
+             + ")", recursive="fuel"))
+# remove index i, the last one (a leaf in a Braun tree)
+D(definition("btDropLast", [("fuel", "Nat"), ("t", V), ("i", "Nat")], V,
+             "(match fuel\n    | Nat.zero => t\n    | Nat.succ r => "
+             + match("t", V, {"tuple": (["fs"], f"(if (i =? 0) then (ctor {V}.unit) else (if ((prim remainder i 2 0 : Nat) =? 1) then (btNode (field fs 0) (btDropLast r (field fs 1) (prim quotient i 2 0 : Nat)) (field fs 2)) else (btNode (field fs 0) (field fs 1) (btDropLast r (field fs 2) (prim subtract (prim quotient i 2 0 : Nat) 1 : Nat)))))")}, default="t")
+             + ")", recursive="fuel"))
+D(definition("interleave", [("a", LV), ("b", LV)], LV,
+             match("a", "List", {"nil": ([], "b"), "cons": (["h", "t"], match("b", "List", {"nil": ([], "(cons h t)"), "cons": (["h2", "t2"], "(cons h (cons h2 (interleave t t2)))")}))}),
+             recursive="a"))
+D(definition("btList", [("fuel", "Nat"), ("t", V)], LV,
+             f"(match fuel\n    | Nat.zero => (nil {V})\n    | Nat.succ r => "
+             + match("t", V, {"tuple": (["fs"], "(cons (field fs 0) (interleave (btList r (field fs 1)) (btList r (field fs 2))))")}, default=f"(nil {V})")
+             + ")", recursive="fuel"))
+# every other element of a list, starting with the first (take) or second
+D(definition("alternate", [("vs", LV), ("take", "Bool")], LV,
+             match("vs", "List", {"nil": ([], f"(nil {V})"), "cons": (["h", "t"], "(if take then (cons h (alternate t false)) else (alternate t true))")}),
+             recursive="vs"))
+D(definition("btOf", [("fuel", "Nat"), ("vs", LV)], V,
+             f"(match fuel\n    | Nat.zero => (ctor {V}.unit)\n    | Nat.succ r => "
+             + match("vs", "List", {"nil": ([], f"(ctor {V}.unit)"), "cons": (["h", "t"], "(btNode h (btOf r (alternate t true)) (btOf r (alternate t false)))")})
+             + ")", recursive="fuel"))
+
+# ---------------------------------------------------------------- strings --
+D(definition("unitValues", [("units", LN)], LV,
+             match("units", "List", {"nil": ([], f"(nil {V})"), "cons": (["h", "t"], f"(cons (ctor {V}.int @unitBits false h) (unitValues t))")}),
+             recursive="units"))
+D(definition("valueUnits", [("vs", LV)], LN,
+             match("vs", "List", {"nil": ([], "(nil Nat)"),
+                                   "cons": (["h", "t"], match("h", V, {"int": (["w", "s", "u"], "(cons u (valueUnits t))")}, default="(valueUnits t)"))}),
+             recursive="vs"))
+D(definition("stringOf", [("units", LN)], V,
+             f"(let n : Nat := ({E}countValues (unitValues units)); (ctor {V}.adt \"string\" (record {C}Signed {{negative := false, magnitude := n}}) (cons (btOf (n + 1) (unitValues units)) (nil {V}))))"))
+D(definition("stringLength", [("v", V)], "Nat", match("v", V, {"adt": (["name", "d", "fs"], "(project d magnitude)")}, default="0")))
+D(definition("stringTree", [("v", V)], V, match("v", V, {"adt": (["name", "d", "fs"], "(field fs 0)")}, default=f"(ctor {V}.unit)")))
+D(definition("stringUnits", [("v", V)], LN, "(valueUnits (btList ((stringLength v) + 1) (stringTree v)))"))
+D(definition("stringUnit", [("v", V), ("i", "Nat")], "(Option Nat)",
+             f"(if (i <? (stringLength v)) then " + match("(btGet (i + 1) (stringTree v) i)", "Option", {"none": ([], none("Nat")),
+                 "some": (["u"], match("u", V, {"int": (["w", "s", "x"], some("Nat", "x"))}, default=none("Nat")))}) + f" else {none('Nat')})"))
+
+# UTF-16 code units: counted, compared, and to and from a LexLean String (UTF-8)
+D(definition("codesEq", [("a", LN), ("b", LN)], "Bool",
+             match("a", "List", {"nil": ([], match("b", "List", {"nil": ([], "true"), "cons": (["h", "t"], "false")})),
+                                  "cons": (["h", "t"], match("b", "List", {"nil": ([], "false"),
+                                                                           "cons": (["g", "u"], "(if (h =? g) then (codesEq t u) else false)")}))}),
+             recursive="a"))
+D(definition("countCodes", [("a", LN)], "Nat", match("a", "List", {"nil": ([], "0"), "cons": (["h", "t"], "((countCodes t) + 1)")}), recursive="a"))
+# a LexLean String (UTF-8) as UTF-16 code units
+D(definition("utf8Units", [("fuel", "Nat"), ("bytes", "Bytes"), ("i", "Nat")], LN,
+             "(match fuel\n    | Nat.zero => (nil Nat)\n    | Nat.succ r => (match (prim index bytes i : (Option UInt8))\n"
+             "      | Option.none => (nil Nat)\n"
+             "      | Option.some b0 => (let c0 : Nat := (prim to_nat b0 : Nat); (let byteAt : Nat := 0; (if (c0 <? @asciiLimit) then (cons c0 (utf8Units r bytes (i + 1))) else "
+             "(let c1 : Nat := (utf8Byte bytes (i + 1)); (let c2 : Nat := (utf8Byte bytes (i + 2)); (let c3 : Nat := (utf8Byte bytes (i + 3)); "
+             "(if (c0 <? @utf8ThreeLead) then (cons ((prim multiply (prim subtract c0 @utf8TwoLead : Nat) @utf8TwoBytes : Nat) + (prim subtract c1 @asciiLimit : Nat)) (utf8Units r bytes (i + 2))) else "
+             "(if (c0 <? @utf8FourLead) then (cons (((prim multiply (prim subtract c0 @utf8ThreeLead : Nat) @utf8ThreeBytes : Nat) + (prim multiply (prim subtract c1 @asciiLimit : Nat) @utf8TwoBytes : Nat)) + (prim subtract c2 @asciiLimit : Nat)) (utf8Units r bytes (i + 3))) else "
+             "(let cp : Nat := ((((prim multiply (prim subtract c0 @utf8FourLead : Nat) @utf8FourBytes : Nat) + (prim multiply (prim subtract c1 @asciiLimit : Nat) @utf8ThreeBytes : Nat)) + (prim multiply (prim subtract c2 @asciiLimit : Nat) @utf8TwoBytes : Nat)) + (prim subtract c3 @asciiLimit : Nat)); "
+             "(let off : Nat := (prim subtract cp @supplementary : Nat); (cons (@highSurrogate + (prim quotient off @surrogateSpan 0 : Nat)) (cons (@lowSurrogate + (prim remainder off @surrogateSpan 0 : Nat)) (utf8Units r bytes (i + 4))))))))))))))))",
+             recursive="fuel"))
+D(definition("utf8Byte", [("bytes", "Bytes"), ("i", "Nat")], "Nat",
+             "(match (prim index bytes i : (Option UInt8))\n    | Option.none => @asciiLimit\n    | Option.some b => (prim to_nat b : Nat))"))
+# utf8Byte is used by utf8Units: declare it first
+D(definition("textUnits", [("t", "String")], LN,
+             "(let bytes : Bytes := (prim utf8_encode t : Bytes); (utf8Units (prim length bytes : Nat) bytes 0))"))
+# UTF-16 code units as a LexLean String (lone surrogates become U+FFFD); used for host-facing text only
+D(definition("unitsText", [("codes", LN)], "String",
+             "(match (prim utf8_decode (unitsBytes ((countCodes codes) + 1) codes) : (Option String))\n    | Option.none => \"\"\n    | Option.some t => t)"))
+D(definition("byteOf", [("n", "Nat")], "Bytes",
+             "(match (prim slice 0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff n 1 : (Option Bytes))\n    | Option.none => 0x\n    | Option.some b => b)"))
+D(definition("pointBytes", [("cp", "Nat")], "Bytes",
+             "(if (cp <? @asciiLimit) then (byteOf cp) else (if (cp <? @utf8TwoLimit) then (prim append (byteOf (@utf8TwoLead + (prim quotient cp @utf8TwoBytes 0 : Nat))) (byteOf (@asciiLimit + (prim remainder cp @utf8Continuation 0 : Nat))) : Bytes) else "
+             "(if (cp <? @supplementary) then (prim append (byteOf (@utf8ThreeLead + (prim quotient cp @utf8ThreeBytes 0 : Nat))) (prim append (byteOf (@asciiLimit + (prim remainder (prim quotient cp @utf8TwoBytes 0 : Nat) @utf8Continuation 0 : Nat))) (byteOf (@asciiLimit + (prim remainder cp @utf8Continuation 0 : Nat))) : Bytes) : Bytes) else "
+             "(prim append (byteOf (@utf8FourLead + (prim quotient cp @utf8FourBytes 0 : Nat))) (prim append (byteOf (@asciiLimit + (prim remainder (prim quotient cp @utf8ThreeBytes 0 : Nat) @utf8Continuation 0 : Nat))) (prim append (byteOf (@asciiLimit + (prim remainder (prim quotient cp @utf8TwoBytes 0 : Nat) @utf8Continuation 0 : Nat))) (byteOf (@asciiLimit + (prim remainder cp @utf8Continuation 0 : Nat))) : Bytes) : Bytes) : Bytes))))"))
+D(definition("unitsBytes", [("fuel", "Nat"), ("codes", LN)], "Bytes",
+             "(match fuel\n    | Nat.zero => 0x\n    | Nat.succ r => " + match("codes", "List", {"nil": ([], "0x"),
+                                      "cons": (["h", "t"], "(if ((@highSurrogate <=? h) && (h <? @lowSurrogate)) then (match t\n      | List.nil => (pointBytes @replacementCharacter)\n      | List.cons l rest => (if ((@lowSurrogate <=? l) && (l <? @surrogateEnd)) then (prim append (pointBytes ((@supplementary + (prim multiply (prim subtract h @highSurrogate : Nat) @surrogateSpan : Nat)) + (prim subtract l @lowSurrogate : Nat))) (unitsBytes r rest) : Bytes) else (prim append (pointBytes @replacementCharacter) (unitsBytes r t) : Bytes))) else (prim append (pointBytes (if ((@lowSurrogate <=? h) && (h <? @surrogateEnd)) then @replacementCharacter else h)) (unitsBytes r t) : Bytes))")}) + ")",
+             recursive="fuel"))
+
+out = ROOT / "src/Js/Values.lex.tex"
+out.write_text(module("Js.Values", ["UorXCore.Syntax", "UorXCore.Eval"], decls))
+print("wrote", out, len(decls), "definitions")

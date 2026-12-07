@@ -1,0 +1,47 @@
+// MIR for `tests::clamps` before ElaborateBoxDerefs
+
+fn tests::clamps() -> () {
+    let mut _0: ();
+    let mut _1: u8;
+    let mut _2: u8;
+    let mut _3: u8;
+    let mut _4: u8;
+    let mut _5: (u8, bool);
+    let mut _6: (u8, bool);
+    scope 1 {
+    }
+
+    bb0: {
+        StorageLive(_1);
+        StorageLive(_2);
+        StorageLive(_3);
+        _3 = clamp_sub(const 3_u8, const 5_u8) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        StorageLive(_4);
+        _4 = clamp_sub(const 5_u8, const 3_u8) -> [return: bb2, unwind continue];
+    }
+
+    bb2: {
+        _5 = AddWithOverflow(copy _3, copy _4);
+        assert(!move (_5.1: bool), "attempt to compute `{} + {}`, which would overflow", move _3, move _4) -> [success: bb3, unwind continue];
+    }
+
+    bb3: {
+        _2 = move (_5.0: u8);
+        StorageDead(_4);
+        StorageDead(_3);
+        _6 = SubWithOverflow(copy _2, const 2_u8);
+        assert(!move (_6.1: bool), "attempt to compute `{} - {}`, which would overflow", move _2, const 2_u8) -> [success: bb4, unwind continue];
+    }
+
+    bb4: {
+        _1 = move (_6.0: u8);
+        StorageDead(_2);
+        PlaceMention(_1);
+        StorageDead(_1);
+        _0 = const ();
+        return;
+    }
+}

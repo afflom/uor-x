@@ -1,0 +1,270 @@
+// The program uor-x's evaluator guest (app/guest) runs: a model's semantic snapshot as the table of nodes the
+// guest reads in place. This is prism-code's `encodeProgram` (model-guest.mjs, 0.11.14) with the one change the
+// guest makes: an integer constant takes as many bytes as its value needs, so no number is refused for its
+// width. The program says which guest it is for with its magic, "UEV1".
+//
+// The layout, word by word: the magic, the number of functions, 0, where the functions start, where the nodes
+// start, where the auxiliary words start, where the byte pool starts, and the total; then three words per function
+// (parameters, slots, body node), the auxiliary words, four words per node (kind, x, y, z), and the pool. A
+// constant is a NUM node whose x is its magnitude's offset in the pool, y its length in bytes (least significant
+// first) and z 1 when it is negative.
+//
+// A call whose arguments are all constants, to a definition whose result is a number, bytes, a string or a
+// truth value, is replaced by its value (`constantOf`): the language is pure and total, so the value is what
+// every run of the call would compute. A glyph a parser names, `Text::code b"("`, is then one constant node,
+// not a call per byte read.
+import { readFileSync } from "node:fs";
+import { kappa } from "prism-code";
+import { journey } from "./prism.mjs";
+
+const { closureDigest, JETS, GUEST_PRIMITIVES } = await journey("model-guest.mjs");
+const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("model-eval.mjs");
+
+/** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
+export const EVALUATOR = Object.freeze({
+  file: new URL("../guest/evaluator.wasm", import.meta.url),
+  kappa: "blake3:2bf9b489fbf76c1cca825bc69aef02359e958543859a6473cd8e969d282c3c4f",
+});
+
+/** The evaluator guest's bytes, admitted only when they have the pinned κ. */
+export function evaluatorBytes() {
+  const bytes = new Uint8Array(readFileSync(EVALUATOR.file));
+  if (kappa(bytes) !== EVALUATOR.kappa) throw new Error(`${EVALUATOR.file.pathname} is not the pinned evaluator guest ${EVALUATOR.kappa}: run tools/guest.sh`);
+  return bytes;
+}
+
+const MAGIC = 0x31564555; // "UEV1", as app/guest reads it
+const KIND = Object.freeze({ var: 0, num: 1, bytes: 2, string: 3, bool: 4, unit: 5, constructor: 6, record: 7, project: 8, call: 9, if: 10, let: 11, match: 12, and: 13, or: 14, not: 15, add: 16, beq: 17, ble: 18, blt: 19, primitive: 20, first: 21, second: 22 });
+const TAG = Object.freeze({ "Option.none": 0, "Option.some": 1, "List.nil": 2, "List.cons": 3, "Nat.zero": 4, "Nat.succ": 5, "Bool.false": 6, "Bool.true": 7, "Ordering.lt": 8, "Ordering.eq": 9, "Ordering.gt": 10, "Prod.mk": 11 });
+const FIRST_OWN_TAG = 32;
+const RESULT = Object.freeze({ nat: 0, int: 1, uint8: 2, uint16: 3, uint32: 4, uint64: 5, int8: 6, int16: 7, int32: 8, int64: 9 });
+const FIXED_ONLY = new Set(["checked_add", "checked_subtract", "checked_multiply", "checked_negate", "checked_quotient", "checked_convert", "bit_and", "bit_or", "bit_xor", "bit_not", "shift_left", "shift_right"]);
+const OPTIONAL = new Set(["checked_add", "checked_subtract", "checked_multiply", "checked_negate", "checked_quotient", "checked_convert", "shift_left", "shift_right"]);
+const resultKind = (t) => {
+  const kind = (OPTIONAL.has(t.operation) ? (t.result.element ?? t.result.value ?? t.result.argument) : t.result)?.kind;
+  if (FIXED_ONLY.has(t.operation)) return RESULT[kind] >= 2 ? kind : null;
+  if (t.operation === "quotient" || t.operation === "remainder") return kind === "nat" || kind === "int" ? kind : null;
+  if (t.operation === "subtract" || t.operation === "multiply" || t.operation === "negate") return RESULT[kind] === undefined ? null : kind;
+  return "nat";
+};
+const refuse = (code, message) => { throw new ModelEvalRefused(code, message); };
+const BYTE = 8n;
+const BYTE_MASK = (1n << BYTE) - 1n;
+
+/** The program of a model, as uor-x's guest reads it. Returns `{ bytes, functions, nodes, names }`, `names` the functions' in table order. */
+export function encodeProgram(snapshot, { jets = JETS } = {}) {
+  const program = modelProgram(snapshot);
+  if (program.uncovered.length) refuse("guest.uncovered", `the model uses ${program.uncovered.join(", ")}, which is not run yet`);
+  const { declared, resolve, constructorName } = program.reach;
+  const jetOf = new Map();
+  const jetted = (name) => {
+    if (!jetOf.has(name)) {
+      const { d } = declared.get(name);
+      const candidate = Object.keys(jets).length > 0 && d.parameters?.length === 1 && d.parameters[0].type?.kind === "bytes" && d.result?.kind === "bytes";
+      const op = candidate ? jets[closureDigest(program.reach, name)] : undefined;
+      if (op !== undefined && GUEST_PRIMITIVES[op] === undefined) refuse("guest.program", `the jet for ${name} names ${op}, which the guest does not run`);
+      jetOf.set(name, op);
+    }
+    return jetOf.get(name);
+  };
+
+  const constantOf = folding(program.reach);
+
+  const order = [program.entry];
+  const indexOf = new Map([[program.entry, 0]]);
+  const uncovered = new Set();
+  const visit = (t, here) => {
+    if (Array.isArray(t)) { for (const x of t) visit(x, here); return; }
+    if (t === null || typeof t !== "object") return;
+    if (t.kind === "call" && constantOf(t, here) !== undefined) return;
+    if (t.kind === "call") {
+      const name = resolve(here, t.function);
+      if (jetted(name) !== undefined) { for (const a of t.arguments) visit(a, here); return; }
+      if (!indexOf.has(name)) { indexOf.set(name, order.length); order.push(name); }
+    }
+    if (t.kind === "primitive") {
+      if (GUEST_PRIMITIVES[t.operation] === undefined) uncovered.add(`primitive ${t.operation}`);
+      else if (resultKind(t) === null) uncovered.add(`primitive ${t.operation} at ${t.result.kind}`);
+    }
+    for (const value of Object.values(t)) if (value && typeof value === "object") visit(value, here);
+  };
+  for (let i = 0; i < order.length; i += 1) { const at = declared.get(order[i]); visit(at.d.body, at.module); }
+  if (uncovered.size) refuse("guest.uncovered", `the model uses ${[...uncovered].sort().join(", ")}, which the evaluator guest does not run yet`);
+
+  const HEADER = 8;
+  const auxBase = HEADER + 3 * order.length;
+  const aux = [];
+  const nodes = [];
+  const pool = [];
+  const pooled = new Map();
+  const fields = new Map();
+  const tags = new Map();
+  const fieldId = (name) => { if (!fields.has(name)) fields.set(name, fields.size); return fields.get(name); };
+  const tagOf = (name) => {
+    if (TAG[name] !== undefined) return TAG[name];
+    if (!tags.has(name)) tags.set(name, FIRST_OWN_TAG + tags.size);
+    return tags.get(name);
+  };
+  const keep = (bytes) => {
+    const key = bytes.join(",");
+    if (!pooled.has(key)) { pooled.set(key, pool.length); pool.push(...bytes); }
+    return pooled.get(key);
+  };
+  const list = (words) => { const at = auxBase + aux.length; aux.push(...words); return at; };
+  const emit = (kind, x = 0, y = 0, z = 0) => { nodes.push([kind, x, y, z]); return nodes.length - 1; };
+  // A constant's magnitude, least significant byte first, as many bytes as it has.
+  const number = (text) => {
+    const value = BigInt(text);
+    const bytes = [];
+    for (let m = value < 0n ? -value : value; m > 0n; m >>= BYTE) bytes.push(Number(m & BYTE_MASK));
+    return emit(KIND.num, keep(bytes), bytes.length, value < 0n ? 1 : 0);
+  };
+
+  const constant = (value) => {
+    if (typeof value === "bigint") return number(value.toString());
+    if (typeof value === "boolean") return emit(KIND.bool, value ? 1 : 0);
+    if (typeof value === "string") { const bytes = [...new TextEncoder().encode(value)]; return emit(KIND.string, keep(bytes), bytes.length); }
+    const bytes = [...value];
+    return emit(KIND.bytes, keep(bytes), bytes.length);
+  };
+
+  const functions = order.map((name) => {
+    const { d, module: here } = declared.get(name);
+    let slots = d.parameters.length;
+    const compile = (t, env) => {
+      const go = (x) => compile(x, env);
+      switch (t.kind) {
+        case "var": return env.has(t.name) ? emit(KIND.var, env.get(t.name)) : refuse("guest.program", `${name} uses ${t.name}, which it does not bind`);
+        case "nat": case "integer": return number(t.value);
+        case "bytes": { const bytes = t.hex.match(/../g)?.map((b) => parseInt(b, 16)) ?? []; return emit(KIND.bytes, keep(bytes), bytes.length); }
+        case "string": { const bytes = [...new TextEncoder().encode(t.value)]; return emit(KIND.string, keep(bytes), bytes.length); }
+        case "bool": return emit(KIND.bool, t.value ? 1 : 0);
+        case "unit": return emit(KIND.unit);
+        case "nil": return emit(KIND.constructor, TAG["List.nil"], list([]), 0);
+        case "cons": { const parts = [go(t.head), go(t.tail)]; return emit(KIND.constructor, TAG["List.cons"], list(parts), 2); }
+        case "pair": { const parts = [go(t.left), go(t.right)]; return emit(KIND.constructor, TAG["Prod.mk"], list(parts), 2); }
+        case "first": return emit(KIND.first, go(t.value));
+        case "second": return emit(KIND.second, go(t.value));
+        case "constructor": { const parts = t.arguments.map(go); return emit(KIND.constructor, tagOf(constructorName(here, t.constructor)), list(parts), parts.length); }
+        case "record": { const pairs = t.fields.flatMap((f) => [fieldId(f.field), go(f.value)]); return emit(KIND.record, list(pairs), t.fields.length); }
+        case "project": return emit(KIND.project, fieldId(t.field), go(t.value));
+        case "call": {
+          const folded = constantOf(t, here);
+          if (folded !== undefined) return constant(folded);
+          const parts = t.arguments.map(go);
+          const callee = resolve(here, t.function), jet = jetted(callee);
+          if (jet !== undefined) return emit(KIND.primitive, GUEST_PRIMITIVES[jet] | (RESULT.nat << 16), list(parts), parts.length);
+          return emit(KIND.call, indexOf.get(callee), list(parts), parts.length);
+        }
+        case "if": return emit(KIND.if, go(t.condition), go(t.then_value), go(t.else_value));
+        case "and": case "or": case "add": case "beq": case "ble": case "blt": return emit(KIND[t.kind], go(t.left), go(t.right));
+        case "not": return emit(KIND.not, go(t.value));
+        case "let": { const value = go(t.value); const slot = slots; slots += 1; return emit(KIND.let, slot, value, compile(t.body, new Map(env).set(t.binder.name, slot))); }
+        case "match": {
+          const scrutinee = go(t.scrutinee);
+          const branches = t.branches.map((b) => {
+            const scope = new Map(env);
+            const taken = b.binders.map((binder) => { const slot = slots; slots += 1; scope.set(binder, slot); return slot; });
+            return { tag: tagOf(constructorName(here, b.constructor)), taken, body: compile(b.body, scope) };
+          });
+          const slotLists = branches.map((b) => list(b.taken));
+          return emit(KIND.match, scrutinee, list(branches.flatMap((b, i) => [b.tag, b.body, b.taken.length, slotLists[i]])), branches.length);
+        }
+        case "primitive": { const parts = t.arguments.map(go); return emit(KIND.primitive, GUEST_PRIMITIVES[t.operation] | (RESULT[resultKind(t)] << 16), list(parts), parts.length); }
+        default: return refuse("guest.uncovered", `term ${t.kind} is not run by the evaluator guest`);
+      }
+    };
+    const body = compile(d.body, new Map(d.parameters.map((p, i) => [p.name, i])));
+    return [d.parameters.length, slots, body];
+  });
+
+  const nodesAt = auxBase + aux.length;
+  const poolAt = 4 * (nodesAt + 4 * nodes.length);
+  const total = poolAt + pool.length;
+  const words = [MAGIC, order.length, 0, HEADER, nodesAt, auxBase, poolAt, total, ...functions.flat(), ...aux, ...nodes.flat()];
+  const bytes = new Uint8Array(total);
+  const view = new DataView(bytes.buffer);
+  words.forEach((w, i) => view.setUint32(4 * i, w >>> 0, true));
+  bytes.set(pool, poolAt);
+  return { bytes, functions: order.length, nodes: nodes.length, names: order };
+}
+
+// The results a call is folded to: what a NUM, BYTES, STR or BOOL node holds.
+const SCALAR = new Set(["nat", "integer", "int", "bytes", "string", "bool", "uint8", "uint16", "uint32", "uint64", "int8", "int16", "int32", "int64"]);
+const scalar = (v) => typeof v === "bigint" || typeof v === "boolean" || typeof v === "string" || v instanceof Uint8Array;
+const NOT_CONSTANT = Symbol("not constant");
+
+/**
+ * `constantOf(call, module)`: the value of a call whose arguments are constants and whose definition's result is
+ * a scalar, or undefined. It evaluates as the reference evaluator does (model-eval.mjs: its primitives, its
+ * values), on the terms themselves; a term it does not fold (a variable it was not given) leaves the call as it
+ * is. Values are kept per call site, so a definition is evaluated once for each argument list it is called with.
+ */
+function folding({ declared, resolve, constructorName }) {
+  const kept = new Map();
+  const value = (t, env, here) => {
+    const v = (x, e = env) => value(x, e, here);
+    switch (t.kind) {
+      case "nat": case "integer": return BigInt(t.value);
+      case "bytes": return Uint8Array.from(t.hex.match(/../g) ?? [], (b) => parseInt(b, 16));
+      case "string": case "bool": return t.value;
+      case "unit": return null;
+      case "var": if (!env.has(t.name)) throw NOT_CONSTANT; return env.get(t.name);
+      case "nil": return { c: "List.nil", a: [] };
+      case "cons": return { c: "List.cons", a: [v(t.head), v(t.tail)] };
+      case "pair": return { c: "Prod.mk", a: [v(t.left), v(t.right)] };
+      case "first": return v(t.value).a[0];
+      case "second": return v(t.value).a[1];
+      case "constructor": return { c: constructorName(here, t.constructor), a: t.arguments.map((x) => v(x)) };
+      case "record": return { fields: Object.fromEntries(t.fields.map((f) => [f.field, v(f.value)])) };
+      case "project": return v(t.value).fields[t.field];
+      case "add": return v(t.left) + v(t.right);
+      case "beq": return equal(v(t.left), v(t.right));
+      case "ble": return v(t.left) <= v(t.right);
+      case "blt": return v(t.left) < v(t.right);
+      case "not": return !v(t.value);
+      case "and": return v(t.left) && v(t.right);
+      case "or": return v(t.left) || v(t.right);
+      case "if": return v(t.condition) ? v(t.then_value) : v(t.else_value);
+      case "let": return v(t.body, new Map(env).set(t.binder.name, v(t.value)));
+      case "primitive": return PRIMITIVES[t.operation](t.arguments.map((x) => v(x)), t.result);
+      case "call": {
+        const target = declared.get(resolve(here, t.function));
+        const args = t.arguments.map((x) => v(x));
+        return value(target.d.body, new Map(target.d.parameters.map((p, i) => [p.name, args[i]])), target.module);
+      }
+      case "match": {
+        const it = v(t.scrutinee);
+        for (const b of t.branches) {
+          const name = constructorName(here, b.constructor);
+          const bind = (values) => b.binders.reduce((scope, binder, i) => scope.set(binder, values[i]), new Map(env));
+          if (typeof it === "bigint") {
+            if (name === "Nat.zero" && it === 0n) return v(b.body);
+            if (name === "Nat.succ" && it > 0n) return v(b.body, bind([it - 1n]));
+          } else if (typeof it === "boolean") {
+            if (name === (it ? "Bool.true" : "Bool.false")) return v(b.body);
+          } else if (it?.c === name) return v(b.body, bind(it.a));
+        }
+        throw NOT_CONSTANT;
+      }
+      default: throw NOT_CONSTANT;
+    }
+  };
+  return (call, here) => {
+    if (!kept.has(call)) {
+      let found;
+      const target = declared.get(resolve(here, call.function));
+      if (SCALAR.has(target?.d?.result?.kind)) {
+        try {
+          const result = value(call, new Map(), here);
+          if (scalar(result)) found = result;
+        } catch (error) {
+          // A call that is not constant here, or deeper than the host's stack can follow, runs on the guest.
+          if (error !== NOT_CONSTANT && !(error instanceof RangeError) && !(error instanceof ModelEvalRefused)) throw error;
+        }
+      }
+      kept.set(call, found);
+    }
+    return kept.get(call);
+  };
+}

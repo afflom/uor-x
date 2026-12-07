@@ -1,0 +1,73 @@
+// MIR for `adds_small` before ElaborateBoxDerefs
+
+fn adds_small() -> () {
+    let mut _0: ();
+    let _1: u32;
+    let mut _2: bool;
+    let mut _3: u32;
+    let mut _4: u32;
+    let mut _5: u32;
+    let mut _6: u32;
+    let mut _7: u32;
+    let mut _8: (u32, bool);
+    let mut _9: bool;
+    scope 1 {
+        debug s => _1;
+        scope 2 {
+        }
+    }
+
+    bb0: {
+        StorageLive(_1);
+        _1 = add(const 2_u32, const 3_u32) -> [return: bb1, unwind continue];
+    }
+
+    bb1: {
+        StorageLive(_2);
+        StorageLive(_3);
+        _3 = copy _1;
+        _2 = Ne(move _3, const 5_u32);
+        switchInt(move _2) -> [0: bb5, otherwise: bb2];
+    }
+
+    bb2: {
+        StorageDead(_3);
+        StorageLive(_4);
+        StorageLive(_5);
+        StorageLive(_6);
+        _6 = copy _1;
+        StorageLive(_7);
+        _7 = copy _1;
+        _8 = SubWithOverflow(copy _6, copy _7);
+        assert(!move (_8.1: bool), "attempt to compute `{} - {}`, which would overflow", move _6, move _7) -> [success: bb3, unwind continue];
+    }
+
+    bb3: {
+        _5 = move (_8.0: u32);
+        StorageDead(_7);
+        StorageDead(_6);
+        _9 = Eq(copy _5, const 0_u32);
+        assert(!move _9, "attempt to divide `{}` by zero", const 1_u32) -> [success: bb4, unwind continue];
+    }
+
+    bb4: {
+        _4 = Div(const 1_u32, move _5);
+        StorageDead(_5);
+        PlaceMention(_4);
+        StorageDead(_4);
+        _0 = const ();
+        goto -> bb6;
+    }
+
+    bb5: {
+        StorageDead(_3);
+        _0 = const ();
+        goto -> bb6;
+    }
+
+    bb6: {
+        StorageDead(_2);
+        StorageDead(_1);
+        return;
+    }
+}

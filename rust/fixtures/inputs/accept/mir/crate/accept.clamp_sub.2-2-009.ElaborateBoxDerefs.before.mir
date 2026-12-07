@@ -1,0 +1,53 @@
+// MIR for `clamp_sub` before ElaborateBoxDerefs
+
+fn clamp_sub(_1: u8, _2: u8) -> u8 {
+    debug a => _1;
+    debug b => _2;
+    let mut _0: u8;
+    let mut _3: bool;
+    let mut _4: u8;
+    let mut _5: u8;
+    let mut _6: u8;
+    let mut _7: u8;
+    let mut _8: (u8, bool);
+
+    bb0: {
+        StorageLive(_3);
+        StorageLive(_4);
+        _4 = copy _2;
+        StorageLive(_5);
+        _5 = copy _1;
+        _3 = Gt(move _4, move _5);
+        switchInt(move _3) -> [0: bb2, otherwise: bb1];
+    }
+
+    bb1: {
+        StorageDead(_5);
+        StorageDead(_4);
+        _0 = const 0_u8;
+        goto -> bb4;
+    }
+
+    bb2: {
+        StorageDead(_5);
+        StorageDead(_4);
+        StorageLive(_6);
+        _6 = copy _1;
+        StorageLive(_7);
+        _7 = copy _2;
+        _8 = SubWithOverflow(copy _6, copy _7);
+        assert(!move (_8.1: bool), "attempt to compute `{} - {}`, which would overflow", move _6, move _7) -> [success: bb3, unwind continue];
+    }
+
+    bb3: {
+        _0 = move (_8.0: u8);
+        StorageDead(_7);
+        StorageDead(_6);
+        goto -> bb4;
+    }
+
+    bb4: {
+        StorageDead(_3);
+        return;
+    }
+}

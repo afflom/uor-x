@@ -1,0 +1,82 @@
+\begin{lexlean}{CensusChecks}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Census}
+\importmodule{Checks}
+\importmodule{Eval}
+\importmodule{Structure}
+\importmodule{Syntax}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: gappy,
+  parameters: [],
+  result: Syntax::Program,
+  body: (record Syntax::Program {bodies := (cons (Checks::body "a" 0 2 (cons (Checks::block (cons (ctor Syntax::Statement.other "InlineAsm" "asm!") (cons (ctor Syntax::Statement.assign (Checks::place 1) (ctor Syntax::Rvalue.other "Yield" "yield")) (cons (ctor Syntax::Statement.other "InlineAsm" "asm!") (nil Syntax::Statement)))) (Checks::callOf 0 (ctor Syntax::Callee.host "fs.read") (nil Syntax::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Nat])) (ctor Option.none [Syntax::Place])) (cons (Checks::block (nil Syntax::Statement) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block)))) (cons (Checks::body "b" 0 1 (cons (Checks::block (cons (ctor Syntax::Statement.other "InlineAsm" "asm!") (nil Syntax::Statement)) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block))) (nil Syntax::Body))), dictionary := (nil Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0}),
+  executable: true
+}
+
+theorem{
+  name: frontierRanksByBlockedBodies,
+  parameters: [],
+  statement: ((Census::frontier (gappy)) = (cons (record Census::Rank {construct := "InlineAsm", blocked := 2, bodies := (cons "b" (cons "a" (nil String)))}) (cons (record Census::Rank {construct := "Yield", blocked := 1, bodies := (cons "a" (nil String))}) (nil Census::Rank)))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: hostCallsFound,
+  parameters: [],
+  statement: ((Census::hostCalls (gappy)) = (cons (record Structure::Effect {body := "a", operation := "fs.read"}) (nil Structure::Effect))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: testRunPasses,
+  parameters: [],
+  statement: ((Census::passes (record Census::TestRun {test := (record Structure::Test {name := "throws", body := "thrower", expectsPanic := true}), outcome := (Eval::run 10 (Checks::sample) "thrower" (nil Syntax::Value))})) = true),
+  proof: reflexivity{}
+}
+definition{
+  name: callsMissing,
+  parameters: [],
+  result: Syntax::Program,
+  body: (record Syntax::Program {bodies := (cons (Checks::body "caller" 0 1 (cons (Checks::block (nil Syntax::Statement) (Checks::callOf 0 (ctor Syntax::Callee.body "nowhere") (nil Syntax::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Nat])) (ctor Option.none [Syntax::Place])) (cons (Checks::block (nil Syntax::Statement) (Checks::callOf 0 (ctor Syntax::Callee.bound "Trait::method") (nil Syntax::Operand) (ctor Option.some [Nat] 2) (ctor Option.none [Nat])) (ctor Option.none [Syntax::Place])) (cons (Checks::block (nil Syntax::Statement) (Checks::callOf 0 (ctor Syntax::Callee.body "caller") (nil Syntax::Operand) (ctor Option.some [Nat] 3) (ctor Option.none [Nat])) (ctor Option.none [Syntax::Place])) (cons (Checks::block (nil Syntax::Statement) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block)))))) (nil Syntax::Body)), dictionary := (cons (record Syntax::Binding {name := "Trait::method", path := "impl::method"}) (nil Syntax::Binding)), pointerWidth := 64, bigEndian := false, globals := 0}),
+  executable: true
+}
+
+theorem{
+  name: unlinkedCallsRanked,
+  parameters: [],
+  statement: ((Census::unlinked (callsMissing)) = (cons (record Census::Rank {construct := "nowhere", blocked := 1, bodies := (cons "caller" (nil String))}) (cons (record Census::Rank {construct := "impl::method", blocked := 1, bodies := (cons "caller" (nil String))}) (nil Census::Rank)))),
+  proof: reflexivity{}
+}
+definition{
+  name: callsOuter,
+  parameters: [],
+  result: Syntax::Program,
+  body: (Eval::withBody (Checks::callsElsewhere) (Checks::body "top" 0 1 (cons (Checks::block (nil Syntax::Statement) (Checks::callOf 0 (ctor Syntax::Callee.body "outer") (nil Syntax::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Nat])) (ctor Option.none [Syntax::Place])) (cons (Checks::block (nil Syntax::Statement) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block))))),
+  executable: true
+}
+
+theorem{
+  name: everyBodyLifted,
+  parameters: [],
+  statement: ((Census::lift (Checks::sample)) = (record Census::Lift {bodies := 3, lifted := 3, residue := 0, effects := 0})),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: residueSpreadsToCallers,
+  parameters: [],
+  statement: ((Census::lift (callsOuter)) = (record Census::Lift {bodies := 2, lifted := 0, residue := 2, effects := 0})),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: hostCallsCounted,
+  parameters: [],
+  statement: ((Census::lift (Checks::timed)) = (record Census::Lift {bodies := 1, lifted := 1, residue := 0, effects := 1})),
+  proof: reflexivity{}
+}
+\end{semanticmodule}
+\end{lexlean}
