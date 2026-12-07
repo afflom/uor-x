@@ -79,6 +79,24 @@ definition{
 
 definition{name: floatBm, parameters: [e : Nat, m : Nat], result: Nat, body: ((floatBias e) + m)}
 
+definition{name: floatPrecision, parameters: [m : Nat], result: Nat, body: (m + 1)}
+
+definition{name: floatGuardRoundBits, parameters: [], result: Nat, body: 2}
+
+definition{
+  name: floatRoundingWidth,
+  parameters: [m : Nat],
+  result: Nat,
+  body: ((floatPrecision m) + (floatGuardRoundBits))
+}
+
+definition{
+  name: floatQuotientShift,
+  parameters: [m : Nat],
+  result: Nat,
+  body: (m + (floatRoundingWidth m))
+}
+
 definition{
   name: floatInf,
   parameters: [e : Nat, m : Nat],
@@ -260,7 +278,7 @@ definition{
   name: floatRound,
   parameters: [e : Nat, m : Nat, s : Bool, n0 : Nat, tp : Nat, tn0 : Nat, st : Bool],
   result: Nat,
-  body: (let p : Nat := (m + 1); (let l0 : Nat := (floatBits n0 n0); (let w : Nat := (prim subtract p l0 : Nat); (let n : Nat := (prim multiply n0 (floatPow2 w) : Nat); (let tn : Nat := (tn0 + w); (let l : Nat := (l0 + w); (let k1 : Nat := (prim subtract l p : Nat); (let k2 : Nat := (prim subtract (1 + tn) tp : Nat); (let k : Nat := (if (k2 <=? k1) then k1 else k2); (if ((l + 2) <=? k) then (floatSigned e m s 0) else (let pk : Nat := (floatPow2 k); (let q : Nat := (prim quotient n pk 0 : Nat); (let r : Nat := (prim remainder n pk 0 : Nat); (let h : Nat := (prim quotient pk 2 0 : Nat); (let up : Bool := ((1 <=? k) && ((h <? r) || ((r =? h) && (st || ((prim remainder q 2 0 : Nat) =? 1))))); (let q2 : Nat := (q + (if up then 1 else 0)); (let carry : Bool := (q2 =? (floatPow2 p)); (let q3 : Nat := (if carry then (floatUnit m) else q2); (let el : Nat := ((tp + k) + (if carry then 1 else 0)); (if (q3 <? (floatUnit m)) then (floatSigned e m s q3) else (let ef : Nat := (prim subtract el tn : Nat); (if ((floatEmax e) <=? ef) then (floatSigned e m s (floatInf e m)) else (floatSigned e m s ((prim multiply ef (floatUnit m) : Nat) + (prim subtract q3 (floatUnit m) : Nat)))))))))))))))))))))))))
+  body: (let p : Nat := (floatPrecision m); (let l0 : Nat := (floatBits n0 n0); (let w : Nat := (prim subtract p l0 : Nat); (let n : Nat := (prim multiply n0 (floatPow2 w) : Nat); (let tn : Nat := (tn0 + w); (let l : Nat := (l0 + w); (let k1 : Nat := (prim subtract l p : Nat); (let k2 : Nat := (prim subtract (1 + tn) tp : Nat); (let k : Nat := (if (k2 <=? k1) then k1 else k2); (if ((l + (floatGuardRoundBits)) <=? k) then (floatSigned e m s 0) else (let pk : Nat := (floatPow2 k); (let q : Nat := (prim quotient n pk 0 : Nat); (let r : Nat := (prim remainder n pk 0 : Nat); (let h : Nat := (prim quotient pk 2 0 : Nat); (let up : Bool := ((1 <=? k) && ((h <? r) || ((r =? h) && (st || ((prim remainder q 2 0 : Nat) =? 1))))); (let q2 : Nat := (q + (if up then 1 else 0)); (let carry : Bool := (q2 =? (floatPow2 p)); (let q3 : Nat := (if carry then (floatUnit m) else q2); (let el : Nat := ((tp + k) + (if carry then 1 else 0)); (if (q3 <? (floatUnit m)) then (floatSigned e m s q3) else (let ef : Nat := (prim subtract el tn : Nat); (if ((floatEmax e) <=? ef) then (floatSigned e m s (floatInf e m)) else (floatSigned e m s ((prim multiply ef (floatUnit m) : Nat) + (prim subtract q3 (floatUnit m) : Nat)))))))))))))))))))))))))
 }
 
 definition{
@@ -286,7 +304,7 @@ definition{
   name: floatAdd,
   parameters: [e : Nat, m : Nat, a : Nat, b : Nat],
   result: Nat,
-  body: (if (floatIsNan e m a) then (floatQuiet e m a) else (if (floatIsNan e m b) then (floatQuiet e m b) else (let sa : Bool := (floatNegative e m a); (let sb : Bool := (floatNegative e m b); (let ma : Nat := (floatMag e m a); (let mb : Nat := (floatMag e m b); (if (floatIsInfinite e m a) then (if ((floatIsInfinite e m b) && (if sa then (not sb) else sb)) then (floatNan e m) else a) else (if (floatIsInfinite e m b) then b else (if ((ma =? 0) && (mb =? 0)) then (floatSigned e m (sa && sb) 0) else (if (ma =? 0) then b else (if (mb =? 0) then a else (let ga : Nat := (floatSig e m a); (let gb : Nat := (floatSig e m b); (let ea : Nat := (floatExp e m a); (let eb : Nat := (floatExp e m b); (if (eb <=? ea) then (floatSumCore e m (m + 3) 2 0 sa ga ea sb gb eb) else (floatSumCore e m (m + 3) 2 0 sb gb eb sa ga ea)))))))))))))))))
+  body: (if (floatIsNan e m a) then (floatQuiet e m a) else (if (floatIsNan e m b) then (floatQuiet e m b) else (let sa : Bool := (floatNegative e m a); (let sb : Bool := (floatNegative e m b); (let ma : Nat := (floatMag e m a); (let mb : Nat := (floatMag e m b); (if (floatIsInfinite e m a) then (if ((floatIsInfinite e m b) && (if sa then (not sb) else sb)) then (floatNan e m) else a) else (if (floatIsInfinite e m b) then b else (if ((ma =? 0) && (mb =? 0)) then (floatSigned e m (sa && sb) 0) else (if (ma =? 0) then b else (if (mb =? 0) then a else (let ga : Nat := (floatSig e m a); (let gb : Nat := (floatSig e m b); (let ea : Nat := (floatExp e m a); (let eb : Nat := (floatExp e m b); (if (eb <=? ea) then (floatSumCore e m (floatRoundingWidth m) (floatGuardRoundBits) 0 sa ga ea sb gb eb) else (floatSumCore e m (floatRoundingWidth m) (floatGuardRoundBits) 0 sb gb eb sa ga ea)))))))))))))))))
 }
 
 definition{
@@ -307,7 +325,7 @@ definition{
   name: floatDiv,
   parameters: [e : Nat, m : Nat, a : Nat, b : Nat],
   result: Nat,
-  body: (if (floatIsNan e m a) then (floatQuiet e m a) else (if (floatIsNan e m b) then (floatQuiet e m b) else (let s : Bool := (if (floatNegative e m a) then (not (floatNegative e m b)) else (floatNegative e m b)); (if (floatIsInfinite e m a) then (if (floatIsInfinite e m b) then (floatNan e m) else (floatSigned e m s (floatInf e m))) else (if (floatIsInfinite e m b) then (floatSigned e m s 0) else (if ((floatMag e m b) =? 0) then (if ((floatMag e m a) =? 0) then (floatNan e m) else (floatSigned e m s (floatInf e m))) else (if ((floatMag e m a) =? 0) then (floatSigned e m s 0) else (let shift : Nat := ((prim multiply 2 m : Nat) + 3); (let gb : Nat := (floatSig e m b); (let num : Nat := (prim multiply (floatSig e m a) (floatPow2 shift) : Nat); (floatRound e m s (prim quotient num gb 0 : Nat) ((floatExp e m a) + (floatBm e m)) ((floatExp e m b) + shift) (0 <? (prim remainder num gb 0 : Nat)))))))))))))
+  body: (if (floatIsNan e m a) then (floatQuiet e m a) else (if (floatIsNan e m b) then (floatQuiet e m b) else (let s : Bool := (if (floatNegative e m a) then (not (floatNegative e m b)) else (floatNegative e m b)); (if (floatIsInfinite e m a) then (if (floatIsInfinite e m b) then (floatNan e m) else (floatSigned e m s (floatInf e m))) else (if (floatIsInfinite e m b) then (floatSigned e m s 0) else (if ((floatMag e m b) =? 0) then (if ((floatMag e m a) =? 0) then (floatNan e m) else (floatSigned e m s (floatInf e m))) else (if ((floatMag e m a) =? 0) then (floatSigned e m s 0) else (let shift : Nat := (floatQuotientShift m); (let gb : Nat := (floatSig e m b); (let num : Nat := (prim multiply (floatSig e m a) (floatPow2 shift) : Nat); (floatRound e m s (prim quotient num gb 0 : Nat) ((floatExp e m a) + (floatBm e m)) ((floatExp e m b) + shift) (0 <? (prim remainder num gb 0 : Nat)))))))))))))
 }
 
 definition{

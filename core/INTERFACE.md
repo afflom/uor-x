@@ -286,8 +286,16 @@ and `runFixed fuel program store` is `drive` with `Eval::stepStore program`.
 Core fixes no width, size, depth or fuel. Integer widths are the `bits` a value
 or type carries; float formats are the `e`/`m` of `Ty.float` and
 `Rvalue.floatBinary`, and every format constant (bias, infinity, quiet bit,
-guard widths) is computed from them; the pointer width and byte order are the
-program's (`Program.pointerWidth`, `bigEndian`). Heap and locals grow with
+precision) is computed from them. Rounding's widths are named once:
+`floatGuardRoundBits` (2: the guard and round bits IEEE 754 round-to-nearest
+reads below the last kept place, every lower bit folded into the sticky flag),
+`floatRoundingWidth m` (the precision `m + 1` and those bits: how far
+`floatAdd` aligns exactly before the smaller operand is sticky alone), and
+`floatQuotientShift m` (`m + floatRoundingWidth m`: `floatDiv` scales the
+dividend by it so the quotient by a significand of at most `m + 1` bits keeps
+`floatRoundingWidth m` bits). `floatRound` gives zero once the rounding point
+is `floatGuardRoundBits` or more above the value's top bit. The pointer
+width and byte order are the program's (`Program.pointerWidth`, `bigEndian`). Heap and locals grow with
 their contents. Fuel is always the caller's. The decimal base is the length of
 `Bits::decimalGlyphs`, and a digit is its place there (`renderValue`,
 `Float::floatPowTen`). `Float::floatIntegral` takes a `Rounding` mode
