@@ -26,7 +26,7 @@ definition{
   parameters: [run : UorXCore.Census::TestRun],
   result: Bytes,
   body: (Facets.Text::cat (if (UorXCore.Census::passes run) then 0x7061737320 else 0x6661696c20) (prim utf8_encode (UorXCore.Census::renderOutcome (project run outcome)) : Bytes)),
-  axioms: [propext]
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
@@ -34,7 +34,7 @@ definition{
   parameters: [run : UorXCore.Census::TestRun],
   result: Bytes,
   body: (Facets.Text::join (cons 0x287265636f726420556f72584661636574732e466f756e646174696f6e2e566965772e546578742e56312e4d6f64656c3a3a416363657074616e6365566563746f72207b72657175657374203a3d20287072696d20757466385f656e636f646520 (cons (Facets.Text::lexString (request run)) (cons 0x203a204279746573292c20726573706f6e7365203a3d20287072696d20757466385f656e636f646520 (cons (Facets.Text::lexString (response run)) (cons 0x203a204279746573297d29 (nil Bytes))))))),
-  axioms: [Quot.sound, propext]
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
@@ -45,7 +45,7 @@ definition{
     | List.nil => (nil Bytes)
     | List.cons head tail => (cons (vector head) (vectorTerms tail))),
   recursive_argument: runs,
-  axioms: [Quot.sound, propext]
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
@@ -53,7 +53,7 @@ definition{
   parameters: [runs : (List UorXCore.Census::TestRun)],
   result: Bytes,
   body: (Facets.Text::join (Facets.Text::consTerms (vectorTerms runs) 0x286e696c20556f72584661636574732e466f756e646174696f6e2e566965772e546578742e56312e4d6f64656c3a3a416363657074616e6365566563746f7229 (nil Bytes))),
-  axioms: [Quot.sound, propext]
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
@@ -61,7 +61,7 @@ definition{
   parameters: [name : Bytes, runs : (List UorXCore.Census::TestRun)],
   result: Bytes,
   body: (Facets.Text::join (cons 0x5c626567696e7b6c65786c65616e7d7b (cons name (cons 0x7d0a5c757365676c6f73736172797b6c65786c65616e2e7374642e626f6f6c40312e322e307d0a5c757365676c6f73736172797b6c65786c65616e2e7374642e6e617440312e322e307d0a5c696d706f72746d6f64756c657b556f72584661636574732e466f756e646174696f6e2e566965772e546578742e56312e4d6f64656c7d0a5c7469746c657b4e61747572616c206e756d626572206164646974696f6e7d0a5c626567696e7b73656d616e7469636d6f64756c657d0a646566696e6974696f6e7b0a20206e616d653a20616363657074616e6365566563746f72732c0a2020706172616d65746572733a205b5d2c0a2020726573756c743a20284c69737420556f72584661636574732e466f756e646174696f6e2e566965772e546578742e56312e4d6f64656c3a3a416363657074616e6365566563746f72292c0a2020626f64793a20 (cons (vectors runs) (cons 0x0a7d0a5c656e647b73656d616e7469636d6f64756c657d0a5c656e647b6c65786c65616e7d0a (nil Bytes))))))),
-  axioms: [Quot.sound, propext]
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 \end{semanticmodule}
 \end{lexlean}
