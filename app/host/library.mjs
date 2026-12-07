@@ -8,50 +8,57 @@
 // reads, and its κ is the κ of those bytes. The term is self-contained: records and constructors, naming no
 // other definition.
 //
-// The index also records what each body reaches: every index path its bytes name as a string literal (a Mir
-// call names its callee's path; a JavaScript body lists its static callees in `loads`). So when a run asks
-// for a path, the host sends everything that path reaches, and a run takes one round per path reached only
+// The index also records what each body reaches: the other index paths a body names (a Mir call names its
+// callee's path as a string literal; a JavaScript body lists its static callees in `loads`). So when a run asks for
+// a path, the host sends everything that path reaches, and a run takes one round per path reached only
 // dynamically, not one per call depth.
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+//
+// A library comes from one of two places, and neither is read as text here. A member whose bodies are LexLean
+// modules (rust's RustLibrary, in its fixtures project) gives them through LexLean's snapshot: each body printed
+// from its IR (host/term.mjs), its path its record's `path` field, what it names the string literals it holds. A
+// front end that writes its bodies as terms (js: frontend/library.mjs) gives an index, [{ path, file, loads }],
+// each file the body's bytes as they are stored.
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { canonicalJson, kappa } from "prism-code";
-import { definitions } from "./unit.mjs";
+import { definitionsOf, snapshot } from "./model.mjs";
+import { strings } from "./term.mjs";
 
 export const INDEX_SCHEMA = "uor-x/library-index/1";
 
-// The first field of a body record is its path, a LexLean string literal (escapes as in JSON: \" \\ \uXXXX).
-const PATH = /^\(record (?:[\w.]+::)?Body \{path := ("(?:[^"\\]|\\.)*")/;
-const STRING = /"(?:[^"\\]|\\.)*"/g;
-/** The distinct paths `has` holds that `text` names as string literals, sorted. */
-const named = (text, has) => [...new Set([...text.matchAll(STRING)].map((m) => { try { return JSON.parse(m[0]); } catch { return null; } }))].filter((p) => p !== null && has(p)).sort();
+/** The bodies of `modules` in the snapshot of `member`'s project `scope`, as { path, bytes, names }. */
+export function bodiesOfModules(member, scope, modules) {
+  return definitionsOf(snapshot(member, scope), modules).map(({ module, name, body, text }) => {
+    const path = body.kind === "record" ? body.fields.find((f) => f.field === "path")?.value : null;
+    if (path?.kind !== "string") throw new Error(`${module}::${name} is not a body record with a path`);
+    return { path: path.value, bytes: new TextEncoder().encode(text), names: strings(body) };
+  });
+}
 
-/** Store every body of the package folder `dir` (one `.lex.tex` per body) and its index; give the index κ. */
-export function storeLibrary(dir, store) {
-  const bodies = {};
-  const terms = new Map();
-  for (const file of readdirSync(dir).filter((f) => f.endsWith(".lex.tex")).sort()) {
-    for (const [name, term] of definitions(readFileSync(join(dir, file), "utf8"))) {
-      const m = PATH.exec(term);
-      if (!m) throw new Error(`${file}: ${name} is not a body record`);
-      const path = JSON.parse(m[1]);
-      const label = store.put(new TextEncoder().encode(term));
-      if (bodies[path] && bodies[path] !== label) throw new Error(`${file}: two bodies have the path ${path}`);
-      bodies[path] = label;
-      terms.set(path, term);
-    }
+/** The bodies an index file lists, [{ path, file, loads }] with each file beside it, as { path, bytes, names }. */
+export function bodiesOfIndex(indexFile) {
+  return JSON.parse(readFileSync(indexFile, "utf8")).map(({ path, file, loads }) => ({ path, bytes: readFileSync(join(dirname(indexFile), file)), names: loads }));
+}
+
+/** Store every body of `bodies` ({ path, bytes, names }) and their index; give the index κ. */
+export function storeLibrary(bodies, store) {
+  const index = {};
+  for (const { path, bytes } of bodies) {
+    const label = store.put(bytes);
+    if (index[path] && index[path] !== label) throw new Error(`two bodies have the path ${path}`);
+    index[path] = label;
   }
   const reaches = {};
-  for (const [path, term] of terms) {
-    const callees = named(term, (p) => p !== path && Object.hasOwn(bodies, p));
+  for (const { path, names } of bodies) {
+    const callees = [...new Set(names)].filter((p) => p !== path && Object.hasOwn(index, p)).sort();
     if (callees.length) reaches[path] = callees;
   }
-  return store.put(new TextEncoder().encode(canonicalJson({ schema: INDEX_SCHEMA, bodies, reaches })));
+  return store.put(new TextEncoder().encode(canonicalJson({ schema: INDEX_SCHEMA, bodies: index, reaches })));
 }
 
 /**
- * Open the index `label` from `store`: `{ body(path), reach(path), named(bytes) }`. `body` gives a body's
- * bytes, checked against its κ, or null; `reach` gives every path the body reaches, itself first; `named`
- * gives the index paths that `bytes` name as string literals.
+ * Open the index `label` from `store`: `{ has(path), body(path), reach(path) }`. `has` tells whether the index holds a path; `body` gives a body's bytes, checked
+ * against its κ, or null; `reach` gives every path the body reaches, itself first.
  */
 export function openLibrary(label, store) {
   const bytes = store.get(label);
@@ -59,6 +66,7 @@ export function openLibrary(label, store) {
   const index = JSON.parse(new TextDecoder().decode(bytes));
   if (index.schema !== INDEX_SCHEMA) throw new Error(`${label} is not a ${INDEX_SCHEMA}`);
   return {
+    has: (path) => Object.hasOwn(index.bodies, path),
     body: (path) => {
       // Own keys only: a path such as "constructor" names nothing in the index.
       if (!Object.hasOwn(index.bodies, path)) return null;
@@ -73,7 +81,6 @@ export function openLibrary(label, store) {
       for (const p of seen) for (const q of (index.reaches && Object.hasOwn(index.reaches, p) ? index.reaches[p] : [])) seen.add(q);
       return [...seen];
     },
-    named: (bytes) => named(new TextDecoder().decode(bytes), (p) => Object.hasOwn(index.bodies, p)),
   };
 }
 
@@ -90,11 +97,11 @@ const concat = (parts) => {
  * Answer `request` with `dispatch`, loading library bodies as the answers ask. A request is
  * "<type>\n<container>" and a container's records come last, so the bodies (and absent paths) are
  * appended to the request as it stands, with every body an asked path reaches (the index's `reaches`).
- * The first round already carries what the request itself names (a unit lists the library bodies it calls,
- * as a body does). Each round adds a path not given before, so the library's size bounds the rounds; a path
+ * The first round already carries what `preload` reaches: the library paths the caller knows the unit names
+ * (unit.mjs definesOf gives them for a unit of LexLean definitions). Each round adds a path not given before, so the library's size bounds the rounds; a path
  * asked for after it was given is refused, because its body did not satisfy the run.
  */
-export async function withLibrary(dispatch, library, request) {
+export async function withLibrary(dispatch, library, request, preload = []) {
   const given = new Set();
   // The bodies `paths` reach that were not given yet, as records to append.
   const give = (paths) => paths.flatMap((path) => (library?.reach(path) ?? [path]).filter((p) => !given.has(p)).flatMap((p) => {
@@ -102,7 +109,7 @@ export async function withLibrary(dispatch, library, request) {
     const body = library?.body(p);
     return body ? record("body", body) : record("absent", new TextEncoder().encode(p));
   }));
-  let asked = concat([request, ...give(library?.named(request) ?? [])]);
+  let asked = concat([request, ...give(preload.filter((p) => library?.has(p)))]);
   for (;;) {
     const answer = await dispatch(asked);
     const text = new TextDecoder().decode(answer.subarray(0, LOAD.length));

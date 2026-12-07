@@ -82,8 +82,8 @@ projects over the same `src/`:
   differs from UORust's evaluator, or differs when run from its entry body
   alone with every other body loaded on demand.
 
-`sh build.sh` regenerates all three and checks them, through
-`../tools/lexlean-run.sh`.
+`sh build.sh` regenerates all three and checks them, through `../tools/lx.sh`
+(the LexLean prism-code pins, `../tools/lexlean.sh`).
 
 ## Library bodies
 
@@ -104,7 +104,9 @@ and compares each outcome with the tally's. Each `*Identity` module holds a
 case body per case (`case<i>x<j>`, path `uorx-case same<i>x<j>`: it calls the
 case's body on its arguments as constants) and the program `cases`, the
 unit's own bodies with those, so every case runs as a test of no arguments;
-library bodies load from the κ store as the run asks. A body is data: a
+library bodies load from the κ store as the run asks. The units' definitions
+are printed from LexLean's snapshot of the fixtures project, and LexLean reads
+each answer back (`app/host/unit.mjs`, `app/host/model.mjs`). A body is data: a
 float literal is its bit pattern, which the front end computes with the
 prelude's own definition (`frontend/src/mir/prelude_eval.rs`), and long
 lists are balanced `prim append` trees, since LexLean reads a module as JSON
@@ -128,10 +130,9 @@ Every bound comes from the input or from a named, typed source:
   `uorx-mir dump` records rustc's target and the build's flags in
   `target.toml`, and `embed` carries them to `vectors.json` as `program`.
   `tools-fixtures.py` refuses a fixture without them.
-* LexLean's `[limits]` come from the sources each scope reads
-  (`../tools/withlimits.py`, after `../tools/limits.py`); where LexLean counts
-  more (its builtin lexicons), `../tools/lexlean-run.sh` raises a limit to
-  what LexLean observed.
+* LexLean's `[limits]` are the widest values LexLean reads (an i64), written by
+  `../tools/project.py` from the project `lexlean init` makes: no scope is
+  bounded by a size of ours.
 * Each case's fuel is measured. `fixtures/tally.sh` runs every case by code,
   doubling from 1 until no evaluator is exhausted, and writes
   `fixtures/fuel.json`; `tools-fixtures.py` states each theorem with that

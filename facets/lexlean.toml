@@ -7,7 +7,7 @@ entrypoints = ["src/Facets/Behaviour.lex.tex", "src/Facets/Coverage.lex.tex", "s
 build_root = ".lexlean"
 lockfile = "lexlean.lock"
 lean_workspace = "."
-lean_toolchain = "leanprover/lean4:v4.32.1"
+lean_toolchain = "leanprover/lean4:v4.32.2"
 
 [[lexicon_source]]
 package = "lexlean.std.nat"
@@ -20,14 +20,14 @@ kind = "path"
 path = "core"
 
 [limits]
-max_file_bytes = 98490
-max_total_source_bytes = 296807
-max_primitive_atoms = 296807
-max_token_lattice_edges = 296807
-max_parse_states = 296807
-max_ir_nodes = 296807
-max_scope_depth = 98490
-max_import_depth = 18
-max_diagnostics = 296807
+max_file_bytes = 9223372036854775807
+max_total_source_bytes = 9223372036854775807
+max_primitive_atoms = 9223372036854775807
+max_token_lattice_edges = 9223372036854775807
+max_parse_states = 9223372036854775807
+max_ir_nodes = 9223372036854775807
+max_scope_depth = 9223372036854775807
+max_import_depth = 9223372036854775807
+max_diagnostics = 9223372036854775807
 max_child_output_bytes = 9223372036854775807
 child_timeout_ms = 9223372036854775807

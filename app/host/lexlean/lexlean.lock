@@ -1,16 +1,16 @@
 spec = "lexlean/lock/2"
 language = "1.2"
 compiler_semantics = "4b3ed2378d6c43bb32a41d466cf140337e8b1cedc5e1f345aaf3395f488f63a9"
-project_config_sha256 = "edc014bb72d3c682f8bd15c6d89ac6155959f53d8be5f871891fa04c71a1b404"
+project_config_sha256 = "810d1c505d7a9647876eea0c180e851a30087fb48175913b2498867000cfc452"
 lean_toolchain = "leanprover/lean4:v4.32.2"
 
 [[workspace_file]]
 path = "lake-manifest.json"
-sha256 = "479ae7d000e456a77e886ed15ff58c35e24f0890dd325cdec3619f3d20198169"
+sha256 = "e6b1f37a29811d432309758a53c17e5b75ba432a2eae1c7b4e44c04d083be0d3"
 
 [[workspace_file]]
 path = "lakefile.toml"
-sha256 = "83d015c242e166d0a732a17140469e6aeed0f4096cff7dab9c9ddeefa52a7f39"
+sha256 = "d13dd6d80174ca4c41dcae476521c2f1dee2bc9c0a334ccc1e1edfd9ff596dee"
 
 [[workspace_file]]
 path = "lean-toolchain"
@@ -46,12 +46,32 @@ tree_sha256 = "e0db021e01b91d651c43921d66f6b0023c8efbf17cac2ec53192ce5305e4e1ac"
 manifest_sha256 = "6fb446b39e3c1c18a5f10cfa1f7aa2bd431837719eb0eb7489aadf452c9420a7"
 imports = ["lexlean.core@1.2.0", "lexlean.std.bool@1.2.0"]
 
-[[package]]
-id = "prism.arch"
-version = "1.0.0"
+[[source_package]]
+id = "core"
+version = "0.1.0"
 kind = "path"
-source = "language/prism.arch"
-revision = "none"
-tree_sha256 = "a5b1aa879a00c8f86100410c1ec1af4e2e983838f30e6dc82b3e989b0df65e2c"
-manifest_sha256 = "14c95df8b512edacacdb1788b58ae90cf573b4e3f1dca0e41074bfde5a380c9f"
-imports = ["lexlean.core@1.2.0", "lexlean.std.bool@1.2.0", "lexlean.std.nat@1.2.0"]
+source = "core"
+module_prefix = "UorXCore"
+tree_sha256 = "9ae90b849d481c2f08cca3a8034772f7273e3ebd3e0da554a5bf163f64efeed1"
+manifest_sha256 = "509472e2aa04369cbe6c4dbb2aec5a04ccd588a3ce2119b04298f63b7e88b3f7"
+imports = []
+
+[[source_package]]
+id = "facets"
+version = "0.1.0"
+kind = "path"
+source = "facets"
+module_prefix = "UorXFacets"
+tree_sha256 = "0246a73b6fc0a7e004817848df71ba39eafc319979c7f746046defd787636105"
+manifest_sha256 = "31673fb5d9e20890ac95fdbb670b73dfaecad0c69e3a29aab6ce718a31522efd"
+imports = ["core@0.1.0"]
+
+[[source_package]]
+id = "js"
+version = "0.1.0"
+kind = "path"
+source = "js"
+module_prefix = "UorXJs"
+tree_sha256 = "6aabadcf19612530231ceabcbb48333db901da0e3089faf921622163ac3f034d"
+manifest_sha256 = "fe4984dcd6af316d7f813a47b13b7db4e336987beb9d92216d72dfb1bff9e0a6"
+imports = ["core@0.1.0"]

@@ -41,10 +41,11 @@ These are the project's settled choices, and what prism-code and Verdant Engine 
 * **Root** (`uor-x/kappa-root/1`): the evaluator guest's κ, the application and entry (name and object
   κ), the snapshot's identity (`semantic_id`, compiler semantics), and every source file by κ.
 * **Catalog** (`uor-x/kappa-catalog/1`): language to root κ.
-* `tools/roots.sh STORE OUT`: `tools/closure.py` assembles each language's closure as one LexLean
-  project, and `prism-code lock` locks it. Then `app/host/roots.mjs` has LexLean take its snapshot,
-  stores the objects and the root (`app/host/kappa.mjs`), opens the root, and replays its acceptance
-  vectors before the catalog names it.
+* `tools/roots.sh STORE OUT`: LexLean takes the semantic snapshot of app/ (every member it imports
+  included). For each language, `app/host/roots.mjs` reads that language's `App.Language` variant in its
+  place (`app/host/model.mjs`), stores the objects the application reaches and the root
+  (`app/host/kappa.mjs`), opens the root, and replays its acceptance vectors and runs real units
+  (`app/host/check.mjs`) before the catalog names it.
 * `app/host/verdant.mjs`: `openCatalog(path, store).rootFor(language)` opens a root. Each object is
   checked against its κ as it is read. The objects are encoded by `app/host/program.mjs`, linked to the
   root's evaluator guest (checked against the κ the root names) by prism-code's `linkGuest`, and run by
@@ -89,18 +90,19 @@ principles:
   rounds. The roots and the example bag are unchanged (the `accept` unit now ships `own`). An entry path
   that is itself a library body is not loaded: core runs only an entry the unit holds, and a unit's
   tests name its own functions.
-* **JavaScript.** js/library holds 670 objects, one `Js.Syntax::Body` each (path `js/pf<i>`, the
-  function's syntax). App.Load.JavaScript decodes each one and lowers it with
+* **JavaScript.** js/library holds one object per prelude function, one `Js.Syntax::Body` term file each
+  (path `js/pf<i>`, the function's syntax), listed with its path and static callees in
+  `js/library/index.json`, which the front end writes and the host reads as it is. App.Load.JavaScript decodes each one and lowers it with
   `Js.Lower::lowerLibrary`. The JS thread measured that printing the lowered core bodies would be
   5x the bytes (40 MB against 7.4 MB), so the object is the syntax and lowering is linear on load.
   The prelude's `js.prelude` host call is answered inside the same run (`App.Language::host`,
   `Eval::resumeEffect`). Js.Number stays exact: its powers reach about 2^2049, which uor-x's guest
   holds (see above).
-* **Reach.** The index records, for each body, every index path its bytes name as a string literal
-  (`reaches`): a Mir call names its callee's path, and a JavaScript body lists its static callees in
+* **Reach.** The index records, for each body, the other index paths it names (`reaches`): a Mir body's
+  string literals as LexLean's IR holds them (a call names its callee's path), and a JavaScript body's
   `loads`. When a run asks for a path, the host sends everything the path reaches. The first round
-  already carries the reach of every index path the request itself names (a JavaScript unit lists the
-  prelude bodies it calls in `<name>Loads`). A run takes one
+  already carries the reach of the paths the caller says the unit names (`withLibrary`'s preload: the
+  string literals of a unit's LexLean definitions, or a JavaScript unit's static prelude calls). A run takes one
   round per path it reaches only dynamically, not one per call depth: a JavaScript unit now takes 2
   rounds where it took 20.
 * **Cost.** A round reruns the tests from the start. Resuming from a κ checkpoint (Verdant Engine's

@@ -105,8 +105,7 @@ definition{
   name: empty,
   parameters: [],
   result: Structure,
-  body: (record Structure {name := 0x, version := 0x, namespace := 0x, created := 0x313937302d30312d30315430303a30303a30305a, root := 0, packages := (nil Package), targets := (nil Target), modules := (nil Module), effects := (nil Effect), tests := (nil Test)}),
-  executable: true
+  body: (record Structure {name := 0x, version := 0x, namespace := 0x, created := 0x313937302d30312d30315430303a30303a30305a, root := 0, packages := (nil Package), targets := (nil Target), modules := (nil Module), effects := (nil Effect), tests := (nil Test)})
 }
 
 definition{
@@ -118,8 +117,7 @@ definition{
     | List.cons head tail => (match index
       | Nat.zero => (ctor Option.some [Package] head)
       | Nat.succ before => (packageAt tail before))),
-  recursive_argument: packages,
-  executable: true
+  recursive_argument: packages
 }
 
 definition{
@@ -129,8 +127,7 @@ definition{
   body: (match packages
     | List.nil => 0
     | List.cons head tail => (1 + (packageCount tail))),
-  recursive_argument: packages,
-  executable: true
+  recursive_argument: packages
 }
 \end{semanticmodule}
 \end{lexlean}

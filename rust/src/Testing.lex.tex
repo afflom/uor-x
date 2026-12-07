@@ -14,8 +14,7 @@ definition{
   name: runOne,
   parameters: [fuel : Nat, mir : Mir::Program, test : UorXCore.Structure::Test],
   result: UorXCore.Census::TestRun,
-  body: (record UorXCore.Census::TestRun {test := test, outcome := (Natives::runRust fuel mir (project test body) (nil UorXCore.Syntax::Value))}),
-  executable: true
+  body: (record UorXCore.Census::TestRun {test := test, outcome := (Natives::runRust fuel mir (project test body) (nil UorXCore.Syntax::Value))})
 }
 
 definition{
@@ -25,8 +24,7 @@ definition{
   body: (match tests
     | List.nil => (nil UorXCore.Census::TestRun)
     | List.cons head rest => (cons (runOne fuel mir head) (runTests fuel mir rest))),
-  recursive_argument: tests,
-  executable: true
+  recursive_argument: tests
 }
 
 definition{
@@ -36,8 +34,7 @@ definition{
   body: (match runs
     | List.nil => (nil UorXCore.Structure::Test)
     | List.cons head rest => (if (UorXCore.Census::passes head) then (failing rest) else (cons (project head test) (failing rest)))),
-  recursive_argument: runs,
-  executable: true
+  recursive_argument: runs
 }
 \end{semanticmodule}
 \end{lexlean}

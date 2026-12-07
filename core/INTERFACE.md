@@ -4,16 +4,16 @@ Owner: the "Build the core and Rust layer" thread. Language-neutral only: a
 construct enters core only if two languages can use it with the same meaning.
 Ask before depending on anything not listed here.
 
-## Toolchain (pinned SDK)
+## Toolchain
 
-`ghcr.io/uor-foundation/prismpm-sdk@sha256:d6c263a7...` from
-`UOR-Foundation/prism-code` `template.lock`: **lexlean 0.4.0, Lean
-`leanprover/lean4:v4.32.1`, project schema `lexlean/project/1`**, language
-1.2. Source packages work under `project/1` (verified). `project/2` and Lean
-4.32.2 are newer than the pin and are refused by the pinned compiler.
+The LexLean prism-code runs (`LEXLEAN_WASM.commit` of the prism-code in
+`app/host/package.json`), built natively by `tools/lexlean.sh`, with the Lean
+toolchain that commit names (`leanprover/lean4:v4.32.2`): project schema
+`lexlean/project/1`, language 1.2. `tools/project.py`
+writes every project file from the one `lexlean init` makes.
 
 Workspace: `lexlean-workspace.toml` at the workspace root, members
-`app core facets js rust`. Import core as:
+`app app/host/lexlean core facets js rust`. Import core as:
 
 ```toml
 [[source_package]]

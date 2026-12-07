@@ -196,19 +196,13 @@ json.dump(sorted(LIBRARY.values(), key=lambda e: e['path']), open(FIX + '/librar
 # fixtures.lexlean.toml holds the fixture programs, their identity cases and
 # their units, with its own build root and lock.
 MODEL = ['src/Lower.lex.tex', 'src/Mir.lex.tex', 'src/Natives.lex.tex', 'src/Prelude.lex.tex', 'src/Smoke.lex.tex', 'src/Testing.lex.tex']
-def scope(text, name, entries, root, lock):
-    text = re.sub(r'(?m)^name = .*$', 'name = "%s"' % name, text)
-    text = re.sub(r'(?ms)^entrypoints = \[.*?\]', 'entrypoints = [' + ', '.join('"%s"' % e for e in entries) + ']', text)
-    text = re.sub(r'(?m)^build_root = .*$', 'build_root = "%s"' % root, text)
-    return re.sub(r'(?m)^lockfile = .*$', 'lockfile = "%s"' % lock, text)
-base = open(ROOT + '/lexlean.toml').read()
-open(ROOT + '/lexlean.toml', 'w').write(scope(base, 'uor-x-rust', MODEL, '.lexlean', 'lexlean.lock'))
+sys.path.insert(0, ROOT + '/../tools')
+from project import write  # noqa: E402
+CORE = [('core', 'core')]
+write(ROOT + '/lexlean.toml', 'uor-x-rust', 'UorXRust', MODEL, CORE)
 # laws.lexlean.toml: the model and the laws Rust's evaluation keeps (RustLaws).
-open(ROOT + '/laws.lexlean.toml', 'w').write(scope(base, 'uor-x-rust-laws', sorted(MODEL + ['src/RustLaws.lex.tex']), '.lexlean-laws', 'laws.lexlean.lock'))
-open(ROOT + '/fixtures.lexlean.toml', 'w').write(scope(base, 'uor-x-rust-fixtures', sorted(set(out_entries)), '.lexlean-fixtures', 'fixtures.lexlean.lock'))
-# Each scope's [limits] come from the sources it reads (rust's and core's).
-for toml in ('lexlean.toml', 'laws.lexlean.toml', 'fixtures.lexlean.toml'):
-    subprocess.run([sys.executable, ROOT + '/../tools/withlimits.py', ROOT + '/' + toml, ROOT + '/src', ROOT + '/../core/src'], check=True)
+write(ROOT + '/laws.lexlean.toml', 'uor-x-rust-laws', 'UorXRust', MODEL + ['src/RustLaws.lex.tex'], CORE, '.lexlean-laws', 'laws.lexlean.lock')
+write(ROOT + '/fixtures.lexlean.toml', 'uor-x-rust-fixtures', 'UorXRust', sorted(set(out_entries)), CORE, '.lexlean-fixtures', 'fixtures.lexlean.lock')
 print(json.dumps(sorted(out_entries)))
 if unmeasured:
     print(len(unmeasured), 'cases not yet measured, so without theorems: run fixtures/tally.sh, then this again')

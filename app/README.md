@@ -43,8 +43,10 @@ the holo's acceptance vectors (`App.Holo::vectors`).
 | `fuel` | evaluation fuel, in decimal (default: the container's length in bytes plus one, the same bound its parser uses) |
 
 A term is the printed LexLean term, the canonical byte form of the edge. `App.Decode.*` reads
-it back (`decode (print p) = p`). The decoders are generated from the type declarations by
-`tools/gen_decoder.py`, the inverse of `tools/gen_printer.py`.
+it back (`decode (print p) = p`). The decoders, and facets' printer, are generated from the types as
+LexLean's semantic snapshot gives them (`tools/gen_codecs.py`; `tools/codecs.sh` regenerates all five).
+The host prints a unit's definitions from the same snapshot (`host/term.mjs`), so it never reads
+LexLean text.
 
 ## One evaluator, and one module that names the languages
 
@@ -56,7 +58,7 @@ bare core unit. No function value crosses a module, so the evaluator guest runs 
 `App.Language` is the only module that names a language: its `Language` tag, `load` (through
 `App.Load.Core`, `App.Load.Rust` and `App.Load.JavaScript`) and `answer`. It reads every language.
 `App.Language.Core`, `.Rust` and `.JavaScript` are the same module for one root each, and
-`tools/closure.py` links the one a root needs in its place. A unit in a language its root does not
+`host/roots.mjs` links the one a root needs in its place, in the snapshot (`host/model.mjs` substitute). A unit in a language its root does not
 read is refused with `refused: this uor-x holo does not read a <language> program`.
 
 ## Modules
@@ -90,11 +92,12 @@ uor-x is not packaged. Every definition it runs is a κ object in the store, and
 κ-root that names the pinned evaluator guest, the application and its entry (`host/kappa.mjs`, design
 in `docs/kappa-root.md`). An object is a definition together with any definitions it calls that call
 it back. It names every object it calls by κ, so the objects form a Merkle graph and a change
-re-addresses only what rests on it. `tools/closure.py` assembles each language's closure as one LexLean
-project. LexLean takes its semantic snapshot, and `host/roots.mjs` stores the objects and the root,
+re-addresses only what rests on it. LexLean takes the semantic snapshot of app/, which holds every member
+it imports, and `host/roots.mjs` stores the objects each language's application reaches and its root,
 opens the root and replays its 3 acceptance vectors. Then it runs real units of the root's languages
 on the guest (`host/check.mjs`, units in `host/examples/checks.json`), loading library bodies as the
-runs ask for them. `catalog.json` names a root only if every check passes, and otherwise
+runs ask for them. Each unit's vectors answer is a LexLean module, and LexLean reads it back
+(`host/model.mjs` vectorsOf, in the host's own project `host/lexlean`). `catalog.json` names a root only if every check passes, and otherwise
 `tools/roots.sh` exits 1 and says why. With rust it then runs every Rust fixture case on the rust
 root and compares each with the tally (`rust/fixtures/guest.mjs`). When the guest traps,
 `host/reference.mjs` answers the same request on prism-code's reference evaluator, to compare with.
@@ -111,8 +114,8 @@ All three roots pass:
 | `uor-x-javascript` | core and JavaScript units | 1572 | 4.1 MB |
 
 The three roots reach 1963 distinct objects (5.6 MB), and 679 of them (1.8 MB) are shared by all
-three and stored once. The libraries are separate: Rust's 47 bodies (0.2 MB) and JavaScript's 670
-(6.3 MB), loaded only by the runs that reach them. A unit loads only the objects its language's root reaches: a Rust unit never
+three and stored once. The libraries are separate: Rust's 47 bodies (0.2 MB) and JavaScript's
+prelude functions, loaded only by the runs that reach them. A unit loads only the objects its language's root reaches: a Rust unit never
 reads a JavaScript object.
 
 `host/verdant.mjs` opens the root a unit's language needs. Every object is checked against its κ as
@@ -123,8 +126,10 @@ bodies (Rust's core and std) are κ objects too. A unit carries only its own bod
 one it lacks, the answer is `load: <path>...`. The host (`host/library.mjs`) finds each path in the
 language's library index, which the catalog names under `libraries`, and asks again with the bodies
 appended as `body` records. A path the index lacks is appended as an `absent` record and runs as
-`unlinked` (design in `docs/kappa-root.md`). `host/unit.mjs`
-assembles a container from LexLean modules and manifests. `--structure-json FILE` takes the front
+`unlinked` (design in `docs/kappa-root.md`). Rust's library is the RustLibrary modules of its fixtures
+project, read through LexLean; JavaScript's is the front end's `js/library/index.json`, one term file per
+body. `host/unit.mjs` assembles a container from LexLean modules (by name, in a workspace member's
+project) and manifests. `--structure-json FILE` takes the front
 end's `structure.json` (`uorx-mir dump`). `host/convert.mjs` converts a plan one unit at a time
 and writes one bag with `data/<unit>/<media type>`. `host/examples/workspace.plan.json` converts
 three units of this workspace into `host/examples/workspace-bag.zip`. The `accept` crate's six
@@ -148,8 +153,8 @@ That bag holds SPDX for the Rust front end's `Cargo.lock` and `js/package-lock.j
 ```sh
 for p in facets app; do python3 tools/lexsrc.py $p; done   # authoring/*.lex.src -> src/*.lex.tex
 python3 tools/project.py app UorXApp uor-x-app core=core facets=facets js=js rust=rust
-sh tools/lx.sh app check
-sh tools/scratch-verify-loop.sh app                        # verify in a scratch copy, setting axiom policies
+sh tools/lx.sh app check --all
+sh tools/verify.sh app                                     # verify, setting the axiom policies LexLean observes
 ```
 
 ## Where every number comes from
@@ -167,13 +172,11 @@ Each one is derived from the input, or comes from a named source:
 * **Fuel.** A unit's default fuel is its container's length plus one, the bound its parser already uses. A unit can
   state `fuel`. More fuel never changes a finished outcome (core's fuel law).
 * **The holo.** `App.Holo` bounds requests, responses and the guest allocation by `contractMaximum`, which is
-  the UInt32 the contract's fields hold. The holo project's `[limits]` and Lean toolchain are prism-code's own,
-  from `tools/holo-template/`.
-* **LexLean limits of a member.** `tools/project.py` takes them from the sources (`tools/limits.py`): file and total
-  bytes, counts bounded by the bytes, depths bounded by the largest file and the module count. When LexLean still
-  finds one exceeded, `tools/lx.sh` raises it to what LexLean observed and runs again.
-* **Runs.** The verify loops run until a round changes nothing, under the memory the machine has free
-  (`tools/memory.sh`), with no clock.
+  the UInt32 the contract's fields hold.
+* **LexLean.** `tools/lexlean.sh` builds the LexLean commit prism-code pins (and so its Lean toolchain).
+  `tools/project.py` writes each project from the one `lexlean init` makes, with every `[limits]` key set to the
+  widest value LexLean reads (an i64): no model is bounded by a size of ours, only by its own fuel.
+* **Runs.** `tools/verify.sh` runs until LexLean reports nothing but axiom policies to set, with no clock.
 * **ZIP.** `host/bag.mjs` writes and `host/same-bag.mjs` reads each record from a field-and-width table laid out as
   APPNOTE.TXT does, so every offset is a sum of widths.
 

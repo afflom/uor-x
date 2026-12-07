@@ -1,0 +1,6 @@
+name = "UorXHost"
+version = "0.1.0"
+defaultTargets = ["UorXHost"]
+
+[[lean_lib]]
+name = "UorXHost"

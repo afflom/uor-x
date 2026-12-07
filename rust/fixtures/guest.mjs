@@ -6,20 +6,23 @@
 //
 // CATALOG and STORE are what tools/roots.sh writes (OUT_DIR/catalog.json, STORE_DIR). Each fixture is one
 // unit: its own bodies and one case body per case (the `cases` program of its *Identity module), with every
-// case as a test of no arguments. The request is the vectors facet; library bodies load from the κ store as
-// the run asks (app/host/library.mjs). When the guest traps, app/host/reference.mjs answers the same
+// case as a test of no arguments, its definitions LexLean's (the fixtures project's snapshot, app/host/unit.mjs).
+// The request is the vectors facet, whose answer LexLean reads (app/host/model.mjs vectorsOf); library bodies
+// load from the κ store as the run asks (app/host/library.mjs). When the guest traps, app/host/reference.mjs answers the same
 // request on the reference evaluator, to compare with. Exits 1 when any case differs or a unit traps.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { container } from "../../app/host/unit.mjs";
+import { container, definesOf } from "../../app/host/unit.mjs";
+import { snapshot, vectorsOf } from "../../app/host/model.mjs";
 import { openLibrary, withLibrary } from "../../app/host/library.mjs";
 import { folderStore, openKappa } from "../../app/host/verdant.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const rust = join(here, "..");
 const VECTORS = "text/x-lexlean;facet=vectors";
-const RESPONSE = /request := \(prim utf8_encode ("(?:[^"\\]|\\.)*") : Bytes\), response := \(prim utf8_encode ("(?:[^"\\]|\\.)*") : Bytes\)/g;
+// A vector's request is the test request `test <name>` (App.Export).
+const TEST = "test ";
+const SCOPE = "fixtures.lexlean.toml";
 const FIXTURES = [["core-bool", "CoreBool"], ["walk", "Walk"], ["corpus", "Corpus"], ["accept", "Accept"]];
 
 // tally.sh's outcomes: "<fixture> <case> | <tag>[ | DIFFERS ...]", the tag before any detail.
@@ -37,33 +40,34 @@ const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
 const store = folderStore(storeDir);
 const root = await openKappa(catalog.roots.rust, store);
 const library = openLibrary(catalog.libraries.rust, store);
-// A unit's modules: its *Identity module and the part modules it imports that hold the unit's own
+// A unit's modules: its *Identity module and the part modules of a *Mir it imports, which hold the unit's own
 // bodies (library bodies stay in the κ store; Mir and Natives are the root's).
-const OWN = /^\\importmodule\{(\w+Mir\.\w+)\}$/gm;
+const PROGRAM = "Mir";
 const modulesOf = (mod) => {
-  const identity = join(rust, "src", `${mod}Identity.lex.tex`);
-  const parts = [...readFileSync(identity, "utf8").matchAll(OWN)].map((m) => join(rust, "src", ...m[1].split(".")) + ".lex.tex");
-  return [...parts, identity];
+  const identity = snapshot("rust", SCOPE).modules.find((m) => m.name === `${mod}Identity`);
+  const parts = identity.imports.filter((i) => i.includes(".") && i.split(".")[0].endsWith(PROGRAM) && i.split(".")[0] !== PROGRAM);
+  return [...parts, identity.name];
 };
 
 let bad = 0;
 for (const [fx, mod] of FIXTURES) {
   const cases = JSON.parse(readFileSync(join(here, `${fx}-cases.json`), "utf8"));
+  const { defines, names } = definesOf("rust", SCOPE, modulesOf(mod));
   const bytes = container({
-    name: fx, language: "rust", program: "cases", modules: modulesOf(mod),
+    name: mod, language: "rust", program: "cases", defines,
     testList: cases.map((c) => ({ name: c.theorem, body: c.case, expectsPanic: false })),
   });
   const request = new Uint8Array(Buffer.concat([Buffer.from(VECTORS + "\n"), bytes]));
   let answer;
   const started = Date.now();
   try {
-    answer = Buffer.from(await withLibrary(root.dispatch, library, request)).toString();
+    answer = Buffer.from(await withLibrary(root.dispatch, library, request, names));
   } catch (error) {
     bad += 1;
     console.log(`${fx}: the guest trapped (${error.message}); compare with app/host/reference.mjs on this request`);
     continue;
   }
-  const got = new Map([...answer.matchAll(RESPONSE)].map((m) => [JSON.parse(m[1]).replace(/^test /, ""), JSON.parse(m[2])]));
+  const got = new Map(vectorsOf(answer, mod).map((v) => [v.request.startsWith(TEST) ? v.request.slice(TEST.length) : v.request, v.response]));
   let differs = 0;
   for (const c of cases) {
     const response = got.get(c.theorem);

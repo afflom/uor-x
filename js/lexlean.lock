@@ -1,8 +1,8 @@
 spec = "lexlean/lock/2"
 language = "1.2"
-compiler_semantics = "1427f8b629013648a480454d67202788f2303f5396f1d7c70a7c350ddab6f694"
-project_config_sha256 = "c6186fc4387ac92f503f2e0a2e077f49307d0ed9da5b4582aa58a12d115dc33e"
-lean_toolchain = "leanprover/lean4:v4.32.1"
+compiler_semantics = "4b3ed2378d6c43bb32a41d466cf140337e8b1cedc5e1f345aaf3395f488f63a9"
+project_config_sha256 = "fe4984dcd6af316d7f813a47b13b7db4e336987beb9d92216d72dfb1bff9e0a6"
+lean_toolchain = "leanprover/lean4:v4.32.2"
 
 [[workspace_file]]
 path = "lake-manifest.json"
@@ -14,7 +14,7 @@ sha256 = "b19bfa8e0043b758947defcd076fbb6c6969eec62a009640041c3ecdff2257e1"
 
 [[workspace_file]]
 path = "lean-toolchain"
-sha256 = "8e3538e0ab5f81a3ee04927d8838c8c674e0e112838b4b3ce87ec218143276af"
+sha256 = "2bdc48adfa58d0017e538a0ad117c5d73d35deec879978f909406a80c8037273"
 
 [[package]]
 id = "lexlean.core"
@@ -52,6 +52,6 @@ version = "0.1.0"
 kind = "path"
 source = "core"
 module_prefix = "UorXCore"
-tree_sha256 = "3f76a7663b78fc90321a1e07f8324de7ef0cdf4d256797f17cc5bed4e956210e"
-manifest_sha256 = "f017bf2bd433a60d78f8f8ebb42875519c81aceb6ef131c787cd8b95418dc7d7"
+tree_sha256 = "9ae90b849d481c2f08cca3a8034772f7273e3ebd3e0da554a5bf163f64efeed1"
+manifest_sha256 = "509472e2aa04369cbe6c4dbb2aec5a04ccd588a3ce2119b04298f63b7e88b3f7"
 imports = []

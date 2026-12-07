@@ -19,9 +19,9 @@ Shared modules:
   compared one byte at a time, because `decide` cannot reduce `prim equal`
   or `prim slice` on `Bytes` in the pinned Lean.
 * `Facets.Print`: `print<T>` for every type of `UorXCore.Syntax`, writing a
-  value as the LexLean term that denotes it. Generated from core's
-  `Syntax.lex.tex` by `tools/gen_printer.py`; regenerate when core's syntax
-  changes.
+  value as the LexLean term that denotes it. Generated from core's types as
+  LexLean's semantic snapshot gives them (`tools/codecs.sh`); regenerate when
+  core's syntax changes.
 * `Foundation.Sec` (vendored from UORust `app/src/Foundation/Sec.lex.tex`) and
   `Foundation.View.Text.V1.Model` (the Prism template's text application
   model, vendored from Verdant Studio): the types the effects and vectors
@@ -36,11 +36,12 @@ literal as hex. `src/` is generated: do not edit it by hand.
 ## Checking
 
     python3 tools/project.py facets UorXFacets uor-x-facets core=core
-    sh tools/lx.sh facets check
-    sh tools/verify-loop.sh facets
+    sh tools/lx.sh facets check --all
+    sh tools/verify.sh facets
 
-`verify-loop.sh` runs the pinned LexLean (0.4.0, Lean 4.32.1) and sets each
-declaration's axiom policy to the set Lean observes.
+`verify.sh` runs LexLean (the commit prism-code pins, built by
+`tools/lexlean.sh`) and sets each declaration's axiom policy to the set Lean
+observes.
 
 ## What is proved and what is tested
 

@@ -1,0 +1,126 @@
+// uor-x's model as LexLean reads it: the semantic snapshot of app/, which takes in every member it imports
+// (core, facets, rust, js) as a source package, so every declaration has its own module's name. Nothing here
+// reads LexLean source text: the snapshot is LexLean's own output (`lexlean snapshot --all`, run by
+// tools/lx.sh with the LexLean prism-code pins).
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { data, term } from "./term.mjs";
+
+export const WORKSPACE = fileURLToPath(new URL("../..", import.meta.url));
+const APP = join(WORKSPACE, "app");
+
+/** Run LexLean (tools/lx.sh: lock, then the command) on the project `scope` of the workspace member `member`. */
+function lexlean(member, scope, args) {
+  return execFileSync("sh", [join(WORKSPACE, "tools/lx.sh"), member, "--project", scope, ...args], { maxBuffer: Infinity, stdio: ["ignore", "pipe", "inherit"] });
+}
+
+const snapshots = new Map();
+/** The semantic snapshot of every module of `member`'s project `scope` (`lexlean snapshot --all`), read once. */
+export function snapshot(member, scope = "lexlean.toml") {
+  const key = `${member}/${scope}`;
+  if (!snapshots.has(key)) snapshots.set(key, JSON.parse(lexlean(member, scope, ["snapshot", "--all"])));
+  return snapshots.get(key);
+}
+
+// The host's own LexLean project: the example units host/examples/checks.json runs, and the modules answers
+// carry, which it reads against core, facets and js.
+export const HOST = "app/host/lexlean";
+const HELD = join(WORKSPACE, HOST, ".reading");
+const WAIT = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT));
+const PAUSE = 50; // milliseconds between looks at a project another process is reading with
+
+/**
+ * The module `name` that `bytes` hold (a LexLean module an answer carries), as LexLean reads it: written into the
+ * host's project under its module path, snapshotted alone, and removed. One process reads at a time.
+ */
+export function readModule(name, bytes) {
+  for (;;) {
+    try { mkdirSync(HELD); break; } catch (error) { if (error.code !== "EEXIST") throw error; Atomics.wait(WAIT, 0, 0, PAUSE); }
+  }
+  const path = join("src", ...name.split(".")) + ".lex.tex";
+  const file = join(WORKSPACE, HOST, path);
+  try {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, bytes);
+    const read = JSON.parse(lexlean(HOST, "lexlean.toml", ["snapshot", path]));
+    const module = read.modules.find((m) => m.name === name);
+    if (!module) throw new Error(`LexLean read no module ${name}`);
+    return module;
+  } finally {
+    rmSync(file, { force: true });
+    // and the folders made for it, up to the first one that holds anything else
+    for (let at = dirname(file); at !== join(WORKSPACE, HOST, "src"); at = dirname(at)) {
+      try { rmdirSync(at); } catch { break; }
+    }
+    rmSync(HELD, { recursive: true, force: true });
+  }
+}
+
+/**
+ * The acceptance vectors a vectors facet answer holds, as [{ request, response }] texts: its module (App.Generate
+ * names it `<unit>.Vectors` for a unit named in module form) read by LexLean, and its acceptanceVectors evaluated as data.
+ */
+export function vectorsOf(answer, unit) {
+  const module = readModule(`${unit}.Vectors`, answer);
+  const definition = module.declarations.find((d) => d.kind === "definition" && d.linked_ir.name === "acceptanceVectors");
+  if (!definition) throw new Error(`${unit}.Vectors holds no acceptanceVectors`);
+  return data(definition.linked_ir.body).map((v) => ({ request: v.request.toString(), response: v.response.toString() }));
+}
+
+/**
+ * The bytes of every source the snapshot's modules `names` were read from, keyed as LexLean names them
+ * (`src/...` in app, `<package>:src/...` in a source package), each checked against the SHA-256 LexLean
+ * recorded for it. `packages` maps each source package of app/lexlean.toml to its workspace path.
+ */
+export function sourcesOf(snapshot, names, packages) {
+  const out = [];
+  for (const m of snapshot.modules.filter((m) => names.has(m.name))) {
+    const { path, sha256 } = m.source;
+    const split = path.indexOf(":");
+    const file = split < 0 ? join(APP, path) : join(WORKSPACE, packages[path.slice(0, split)], path.slice(split + 1));
+    const bytes = readFileSync(file);
+    if (createHash("sha256").update(bytes).digest("hex") !== sha256) throw new Error(`${path} changed since LexLean read it`);
+    out.push({ path, bytes });
+  }
+  return out.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+}
+
+/**
+ * The snapshot with module `from` read as module `to`: `to` is dropped and `from` takes its name, so every
+ * reference to `to` reaches `from`'s declarations. App.Language is the one module that names the languages,
+ * and each of its variants (App.Language.Rust, ...) declares the same names for one language, so a root
+ * linked from App.Language.Rust in its place reaches no other language's objects.
+ */
+export function substitute(snapshot, from, to) {
+  const variant = snapshot.modules.find((m) => m.name === from);
+  if (!variant) throw new Error(`the snapshot has no module ${from}`);
+  const original = snapshot.modules.find((m) => m.name === to);
+  const renamed = {
+    ...variant, name: to, lean_module: original.lean_module,
+    linked_ir: { ...variant.linked_ir, name: to, lean_module: original.lean_module },
+  };
+  return { ...snapshot, modules: snapshot.modules.filter((m) => m.name !== from && m.name !== to).concat([renamed]) };
+}
+
+/** Whether module `name` is `wanted` or inside it (`Mir` holds `Mir.CratePart0`). */
+const within = (name, wanted) => name === wanted || name.startsWith(wanted + ".");
+
+/**
+ * The data definitions of the snapshot's modules `wanted` (a module, or a module and every module inside it),
+ * each as [name, printed body term]: the definitions a unit carries, or a library's bodies. A definition with
+ * parameters is not data and is left out. Modules come in the order `wanted` names them, each in LexLean's order.
+ */
+export function definitionsOf(snapshot, wanted) {
+  const out = [];
+  for (const w of wanted) {
+    const modules = snapshot.modules.filter((m) => within(m.name, w));
+    if (!modules.length) throw new Error(`the snapshot has no module ${w}`);
+    for (const m of modules)
+      for (const d of m.declarations)
+        if (d.kind === "definition" && d.linked_ir.parameters.length === 0) out.push({ module: m.name, name: d.linked_ir.name, body: d.linked_ir.body, text: term(d.linked_ir.body) });
+  }
+  return out;
+}

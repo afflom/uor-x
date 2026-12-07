@@ -12,8 +12,7 @@ definition{
   name: gappy,
   parameters: [],
   result: Syntax::Program,
-  body: (record Syntax::Program {bodies := (cons (Checks::body "a" 0 2 (cons (Checks::block (cons (ctor Syntax::Statement.other "InlineAsm" "asm!") (cons (ctor Syntax::Statement.assign (Checks::place 1) (ctor Syntax::Rvalue.other "Yield" "yield")) (cons (ctor Syntax::Statement.other "InlineAsm" "asm!") (nil Syntax::Statement)))) (Checks::callOf 0 (ctor Syntax::Callee.host "fs.read") (nil Syntax::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Nat])) (ctor Option.none [Syntax::Place])) (cons (Checks::block (nil Syntax::Statement) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block)))) (cons (Checks::body "b" 0 1 (cons (Checks::block (cons (ctor Syntax::Statement.other "InlineAsm" "asm!") (nil Syntax::Statement)) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block))) (nil Syntax::Body))), dictionary := (nil Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0}),
-  executable: true
+  body: (record Syntax::Program {bodies := (cons (Checks::body "a" 0 2 (cons (Checks::block (cons (ctor Syntax::Statement.other "InlineAsm" "asm!") (cons (ctor Syntax::Statement.assign (Checks::place 1) (ctor Syntax::Rvalue.other "Yield" "yield")) (cons (ctor Syntax::Statement.other "InlineAsm" "asm!") (nil Syntax::Statement)))) (Checks::callOf 0 (ctor Syntax::Callee.host "fs.read") (nil Syntax::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Nat])) (ctor Option.none [Syntax::Place])) (cons (Checks::block (nil Syntax::Statement) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block)))) (cons (Checks::body "b" 0 1 (cons (Checks::block (cons (ctor Syntax::Statement.other "InlineAsm" "asm!") (nil Syntax::Statement)) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block))) (nil Syntax::Body))), dictionary := (nil Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0})
 }
 
 theorem{
@@ -40,8 +39,7 @@ definition{
   name: callsMissing,
   parameters: [],
   result: Syntax::Program,
-  body: (record Syntax::Program {bodies := (cons (Checks::body "caller" 0 1 (cons (Checks::block (nil Syntax::Statement) (Checks::callOf 0 (ctor Syntax::Callee.body "nowhere") (nil Syntax::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Nat])) (ctor Option.none [Syntax::Place])) (cons (Checks::block (nil Syntax::Statement) (Checks::callOf 0 (ctor Syntax::Callee.bound "Trait::method") (nil Syntax::Operand) (ctor Option.some [Nat] 2) (ctor Option.none [Nat])) (ctor Option.none [Syntax::Place])) (cons (Checks::block (nil Syntax::Statement) (Checks::callOf 0 (ctor Syntax::Callee.body "caller") (nil Syntax::Operand) (ctor Option.some [Nat] 3) (ctor Option.none [Nat])) (ctor Option.none [Syntax::Place])) (cons (Checks::block (nil Syntax::Statement) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block)))))) (nil Syntax::Body)), dictionary := (cons (record Syntax::Binding {name := "Trait::method", path := "impl::method"}) (nil Syntax::Binding)), pointerWidth := 64, bigEndian := false, globals := 0}),
-  executable: true
+  body: (record Syntax::Program {bodies := (cons (Checks::body "caller" 0 1 (cons (Checks::block (nil Syntax::Statement) (Checks::callOf 0 (ctor Syntax::Callee.body "nowhere") (nil Syntax::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Nat])) (ctor Option.none [Syntax::Place])) (cons (Checks::block (nil Syntax::Statement) (Checks::callOf 0 (ctor Syntax::Callee.bound "Trait::method") (nil Syntax::Operand) (ctor Option.some [Nat] 2) (ctor Option.none [Nat])) (ctor Option.none [Syntax::Place])) (cons (Checks::block (nil Syntax::Statement) (Checks::callOf 0 (ctor Syntax::Callee.body "caller") (nil Syntax::Operand) (ctor Option.some [Nat] 3) (ctor Option.none [Nat])) (ctor Option.none [Syntax::Place])) (cons (Checks::block (nil Syntax::Statement) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block)))))) (nil Syntax::Body)), dictionary := (cons (record Syntax::Binding {name := "Trait::method", path := "impl::method"}) (nil Syntax::Binding)), pointerWidth := 64, bigEndian := false, globals := 0})
 }
 
 theorem{
@@ -54,8 +52,7 @@ definition{
   name: callsOuter,
   parameters: [],
   result: Syntax::Program,
-  body: (Eval::withBody (Checks::callsElsewhere) (Checks::body "top" 0 1 (cons (Checks::block (nil Syntax::Statement) (Checks::callOf 0 (ctor Syntax::Callee.body "outer") (nil Syntax::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Nat])) (ctor Option.none [Syntax::Place])) (cons (Checks::block (nil Syntax::Statement) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block))))),
-  executable: true
+  body: (Eval::withBody (Checks::callsElsewhere) (Checks::body "top" 0 1 (cons (Checks::block (nil Syntax::Statement) (Checks::callOf 0 (ctor Syntax::Callee.body "outer") (nil Syntax::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Nat])) (ctor Option.none [Syntax::Place])) (cons (Checks::block (nil Syntax::Statement) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block)))))
 }
 
 theorem{

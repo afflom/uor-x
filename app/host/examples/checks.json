@@ -1,6 +1,6 @@
 [
-  {"name": "accept-core", "language": "core", "program": "program", "expect": "pass", "structureJson": "../../../rust/fixtures/accept/structure.json", "modules": ["core-accept/behaviour.lex.tex"]},
-  {"name": "accept", "language": "rust", "program": "own", "expect": "pass", "structureJson": "../../../rust/fixtures/accept/structure.json", "modules": ["../../../rust/src/AcceptMir", "../../../rust/src/AcceptIdentity.lex.tex"]},
-  {"name": "walk", "language": "rust", "program": "own", "cases": "../../../rust/fixtures/walk-cases.json", "modules": ["../../../rust/src/WalkMir/CratePart0.lex.tex", "../../../rust/src/WalkIdentity.lex.tex"], "expect": {"same": {"program": "program", "modules": ["../../../rust/src/WalkMir/CratePart0.lex.tex", "../../../rust/src/WalkIdentity.lex.tex", "../../../rust/src/RustLibrary"]}}},
-  {"name": "js-true", "language": "javascript", "program": "script", "tests": "tests", "expect": "pass", "modules": ["js-true/unit.lex.tex"]}
+  {"name": "AcceptCore", "language": "core", "program": "program", "expect": "pass", "structureJson": "../../../rust/fixtures/accept/structure.json", "member": "app/host/lexlean", "modules": ["Accept.Behaviour"]},
+  {"name": "Accept", "language": "rust", "program": "own", "expect": "pass", "structureJson": "../../../rust/fixtures/accept/structure.json", "member": "rust", "scope": "fixtures.lexlean.toml", "modules": ["AcceptMir", "AcceptIdentity"]},
+  {"name": "Walk", "language": "rust", "program": "own", "cases": "../../../rust/fixtures/walk-cases.json", "member": "rust", "scope": "fixtures.lexlean.toml", "modules": ["WalkMir.CratePart0", "WalkIdentity"], "expect": {"same": {"program": "program", "modules": ["WalkMir.CratePart0", "WalkIdentity", "RustLibrary"]}}},
+  {"name": "JsTrue", "language": "javascript", "program": "script", "tests": "tests", "expect": "pass", "member": "app/host/lexlean", "modules": ["JsTrue"]}
 ]

@@ -464,8 +464,7 @@ definition{
   name: sameBool,
   parameters: [a : Bool, b : Bool],
   result: Bool,
-  body: ((a && b) || ((not a) && (not b))),
-  executable: true
+  body: ((a && b) || ((not a) && (not b)))
 }
 
 definition{
@@ -473,112 +472,98 @@ definition{
   parameters: [bits : Nat],
   result: Nat,
   body: (match bits | Nat.zero => 1 | Nat.succ rest => (prim multiply 2 (pow2 rest) : Nat)),
-  recursive_argument: bits,
-  executable: true
+  recursive_argument: bits
 }
 
 definition{
   name: signBit,
   parameters: [bits : Nat],
   result: Nat,
-  body: (match bits | Nat.zero => 1 | Nat.succ rest => (pow2 rest)),
-  executable: true
+  body: (match bits | Nat.zero => 1 | Nat.succ rest => (pow2 rest))
 }
 
 definition{
   name: wrapBits,
   parameters: [bits : Nat, value : Nat],
   result: Nat,
-  body: (prim remainder value (pow2 bits) 0 : Nat),
-  executable: true
+  body: (prim remainder value (pow2 bits) 0 : Nat)
 }
 
 definition{
   name: signedOf,
   parameters: [bits : Nat, signed : Bool, repr : Nat],
   result: Signed,
-  body: (record Signed {negative := (match signed | Bool.true => ((signBit bits) <=? repr) | Bool.false => false), magnitude := (match signed | Bool.true => (if ((signBit bits) <=? repr) then (prim subtract (pow2 bits) repr : Nat) else repr) | Bool.false => repr)}),
-  executable: true
+  body: (record Signed {negative := (match signed | Bool.true => ((signBit bits) <=? repr) | Bool.false => false), magnitude := (match signed | Bool.true => (if ((signBit bits) <=? repr) then (prim subtract (pow2 bits) repr : Nat) else repr) | Bool.false => repr)})
 }
 
 definition{
   name: reprOf,
   parameters: [bits : Nat, value : Signed],
   result: Nat,
-  body: (if ((project value negative) && (not ((wrapBits bits (project value magnitude)) =? 0))) then (prim subtract (pow2 bits) (wrapBits bits (project value magnitude)) : Nat) else (wrapBits bits (project value magnitude))),
-  executable: true
+  body: (if ((project value negative) && (not ((wrapBits bits (project value magnitude)) =? 0))) then (prim subtract (pow2 bits) (wrapBits bits (project value magnitude)) : Nat) else (wrapBits bits (project value magnitude)))
 }
 
 definition{
   name: fitsIn,
   parameters: [bits : Nat, signed : Bool, value : Signed],
   result: Bool,
-  body: (if signed then (if (project value negative) then ((project value magnitude) <=? (signBit bits)) else (((project value magnitude) + 1) <=? (signBit bits))) else (((not (project value negative)) || ((project value magnitude) =? 0)) && (((project value magnitude) + 1) <=? (pow2 bits)))),
-  executable: true
+  body: (if signed then (if (project value negative) then ((project value magnitude) <=? (signBit bits)) else (((project value magnitude) + 1) <=? (signBit bits))) else (((not (project value negative)) || ((project value magnitude) =? 0)) && (((project value magnitude) + 1) <=? (pow2 bits))))
 }
 
 definition{
   name: signedLess,
   parameters: [a : Signed, b : Signed],
   result: Bool,
-  body: ((((project a negative) && (project b negative)) && (((project b magnitude) + 1) <=? (project a magnitude))) || ((((project a negative) && (not (project b negative))) && (not (((project a magnitude) =? 0) && ((project b magnitude) =? 0)))) || (((not (project a negative)) && (not (project b negative))) && (((project a magnitude) + 1) <=? (project b magnitude))))),
-  executable: true
+  body: ((((project a negative) && (project b negative)) && (((project b magnitude) + 1) <=? (project a magnitude))) || ((((project a negative) && (not (project b negative))) && (not (((project a magnitude) =? 0) && ((project b magnitude) =? 0)))) || (((not (project a negative)) && (not (project b negative))) && (((project a magnitude) + 1) <=? (project b magnitude)))))
 }
 
 definition{
   name: signedEqual,
   parameters: [a : Signed, b : Signed],
   result: Bool,
-  body: (((sameBool (project a negative) (project b negative)) || ((project a magnitude) =? 0)) && ((project a magnitude) =? (project b magnitude))),
-  executable: true
+  body: (((sameBool (project a negative) (project b negative)) || ((project a magnitude) =? 0)) && ((project a magnitude) =? (project b magnitude)))
 }
 
 definition{
   name: signedAtMost,
   parameters: [a : Signed, b : Signed],
   result: Bool,
-  body: ((((project a negative) && (project b negative)) && ((project b magnitude) <=? (project a magnitude))) || (((project a negative) && (not (project b negative))) || ((((not (project a negative)) && (project b negative)) && (((project a magnitude) =? 0) && ((project b magnitude) =? 0))) || (((not (project a negative)) && (not (project b negative))) && ((project a magnitude) <=? (project b magnitude)))))),
-  executable: true
+  body: ((((project a negative) && (project b negative)) && ((project b magnitude) <=? (project a magnitude))) || (((project a negative) && (not (project b negative))) || ((((not (project a negative)) && (project b negative)) && (((project a magnitude) =? 0) && ((project b magnitude) =? 0))) || (((not (project a negative)) && (not (project b negative))) && ((project a magnitude) <=? (project b magnitude))))))
 }
 
 definition{
   name: signedAdd,
   parameters: [a : Signed, b : Signed],
   result: Signed,
-  body: (if (sameBool (project a negative) (project b negative)) then (record Signed {negative := (project a negative), magnitude := ((project a magnitude) + (project b magnitude))}) else (if ((project b magnitude) <=? (project a magnitude)) then (record Signed {negative := (project a negative), magnitude := (prim subtract (project a magnitude) (project b magnitude) : Nat)}) else (record Signed {negative := (project b negative), magnitude := (prim subtract (project b magnitude) (project a magnitude) : Nat)}))),
-  executable: true
+  body: (if (sameBool (project a negative) (project b negative)) then (record Signed {negative := (project a negative), magnitude := ((project a magnitude) + (project b magnitude))}) else (if ((project b magnitude) <=? (project a magnitude)) then (record Signed {negative := (project a negative), magnitude := (prim subtract (project a magnitude) (project b magnitude) : Nat)}) else (record Signed {negative := (project b negative), magnitude := (prim subtract (project b magnitude) (project a magnitude) : Nat)})))
 }
 
 definition{
   name: signedNegate,
   parameters: [a : Signed],
   result: Signed,
-  body: (record Signed {negative := (not (project a negative)), magnitude := (project a magnitude)}),
-  executable: true
+  body: (record Signed {negative := (not (project a negative)), magnitude := (project a magnitude)})
 }
 
 definition{
   name: signedMultiply,
   parameters: [a : Signed, b : Signed],
   result: Signed,
-  body: (record Signed {negative := (not (sameBool (project a negative) (project b negative))), magnitude := (prim multiply (project a magnitude) (project b magnitude) : Nat)}),
-  executable: true
+  body: (record Signed {negative := (not (sameBool (project a negative) (project b negative))), magnitude := (prim multiply (project a magnitude) (project b magnitude) : Nat)})
 }
 
 definition{
   name: signedQuotient,
   parameters: [a : Signed, b : Signed],
   result: Signed,
-  body: (record Signed {negative := (not (sameBool (project a negative) (project b negative))), magnitude := (prim quotient (project a magnitude) (project b magnitude) 0 : Nat)}),
-  executable: true
+  body: (record Signed {negative := (not (sameBool (project a negative) (project b negative))), magnitude := (prim quotient (project a magnitude) (project b magnitude) 0 : Nat)})
 }
 
 definition{
   name: signedRemainder,
   parameters: [a : Signed, b : Signed],
   result: Signed,
-  body: (record Signed {negative := (project a negative), magnitude := (prim remainder (project a magnitude) (project b magnitude) 0 : Nat)}),
-  executable: true
+  body: (record Signed {negative := (project a negative), magnitude := (prim remainder (project a magnitude) (project b magnitude) 0 : Nat)})
 }
 
 definition{
@@ -588,8 +573,7 @@ definition{
   body: (match width
     | Nat.zero => 0
     | Nat.succ rest => ((if (((prim remainder a 2 0 : Nat) =? 1) && ((prim remainder b 2 0 : Nat) =? 1)) then 1 else 0) + (prim multiply 2 (bitsAnd rest (prim quotient a 2 0 : Nat) (prim quotient b 2 0 : Nat)) : Nat))),
-  recursive_argument: width,
-  executable: true
+  recursive_argument: width
 }
 
 definition{
@@ -599,8 +583,7 @@ definition{
   body: (match width
     | Nat.zero => 0
     | Nat.succ rest => ((if (((prim remainder a 2 0 : Nat) =? 1) || ((prim remainder b 2 0 : Nat) =? 1)) then 1 else 0) + (prim multiply 2 (bitsOr rest (prim quotient a 2 0 : Nat) (prim quotient b 2 0 : Nat)) : Nat))),
-  recursive_argument: width,
-  executable: true
+  recursive_argument: width
 }
 
 definition{
@@ -610,16 +593,14 @@ definition{
   body: (match width
     | Nat.zero => 0
     | Nat.succ rest => ((if ((prim remainder a 2 0 : Nat) =? (prim remainder b 2 0 : Nat)) then 0 else 1) + (prim multiply 2 (bitsXor rest (prim quotient a 2 0 : Nat) (prim quotient b 2 0 : Nat)) : Nat))),
-  recursive_argument: width,
-  executable: true
+  recursive_argument: width
 }
 
 definition{
   name: shiftRight,
   parameters: [bits : Nat, signed : Bool, repr : Nat, amount : Nat],
   result: Nat,
-  body: (let value : Signed := (signedOf bits signed repr); (if (project value negative) then (reprOf bits (record Signed {negative := true, magnitude := (prim quotient ((project value magnitude) + (prim subtract (pow2 amount) 1 : Nat)) (pow2 amount) 0 : Nat)})) else (prim quotient repr (pow2 amount) 0 : Nat))),
-  executable: true
+  body: (let value : Signed := (signedOf bits signed repr); (if (project value negative) then (reprOf bits (record Signed {negative := true, magnitude := (prim quotient ((project value magnitude) + (prim subtract (pow2 amount) 1 : Nat)) (pow2 amount) 0 : Nat)})) else (prim quotient repr (pow2 amount) 0 : Nat)))
 }
 
 definition{
@@ -637,24 +618,21 @@ definition{
     | Value.pointer frame base steps => (ctor Option.none [Signed])
     | Value.function path => (ctor Option.none [Signed])
     | Value.text content => (ctor Option.none [Signed])
-    | Value.uninit => (ctor Option.none [Signed])),
-  executable: true
+    | Value.uninit => (ctor Option.none [Signed]))
 }
 
 definition{
   name: boolValue,
   parameters: [b : Bool],
   result: Evaluated,
-  body: (ctor Evaluated.found (ctor Value.boolean b)),
-  executable: true
+  body: (ctor Evaluated.found (ctor Value.boolean b))
 }
 
 definition{
   name: orderingOf,
   parameters: [a : Signed, b : Signed],
   result: Value,
-  body: (if (signedLess a b) then (ctor Value.adt "Less" (record Signed {negative := true, magnitude := 1}) (nil Value)) else (if (signedEqual a b) then (ctor Value.adt "Equal" (record Signed {negative := false, magnitude := 0}) (nil Value)) else (ctor Value.adt "Greater" (record Signed {negative := false, magnitude := 1}) (nil Value)))),
-  executable: true
+  body: (if (signedLess a b) then (ctor Value.adt "Less" (record Signed {negative := true, magnitude := 1}) (nil Value)) else (if (signedEqual a b) then (ctor Value.adt "Equal" (record Signed {negative := false, magnitude := 0}) (nil Value)) else (ctor Value.adt "Greater" (record Signed {negative := false, magnitude := 1}) (nil Value))))
 }
 
 definition{
@@ -687,24 +665,21 @@ definition{
     | BinOp.ge => (boolValue (signedAtMost b a))
     | BinOp.gt => (boolValue (signedLess b a))
     | BinOp.cmp => (ctor Evaluated.found (orderingOf a b))
-    | BinOp.offset => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp::Offset"))),
-  executable: true
+    | BinOp.offset => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp::Offset")))
 }
 
 definition{
   name: reprLess,
   parameters: [bits : Nat, signed : Bool, a : Nat, b : Nat],
   result: Bool,
-  body: (match signed | Bool.true => ((((not ((signBit bits) <=? a)) && (b <? (signBit bits))) && (a <? b)) || (((signBit bits) <=? a) && ((b <? (signBit bits)) || (a <? b)))) | Bool.false => (a <? b)),
-  executable: true
+  body: (match signed | Bool.true => ((((not ((signBit bits) <=? a)) && (b <? (signBit bits))) && (a <? b)) || (((signBit bits) <=? a) && ((b <? (signBit bits)) || (a <? b)))) | Bool.false => (a <? b))
 }
 
 definition{
   name: reprAtMost,
   parameters: [bits : Nat, signed : Bool, a : Nat, b : Nat],
   result: Bool,
-  body: (match signed | Bool.true => (not (reprLess bits true b a)) | Bool.false => (a <=? b)),
-  executable: true
+  body: (match signed | Bool.true => (not (reprLess bits true b a)) | Bool.false => (a <=? b))
 }
 
 definition{
@@ -737,40 +712,35 @@ definition{
     | BinOp.shr => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
     | BinOp.shrUnchecked => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
     | BinOp.cmp => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
-    | BinOp.offset => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))),
-  executable: true
+    | BinOp.offset => (evalCompare op (signedOf bits signed a) (signedOf bits signed b)))
 }
 
 definition{
   name: intValue,
   parameters: [bits : Nat, signed : Bool, value : Signed],
   result: Value,
-  body: (ctor Value.int bits signed (reprOf bits value)),
-  executable: true
+  body: (ctor Value.int bits signed (reprOf bits value))
 }
 
 definition{
   name: exactValue,
   parameters: [bits : Nat, signed : Bool, value : Signed],
   result: Evaluated,
-  body: (if (fitsIn bits signed value) then (ctor Evaluated.found (intValue bits signed value)) else (ctor Evaluated.stop (ctor Outcome.ub "an unchecked operation overflowed"))),
-  executable: true
+  body: (if (fitsIn bits signed value) then (ctor Evaluated.found (intValue bits signed value)) else (ctor Evaluated.stop (ctor Outcome.ub "an unchecked operation overflowed")))
 }
 
 definition{
   name: flaggedValue,
   parameters: [bits : Nat, signed : Bool, value : Signed],
   result: Evaluated,
-  body: (ctor Evaluated.found (ctor Value.tuple (cons (intValue bits signed value) (cons (ctor Value.boolean (not (fitsIn bits signed value))) (nil Value))))),
-  executable: true
+  body: (ctor Evaluated.found (ctor Value.tuple (cons (intValue bits signed value) (cons (ctor Value.boolean (not (fitsIn bits signed value))) (nil Value)))))
 }
 
 definition{
   name: evalDivide,
   parameters: [bits : Nat, signed : Bool, a : Signed, b : Signed, remainder : Bool],
   result: Evaluated,
-  body: (if ((project b magnitude) =? 0) then (ctor Evaluated.stop (ctor Outcome.ub "a division by zero")) else (let q : Signed := (signedQuotient a b); (if (fitsIn bits signed q) then (ctor Evaluated.found (intValue bits signed (if remainder then (signedRemainder a b) else q))) else (ctor Evaluated.stop (ctor Outcome.ub "a division that overflows"))))),
-  executable: true
+  body: (if ((project b magnitude) =? 0) then (ctor Evaluated.stop (ctor Outcome.ub "a division by zero")) else (let q : Signed := (signedQuotient a b); (if (fitsIn bits signed q) then (ctor Evaluated.found (intValue bits signed (if remainder then (signedRemainder a b) else q))) else (ctor Evaluated.stop (ctor Outcome.ub "a division that overflows")))))
 }
 
 definition{
@@ -803,8 +773,7 @@ definition{
     | BinOp.ge => (compareRepr op bits signed a b)
     | BinOp.gt => (compareRepr op bits signed a b)
     | BinOp.cmp => (evalCompare op x y)
-    | BinOp.offset => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp::Offset"))))),
-  executable: true
+    | BinOp.offset => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp::Offset")))))
 }
 
 definition{
@@ -837,8 +806,7 @@ definition{
     | BinOp.ge => (boolValue (a || (not b)))
     | BinOp.gt => (boolValue (a && (not b)))
     | BinOp.cmp => (evalCompare op (record Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Signed {negative := false, magnitude := (if b then 1 else 0)}))
-    | BinOp.offset => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp::Offset"))),
-  executable: true
+    | BinOp.offset => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp::Offset")))
 }
 
 definition{
@@ -889,8 +857,7 @@ definition{
     | Value.pointer p q r => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on a pointer"))
     | Value.function p => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on a value that is not a scalar"))
     | Value.text p => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on a value that is not a scalar"))
-    | Value.uninit => (ctor Evaluated.stop (ctor Outcome.ub "a read of an uninitialized value"))),
-  executable: true
+    | Value.uninit => (ctor Evaluated.stop (ctor Outcome.ub "a read of an uninitialized value")))
 }
 
 definition{
@@ -922,8 +889,7 @@ definition{
       | Value.function p => (ctor Evaluated.stop (ctor Outcome.ub "a unary operator on a value it does not apply to"))
       | Value.text p => (ctor Evaluated.stop (ctor Outcome.ub "a unary operator on a value it does not apply to"))
       | Value.uninit => (ctor Evaluated.stop (ctor Outcome.ub "a read of an uninitialized value")))
-    | UnOp.ptrMetadata => (ctor Evaluated.stop (ctor Outcome.ub "a pointer metadata read outside a place"))),
-  executable: true
+    | UnOp.ptrMetadata => (ctor Evaluated.stop (ctor Outcome.ub "a pointer metadata read outside a place")))
 }
 
 definition{
@@ -940,8 +906,7 @@ definition{
     | Ty.boolean => (ctor Evaluated.stop (ctor Outcome.ub "an integer cast to bool"))
     | Ty.unit => (ctor Evaluated.stop (ctor Outcome.ub "an integer cast to ()"))
     | Ty.float e m => (ctor Evaluated.stop (ctor Outcome.undefined "CastKind::IntToInt to a type that is not an integer"))
-    | Ty.other printed => (ctor Evaluated.stop (ctor Outcome.undefined "CastKind::IntToInt to a type that is not an integer"))),
-  executable: true
+    | Ty.other printed => (ctor Evaluated.stop (ctor Outcome.undefined "CastKind::IntToInt to a type that is not an integer")))
 }
 
 definition{
@@ -959,16 +924,14 @@ definition{
     | Value.reference inner => (ctor Option.none [Nat])
     | Value.function path => (ctor Option.none [Nat])
     | Value.text printed => (ctor Option.none [Nat])
-    | Value.uninit => (ctor Option.none [Nat])),
-  executable: true
+    | Value.uninit => (ctor Option.none [Nat]))
 }
 
 definition{
   name: floatValue,
   parameters: [e : Nat, m : Nat, x : Nat],
   result: Value,
-  body: (ctor Value.int ((e + m) + 1) false x),
-  executable: true
+  body: (ctor Value.int ((e + m) + 1) false x)
 }
 
 definition{
@@ -1001,8 +964,7 @@ definition{
     | BinOp.ge => (ctor Evaluated.found (ctor Value.boolean (Prelude::floatGe e m x y)))
     | BinOp.gt => (ctor Evaluated.found (ctor Value.boolean (Prelude::floatGt e m x y)))
     | BinOp.cmp => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
-    | BinOp.offset => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))),
-  executable: true
+    | BinOp.offset => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison")))
 }
 
 definition{
@@ -1029,16 +991,14 @@ definition{
         | Ty.unit => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read"))
         | Ty.float e m => (ctor Evaluated.found (floatValue e m (Prelude::floatConvert e m se sm x)))
         | Ty.other printed => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read")))
-      | Ty.other printed => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read")))),
-  executable: true
+      | Ty.other printed => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read"))))
 }
 
 definition{
   name: floatUnchecked,
   parameters: [e : Nat, m : Nat, bits : Nat, signed : Bool, x : Nat],
   result: Evaluated,
-  body: (if (Prelude::floatIsFinite e m x) then (let mag : Nat := (Prelude::floatToNat e m (bits + 1) (Prelude::floatAbs e m x)); (let half : Nat := (Prelude::floatPow2 (prim subtract bits 1 : Nat)); (let fits : Bool := (if (Prelude::floatNegative e m x) then (if signed then (mag <=? half) else (mag =? 0)) else (if signed then (mag <? half) else (mag <? (Prelude::floatPow2 bits)))); (if fits then (ctor Evaluated.found (ctor Value.int bits signed (if signed then (Prelude::floatToInt e m bits x) else (Prelude::floatToNat e m bits x)))) else (ctor Evaluated.stop (ctor Outcome.ub "a float_to_int_unchecked of a value out of its integer's range")))))) else (ctor Evaluated.stop (ctor Outcome.ub "a float_to_int_unchecked of a value that is not finite"))),
-  executable: true
+  body: (if (Prelude::floatIsFinite e m x) then (let mag : Nat := (Prelude::floatToNat e m (bits + 1) (Prelude::floatAbs e m x)); (let half : Nat := (Prelude::floatPow2 (prim subtract bits 1 : Nat)); (let fits : Bool := (if (Prelude::floatNegative e m x) then (if signed then (mag <=? half) else (mag =? 0)) else (if signed then (mag <? half) else (mag <? (Prelude::floatPow2 bits)))); (if fits then (ctor Evaluated.found (ctor Value.int bits signed (if signed then (Prelude::floatToInt e m bits x) else (Prelude::floatToNat e m bits x)))) else (ctor Evaluated.stop (ctor Outcome.ub "a float_to_int_unchecked of a value out of its integer's range")))))) else (ctor Evaluated.stop (ctor Outcome.ub "a float_to_int_unchecked of a value that is not finite")))
 }
 
 definition{
@@ -1059,8 +1019,7 @@ definition{
         | Ty.unit => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read"))
         | Ty.float te tm => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read"))
         | Ty.other printed => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read")))
-      | Ty.other printed => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read")))),
-  executable: true
+      | Ty.other printed => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read"))))
 }
 
 definition{
@@ -1078,8 +1037,7 @@ definition{
     | CastKind.ptrToPtr => (ctor Evaluated.found a)
     | CastKind.fnPtrToPtr => (ctor Evaluated.found a)
     | CastKind.transmute => (ctor Evaluated.stop (ctor Outcome.undefined "CastKind::Transmute"))
-    | CastKind.subtype => (ctor Evaluated.found a)),
-  executable: true
+    | CastKind.subtype => (ctor Evaluated.found a))
 }
 
 definition{
@@ -1089,8 +1047,7 @@ definition{
   body: (match values
     | List.nil => (ctor Option.none [Value])
     | List.cons head rest => (if (index =? 0) then (ctor Option.some [Value] head) else (nthValue rest (prim subtract index 1 : Nat)))),
-  recursive_argument: values,
-  executable: true
+  recursive_argument: values
 }
 
 definition{
@@ -1100,8 +1057,7 @@ definition{
   body: (match values
     | List.nil => (nil Value)
     | List.cons head rest => (if (index =? 0) then (cons value rest) else (cons head (setValue rest (prim subtract index 1 : Nat) value)))),
-  recursive_argument: values,
-  executable: true
+  recursive_argument: values
 }
 
 definition{
@@ -1109,8 +1065,7 @@ definition{
   parameters: [values : (List Value)],
   result: Nat,
   body: (match values | List.nil => 0 | List.cons head rest => ((countValues rest) + 1)),
-  recursive_argument: values,
-  executable: true
+  recursive_argument: values
 }
 
 definition{
@@ -1120,8 +1075,7 @@ definition{
   body: (match count
     | Nat.zero => (nil Value)
     | Nat.succ rest => (cons (ctor Value.uninit) (uninits rest))),
-  recursive_argument: count,
-  executable: true
+  recursive_argument: count
 }
 
 definition{
@@ -1131,8 +1085,7 @@ definition{
   body: (match front
     | List.nil => back
     | List.cons head rest => (cons head (appendValues rest back))),
-  recursive_argument: front,
-  executable: true
+  recursive_argument: front
 }
 
 definition{
@@ -1142,8 +1095,7 @@ definition{
   body: (match steps
     | List.nil => (cons step (nil Nat))
     | List.cons head rest => (cons head (snoc rest step))),
-  recursive_argument: steps,
-  executable: true
+  recursive_argument: steps
 }
 
 definition{
@@ -1161,8 +1113,7 @@ definition{
     | Value.pointer p q r => (ctor Option.none [(List Value)])
     | Value.function p => (ctor Option.none [(List Value)])
     | Value.text p => (ctor Option.none [(List Value)])
-    | Value.uninit => (ctor Option.none [(List Value)])),
-  executable: true
+    | Value.uninit => (ctor Option.none [(List Value)]))
 }
 
 definition{
@@ -1180,8 +1131,7 @@ definition{
     | Value.pointer p q r => (ctor Value.tuple fields)
     | Value.function p => (ctor Value.tuple fields)
     | Value.text p => (ctor Value.tuple fields)
-    | Value.uninit => (ctor Value.tuple fields)),
-  executable: true
+    | Value.uninit => (ctor Value.tuple fields))
 }
 
 definition{
@@ -1195,8 +1145,7 @@ definition{
       | Option.some fields => (match (nthValue fields step)
         | Option.none => (ctor Option.none [Value])
         | Option.some inner => (readSteps rest inner)))),
-  recursive_argument: steps,
-  executable: true
+  recursive_argument: steps
 }
 
 definition{
@@ -1225,8 +1174,7 @@ definition{
         | Option.some inner => (match (writeSteps rest inner replacement)
           | Option.none => (ctor Option.none [Value])
           | Option.some updated => (ctor Option.some [Value] (withFields value (setValue padded step updated)))))))),
-  recursive_argument: steps,
-  executable: true
+  recursive_argument: steps
 }
 
 definition{
@@ -1234,8 +1182,7 @@ definition{
   parameters: [frames : (List Frame)],
   result: Nat,
   body: (match frames | List.nil => 0 | List.cons head rest => ((countFrames rest) + 1)),
-  recursive_argument: frames,
-  executable: true
+  recursive_argument: frames
 }
 
 definition{
@@ -1245,16 +1192,14 @@ definition{
   body: (match frames
     | List.nil => (ctor Option.none [Frame])
     | List.cons head rest => (if ((countFrames rest) =? depth) then (ctor Option.some [Frame] head) else (frameAt rest depth))),
-  recursive_argument: frames,
-  executable: true
+  recursive_argument: frames
 }
 
 definition{
   name: withLocal,
   parameters: [frame : Frame, base : Nat, value : Value],
   result: Frame,
-  body: (record Frame {body := (project frame body), block := (project frame block), statement := (project frame statement), locals := (setValue (project frame locals) base value), destination := (project frame destination), target := (project frame target), pinned := (project frame pinned), generics := (project frame generics), exposed := (project frame exposed), caller := (project frame caller)}),
-  executable: true
+  body: (record Frame {body := (project frame body), block := (project frame block), statement := (project frame statement), locals := (setValue (project frame locals) base value), destination := (project frame destination), target := (project frame target), pinned := (project frame pinned), generics := (project frame generics), exposed := (project frame exposed), caller := (project frame caller)})
 }
 
 definition{
@@ -1264,8 +1209,7 @@ definition{
   body: (match frames
     | List.nil => (nil Frame)
     | List.cons head rest => (if ((countFrames rest) =? depth) then (cons (withLocal head base value) rest) else (cons head (setFrame rest depth base value)))),
-  recursive_argument: frames,
-  executable: true
+  recursive_argument: frames
 }
 
 definition{
@@ -1278,8 +1222,7 @@ definition{
       | Option.none => (ctor Option.none [Value])
       | Option.some frame => (match (nthValue (project frame locals) (project loc base))
         | Option.none => (ctor Option.none [Value])
-        | Option.some whole => (readSteps (project loc steps) whole)))),
-  executable: true
+        | Option.some whole => (readSteps (project loc steps) whole))))
 }
 
 definition{
@@ -1294,24 +1237,21 @@ definition{
       | Option.none => (ctor Option.none [(List Frame)])
       | Option.some whole => (match (writeSteps (project loc steps) whole value)
         | Option.none => (ctor Option.none [(List Frame)])
-        | Option.some updated => (ctor Option.some [(List Frame)] (setFrame frames (project loc frame) (project loc base) updated)))))),
-  executable: true
+        | Option.some updated => (ctor Option.some [(List Frame)] (setFrame frames (project loc frame) (project loc base) updated))))))
 }
 
 definition{
   name: locationOf,
   parameters: [frame : Nat, base : Nat, steps : (List Nat)],
   result: Location,
-  body: (record Location {frame := frame, base := base, steps := steps, root := (ctor Option.none [Value])}),
-  executable: true
+  body: (record Location {frame := frame, base := base, steps := steps, root := (ctor Option.none [Value])})
 }
 
 definition{
   name: extendAt,
   parameters: [loc : Location, index : Nat],
   result: Location,
-  body: (record Location {frame := (project loc frame), base := (project loc base), steps := (snoc (project loc steps) index), root := (project loc root)}),
-  executable: true
+  body: (record Location {frame := (project loc frame), base := (project loc base), steps := (snoc (project loc steps) index), root := (project loc root)})
 }
 
 definition{
@@ -1323,8 +1263,7 @@ definition{
     | Nat.succ rest => (match values
       | List.nil => (nil Value)
       | List.cons v vs => (cons v (takeValues rest vs)))),
-  recursive_argument: count,
-  executable: true
+  recursive_argument: count
 }
 
 definition{
@@ -1336,16 +1275,14 @@ definition{
     | Nat.succ rest => (match values
       | List.nil => (nil Value)
       | List.cons v vs => (skipValues rest vs))),
-  recursive_argument: count,
-  executable: true
+  recursive_argument: count
 }
 
 definition{
   name: pinnedAt,
   parameters: [target : Value],
   result: Location,
-  body: (record Location {frame := 0, base := 0, steps := (nil Nat), root := (ctor Option.some [Value] target)}),
-  executable: true
+  body: (record Location {frame := 0, base := 0, steps := (nil Nat), root := (ctor Option.some [Value] target)})
 }
 
 definition{
@@ -1387,24 +1324,21 @@ definition{
           | Option.none => (ctor Located.stop (ctor Outcome.ub "a subslice of a value that is not an array")))
         | Option.none => (ctor Located.stop (ctor Outcome.ub "a subslice of a place that holds no value")))
       | Proj.other kind text => (ctor Located.stop (ctor Outcome.undefined kind)))),
-  recursive_argument: projection,
-  executable: true
+  recursive_argument: projection
 }
 
 definition{
   name: depthOf,
   parameters: [frames : (List Frame)],
   result: Nat,
-  body: (prim subtract (countFrames frames) 1 : Nat),
-  executable: true
+  body: (prim subtract (countFrames frames) 1 : Nat)
 }
 
 definition{
   name: placeOf,
   parameters: [frames : (List Frame), target : Place],
   result: Located,
-  body: (locateSteps (project target projection) frames (depthOf frames) (locationOf (depthOf frames) (project target base) (nil Nat))),
-  executable: true
+  body: (locateSteps (project target projection) frames (depthOf frames) (locationOf (depthOf frames) (project target base) (nil Nat)))
 }
 
 definition{
@@ -1415,8 +1349,7 @@ definition{
     | Located.stop outcome => (ctor Evaluated.stop outcome)
     | Located.found loc => (match (readAt frames loc)
       | Option.some value => (ctor Evaluated.found value)
-      | Option.none => (ctor Evaluated.stop (ctor Outcome.ub "a read of a place that holds no value")))),
-  executable: true
+      | Option.none => (ctor Evaluated.stop (ctor Outcome.ub "a read of a place that holds no value"))))
 }
 
 definition{
@@ -1432,8 +1365,7 @@ definition{
     | Const.function path => (ctor Evaluated.found (ctor Value.function path))
     | Const.variant name discriminant => (ctor Evaluated.found (ctor Value.adt name discriminant (nil Value)))
     | Const.reference target => (ctor Evaluated.found (ctor Value.reference target))
-    | Const.other text => (ctor Evaluated.stop (ctor Outcome.undefined "Operand::Constant of a constant the embedding does not read"))),
-  executable: true
+    | Const.other text => (ctor Evaluated.stop (ctor Outcome.undefined "Operand::Constant of a constant the embedding does not read")))
 }
 
 definition{
@@ -1447,8 +1379,7 @@ definition{
     | Operand.check kind => (match kind
       | RuntimeChecks.ubChecks => (boolValue (project program ubChecks))
       | RuntimeChecks.contractChecks => (boolValue (project program contractChecks))
-      | RuntimeChecks.overflowChecks => (boolValue (project program overflowChecks)))),
-  executable: true
+      | RuntimeChecks.overflowChecks => (boolValue (project program overflowChecks))))
 }
 
 definition{
@@ -1462,8 +1393,7 @@ definition{
       | Evaluated.found value => (match (evalOperands program frames rest)
         | EvaluatedList.stop outcome => (ctor EvaluatedList.stop outcome)
         | EvaluatedList.found values => (ctor EvaluatedList.found (cons value values))))),
-  recursive_argument: ops,
-  executable: true
+  recursive_argument: ops
 }
 
 definition{
@@ -1476,8 +1406,7 @@ definition{
     | Agg.adt variant discriminant => (ctor Evaluated.found (ctor Value.adt variant discriminant values))
     | Agg.closure printed => (ctor Evaluated.found (ctor Value.tuple values))
     | Agg.coroutine printed => (ctor Evaluated.found (ctor Value.adt "Unresumed" (record Signed {negative := false, magnitude := 0}) values))
-    | Agg.other construct => (ctor Evaluated.stop (ctor Outcome.undefined construct))),
-  executable: true
+    | Agg.other construct => (ctor Evaluated.stop (ctor Outcome.undefined construct)))
 }
 
 definition{
@@ -1488,8 +1417,7 @@ definition{
     | Option.some pinned => (match (readSteps (project loc steps) pinned)
       | Option.some target => (ctor Evaluated.found (ctor Value.reference target))
       | Option.none => (ctor Evaluated.stop (ctor Outcome.ub "a borrow of a place that holds no value")))
-    | Option.none => (ctor Evaluated.found (ctor Value.pointer (project loc frame) (project loc base) (project loc steps)))),
-  executable: true
+    | Option.none => (ctor Evaluated.found (ctor Value.pointer (project loc frame) (project loc base) (project loc steps))))
 }
 
 definition{
@@ -1499,8 +1427,7 @@ definition{
   body: (match generics
     | List.nil => (ctor Generic.unknown "a generic argument its caller does not supply")
     | List.cons head rest => (if (index =? 0) then head else (nthGeneric rest (prim subtract index 1 : Nat)))),
-  recursive_argument: generics,
-  executable: true
+  recursive_argument: generics
 }
 
 definition{
@@ -1514,8 +1441,7 @@ definition{
     | Generic.slot index => (match frames
       | List.nil => (ctor Generic.unknown "a generic argument with no frame")
       | List.cons top rest => (nthGeneric (project top generics) index))
-    | Generic.unknown text => generic),
-  executable: true
+    | Generic.unknown text => generic)
 }
 
 definition{
@@ -1525,8 +1451,7 @@ definition{
   body: (match generics
     | List.nil => (nil Generic)
     | List.cons head rest => (cons (resolveGeneric frames head) (resolveGenerics frames rest))),
-  recursive_argument: generics,
-  executable: true
+  recursive_argument: generics
 }
 
 definition{
@@ -1538,8 +1463,7 @@ definition{
     | Generic.aligned layout align => (ctor Option.some [Layout] layout)
     | Generic.count count => (ctor Option.none [Layout])
     | Generic.slot index => (ctor Option.none [Layout])
-    | Generic.unknown text => (ctor Option.none [Layout])),
-  executable: true
+    | Generic.unknown text => (ctor Option.none [Layout]))
 }
 
 definition{
@@ -1551,8 +1475,7 @@ definition{
     | Generic.aligned layout align => (ctor Option.none [Nat])
     | Generic.count count => (ctor Option.some [Nat] count)
     | Generic.slot index => (ctor Option.none [Nat])
-    | Generic.unknown text => (ctor Option.none [Nat])),
-  executable: true
+    | Generic.unknown text => (ctor Option.none [Nat]))
 }
 
 definition{
@@ -1564,8 +1487,7 @@ definition{
     | Generic.aligned layout align => (ctor Option.some [Nat] align)
     | Generic.count count => (ctor Option.none [Nat])
     | Generic.slot index => (ctor Option.none [Nat])
-    | Generic.unknown text => (ctor Option.none [Nat])),
-  executable: true
+    | Generic.unknown text => (ctor Option.none [Nat]))
 }
 
 definition{
@@ -1575,8 +1497,7 @@ definition{
   body: (match count
     | Nat.zero => (nil Value)
     | Nat.succ rest => (cons value (repeatValue rest value))),
-  recursive_argument: count,
-  executable: true
+  recursive_argument: count
 }
 
 definition{
@@ -1594,8 +1515,7 @@ definition{
     | Value.adt p q r => (ctor Option.none [Value])
     | Value.function p => (ctor Option.none [Value])
     | Value.text p => (ctor Option.none [Value])
-    | Value.uninit => (ctor Option.none [Value])),
-  executable: true
+    | Value.uninit => (ctor Option.none [Value]))
 }
 
 definition{
@@ -1615,8 +1535,7 @@ definition{
       | Value.reference p => (ctor Evaluated.stop (ctor Outcome.undefined "UnOp::PtrMetadata of a value that is not a pointer to an array"))
       | Value.function p => (ctor Evaluated.stop (ctor Outcome.undefined "UnOp::PtrMetadata of a value that is not a pointer to an array"))
       | Value.text p => (ctor Evaluated.stop (ctor Outcome.undefined "UnOp::PtrMetadata of a value that is not a pointer to an array"))
-      | Value.uninit => (ctor Evaluated.stop (ctor Outcome.ub "a metadata read of an uninitialized pointer")))),
-  executable: true
+      | Value.uninit => (ctor Evaluated.stop (ctor Outcome.ub "a metadata read of an uninitialized pointer"))))
 }
 
 definition{
@@ -1692,8 +1611,7 @@ definition{
         | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
         | Evaluated.found a => (ctor Evaluated.found (ctor Value.tuple (repeatValue count a)))))
     | Rvalue.transmute source target inner => (ctor Evaluated.stop (ctor Outcome.ub "a transmute outside an assignment"))
-    | Rvalue.other kind text => (ctor Evaluated.stop (ctor Outcome.undefined kind))),
-  executable: true
+    | Rvalue.other kind text => (ctor Evaluated.stop (ctor Outcome.undefined kind)))
 }
 
 definition{
@@ -1703,8 +1621,7 @@ definition{
   body: (match statements
     | List.nil => (ctor Option.none [Statement])
     | List.cons head rest => (if (index =? 0) then (ctor Option.some [Statement] head) else (nthStatement rest (prim subtract index 1 : Nat)))),
-  recursive_argument: statements,
-  executable: true
+  recursive_argument: statements
 }
 
 definition{
@@ -1714,8 +1631,7 @@ definition{
   body: (match blocks
     | List.nil => (ctor Option.none [Block])
     | List.cons head rest => (if (index =? 0) then (ctor Option.some [Block] head) else (nthBlock rest (prim subtract index 1 : Nat)))),
-  recursive_argument: blocks,
-  executable: true
+  recursive_argument: blocks
 }
 
 definition{
@@ -1725,8 +1641,7 @@ definition{
   body: (match bodies
     | List.nil => (ctor Option.none [Body])
     | List.cons head rest => (if (prim equal (project head path) path : Bool) then (ctor Option.some [Body] head) else (findBody rest path))),
-  recursive_argument: bodies,
-  executable: true
+  recursive_argument: bodies
 }
 
 definition{
@@ -1736,8 +1651,7 @@ definition{
   body: (match bindings
     | List.nil => (ctor Option.none [String])
     | List.cons head rest => (if (prim equal (project head name) name : Bool) then (ctor Option.some [String] (project head path)) else (findBinding rest name))),
-  recursive_argument: bindings,
-  executable: true
+  recursive_argument: bindings
 }
 
 definition{
@@ -1745,40 +1659,35 @@ definition{
   parameters: [tys : (List Ty)],
   result: Nat,
   body: (match tys | List.nil => 0 | List.cons head rest => ((countTys rest) + 1)),
-  recursive_argument: tys,
-  executable: true
+  recursive_argument: tys
 }
 
 definition{
   name: enterFrame,
   parameters: [callee : Body, args : (List Value), destination : Place, target : (Option Nat), pinned : Bool, generics : (List Generic), caller : (Option Span)],
   result: Frame,
-  body: (record Frame {body := callee, block := (project callee entry), statement := 0, locals := (cons (ctor Value.uninit) (appendValues args (uninits (prim subtract (countTys (project callee locals)) ((countValues args) + 1) : Nat)))), destination := destination, target := target, pinned := pinned, generics := generics, exposed := (nil Value), caller := caller}),
-  executable: true
+  body: (record Frame {body := callee, block := (project callee entry), statement := 0, locals := (cons (ctor Value.uninit) (appendValues args (uninits (prim subtract (countTys (project callee locals)) ((countValues args) + 1) : Nat)))), destination := destination, target := target, pinned := pinned, generics := generics, exposed := (nil Value), caller := caller})
 }
 
 definition{
   name: moveTo,
   parameters: [frame : Frame, block : Nat],
   result: Frame,
-  body: (record Frame {body := (project frame body), block := block, statement := 0, locals := (project frame locals), destination := (project frame destination), target := (project frame target), pinned := (project frame pinned), generics := (project frame generics), exposed := (project frame exposed), caller := (project frame caller)}),
-  executable: true
+  body: (record Frame {body := (project frame body), block := block, statement := 0, locals := (project frame locals), destination := (project frame destination), target := (project frame target), pinned := (project frame pinned), generics := (project frame generics), exposed := (project frame exposed), caller := (project frame caller)})
 }
 
 definition{
   name: advanceFrame,
   parameters: [frame : Frame],
   result: Frame,
-  body: (record Frame {body := (project frame body), block := (project frame block), statement := ((project frame statement) + 1), locals := (project frame locals), destination := (project frame destination), target := (project frame target), pinned := (project frame pinned), generics := (project frame generics), exposed := (project frame exposed), caller := (project frame caller)}),
-  executable: true
+  body: (record Frame {body := (project frame body), block := (project frame block), statement := ((project frame statement) + 1), locals := (project frame locals), destination := (project frame destination), target := (project frame target), pinned := (project frame pinned), generics := (project frame generics), exposed := (project frame exposed), caller := (project frame caller)})
 }
 
 definition{
   name: replaceTop,
   parameters: [frames : (List Frame), frame : Frame],
   result: (List Frame),
-  body: (match frames | List.nil => (nil Frame) | List.cons head rest => (cons frame rest)),
-  executable: true
+  body: (match frames | List.nil => (nil Frame) | List.cons head rest => (cons frame rest))
 }
 
 definition{
@@ -1788,8 +1697,7 @@ definition{
   body: (match a
     | List.nil => (match b | List.nil => true | List.cons y ys => false)
     | List.cons x xs => (match b | List.nil => false | List.cons y ys => ((x =? y) && (sameSteps xs ys)))),
-  recursive_argument: a,
-  executable: true
+  recursive_argument: a
 }
 
 definition{
@@ -1807,8 +1715,7 @@ definition{
     | Value.reference p => false
     | Value.function p => false
     | Value.text p => false
-    | Value.uninit => false),
-  executable: true
+    | Value.uninit => false)
 }
 
 definition{
@@ -1820,8 +1727,7 @@ definition{
     | List.cons head rest => (if (samePointer head frame base steps) then (ctor Option.some [Nat] 0) else (match (exposedIndex rest frame base steps)
       | Option.none => (ctor Option.none [Nat])
       | Option.some i => (ctor Option.some [Nat] (i + 1))))),
-  recursive_argument: exposed,
-  executable: true
+  recursive_argument: exposed
 }
 
 definition{
@@ -1833,16 +1739,14 @@ definition{
     | List.cons head rest => (match rest
       | List.nil => (project head exposed)
       | List.cons below others => (rootExposed rest))),
-  recursive_argument: frames,
-  executable: true
+  recursive_argument: frames
 }
 
 definition{
   name: withExposed,
   parameters: [frame : Frame, exposed : (List Value)],
   result: Frame,
-  body: (record Frame {body := (project frame body), block := (project frame block), statement := (project frame statement), locals := (project frame locals), destination := (project frame destination), target := (project frame target), pinned := (project frame pinned), generics := (project frame generics), exposed := exposed, caller := (project frame caller)}),
-  executable: true
+  body: (record Frame {body := (project frame body), block := (project frame block), statement := (project frame statement), locals := (project frame locals), destination := (project frame destination), target := (project frame target), pinned := (project frame pinned), generics := (project frame generics), exposed := exposed, caller := (project frame caller)})
 }
 
 definition{
@@ -1854,8 +1758,7 @@ definition{
     | List.cons head rest => (match rest
       | List.nil => (cons (withExposed head (appendValues (project head exposed) (cons pointer (nil Value)))) (nil Frame))
       | List.cons below others => (cons head (exposeAtRoot rest pointer)))),
-  recursive_argument: frames,
-  executable: true
+  recursive_argument: frames
 }
 
 definition{
@@ -1868,8 +1771,7 @@ definition{
       | Option.none => (ctor Outcome.ub "a write to a place that holds no value")
       | Option.some written => (match written
         | List.nil => (ctor Outcome.ub "a write with no frame")
-        | List.cons top rest => (ctor Outcome.running (cons (advanceFrame top) rest))))),
-  executable: true
+        | List.cons top rest => (ctor Outcome.running (cons (advanceFrame top) rest)))))
 }
 
 definition{
@@ -1878,8 +1780,7 @@ definition{
   result: Outcome,
   body: (match evaluated
     | Evaluated.stop outcome => outcome
-    | Evaluated.found result => (assignValue frames target result)),
-  executable: true
+    | Evaluated.found result => (assignValue frames target result))
 }
 
 definition{
@@ -1907,8 +1808,7 @@ definition{
       | Ty.character => (ctor Outcome.ub "an exposure to a type that is not an integer")
       | Ty.unit => (ctor Outcome.ub "an exposure to a type that is not an integer")
       | Ty.float e m => (ctor Outcome.ub "an exposure to a type that is not an integer")
-      | Ty.other printed => (ctor Outcome.ub "an exposure to a type that is not an integer"))),
-  executable: true
+      | Ty.other printed => (ctor Outcome.ub "an exposure to a type that is not an integer")))
 }
 
 definition{
@@ -1930,8 +1830,7 @@ definition{
       | Value.reference p => (ctor Outcome.ub "a pointer from an exposed address that is not an integer")
       | Value.function p => (ctor Outcome.ub "a pointer from an exposed address that is not an integer")
       | Value.text p => (ctor Outcome.ub "a pointer from an exposed address that is not an integer")
-      | Value.uninit => (ctor Outcome.ub "a read of an uninitialized value"))),
-  executable: true
+      | Value.uninit => (ctor Outcome.ub "a read of an uninitialized value")))
 }
 
 definition{
@@ -1949,8 +1848,7 @@ definition{
     | CastKind.ptrToPtr => (assignEvaluated frames target (evalRvalue program frames value))
     | CastKind.fnPtrToPtr => (assignEvaluated frames target (evalRvalue program frames value))
     | CastKind.transmute => (assignEvaluated frames target (evalRvalue program frames value))
-    | CastKind.subtype => (assignEvaluated frames target (evalRvalue program frames value))),
-  executable: true
+    | CastKind.subtype => (assignEvaluated frames target (evalRvalue program frames value)))
 }
 
 definition{
@@ -1960,8 +1858,7 @@ definition{
   body: (match arms
     | List.nil => otherwise
     | List.cons arm rest => (if (((project arm value) =? repr) || ((not (project value negative)) && ((project arm value) =? (project value magnitude)))) then (project arm target) else (switchTarget rest value repr otherwise))),
-  recursive_argument: arms,
-  executable: true
+  recursive_argument: arms
 }
 
 definition{
@@ -1979,8 +1876,7 @@ definition{
     | Value.pointer p q r => 0
     | Value.function p => 0
     | Value.text p => 0
-    | Value.uninit => 0),
-  executable: true
+    | Value.uninit => 0)
 }
 
 definition{
@@ -2000,16 +1896,14 @@ definition{
     | Option.none => (ctor Outcome.unlinked path)
     | Option.some callee => (match (evalOperands program frames args)
       | EvaluatedList.stop outcome => outcome
-      | EvaluatedList.found values => (ctor Outcome.running (cons (enterFrame callee values destination target false (resolveGenerics frames generics) caller) frames)))),
-  executable: true
+      | EvaluatedList.found values => (ctor Outcome.running (cons (enterFrame callee values destination target false (resolveGenerics frames generics) caller) frames))))
 }
 
 definition{
   name: intrinsicBinOp,
   parameters: [name : String],
   result: (Option BinOp),
-  body: (if (prim equal name "unchecked_add" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.addUnchecked)) else (if (prim equal name "unchecked_sub" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.subUnchecked)) else (if (prim equal name "unchecked_mul" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.mulUnchecked)) else (if (prim equal name "unchecked_div" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.div)) else (if (prim equal name "unchecked_rem" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.rem)) else (if (prim equal name "unchecked_shl" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.shlUnchecked)) else (if (prim equal name "unchecked_shr" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.shrUnchecked)) else (if (prim equal name "wrapping_add" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.add)) else (if (prim equal name "wrapping_sub" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.sub)) else (if (prim equal name "wrapping_mul" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.mul)) else (if (prim equal name "add_with_overflow" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.addWithOverflow)) else (if (prim equal name "sub_with_overflow" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.subWithOverflow)) else (if (prim equal name "mul_with_overflow" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.mulWithOverflow)) else (if (prim equal name "three_way_compare" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.cmp)) else (ctor Option.none [BinOp]))))))))))))))),
-  executable: true
+  body: (if (prim equal name "unchecked_add" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.addUnchecked)) else (if (prim equal name "unchecked_sub" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.subUnchecked)) else (if (prim equal name "unchecked_mul" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.mulUnchecked)) else (if (prim equal name "unchecked_div" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.div)) else (if (prim equal name "unchecked_rem" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.rem)) else (if (prim equal name "unchecked_shl" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.shlUnchecked)) else (if (prim equal name "unchecked_shr" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.shrUnchecked)) else (if (prim equal name "wrapping_add" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.add)) else (if (prim equal name "wrapping_sub" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.sub)) else (if (prim equal name "wrapping_mul" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.mul)) else (if (prim equal name "add_with_overflow" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.addWithOverflow)) else (if (prim equal name "sub_with_overflow" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.subWithOverflow)) else (if (prim equal name "mul_with_overflow" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.mulWithOverflow)) else (if (prim equal name "three_way_compare" : Bool) then (ctor Option.some [BinOp] (ctor BinOp.cmp)) else (ctor Option.none [BinOp])))))))))))))))
 }
 
 definition{
@@ -2024,24 +1918,21 @@ definition{
         | Option.none => (ctor Outcome.ub "a write to a place that holds no value")
         | Option.some written => (match written
           | List.nil => (ctor Outcome.ub "a write with no frame")
-          | List.cons top rest => (ctor Outcome.running (cons (moveTo top block) rest)))))),
-  executable: true
+          | List.cons top rest => (ctor Outcome.running (cons (moveTo top block) rest))))))
 }
 
 definition{
   name: bitCountWidth,
   parameters: [],
   result: Nat,
-  body: 32,
-  executable: true
+  body: 32
 }
 
 definition{
   name: compareBytesWidth,
   parameters: [],
   result: Nat,
-  body: 32,
-  executable: true
+  body: 32
 }
 
 definition{
@@ -2051,8 +1942,7 @@ definition{
   body: (match width
     | Nat.zero => 0
     | Nat.succ rest => ((prim remainder n 2 0 : Nat) + (popCount rest (prim quotient n 2 0 : Nat)))),
-  recursive_argument: width,
-  executable: true
+  recursive_argument: width
 }
 
 definition{
@@ -2062,8 +1952,7 @@ definition{
   body: (match width
     | Nat.zero => 0
     | Nat.succ rest => (if ((pow2 rest) <=? n) then 0 else (1 + (leadingZeros rest n)))),
-  recursive_argument: width,
-  executable: true
+  recursive_argument: width
 }
 
 definition{
@@ -2073,8 +1962,7 @@ definition{
   body: (match width
     | Nat.zero => 0
     | Nat.succ rest => (if ((prim remainder n 2 0 : Nat) =? 1) then 0 else (1 + (trailingZeros rest (prim quotient n 2 0 : Nat))))),
-  recursive_argument: width,
-  executable: true
+  recursive_argument: width
 }
 
 definition{
@@ -2084,8 +1972,7 @@ definition{
   body: (match width
     | Nat.zero => 0
     | Nat.succ rest => ((prim multiply (prim remainder n 2 0 : Nat) (pow2 rest) : Nat) + (bitReverse rest (prim quotient n 2 0 : Nat)))),
-  recursive_argument: width,
-  executable: true
+  recursive_argument: width
 }
 
 definition{
@@ -2095,16 +1982,14 @@ definition{
   body: (match bytes
     | Nat.zero => 0
     | Nat.succ rest => ((prim multiply (prim remainder n (pow2 8) 0 : Nat) (pow2 (prim multiply 8 rest : Nat)) : Nat) + (byteSwap rest (prim quotient n (pow2 8) 0 : Nat)))),
-  recursive_argument: bytes,
-  executable: true
+  recursive_argument: bytes
 }
 
 definition{
   name: saturatedValue,
   parameters: [bits : Nat, signed : Bool, value : Signed],
   result: Value,
-  body: (if (fitsIn bits signed value) then (intValue bits signed value) else (if (project value negative) then (intValue bits signed (record Signed {negative := signed, magnitude := (if signed then (signBit bits) else 0)})) else (intValue bits signed (record Signed {negative := false, magnitude := (prim subtract (if signed then (signBit bits) else (pow2 bits)) 1 : Nat)})))),
-  executable: true
+  body: (if (fitsIn bits signed value) then (intValue bits signed value) else (if (project value negative) then (intValue bits signed (record Signed {negative := signed, magnitude := (if signed then (signBit bits) else 0)})) else (intValue bits signed (record Signed {negative := false, magnitude := (prim subtract (if signed then (signBit bits) else (pow2 bits)) 1 : Nat)}))))
 }
 
 definition{
@@ -2122,8 +2007,7 @@ definition{
     | Value.pointer p q r => (ctor Option.none [Evaluated])
     | Value.function p => (ctor Option.none [Evaluated])
     | Value.text p => (ctor Option.none [Evaluated])
-    | Value.uninit => (ctor Option.none [Evaluated])),
-  executable: true
+    | Value.uninit => (ctor Option.none [Evaluated]))
 }
 
 definition{
@@ -2152,8 +2036,7 @@ definition{
     | Value.pointer p q r => (ctor Option.none [Evaluated])
     | Value.function p => (ctor Option.none [Evaluated])
     | Value.text p => (ctor Option.none [Evaluated])
-    | Value.uninit => (ctor Option.none [Evaluated])),
-  executable: true
+    | Value.uninit => (ctor Option.none [Evaluated]))
 }
 
 definition{
@@ -2165,8 +2048,7 @@ definition{
     | List.cons head rest => (match rest
       | List.nil => (ctor Option.some [Nat] head)
       | List.cons next more => (lastStep rest))),
-  recursive_argument: steps,
-  executable: true
+  recursive_argument: steps
 }
 
 definition{
@@ -2178,8 +2060,7 @@ definition{
     | List.cons head rest => (match rest
       | List.nil => (cons last (nil Nat))
       | List.cons next more => (cons head (replaceLast rest last)))),
-  recursive_argument: steps,
-  executable: true
+  recursive_argument: steps
 }
 
 definition{
@@ -2197,8 +2078,7 @@ definition{
     | Value.reference p => (ctor Evaluated.stop (ctor Outcome.undefined "an offset of a pointer the memory model does not place"))
     | Value.function p => (ctor Evaluated.stop (ctor Outcome.undefined "an offset of a pointer the memory model does not place"))
     | Value.text p => (ctor Evaluated.stop (ctor Outcome.undefined "an offset of a pointer the memory model does not place"))
-    | Value.uninit => (ctor Evaluated.stop (ctor Outcome.undefined "an offset of a pointer the memory model does not place"))),
-  executable: true
+    | Value.uninit => (ctor Evaluated.stop (ctor Outcome.undefined "an offset of a pointer the memory model does not place")))
 }
 
 definition{
@@ -2227,8 +2107,7 @@ definition{
     | Value.reference p => (ctor Evaluated.stop (ctor Outcome.ub "a ptr_mask by a mask that is not an integer"))
     | Value.function p => (ctor Evaluated.stop (ctor Outcome.ub "a ptr_mask by a mask that is not an integer"))
     | Value.text p => (ctor Evaluated.stop (ctor Outcome.ub "a ptr_mask by a mask that is not an integer"))
-    | Value.uninit => (ctor Evaluated.stop (ctor Outcome.ub "a ptr_mask by an uninitialized mask"))),
-  executable: true
+    | Value.uninit => (ctor Evaluated.stop (ctor Outcome.ub "a ptr_mask by an uninitialized mask")))
 }
 
 definition{
@@ -2239,8 +2118,7 @@ definition{
     | Option.some op => (ctor Option.some [Evaluated] (evalBinary op a b))
     | Option.none => (if ((prim equal name "offset" : Bool) || (prim equal name "arith_offset" : Bool)) then (ctor Option.some [Evaluated] (offsetPointer a b)) else (if (prim equal name "ptr_mask" : Bool) then (ctor Option.some [Evaluated] (maskPointer a b)) else (if (prim equal name "exact_div" : Bool) then (match (evalBinary (ctor BinOp.rem) a b)
       | Evaluated.stop outcome => (ctor Option.some [Evaluated] (ctor Evaluated.stop outcome))
-      | Evaluated.found left => (if ((reprOfValue left) =? 0) then (ctor Option.some [Evaluated] (evalBinary (ctor BinOp.div) a b)) else (ctor Option.some [Evaluated] (ctor Evaluated.stop (ctor Outcome.ub "an exact division with a remainder"))))) else (saturatingIntrinsic name a b))))),
-  executable: true
+      | Evaluated.found left => (if ((reprOfValue left) =? 0) then (ctor Option.some [Evaluated] (evalBinary (ctor BinOp.div) a b)) else (ctor Option.some [Evaluated] (ctor Evaluated.stop (ctor Outcome.ub "an exact division with a remainder"))))) else (saturatingIntrinsic name a b)))))
 }
 
 definition{
@@ -2253,8 +2131,7 @@ definition{
       | List.nil => (if (prim equal name "black_box" : Bool) then (ctor Option.some [Evaluated] (ctor Evaluated.found a)) else (if (prim equal name "forget" : Bool) then (ctor Option.some [Evaluated] (ctor Evaluated.found (ctor Value.unit))) else (unaryIntrinsic name a)))
       | List.cons b more => (match more
         | List.nil => (binaryIntrinsic name a b)
-        | List.cons c others => (ctor Option.none [Evaluated])))),
-  executable: true
+        | List.cons c others => (ctor Option.none [Evaluated]))))
 }
 
 definition{
@@ -2263,8 +2140,7 @@ definition{
   result: Outcome,
   body: (match (findBody (project program bodies) path)
     | Option.none => (ctor Outcome.unlinked path)
-    | Option.some callee => (ctor Outcome.running (cons (enterFrame callee values destination target false (nil Generic) caller) frames))),
-  executable: true
+    | Option.some callee => (ctor Outcome.running (cons (enterFrame callee values destination target false (nil Generic) caller) frames)))
 }
 
 definition{
@@ -2288,8 +2164,7 @@ definition{
           | Value.reference p => (ctor Outcome.ub "a const_eval_select without its arguments and its runtime function")
           | Value.function path => (match (fieldsOf packed) | Option.none => (ctor Outcome.ub "a const_eval_select without its arguments and its runtime function") | Option.some args => (callValues program frames path args destination target caller))
           | Value.text p => (ctor Outcome.ub "a const_eval_select without its arguments and its runtime function")
-          | Value.uninit => (ctor Outcome.ub "a const_eval_select without its arguments and its runtime function"))))),
-  executable: true
+          | Value.uninit => (ctor Outcome.ub "a const_eval_select without its arguments and its runtime function")))))
 }
 
 definition{
@@ -2324,8 +2199,7 @@ definition{
           | Value.reference p => (ctor Evaluated.stop (ctor Outcome.ub "a discriminant_value without a pointer to an enum and its result type"))
           | Value.function p => (ctor Evaluated.stop (ctor Outcome.ub "a discriminant_value without a pointer to an enum and its result type"))
           | Value.text p => (ctor Evaluated.stop (ctor Outcome.ub "a discriminant_value without a pointer to an enum and its result type"))
-          | Value.uninit => (ctor Evaluated.stop (ctor Outcome.ub "a discriminant_value without a pointer to an enum and its result type")))))),
-  executable: true
+          | Value.uninit => (ctor Evaluated.stop (ctor Outcome.ub "a discriminant_value without a pointer to an enum and its result type"))))))
 }
 
 definition{
@@ -2343,8 +2217,7 @@ definition{
     | Value.reference p => (ctor Option.none [Location])
     | Value.function p => (ctor Option.none [Location])
     | Value.text p => (ctor Option.none [Location])
-    | Value.uninit => (ctor Option.none [Location])),
-  executable: true
+    | Value.uninit => (ctor Option.none [Location]))
 }
 
 definition{
@@ -2373,8 +2246,7 @@ definition{
     | Value.reference p => false
     | Value.function p => false
     | Value.text p => false
-    | Value.uninit => false),
-  executable: true
+    | Value.uninit => false)
 }
 
 definition{
@@ -2383,16 +2255,14 @@ definition{
   result: Outcome,
   body: (match (writeAt frames loc stored)
     | Option.none => (ctor Outcome.ub "an atomic write to a place that holds no value")
-    | Option.some written => (finishCall written destination target result)),
-  executable: true
+    | Option.some written => (finishCall written destination target result))
 }
 
 definition{
   name: atomicCombine,
   parameters: [name : String, old : Value, v : Value],
   result: Evaluated,
-  body: (if (prim equal name "atomic_xadd" : Bool) then (evalBinary (ctor BinOp.add) old v) else (if (prim equal name "atomic_xsub" : Bool) then (evalBinary (ctor BinOp.sub) old v) else (if (prim equal name "atomic_and" : Bool) then (evalBinary (ctor BinOp.bitAnd) old v) else (if (prim equal name "atomic_or" : Bool) then (evalBinary (ctor BinOp.bitOr) old v) else (if (prim equal name "atomic_xor" : Bool) then (evalBinary (ctor BinOp.bitXor) old v) else (if (prim equal name "atomic_nand" : Bool) then (match (evalBinary (ctor BinOp.bitAnd) old v) | Evaluated.stop outcome => (ctor Evaluated.stop outcome) | Evaluated.found both => (evalUnary (ctor UnOp.not) both)) else (if (prim equal name "atomic_max" : Bool) then (match (evalBinary (ctor BinOp.ge) old v) | Evaluated.stop outcome => (ctor Evaluated.stop outcome) | Evaluated.found ordered => (if (sameValue ordered (ctor Value.boolean true)) then (ctor Evaluated.found old) else (ctor Evaluated.found v))) else (if (prim equal name "atomic_umax" : Bool) then (match (evalBinary (ctor BinOp.ge) old v) | Evaluated.stop outcome => (ctor Evaluated.stop outcome) | Evaluated.found ordered => (if (sameValue ordered (ctor Value.boolean true)) then (ctor Evaluated.found old) else (ctor Evaluated.found v))) else (if (prim equal name "atomic_min" : Bool) then (match (evalBinary (ctor BinOp.le) old v) | Evaluated.stop outcome => (ctor Evaluated.stop outcome) | Evaluated.found ordered => (if (sameValue ordered (ctor Value.boolean true)) then (ctor Evaluated.found old) else (ctor Evaluated.found v))) else (if (prim equal name "atomic_umin" : Bool) then (match (evalBinary (ctor BinOp.le) old v) | Evaluated.stop outcome => (ctor Evaluated.stop outcome) | Evaluated.found ordered => (if (sameValue ordered (ctor Value.boolean true)) then (ctor Evaluated.found old) else (ctor Evaluated.found v))) else (if (prim equal name "atomic_xchg" : Bool) then (ctor Evaluated.found v) else (ctor Evaluated.stop (ctor Outcome.undefined "an atomic operation the evaluator does not define"))))))))))))),
-  executable: true
+  body: (if (prim equal name "atomic_xadd" : Bool) then (evalBinary (ctor BinOp.add) old v) else (if (prim equal name "atomic_xsub" : Bool) then (evalBinary (ctor BinOp.sub) old v) else (if (prim equal name "atomic_and" : Bool) then (evalBinary (ctor BinOp.bitAnd) old v) else (if (prim equal name "atomic_or" : Bool) then (evalBinary (ctor BinOp.bitOr) old v) else (if (prim equal name "atomic_xor" : Bool) then (evalBinary (ctor BinOp.bitXor) old v) else (if (prim equal name "atomic_nand" : Bool) then (match (evalBinary (ctor BinOp.bitAnd) old v) | Evaluated.stop outcome => (ctor Evaluated.stop outcome) | Evaluated.found both => (evalUnary (ctor UnOp.not) both)) else (if (prim equal name "atomic_max" : Bool) then (match (evalBinary (ctor BinOp.ge) old v) | Evaluated.stop outcome => (ctor Evaluated.stop outcome) | Evaluated.found ordered => (if (sameValue ordered (ctor Value.boolean true)) then (ctor Evaluated.found old) else (ctor Evaluated.found v))) else (if (prim equal name "atomic_umax" : Bool) then (match (evalBinary (ctor BinOp.ge) old v) | Evaluated.stop outcome => (ctor Evaluated.stop outcome) | Evaluated.found ordered => (if (sameValue ordered (ctor Value.boolean true)) then (ctor Evaluated.found old) else (ctor Evaluated.found v))) else (if (prim equal name "atomic_min" : Bool) then (match (evalBinary (ctor BinOp.le) old v) | Evaluated.stop outcome => (ctor Evaluated.stop outcome) | Evaluated.found ordered => (if (sameValue ordered (ctor Value.boolean true)) then (ctor Evaluated.found old) else (ctor Evaluated.found v))) else (if (prim equal name "atomic_umin" : Bool) then (match (evalBinary (ctor BinOp.le) old v) | Evaluated.stop outcome => (ctor Evaluated.stop outcome) | Evaluated.found ordered => (if (sameValue ordered (ctor Value.boolean true)) then (ctor Evaluated.found old) else (ctor Evaluated.found v))) else (if (prim equal name "atomic_xchg" : Bool) then (ctor Evaluated.found v) else (ctor Evaluated.stop (ctor Outcome.undefined "an atomic operation the evaluator does not define")))))))))))))
 }
 
 definition{
@@ -2413,8 +2283,7 @@ definition{
               | Evaluated.found updated => (storeAndFinish frames loc updated destination target old)))
             | List.cons replacement others => (if ((prim equal name "atomic_cxchg" : Bool) || (prim equal name "atomic_cxchgweak" : Bool)) then (match (evalBinary (ctor BinOp.eq) old v)
               | Evaluated.stop outcome => outcome
-              | Evaluated.found equal => (if (sameValue equal (ctor Value.boolean true)) then (storeAndFinish frames loc replacement destination target (ctor Value.tuple (cons old (cons equal (nil Value))))) else (finishCall frames destination target (ctor Value.tuple (cons old (cons equal (nil Value))))))) else (ctor Outcome.ub "an atomic operation on a value that is not a pointer to a place")))))))),
-  executable: true
+              | Evaluated.found equal => (if (sameValue equal (ctor Value.boolean true)) then (storeAndFinish frames loc replacement destination target (ctor Value.tuple (cons old (cons equal (nil Value))))) else (finishCall frames destination target (ctor Value.tuple (cons old (cons equal (nil Value))))))) else (ctor Outcome.ub "an atomic operation on a value that is not a pointer to a place"))))))))
 }
 
 definition{
@@ -2442,8 +2311,7 @@ definition{
           | Option.none => (ctor Outcome.ub "an element of a value that is not a pointer to a slice")
           | Option.some loc => (match (pointerTo (extendAt loc (project offset magnitude)))
             | Evaluated.stop outcome => outcome
-            | Evaluated.found value => (finishCall frames destination target value)))))),
-  executable: true
+            | Evaluated.found value => (finishCall frames destination target value))))))
 }
 
 definition{
@@ -2455,16 +2323,14 @@ definition{
     | List.cons step rest => (match rest
       | List.nil => (cons (step + 1) (nil Nat))
       | List.cons next more => (cons step (bumpLast rest)))),
-  recursive_argument: steps,
-  executable: true
+  recursive_argument: steps
 }
 
 definition{
   name: nextElement,
   parameters: [loc : Location],
   result: Location,
-  body: (record Location {frame := (project loc frame), base := (project loc base), steps := (bumpLast (project loc steps)), root := (project loc root)}),
-  executable: true
+  body: (record Location {frame := (project loc frame), base := (project loc base), steps := (bumpLast (project loc steps)), root := (project loc root)})
 }
 
 definition{
@@ -2478,8 +2344,7 @@ definition{
       | Option.some value => (match (readRun frames (nextElement loc) rest)
         | Option.none => (ctor Option.none [(List Value)])
         | Option.some values => (ctor Option.some [(List Value)] (cons value values))))),
-  recursive_argument: count,
-  executable: true
+  recursive_argument: count
 }
 
 definition{
@@ -2491,8 +2356,7 @@ definition{
     | List.cons value rest => (match (writeAt frames loc value)
       | Option.none => (ctor Option.none [(List Frame)])
       | Option.some written => (writeValues written (nextElement loc) rest))),
-  recursive_argument: values,
-  executable: true
+  recursive_argument: values
 }
 
 definition{
@@ -2517,8 +2381,7 @@ definition{
                   | Option.none => (ctor Outcome.ub "a copy from a place that holds no value")
                   | Option.some read => (match (writeValues frames to read)
                     | Option.none => (ctor Outcome.ub "a copy to a place that holds no value")
-                    | Option.some written => (finishCall written destination target (ctor Value.unit))))))))))),
-  executable: true
+                    | Option.some written => (finishCall written destination target (ctor Value.unit)))))))))))
 }
 
 definition{
@@ -2530,8 +2393,7 @@ definition{
     | List.cons head rest => (match rest
       | List.nil => (nil Nat)
       | List.cons next more => (cons head (leadingSteps rest)))),
-  recursive_argument: steps,
-  executable: true
+  recursive_argument: steps
 }
 
 definition{
@@ -2543,16 +2405,14 @@ definition{
     | List.cons head rest => (match rest
       | List.nil => head
       | List.cons next more => (finalStep rest))),
-  recursive_argument: steps,
-  executable: true
+  recursive_argument: steps
 }
 
 definition{
   name: runsOverlap,
   parameters: [a : Location, b : Location, count : Nat],
   result: Bool,
-  body: (((project a frame) =? (project b frame)) && (((project a base) =? (project b base)) && ((sameSteps (leadingSteps (project a steps)) (leadingSteps (project b steps))) && (if ((finalStep (project a steps)) <=? (finalStep (project b steps))) then (not (((finalStep (project a steps)) + count) <=? (finalStep (project b steps)))) else (not (((finalStep (project b steps)) + count) <=? (finalStep (project a steps)))))))),
-  executable: true
+  body: (((project a frame) =? (project b frame)) && (((project a base) =? (project b base)) && ((sameSteps (leadingSteps (project a steps)) (leadingSteps (project b steps))) && (if ((finalStep (project a steps)) <=? (finalStep (project b steps))) then (not (((finalStep (project a steps)) + count) <=? (finalStep (project b steps)))) else (not (((finalStep (project b steps)) + count) <=? (finalStep (project a steps))))))))
 }
 
 definition{
@@ -2571,8 +2431,7 @@ definition{
             | Option.none => (copyElements frames values destination target)
             | Option.some from => (match (placeOfPointer sink)
               | Option.none => (copyElements frames values destination target)
-              | Option.some to => (if ((not ((project n magnitude) =? 0)) && (runsOverlap from to (project n magnitude))) then (ctor Outcome.ub "a copy_nonoverlapping of places that overlap") else (copyElements frames values destination target)))))))),
-  executable: true
+              | Option.some to => (if ((not ((project n magnitude) =? 0)) && (runsOverlap from to (project n magnitude))) then (ctor Outcome.ub "a copy_nonoverlapping of places that overlap") else (copyElements frames values destination target))))))))
 }
 
 definition{
@@ -2588,8 +2447,7 @@ definition{
         | Option.some a => (match (scalarOf y)
           | Option.none => (ctor Option.none [Signed])
           | Option.some b => (if ((project a magnitude) <? (project b magnitude)) then (ctor Option.some [Signed] (record Signed {negative := true, magnitude := 1})) else (if ((project b magnitude) <? (project a magnitude)) then (ctor Option.some [Signed] (record Signed {negative := false, magnitude := 1})) else (compareRuns xs ys))))))),
-  recursive_argument: left,
-  executable: true
+  recursive_argument: left
 }
 
 definition{
@@ -2614,8 +2472,7 @@ definition{
                   | Option.none => (ctor Outcome.ub "a compare_bytes past the bytes its pointer reaches")
                   | Option.some ys => (match (compareRuns xs ys)
                     | Option.none => (ctor Outcome.ub "a compare_bytes of bytes that are not initialized integers")
-                    | Option.some order => (finishCall frames destination target (ctor Value.int (compareBytesWidth) true (reprOf (compareBytesWidth) order))))))))))))),
-  executable: true
+                    | Option.some order => (finishCall frames destination target (ctor Value.int (compareBytesWidth) true (reprOf (compareBytesWidth) order)))))))))))))
 }
 
 definition{
@@ -2630,8 +2487,7 @@ definition{
         | Option.none => (ctor Outcome.ub "a ptr_offset_from of a value that is not a pointer to a place")
         | Option.some a => (match (placeOfPointer earlier)
           | Option.none => (ctor Outcome.ub "a ptr_offset_from of a value that is not a pointer to a place")
-          | Option.some b => (if (((project a frame) =? (project b frame)) && (((project a base) =? (project b base)) && (sameSteps (leadingSteps (project a steps)) (leadingSteps (project b steps))))) then (let distance : Signed := (if ((finalStep (project b steps)) <=? (finalStep (project a steps))) then (record Signed {negative := false, magnitude := (prim subtract (finalStep (project a steps)) (finalStep (project b steps)) : Nat)}) else (record Signed {negative := true, magnitude := (prim subtract (finalStep (project b steps)) (finalStep (project a steps)) : Nat)})); (if (unsigned && (project distance negative)) then (ctor Outcome.ub "a ptr_offset_from_unsigned of a pointer before its base") else (finishCall frames destination target (ctor Value.int (project program pointerWidth) (not unsigned) (reprOf (project program pointerWidth) distance))))) else (ctor Outcome.undefined "intrinsic ptr_offset_from, ptr_offset_from_unsigned: pointers the memory model does not place in one array")))))),
-  executable: true
+          | Option.some b => (if (((project a frame) =? (project b frame)) && (((project a base) =? (project b base)) && (sameSteps (leadingSteps (project a steps)) (leadingSteps (project b steps))))) then (let distance : Signed := (if ((finalStep (project b steps)) <=? (finalStep (project a steps))) then (record Signed {negative := false, magnitude := (prim subtract (finalStep (project a steps)) (finalStep (project b steps)) : Nat)}) else (record Signed {negative := true, magnitude := (prim subtract (finalStep (project b steps)) (finalStep (project a steps)) : Nat)})); (if (unsigned && (project distance negative)) then (ctor Outcome.ub "a ptr_offset_from_unsigned of a pointer before its base") else (finishCall frames destination target (ctor Value.int (project program pointerWidth) (not unsigned) (reprOf (project program pointerWidth) distance))))) else (ctor Outcome.undefined "intrinsic ptr_offset_from, ptr_offset_from_unsigned: pointers the memory model does not place in one array"))))))
 }
 
 definition{
@@ -2653,8 +2509,7 @@ definition{
         | Value.function p => (ctor Outcome.undefined "intrinsic aggregate_raw_ptr: a subrange the memory model does not place")
         | Value.text p => (ctor Outcome.undefined "intrinsic aggregate_raw_ptr: a subrange the memory model does not place")
         | Value.uninit => (ctor Outcome.undefined "intrinsic aggregate_raw_ptr: a subrange the memory model does not place")
-        | Value.tuple items => (if ((countValues items) =? length) then (finishCall frames destination target data) else (ctor Outcome.undefined "intrinsic aggregate_raw_ptr: a subrange the memory model does not place"))))),
-  executable: true
+        | Value.tuple items => (if ((countValues items) =? length) then (finishCall frames destination target data) else (ctor Outcome.undefined "intrinsic aggregate_raw_ptr: a subrange the memory model does not place")))))
 }
 
 definition{
@@ -2676,8 +2531,7 @@ definition{
         | Value.reference p => (ctor Outcome.undefined "intrinsic aggregate_raw_ptr: metadata the memory model does not place")
         | Value.function p => (ctor Outcome.undefined "intrinsic aggregate_raw_ptr: metadata the memory model does not place")
         | Value.text p => (ctor Outcome.undefined "intrinsic aggregate_raw_ptr: metadata the memory model does not place")
-        | Value.uninit => (ctor Outcome.undefined "intrinsic aggregate_raw_ptr: metadata the memory model does not place")))),
-  executable: true
+        | Value.uninit => (ctor Outcome.undefined "intrinsic aggregate_raw_ptr: metadata the memory model does not place"))))
 }
 
 definition{
@@ -2703,8 +2557,7 @@ definition{
           | Value.uninit => (ctor Outcome.undefined "intrinsic vtable_size, vtable_align: a vtable the memory model does not build")
           | Value.tuple entries => (match (nthValue entries entry)
             | Option.none => (ctor Outcome.ub "a vtable read past the vtable's entries")
-            | Option.some value => (finishCall frames destination target value)))))),
-  executable: true
+            | Option.some value => (finishCall frames destination target value))))))
 }
 
 definition{
@@ -2717,8 +2570,7 @@ definition{
       | Option.none => (ctor Outcome.unlinked name)
       | Option.some result => (match result
         | Evaluated.stop outcome => outcome
-        | Evaluated.found value => (finishCall frames destination target value))))))))))))))))),
-  executable: true
+        | Evaluated.found value => (finishCall frames destination target value)))))))))))))))))
 }
 
 definition{
@@ -2726,8 +2578,7 @@ definition{
   parameters: [layouts : (List Layout)],
   result: Nat,
   body: (match layouts | List.nil => 0 | List.cons head rest => ((countLayouts rest) + 1)),
-  recursive_argument: layouts,
-  executable: true
+  recursive_argument: layouts
 }
 
 definition{
@@ -2752,8 +2603,7 @@ definition{
       | Layout.array element count stride => (prim multiply count stride : Nat)
       | Layout.enumeration size signed names discriminants => size
       | Layout.tagged size tagAt tagBytes tagSigned niche untagged lowest highest start names discriminants variants => size
-      | Layout.ranged inner low2 high2 => 0)),
-  executable: true
+      | Layout.ranged inner low2 high2 => 0))
 }
 
 definition{
@@ -2763,8 +2613,7 @@ definition{
   body: (match count
     | Nat.zero => (nil Byte)
     | Nat.succ rest => (cons (ctor Byte.uninit) (uninitBytes rest))),
-  recursive_argument: count,
-  executable: true
+  recursive_argument: count
 }
 
 definition{
@@ -2774,8 +2623,7 @@ definition{
   body: (match size
     | Nat.zero => (nil Byte)
     | Nat.succ rest => (cons (ctor Byte.init (prim remainder n 256 0 : Nat)) (littleBytes rest (prim quotient n 256 0 : Nat)))),
-  recursive_argument: size,
-  executable: true
+  recursive_argument: size
 }
 
 definition{
@@ -2785,16 +2633,14 @@ definition{
   body: (match bytes
     | List.nil => acc
     | List.cons head rest => (reverseOnto rest (cons head acc))),
-  recursive_argument: bytes,
-  executable: true
+  recursive_argument: bytes
 }
 
 definition{
   name: orderBytes,
   parameters: [big : Bool, bytes : (List Byte)],
   result: (List Byte),
-  body: (if big then (reverseOnto bytes (nil Byte)) else bytes),
-  executable: true
+  body: (if big then (reverseOnto bytes (nil Byte)) else bytes)
 }
 
 definition{
@@ -2804,8 +2650,7 @@ definition{
   body: (match count
     | Nat.zero => (nil Byte)
     | Nat.succ rest => (cons (ctor Byte.fragment value index) (fragmentBytes value (index + 1) rest))),
-  recursive_argument: count,
-  executable: true
+  recursive_argument: count
 }
 
 definition{
@@ -2817,8 +2662,7 @@ definition{
     | List.cons head rest => (if (offset =? 0) then (match new
       | List.nil => (cons head rest)
       | List.cons lead others => (cons lead (spliceBytes rest 0 others))) else (cons head (spliceBytes rest (prim subtract offset 1 : Nat) new)))),
-  recursive_argument: bytes,
-  executable: true
+  recursive_argument: bytes
 }
 
 definition{
@@ -2830,8 +2674,7 @@ definition{
     | Nat.succ rest => (match bytes
       | List.nil => (nil Byte)
       | List.cons head others => (dropBytes rest others))),
-  recursive_argument: count,
-  executable: true
+  recursive_argument: count
 }
 
 definition{
@@ -2843,8 +2686,7 @@ definition{
     | Nat.succ rest => (match bytes
       | List.nil => (nil Byte)
       | List.cons head others => (cons head (takeBytes rest others)))),
-  recursive_argument: count,
-  executable: true
+  recursive_argument: count
 }
 
 definition{
@@ -2852,8 +2694,7 @@ definition{
   parameters: [bytes : (List Byte)],
   result: Nat,
   body: (match bytes | List.nil => 0 | List.cons head rest => ((countBytes rest) + 1)),
-  recursive_argument: bytes,
-  executable: true
+  recursive_argument: bytes
 }
 
 definition{
@@ -2868,8 +2709,7 @@ definition{
         | Option.some high => (ctor Option.some [Nat] (n + (prim multiply 256 high : Nat))))
       | Byte.fragment v i => (ctor Option.none [Nat])
       | Byte.uninit => (ctor Option.none [Nat]))),
-  recursive_argument: bytes,
-  executable: true
+  recursive_argument: bytes
 }
 
 definition{
@@ -2882,8 +2722,7 @@ definition{
       | Byte.init n => (hasFragment rest)
       | Byte.fragment v i => true
       | Byte.uninit => (hasFragment rest))),
-  recursive_argument: bytes,
-  executable: true
+  recursive_argument: bytes
 }
 
 definition{
@@ -2896,8 +2735,7 @@ definition{
       | Byte.init n => false
       | Byte.fragment v i => ((i =? index) && (fragmentsFrom (index + 1) rest))
       | Byte.uninit => false)),
-  recursive_argument: bytes,
-  executable: true
+  recursive_argument: bytes
 }
 
 definition{
@@ -2915,8 +2753,7 @@ definition{
         | List.cons v vs => (match (fieldPieces offset ats rest vs)
           | Option.none => (ctor Option.none [(List Piece)])
           | Option.some pieces => (ctor Option.some [(List Piece)] (cons (record Piece {offset := (offset + at), layout := layout, value := v}) pieces)))))),
-  recursive_argument: layouts,
-  executable: true
+  recursive_argument: layouts
 }
 
 definition{
@@ -2926,8 +2763,7 @@ definition{
   body: (match values
     | List.nil => (nil Piece)
     | List.cons v rest => (cons (record Piece {offset := offset, layout := element, value := v}) (elementPieces (offset + stride) stride element rest))),
-  recursive_argument: values,
-  executable: true
+  recursive_argument: values
 }
 
 definition{
@@ -2937,8 +2773,7 @@ definition{
   body: (match front
     | List.nil => back
     | List.cons head rest => (cons head (appendPieces rest back))),
-  recursive_argument: front,
-  executable: true
+  recursive_argument: front
 }
 
 definition{
@@ -2950,8 +2785,7 @@ definition{
     | List.cons head rest => (if (prim equal head name : Bool) then (ctor Option.some [Nat] 0) else (match (nameIndex rest name)
       | Option.none => (ctor Option.none [Nat])
       | Option.some i => (ctor Option.some [Nat] (i + 1))))),
-  recursive_argument: names,
-  executable: true
+  recursive_argument: names
 }
 
 definition{
@@ -2963,8 +2797,7 @@ definition{
     | List.cons head rest => (if (signedEqual head tag) then (ctor Option.some [Nat] 0) else (match (discriminantIndex rest tag)
       | Option.none => (ctor Option.none [Nat])
       | Option.some i => (ctor Option.some [Nat] (i + 1))))),
-  recursive_argument: discriminants,
-  executable: true
+  recursive_argument: discriminants
 }
 
 definition{
@@ -2974,8 +2807,7 @@ definition{
   body: (match names
     | List.nil => (ctor Option.none [String])
     | List.cons head rest => (if (index =? 0) then (ctor Option.some [String] head) else (nthString rest (prim subtract index 1 : Nat)))),
-  recursive_argument: names,
-  executable: true
+  recursive_argument: names
 }
 
 definition{
@@ -2985,8 +2817,7 @@ definition{
   body: (match values
     | List.nil => (ctor Option.none [Signed])
     | List.cons head rest => (if (index =? 0) then (ctor Option.some [Signed] head) else (nthSigned rest (prim subtract index 1 : Nat)))),
-  recursive_argument: values,
-  executable: true
+  recursive_argument: values
 }
 
 definition{
@@ -2996,24 +2827,21 @@ definition{
   body: (match layouts
     | List.nil => (ctor Option.none [Layout])
     | List.cons head rest => (if (index =? 0) then (ctor Option.some [Layout] head) else (nthLayout rest (prim subtract index 1 : Nat)))),
-  recursive_argument: layouts,
-  executable: true
+  recursive_argument: layouts
 }
 
 definition{
   name: variantTag,
   parameters: [tagBytes : Nat, niche : Bool, untagged : Nat, lowest : Nat, start : Nat, index : Nat, discriminant : Signed],
   result: (Option Nat),
-  body: (if niche then (if (index =? untagged) then (ctor Option.none [Nat]) else (ctor Option.some [Nat] (wrapBits (prim multiply 8 tagBytes : Nat) (start + (prim subtract index lowest : Nat))))) else (ctor Option.some [Nat] (reprOf (prim multiply 8 tagBytes : Nat) discriminant))),
-  executable: true
+  body: (if niche then (if (index =? untagged) then (ctor Option.none [Nat]) else (ctor Option.some [Nat] (wrapBits (prim multiply 8 tagBytes : Nat) (start + (prim subtract index lowest : Nat))))) else (ctor Option.some [Nat] (reprOf (prim multiply 8 tagBytes : Nat) discriminant)))
 }
 
 definition{
   name: tagVariant,
   parameters: [tagBytes : Nat, tagSigned : Bool, niche : Bool, untagged : Nat, lowest : Nat, highest : Nat, start : Nat, discriminants : (List Signed), tag : Nat],
   result: (Option Nat),
-  body: (if niche then (let relative : Nat := (wrapBits (prim multiply 8 tagBytes : Nat) (prim subtract (tag + (pow2 (prim multiply 8 tagBytes : Nat))) start : Nat)); (if (relative <=? (prim subtract highest lowest : Nat)) then (ctor Option.some [Nat] (lowest + relative)) else (ctor Option.some [Nat] untagged))) else (discriminantIndex discriminants (signedOf (prim multiply 8 tagBytes : Nat) tagSigned tag))),
-  executable: true
+  body: (if niche then (let relative : Nat := (wrapBits (prim multiply 8 tagBytes : Nat) (prim subtract (tag + (pow2 (prim multiply 8 tagBytes : Nat))) start : Nat)); (if (relative <=? (prim subtract highest lowest : Nat)) then (ctor Option.some [Nat] (lowest + relative)) else (ctor Option.some [Nat] untagged))) else (discriminantIndex discriminants (signedOf (prim multiply 8 tagBytes : Nat) tagSigned tag)))
 }
 
 definition{
@@ -3044,8 +2872,7 @@ definition{
     | Value.reference p => (ctor Option.none [(List Piece)])
     | Value.function p => (ctor Option.none [(List Piece)])
     | Value.text p => (ctor Option.none [(List Piece)])
-    | Value.uninit => (ctor Option.none [(List Piece)])),
-  executable: true
+    | Value.uninit => (ctor Option.none [(List Piece)]))
 }
 
 definition{
@@ -3067,8 +2894,7 @@ definition{
     | Value.reference p => bytes
     | Value.function p => bytes
     | Value.text p => bytes
-    | Value.uninit => bytes),
-  executable: true
+    | Value.uninit => bytes)
 }
 
 definition{
@@ -3086,8 +2912,7 @@ definition{
     | Layout.ranged base low high => ((layoutWeight base) + 1)
     | Layout.tagged size tagAt tagBytes tagSigned niche untagged lowest highest start names discriminants variants => ((layoutsWeight variants) + 1)),
   mutual: LayoutWeight,
-  recursive_argument: layout,
-  executable: true
+  recursive_argument: layout
 }
 
 definition{
@@ -3098,8 +2923,7 @@ definition{
     | List.nil => 0
     | List.cons head rest => ((layoutWeight head) + (layoutsWeight rest))),
   mutual: LayoutWeight,
-  recursive_argument: layouts,
-  executable: true
+  recursive_argument: layouts
 }
 
 definition{
@@ -3119,8 +2943,7 @@ definition{
     | Value.text content => 1
     | Value.uninit => 1),
   mutual: ValueNodes,
-  recursive_argument: value,
-  executable: true
+  recursive_argument: value
 }
 
 definition{
@@ -3131,8 +2954,7 @@ definition{
     | List.nil => 0
     | List.cons head rest => ((valueNodes head) + (valuesNodes rest))),
   mutual: ValueNodes,
-  recursive_argument: values,
-  executable: true
+  recursive_argument: values
 }
 
 definition{
@@ -3142,16 +2964,14 @@ definition{
   body: (match exponent
     | Nat.zero => 1
     | Nat.succ rest => (prim multiply base (powerOf base rest) : Nat)),
-  recursive_argument: exponent,
-  executable: true
+  recursive_argument: exponent
 }
 
 definition{
   name: pinBound,
   parameters: [returned : Value, locals : (List Value)],
   result: Nat,
-  body: ((prim multiply 2 (powerOf ((valueNodes returned) + ((valuesNodes locals) + 1)) ((countValues locals) + 1)) : Nat) + 1),
-  executable: true
+  body: ((prim multiply 2 (powerOf ((valueNodes returned) + ((valuesNodes locals) + 1)) ((countValues locals) + 1)) : Nat) + 1)
 }
 
 definition{
@@ -3322,8 +3142,7 @@ definition{
           | Value.function p => (ctor Encoded.stop (ctor Outcome.undefined "a transmute of a value its layout does not hold"))
           | Value.text p => (ctor Encoded.stop (ctor Outcome.undefined "a transmute of a value its layout does not hold")))
         | Layout.ranged base low high => (encodeWork rest big (cons (record Piece {offset := (project piece offset), layout := base, value := (project piece value)}) work) bytes))))),
-  recursive_argument: bound,
-  executable: true
+  recursive_argument: bound
 }
 
 definition{
@@ -3335,8 +3154,7 @@ definition{
     | List.cons layout others => (match offsets
       | List.nil => rest
       | List.cons at ats => (cons (ctor Task.piece (offset + at) layout) (fieldTasks offset ats others rest)))),
-  recursive_argument: layouts,
-  executable: true
+  recursive_argument: layouts
 }
 
 definition{
@@ -3346,8 +3164,7 @@ definition{
   body: (match count
     | Nat.zero => rest
     | Nat.succ more => (cons (ctor Task.piece offset element) (elementTasks more (offset + stride) stride element rest))),
-  recursive_argument: count,
-  executable: true
+  recursive_argument: count
 }
 
 definition{
@@ -3359,8 +3176,7 @@ definition{
     | Nat.succ rest => (match stack
       | List.nil => acc
       | List.cons v vs => (takeOnto rest vs (cons v acc)))),
-  recursive_argument: count,
-  executable: true
+  recursive_argument: count
 }
 
 definition{
@@ -3372,8 +3188,7 @@ definition{
     | Nat.succ rest => (match stack
       | List.nil => (nil Value)
       | List.cons v vs => (dropValues rest vs))),
-  recursive_argument: count,
-  executable: true
+  recursive_argument: count
 }
 
 definition{
@@ -3385,16 +3200,14 @@ definition{
     | List.cons name others => (match discriminants
       | List.nil => (ctor Option.none [Value])
       | List.cons d ds => (if (signedEqual d tag) then (ctor Option.some [Value] (ctor Value.adt name d (nil Value))) else (variantOf others ds tag)))),
-  recursive_argument: names,
-  executable: true
+  recursive_argument: names
 }
 
 definition{
   name: validChar,
   parameters: [code : Nat],
   result: Bool,
-  body: ((code <=? 1114111) && (((code + 1) <=? 55296) || (57344 <=? code))),
-  executable: true
+  body: ((code <=? 1114111) && (((code + 1) <=? 55296) || (57344 <=? code)))
 }
 
 definition{
@@ -3451,8 +3264,7 @@ definition{
                   | Option.none => (ctor Evaluated.stop (ctor Outcome.ub "a transmute to an enum of a tag none of its variants has"))
                   | Option.some chosen => (decodeWork rest big bytes (cons (ctor Task.piece offset chosen) (cons (ctor Task.variant name discriminant) tasks)) stack))))))
           | Layout.ranged base low high => (decodeWork rest big bytes (cons (ctor Task.piece offset base) (cons (ctor Task.check low high) tasks)) stack)))))),
-  recursive_argument: bound,
-  executable: true
+  recursive_argument: bound
 }
 
 definition{
@@ -3461,8 +3273,7 @@ definition{
   result: Evaluated,
   body: (if ((layoutSize source) =? (layoutSize target2)) then (match (encodeWork ((layoutWeight source) + 1) big (cons (record Piece {offset := 0, layout := source, value := value}) (nil Piece)) (uninitBytes (layoutSize source)))
     | Encoded.stop outcome => (ctor Evaluated.stop outcome)
-    | Encoded.found bytes => (decodeWork ((prim multiply 2 (layoutWeight target2) : Nat) + 1) big bytes (cons (ctor Task.piece 0 target2) (nil Task)) (nil Value))) else (ctor Evaluated.stop (ctor Outcome.ub "a transmute between types of different sizes"))),
-  executable: true
+    | Encoded.found bytes => (decodeWork ((prim multiply 2 (layoutWeight target2) : Nat) + 1) big bytes (cons (ctor Task.piece 0 target2) (nil Task)) (nil Value))) else (ctor Evaluated.stop (ctor Outcome.ub "a transmute between types of different sizes")))
 }
 
 definition{
@@ -3482,16 +3293,14 @@ definition{
           | Byte.uninit => (ctor Option.none [Bool]))
         | Byte.fragment v i => (ctor Option.none [Bool])
         | Byte.uninit => (ctor Option.none [Bool])))),
-  recursive_argument: left,
-  executable: true
+  recursive_argument: left
 }
 
 definition{
   name: encodeValue,
   parameters: [big : Bool, layout : Layout, value : Value],
   result: Encoded,
-  body: (encodeWork ((layoutWeight layout) + 1) big (cons (record Piece {offset := 0, layout := layout, value := value}) (nil Piece)) (uninitBytes (layoutSize layout))),
-  executable: true
+  body: (encodeWork ((layoutWeight layout) + 1) big (cons (record Piece {offset := 0, layout := layout, value := value}) (nil Piece)) (uninitBytes (layoutSize layout)))
 }
 
 definition{
@@ -3512,8 +3321,7 @@ definition{
               | Encoded.stop outcome => outcome
               | Encoded.found ys => (match (sameBytes xs ys)
                 | Option.none => (ctor Outcome.ub "a raw_eq of bytes that are uninitialized or a pointer's")
-                | Option.some same => (finishCall frames destination target (ctor Value.boolean same))))))))),
-  executable: true
+                | Option.some same => (finishCall frames destination target (ctor Value.boolean same)))))))))
 }
 
 definition{
@@ -3525,8 +3333,7 @@ definition{
     | Nat.succ rest => (match (writeAt frames loc value)
       | Option.none => (ctor Option.none [(List Frame)])
       | Option.some written => (writeRun written (record Location {frame := (project loc frame), base := (project loc base), steps := (bumpLast (project loc steps)), root := (project loc root)}) value rest))),
-  recursive_argument: count,
-  executable: true
+  recursive_argument: count
 }
 
 definition{
@@ -3549,8 +3356,7 @@ definition{
                 | Evaluated.stop outcome => outcome
                 | Evaluated.found filled => (match (writeRun frames loc filled (project n magnitude))
                   | Option.none => (ctor Outcome.ub "a write_bytes to a place that holds no value")
-                  | Option.some written => (finishCall written destination target (ctor Value.unit)))))))))),
-  executable: true
+                  | Option.some written => (finishCall written destination target (ctor Value.unit))))))))))
 }
 
 definition{
@@ -3560,8 +3366,7 @@ definition{
   body: (match values
     | List.nil => rest
     | List.cons v vs => (cons (ctor Pin.visit v) (visitTasks vs rest))),
-  recursive_argument: values,
-  executable: true
+  recursive_argument: values
 }
 
 definition{
@@ -3594,8 +3399,7 @@ definition{
         | Pin.pin => (match stack
           | List.nil => (ctor Evaluated.stop (ctor Outcome.ub "a constant with no value"))
           | List.cons v vs => (pinWork rest depth frames tasks (cons (ctor Value.reference v) vs)))))),
-  recursive_argument: bound,
-  executable: true
+  recursive_argument: bound
 }
 
 definition{
@@ -3614,8 +3418,7 @@ definition{
             | List.nil => (ctor Option.none [Nat])
             | List.cons c others => (match (floatBitsOf c)
               | Option.none => (ctor Option.none [Nat])
-              | Option.some z => (if (prim equal op "fma" : Bool) then (ctor Option.some [Nat] (Prelude::floatFma e m x y z)) else (ctor Option.none [Nat]))))))))))))))))))))),
-  executable: true
+              | Option.some z => (if (prim equal op "fma" : Bool) then (ctor Option.some [Nat] (Prelude::floatFma e m x y z)) else (ctor Option.none [Nat])))))))))))))))))))))
 }
 
 definition{
@@ -3624,8 +3427,7 @@ definition{
   result: (Option Span),
   body: (match (project (project frame body) tracked)
     | Option.none => (ctor Option.none [Span])
-    | Option.some tracked => (if tracked then (project frame caller) else site)),
-  executable: true
+    | Option.some tracked => (if tracked then (project frame caller) else site))
 }
 
 definition{
@@ -3641,8 +3443,7 @@ definition{
     | Layout.array element count stride => (ctor Option.none [(List Layout)])
     | Layout.enumeration size signed names discriminants => (ctor Option.none [(List Layout)])
     | Layout.tagged size tagAt tagBytes tagSigned niche untagged lowest highest start names discriminants variants => (ctor Option.none [(List Layout)])
-    | Layout.ranged base low high => (ctor Option.none [(List Layout)])),
-  executable: true
+    | Layout.ranged base low high => (ctor Option.none [(List Layout)]))
 }
 
 definition{
@@ -3667,8 +3468,7 @@ definition{
       | Layout.enumeration size signed names discriminants => (ctor Option.none [Value])
       | Layout.tagged size tagAt tagBytes tagSigned niche untagged lowest highest start names discriminants variants => (ctor Option.none [Value])
       | Layout.ranged base low high => (textAtLayout rest base text))),
-  recursive_argument: bound,
-  executable: true
+  recursive_argument: bound
 }
 
 definition{
@@ -3684,8 +3484,7 @@ definition{
     | Layout.array element count stride => (ctor Option.none [Value])
     | Layout.enumeration size signed names discriminants => (ctor Option.none [Value])
     | Layout.tagged size tagAt tagBytes tagSigned niche untagged lowest highest start names discriminants variants => (ctor Option.none [Value])
-    | Layout.ranged base low high => (ctor Option.none [Value])),
-  executable: true
+    | Layout.ranged base low high => (ctor Option.none [Value]))
 }
 
 definition{
@@ -3696,8 +3495,7 @@ definition{
     | Option.none => (ctor Option.none [Value])
     | Option.some layouts => (match layouts
       | List.nil => (if ((layoutSize layout) =? 0) then (ctor Option.some [Value] (ctor Value.adt "" (record Signed {negative := false, magnitude := 0}) (nil Value))) else (ctor Option.none [Value]))
-      | List.cons head rest => (ctor Option.none [Value]))),
-  executable: true
+      | List.cons head rest => (ctor Option.none [Value])))
 }
 
 definition{
@@ -3711,8 +3509,7 @@ definition{
       | Option.some value => (match (locationFields rest (index + 1) fileAt lineAt columnAt span)
         | Option.none => (ctor Option.none [(List Value)])
         | Option.some values => (ctor Option.some [(List Value)] (cons value values))))),
-  recursive_argument: layouts,
-  executable: true
+  recursive_argument: layouts
 }
 
 definition{
@@ -3723,8 +3520,7 @@ definition{
     | Option.none => (ctor Option.none [Value])
     | Option.some layouts => (match (locationFields layouts 0 fileAt lineAt columnAt span)
       | Option.none => (ctor Option.none [Value])
-      | Option.some values => (ctor Option.some [Value] (ctor Value.adt "" (record Signed {negative := false, magnitude := 0}) values)))),
-  executable: true
+      | Option.some values => (ctor Option.some [Value] (ctor Value.adt "" (record Signed {negative := false, magnitude := 0}) values))))
 }
 
 definition{
@@ -3820,8 +3616,7 @@ definition{
         | List.nil => (ctor Outcome.ub "a transmute of no value")
         | List.cons value others => (match (transmuteValue (project program bigEndian) source target2 value)
           | Evaluated.stop outcome => outcome
-          | Evaluated.found result => (finishCall frames destination target result))))))),
-  executable: true
+          | Evaluated.found result => (finishCall frames destination target result)))))))
 }
 
 definition{
@@ -3844,8 +3639,7 @@ definition{
               | Option.none => (ctor Outcome.ub "a return into a place that holds no value")
               | Option.some written => (match written
                 | List.nil => (ctor Outcome.ub "a return with no frame")
-                | List.cons back others => (ctor Outcome.running (cons (moveTo back block) others))))))))))),
-  executable: true
+                | List.cons back others => (ctor Outcome.running (cons (moveTo back block) others)))))))))))
 }
 
 definition{
@@ -3877,8 +3671,7 @@ definition{
         | Value.function p => (ctor Outcome.ub "an assert on a value that is not a bool")
         | Value.text p => (ctor Outcome.ub "an assert on a value that is not a bool")
         | Value.uninit => (ctor Outcome.ub "a read of an uninitialized value")))
-    | Terminator.other kind text => (ctor Outcome.undefined kind)),
-  executable: true
+    | Terminator.other kind text => (ctor Outcome.undefined kind))
 }
 
 definition{
@@ -3906,8 +3699,7 @@ definition{
         | Option.some layout => (match (evalOperand program frames inner)
           | Evaluated.stop outcome => outcome
           | Evaluated.found a => (assignEvaluated frames target (transmuteValue (project program bigEndian) source layout a)))))
-    | Rvalue.other a b => (assignEvaluated frames target (evalRvalue program frames value))),
-  executable: true
+    | Rvalue.other a b => (assignEvaluated frames target (evalRvalue program frames value)))
 }
 
 definition{
@@ -3925,8 +3717,7 @@ definition{
     | Value.reference p => false
     | Value.function p => false
     | Value.text p => false
-    | Value.uninit => true),
-  executable: true
+    | Value.uninit => true)
 }
 
 definition{
@@ -3939,8 +3730,7 @@ definition{
       | Option.none => (ctor Outcome.ub "a static with no frame of globals")
       | Option.some bottom => (match (nthValue (project bottom locals) index)
         | Option.none => (ctor Outcome.ub "a static the frame of globals holds no place for")
-        | Option.some held => (assignValue (if (isUninit held) then (setFrame frames 0 index initial) else frames) address (ctor Value.pointer 0 index (nil Nat)))))),
-  executable: true
+        | Option.some held => (assignValue (if (isUninit held) then (setFrame frames 0 index initial) else frames) address (ctor Value.pointer 0 index (nil Nat))))))
 }
 
 definition{
@@ -3952,8 +3742,7 @@ definition{
     | Statement.marker kind => (ctor Outcome.running (replaceTop frames (advanceFrame frame)))
     | Statement.assume condition => (ctor Outcome.running (replaceTop frames (advanceFrame frame)))
     | Statement.global index value address => (evalGlobal frames index value address)
-    | Statement.other kind text => (ctor Outcome.undefined kind)),
-  executable: true
+    | Statement.other kind text => (ctor Outcome.undefined kind))
 }
 
 definition{
@@ -3966,8 +3755,7 @@ definition{
       | Option.none => (ctor Outcome.ub "a jump to a block the body does not have")
       | Option.some block => (match (nthStatement (project block statements) (project frame statement))
         | Option.some statement => (evalStatement program frames frame statement)
-        | Option.none => (evalTerminator program frames frame (project block terminator))))),
-  executable: true
+        | Option.none => (evalTerminator program frames frame (project block terminator)))))
 }
 
 definition{
@@ -3985,16 +3773,14 @@ definition{
       | Outcome.unlinked path => (ctor Outcome.unlinked path)
       | Outcome.aborted => (ctor Outcome.aborted)
       | Outcome.exhausted => (ctor Outcome.exhausted))),
-  recursive_argument: fuel,
-  executable: true
+  recursive_argument: fuel
 }
 
 definition{
   name: globalsFrame,
   parameters: [count : Nat],
   result: Frame,
-  body: (record Frame {body := (record Body {path := "", arity := 0, locals := (nil Ty), blocks := (nil Block), entry := 0, tracked := (ctor Option.some [Bool] false)}), block := 0, statement := 0, locals := (uninits count), destination := (record Place {base := 0, projection := (nil Proj)}), target := (ctor Option.none [Nat]), pinned := false, generics := (nil Generic), exposed := (nil Value), caller := (ctor Option.none [Span])}),
-  executable: true
+  body: (record Frame {body := (record Body {path := "", arity := 0, locals := (nil Ty), blocks := (nil Block), entry := 0, tracked := (ctor Option.some [Bool] false)}), block := 0, statement := 0, locals := (uninits count), destination := (record Place {base := 0, projection := (nil Proj)}), target := (ctor Option.none [Nat]), pinned := false, generics := (nil Generic), exposed := (nil Value), caller := (ctor Option.none [Span])})
 }
 
 definition{
@@ -4003,8 +3789,7 @@ definition{
   result: Outcome,
   body: (match (findBody (project program bodies) path)
     | Option.none => (ctor Outcome.unlinked path)
-    | Option.some callee => (runFrames fuel program (cons (enterFrame callee args (record Place {base := 0, projection := (nil Proj)}) (ctor Option.none [Nat]) false (nil Generic) (ctor Option.none [Span])) (cons (globalsFrame (project program globals)) (nil Frame))))),
-  executable: true
+    | Option.some callee => (runFrames fuel program (cons (enterFrame callee args (record Place {base := 0, projection := (nil Proj)}) (ctor Option.none [Nat]) false (nil Generic) (ctor Option.none [Span])) (cons (globalsFrame (project program globals)) (nil Frame)))))
 }
 \end{semanticmodule}
 \end{lexlean}

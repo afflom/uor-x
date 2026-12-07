@@ -38,8 +38,7 @@ definition{
   name: nthValue,
   parameters: [values : (List Syntax::Value), index : Nat],
   result: (Option Syntax::Value),
-  body: (prim index values index : (Option Syntax::Value)),
-  executable: true
+  body: (prim index values index : (Option Syntax::Value))
 }
 
 definition{
@@ -49,8 +48,7 @@ definition{
   body: (match values
     | List.nil => (nil Syntax::Value)
     | List.cons head rest => (if (index =? 0) then (cons value rest) else (cons head (setValue rest (prim subtract index 1 : Nat) value)))),
-  recursive_argument: values,
-  executable: true
+  recursive_argument: values
 }
 
 definition{
@@ -58,8 +56,7 @@ definition{
   parameters: [values : (List Syntax::Value)],
   result: Nat,
   body: (match values | List.nil => 0 | List.cons head rest => ((countValues rest) + 1)),
-  recursive_argument: values,
-  executable: true
+  recursive_argument: values
 }
 
 definition{
@@ -69,8 +66,7 @@ definition{
   body: (match count
     | Nat.zero => (nil Syntax::Value)
     | Nat.succ rest => (cons (ctor Syntax::Value.uninit) (uninits rest))),
-  recursive_argument: count,
-  executable: true
+  recursive_argument: count
 }
 
 definition{
@@ -80,8 +76,7 @@ definition{
   body: (match front
     | List.nil => back
     | List.cons head rest => (cons head (appendValues rest back))),
-  recursive_argument: front,
-  executable: true
+  recursive_argument: front
 }
 
 definition{
@@ -91,8 +86,7 @@ definition{
   body: (match steps
     | List.nil => (cons step (nil Nat))
     | List.cons head rest => (cons head (snoc rest step))),
-  recursive_argument: steps,
-  executable: true
+  recursive_argument: steps
 }
 
 definition{
@@ -111,8 +105,7 @@ definition{
     | Syntax::Value.closure cp cq => (ctor Option.none [(List Syntax::Value)])
     | Syntax::Value.function p => (ctor Option.none [(List Syntax::Value)])
     | Syntax::Value.text p => (ctor Option.none [(List Syntax::Value)])
-    | Syntax::Value.uninit => (ctor Option.none [(List Syntax::Value)])),
-  executable: true
+    | Syntax::Value.uninit => (ctor Option.none [(List Syntax::Value)]))
 }
 
 definition{
@@ -131,8 +124,7 @@ definition{
     | Syntax::Value.closure cp cq => (ctor Syntax::Value.tuple fields)
     | Syntax::Value.function p => (ctor Syntax::Value.tuple fields)
     | Syntax::Value.text p => (ctor Syntax::Value.tuple fields)
-    | Syntax::Value.uninit => (ctor Syntax::Value.tuple fields)),
-  executable: true
+    | Syntax::Value.uninit => (ctor Syntax::Value.tuple fields))
 }
 
 definition{
@@ -146,8 +138,7 @@ definition{
       | Option.some fields => (match (nthValue fields step)
         | Option.none => (ctor Option.none [Syntax::Value])
         | Option.some inner => (readSteps rest inner)))),
-  recursive_argument: steps,
-  executable: true
+  recursive_argument: steps
 }
 
 definition{
@@ -177,8 +168,7 @@ definition{
         | Option.some inner => (match (writeSteps rest inner replacement)
           | Option.none => (ctor Option.none [Syntax::Value])
           | Option.some updated => (ctor Option.some [Syntax::Value] (withFields value (setValue padded step updated)))))))),
-  recursive_argument: steps,
-  executable: true
+  recursive_argument: steps
 }
 
 definition{
@@ -190,8 +180,7 @@ definition{
     | Nat.succ rest => (match values
       | List.nil => (nil Syntax::Value)
       | List.cons v vs => (cons v (takeValues rest vs)))),
-  recursive_argument: count,
-  executable: true
+  recursive_argument: count
 }
 
 definition{
@@ -203,8 +192,7 @@ definition{
     | Nat.succ rest => (match values
       | List.nil => (nil Syntax::Value)
       | List.cons v vs => (skipValues rest vs))),
-  recursive_argument: count,
-  executable: true
+  recursive_argument: count
 }
 
 definition{
@@ -214,8 +202,7 @@ definition{
   body: (match count
     | Nat.zero => (nil Syntax::Value)
     | Nat.succ rest => (cons value (repeatValue rest value))),
-  recursive_argument: count,
-  executable: true
+  recursive_argument: count
 }
 
 definition{
@@ -223,24 +210,21 @@ definition{
   parameters: [frames : (List Syntax::Frame)],
   result: Nat,
   body: (match frames | List.nil => 0 | List.cons head rest => ((countFrames rest) + 1)),
-  recursive_argument: frames,
-  executable: true
+  recursive_argument: frames
 }
 
 definition{
   name: nthStatement,
   parameters: [statements : (List Syntax::Statement), index : Nat],
   result: (Option Syntax::Statement),
-  body: (prim index statements index : (Option Syntax::Statement)),
-  executable: true
+  body: (prim index statements index : (Option Syntax::Statement))
 }
 
 definition{
   name: nthBlock,
   parameters: [blocks : (List Syntax::Block), index : Nat],
   result: (Option Syntax::Block),
-  body: (prim index blocks index : (Option Syntax::Block)),
-  executable: true
+  body: (prim index blocks index : (Option Syntax::Block))
 }
 
 definition{
@@ -250,8 +234,7 @@ definition{
   body: (match bodies
     | List.nil => (ctor Option.none [Syntax::Body])
     | List.cons head rest => (if (prim equal (project head path) path : Bool) then (ctor Option.some [Syntax::Body] head) else (findBody rest path))),
-  recursive_argument: bodies,
-  executable: true
+  recursive_argument: bodies
 }
 
 definition{
@@ -261,8 +244,7 @@ definition{
   body: (match bindings
     | List.nil => (ctor Option.none [String])
     | List.cons head rest => (if (prim equal (project head name) name : Bool) then (ctor Option.some [String] (project head path)) else (findBinding rest name))),
-  recursive_argument: bindings,
-  executable: true
+  recursive_argument: bindings
 }
 
 definition{
@@ -272,8 +254,7 @@ definition{
   body: (match arms
     | List.nil => otherwise
     | List.cons arm rest => (if (((project arm value) =? repr) || ((not (project value negative)) && ((project arm value) =? (project value magnitude)))) then (project arm target) else (switchTarget rest value repr otherwise))),
-  recursive_argument: arms,
-  executable: true
+  recursive_argument: arms
 }
 
 definition{
@@ -292,8 +273,7 @@ definition{
     | Syntax::Value.closure cp cq => 0
     | Syntax::Value.function p => 0
     | Syntax::Value.text p => 0
-    | Syntax::Value.uninit => 0),
-  executable: true
+    | Syntax::Value.uninit => 0)
 }
 
 definition{
@@ -312,24 +292,21 @@ definition{
     | Syntax::Value.closure cp cq => (ctor Option.none [Syntax::Signed])
     | Syntax::Value.function path => (ctor Option.none [Syntax::Signed])
     | Syntax::Value.text content => (ctor Option.none [Syntax::Signed])
-    | Syntax::Value.uninit => (ctor Option.none [Syntax::Signed])),
-  executable: true
+    | Syntax::Value.uninit => (ctor Option.none [Syntax::Signed]))
 }
 
 definition{
   name: boolValue,
   parameters: [b : Bool],
   result: Evaluated,
-  body: (ctor Evaluated.found (ctor Syntax::Value.boolean b)),
-  executable: true
+  body: (ctor Evaluated.found (ctor Syntax::Value.boolean b))
 }
 
 definition{
   name: orderingOf,
   parameters: [a : Syntax::Signed, b : Syntax::Signed],
   result: Syntax::Value,
-  body: (if (Bits::signedLess a b) then (ctor Syntax::Value.adt "Less" (record Syntax::Signed {negative := true, magnitude := 1}) (nil Syntax::Value)) else (if (Bits::signedEqual a b) then (ctor Syntax::Value.adt "Equal" (record Syntax::Signed {negative := false, magnitude := 0}) (nil Syntax::Value)) else (ctor Syntax::Value.adt "Greater" (record Syntax::Signed {negative := false, magnitude := 1}) (nil Syntax::Value)))),
-  executable: true
+  body: (if (Bits::signedLess a b) then (ctor Syntax::Value.adt "Less" (record Syntax::Signed {negative := true, magnitude := 1}) (nil Syntax::Value)) else (if (Bits::signedEqual a b) then (ctor Syntax::Value.adt "Equal" (record Syntax::Signed {negative := false, magnitude := 0}) (nil Syntax::Value)) else (ctor Syntax::Value.adt "Greater" (record Syntax::Signed {negative := false, magnitude := 1}) (nil Syntax::Value))))
 }
 
 definition{
@@ -362,8 +339,7 @@ definition{
     | Syntax::BinOp.ge => (boolValue (Bits::signedAtMost b a))
     | Syntax::BinOp.gt => (boolValue (Bits::signedLess b a))
     | Syntax::BinOp.cmp => (ctor Evaluated.found (orderingOf a b))
-    | Syntax::BinOp.offset => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp::Offset"))),
-  executable: true
+    | Syntax::BinOp.offset => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp::Offset")))
 }
 
 definition{
@@ -396,40 +372,35 @@ definition{
     | Syntax::BinOp.shr => (evalCompare op (Bits::signedOf bits signed a) (Bits::signedOf bits signed b))
     | Syntax::BinOp.shrUnchecked => (evalCompare op (Bits::signedOf bits signed a) (Bits::signedOf bits signed b))
     | Syntax::BinOp.cmp => (evalCompare op (Bits::signedOf bits signed a) (Bits::signedOf bits signed b))
-    | Syntax::BinOp.offset => (evalCompare op (Bits::signedOf bits signed a) (Bits::signedOf bits signed b))),
-  executable: true
+    | Syntax::BinOp.offset => (evalCompare op (Bits::signedOf bits signed a) (Bits::signedOf bits signed b)))
 }
 
 definition{
   name: intValue,
   parameters: [bits : Nat, signed : Bool, value : Syntax::Signed],
   result: Syntax::Value,
-  body: (ctor Syntax::Value.int bits signed (Bits::reprOf bits value)),
-  executable: true
+  body: (ctor Syntax::Value.int bits signed (Bits::reprOf bits value))
 }
 
 definition{
   name: exactValue,
   parameters: [bits : Nat, signed : Bool, value : Syntax::Signed],
   result: Evaluated,
-  body: (if (Bits::fitsIn bits signed value) then (ctor Evaluated.found (intValue bits signed value)) else (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an unchecked operation overflowed"))),
-  executable: true
+  body: (if (Bits::fitsIn bits signed value) then (ctor Evaluated.found (intValue bits signed value)) else (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an unchecked operation overflowed")))
 }
 
 definition{
   name: flaggedValue,
   parameters: [bits : Nat, signed : Bool, value : Syntax::Signed],
   result: Evaluated,
-  body: (ctor Evaluated.found (ctor Syntax::Value.tuple (cons (intValue bits signed value) (cons (ctor Syntax::Value.boolean (not (Bits::fitsIn bits signed value))) (nil Syntax::Value))))),
-  executable: true
+  body: (ctor Evaluated.found (ctor Syntax::Value.tuple (cons (intValue bits signed value) (cons (ctor Syntax::Value.boolean (not (Bits::fitsIn bits signed value))) (nil Syntax::Value)))))
 }
 
 definition{
   name: evalDivide,
   parameters: [bits : Nat, signed : Bool, a : Syntax::Signed, b : Syntax::Signed, remainder : Bool],
   result: Evaluated,
-  body: (if ((project b magnitude) =? 0) then (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a division by zero")) else (let q : Syntax::Signed := (Bits::signedQuotient a b); (if (Bits::fitsIn bits signed q) then (ctor Evaluated.found (intValue bits signed (if remainder then (Bits::signedRemainder a b) else q))) else (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a division that overflows"))))),
-  executable: true
+  body: (if ((project b magnitude) =? 0) then (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a division by zero")) else (let q : Syntax::Signed := (Bits::signedQuotient a b); (if (Bits::fitsIn bits signed q) then (ctor Evaluated.found (intValue bits signed (if remainder then (Bits::signedRemainder a b) else q))) else (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a division that overflows")))))
 }
 
 definition{
@@ -462,8 +433,7 @@ definition{
     | Syntax::BinOp.ge => (compareRepr op bits signed a b)
     | Syntax::BinOp.gt => (compareRepr op bits signed a b)
     | Syntax::BinOp.cmp => (evalCompare op x y)
-    | Syntax::BinOp.offset => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp::Offset"))))),
-  executable: true
+    | Syntax::BinOp.offset => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp::Offset")))))
 }
 
 definition{
@@ -496,8 +466,7 @@ definition{
     | Syntax::BinOp.ge => (boolValue (a || (not b)))
     | Syntax::BinOp.gt => (boolValue (a && (not b)))
     | Syntax::BinOp.cmp => (evalCompare op (record Syntax::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Syntax::Signed {negative := false, magnitude := (if b then 1 else 0)}))
-    | Syntax::BinOp.offset => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp::Offset"))),
-  executable: true
+    | Syntax::BinOp.offset => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp::Offset")))
 }
 
 definition{
@@ -552,8 +521,7 @@ definition{
     | Syntax::Value.closure cp cq => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on a value that is not a scalar"))
     | Syntax::Value.function p => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on a value that is not a scalar"))
     | Syntax::Value.text p => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on a value that is not a scalar"))
-    | Syntax::Value.uninit => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a read of an uninitialized value"))),
-  executable: true
+    | Syntax::Value.uninit => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a read of an uninitialized value")))
 }
 
 definition{
@@ -586,8 +554,7 @@ definition{
       | Syntax::Value.closure cp cq => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a unary operator on a value it does not apply to"))
       | Syntax::Value.function p => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a unary operator on a value it does not apply to"))
       | Syntax::Value.text p => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a unary operator on a value it does not apply to"))
-      | Syntax::Value.uninit => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a read of an uninitialized value")))),
-  executable: true
+      | Syntax::Value.uninit => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a read of an uninitialized value"))))
 }
 
 definition{
@@ -604,8 +571,7 @@ definition{
     | Syntax::Ty.boolean => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an integer cast to bool"))
     | Syntax::Ty.unit => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an integer cast to ()"))
     | Syntax::Ty.float e m => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "CastKind::IntToInt to a type that is not an integer"))
-    | Syntax::Ty.other printed => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "CastKind::IntToInt to a type that is not an integer"))),
-  executable: true
+    | Syntax::Ty.other printed => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "CastKind::IntToInt to a type that is not an integer")))
 }
 
 definition{
@@ -624,16 +590,14 @@ definition{
     | Syntax::Value.closure cp cq => (ctor Option.none [Nat])
     | Syntax::Value.function path => (ctor Option.none [Nat])
     | Syntax::Value.text printed => (ctor Option.none [Nat])
-    | Syntax::Value.uninit => (ctor Option.none [Nat])),
-  executable: true
+    | Syntax::Value.uninit => (ctor Option.none [Nat]))
 }
 
 definition{
   name: floatValue,
   parameters: [e : Nat, m : Nat, x : Nat],
   result: Syntax::Value,
-  body: (ctor Syntax::Value.int ((e + m) + 1) false x),
-  executable: true
+  body: (ctor Syntax::Value.int ((e + m) + 1) false x)
 }
 
 definition{
@@ -666,8 +630,7 @@ definition{
     | Syntax::BinOp.ge => (ctor Evaluated.found (ctor Syntax::Value.boolean (Float::floatGe e m x y)))
     | Syntax::BinOp.gt => (ctor Evaluated.found (ctor Syntax::Value.boolean (Float::floatGt e m x y)))
     | Syntax::BinOp.cmp => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
-    | Syntax::BinOp.offset => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))),
-  executable: true
+    | Syntax::BinOp.offset => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on floats other than arithmetic or a comparison")))
 }
 
 definition{
@@ -694,8 +657,7 @@ definition{
         | Syntax::Ty.unit => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "a numeric cast the embedding does not read"))
         | Syntax::Ty.float e m => (ctor Evaluated.found (floatValue e m (Float::floatConvert e m se sm x)))
         | Syntax::Ty.other printed => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "a numeric cast the embedding does not read")))
-      | Syntax::Ty.other printed => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "a numeric cast the embedding does not read")))),
-  executable: true
+      | Syntax::Ty.other printed => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "a numeric cast the embedding does not read"))))
 }
 
 definition{
@@ -706,8 +668,7 @@ definition{
     | Syntax::Agg.tuple => (ctor Evaluated.found (ctor Syntax::Value.tuple values))
     | Syntax::Agg.adt variant discriminant => (ctor Evaluated.found (ctor Syntax::Value.adt variant discriminant values))
     | Syntax::Agg.closure path => (ctor Evaluated.found (ctor Syntax::Value.closure path values))
-    | Syntax::Agg.other construct => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined construct))),
-  executable: true
+    | Syntax::Agg.other construct => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined construct)))
 }
 
 definition{
@@ -717,8 +678,7 @@ definition{
   body: (match cells
     | Syntax::Cells.empty => (ctor Option.none [Syntax::Value])
     | Syntax::Cells.node value left right => (if (index =? 0) then (ctor Option.some [Syntax::Value] value) else (if ((prim remainder index 2 0 : Nat) =? 1) then (cellsGet left (prim quotient index 2 0 : Nat)) else (cellsGet right (prim subtract (prim quotient index 2 0 : Nat) 1 : Nat))))),
-  recursive_argument: cells,
-  executable: true
+  recursive_argument: cells
 }
 
 definition{
@@ -728,32 +688,28 @@ definition{
   body: (match cells
     | Syntax::Cells.empty => (if (index =? 0) then (ctor Syntax::Cells.node value (ctor Syntax::Cells.empty) (ctor Syntax::Cells.empty)) else (ctor Syntax::Cells.empty))
     | Syntax::Cells.node old left right => (if (index =? 0) then (ctor Syntax::Cells.node value left right) else (if ((prim remainder index 2 0 : Nat) =? 1) then (ctor Syntax::Cells.node old (cellsSet left (prim quotient index 2 0 : Nat) value) right) else (ctor Syntax::Cells.node old left (cellsSet right (prim subtract (prim quotient index 2 0 : Nat) 1 : Nat) value))))),
-  recursive_argument: cells,
-  executable: true
+  recursive_argument: cells
 }
 
 definition{
   name: arrayGet,
   parameters: [array : Syntax::Heap, index : Nat],
   result: (Option Syntax::Value),
-  body: (cellsGet (project array cells) index),
-  executable: true
+  body: (cellsGet (project array cells) index)
 }
 
 definition{
   name: arraySet,
   parameters: [array : Syntax::Heap, index : Nat, value : Syntax::Value],
   result: Syntax::Heap,
-  body: (if (index <? (project array size)) then (record Syntax::Heap {cells := (cellsSet (project array cells) index value), size := (project array size)}) else array),
-  executable: true
+  body: (if (index <? (project array size)) then (record Syntax::Heap {cells := (cellsSet (project array cells) index value), size := (project array size)}) else array)
 }
 
 definition{
   name: arrayPush,
   parameters: [array : Syntax::Heap, value : Syntax::Value],
   result: Syntax::Heap,
-  body: (record Syntax::Heap {cells := (cellsSet (project array cells) (project array size) value), size := ((project array size) + 1)}),
-  executable: true
+  body: (record Syntax::Heap {cells := (cellsSet (project array cells) (project array size) value), size := ((project array size) + 1)})
 }
 
 definition{
@@ -763,16 +719,14 @@ definition{
   body: (match values
     | List.nil => array
     | List.cons head rest => (arrayFrom (arrayPush array head) rest)),
-  recursive_argument: values,
-  executable: true
+  recursive_argument: values
 }
 
 definition{
   name: arrayOf,
   parameters: [values : (List Syntax::Value)],
   result: Syntax::Heap,
-  body: (arrayFrom (record Syntax::Heap {cells := (ctor Syntax::Cells.empty), size := 0}) values),
-  executable: true
+  body: (arrayFrom (record Syntax::Heap {cells := (ctor Syntax::Cells.empty), size := 0}) values)
 }
 
 definition{
@@ -784,16 +738,14 @@ definition{
     | Nat.succ rest => (match (arrayGet array index)
       | Option.none => (nil Syntax::Value)
       | Option.some value => (cons value (arrayTake rest array (index + 1))))),
-  recursive_argument: count,
-  executable: true
+  recursive_argument: count
 }
 
 definition{
   name: arrayList,
   parameters: [array : Syntax::Heap],
   result: (List Syntax::Value),
-  body: (arrayTake (project array size) array 0),
-  executable: true
+  body: (arrayTake (project array size) array 0)
 }
 
 definition{
@@ -803,32 +755,28 @@ definition{
   body: (match frames
     | List.nil => (ctor Option.none [Syntax::Frame])
     | List.cons head rest => (if (index =? 0) then (ctor Option.some [Syntax::Frame] head) else (frameNth rest (prim subtract index 1 : Nat)))),
-  recursive_argument: frames,
-  executable: true
+  recursive_argument: frames
 }
 
 definition{
   name: frameAt,
   parameters: [frames : (List Syntax::Frame), depth : Nat],
   result: (Option Syntax::Frame),
-  body: (let count : Nat := (countFrames frames); (if (depth <? count) then (frameNth frames (prim subtract (prim subtract count 1 : Nat) depth : Nat)) else (ctor Option.none [Syntax::Frame]))),
-  executable: true
+  body: (let count : Nat := (countFrames frames); (if (depth <? count) then (frameNth frames (prim subtract (prim subtract count 1 : Nat) depth : Nat)) else (ctor Option.none [Syntax::Frame])))
 }
 
 definition{
   name: withLocals,
   parameters: [frame : Syntax::Frame, locals : Syntax::Heap],
   result: Syntax::Frame,
-  body: (record Syntax::Frame {body := (project frame body), block := (project frame block), statement := (project frame statement), locals := locals, destination := (project frame destination), target := (project frame target), unwind := (project frame unwind), onReturn := (project frame onReturn), context := (project frame context), caller := (project frame caller)}),
-  executable: true
+  body: (record Syntax::Frame {body := (project frame body), block := (project frame block), statement := (project frame statement), locals := locals, destination := (project frame destination), target := (project frame target), unwind := (project frame unwind), onReturn := (project frame onReturn), context := (project frame context), caller := (project frame caller)})
 }
 
 definition{
   name: withLocal,
   parameters: [frame : Syntax::Frame, base : Nat, value : Syntax::Value],
   result: Syntax::Frame,
-  body: (withLocals frame (arraySet (project frame locals) base value)),
-  executable: true
+  body: (withLocals frame (arraySet (project frame locals) base value))
 }
 
 definition{
@@ -838,72 +786,63 @@ definition{
   body: (match frames
     | List.nil => (nil Syntax::Frame)
     | List.cons head rest => (if (index =? 0) then (cons (withLocal head base value) rest) else (cons head (setFrameNth rest (prim subtract index 1 : Nat) base value)))),
-  recursive_argument: frames,
-  executable: true
+  recursive_argument: frames
 }
 
 definition{
   name: setFrame,
   parameters: [frames : (List Syntax::Frame), depth : Nat, base : Nat, value : Syntax::Value],
   result: (List Syntax::Frame),
-  body: (let count : Nat := (countFrames frames); (if (depth <? count) then (setFrameNth frames (prim subtract (prim subtract count 1 : Nat) depth : Nat) base value) else frames)),
-  executable: true
+  body: (let count : Nat := (countFrames frames); (if (depth <? count) then (setFrameNth frames (prim subtract (prim subtract count 1 : Nat) depth : Nat) base value) else frames))
 }
 
 definition{
   name: withFrames,
   parameters: [store : Syntax::Store, frames : (List Syntax::Frame)],
   result: Syntax::Store,
-  body: (record Syntax::Store {frames := frames, heap := (project store heap), state := (project store state)}),
-  executable: true
+  body: (record Syntax::Store {frames := frames, heap := (project store heap), state := (project store state)})
 }
 
 definition{
   name: withHeap,
   parameters: [store : Syntax::Store, heap : Syntax::Heap],
   result: Syntax::Store,
-  body: (record Syntax::Store {frames := (project store frames), heap := heap, state := (project store state)}),
-  executable: true
+  body: (record Syntax::Store {frames := (project store frames), heap := heap, state := (project store state)})
 }
 
 definition{
   name: withState,
   parameters: [store : Syntax::Store, state : (List Syntax::Value)],
   result: Syntax::Store,
-  body: (record Syntax::Store {frames := (project store frames), heap := (project store heap), state := state}),
-  executable: true
+  body: (record Syntax::Store {frames := (project store frames), heap := (project store heap), state := state})
 }
 
 definition{
   name: emptyHeap,
   parameters: [],
   result: Syntax::Heap,
-  body: (record Syntax::Heap {cells := (ctor Syntax::Cells.empty), size := 0}),
-  executable: true
+  body: (record Syntax::Heap {cells := (ctor Syntax::Cells.empty), size := 0})
 }
 
 definition{
   name: heapSize,
   parameters: [store : Syntax::Store],
   result: Nat,
-  body: (project (project store heap) size),
-  executable: true
+  body: (project (project store heap) size)
 }
 
 definition{
   name: heapGet,
   parameters: [store : Syntax::Store, address : Nat],
   result: (Option Syntax::Value),
-  body: (arrayGet (project store heap) address),
-  executable: true
+  body: (arrayGet (project store heap) address)
 }
 
 definition{
   name: heapSet,
   parameters: [store : Syntax::Store, address : Nat, value : Syntax::Value],
   result: Syntax::Store,
-  body: (withHeap store (arraySet (project store heap) address value)),
-  executable: true
+  body: (withHeap store (arraySet (project store heap) address value))
 }
 
 structure{
@@ -917,8 +856,7 @@ definition{
   name: heapAlloc,
   parameters: [store : Syntax::Store, value : Syntax::Value],
   result: Allocated,
-  body: (record Allocated {address := (heapSize store), store := (withHeap store (arrayPush (project store heap) value))}),
-  executable: true
+  body: (record Allocated {address := (heapSize store), store := (withHeap store (arrayPush (project store heap) value))})
 }
 
 
@@ -930,8 +868,7 @@ definition{
     | Syntax::Root.local depth base => (match (frameAt (project store frames) depth)
       | Option.none => (ctor Option.none [Syntax::Value])
       | Option.some frame => (arrayGet (project frame locals) base))
-    | Syntax::Root.heap address => (heapGet store address)),
-  executable: true
+    | Syntax::Root.heap address => (heapGet store address))
 }
 
 definition{
@@ -940,8 +877,7 @@ definition{
   result: Syntax::Store,
   body: (match root
     | Syntax::Root.local depth base => (withFrames store (setFrame (project store frames) depth base value))
-    | Syntax::Root.heap address => (heapSet store address value)),
-  executable: true
+    | Syntax::Root.heap address => (heapSet store address value))
 }
 
 definition{
@@ -952,8 +888,7 @@ definition{
     | Option.some pinned => (readSteps (project loc steps) pinned)
     | Option.none => (match (rootValue store (project loc address))
       | Option.none => (ctor Option.none [Syntax::Value])
-      | Option.some whole => (readSteps (project loc steps) whole))),
-  executable: true
+      | Option.some whole => (readSteps (project loc steps) whole)))
 }
 
 definition{
@@ -966,40 +901,35 @@ definition{
       | Option.none => (ctor Option.none [Syntax::Store])
       | Option.some whole => (match (writeSteps (project loc steps) whole value)
         | Option.none => (ctor Option.none [Syntax::Store])
-        | Option.some updated => (ctor Option.some [Syntax::Store] (setRoot store (project loc address) updated))))),
-  executable: true
+        | Option.some updated => (ctor Option.some [Syntax::Store] (setRoot store (project loc address) updated)))))
 }
 
 definition{
   name: locationOf,
   parameters: [root : Syntax::Root, steps : (List Nat)],
   result: Location,
-  body: (record Location {address := root, steps := steps, constant := (ctor Option.none [Syntax::Value])}),
-  executable: true
+  body: (record Location {address := root, steps := steps, constant := (ctor Option.none [Syntax::Value])})
 }
 
 definition{
   name: localAt,
   parameters: [depth : Nat, base : Nat],
   result: Location,
-  body: (locationOf (ctor Syntax::Root.local depth base) (nil Nat)),
-  executable: true
+  body: (locationOf (ctor Syntax::Root.local depth base) (nil Nat))
 }
 
 definition{
   name: extendAt,
   parameters: [loc : Location, index : Nat],
   result: Location,
-  body: (record Location {address := (project loc address), steps := (snoc (project loc steps) index), constant := (project loc constant)}),
-  executable: true
+  body: (record Location {address := (project loc address), steps := (snoc (project loc steps) index), constant := (project loc constant)})
 }
 
 definition{
   name: pinnedAt,
   parameters: [target : Syntax::Value],
   result: Location,
-  body: (record Location {address := (ctor Syntax::Root.local 0 0), steps := (nil Nat), constant := (ctor Option.some [Syntax::Value] target)}),
-  executable: true
+  body: (record Location {address := (ctor Syntax::Root.local 0 0), steps := (nil Nat), constant := (ctor Option.some [Syntax::Value] target)})
 }
 
 definition{
@@ -1042,24 +972,21 @@ definition{
           | Option.none => (ctor Located.stop (ctor Syntax::Outcome.ub "a subslice of a value that is not an array")))
         | Option.none => (ctor Located.stop (ctor Syntax::Outcome.ub "a subslice of a place that holds no value")))
       | Syntax::Proj.other kind text => (ctor Located.stop (ctor Syntax::Outcome.undefined kind)))),
-  recursive_argument: projection,
-  executable: true
+  recursive_argument: projection
 }
 
 definition{
   name: depthOf,
   parameters: [store : Syntax::Store],
   result: Nat,
-  body: (prim subtract (countFrames (project store frames)) 1 : Nat),
-  executable: true
+  body: (prim subtract (countFrames (project store frames)) 1 : Nat)
 }
 
 definition{
   name: placeOf,
   parameters: [store : Syntax::Store, target : Syntax::Place],
   result: Located,
-  body: (locateSteps (project target projection) store (depthOf store) (localAt (depthOf store) (project target base))),
-  executable: true
+  body: (locateSteps (project target projection) store (depthOf store) (localAt (depthOf store) (project target base)))
 }
 
 definition{
@@ -1070,8 +997,7 @@ definition{
     | Located.stop outcome => (ctor Evaluated.stop outcome)
     | Located.found loc => (match (readAt store loc)
       | Option.some value => (ctor Evaluated.found value)
-      | Option.none => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a read of a place that holds no value")))),
-  executable: true
+      | Option.none => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a read of a place that holds no value"))))
 }
 
 definition{
@@ -1088,8 +1014,7 @@ definition{
     | Syntax::Const.variant name discriminant => (ctor Evaluated.found (ctor Syntax::Value.adt name discriminant (nil Syntax::Value)))
     | Syntax::Const.reference target => (ctor Evaluated.found (ctor Syntax::Value.reference target))
     | Syntax::Const.value held => (ctor Evaluated.found held)
-    | Syntax::Const.other text => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "Operand::Constant of a constant the embedding does not read"))),
-  executable: true
+    | Syntax::Const.other text => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "Operand::Constant of a constant the embedding does not read")))
 }
 
 definition{
@@ -1100,8 +1025,7 @@ definition{
     | List.nil => (ctor Syntax::Value.uninit)
     | List.cons top rest => (match (nthValue (project top context) index)
       | Option.none => (ctor Syntax::Value.uninit)
-      | Option.some value => value)),
-  executable: true
+      | Option.some value => value))
 }
 
 definition{
@@ -1112,8 +1036,7 @@ definition{
     | Syntax::Operand.copy source => (readPlace store source)
     | Syntax::Operand.move source => (readPlace store source)
     | Syntax::Operand.constant value => (evalConstant value)
-    | Syntax::Operand.context index => (ctor Evaluated.found (contextValue store index))),
-  executable: true
+    | Syntax::Operand.context index => (ctor Evaluated.found (contextValue store index)))
 }
 
 definition{
@@ -1127,8 +1050,7 @@ definition{
       | Evaluated.found value => (match (evalOperands store rest)
         | EvaluatedList.stop outcome => (ctor EvaluatedList.stop outcome)
         | EvaluatedList.found values => (ctor EvaluatedList.found (cons value values))))),
-  recursive_argument: ops,
-  executable: true
+  recursive_argument: ops
 }
 
 definition{
@@ -1139,32 +1061,28 @@ definition{
     | Option.some pinned => (match (readSteps (project loc steps) pinned)
       | Option.some target => (ctor Evaluated.found (ctor Syntax::Value.reference target))
       | Option.none => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a borrow of a place that holds no value")))
-    | Option.none => (ctor Evaluated.found (ctor Syntax::Value.pointer (project loc address) (project loc steps)))),
-  executable: true
+    | Option.none => (ctor Evaluated.found (ctor Syntax::Value.pointer (project loc address) (project loc steps))))
 }
 
 definition{
   name: notEnum,
   parameters: [],
   result: Evaluated,
-  body: (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "Rvalue::Discriminant of a value that is not an enum")),
-  executable: true
+  body: (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "Rvalue::Discriminant of a value that is not an enum"))
 }
 
 definition{
   name: notDiscriminantType,
   parameters: [],
   result: Evaluated,
-  body: (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a discriminant read at a type that is not an integer")),
-  executable: true
+  body: (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a discriminant read at a type that is not an integer"))
 }
 
 definition{
   name: notFloat,
   parameters: [],
   result: Evaluated,
-  body: (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a float operation on a value that is not a float")),
-  executable: true
+  body: (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a float operation on a value that is not a float"))
 }
 
 definition{
@@ -1237,8 +1155,7 @@ definition{
           | Evaluated.found a => (ctor Evaluated.found (ctor Syntax::Value.tuple (repeatValue (project times magnitude) a))))))
     | Syntax::Rvalue.allocate inner => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an allocation outside an assignment"))
     | Syntax::Rvalue.native name ops => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a native operation outside an assignment"))
-    | Syntax::Rvalue.other kind text => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined kind))),
-  executable: true
+    | Syntax::Rvalue.other kind text => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined kind)))
 }
 
 definition{
@@ -1246,48 +1163,42 @@ definition{
   parameters: [tys : (List Syntax::Ty)],
   result: Nat,
   body: (match tys | List.nil => 0 | List.cons head rest => ((countTys rest) + 1)),
-  recursive_argument: tys,
-  executable: true
+  recursive_argument: tys
 }
 
 definition{
   name: enterFrame,
   parameters: [callee : Syntax::Body, args : (List Syntax::Value), destination : Syntax::Place, target : (Option Nat), unwind : (Option Nat), onReturn : (Option String), context : (List Syntax::Value), caller : (Option Syntax::Span)],
   result: Syntax::Frame,
-  body: (record Syntax::Frame {body := callee, block := (project callee entry), statement := 0, locals := (arrayOf (cons (ctor Syntax::Value.uninit) (appendValues args (uninits (prim subtract (countTys (project callee locals)) ((countValues args) + 1) : Nat))))), destination := destination, target := target, unwind := unwind, onReturn := onReturn, context := context, caller := caller}),
-  executable: true
+  body: (record Syntax::Frame {body := callee, block := (project callee entry), statement := 0, locals := (arrayOf (cons (ctor Syntax::Value.uninit) (appendValues args (uninits (prim subtract (countTys (project callee locals)) ((countValues args) + 1) : Nat))))), destination := destination, target := target, unwind := unwind, onReturn := onReturn, context := context, caller := caller})
 }
 
 definition{
   name: moveTo,
   parameters: [frame : Syntax::Frame, block : Nat],
   result: Syntax::Frame,
-  body: (record Syntax::Frame {body := (project frame body), block := block, statement := 0, locals := (project frame locals), destination := (project frame destination), target := (project frame target), unwind := (project frame unwind), onReturn := (project frame onReturn), context := (project frame context), caller := (project frame caller)}),
-  executable: true
+  body: (record Syntax::Frame {body := (project frame body), block := block, statement := 0, locals := (project frame locals), destination := (project frame destination), target := (project frame target), unwind := (project frame unwind), onReturn := (project frame onReturn), context := (project frame context), caller := (project frame caller)})
 }
 
 definition{
   name: advanceFrame,
   parameters: [frame : Syntax::Frame],
   result: Syntax::Frame,
-  body: (record Syntax::Frame {body := (project frame body), block := (project frame block), statement := ((project frame statement) + 1), locals := (project frame locals), destination := (project frame destination), target := (project frame target), unwind := (project frame unwind), onReturn := (project frame onReturn), context := (project frame context), caller := (project frame caller)}),
-  executable: true
+  body: (record Syntax::Frame {body := (project frame body), block := (project frame block), statement := ((project frame statement) + 1), locals := (project frame locals), destination := (project frame destination), target := (project frame target), unwind := (project frame unwind), onReturn := (project frame onReturn), context := (project frame context), caller := (project frame caller)})
 }
 
 definition{
   name: replaceTop,
   parameters: [frames : (List Syntax::Frame), frame : Syntax::Frame],
   result: (List Syntax::Frame),
-  body: (match frames | List.nil => (nil Syntax::Frame) | List.cons head rest => (cons frame rest)),
-  executable: true
+  body: (match frames | List.nil => (nil Syntax::Frame) | List.cons head rest => (cons frame rest))
 }
 
 definition{
   name: running,
   parameters: [store : Syntax::Store, frames : (List Syntax::Frame)],
   result: Syntax::Outcome,
-  body: (ctor Syntax::Outcome.running (withFrames store frames)),
-  executable: true
+  body: (ctor Syntax::Outcome.running (withFrames store frames))
 }
 
 definition{
@@ -1300,8 +1211,7 @@ definition{
       | Option.none => (ctor Syntax::Outcome.ub "a write to a place that holds no value")
       | Option.some written => (match (project written frames)
         | List.nil => (ctor Syntax::Outcome.ub "a write with no frame")
-        | List.cons top rest => (running written (cons (advanceFrame top) rest))))),
-  executable: true
+        | List.cons top rest => (running written (cons (advanceFrame top) rest)))))
 }
 
 definition{
@@ -1310,8 +1220,7 @@ definition{
   result: Syntax::Outcome,
   body: (match evaluated
     | Evaluated.stop outcome => outcome
-    | Evaluated.found result => (assignValue store target result)),
-  executable: true
+    | Evaluated.found result => (assignValue store target result))
 }
 
 definition{
@@ -1326,8 +1235,7 @@ definition{
         | Option.none => (ctor Syntax::Outcome.ub "a write to a place that holds no value")
         | Option.some written => (match (project written frames)
           | List.nil => (ctor Syntax::Outcome.ub "a write with no frame")
-          | List.cons top rest => (running written (cons (moveTo top block) rest)))))),
-  executable: true
+          | List.cons top rest => (running written (cons (moveTo top block) rest))))))
 }
 
 definition{
@@ -1342,8 +1250,7 @@ definition{
         | Located.stop outcome => outcome
         | Located.found loc => (match (writeAt back loc payload)
           | Option.none => (ctor Syntax::Outcome.ub "a catch into a place that holds no value")
-          | Option.some written => (ctor Syntax::Outcome.running written))))))),
-  executable: true
+          | Option.some written => (ctor Syntax::Outcome.running written)))))))
 }
 
 definition{
@@ -1357,16 +1264,14 @@ definition{
       | List.cons caller below => (if (prim equal (project (project caller body) path) "" : Bool) then (ctor Syntax::Outcome.raised payload) else (match (project top unwind)
         | Option.none => (unwindTo store rest payload)
         | Option.some block => (landIn store caller below block payload))))),
-  recursive_argument: frames,
-  executable: true
+  recursive_argument: frames
 }
 
 definition{
   name: raiseFrom,
   parameters: [store : Syntax::Store, payload : Syntax::Value],
   result: Syntax::Outcome,
-  body: (unwindTo store (project store frames) payload),
-  executable: true
+  body: (unwindTo store (project store frames) payload)
 }
 
 definition{
@@ -1377,8 +1282,7 @@ definition{
     | Option.none => (raiseFrom store payload)
     | Option.some block => (match (project store frames)
       | List.nil => (ctor Syntax::Outcome.raised payload)
-      | List.cons top below => (landIn store top below block payload))),
-  executable: true
+      | List.cons top below => (landIn store top below block payload)))
 }
 
 definition{
@@ -1387,16 +1291,14 @@ definition{
   result: (Option Syntax::Span),
   body: (match (project (project frame body) tracked)
     | Option.none => (ctor Option.none [Syntax::Span])
-    | Option.some tracked => (if tracked then (project frame caller) else site)),
-  executable: true
+    | Option.some tracked => (if tracked then (project frame caller) else site))
 }
 
 definition{
   name: nativeCall,
   parameters: [program : Syntax::Program, name : String, args : (List Syntax::Value), destination : Syntax::Place, target : (Option Nat), unwind : (Option Nat), site : (Option Syntax::Span), fuel : Nat, store : Syntax::Store],
   result: Syntax::NativeCall,
-  body: (record Syntax::NativeCall {program := program, name := name, args := args, destination := destination, target := target, unwind := unwind, site := site, fuel := fuel, store := store}),
-  executable: true
+  body: (record Syntax::NativeCall {program := program, name := name, args := args, destination := destination, target := target, unwind := unwind, site := site, fuel := fuel, store := store})
 }
 
 definition{
@@ -1405,40 +1307,35 @@ definition{
   result: Syntax::Outcome,
   body: (match (findBody (project program bodies) path)
     | Option.none => (ctor Syntax::Outcome.unlinked path)
-    | Option.some callee => (running store (cons (enterFrame callee args (project call destination) (project call target) (project call unwind) (project call onReturn) context caller) (project store frames)))),
-  executable: true
+    | Option.some callee => (running store (cons (enterFrame callee args (project call destination) (project call target) (project call unwind) (project call onReturn) context caller) (project store frames))))
 }
 
 definition{
   name: notCallable,
   parameters: [],
   result: Syntax::Outcome,
-  body: (ctor Syntax::Outcome.ub "a call of a value that is not a function"),
-  executable: true
+  body: (ctor Syntax::Outcome.ub "a call of a value that is not a function")
 }
 
 definition{
   name: notFunctionItem,
   parameters: [],
   result: Syntax::Outcome,
-  body: (ctor Syntax::Outcome.undefined "TerminatorKind::Call of a value that is not a function item"),
-  executable: true
+  body: (ctor Syntax::Outcome.undefined "TerminatorKind::Call of a value that is not a function item")
 }
 
 definition{
   name: loadBody,
   parameters: [path : String, store : Syntax::Store],
   result: Syntax::Outcome,
-  body: (ctor Syntax::Outcome.effect "uor.load" (cons (ctor Syntax::Value.text path) (nil Syntax::Value)) store),
-  executable: true
+  body: (ctor Syntax::Outcome.effect "uor.load" (cons (ctor Syntax::Value.text path) (nil Syntax::Value)) store)
 }
 
 definition{
   name: withBody,
   parameters: [program : Syntax::Program, found : Syntax::Body],
   result: Syntax::Program,
-  body: (record Syntax::Program {bodies := (cons found (project program bodies)), dictionary := (project program dictionary), pointerWidth := (project program pointerWidth), bigEndian := (project program bigEndian), globals := (project program globals)}),
-  executable: true
+  body: (record Syntax::Program {bodies := (cons found (project program bodies)), dictionary := (project program dictionary), pointerWidth := (project program pointerWidth), bigEndian := (project program bigEndian), globals := (project program globals)})
 }
 
 definition{
@@ -1488,8 +1385,7 @@ definition{
         | EvaluatedList.found values => (ctor Syntax::Outcome.native (ctor Syntax::Resumption.atCall) (nativeCall program name values (project call destination) (project call target) (project call unwind) caller 0 store)))
       | Syntax::Callee.host operation => (match (evalOperands store (project call args))
         | EvaluatedList.stop outcome => outcome
-        | EvaluatedList.found values => (ctor Syntax::Outcome.effect operation values store)))),
-  executable: true
+        | EvaluatedList.found values => (ctor Syntax::Outcome.effect operation values store))))
 }
 
 definition{
@@ -1506,8 +1402,7 @@ definition{
           | Option.none => (ctor Syntax::Outcome.ub "a return into a place that holds no value")
           | Option.some written => (match (project written frames)
             | List.nil => (ctor Syntax::Outcome.ub "a return with no frame")
-            | List.cons again others => (running written (cons (moveTo again block) others))))))))),
-  executable: true
+            | List.cons again others => (running written (cons (moveTo again block) others)))))))))
 }
 
 definition{
@@ -1520,16 +1415,14 @@ definition{
       | Option.none => (ctor Syntax::Outcome.ub "a return with no return place")
       | Option.some returned => (match (project top onReturn)
         | Option.none => (returnInto store top rest returned)
-        | Option.some name => (ctor Syntax::Outcome.native (ctor Syntax::Resumption.atReturn) (nativeCall program name (cons returned (nil Syntax::Value)) (project top destination) (project top target) (project top unwind) (project top caller) 0 store))))),
-  executable: true
+        | Option.some name => (ctor Syntax::Outcome.native (ctor Syntax::Resumption.atReturn) (nativeCall program name (cons returned (nil Syntax::Value)) (project top destination) (project top target) (project top unwind) (project top caller) 0 store)))))
 }
 
 definition{
   name: notBool,
   parameters: [],
   result: Syntax::Outcome,
-  body: (ctor Syntax::Outcome.ub "an assert on a value that is not a bool"),
-  executable: true
+  body: (ctor Syntax::Outcome.ub "an assert on a value that is not a bool")
 }
 
 definition{
@@ -1566,16 +1459,14 @@ definition{
     | Syntax::Terminator.raise op => (match (evalOperand store op)
       | Evaluated.stop outcome => outcome
       | Evaluated.found payload => (raiseFrom store payload))
-    | Syntax::Terminator.other kind text => (ctor Syntax::Outcome.undefined kind)),
-  executable: true
+    | Syntax::Terminator.other kind text => (ctor Syntax::Outcome.undefined kind))
 }
 
 definition{
   name: allocate,
   parameters: [store : Syntax::Store, value : Syntax::Value],
   result: Syntax::Store,
-  body: (project (heapAlloc store value) store),
-  executable: true
+  body: (project (heapAlloc store value) store)
 }
 
 definition{
@@ -1600,8 +1491,7 @@ definition{
     | Syntax::Rvalue.floatNeg a b c => (assignEvaluated store target (evalRvalue store value))
     | Syntax::Rvalue.numeric a b c => (assignEvaluated store target (evalRvalue store value))
     | Syntax::Rvalue.repeat a b => (assignEvaluated store target (evalRvalue store value))
-    | Syntax::Rvalue.other a b => (assignEvaluated store target (evalRvalue store value))),
-  executable: true
+    | Syntax::Rvalue.other a b => (assignEvaluated store target (evalRvalue store value)))
 }
 
 definition{
@@ -1611,16 +1501,14 @@ definition{
   body: (match statement
     | Syntax::Statement.assign target value => (evalAssign program store frame target value)
     | Syntax::Statement.marker kind => (running store (replaceTop (project store frames) (advanceFrame frame)))
-    | Syntax::Statement.other kind text => (ctor Syntax::Outcome.undefined kind)),
-  executable: true
+    | Syntax::Statement.other kind text => (ctor Syntax::Outcome.undefined kind))
 }
 
 definition{
   name: withFuel,
   parameters: [call : Syntax::NativeCall, fuel : Nat],
   result: Syntax::NativeCall,
-  body: (record Syntax::NativeCall {program := (project call program), name := (project call name), args := (project call args), destination := (project call destination), target := (project call target), unwind := (project call unwind), site := (project call site), fuel := fuel, store := (project call store)}),
-  executable: true
+  body: (record Syntax::NativeCall {program := (project call program), name := (project call name), args := (project call args), destination := (project call destination), target := (project call target), unwind := (project call unwind), site := (project call site), fuel := fuel, store := (project call store)})
 }
 
 definition{
@@ -1633,8 +1521,7 @@ definition{
       | Option.none => (ctor Syntax::Outcome.ub "a jump to a block the body does not have")
       | Option.some block => (match (nthStatement (project block statements) (project frame statement))
         | Option.some statement => (evalStatement program store frame statement)
-        | Option.none => (evalTerminator program store frame (project block terminator))))),
-  executable: true
+        | Option.none => (evalTerminator program store frame (project block terminator)))))
 }
 
 definition{
@@ -1654,8 +1541,7 @@ definition{
       | Syntax::Outcome.unlinked path => (ctor Syntax::Outcome.unlinked path)
       | Syntax::Outcome.aborted => (ctor Syntax::Outcome.aborted)
       | Syntax::Outcome.exhausted => (ctor Syntax::Outcome.exhausted))),
-  recursive_argument: fuel,
-  executable: true
+  recursive_argument: fuel
 }
 
 definition{
@@ -1681,8 +1567,7 @@ definition{
           | Syntax::Terminator.unreachable => (ctor Option.none [Syntax::Call])
           | Syntax::Terminator.check c e p b => (ctor Option.none [Syntax::Call])
           | Syntax::Terminator.raise op => (ctor Option.none [Syntax::Call])
-          | Syntax::Terminator.other kind text => (ctor Option.none [Syntax::Call]))))),
-  executable: true
+          | Syntax::Terminator.other kind text => (ctor Option.none [Syntax::Call])))))
 }
 
 definition{
@@ -1701,8 +1586,7 @@ definition{
       | Syntax::Outcome.undefined kind => (ctor Syntax::Outcome.undefined kind)
       | Syntax::Outcome.unlinked path => (ctor Syntax::Outcome.unlinked path)
       | Syntax::Outcome.aborted => (ctor Syntax::Outcome.aborted)
-      | Syntax::Outcome.exhausted => (ctor Syntax::Outcome.exhausted))),
-  executable: true
+      | Syntax::Outcome.exhausted => (ctor Syntax::Outcome.exhausted)))
 }
 
 definition{
@@ -1721,8 +1605,7 @@ definition{
       | Syntax::Resumption.atCall => (raiseAt after (project call unwind) payload)
       | Syntax::Resumption.atAssign => (raiseFrom after payload)
       | Syntax::Resumption.atReturn => (raiseFrom after payload))
-    | Syntax::Native.stop outcome => outcome),
-  executable: true
+    | Syntax::Native.stop outcome => outcome)
 }
 
 definition{
@@ -1739,32 +1622,28 @@ definition{
     | Syntax::Outcome.undefined kind => (ctor Syntax::Outcome.undefined kind)
     | Syntax::Outcome.unlinked path => (ctor Syntax::Outcome.unlinked path)
     | Syntax::Outcome.aborted => (ctor Syntax::Outcome.aborted)
-    | Syntax::Outcome.exhausted => (ctor Syntax::Outcome.exhausted)),
-  executable: true
+    | Syntax::Outcome.exhausted => (ctor Syntax::Outcome.exhausted))
 }
 
 definition{
   name: continueWith,
   parameters: [fuel : Nat, program : Syntax::Program, store : Syntax::Store],
   result: Syntax::Outcome,
-  body: (runStore fuel program store),
-  executable: true
+  body: (runStore fuel program store)
 }
 
 definition{
   name: globalsFrame,
   parameters: [count : Nat],
   result: Syntax::Frame,
-  body: (record Syntax::Frame {body := (record Syntax::Body {path := "", arity := 0, locals := (nil Syntax::Ty), blocks := (nil Syntax::Block), entry := 0, tracked := (ctor Option.some [Bool] false)}), block := 0, statement := 0, locals := (arrayOf (uninits count)), destination := (record Syntax::Place {base := 0, projection := (nil Syntax::Proj)}), target := (ctor Option.none [Nat]), unwind := (ctor Option.none [Nat]), onReturn := (ctor Option.none [String]), context := (nil Syntax::Value), caller := (ctor Option.none [Syntax::Span])}),
-  executable: true
+  body: (record Syntax::Frame {body := (record Syntax::Body {path := "", arity := 0, locals := (nil Syntax::Ty), blocks := (nil Syntax::Block), entry := 0, tracked := (ctor Option.some [Bool] false)}), block := 0, statement := 0, locals := (arrayOf (uninits count)), destination := (record Syntax::Place {base := 0, projection := (nil Syntax::Proj)}), target := (ctor Option.none [Nat]), unwind := (ctor Option.none [Nat]), onReturn := (ctor Option.none [String]), context := (nil Syntax::Value), caller := (ctor Option.none [Syntax::Span])})
 }
 
 definition{
   name: initialStore,
   parameters: [program : Syntax::Program, callee : Syntax::Body, args : (List Syntax::Value)],
   result: Syntax::Store,
-  body: (record Syntax::Store {frames := (cons (enterFrame callee args (record Syntax::Place {base := 0, projection := (nil Syntax::Proj)}) (ctor Option.none [Nat]) (ctor Option.none [Nat]) (ctor Option.none [String]) (nil Syntax::Value) (ctor Option.none [Syntax::Span])) (cons (globalsFrame (project program globals)) (nil Syntax::Frame))), heap := (emptyHeap), state := (nil Syntax::Value)}),
-  executable: true
+  body: (record Syntax::Store {frames := (cons (enterFrame callee args (record Syntax::Place {base := 0, projection := (nil Syntax::Proj)}) (ctor Option.none [Nat]) (ctor Option.none [Nat]) (ctor Option.none [String]) (nil Syntax::Value) (ctor Option.none [Syntax::Span])) (cons (globalsFrame (project program globals)) (nil Syntax::Frame))), heap := (emptyHeap), state := (nil Syntax::Value)})
 }
 
 definition{
@@ -1773,8 +1652,7 @@ definition{
   result: Syntax::Outcome,
   body: (match (findBody (project program bodies) path)
     | Option.none => (ctor Syntax::Outcome.unlinked path)
-    | Option.some callee => (runStore fuel program (initialStore program callee args))),
-  executable: true
+    | Option.some callee => (runStore fuel program (initialStore program callee args)))
 }
 
 definition{
@@ -1784,8 +1662,7 @@ definition{
   body: (match count
     | Nat.zero => (nil Syntax::Ty)
     | Nat.succ rest => (cons (ctor Syntax::Ty.other "") (repeatTy rest))),
-  recursive_argument: count,
-  executable: true
+  recursive_argument: count
 }
 \end{semanticmodule}
 \end{lexlean}

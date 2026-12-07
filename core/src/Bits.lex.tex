@@ -8,8 +8,7 @@ definition{
   name: sameBool,
   parameters: [a : Bool, b : Bool],
   result: Bool,
-  body: ((a && b) || ((not a) && (not b))),
-  executable: true
+  body: ((a && b) || ((not a) && (not b)))
 }
 
 definition{
@@ -17,112 +16,98 @@ definition{
   parameters: [bits : Nat],
   result: Nat,
   body: (match bits | Nat.zero => 1 | Nat.succ rest => (prim multiply 2 (pow2 rest) : Nat)),
-  recursive_argument: bits,
-  executable: true
+  recursive_argument: bits
 }
 
 definition{
   name: signBit,
   parameters: [bits : Nat],
   result: Nat,
-  body: (match bits | Nat.zero => 1 | Nat.succ rest => (pow2 rest)),
-  executable: true
+  body: (match bits | Nat.zero => 1 | Nat.succ rest => (pow2 rest))
 }
 
 definition{
   name: wrapBits,
   parameters: [bits : Nat, value : Nat],
   result: Nat,
-  body: (prim remainder value (pow2 bits) 0 : Nat),
-  executable: true
+  body: (prim remainder value (pow2 bits) 0 : Nat)
 }
 
 definition{
   name: signedOf,
   parameters: [bits : Nat, signed : Bool, repr : Nat],
   result: Syntax::Signed,
-  body: (record Syntax::Signed {negative := (match signed | Bool.true => ((signBit bits) <=? repr) | Bool.false => false), magnitude := (match signed | Bool.true => (if ((signBit bits) <=? repr) then (prim subtract (pow2 bits) repr : Nat) else repr) | Bool.false => repr)}),
-  executable: true
+  body: (record Syntax::Signed {negative := (match signed | Bool.true => ((signBit bits) <=? repr) | Bool.false => false), magnitude := (match signed | Bool.true => (if ((signBit bits) <=? repr) then (prim subtract (pow2 bits) repr : Nat) else repr) | Bool.false => repr)})
 }
 
 definition{
   name: reprOf,
   parameters: [bits : Nat, value : Syntax::Signed],
   result: Nat,
-  body: (if ((project value negative) && (not ((wrapBits bits (project value magnitude)) =? 0))) then (prim subtract (pow2 bits) (wrapBits bits (project value magnitude)) : Nat) else (wrapBits bits (project value magnitude))),
-  executable: true
+  body: (if ((project value negative) && (not ((wrapBits bits (project value magnitude)) =? 0))) then (prim subtract (pow2 bits) (wrapBits bits (project value magnitude)) : Nat) else (wrapBits bits (project value magnitude)))
 }
 
 definition{
   name: fitsIn,
   parameters: [bits : Nat, signed : Bool, value : Syntax::Signed],
   result: Bool,
-  body: (if signed then (if (project value negative) then ((project value magnitude) <=? (signBit bits)) else (((project value magnitude) + 1) <=? (signBit bits))) else (((not (project value negative)) || ((project value magnitude) =? 0)) && (((project value magnitude) + 1) <=? (pow2 bits)))),
-  executable: true
+  body: (if signed then (if (project value negative) then ((project value magnitude) <=? (signBit bits)) else (((project value magnitude) + 1) <=? (signBit bits))) else (((not (project value negative)) || ((project value magnitude) =? 0)) && (((project value magnitude) + 1) <=? (pow2 bits))))
 }
 
 definition{
   name: signedLess,
   parameters: [a : Syntax::Signed, b : Syntax::Signed],
   result: Bool,
-  body: ((((project a negative) && (project b negative)) && (((project b magnitude) + 1) <=? (project a magnitude))) || ((((project a negative) && (not (project b negative))) && (not (((project a magnitude) =? 0) && ((project b magnitude) =? 0)))) || (((not (project a negative)) && (not (project b negative))) && (((project a magnitude) + 1) <=? (project b magnitude))))),
-  executable: true
+  body: ((((project a negative) && (project b negative)) && (((project b magnitude) + 1) <=? (project a magnitude))) || ((((project a negative) && (not (project b negative))) && (not (((project a magnitude) =? 0) && ((project b magnitude) =? 0)))) || (((not (project a negative)) && (not (project b negative))) && (((project a magnitude) + 1) <=? (project b magnitude)))))
 }
 
 definition{
   name: signedEqual,
   parameters: [a : Syntax::Signed, b : Syntax::Signed],
   result: Bool,
-  body: (((sameBool (project a negative) (project b negative)) || ((project a magnitude) =? 0)) && ((project a magnitude) =? (project b magnitude))),
-  executable: true
+  body: (((sameBool (project a negative) (project b negative)) || ((project a magnitude) =? 0)) && ((project a magnitude) =? (project b magnitude)))
 }
 
 definition{
   name: signedAtMost,
   parameters: [a : Syntax::Signed, b : Syntax::Signed],
   result: Bool,
-  body: ((((project a negative) && (project b negative)) && ((project b magnitude) <=? (project a magnitude))) || (((project a negative) && (not (project b negative))) || ((((not (project a negative)) && (project b negative)) && (((project a magnitude) =? 0) && ((project b magnitude) =? 0))) || (((not (project a negative)) && (not (project b negative))) && ((project a magnitude) <=? (project b magnitude)))))),
-  executable: true
+  body: ((((project a negative) && (project b negative)) && ((project b magnitude) <=? (project a magnitude))) || (((project a negative) && (not (project b negative))) || ((((not (project a negative)) && (project b negative)) && (((project a magnitude) =? 0) && ((project b magnitude) =? 0))) || (((not (project a negative)) && (not (project b negative))) && ((project a magnitude) <=? (project b magnitude))))))
 }
 
 definition{
   name: signedAdd,
   parameters: [a : Syntax::Signed, b : Syntax::Signed],
   result: Syntax::Signed,
-  body: (if (sameBool (project a negative) (project b negative)) then (record Syntax::Signed {negative := (project a negative), magnitude := ((project a magnitude) + (project b magnitude))}) else (if ((project b magnitude) <=? (project a magnitude)) then (record Syntax::Signed {negative := (project a negative), magnitude := (prim subtract (project a magnitude) (project b magnitude) : Nat)}) else (record Syntax::Signed {negative := (project b negative), magnitude := (prim subtract (project b magnitude) (project a magnitude) : Nat)}))),
-  executable: true
+  body: (if (sameBool (project a negative) (project b negative)) then (record Syntax::Signed {negative := (project a negative), magnitude := ((project a magnitude) + (project b magnitude))}) else (if ((project b magnitude) <=? (project a magnitude)) then (record Syntax::Signed {negative := (project a negative), magnitude := (prim subtract (project a magnitude) (project b magnitude) : Nat)}) else (record Syntax::Signed {negative := (project b negative), magnitude := (prim subtract (project b magnitude) (project a magnitude) : Nat)})))
 }
 
 definition{
   name: signedNegate,
   parameters: [a : Syntax::Signed],
   result: Syntax::Signed,
-  body: (record Syntax::Signed {negative := (not (project a negative)), magnitude := (project a magnitude)}),
-  executable: true
+  body: (record Syntax::Signed {negative := (not (project a negative)), magnitude := (project a magnitude)})
 }
 
 definition{
   name: signedMultiply,
   parameters: [a : Syntax::Signed, b : Syntax::Signed],
   result: Syntax::Signed,
-  body: (record Syntax::Signed {negative := (not (sameBool (project a negative) (project b negative))), magnitude := (prim multiply (project a magnitude) (project b magnitude) : Nat)}),
-  executable: true
+  body: (record Syntax::Signed {negative := (not (sameBool (project a negative) (project b negative))), magnitude := (prim multiply (project a magnitude) (project b magnitude) : Nat)})
 }
 
 definition{
   name: signedQuotient,
   parameters: [a : Syntax::Signed, b : Syntax::Signed],
   result: Syntax::Signed,
-  body: (record Syntax::Signed {negative := (not (sameBool (project a negative) (project b negative))), magnitude := (prim quotient (project a magnitude) (project b magnitude) 0 : Nat)}),
-  executable: true
+  body: (record Syntax::Signed {negative := (not (sameBool (project a negative) (project b negative))), magnitude := (prim quotient (project a magnitude) (project b magnitude) 0 : Nat)})
 }
 
 definition{
   name: signedRemainder,
   parameters: [a : Syntax::Signed, b : Syntax::Signed],
   result: Syntax::Signed,
-  body: (record Syntax::Signed {negative := (project a negative), magnitude := (prim remainder (project a magnitude) (project b magnitude) 0 : Nat)}),
-  executable: true
+  body: (record Syntax::Signed {negative := (project a negative), magnitude := (prim remainder (project a magnitude) (project b magnitude) 0 : Nat)})
 }
 
 definition{
@@ -132,8 +117,7 @@ definition{
   body: (match width
     | Nat.zero => 0
     | Nat.succ rest => ((if (((prim remainder a 2 0 : Nat) =? 1) && ((prim remainder b 2 0 : Nat) =? 1)) then 1 else 0) + (prim multiply 2 (bitsAnd rest (prim quotient a 2 0 : Nat) (prim quotient b 2 0 : Nat)) : Nat))),
-  recursive_argument: width,
-  executable: true
+  recursive_argument: width
 }
 
 definition{
@@ -143,8 +127,7 @@ definition{
   body: (match width
     | Nat.zero => 0
     | Nat.succ rest => ((if (((prim remainder a 2 0 : Nat) =? 1) || ((prim remainder b 2 0 : Nat) =? 1)) then 1 else 0) + (prim multiply 2 (bitsOr rest (prim quotient a 2 0 : Nat) (prim quotient b 2 0 : Nat)) : Nat))),
-  recursive_argument: width,
-  executable: true
+  recursive_argument: width
 }
 
 definition{
@@ -154,32 +137,28 @@ definition{
   body: (match width
     | Nat.zero => 0
     | Nat.succ rest => ((if ((prim remainder a 2 0 : Nat) =? (prim remainder b 2 0 : Nat)) then 0 else 1) + (prim multiply 2 (bitsXor rest (prim quotient a 2 0 : Nat) (prim quotient b 2 0 : Nat)) : Nat))),
-  recursive_argument: width,
-  executable: true
+  recursive_argument: width
 }
 
 definition{
   name: shiftRight,
   parameters: [bits : Nat, signed : Bool, repr : Nat, amount : Nat],
   result: Nat,
-  body: (let value : Syntax::Signed := (signedOf bits signed repr); (if (project value negative) then (reprOf bits (record Syntax::Signed {negative := true, magnitude := (prim quotient ((project value magnitude) + (prim subtract (pow2 amount) 1 : Nat)) (pow2 amount) 0 : Nat)})) else (prim quotient repr (pow2 amount) 0 : Nat))),
-  executable: true
+  body: (let value : Syntax::Signed := (signedOf bits signed repr); (if (project value negative) then (reprOf bits (record Syntax::Signed {negative := true, magnitude := (prim quotient ((project value magnitude) + (prim subtract (pow2 amount) 1 : Nat)) (pow2 amount) 0 : Nat)})) else (prim quotient repr (pow2 amount) 0 : Nat)))
 }
 
 definition{
   name: reprLess,
   parameters: [bits : Nat, signed : Bool, a : Nat, b : Nat],
   result: Bool,
-  body: (match signed | Bool.true => ((((not ((signBit bits) <=? a)) && (b <? (signBit bits))) && (a <? b)) || (((signBit bits) <=? a) && ((b <? (signBit bits)) || (a <? b)))) | Bool.false => (a <? b)),
-  executable: true
+  body: (match signed | Bool.true => ((((not ((signBit bits) <=? a)) && (b <? (signBit bits))) && (a <? b)) || (((signBit bits) <=? a) && ((b <? (signBit bits)) || (a <? b)))) | Bool.false => (a <? b))
 }
 
 definition{
   name: reprAtMost,
   parameters: [bits : Nat, signed : Bool, a : Nat, b : Nat],
   result: Bool,
-  body: (match signed | Bool.true => (not (reprLess bits true b a)) | Bool.false => (a <=? b)),
-  executable: true
+  body: (match signed | Bool.true => (not (reprLess bits true b a)) | Bool.false => (a <=? b))
 }
 
 \end{semanticmodule}

@@ -32,8 +32,7 @@ definition{
       | Syntax::Outcome.unlinked path => (ctor Syntax::Outcome.unlinked path)
       | Syntax::Outcome.aborted => (ctor Syntax::Outcome.aborted)
       | Syntax::Outcome.exhausted => (ctor Syntax::Outcome.exhausted))),
-  recursive_argument: fuel,
-  executable: true
+  recursive_argument: fuel
 }
 
 definition{
@@ -50,16 +49,14 @@ definition{
     | Syntax::Outcome.ub reason => (ctor Syntax::Outcome.ub reason)
     | Syntax::Outcome.undefined kind => (ctor Syntax::Outcome.undefined kind)
     | Syntax::Outcome.unlinked path => (ctor Syntax::Outcome.unlinked path)
-    | Syntax::Outcome.aborted => (ctor Syntax::Outcome.aborted)),
-  executable: true
+    | Syntax::Outcome.aborted => (ctor Syntax::Outcome.aborted))
 }
 
 definition{
   name: runFixed,
   parameters: [fuel : Nat, program : Syntax::Program, store : Syntax::Store],
   result: Syntax::Outcome,
-  body: (drive (fun [program] (current : Syntax::Store) => (Eval::stepStore program current)) fuel (ctor Syntax::Outcome.running store)),
-  executable: true
+  body: (drive (fun [program] (current : Syntax::Store) => (Eval::stepStore program current)) fuel (ctor Syntax::Outcome.running store))
 }
 
 theorem{
@@ -84,8 +81,7 @@ definition{
   body: (match fuel
     | Nat.zero => extra
     | Nat.succ rest => ((plus extra rest) + 1)),
-  recursive_argument: fuel,
-  executable: true
+  recursive_argument: fuel
 }
 
 theorem{

@@ -26,13 +26,13 @@ const [catalogPath, storeDir, guestPath, ...rest] = process.argv.slice(2);
 const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
 if (catalog.schema !== CATALOG_SCHEMA) throw new Error(`${catalogPath} is not a ${CATALOG_SCHEMA}`);
 const store = folderStore(storeDir);
-let language, request;
+let language, request, preload = [];
 if (rest.length === 1) {
   const unit = JSON.parse(readFileSync(CHECKS, "utf8")).find((u) => u.name === rest[0]);
   if (!unit) throw new Error(`examples/checks.json has no unit ${rest[0]}`);
   language = unit.language;
   const index = catalog.libraries?.[language];
-  request = requestOf(unit, dirname(CHECKS.pathname), index ? openLibrary(index, store) : null);
+  ({ request, preload } = requestOf(unit, dirname(CHECKS.pathname), index ? openLibrary(index, store) : null));
 } else {
   [language] = rest;
   request = new Uint8Array(readFileSync(rest[1]));
@@ -75,7 +75,7 @@ const dispatch = async (r) => {
   rounds.push({ ms, total });
   return new Uint8Array(memory.buffer.slice(out.byteOffset, out.byteOffset + answerLength));
 };
-const answer = await withLibrary(dispatch, library, request);
+const answer = await withLibrary(dispatch, library, request, preload);
 
 const whole = steps.reduce((a, b) => a + b, 0);
 console.log(`answer: ${Buffer.from(answer).toString().split("\n")[0]}`);

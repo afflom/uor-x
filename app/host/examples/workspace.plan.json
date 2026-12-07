@@ -1,7 +1,7 @@
 [
   {"name": "accept", "language": "rust", "program": "own", "structureJson": "../../../rust/fixtures/accept/structure.json",
-   "modules": ["../../../rust/src/AcceptMir/CratePart0.lex.tex", "../../../rust/src/AcceptMir/TestsPart0.lex.tex",
-               "../../../rust/src/AcceptIdentity.lex.tex", "../../../rust/src/AcceptUnit.lex.tex"],
+   "member": "rust", "scope": "fixtures.lexlean.toml",
+   "modules": ["AcceptMir.CratePart0", "AcceptMir.TestsPart0", "AcceptIdentity", "AcceptUnit"],
    "manifests": ["../../../rust/fixtures/inputs/accept/Cargo.toml"]},
   {"name": "uorx-mir", "language": "none",
    "manifests": ["../../../rust/frontend/Cargo.toml", "../../../rust/frontend/Cargo.lock"]},

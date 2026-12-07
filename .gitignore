@@ -1,5 +1,5 @@
 # LexLean / Lean build outputs and caches
-.lexlean/
+.lexlean*/
 .lake/
 *.olean
 *.ilean
@@ -27,3 +27,6 @@ __pycache__/
 .env.*
 *.pem
 *.key
+
+# The host reading a module an answer carries (app/host/model.mjs readModule)
+/app/host/lexlean/.reading/

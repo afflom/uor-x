@@ -1,0 +1,89 @@
+// LexLean terms printed from LexLean's own linked IR (a semantic snapshot's `linked_ir`), in the spelling
+// App.Decode.Term reads. The host never reads LexLean source text: definitions come from `lexlean snapshot`.
+// Only data terms have a spelling here (what a unit's definitions and a library's bodies hold); any other
+// kind is refused by name.
+const named = (m) => (m.module ? `${m.module}::${m.name}` : m.name);
+// Escaped as Facets.Print escapes: TeX's comment sign, the C0 controls (below " "), DEL and the C1 controls,
+// each as \u and the digits Facets.Text::shortEscape spells.
+const CODE = (glyph) => glyph.codePointAt(0);
+const HEX = "0123456789abcdef".length;
+const ESCAPE_DIGITS = "XXXX".length;
+/** A LexLean string literal, as App.Decode.Term reads it back: only \" \\ and \uXXXX escapes. */
+export function string(text) {
+  let out = '"';
+  for (const ch of text) {
+    const c = ch.codePointAt(0);
+    if (ch === '"' || ch === "\\") out += "\\" + ch;
+    else if (ch === "%" || c < CODE(" ") || (c >= CODE("\x7f") && c <= CODE("\x9f"))) out += "\\u" + c.toString(HEX).padStart(ESCAPE_DIGITS, "0");
+    else out += ch;
+  }
+  return out + '"';
+}
+// LexLean's fixed-width numbers: the IR kind (or an integer literal's representation) and its type's spelling.
+const WIDTHS = { uint8: "UInt8", uint16: "UInt16", uint32: "UInt32", uint64: "UInt64", int8: "Int8", int16: "Int16", int32: "Int32", int64: "Int64" };
+const SIMPLE = { nat: "Nat", integer: "Int", bool: "Bool", string: "String", bytes: "Bytes", unit: "Unit", ...WIDTHS };
+const refuse = (what, t) => { throw new Error(`no spelling for the ${what} ${JSON.stringify(t).slice(0, 300)}`); };
+const spaced = (items, print) => items.map((a) => " " + print(a)).join("");
+
+/** A type's spelling. */
+export function type(t) {
+  switch (t.kind) {
+    case "named": return t.arguments.length ? `(${named(t.member)}${spaced(t.arguments, type)})` : named(t.member);
+    case "list": return `(List ${type(t.element)})`;
+    case "option": return `(Option ${type(t.value)})`;
+    case "product": return `(${type(t.first)} * ${type(t.second)})`;
+  }
+  return SIMPLE[t.kind] ?? refuse("type", t);
+}
+
+/** A data term's spelling. */
+export function term(t) {
+  switch (t.kind) {
+    case "var": return t.name;
+    case "nat": return t.value;
+    case "bool": return t.value ? "true" : "false";
+    case "string": return string(t.value);
+    case "bytes": return "0x" + t.hex;
+    case "integer": return WIDTHS[t.representation] ? `(${t.value} : ${WIDTHS[t.representation]})` : refuse("term", t);
+    case "cons": return `(cons ${term(t.head)} ${term(t.tail)})`;
+    case "nil": return `(nil ${type(t.element)})`;
+    case "pair": return `(pair ${term(t.first)} ${term(t.second)})`;
+    case "record": return `(record ${named(t.type)} {${t.fields.map((f) => `${f.field} := ${term(f.value)}`).join(", ")}})`;
+    case "constructor": return `(ctor ${named(t.constructor)}${t.type_arguments?.length ? ` [${t.type_arguments.map(type).join(", ")}]` : ""}${spaced(t.arguments, term)})`;
+    case "call": return `(${named(t.function)}${spaced(t.arguments, term)})`;
+    case "primitive": return `(prim ${t.operation}${spaced(t.arguments, term)} : ${type(t.result)})`;
+  }
+  return refuse("term", t);
+}
+
+/** Every string literal `t` holds, in order (what a body names: a Mir call names its callee's path). */
+export function strings(t, out = []) {
+  if (Array.isArray(t)) for (const x of t) strings(x, out);
+  else if (t && typeof t === "object") {
+    if (t.kind === "string" && typeof t.value === "string") out.push(t.value);
+    else for (const v of Object.values(t)) strings(v, out);
+  }
+  return out;
+}
+
+/**
+ * A data term's value: a string literal is its text, `prim utf8_encode` of one its bytes, a list an array, a
+ * record an object of its fields, a number its decimal digits. What a host reads back from a LexLean module
+ * an answer carries (the vectors facet's acceptance vectors).
+ */
+export function data(t) {
+  switch (t.kind) {
+    case "string": case "nat": case "bool": return t.value;
+    case "bytes": return Buffer.from(t.hex, "hex");
+    case "nil": return [];
+    case "cons": {
+      const out = [];
+      let at = t;
+      for (; at.kind === "cons"; at = at.tail) out.push(data(at.head));
+      return at.kind === "nil" ? out : refuse("data term", at);
+    }
+    case "record": return Object.fromEntries(t.fields.map((f) => [f.field, data(f.value)]));
+    case "primitive": if (t.operation === "utf8_encode") return Buffer.from(data(t.arguments[0]), "utf8");
+  }
+  return refuse("data term", t);
+}

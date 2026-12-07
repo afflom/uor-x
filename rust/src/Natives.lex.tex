@@ -13,8 +13,7 @@ definition{
   result: Mir::Body,
   body: (if (prim equal path "" : Bool) then (project (Mir::globalsFrame (project mir globals)) body) else (match (Mir::findBody (project mir bodies) path)
     | Option.some found => found
-    | Option.none => (record Mir::Body {path := path, arity := 0, locals := (nil Mir::Ty), blocks := (nil Mir::Block), entry := 0, tracked := (ctor Option.none [Bool])}))),
-  executable: true
+    | Option.none => (record Mir::Body {path := path, arity := 0, locals := (nil Mir::Ty), blocks := (nil Mir::Block), entry := 0, tracked := (ctor Option.none [Bool])})))
 }
 
 definition{
@@ -23,16 +22,14 @@ definition{
   result: UorXCore.Syntax::Body,
   body: (if (prim equal path "" : Bool) then (project (UorXCore.Eval::globalsFrame 0) body) else (match (UorXCore.Eval::findBody (project program bodies) path)
     | Option.some found => found
-    | Option.none => (record UorXCore.Syntax::Body {path := path, arity := 0, locals := (nil UorXCore.Syntax::Ty), blocks := (nil UorXCore.Syntax::Block), entry := 0, tracked := (ctor Option.none [Bool])}))),
-  executable: true
+    | Option.none => (record UorXCore.Syntax::Body {path := path, arity := 0, locals := (nil UorXCore.Syntax::Ty), blocks := (nil UorXCore.Syntax::Block), entry := 0, tracked := (ctor Option.none [Bool])})))
 }
 
 definition{
   name: unsupplied,
   parameters: [],
   result: Mir::Generic,
-  body: (ctor Mir::Generic.unknown "a generic argument its caller does not supply"),
-  executable: true
+  body: (ctor Mir::Generic.unknown "a generic argument its caller does not supply")
 }
 
 definition{
@@ -62,8 +59,7 @@ definition{
     | Mir::Terminator.unreachable => (unsupplied)
     | Mir::Terminator.drop p => (unsupplied)
     | Mir::Terminator.assert p q r s => (unsupplied)
-    | Mir::Terminator.other p q => (unsupplied)),
-  executable: true
+    | Mir::Terminator.other p q => (unsupplied))
 }
 
 definition{
@@ -74,8 +70,7 @@ definition{
     | Option.none => (unsupplied)
     | Option.some found => (match (Mir::nthBlock (project found blocks) block)
       | Option.none => (unsupplied)
-      | Option.some at => (genericOfCall (project at terminator) index))),
-  executable: true
+      | Option.some at => (genericOfCall (project at terminator) index)))
 }
 
 definition{
@@ -136,8 +131,7 @@ definition{
     | UorXCore.Syntax::Value.function p => (unsupplied)
     | UorXCore.Syntax::Value.closure p q => (unsupplied)
     | UorXCore.Syntax::Value.text p => (unsupplied)
-    | UorXCore.Syntax::Value.uninit => (unsupplied)),
-  executable: true
+    | UorXCore.Syntax::Value.uninit => (unsupplied))
 }
 
 definition{
@@ -147,8 +141,7 @@ definition{
   body: (match vs
     | List.nil => (nil Mir::Generic)
     | List.cons head rest => (cons (decodeGeneric mir head) (decodeGenerics mir rest))),
-  recursive_argument: vs,
-  executable: true
+  recursive_argument: vs
 }
 
 definition{
@@ -157,8 +150,7 @@ definition{
   result: (Option Mir::Span),
   body: (match site
     | Option.none => (ctor Option.none [Mir::Span])
-    | Option.some s => (ctor Option.some [Mir::Span] (record Mir::Span {file := (project s file), line := (project s line), column := (project s column)}))),
-  executable: true
+    | Option.some s => (ctor Option.some [Mir::Span] (record Mir::Span {file := (project s file), line := (project s line), column := (project s column)})))
 }
 
 definition{
@@ -167,16 +159,14 @@ definition{
   result: Bool,
   body: (match onReturn
     | Option.none => false
-    | Option.some name => (prim equal name "rust.pin" : Bool)),
-  executable: true
+    | Option.some name => (prim equal name "rust.pin" : Bool))
 }
 
 definition{
   name: frameBack,
   parameters: [mir : Mir::Program, exposed : (List Mir::Value), f : UorXCore.Syntax::Frame],
   result: Mir::Frame,
-  body: (record Mir::Frame {body := (mirBodyOf mir (project (project f body) path)), block := (project f block), statement := (project f statement), locals := (Lower::valuesBack (UorXCore.Eval::arrayList (project f locals))), destination := (Lower::placeBack (project f destination)), target := (project f target), pinned := (isPin (project f onReturn)), generics := (decodeGenerics mir (project f context)), exposed := exposed, caller := (spanBack (project f caller))}),
-  executable: true
+  body: (record Mir::Frame {body := (mirBodyOf mir (project (project f body) path)), block := (project f block), statement := (project f statement), locals := (Lower::valuesBack (UorXCore.Eval::arrayList (project f locals))), destination := (Lower::placeBack (project f destination)), target := (project f target), pinned := (isPin (project f onReturn)), generics := (decodeGenerics mir (project f context)), exposed := exposed, caller := (spanBack (project f caller))})
 }
 
 definition{
@@ -186,16 +176,14 @@ definition{
   body: (match frames
     | List.nil => (nil Mir::Frame)
     | List.cons head rest => (cons (frameBack mir (match rest | List.nil => (Lower::valuesBack state) | List.cons a b => (nil Mir::Value)) head) (framesBack mir state rest))),
-  recursive_argument: frames,
-  executable: true
+  recursive_argument: frames
 }
 
 definition{
   name: frameTo,
   parameters: [program : UorXCore.Syntax::Program, old : (Option UorXCore.Syntax::Frame), f : Mir::Frame],
   result: UorXCore.Syntax::Frame,
-  body: (record UorXCore.Syntax::Frame {body := (coreBodyOf program (project (project f body) path)), block := (project f block), statement := (project f statement), locals := (UorXCore.Eval::arrayOf (Lower::valuesTo (project f locals))), destination := (Lower::placeTo (project f destination)), target := (project f target), unwind := (ctor Option.none [Nat]), onReturn := (if (project f pinned) then (ctor Option.some [String] "rust.pin") else (ctor Option.none [String])), context := (match old | Option.none => (nil UorXCore.Syntax::Value) | Option.some was => (project was context)), caller := (Lower::spanTo (project f caller))}),
-  executable: true
+  body: (record UorXCore.Syntax::Frame {body := (coreBodyOf program (project (project f body) path)), block := (project f block), statement := (project f statement), locals := (UorXCore.Eval::arrayOf (Lower::valuesTo (project f locals))), destination := (Lower::placeTo (project f destination)), target := (project f target), unwind := (ctor Option.none [Nat]), onReturn := (if (project f pinned) then (ctor Option.some [String] "rust.pin") else (ctor Option.none [String])), context := (match old | Option.none => (nil UorXCore.Syntax::Value) | Option.some was => (project was context)), caller := (Lower::spanTo (project f caller))})
 }
 
 definition{
@@ -205,16 +193,14 @@ definition{
   body: (match frames
     | List.nil => (nil UorXCore.Syntax::Frame)
     | List.cons head rest => (cons (frameTo program (UorXCore.Eval::frameAt old (Mir::countFrames rest)) head) (framesTo program old rest))),
-  recursive_argument: frames,
-  executable: true
+  recursive_argument: frames
 }
 
 definition{
   name: storeFrom,
   parameters: [program : UorXCore.Syntax::Program, store : UorXCore.Syntax::Store, frames : (List Mir::Frame)],
   result: UorXCore.Syntax::Store,
-  body: (record UorXCore.Syntax::Store {frames := (framesTo program (project store frames) frames), heap := (project store heap), state := (Lower::valuesTo (Mir::rootExposed frames))}),
-  executable: true
+  body: (record UorXCore.Syntax::Store {frames := (framesTo program (project store frames) frames), heap := (project store heap), state := (Lower::valuesTo (Mir::rootExposed frames))})
 }
 
 definition{
@@ -232,16 +218,14 @@ definition{
     | Mir::AssertKind.resumedAfterDrop => "resumedAfterDrop"
     | Mir::AssertKind.misalignedPointerDereference => "misalignedPointerDereference"
     | Mir::AssertKind.nullPointerDereference => "nullPointerDereference"
-    | Mir::AssertKind.invalidEnumConstruction => "invalidEnumConstruction"),
-  executable: true
+    | Mir::AssertKind.invalidEnumConstruction => "invalidEnumConstruction")
 }
 
 definition{
   name: panicValue,
   parameters: [kind : Mir::AssertKind],
   result: UorXCore.Syntax::Value,
-  body: (ctor UorXCore.Syntax::Value.adt (kindName kind) (record UorXCore.Syntax::Signed {negative := false, magnitude := 0}) (nil UorXCore.Syntax::Value)),
-  executable: true
+  body: (ctor UorXCore.Syntax::Value.adt (kindName kind) (record UorXCore.Syntax::Signed {negative := false, magnitude := 0}) (nil UorXCore.Syntax::Value))
 }
 
 definition{
@@ -256,16 +240,14 @@ definition{
     | Mir::Outcome.undefined kind => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined kind))
     | Mir::Outcome.unlinked path => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.effect "uor.load" (cons (ctor UorXCore.Syntax::Value.text path) (nil UorXCore.Syntax::Value)) store))
     | Mir::Outcome.aborted => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.aborted))
-    | Mir::Outcome.exhausted => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.exhausted))),
-  executable: true
+    | Mir::Outcome.exhausted => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.exhausted)))
 }
 
 definition{
   name: notDelegated,
   parameters: [],
   result: Mir::Outcome,
-  body: (ctor Mir::Outcome.ub "a terminator core evaluates itself, not Rust's semantics"),
-  executable: true
+  body: (ctor Mir::Outcome.ub "a terminator core evaluates itself, not Rust's semantics")
 }
 
 definition{
@@ -345,8 +327,7 @@ definition{
         | List.nil => (ctor Mir::Outcome.ub "a transmute of no value")
         | List.cons value others => (match (Mir::transmuteValue (project program bigEndian) source target2 value)
           | Mir::Evaluated.stop outcome => outcome
-          | Mir::Evaluated.found result => (Mir::finishCall frames destination target result))))))),
-  executable: true
+          | Mir::Evaluated.found result => (Mir::finishCall frames destination target result)))))))
 }
 
 definition{
@@ -361,8 +342,7 @@ definition{
     | Mir::Terminator.unreachable => (notDelegated)
     | Mir::Terminator.drop block => (notDelegated)
     | Mir::Terminator.assert condition expected kind block => (notDelegated)
-    | Mir::Terminator.other kind text => (notDelegated)),
-  executable: true
+    | Mir::Terminator.other kind text => (notDelegated))
 }
 
 definition{
@@ -375,8 +355,7 @@ definition{
       | Option.none => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.ub "a jump to a block the body does not have"))
       | Option.some at => (nativeOf (project call program) store (match (Mir::nthStatement (project at statements) (project top statement))
         | Option.some statement => (Mir::evalStatement mir frames top statement)
-        | Option.none => (stepTerminator mir frames top (project at terminator)))))))),
-  executable: true
+        | Option.none => (stepTerminator mir frames top (project at terminator))))))))
 }
 
 definition{
@@ -389,16 +368,14 @@ definition{
       | List.nil => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.ub "a return with no frame"))
       | List.cons top rest => (match (Mir::pinWork (Mir::pinBound (Lower::valueBack returned) (project top locals)) (Mir::countFrames rest) frames (cons (ctor Mir::Pin.visit (Lower::valueBack returned)) (nil Mir::Pin)) (nil Mir::Value))
         | Mir::Evaluated.stop outcome => (nativeOf (project call program) store outcome)
-        | Mir::Evaluated.found result => (ctor UorXCore.Syntax::Native.done (Lower::valueTo result) store)))))),
-  executable: true
+        | Mir::Evaluated.found result => (ctor UorXCore.Syntax::Native.done (Lower::valueTo result) store))))))
 }
 
 definition{
   name: natives,
   parameters: [mir : Mir::Program, call : UorXCore.Syntax::NativeCall],
   result: UorXCore.Syntax::Native,
-  body: (if (prim equal (project call name) "rust.step" : Bool) then (stepNative mir call) else (if (prim equal (project call name) "rust.pin" : Bool) then (pinNative mir call) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked (project call name))))),
-  executable: true
+  body: (if (prim equal (project call name) "rust.step" : Bool) then (stepNative mir call) else (if (prim equal (project call name) "rust.pin" : Bool) then (pinNative mir call) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked (project call name)))))
 }
 
 definition{
@@ -419,24 +396,21 @@ definition{
       | UorXCore.Syntax::Value.reference p => (ctor Mir::Outcome.unlinked operation)
       | UorXCore.Syntax::Value.function p => (ctor Mir::Outcome.unlinked operation)
       | UorXCore.Syntax::Value.closure p q => (ctor Mir::Outcome.unlinked operation)
-      | UorXCore.Syntax::Value.uninit => (ctor Mir::Outcome.unlinked operation))),
-  executable: true
+      | UorXCore.Syntax::Value.uninit => (ctor Mir::Outcome.unlinked operation)))
 }
 
 definition{
   name: kindOf,
   parameters: [name : String],
   result: (Option Mir::AssertKind),
-  body: (if (prim equal name "boundsCheck" : Bool) then (ctor Option.some [Mir::AssertKind] (ctor Mir::AssertKind.boundsCheck)) else (if (prim equal name "overflow" : Bool) then (ctor Option.some [Mir::AssertKind] (ctor Mir::AssertKind.overflow)) else (if (prim equal name "overflowNeg" : Bool) then (ctor Option.some [Mir::AssertKind] (ctor Mir::AssertKind.overflowNeg)) else (if (prim equal name "divisionByZero" : Bool) then (ctor Option.some [Mir::AssertKind] (ctor Mir::AssertKind.divisionByZero)) else (if (prim equal name "remainderByZero" : Bool) then (ctor Option.some [Mir::AssertKind] (ctor Mir::AssertKind.remainderByZero)) else (if (prim equal name "resumedAfterReturn" : Bool) then (ctor Option.some [Mir::AssertKind] (ctor Mir::AssertKind.resumedAfterReturn)) else (if (prim equal name "resumedAfterPanic" : Bool) then (ctor Option.some [Mir::AssertKind] (ctor Mir::AssertKind.resumedAfterPanic)) else (if (prim equal name "resumedAfterDrop" : Bool) then (ctor Option.some [Mir::AssertKind] (ctor Mir::AssertKind.resumedAfterDrop)) else (if (prim equal name "misalignedPointerDereference" : Bool) then (ctor Option.some [Mir::AssertKind] (ctor Mir::AssertKind.misalignedPointerDereference)) else (if (prim equal name "nullPointerDereference" : Bool) then (ctor Option.some [Mir::AssertKind] (ctor Mir::AssertKind.nullPointerDereference)) else (if (prim equal name "invalidEnumConstruction" : Bool) then (ctor Option.some [Mir::AssertKind] (ctor Mir::AssertKind.invalidEnumConstruction)) else (ctor Option.none [Mir::AssertKind])))))))))))),
-  executable: true
+  body: (if (prim equal name "boundsCheck" : Bool) then (ctor Option.some [Mir::AssertKind] (ctor Mir::AssertKind.boundsCheck)) else (if (prim equal name "overflow" : Bool) then (ctor Option.some [Mir::AssertKind] (ctor Mir::AssertKind.overflow)) else (if (prim equal name "overflowNeg" : Bool) then (ctor Option.some [Mir::AssertKind] (ctor Mir::AssertKind.overflowNeg)) else (if (prim equal name "divisionByZero" : Bool) then (ctor Option.some [Mir::AssertKind] (ctor Mir::AssertKind.divisionByZero)) else (if (prim equal name "remainderByZero" : Bool) then (ctor Option.some [Mir::AssertKind] (ctor Mir::AssertKind.remainderByZero)) else (if (prim equal name "resumedAfterReturn" : Bool) then (ctor Option.some [Mir::AssertKind] (ctor Mir::AssertKind.resumedAfterReturn)) else (if (prim equal name "resumedAfterPanic" : Bool) then (ctor Option.some [Mir::AssertKind] (ctor Mir::AssertKind.resumedAfterPanic)) else (if (prim equal name "resumedAfterDrop" : Bool) then (ctor Option.some [Mir::AssertKind] (ctor Mir::AssertKind.resumedAfterDrop)) else (if (prim equal name "misalignedPointerDereference" : Bool) then (ctor Option.some [Mir::AssertKind] (ctor Mir::AssertKind.misalignedPointerDereference)) else (if (prim equal name "nullPointerDereference" : Bool) then (ctor Option.some [Mir::AssertKind] (ctor Mir::AssertKind.nullPointerDereference)) else (if (prim equal name "invalidEnumConstruction" : Bool) then (ctor Option.some [Mir::AssertKind] (ctor Mir::AssertKind.invalidEnumConstruction)) else (ctor Option.none [Mir::AssertKind]))))))))))))
 }
 
 definition{
   name: notPanic,
   parameters: [],
   result: Mir::Outcome,
-  body: (ctor Mir::Outcome.ub "an uncaught raise of a value that is not a Rust panic"),
-  executable: true
+  body: (ctor Mir::Outcome.ub "an uncaught raise of a value that is not a Rust panic")
 }
 
 definition{
@@ -467,8 +441,7 @@ definition{
     | UorXCore.Syntax::Outcome.undefined kind => (ctor Mir::Outcome.undefined kind)
     | UorXCore.Syntax::Outcome.unlinked path => (ctor Mir::Outcome.unlinked path)
     | UorXCore.Syntax::Outcome.aborted => (ctor Mir::Outcome.aborted)
-    | UorXCore.Syntax::Outcome.exhausted => (ctor Mir::Outcome.exhausted)),
-  executable: true
+    | UorXCore.Syntax::Outcome.exhausted => (ctor Mir::Outcome.exhausted))
 }
 
 definition{
@@ -485,8 +458,7 @@ definition{
     | UorXCore.Syntax::Outcome.undefined k => outcome
     | UorXCore.Syntax::Outcome.unlinked p => outcome
     | UorXCore.Syntax::Outcome.aborted => outcome
-    | UorXCore.Syntax::Outcome.exhausted => outcome)),
-  executable: true
+    | UorXCore.Syntax::Outcome.exhausted => outcome))
 }
 
 definition{
@@ -516,8 +488,7 @@ definition{
       | UorXCore.Syntax::Outcome.unlinked p => outcome
       | UorXCore.Syntax::Outcome.aborted => outcome
       | UorXCore.Syntax::Outcome.exhausted => outcome)),
-  recursive_argument: fuel,
-  executable: true
+  recursive_argument: fuel
 }
 
 definition{
@@ -526,32 +497,28 @@ definition{
   result: UorXCore.Syntax::Outcome,
   body: (let program : UorXCore.Syntax::Program := (Lower::lower mir); (match (UorXCore.Eval::findBody (project program bodies) path)
     | Option.none => (ctor UorXCore.Syntax::Outcome.unlinked path)
-    | Option.some callee => (runWith fuel mir program (ctor UorXCore.Syntax::Outcome.running (UorXCore.Eval::initialStore program callee args))))),
-  executable: true
+    | Option.some callee => (runWith fuel mir program (ctor UorXCore.Syntax::Outcome.running (UorXCore.Eval::initialStore program callee args)))))
 }
 
 definition{
   name: withMirBody,
   parameters: [mir : Mir::Program, found : Mir::Body],
   result: Mir::Program,
-  body: (record Mir::Program {bodies := (cons found (project mir bodies)), dictionary := (project mir dictionary), ubChecks := (project mir ubChecks), contractChecks := (project mir contractChecks), overflowChecks := (project mir overflowChecks), pointerWidth := (project mir pointerWidth), bigEndian := (project mir bigEndian), globals := (project mir globals)}),
-  executable: true
+  body: (record Mir::Program {bodies := (cons found (project mir bodies)), dictionary := (project mir dictionary), ubChecks := (project mir ubChecks), contractChecks := (project mir contractChecks), overflowChecks := (project mir overflowChecks), pointerWidth := (project mir pointerWidth), bigEndian := (project mir bigEndian), globals := (project mir globals)})
 }
 
 definition{
   name: continueLoad,
   parameters: [fuel : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program, found : Mir::Body, store : UorXCore.Syntax::Store],
   result: UorXCore.Syntax::Outcome,
-  body: (let grown : Mir::Program := (withMirBody mir found); (let lowered : UorXCore.Syntax::Program := (UorXCore.Eval::withBody program (Lower::bodyTo grown found)); (runWith fuel grown lowered (ctor UorXCore.Syntax::Outcome.running store)))),
-  executable: true
+  body: (let grown : Mir::Program := (withMirBody mir found); (let lowered : UorXCore.Syntax::Program := (UorXCore.Eval::withBody program (Lower::bodyTo grown found)); (runWith fuel grown lowered (ctor UorXCore.Syntax::Outcome.running store))))
 }
 
 definition{
   name: evaluate,
   parameters: [fuel : Nat, mir : Mir::Program, path : String, args : (List Mir::Value)],
   result: Mir::Outcome,
-  body: (observe (runRust fuel mir path (Lower::valuesTo args))),
-  executable: true
+  body: (observe (runRust fuel mir path (Lower::valuesTo args)))
 }
 \end{semanticmodule}
 \end{lexlean}

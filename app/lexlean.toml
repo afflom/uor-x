@@ -7,7 +7,7 @@ entrypoints = ["src/App/Bundle/Archive.lex.tex", "src/App/Bundle/Bag.lex.tex", "
 build_root = ".lexlean"
 lockfile = "lexlean.lock"
 lean_workspace = "."
-lean_toolchain = "leanprover/lean4:v4.32.1"
+lean_toolchain = "leanprover/lean4:v4.32.2"
 
 [[lexicon_source]]
 package = "lexlean.std.nat"
@@ -38,14 +38,14 @@ kind = "path"
 path = "rust"
 
 [limits]
-max_file_bytes = 6249771
-max_total_source_bytes = 8568531
-max_primitive_atoms = 8568531
-max_token_lattice_edges = 8568531
-max_parse_states = 8568531
-max_ir_nodes = 8568531
-max_scope_depth = 6249771
-max_import_depth = 75
-max_diagnostics = 8568531
+max_file_bytes = 9223372036854775807
+max_total_source_bytes = 9223372036854775807
+max_primitive_atoms = 9223372036854775807
+max_token_lattice_edges = 9223372036854775807
+max_parse_states = 9223372036854775807
+max_ir_nodes = 9223372036854775807
+max_scope_depth = 9223372036854775807
+max_import_depth = 9223372036854775807
+max_diagnostics = 9223372036854775807
 max_child_output_bytes = 9223372036854775807
 child_timeout_ms = 9223372036854775807

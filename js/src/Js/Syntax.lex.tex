@@ -249,8 +249,7 @@ definition{
   body: (match (prim utf8_decode (prim append (prim utf8_encode front : Bytes) (prim utf8_encode back : Bytes) : Bytes) : (Option String))
     | Option.none => ""
     | Option.some text => text),
-  axioms: [Classical.choice, Quot.sound, propext],
-  executable: true
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
@@ -260,8 +259,7 @@ definition{
   body: (match front
     | List.nil => back
     | List.cons head rest => (cons head (appendNodes rest back))),
-  recursive_argument: front,
-  executable: true
+  recursive_argument: front
 }
 
 definition{
@@ -271,8 +269,7 @@ definition{
   body: (match front
     | List.nil => back
     | List.cons head rest => (cons head (appendTexts rest back))),
-  recursive_argument: front,
-  executable: true
+  recursive_argument: front
 }
 
 definition{
@@ -282,8 +279,7 @@ definition{
   body: (match front
     | List.nil => back
     | List.cons head rest => (cons head (appendLines rest back))),
-  recursive_argument: front,
-  executable: true
+  recursive_argument: front
 }
 
 definition{
@@ -293,8 +289,7 @@ definition{
   body: (match front
     | List.nil => back
     | List.cons head rest => (cons head (appendBindings rest back))),
-  recursive_argument: front,
-  executable: true
+  recursive_argument: front
 }
 
 definition{
@@ -304,8 +299,7 @@ definition{
   body: (match front
     | List.nil => back
     | List.cons head rest => (cons head (appendProperties rest back))),
-  recursive_argument: front,
-  executable: true
+  recursive_argument: front
 }
 
 definition{
@@ -315,8 +309,7 @@ definition{
   body: (match front
     | List.nil => back
     | List.cons head rest => (cons head (appendCases rest back))),
-  recursive_argument: front,
-  executable: true
+  recursive_argument: front
 }
 
 definition{
@@ -326,8 +319,7 @@ definition{
   body: (match front
     | List.nil => back
     | List.cons head rest => (cons head (appendCaptures rest back))),
-  recursive_argument: front,
-  executable: true
+  recursive_argument: front
 }
 
 definition{
@@ -337,8 +329,7 @@ definition{
   body: (match front
     | List.nil => back
     | List.cons head rest => (cons head (appendHoisteds rest back))),
-  recursive_argument: front,
-  executable: true
+  recursive_argument: front
 }
 
 definition{
@@ -348,8 +339,7 @@ definition{
   body: (match front
     | List.nil => back
     | List.cons head rest => (cons head (appendFunctions rest back))),
-  recursive_argument: front,
-  executable: true
+  recursive_argument: front
 }
 \end{semanticmodule}
 \end{lexlean}

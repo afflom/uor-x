@@ -47,7 +47,13 @@ any other path.
   `runJavaScript` roots). Its certificates were 35 MB or more, and checking them exhausted 15 GB.
 * The LexLean 0.4.0 export rewrites (`tools/certifiable.sh` and the scripts it ran).
 * The Lean `#eval` runner (`tools/run-model.py`). A root answers the example bag in 3.8 s, and in
-  0.5 s from the κ store. `tools/lean-compile.py` stays only for `tools/axioms-all.py`.
+  0.5 s from the κ store.
+* A second toolchain. The members verified with LexLean 0.4.0 on Lean v4.32.1 while the roots ran on
+  prism-code's LexLean (v4.32.2), with copies kept in step by hand: a closure writer, a limits deriver,
+  Lean-runtime copies, scratch verify loops, regex readers of LexLean text. Now `tools/lexlean.sh` builds
+  natively the LexLean commit prism-code runs as WebAssembly, so the members, the roots and prism-code read
+  every model with one LexLean and one Lean, and every tool takes structure from LexLean's own output (its
+  semantic snapshot and JSON diagnostics).
 
 * Holos as packages: one holo of 17.3 MB, then one per language (5.7, 10.1 and 11.7 MB), each
   carrying its own copy of the shared code and a semantic snapshot about ten times its program's size.
@@ -55,30 +61,18 @@ any other path.
 
 ## Where each check runs
 
-* `tools/roots.sh` builds the κ objects and roots. For each language, `tools/closure.py` writes the
-  declarations App.Holo reaches as one LexLean project without theorems, linking in that language's
-  `App.Language` variant. prism-code locks it, LexLean takes its semantic snapshot, and
-  `app/host/roots.mjs` stores the objects and the root, then replays the root's acceptance vectors
-  before `catalog.json` names it. The same sources give the same κ.
+* `tools/roots.sh` builds the κ objects and roots. LexLean takes the semantic snapshot of app/ (every
+  member it imports included). For each language, `app/host/roots.mjs` reads that language's
+  `App.Language` variant in its place, stores the objects the application reaches and the root, then
+  replays the root's acceptance vectors and runs real units before `catalog.json` names it. The same
+  sources give the same κ.
 * Each member proves its own theorems with `lexlean verify`, beside the definitions they are about.
   prism-code's kernel path does not lower product types yet, so theorems stay in the members.
 
 ## Open
 
-* The members still verify with LexLean 0.4.0 on Lean v4.32.1. The roots already run on prism-code's
-  LexLean (v4.32.2). Moving the members' proofs over too means proving through prism-code, since its
-  LexLean is the only one on v4.32.2 that reads `lexlean/project/1`. Native LexLean 0.4.4 refuses
-  that schema. `tools/prove.sh MEMBER` does this: tools/closure.py assembles the member's scope as
-  one project (`member:` mode, theorems kept, [limits] derived), and `prism-code check` proves it
-  with Lean's kernel. As of prism-code 0.11.14 (6 Dec), its kernel path refuses all five members
-  before proving anything. It reports this as "a limit of this prover, not a verdict":
-  - core: function types
-  - facets: `utf8_encode` over String
-  - app: products
-  - rust: mutual recursion
-  - js: pair types
-  The pin stays at v4.32.1 until a prism-code release covers these. Then the bump is the
-  `lean_toolchain` line and `tools/prove.sh` per member.
-* Units still carry every body they call. Library bodies (Rust core and std, the ECMAScript
-  built-ins) will come from a κ store through `uor.load` once a body store exists. That shrinks
-  requests.
+* Every member verifies with native LexLean at the commit prism-code pins (Lean v4.32.2): all seven
+  scopes pass with no source change (7 Dec). prism-code's own kernel path (`prism-code check`) still
+  refuses each member before proving anything, as of 0.11.14, reporting "a limit of this prover, not
+  a verdict": core function types, facets `utf8_encode` over String, app products, rust mutual
+  recursion, js pair types. Proofs stay in each member's `lexlean verify` until it covers these.

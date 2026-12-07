@@ -1,39 +1,42 @@
 #!/usr/bin/env node
-// Store uor-x's κ objects and write its κ catalog: node roots.mjs STORE_DIR OUT_DIR LANGUAGE...
+// Store uor-x's κ objects and write its κ catalog: node roots.mjs STORE_DIR OUT_DIR SNAPSHOT PACKAGES LANGUAGE...
 //
-// For each language, OUT_DIR/<language>/app is the LexLean project tools/closure.py assembled. LexLean (as
-// WebAssembly, from prism-code) takes its semantic snapshot; host/kappa.mjs puts every definition the
-// application reaches into the κ store as an object and the language's κ-root beside them. Objects two
-// languages share are stored once. Each root is opened and its acceptance vectors replayed before the
-// catalog names it. Each member's library (one body per file, host/library.mjs) is stored too, with its
-// index. Then each root runs the units host/examples/checks.json lists for its languages on the guest,
-// loading library bodies as they ask (host/check.mjs). A root that fails a check is left out of the catalog,
-// listed under `refused` with the checks it failed, and the command exits 1. OUT_DIR/catalog.json maps each
-// language to its root's κ and each library language to its index's κ.
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join, relative } from "node:path";
+// SNAPSHOT is LexLean's semantic snapshot of app/ (tools/roots.sh takes it): the whole model, every member
+// included; PACKAGES is the JSON map of app/lexlean.toml's source packages to their paths. For each language, host/kappa.mjs puts every definition the application reaches into the κ
+// store as an object, with the language's κ-root beside them; a language's root reads App.Language's variant
+// for that language in its place (host/model.mjs), so it reaches only that language's objects, and `all`
+// reads App.Language itself. Objects two roots share are stored once. Each root is opened and its acceptance
+// vectors replayed before the catalog names it. Each language's library (host/library.mjs) is stored too, with
+// its index. Then each root runs the units host/examples/checks.json lists for its
+// languages on the guest, loading library bodies as they ask (host/check.mjs). A root that fails a check is
+// left out of the catalog, listed under `refused` with the checks it failed, and the command exits 1.
+// OUT_DIR/catalog.json maps each language to its root's κ and each library language to its index's κ.
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CATALOG_SCHEMA, journey, openRoot, storeModel } from "./kappa.mjs";
+import { CATALOG_SCHEMA, storeModel, openRoot } from "./kappa.mjs";
 import { CHECKS, checkUnits } from "./check.mjs";
-import { openLibrary, storeLibrary } from "./library.mjs";
+import { bodiesOfIndex, bodiesOfModules, openLibrary, storeLibrary } from "./library.mjs";
+import { sourcesOf, substitute, WORKSPACE } from "./model.mjs";
 import { folderStore, openKappa, ROOT_OF } from "./verdant.mjs";
 
-// Where each language's member publishes its library, from the workspace root.
-const WORKSPACE = fileURLToPath(new URL("../..", import.meta.url));
-const LIBRARIES = { rust: "rust/src/RustLibrary", javascript: "js/library" };
+// Each language's library bodies (host/library.mjs): rust's are the RustLibrary modules of its fixtures project,
+// read through LexLean; js's front end writes its bodies as terms with an index.
+const LIBRARIES = {
+  rust: () => bodiesOfModules("rust", "fixtures.lexlean.toml", ["RustLibrary"]),
+  javascript: () => bodiesOfIndex(join(WORKSPACE, "js/library/index.json")),
+};
+// The variant of App.Language each language's root reads (host/model.mjs); `all` reads App.Language itself.
+const LANGUAGE = "App.Language";
+const VARIANTS = { core: "App.Language.Core", rust: "App.Language.Rust", javascript: "App.Language.JavaScript", all: null };
 
-const { runLexleanWasm, wasmCheck } = await journey("lexlean-wasm.mjs");
-
-const files = (dir) => readdirSync(dir).flatMap((name) => {
-  const path = join(dir, name);
-  return statSync(path).isDirectory() ? files(path) : [path];
-});
-
-const [storeDir, out, ...languages] = process.argv.slice(2);
+const [storeDir, out, snapshotPath, packagesPath, ...languages] = process.argv.slice(2);
+const packages = JSON.parse(readFileSync(packagesPath, "utf8"));
 const store = folderStore(storeDir);
+const model = JSON.parse(readFileSync(snapshotPath, "utf8"));
 const libraries = {};
-for (const [language, dir] of Object.entries(LIBRARIES)) {
-  libraries[language] = storeLibrary(join(WORKSPACE, dir), store);
+for (const [language, bodies] of Object.entries(LIBRARIES)) {
+  libraries[language] = storeLibrary(bodies(), store);
   console.log(`${language} library: index ${libraries[language]}`);
 }
 const libraryFor = (language) => (libraries[language] ? openLibrary(libraries[language], store) : null);
@@ -43,16 +46,10 @@ const base = fileURLToPath(new URL(".", CHECKS));
 const roots = {};
 const refused = {};
 for (const language of languages) {
-  const project = join(out, language, "app");
-  const taken = await runLexleanWasm(project, ["snapshot", "--all"]);
-  if (taken.exit !== 0) {
-    console.error(JSON.stringify((await wasmCheck(project)).diagnostics ?? [], null, 1));
-    throw new Error(`LexLean refused ${project}`);
-  }
-  const sources = files(join(project, "src")).sort().map((path) => ({ path: relative(project, path), bytes: readFileSync(path) }));
+  if (!(language in VARIANTS)) throw new Error(`no root for ${language}: one of ${Object.keys(VARIANTS).join(", ")}`);
+  const snapshot = VARIANTS[language] ? substitute(model, VARIANTS[language], LANGUAGE) : model;
   const name = language === "all" ? "uor-x" : `uor-x-${language}`;
-  const snapshot = JSON.parse(taken.stdout.toString());
-  const made = storeModel(snapshot, store, { name, sources });
+  const made = storeModel(snapshot, store, { name, sources: (reached) => sourcesOf(snapshot, reached, packages) });
   const opened = await openRoot(made.root, store);
   const { total, passed } = await opened.acceptance();
   if (passed !== total) throw new Error(`${name}: ${passed} of ${total} acceptance vectors pass`);
@@ -66,5 +63,6 @@ for (const language of languages) {
     console.log(`  ${name} is left out of the catalog`);
   }
 }
+mkdirSync(out, { recursive: true });
 writeFileSync(join(out, "catalog.json"), JSON.stringify({ schema: CATALOG_SCHEMA, roots, libraries, refused }, null, 2) + "\n");
 process.exitCode = Object.keys(refused).length ? 1 : 0;

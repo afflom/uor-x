@@ -7,7 +7,7 @@ entrypoints = ["src/AcceptIdentity.lex.tex", "src/AcceptMir/CratePart0.lex.tex",
 build_root = ".lexlean-fixtures"
 lockfile = "fixtures.lexlean.lock"
 lean_workspace = "."
-lean_toolchain = "leanprover/lean4:v4.32.1"
+lean_toolchain = "leanprover/lean4:v4.32.2"
 
 [[lexicon_source]]
 package = "lexlean.std.nat"
@@ -20,14 +20,14 @@ kind = "path"
 path = "core"
 
 [limits]
-max_file_bytes = 223645
-max_total_source_bytes = 1398099
-max_primitive_atoms = 1380869
-max_token_lattice_edges = 1380869
-max_parse_states = 1380869
-max_ir_nodes = 1380869
-max_scope_depth = 223645
-max_import_depth = 73
-max_diagnostics = 1380869
+max_file_bytes = 9223372036854775807
+max_total_source_bytes = 9223372036854775807
+max_primitive_atoms = 9223372036854775807
+max_token_lattice_edges = 9223372036854775807
+max_parse_states = 9223372036854775807
+max_ir_nodes = 9223372036854775807
+max_scope_depth = 9223372036854775807
+max_import_depth = 9223372036854775807
+max_diagnostics = 9223372036854775807
 max_child_output_bytes = 9223372036854775807
 child_timeout_ms = 9223372036854775807

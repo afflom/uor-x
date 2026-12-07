@@ -6,16 +6,20 @@
 //   "expect": "pass"                every test of the unit passes
 //   "expect": {"same": {...}}       its answer is byte-identical to the answer for the same unit with these
 //                                   fields replaced (a unit of its own bodies against the whole linked program)
-// "cases": FILE takes the tests from a fixture's cases file: each case of no arguments whose body is not a
-// library body (a unit's tests name its own functions). examples/core-accept/behaviour.lex.tex is the
-// rust `accept` unit's behaviour facet, a core program: write it again with convert.mjs --types
-// text/x-lexlean;facet=behaviour when core's Syntax changes. A `modules` entry that is a folder means every
-// module in it. When a guest traps, the reference evaluator (host/reference.mjs) answers the same request,
-// to compare with.
-import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { container } from "./unit.mjs";
+// A unit's definitions are the data definitions of its `modules` (a module, or a module and every module inside
+// it) in LexLean's snapshot of the workspace member `member`'s project `scope` (host/unit.mjs definesOf): the
+// Rust fixtures' project for Rust units, host/lexlean for the example units (Accept.Behaviour is the rust
+// `accept` unit's behaviour facet, a core program: write it again with convert.mjs --types
+// text/x-lexlean;facet=behaviour when core's Syntax changes). "cases": FILE takes the tests from a fixture's
+// cases file: each case of no arguments whose body is not a library body (a unit's tests name its own
+// functions). A unit is named in module form, so its vectors answer is the module <name>.Vectors, which LexLean
+// reads (host/model.mjs vectorsOf). When a guest traps, the reference evaluator (host/reference.mjs) answers the
+// same request, to compare with.
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { container, definesOf } from "./unit.mjs";
 import { withLibrary } from "./library.mjs";
+import { vectorsOf } from "./model.mjs";
 import { referenceAnswer } from "./reference.mjs";
 
 export const CHECKS = new URL("./examples/checks.json", import.meta.url);
@@ -23,32 +27,27 @@ const VECTORS = "text/x-lexlean;facet=vectors";
 const PASS = "pass ";
 // An answer is reported by its first line: a refusal or a facet's header.
 const firstLine = (answer) => Buffer.from(answer).toString().split("\n")[0];
-const RESPONSE = /response := \(prim utf8_encode ("(?:[^"\\]|\\.)*") : Bytes\)/g;
 
-const modulesOf = (paths, base) => paths.flatMap((p) => {
-  const at = resolve(base, p);
-  return statSync(at).isDirectory() ? readdirSync(at).filter((f) => f.endsWith(".lex.tex")).sort().map((f) => join(at, f)) : [at];
-});
-
-/** The vectors request for a checks.json `unit`, its paths relative to `base`. */
+/** The vectors request for a checks.json `unit` (its file paths relative to `base`), and the library paths it names. */
 export function requestOf(unit, base, library) {
   const cases = unit.cases && JSON.parse(readFileSync(resolve(base, unit.cases), "utf8"));
-  const testList = cases?.filter((c) => c.args.length === 0 && !library?.body(c.body)).map((c) => ({ name: c.body, body: c.body, expectsPanic: false }));
+  const testList = cases?.filter((c) => c.args.length === 0 && !library?.has(c.body)).map((c) => ({ name: c.body, body: c.body, expectsPanic: false }));
+  const { defines, names } = definesOf(unit.member, unit.scope ?? "lexlean.toml", unit.modules ?? []);
   const bytes = container({
     ...unit,
-    modules: modulesOf(unit.modules ?? [], base),
-    manifests: (unit.manifests ?? []).map((p) => resolve(base, p)),
+    defines,
+    manifests: (unit.manifests ?? []).map((path) => ({ path, bytes: readFileSync(resolve(base, path)) })),
     structureJson: unit.structureJson && resolve(base, unit.structureJson),
     testList,
   });
-  return new Uint8Array(Buffer.concat([Buffer.from(VECTORS + "\n"), bytes]));
+  return { request: new Uint8Array(Buffer.concat([Buffer.from(VECTORS + "\n"), bytes])), preload: names };
 }
 
 /** Run `request` through `dispatch` with `library`; give { answer } or { trapped, request } (the round that trapped). */
-async function answerOf(dispatch, library, request) {
+async function answerOf(dispatch, library, { request, preload }) {
   let last = request;
   try {
-    return { answer: Buffer.from(await withLibrary((r) => dispatch((last = r)), library, request)) };
+    return { answer: Buffer.from(await withLibrary((r) => dispatch((last = r)), library, request, preload)) };
   } catch (error) {
     return { trapped: error.message, request: last };
   }
@@ -75,7 +74,7 @@ export async function checkUnits(units, base, { root, libraryFor, snapshot }) {
         detail += `; the reference evaluator refuses it too (${error.message})`;
       }
     } else if (unit.expect === "pass") {
-      const responses = [...got.answer.toString().matchAll(RESPONSE)].map((m) => JSON.parse(m[1]));
+      const responses = vectorsOf(got.answer, unit.name).map((v) => v.response);
       const failed = responses.filter((r) => !r.startsWith(PASS));
       if (!responses.length) detail = `no test ran: ${firstLine(got.answer)}`;
       else if (failed.length) detail = `${failed.length} of ${responses.length} tests fail: ${failed[0]}`;

@@ -3,9 +3,10 @@
 //
 //   node app/host/convert.mjs PLAN.json OUT.zip --catalog CATALOG.json --store DIR [--types t1,t2,...]
 //
-// PLAN.json lists the units: [{ "name", "language", "modules": [...], "program", "tests", "structureJson",
-// "structure", "manifests": [...], "fuel" }], with paths relative to the plan's directory
-// (the fields of host/unit.mjs). Each unit becomes one container, and each requested media type one
+// PLAN.json lists the units: [{ "name", "language", "member", "scope", "modules": [...], "program", "tests",
+// "structureJson", "structure", "manifests": [...], "fuel" }], with file paths relative to the plan's directory
+// (the fields of host/unit.mjs): a unit's definitions are those of its `modules` in LexLean's snapshot of the
+// workspace member `member`'s project `scope` (lexlean.toml when none is named). Each unit becomes one container, and each requested media type one
 // request, "<media type>\n<container>", answered by the κ-root for the unit's language: the catalog
 // host/roots.mjs writes names it, and the κ store holds it and every object it reaches. Verdant's runtime
 // runs it (host/verdant.mjs), the only one, and the store keeps every answer by κ, so a conversion
@@ -14,7 +15,7 @@
 // starts with "refused: " stops the conversion and reports the unit.
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { container } from "./unit.mjs";
+import { container, definesOf } from "./unit.mjs";
 import { programBag } from "./bag.mjs";
 import { folderStore, openCatalog } from "./verdant.mjs";
 
@@ -35,8 +36,9 @@ export async function convert(plan, base, { rootFor, types = FACETS }) {
     const at = (p) => resolve(base, p);
     const bytes = container({
       ...unit,
-      modules: (unit.modules || []).map(at),
-      manifests: (unit.manifests || []).map(at),
+      defines: unit.modules?.length ? definesOf(unit.member, unit.scope ?? "lexlean.toml", unit.modules).defines : [],
+      // as the plan names them, so a unit's bytes (and its SPDX namespace) do not depend on where the plan is
+      manifests: (unit.manifests || []).map((path) => ({ path, bytes: readFileSync(at(path)) })),
       structureJson: unit.structureJson && at(unit.structureJson),
     });
     const root = await rootFor(unit.language ?? "core");

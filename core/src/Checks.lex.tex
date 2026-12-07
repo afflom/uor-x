@@ -10,56 +10,49 @@ definition{
   name: place,
   parameters: [base : Nat],
   result: Syntax::Place,
-  body: (record Syntax::Place {base := base, projection := (nil Syntax::Proj)}),
-  executable: true
+  body: (record Syntax::Place {base := base, projection := (nil Syntax::Proj)})
 }
 
 definition{
   name: i32,
   parameters: [n : Nat],
   result: Syntax::Operand,
-  body: (ctor Syntax::Operand.constant (ctor Syntax::Const.int 32 false n)),
-  executable: true
+  body: (ctor Syntax::Operand.constant (ctor Syntax::Const.int 32 false n))
 }
 
 definition{
   name: block,
   parameters: [statements : (List Syntax::Statement), terminator : Syntax::Terminator, catch : (Option Syntax::Place)],
   result: Syntax::Block,
-  body: (record Syntax::Block {statements := statements, terminator := terminator, catch := catch}),
-  executable: true
+  body: (record Syntax::Block {statements := statements, terminator := terminator, catch := catch})
 }
 
 definition{
   name: body,
   parameters: [path : String, arity : Nat, locals : Nat, blocks : (List Syntax::Block)],
   result: Syntax::Body,
-  body: (record Syntax::Body {path := path, arity := arity, locals := (Eval::repeatTy locals), blocks := blocks, entry := 0, tracked := (ctor Option.none [Bool])}),
-  executable: true
+  body: (record Syntax::Body {path := path, arity := arity, locals := (Eval::repeatTy locals), blocks := blocks, entry := 0, tracked := (ctor Option.none [Bool])})
 }
 
 definition{
   name: callOf,
   parameters: [destination : Nat, callee : Syntax::Callee, args : (List Syntax::Operand), target : (Option Nat), unwind : (Option Nat)],
   result: Syntax::Terminator,
-  body: (ctor Syntax::Terminator.call (record Syntax::Call {destination := (place destination), callee := callee, args := args, context := (nil Syntax::Operand), target := target, unwind := unwind, onReturn := (ctor Option.none [String]), site := (ctor Option.none [Syntax::Span])})),
-  executable: true
+  body: (ctor Syntax::Terminator.call (record Syntax::Call {destination := (place destination), callee := callee, args := args, context := (nil Syntax::Operand), target := target, unwind := unwind, onReturn := (ctor Option.none [String]), site := (ctor Option.none [Syntax::Span])}))
 }
 
 definition{
   name: add,
   parameters: [a : Syntax::Operand, b : Syntax::Operand],
   result: Syntax::Rvalue,
-  body: (ctor Syntax::Rvalue.binary (ctor Syntax::BinOp.add) a b),
-  executable: true
+  body: (ctor Syntax::Rvalue.binary (ctor Syntax::BinOp.add) a b)
 }
 
 definition{
   name: sample,
   parameters: [],
   result: Syntax::Program,
-  body: (record Syntax::Program {bodies := (cons (body "thrower" 0 1 (cons (block (nil Syntax::Statement) (ctor Syntax::Terminator.raise (i32 7)) (ctor Option.none [Syntax::Place])) (nil Syntax::Block))) (cons (body "adder" 2 3 (cons (block (cons (ctor Syntax::Statement.assign (place 0) (add (ctor Syntax::Operand.copy (record Syntax::Place {base := 1, projection := (cons (ctor Syntax::Proj.field 0) (nil Syntax::Proj))})) (ctor Syntax::Operand.copy (place 2)))) (nil Syntax::Statement)) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block))) (cons (body "main" 1 5 (cons (block (cons (ctor Syntax::Statement.assign (place 2) (ctor Syntax::Rvalue.allocate (ctor Syntax::Operand.copy (place 1)))) (cons (ctor Syntax::Statement.assign (place 4) (ctor Syntax::Rvalue.aggregate (ctor Syntax::Agg.closure "adder") (cons (ctor Syntax::Operand.copy (place 1)) (nil Syntax::Operand)))) (nil Syntax::Statement))) (callOf 3 (ctor Syntax::Callee.body "thrower") (nil Syntax::Operand) (ctor Option.some [Nat] 1) (ctor Option.some [Nat] 2)) (ctor Option.none [Syntax::Place])) (cons (block (cons (ctor Syntax::Statement.assign (place 0) (ctor Syntax::Rvalue.value (ctor Syntax::Operand.copy (place 1)))) (nil Syntax::Statement)) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (cons (block (cons (ctor Syntax::Statement.assign (place 0) (add (ctor Syntax::Operand.copy (record Syntax::Place {base := 2, projection := (cons (ctor Syntax::Proj.deref) (nil Syntax::Proj))})) (ctor Syntax::Operand.copy (place 3)))) (nil Syntax::Statement)) (callOf 0 (ctor Syntax::Callee.value (ctor Syntax::Operand.copy (place 4))) (cons (ctor Syntax::Operand.copy (place 0)) (nil Syntax::Operand)) (ctor Option.some [Nat] 3) (ctor Option.none [Nat])) (ctor Option.some [Syntax::Place] (place 3))) (cons (block (nil Syntax::Statement) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block)))))) (nil Syntax::Body)))), dictionary := (nil Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0}),
-  executable: true
+  body: (record Syntax::Program {bodies := (cons (body "thrower" 0 1 (cons (block (nil Syntax::Statement) (ctor Syntax::Terminator.raise (i32 7)) (ctor Option.none [Syntax::Place])) (nil Syntax::Block))) (cons (body "adder" 2 3 (cons (block (cons (ctor Syntax::Statement.assign (place 0) (add (ctor Syntax::Operand.copy (record Syntax::Place {base := 1, projection := (cons (ctor Syntax::Proj.field 0) (nil Syntax::Proj))})) (ctor Syntax::Operand.copy (place 2)))) (nil Syntax::Statement)) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block))) (cons (body "main" 1 5 (cons (block (cons (ctor Syntax::Statement.assign (place 2) (ctor Syntax::Rvalue.allocate (ctor Syntax::Operand.copy (place 1)))) (cons (ctor Syntax::Statement.assign (place 4) (ctor Syntax::Rvalue.aggregate (ctor Syntax::Agg.closure "adder") (cons (ctor Syntax::Operand.copy (place 1)) (nil Syntax::Operand)))) (nil Syntax::Statement))) (callOf 3 (ctor Syntax::Callee.body "thrower") (nil Syntax::Operand) (ctor Option.some [Nat] 1) (ctor Option.some [Nat] 2)) (ctor Option.none [Syntax::Place])) (cons (block (cons (ctor Syntax::Statement.assign (place 0) (ctor Syntax::Rvalue.value (ctor Syntax::Operand.copy (place 1)))) (nil Syntax::Statement)) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (cons (block (cons (ctor Syntax::Statement.assign (place 0) (add (ctor Syntax::Operand.copy (record Syntax::Place {base := 2, projection := (cons (ctor Syntax::Proj.deref) (nil Syntax::Proj))})) (ctor Syntax::Operand.copy (place 3)))) (nil Syntax::Statement)) (callOf 0 (ctor Syntax::Callee.value (ctor Syntax::Operand.copy (place 4))) (cons (ctor Syntax::Operand.copy (place 0)) (nil Syntax::Operand)) (ctor Option.some [Nat] 3) (ctor Option.none [Nat])) (ctor Option.some [Syntax::Place] (place 3))) (cons (block (nil Syntax::Statement) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block)))))) (nil Syntax::Body)))), dictionary := (nil Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0})
 }
 
 theorem{
@@ -94,16 +87,14 @@ definition{
   name: boomNatives,
   parameters: [call : Syntax::NativeCall],
   result: Syntax::Native,
-  body: (ctor Syntax::Native.raised (ctor Syntax::Value.int 32 false 9) (project call store)),
-  executable: true
+  body: (ctor Syntax::Native.raised (ctor Syntax::Value.int 32 false 9) (project call store))
 }
 
 definition{
   name: guarded,
   parameters: [],
   result: Syntax::Program,
-  body: (record Syntax::Program {bodies := (cons (body "guarded" 0 1 (cons (block (nil Syntax::Statement) (callOf 0 (ctor Syntax::Callee.native "boom") (nil Syntax::Operand) (ctor Option.some [Nat] 1) (ctor Option.some [Nat] 1)) (ctor Option.none [Syntax::Place])) (cons (block (nil Syntax::Statement) (ctor Syntax::Terminator.exit) (ctor Option.some [Syntax::Place] (place 0))) (nil Syntax::Block)))) (nil Syntax::Body)), dictionary := (nil Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0}),
-  executable: true
+  body: (record Syntax::Program {bodies := (cons (body "guarded" 0 1 (cons (block (nil Syntax::Statement) (callOf 0 (ctor Syntax::Callee.native "boom") (nil Syntax::Operand) (ctor Option.some [Nat] 1) (ctor Option.some [Nat] 1)) (ctor Option.none [Syntax::Place])) (cons (block (nil Syntax::Statement) (ctor Syntax::Terminator.exit) (ctor Option.some [Syntax::Place] (place 0))) (nil Syntax::Block)))) (nil Syntax::Body)), dictionary := (nil Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0})
 }
 
 definition{
@@ -120,8 +111,7 @@ definition{
     | Syntax::Outcome.undefined k => outcome
     | Syntax::Outcome.unlinked p => outcome
     | Syntax::Outcome.aborted => outcome
-    | Syntax::Outcome.exhausted => outcome),
-  executable: true
+    | Syntax::Outcome.exhausted => outcome)
 }
 
 theorem{
@@ -135,8 +125,7 @@ definition{
   name: fiveCells,
   parameters: [],
   result: Syntax::Store,
-  body: (project (Eval::heapAlloc (project (Eval::heapAlloc (project (Eval::heapAlloc (project (Eval::heapAlloc (project (Eval::heapAlloc (record Syntax::Store {frames := (nil Syntax::Frame), heap := (Eval::emptyHeap), state := (nil Syntax::Value)}) (ctor Syntax::Value.int 8 false 10)) store) (ctor Syntax::Value.int 8 false 11)) store) (ctor Syntax::Value.int 8 false 12)) store) (ctor Syntax::Value.int 8 false 13)) store) (ctor Syntax::Value.int 8 false 14)) store),
-  executable: true
+  body: (project (Eval::heapAlloc (project (Eval::heapAlloc (project (Eval::heapAlloc (project (Eval::heapAlloc (project (Eval::heapAlloc (record Syntax::Store {frames := (nil Syntax::Frame), heap := (Eval::emptyHeap), state := (nil Syntax::Value)}) (ctor Syntax::Value.int 8 false 10)) store) (ctor Syntax::Value.int 8 false 11)) store) (ctor Syntax::Value.int 8 false 12)) store) (ctor Syntax::Value.int 8 false 13)) store) (ctor Syntax::Value.int 8 false 14)) store)
 }
 
 theorem{
@@ -171,8 +160,7 @@ definition{
   name: timed,
   parameters: [],
   result: Syntax::Program,
-  body: (record Syntax::Program {bodies := (cons (body "timed" 0 1 (cons (block (nil Syntax::Statement) (callOf 0 (ctor Syntax::Callee.host "clock.now") (nil Syntax::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Nat])) (ctor Option.none [Syntax::Place])) (cons (block (nil Syntax::Statement) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block)))) (nil Syntax::Body)), dictionary := (nil Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0}),
-  executable: true
+  body: (record Syntax::Program {bodies := (cons (body "timed" 0 1 (cons (block (nil Syntax::Statement) (callOf 0 (ctor Syntax::Callee.host "clock.now") (nil Syntax::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Nat])) (ctor Option.none [Syntax::Place])) (cons (block (nil Syntax::Statement) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block)))) (nil Syntax::Body)), dictionary := (nil Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0})
 }
 
 definition{
@@ -189,8 +177,7 @@ definition{
     | Syntax::Outcome.undefined k => outcome
     | Syntax::Outcome.unlinked p => outcome
     | Syntax::Outcome.aborted => outcome
-    | Syntax::Outcome.exhausted => outcome),
-  executable: true
+    | Syntax::Outcome.exhausted => outcome)
 }
 
 theorem{
@@ -211,8 +198,7 @@ definition{
   name: asksNative,
   parameters: [],
   result: Syntax::Program,
-  body: (record Syntax::Program {bodies := (cons (body "asks" 0 1 (cons (block (nil Syntax::Statement) (callOf 0 (ctor Syntax::Callee.native "demo.answer") (nil Syntax::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Nat])) (ctor Option.none [Syntax::Place])) (cons (block (nil Syntax::Statement) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block)))) (nil Syntax::Body)), dictionary := (nil Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0}),
-  executable: true
+  body: (record Syntax::Program {bodies := (cons (body "asks" 0 1 (cons (block (nil Syntax::Statement) (callOf 0 (ctor Syntax::Callee.native "demo.answer") (nil Syntax::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Nat])) (ctor Option.none [Syntax::Place])) (cons (block (nil Syntax::Statement) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block)))) (nil Syntax::Body)), dictionary := (nil Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0})
 }
 
 definition{
@@ -229,8 +215,7 @@ definition{
     | Syntax::Outcome.undefined k => outcome
     | Syntax::Outcome.unlinked p => outcome
     | Syntax::Outcome.aborted => outcome
-    | Syntax::Outcome.exhausted => outcome),
-  executable: true
+    | Syntax::Outcome.exhausted => outcome)
 }
 
 theorem{
@@ -254,8 +239,7 @@ definition{
     | Syntax::Outcome.undefined k => ""
     | Syntax::Outcome.unlinked p => ""
     | Syntax::Outcome.aborted => ""
-    | Syntax::Outcome.exhausted => ""),
-  executable: true
+    | Syntax::Outcome.exhausted => "")
 }
 
 theorem{
@@ -269,16 +253,14 @@ definition{
   name: callsElsewhere,
   parameters: [],
   result: Syntax::Program,
-  body: (record Syntax::Program {bodies := (cons (body "outer" 0 1 (cons (block (nil Syntax::Statement) (callOf 0 (ctor Syntax::Callee.body "elsewhere") (nil Syntax::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Nat])) (ctor Option.none [Syntax::Place])) (cons (block (nil Syntax::Statement) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block)))) (nil Syntax::Body)), dictionary := (nil Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0}),
-  executable: true
+  body: (record Syntax::Program {bodies := (cons (body "outer" 0 1 (cons (block (nil Syntax::Statement) (callOf 0 (ctor Syntax::Callee.body "elsewhere") (nil Syntax::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Nat])) (ctor Option.none [Syntax::Place])) (cons (block (nil Syntax::Statement) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block)))) (nil Syntax::Body)), dictionary := (nil Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0})
 }
 
 definition{
   name: elsewhere,
   parameters: [],
   result: Syntax::Body,
-  body: (body "elsewhere" 0 1 (cons (block (cons (ctor Syntax::Statement.assign (place 0) (ctor Syntax::Rvalue.value (i32 9))) (nil Syntax::Statement)) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block))),
-  executable: true
+  body: (body "elsewhere" 0 1 (cons (block (cons (ctor Syntax::Statement.assign (place 0) (ctor Syntax::Rvalue.value (i32 9))) (nil Syntax::Statement)) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block)))
 }
 
 definition{
@@ -295,8 +277,7 @@ definition{
     | Syntax::Outcome.undefined k => outcome
     | Syntax::Outcome.unlinked p => outcome
     | Syntax::Outcome.aborted => outcome
-    | Syntax::Outcome.exhausted => outcome),
-  executable: true
+    | Syntax::Outcome.exhausted => outcome)
 }
 
 theorem{

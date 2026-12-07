@@ -9,16 +9,14 @@ definition{
   name: signedTo,
   parameters: [s : Mir::Signed],
   result: UorXCore.Syntax::Signed,
-  body: (record UorXCore.Syntax::Signed {negative := (project s negative), magnitude := (project s magnitude)}),
-  executable: true
+  body: (record UorXCore.Syntax::Signed {negative := (project s negative), magnitude := (project s magnitude)})
 }
 
 definition{
   name: signedBack,
   parameters: [s : UorXCore.Syntax::Signed],
   result: Mir::Signed,
-  body: (record Mir::Signed {negative := (project s negative), magnitude := (project s magnitude)}),
-  executable: true
+  body: (record Mir::Signed {negative := (project s negative), magnitude := (project s magnitude)})
 }
 
 definition{
@@ -31,8 +29,7 @@ definition{
     | Mir::Ty.character => (ctor UorXCore.Syntax::Ty.character)
     | Mir::Ty.unit => (ctor UorXCore.Syntax::Ty.unit)
     | Mir::Ty.float e m => (ctor UorXCore.Syntax::Ty.float e m)
-    | Mir::Ty.other printed => (ctor UorXCore.Syntax::Ty.other printed)),
-  executable: true
+    | Mir::Ty.other printed => (ctor UorXCore.Syntax::Ty.other printed))
 }
 
 definition{
@@ -42,8 +39,7 @@ definition{
   body: (match ts
     | List.nil => (nil UorXCore.Syntax::Ty)
     | List.cons head rest => (cons (tyTo head) (tysTo rest))),
-  recursive_argument: ts,
-  executable: true
+  recursive_argument: ts
 }
 
 definition{
@@ -63,8 +59,7 @@ definition{
     | Mir::Value.text content => (ctor UorXCore.Syntax::Value.text content)
     | Mir::Value.uninit => (ctor UorXCore.Syntax::Value.uninit)),
   mutual: ValueTo,
-  recursive_argument: v,
-  executable: true
+  recursive_argument: v
 }
 
 definition{
@@ -75,8 +70,7 @@ definition{
     | List.nil => (nil UorXCore.Syntax::Value)
     | List.cons head rest => (cons (valueTo head) (valuesTo rest))),
   mutual: ValueTo,
-  recursive_argument: vs,
-  executable: true
+  recursive_argument: vs
 }
 
 definition{
@@ -99,8 +93,7 @@ definition{
     | UorXCore.Syntax::Value.text content => (ctor Mir::Value.text content)
     | UorXCore.Syntax::Value.uninit => (ctor Mir::Value.uninit)),
   mutual: ValueBack,
-  recursive_argument: v,
-  executable: true
+  recursive_argument: v
 }
 
 definition{
@@ -111,8 +104,7 @@ definition{
     | List.nil => (nil Mir::Value)
     | List.cons head rest => (cons (valueBack head) (valuesBack rest))),
   mutual: ValueBack,
-  recursive_argument: vs,
-  executable: true
+  recursive_argument: vs
 }
 
 definition{
@@ -128,8 +120,7 @@ definition{
     | Mir::Const.function path => (ctor UorXCore.Syntax::Const.function path)
     | Mir::Const.variant name discriminant => (ctor UorXCore.Syntax::Const.variant name (signedTo discriminant))
     | Mir::Const.reference target => (ctor UorXCore.Syntax::Const.reference (valueTo target))
-    | Mir::Const.other text => (ctor UorXCore.Syntax::Const.other text)),
-  executable: true
+    | Mir::Const.other text => (ctor UorXCore.Syntax::Const.other text))
 }
 
 definition{
@@ -143,8 +134,7 @@ definition{
     | Mir::Proj.constantIndex offset fromEnd => (ctor UorXCore.Syntax::Proj.constantIndex offset fromEnd)
     | Mir::Proj.downcast variant => (ctor UorXCore.Syntax::Proj.downcast variant)
     | Mir::Proj.subslice start finish fromEnd => (ctor UorXCore.Syntax::Proj.subslice start finish fromEnd)
-    | Mir::Proj.other kind text => (ctor UorXCore.Syntax::Proj.other kind text)),
-  executable: true
+    | Mir::Proj.other kind text => (ctor UorXCore.Syntax::Proj.other kind text))
 }
 
 definition{
@@ -154,16 +144,14 @@ definition{
   body: (match ps
     | List.nil => (nil UorXCore.Syntax::Proj)
     | List.cons head rest => (cons (projTo head) (projsTo rest))),
-  recursive_argument: ps,
-  executable: true
+  recursive_argument: ps
 }
 
 definition{
   name: placeTo,
   parameters: [p : Mir::Place],
   result: UorXCore.Syntax::Place,
-  body: (record UorXCore.Syntax::Place {base := (project p base), projection := (projsTo (project p projection))}),
-  executable: true
+  body: (record UorXCore.Syntax::Place {base := (project p base), projection := (projsTo (project p projection))})
 }
 
 definition{
@@ -177,8 +165,7 @@ definition{
     | UorXCore.Syntax::Proj.constantIndex offset fromEnd => (ctor Mir::Proj.constantIndex offset fromEnd)
     | UorXCore.Syntax::Proj.downcast variant => (ctor Mir::Proj.downcast variant)
     | UorXCore.Syntax::Proj.subslice start finish fromEnd => (ctor Mir::Proj.subslice start finish fromEnd)
-    | UorXCore.Syntax::Proj.other kind text => (ctor Mir::Proj.other kind text)),
-  executable: true
+    | UorXCore.Syntax::Proj.other kind text => (ctor Mir::Proj.other kind text))
 }
 
 definition{
@@ -188,16 +175,14 @@ definition{
   body: (match ps
     | List.nil => (nil Mir::Proj)
     | List.cons head rest => (cons (projBack head) (projsBack rest))),
-  recursive_argument: ps,
-  executable: true
+  recursive_argument: ps
 }
 
 definition{
   name: placeBack,
   parameters: [p : UorXCore.Syntax::Place],
   result: Mir::Place,
-  body: (record Mir::Place {base := (project p base), projection := (projsBack (project p projection))}),
-  executable: true
+  body: (record Mir::Place {base := (project p base), projection := (projsBack (project p projection))})
 }
 
 definition{
@@ -211,8 +196,7 @@ definition{
     | Mir::Operand.check kind => (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.boolean (match kind
       | Mir::RuntimeChecks.ubChecks => (project program ubChecks)
       | Mir::RuntimeChecks.contractChecks => (project program contractChecks)
-      | Mir::RuntimeChecks.overflowChecks => (project program overflowChecks))))),
-  executable: true
+      | Mir::RuntimeChecks.overflowChecks => (project program overflowChecks)))))
 }
 
 definition{
@@ -222,8 +206,7 @@ definition{
   body: (match ops
     | List.nil => (nil UorXCore.Syntax::Operand)
     | List.cons head rest => (cons (operandTo program head) (operandsTo program rest))),
-  recursive_argument: ops,
-  executable: true
+  recursive_argument: ops
 }
 
 definition{
@@ -256,16 +239,14 @@ definition{
     | Mir::BinOp.ge => (ctor UorXCore.Syntax::BinOp.ge)
     | Mir::BinOp.gt => (ctor UorXCore.Syntax::BinOp.gt)
     | Mir::BinOp.cmp => (ctor UorXCore.Syntax::BinOp.cmp)
-    | Mir::BinOp.offset => (ctor UorXCore.Syntax::BinOp.offset)),
-  executable: true
+    | Mir::BinOp.offset => (ctor UorXCore.Syntax::BinOp.offset))
 }
 
 definition{
   name: delegated,
   parameters: [],
   result: UorXCore.Syntax::Rvalue,
-  body: (ctor UorXCore.Syntax::Rvalue.native "rust.step" (nil UorXCore.Syntax::Operand)),
-  executable: true
+  body: (ctor UorXCore.Syntax::Rvalue.native "rust.step" (nil UorXCore.Syntax::Operand))
 }
 
 definition{
@@ -307,8 +288,7 @@ definition{
     | Mir::Rvalue.floatNeg e m inner => (ctor UorXCore.Syntax::Rvalue.floatNeg e m (operandTo program inner))
     | Mir::Rvalue.numeric source target inner => (ctor UorXCore.Syntax::Rvalue.numeric (tyTo source) (tyTo target) (operandTo program inner))
     | Mir::Rvalue.transmute from to inner => (delegated)
-    | Mir::Rvalue.other kind text => (ctor UorXCore.Syntax::Rvalue.other kind text)),
-  executable: true
+    | Mir::Rvalue.other kind text => (ctor UorXCore.Syntax::Rvalue.other kind text))
 }
 
 definition{
@@ -320,8 +300,7 @@ definition{
     | Mir::Statement.marker kind => (ctor UorXCore.Syntax::Statement.marker kind)
     | Mir::Statement.assume condition => (ctor UorXCore.Syntax::Statement.marker "assume")
     | Mir::Statement.global index value address => (ctor UorXCore.Syntax::Statement.assign (placeTo address) (delegated))
-    | Mir::Statement.other kind text => (ctor UorXCore.Syntax::Statement.other kind text)),
-  executable: true
+    | Mir::Statement.other kind text => (ctor UorXCore.Syntax::Statement.other kind text))
 }
 
 definition{
@@ -331,16 +310,14 @@ definition{
   body: (match ss
     | List.nil => (nil UorXCore.Syntax::Statement)
     | List.cons head rest => (cons (statementTo program head) (statementsTo program rest))),
-  recursive_argument: ss,
-  executable: true
+  recursive_argument: ss
 }
 
 definition{
   name: genericAt,
   parameters: [width : Nat, path : String, block : Nat, index : Nat],
   result: UorXCore.Syntax::Value,
-  body: (ctor UorXCore.Syntax::Value.tuple (cons (ctor UorXCore.Syntax::Value.text path) (cons (ctor UorXCore.Syntax::Value.int width false block) (cons (ctor UorXCore.Syntax::Value.int width false index) (nil UorXCore.Syntax::Value))))),
-  executable: true
+  body: (ctor UorXCore.Syntax::Value.tuple (cons (ctor UorXCore.Syntax::Value.text path) (cons (ctor UorXCore.Syntax::Value.int width false block) (cons (ctor UorXCore.Syntax::Value.int width false index) (nil UorXCore.Syntax::Value)))))
 }
 
 definition{
@@ -352,8 +329,7 @@ definition{
     | Mir::Generic.layout layout => (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.value (genericAt width path block index)))
     | Mir::Generic.aligned layout align => (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.value (genericAt width path block index)))
     | Mir::Generic.count count => (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.value (genericAt width path block index)))
-    | Mir::Generic.unknown text => (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.value (genericAt width path block index)))),
-  executable: true
+    | Mir::Generic.unknown text => (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.value (genericAt width path block index))))
 }
 
 definition{
@@ -363,8 +339,7 @@ definition{
   body: (match gs
     | List.nil => (nil UorXCore.Syntax::Operand)
     | List.cons head rest => (cons (genericTo width path block index head) (genericsTo width path block (index + 1) rest))),
-  recursive_argument: gs,
-  executable: true
+  recursive_argument: gs
 }
 
 definition{
@@ -373,24 +348,21 @@ definition{
   result: (Option UorXCore.Syntax::Span),
   body: (match site
     | Option.none => (ctor Option.none [UorXCore.Syntax::Span])
-    | Option.some s => (ctor Option.some [UorXCore.Syntax::Span] (record UorXCore.Syntax::Span {file := (project s file), line := (project s line), column := (project s column)}))),
-  executable: true
+    | Option.some s => (ctor Option.some [UorXCore.Syntax::Span] (record UorXCore.Syntax::Span {file := (project s file), line := (project s line), column := (project s column)})))
 }
 
 definition{
   name: callTo,
   parameters: [destination : Mir::Place, callee : UorXCore.Syntax::Callee, args : (List UorXCore.Syntax::Operand), context : (List UorXCore.Syntax::Operand), target : (Option Nat), onReturn : (Option String), site : (Option Mir::Span)],
   result: UorXCore.Syntax::Terminator,
-  body: (ctor UorXCore.Syntax::Terminator.call (record UorXCore.Syntax::Call {destination := (placeTo destination), callee := callee, args := args, context := context, target := target, unwind := (ctor Option.none [Nat]), onReturn := onReturn, site := (spanTo site)})),
-  executable: true
+  body: (ctor UorXCore.Syntax::Terminator.call (record UorXCore.Syntax::Call {destination := (placeTo destination), callee := callee, args := args, context := context, target := target, unwind := (ctor Option.none [Nat]), onReturn := onReturn, site := (spanTo site)}))
 }
 
 definition{
   name: delegatedCall,
   parameters: [destination : Mir::Place, target : (Option Nat), site : (Option Mir::Span)],
   result: UorXCore.Syntax::Terminator,
-  body: (callTo destination (ctor UorXCore.Syntax::Callee.native "rust.step") (nil UorXCore.Syntax::Operand) (nil UorXCore.Syntax::Operand) target (ctor Option.none [String]) site),
-  executable: true
+  body: (callTo destination (ctor UorXCore.Syntax::Callee.native "rust.step") (nil UorXCore.Syntax::Operand) (nil UorXCore.Syntax::Operand) target (ctor Option.none [String]) site)
 }
 
 definition{
@@ -408,16 +380,14 @@ definition{
     | Mir::AssertKind.resumedAfterDrop => "resumedAfterDrop"
     | Mir::AssertKind.misalignedPointerDereference => "misalignedPointerDereference"
     | Mir::AssertKind.nullPointerDereference => "nullPointerDereference"
-    | Mir::AssertKind.invalidEnumConstruction => "invalidEnumConstruction") (record UorXCore.Syntax::Signed {negative := false, magnitude := 0}))),
-  executable: true
+    | Mir::AssertKind.invalidEnumConstruction => "invalidEnumConstruction") (record UorXCore.Syntax::Signed {negative := false, magnitude := 0})))
 }
 
 definition{
   name: armTo,
   parameters: [arm : Mir::Arm],
   result: UorXCore.Syntax::Arm,
-  body: (record UorXCore.Syntax::Arm {value := (project arm value), target := (project arm target)}),
-  executable: true
+  body: (record UorXCore.Syntax::Arm {value := (project arm value), target := (project arm target)})
 }
 
 definition{
@@ -427,8 +397,7 @@ definition{
   body: (match arms
     | List.nil => (nil UorXCore.Syntax::Arm)
     | List.cons head rest => (cons (armTo head) (armsTo rest))),
-  recursive_argument: arms,
-  executable: true
+  recursive_argument: arms
 }
 
 definition{
@@ -458,8 +427,7 @@ definition{
       | Mir::Callee.layoutQuery query generic => (delegatedCall destination target site)
       | Mir::Callee.callerLocation layout fileAt lineAt columnAt => (delegatedCall destination target site))
     | Mir::Terminator.assert condition expected kind target => (ctor UorXCore.Syntax::Terminator.check (operandTo program condition) expected (assertPayload kind) target)
-    | Mir::Terminator.other kind text => (ctor UorXCore.Syntax::Terminator.other kind text)),
-  executable: true
+    | Mir::Terminator.other kind text => (ctor UorXCore.Syntax::Terminator.other kind text))
 }
 
 definition{
@@ -469,16 +437,14 @@ definition{
   body: (match blocks
     | List.nil => (nil UorXCore.Syntax::Block)
     | List.cons head rest => (cons (record UorXCore.Syntax::Block {statements := (statementsTo program (project head statements)), terminator := (terminatorTo program path index (project head terminator)), catch := (ctor Option.none [UorXCore.Syntax::Place])}) (blocksTo program path (index + 1) rest))),
-  recursive_argument: blocks,
-  executable: true
+  recursive_argument: blocks
 }
 
 definition{
   name: bodyTo,
   parameters: [program : Mir::Program, b : Mir::Body],
   result: UorXCore.Syntax::Body,
-  body: (record UorXCore.Syntax::Body {path := (project b path), arity := (project b arity), locals := (tysTo (project b locals)), blocks := (blocksTo program (project b path) 0 (project b blocks)), entry := (project b entry), tracked := (project b tracked)}),
-  executable: true
+  body: (record UorXCore.Syntax::Body {path := (project b path), arity := (project b arity), locals := (tysTo (project b locals)), blocks := (blocksTo program (project b path) 0 (project b blocks)), entry := (project b entry), tracked := (project b tracked)})
 }
 
 definition{
@@ -488,8 +454,7 @@ definition{
   body: (match bs
     | List.nil => (nil UorXCore.Syntax::Body)
     | List.cons head rest => (cons (bodyTo program head) (bodiesTo program rest))),
-  recursive_argument: bs,
-  executable: true
+  recursive_argument: bs
 }
 
 definition{
@@ -499,16 +464,14 @@ definition{
   body: (match bs
     | List.nil => (nil UorXCore.Syntax::Binding)
     | List.cons head rest => (cons (record UorXCore.Syntax::Binding {name := (project head name), path := (project head path)}) (bindingsTo rest))),
-  recursive_argument: bs,
-  executable: true
+  recursive_argument: bs
 }
 
 definition{
   name: lower,
   parameters: [program : Mir::Program],
   result: UorXCore.Syntax::Program,
-  body: (record UorXCore.Syntax::Program {bodies := (bodiesTo program (project program bodies)), dictionary := (bindingsTo (project program dictionary)), pointerWidth := (project program pointerWidth), bigEndian := (project program bigEndian), globals := (project program globals)}),
-  executable: true
+  body: (record UorXCore.Syntax::Program {bodies := (bodiesTo program (project program bodies)), dictionary := (bindingsTo (project program dictionary)), pointerWidth := (project program pointerWidth), bigEndian := (project program bigEndian), globals := (project program globals)})
 }
 \end{semanticmodule}
 \end{lexlean}

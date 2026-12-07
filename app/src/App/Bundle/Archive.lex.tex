@@ -17,8 +17,7 @@ definition{
   result: Bytes,
   body: (match (prim slice value offset count : (Option Bytes))
     | Option.none => 0x
-    | Option.some part => part),
-  executable: true
+    | Option.some part => part)
 }
 
 definition{
@@ -26,32 +25,28 @@ definition{
   parameters: [data : Bytes],
   result: Bytes,
   body: (let crc : Bytes := (App.Bundle.Crc::crc32 data); (prim append (prim append (prim append (piece crc 3 1) (piece crc 2 1) : Bytes) (piece crc 1 1) : Bytes) (piece crc 0 1) : Bytes)),
-  axioms: [Quot.sound, propext],
-  executable: true
+  axioms: [Quot.sound, propext]
 }
 
 definition{
   name: localHeader,
   parameters: [entry : Entry, crc : Bytes],
   result: Bytes,
-  body: (prim append (prim append (prim append (prim append (prim append (prim append 0x504b03040a000000000000002100 crc : Bytes) (App.Bundle.Crc::littleEndian32 (prim length (project entry data) : Nat)) : Bytes) (App.Bundle.Crc::littleEndian32 (prim length (project entry data) : Nat)) : Bytes) (App.Bundle.Crc::littleEndian16 (prim length (project entry name) : Nat)) : Bytes) 0x0000 : Bytes) (project entry name) : Bytes),
-  executable: true
+  body: (prim append (prim append (prim append (prim append (prim append (prim append 0x504b03040a000000000000002100 crc : Bytes) (App.Bundle.Crc::littleEndian32 (prim length (project entry data) : Nat)) : Bytes) (App.Bundle.Crc::littleEndian32 (prim length (project entry data) : Nat)) : Bytes) (App.Bundle.Crc::littleEndian16 (prim length (project entry name) : Nat)) : Bytes) 0x0000 : Bytes) (project entry name) : Bytes)
 }
 
 definition{
   name: centralHeader,
   parameters: [entry : Entry, crc : Bytes, offset : Nat],
   result: Bytes,
-  body: (prim append (prim append (prim append (prim append (prim append (prim append (prim append 0x504b01020a000a000000000000002100 crc : Bytes) (App.Bundle.Crc::littleEndian32 (prim length (project entry data) : Nat)) : Bytes) (App.Bundle.Crc::littleEndian32 (prim length (project entry data) : Nat)) : Bytes) (App.Bundle.Crc::littleEndian16 (prim length (project entry name) : Nat)) : Bytes) 0x000000000000000000000000 : Bytes) (App.Bundle.Crc::littleEndian32 offset) : Bytes) (project entry name) : Bytes),
-  executable: true
+  body: (prim append (prim append (prim append (prim append (prim append (prim append (prim append 0x504b01020a000a000000000000002100 crc : Bytes) (App.Bundle.Crc::littleEndian32 (prim length (project entry data) : Nat)) : Bytes) (App.Bundle.Crc::littleEndian32 (prim length (project entry data) : Nat)) : Bytes) (App.Bundle.Crc::littleEndian16 (prim length (project entry name) : Nat)) : Bytes) 0x000000000000000000000000 : Bytes) (App.Bundle.Crc::littleEndian32 offset) : Bytes) (project entry name) : Bytes)
 }
 
 definition{
   name: endRecord,
   parameters: [count : Nat, size : Nat, offset : Nat],
   result: Bytes,
-  body: (prim append (prim append (prim append (prim append (prim append 0x504b050600000000 (App.Bundle.Crc::littleEndian16 count) : Bytes) (App.Bundle.Crc::littleEndian16 count) : Bytes) (App.Bundle.Crc::littleEndian32 size) : Bytes) (App.Bundle.Crc::littleEndian32 offset) : Bytes) 0x0000 : Bytes),
-  executable: true
+  body: (prim append (prim append (prim append (prim append (prim append 0x504b050600000000 (App.Bundle.Crc::littleEndian16 count) : Bytes) (App.Bundle.Crc::littleEndian16 count) : Bytes) (App.Bundle.Crc::littleEndian32 size) : Bytes) (App.Bundle.Crc::littleEndian32 offset) : Bytes) 0x0000 : Bytes)
 }
 
 definition{
@@ -62,8 +57,7 @@ definition{
     | List.nil => (let ended : Bytes := (prim append (prim append locals central : Bytes) (endRecord count (prim length central : Nat) offset) : Bytes); ended)
     | List.cons entry rest => (let crc : Bytes := (crcLittle (project entry data)); (let header : Bytes := (localHeader entry crc); (archiveFrom rest (offset + ((prim length header : Nat) + (prim length (project entry data) : Nat))) (prim append (prim append locals header : Bytes) (project entry data) : Bytes) (prim append central (centralHeader entry crc offset) : Bytes) (count + 1))))),
   recursive_argument: entries,
-  axioms: [Quot.sound, propext],
-  executable: true
+  axioms: [Quot.sound, propext]
 }
 
 definition{
@@ -71,8 +65,7 @@ definition{
   parameters: [entries : (List Entry)],
   result: Bytes,
   body: (archiveFrom entries 0 0x 0x 0),
-  axioms: [Quot.sound, propext],
-  executable: true
+  axioms: [Quot.sound, propext]
 }
 
 theorem{

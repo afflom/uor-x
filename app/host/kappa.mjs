@@ -93,7 +93,8 @@ function groups(names, edges) {
 
 /**
  * The κ objects of a semantic snapshot's definitions, put into `store`, and the κ-root of its text
- * application. Returns `{ root, objects, kappaOf }`: `root` the root's κ, `objects` how many objects the
+ * application. `sources` is the sources the root records, or a function from the names of the modules the root
+ * reaches to them. Returns `{ root, objects, kappaOf }`: `root` the root's κ, `objects` how many objects the
  * root reaches, `kappaOf` each definition's object κ by qualified name.
  */
 export function storeModel(snapshot, store, { name, sources = [] } = {}) {
@@ -129,6 +130,8 @@ export function storeModel(snapshot, store, { name, sources = [] } = {}) {
     const label = store.put(json(object));
     for (const n of group) kappaOf.set(n, label);
   }
+  // The sources LexLean read for the modules whose declarations the root reaches.
+  const read = typeof sources === "function" ? sources(new Set([...reached].map((n) => definitions.get(n).module))) : sources;
   const evaluator = store.put(evaluatorBytes());
   const root = {
     schema: ROOT_SCHEMA,
@@ -137,7 +140,7 @@ export function storeModel(snapshot, store, { name, sources = [] } = {}) {
     evaluator,
     application: { name: applicationName, object: kappaOf.get(applicationName) },
     entry: { name: program.entry, object: kappaOf.get(program.entry) },
-    sources: Object.fromEntries(sources.map(({ path, bytes }) => [path, store.put(bytes)])),
+    sources: Object.fromEntries(read.map(({ path, bytes }) => [path, store.put(bytes)])),
   };
   return { root: store.put(json(root)), objects: new Set(kappaOf.values()).size, kappaOf };
 }
