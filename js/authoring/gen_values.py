@@ -11,6 +11,8 @@ in the same kind of tree (Js.Runtime: elements).
 import pathlib
 from lex import *  # noqa
 
+generating("Js.Values")
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 C = CORE
 E = "UorXCore.Eval::"

@@ -33,6 +33,8 @@ import pathlib
 from lex import *  # noqa
 from gen_constants import VALUE, HINTS as HINT_NAMES
 
+generating("Js.Runtime")
+
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 

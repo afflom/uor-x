@@ -1156,8 +1156,8 @@ definition{
     | UorXCore.Syntax::Value.closure u203 u204 => (ctor Option.none [JsProp])
     | UorXCore.Syntax::Value.text u205 => (ctor Option.none [JsProp])
     | UorXCore.Syntax::Value.uninit => (ctor Option.none [JsProp])))),
-  axioms: [Quot.sound, propext],
-  recursive_argument: fuel
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
 }
 
 definition{
@@ -1599,8 +1599,8 @@ definition{
     | List.cons h2 t2 => (match (joinPrims t sep)
     | Option.none => (ctor Option.none [(List Nat)])
     | Option.some rest => (ctor Option.some [(List Nat)] (join2 piece (join2 sep rest))))))))),
-  axioms: [Quot.sound, propext],
-  recursive_argument: vs
+  recursive_argument: vs,
+  axioms: [Quot.sound, propext]
 }
 
 definition{
@@ -1828,8 +1828,8 @@ definition{
         | Prim.value pa => (looseEquals r store pa b)) else (if (kb =? (Js.Constants::kindObject)) then (match (toPrimitive store b (Js.Constants::hintDefault))
         | Prim.failed n => (ctor Prim.failed n)
         | Prim.value pb => (looseEquals r store a pb)) else (ctor Prim.value (jsBool false)))))))))))))),
-  axioms: [Quot.sound, propext],
-  recursive_argument: fuel
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
 }
 
 definition{
@@ -2395,8 +2395,8 @@ definition{
     | List.cons h t => (if ((kindOf obj) =? (Js.Constants::kindObject)) then (match (lookup (chainBound store) store (addrOf obj) (codesOf h))
       | Option.none => (liveKeys store obj t)
       | Option.some p => (cons h t)) else (cons h t))),
-  axioms: [Quot.sound, propext],
-  recursive_argument: ks
+  recursive_argument: ks,
+  axioms: [Quot.sound, propext]
 }
 
 definition{
@@ -2627,8 +2627,8 @@ definition{
     | List.cons h t => (match (toStringCodes store h)
       | Codes.failed n => (ctor Codes.failed n)
       | Codes.found cs => (concatStrings store t (join2 acc cs)))),
-  axioms: [Quot.sound, propext],
-  recursive_argument: args
+  recursive_argument: args,
+  axioms: [Quot.sound, propext]
 }
 
 definition{
@@ -2705,8 +2705,8 @@ definition{
         | Option.some lt => (if lt then x else acc))) else (if (Js.Number::numberEqual x acc) then (if (Js.Number::isNegativeZero x) then x else acc) else (match (Js.Number::numberLess x acc)
         | Option.none => acc
         | Option.some lt => (if lt then x else acc)))) max))))),
-  axioms: [Quot.sound, propext],
-  recursive_argument: args
+  recursive_argument: args,
+  axioms: [Quot.sound, propext]
 }
 
 definition{

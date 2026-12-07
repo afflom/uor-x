@@ -407,8 +407,8 @@ definition{
     | Nat.succ r => (match (prim index bytes i : (Option UInt8))
       | Option.none => (nil Nat)
       | Option.some b0 => (let c0 : Nat := (prim to_nat b0 : Nat); (let byteAt : Nat := 0; (if (c0 <? (Js.Constants::asciiLimit)) then (cons c0 (utf8Units r bytes (i + 1))) else (let c1 : Nat := (utf8Byte bytes (i + 1)); (let c2 : Nat := (utf8Byte bytes (i + 2)); (let c3 : Nat := (utf8Byte bytes (i + 3)); (if (c0 <? (Js.Constants::utf8ThreeLead)) then (cons ((prim multiply (prim subtract c0 (Js.Constants::utf8TwoLead) : Nat) (Js.Constants::utf8TwoBytes) : Nat) + (prim subtract c1 (Js.Constants::asciiLimit) : Nat)) (utf8Units r bytes (i + 2))) else (if (c0 <? (Js.Constants::utf8FourLead)) then (cons (((prim multiply (prim subtract c0 (Js.Constants::utf8ThreeLead) : Nat) (Js.Constants::utf8ThreeBytes) : Nat) + (prim multiply (prim subtract c1 (Js.Constants::asciiLimit) : Nat) (Js.Constants::utf8TwoBytes) : Nat)) + (prim subtract c2 (Js.Constants::asciiLimit) : Nat)) (utf8Units r bytes (i + 3))) else (let cp : Nat := ((((prim multiply (prim subtract c0 (Js.Constants::utf8FourLead) : Nat) (Js.Constants::utf8FourBytes) : Nat) + (prim multiply (prim subtract c1 (Js.Constants::asciiLimit) : Nat) (Js.Constants::utf8ThreeBytes) : Nat)) + (prim multiply (prim subtract c2 (Js.Constants::asciiLimit) : Nat) (Js.Constants::utf8TwoBytes) : Nat)) + (prim subtract c3 (Js.Constants::asciiLimit) : Nat)); (let off : Nat := (prim subtract cp (Js.Constants::supplementary) : Nat); (cons ((Js.Constants::highSurrogate) + (prim quotient off (Js.Constants::surrogateSpan) 0 : Nat)) (cons ((Js.Constants::lowSurrogate) + (prim remainder off (Js.Constants::surrogateSpan) 0 : Nat)) (utf8Units r bytes (i + 4)))))))))))))))),
-  axioms: [Quot.sound, propext],
-  recursive_argument: fuel
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
 }
 
 definition{

@@ -3,8 +3,10 @@
 # syntax.lexlean.toml (Js.Syntax alone, which the generators read the
 # constructors of from LexLean's snapshot, with core's) and lexlean.toml (every
 # module under src/), both from tools/project.py. Then the generators
-# (authoring/gen_*.py) and the library (frontend/library.mjs: Js.Library, the
-# runner's table and library/).
+# (authoring/gen_*.py) and the library (frontend/library.mjs: Js.Library and
+# library/). A regenerated definition keeps the axiom policy it holds in the
+# snapshot of lexlean.toml taken before regenerating; tools/verify.sh js sets
+# the policy of one that is new or changed.
 set -e
 js=$(cd "$(dirname "$0")/.." && pwd)
 W="$js/.."
@@ -14,9 +16,10 @@ project.write("js/syntax.lexlean.toml", "uor-x-js-syntax", "UorXJs", ["src/Js/Sy
               build_root=".lexlean-syntax", lockfile="syntax.lexlean.lock")'
 python3 tools/project.py js UorXJs uor-x-js core=core
 held=$(mktemp -d); trap 'rm -rf "$held"' EXIT
-sh tools/lx.sh core snapshot > "$held/core.json"
-sh tools/lx.sh js --project syntax.lexlean.toml snapshot > "$held/js.json"
-export JS_SNAPSHOT_CORE="$held/core.json" JS_SNAPSHOT_JS="$held/js.json"
+sh tools/lx.sh core snapshot > "$held/core-lexlean.toml.json"
+sh tools/lx.sh js --project syntax.lexlean.toml snapshot > "$held/js-syntax.lexlean.toml.json"
+sh tools/lx.sh js snapshot > "$held/js-lexlean.toml.json"
+export JS_SNAPSHOTS="$held"
 cd "$js"
 for g in constants values lower runtime driver; do python3 authoring/gen_$g.py >/dev/null; done
 node frontend/library.mjs >/dev/null

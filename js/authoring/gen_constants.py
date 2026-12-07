@@ -231,6 +231,7 @@ def K(name):
 
 
 if __name__ == "__main__":
+    generating("Js.Constants")
     decls = [definition(name, [], "Nat", str(value)) for name, value, _ in CONSTANTS]
     out = ROOT / "src/Js/Constants.lex.tex"
     out.write_text(module("Js.Constants", [], decls))

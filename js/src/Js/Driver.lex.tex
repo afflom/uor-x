@@ -65,8 +65,8 @@ definition{
     | UorXCore.Syntax::Outcome.unlinked u18 => outcome
     | UorXCore.Syntax::Outcome.aborted => outcome
     | UorXCore.Syntax::Outcome.exhausted => outcome)),
-  axioms: [Classical.choice, Quot.sound, propext],
-  recursive_argument: rounds
+  recursive_argument: rounds,
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{

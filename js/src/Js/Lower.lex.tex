@@ -146,8 +146,8 @@ definition{
   body: (match fuel
     | Nat.zero => ""
     | Nat.succ r => (if (value <? (Js.Constants::decimalBase)) then (natDigit value) else (Js.Syntax::textAppend (natDecimalFrom r (prim quotient value (Js.Constants::decimalBase) 0 : Nat)) (natDigit (prim remainder value (Js.Constants::decimalBase) 0 : Nat))))),
-  axioms: [Classical.choice, Quot.sound, propext],
-  recursive_argument: fuel
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
@@ -672,8 +672,8 @@ definition{
   body: (match hs
     | List.nil => st
     | List.cons h t => (let tmp : Nat := (project st nextTemp); (let s1 : LState := (makeClosure (temps st 1) script ns (project h function) tmp); (hoistFunctions (assign s1 (slotPlace fn (project h slot)) (ctor UorXCore.Syntax::Rvalue.value (ctor UorXCore.Syntax::Operand.copy (place tmp)))) script ns fn t)))),
-  axioms: [Classical.choice, Quot.sound, propext],
-  recursive_argument: hs
+  recursive_argument: hs,
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
@@ -995,8 +995,8 @@ definition{
     | Task.props props start => (match props
     | List.nil => st
     | List.cons h t => (go r script ns fn stack (ctor Task.props t (start + 1)) (go r script ns fn stack (ctor Task.expr (project h value) start) st))))),
-  axioms: [Classical.choice, Quot.sound, propext],
-  recursive_argument: fuel
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 inductive{
@@ -1106,8 +1106,8 @@ definition{
   body: (match fns
     | List.nil => (nil UorXCore.Syntax::Body)
     | List.cons h t => (cons (lowerFunction script ns index h) (lowerFunctions script ns t (index + 1)))),
-  axioms: [Classical.choice, Quot.sound, propext],
-  recursive_argument: fns
+  recursive_argument: fns,
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{

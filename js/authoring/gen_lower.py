@@ -23,6 +23,8 @@ import pathlib
 from lex import *  # noqa
 from gen_constants import VALUE
 
+generating("Js.Lower")
+
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 

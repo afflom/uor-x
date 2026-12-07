@@ -5,6 +5,8 @@
 import pathlib
 from lex import *  # noqa
 
+generating("Js.Driver")
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 C = CORE
 O = C + "Outcome"

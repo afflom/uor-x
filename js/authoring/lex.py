@@ -12,7 +12,6 @@ import pathlib
 import subprocess
 import sys
 
-_ax = pathlib.Path(__file__).resolve().parent / "axioms.json"
 _root = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_root.parent / "tools"))
 from project import TITLE  # noqa: E402  (the title every uor-x module carries)
@@ -47,10 +46,11 @@ READ = [("core", "lexlean.toml", "Syntax", CORE), ("js", SCOPE, "Js.Syntax", JS)
 
 def snapshot(member, scope):
     """LexLean's semantic snapshot of the entrypoints of a member's project scope (tools/lx.sh),
-    or the file JS_SNAPSHOT_<MEMBER> names (authoring/build.sh takes each once)"""
-    held = os.environ.get(f"JS_SNAPSHOT_{member.upper()}")
+    or the file <member>-<scope>.json in the folder JS_SNAPSHOTS names (authoring/build.sh takes
+    each once)"""
+    held = os.environ.get("JS_SNAPSHOTS")
     if held:
-        return json.loads(pathlib.Path(held).read_text())
+        return json.loads((pathlib.Path(held) / f"{member}-{scope}.json").read_text())
     return json.loads(subprocess.run(["sh", str(_root.parent / "tools/lx.sh"), member, "--project", scope, "snapshot"],
                                      check=True, capture_output=True, text=True).stdout)
 
@@ -119,19 +119,40 @@ def nat_value(n):
     return f'(ctor {CORE}Value.adt "nat" (record {CORE}Signed {{negative := false, magnitude := {n}}}) (nil {CORE}Value))'
 
 
-# definition name -> axioms the verifier observes, which a definition must
-# declare; written by harness/runner/axioms.sh from Lean
-AXIOMS = json.loads(_ax.read_text()) if _ax.exists() else {}
+# The js scope whose axiom policies a regenerated module keeps (lexlean.toml:
+# every module under src/, as it stands before regenerating)
+POLICY_SCOPE = "lexlean.toml"
 
 
-def definition(name, params, result, body, recursive=None, axioms=None):
-    axioms = axioms or AXIOMS.get(name)
+def policies(module):
+    """The axiom policy LexLean read for each definition of `module` as it
+    stands, by name: a definition generated again keeps it, and
+    tools/verify.sh sets the policy of one that is new or changed"""
+    found = [m for m in snapshot("js", POLICY_SCOPE)["modules"] if m["name"] == module and "origin" not in m]
+    declarations = found[0]["linked_ir"]["semantic"]["declarations"] if found else []
+    return {d["name"]: d["axioms"] for d in declarations if d.get("axioms")}
+
+
+# the module being generated (generating) and its definitions' policies
+_writing = {"module": None, "policies": {}}
+
+
+def generating(module):
+    """Begin generating `module`: its definitions keep the policies they hold"""
+    _writing["module"] = module
+    _writing["policies"] = policies(module)
+
+
+def definition(name, params, result, body, recursive=None):
+    """A definition; its axiom policy, the last member as tools/axioms.mjs
+    reads and writes it, is the one it holds in the module being generated"""
+    axioms = _writing["policies"].get(name)
     ps = ", ".join(f"{n} : {t}" for n, t in params)
     s = f"definition{{\n  name: {name},\n  parameters: [{ps}],\n  result: {result},\n  body: {body}"
-    if axioms:
-        s += f",\n  axioms: [{', '.join(axioms)}]"
     if recursive:
         s += f",\n  recursive_argument: {recursive}"
+    if axioms:
+        s += f",\n  axioms: [{', '.join(axioms)}]"
     return s + "\n}\n"
 
 
@@ -147,6 +168,7 @@ def structure(name, fields):
 
 
 def module(name, imports, decls):
+    assert name == _writing["module"], f"{name} is written while generating {_writing['module']}"
     head = f"\\begin{{lexlean}}{{{name}}}\n\\useglossary{{lexlean.std.bool@1.2.0}}\n\\useglossary{{lexlean.std.nat@1.2.0}}\n"
     head += "".join(f"\\importmodule{{{m}}}\n" for m in imports)
     head += f"\\title{{{TITLE}}}\n\\begin{{semanticmodule}}\n"

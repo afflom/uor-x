@@ -132,8 +132,8 @@ function fn(f) {
   return `(record ${q("Function")} {name := ${lexString(f.name)}, params := ${nats(f.params)}, bindings := ${bindings}, captures := ${captures}, selfSlot := ${opt("Nat", f.selfSlot)}, argumentsSlot := ${opt("Nat", f.argumentsSlot)}, hoisted := ${hoisted}, body := ${nats(f.body)}, line := ${f.line}, refused := ${opt("String", f.unsupported, lexString)}})`;
 }
 
-// A definition with no parameters; axioms, when given, are the ones Lean
-// observes for it (authoring/axioms.json), which `lexlean verify` checks
+// A definition with no parameters; axioms, when given, are its policy, the
+// last member as tools/axioms.mjs reads and writes it
 export const definition = (name, result, body, axioms = null) =>
   `definition{\n  name: ${name},\n  parameters: [],\n  result: ${result},\n  body: ${body}${axioms ? `,\n  axioms: [${axioms.join(", ")}]` : ""}\n}\n`;
 
