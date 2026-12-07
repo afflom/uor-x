@@ -1337,6 +1337,14 @@ definition{
 }
 
 definition{
+  name: primStringValue,
+  parameters: [v : UorXCore.Syntax::Value],
+  result: UorXCore.Syntax::Value,
+  body: (if ((kindOf v) =? (Js.Constants::kindString)) then v else (jsString (primString v))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
   name: primNumber,
   parameters: [v : UorXCore.Syntax::Value],
   result: Nat,
@@ -1463,10 +1471,20 @@ definition{
 }
 
 definition{
+  name: allShallower,
+  parameters: [es : (List UorXCore.Syntax::Value), d : Nat],
+  result: Bool,
+  body: (match es
+    | List.nil => true
+    | List.cons e t => (if ((natOf (nthOr (tupleOf e) 0)) <? d) then (allShallower t d) else false)),
+  recursive_argument: es
+}
+
+definition{
   name: dropCache,
   parameters: [store : UorXCore.Syntax::Store, d : Nat],
   result: UorXCore.Syntax::Store,
-  body: (setSlot store 13 (ctor UorXCore.Syntax::Value.tuple (keepShallower (cacheEntries store) d)))
+  body: (let es : (List UorXCore.Syntax::Value) := (cacheEntries store); (if (allShallower es d) then store else (setSlot store 13 (ctor UorXCore.Syntax::Value.tuple (keepShallower es d)))))
 }
 
 definition{
@@ -1616,7 +1634,7 @@ definition{
       | Prim.failed n => n
       | Prim.value pa => (match (toPrimitive store b 0)
       | Prim.failed n => n
-      | Prim.value pb => (if (((kindOf pa) =? (Js.Constants::kindSymbol)) || ((kindOf pb) =? (Js.Constants::kindSymbol))) then (typeError store (if (((kindOf pa) =? (Js.Constants::kindString)) || ((kindOf pb) =? (Js.Constants::kindString))) then (Js.Values::textUnits "Cannot convert a Symbol value to a string") else (Js.Values::textUnits "Cannot convert a Symbol value to a number"))) else (if (((kindOf pa) =? (Js.Constants::kindString)) || ((kindOf pb) =? (Js.Constants::kindString))) then (ctor UorXCore.Syntax::Native.done (jsString (join2 (primString pa) (primString pb))) store) else (ctor UorXCore.Syntax::Native.done (jsNumber (UorXCore.Float::floatAdd (Js.Constants::exponentBits) (Js.Constants::fractionBits) (primNumber pa) (primNumber pb))) store))))),
+      | Prim.value pb => (if (((kindOf pa) =? (Js.Constants::kindSymbol)) || ((kindOf pb) =? (Js.Constants::kindSymbol))) then (typeError store (if (((kindOf pa) =? (Js.Constants::kindString)) || ((kindOf pb) =? (Js.Constants::kindString))) then (Js.Values::textUnits "Cannot convert a Symbol value to a string") else (Js.Values::textUnits "Cannot convert a Symbol value to a number"))) else (if (((kindOf pa) =? (Js.Constants::kindString)) || ((kindOf pb) =? (Js.Constants::kindString))) then (ctor UorXCore.Syntax::Native.done (Js.Values::stringConcat (primStringValue pa) (primStringValue pb)) store) else (ctor UorXCore.Syntax::Native.done (jsNumber (UorXCore.Float::floatAdd (Js.Constants::exponentBits) (Js.Constants::fractionBits) (primNumber pa) (primNumber pb))) store))))),
   axioms: [Quot.sound, propext]
 }
 

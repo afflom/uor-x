@@ -56,6 +56,22 @@ D(definition("btOf", [("fuel", "Nat"), ("vs", LV)], V,
              + match("vs", "List", {"nil": ([], f"(ctor {V}.unit)"), "cons": (["h", "t"], "(btNode h (btOf r (alternate t true)) (btOf r (alternate t false)))")})
              + ")", recursive="fuel"))
 
+# a new index 0 in front of the others (each moves up one): the old root goes
+# to the front of the old even subtree, which becomes the odd one. O(log n).
+D(definition("btCons", [("fuel", "Nat"), ("v", V), ("t", V)], V,
+             "(match fuel\n    | Nat.zero => t\n    | Nat.succ r => "
+             + match("t", V, {"tuple": (["fs"], "(btNode v (btCons r (field fs 0) (field fs 2)) (field fs 1))")},
+                     default=f"(btNode v (ctor {V}.unit) (ctor {V}.unit))")
+             + ")", recursive="fuel"))
+# vs added at indices n, n + 1, ... of a tree of n elements: O(|vs| log n)
+D(definition("btAppend", [("t", V), ("n", "Nat"), ("vs", LV)], V,
+             match("vs", "List", {"nil": ([], "t"), "cons": (["h", "rest"], "(btAppend (btSet (n + 1) t n h) (n + 1) rest)")}),
+             recursive="vs"))
+# vs put in front of a tree, fuel above the resulting size: O(|vs| log n)
+D(definition("btPrepend", [("fuel", "Nat"), ("t", V), ("vs", LV)], V,
+             match("vs", "List", {"nil": ([], "t"), "cons": (["h", "rest"], "(btCons fuel h (btPrepend fuel t rest))")}),
+             recursive="vs"))
+
 # ---------------------------------------------------------------- strings --
 D(definition("unitValues", [("units", LN)], LV,
              match("units", "List", {"nil": ([], f"(nil {V})"), "cons": (["h", "t"], f"(cons (ctor {V}.int (Js.Constants::unitBits) false h) (unitValues t))")}),
@@ -64,11 +80,19 @@ D(definition("valueUnits", [("vs", LV)], LN,
              match("vs", "List", {"nil": ([], "(nil Nat)"),
                                    "cons": (["h", "t"], match("h", V, {"int": (["w", "s", "u"], "(cons u (valueUnits t))")}, default="(valueUnits t)"))}),
              recursive="vs"))
+D(definition("stringNode", [("n", "Nat"), ("tree", V)], V,
+             f"(ctor {V}.adt \"string\" (record {C}Signed {{negative := false, magnitude := n}}) (cons tree (nil {V})))"))
 D(definition("stringOf", [("units", LN)], V,
-             f"(let n : Nat := ({E}countValues (unitValues units)); (ctor {V}.adt \"string\" (record {C}Signed {{negative := false, magnitude := n}}) (cons (btOf (n + 1) (unitValues units)) (nil {V}))))"))
+             f"(let n : Nat := ({E}countValues (unitValues units)); (stringNode n (btOf (n + 1) (unitValues units))))"))
 D(definition("stringLength", [("v", V)], "Nat", match("v", V, {"adt": (["name", "d", "fs"], "(project d magnitude)")}, default="0")))
 D(definition("stringTree", [("v", V)], V, match("v", V, {"adt": (["name", "d", "fs"], "(field fs 0)")}, default=f"(ctor {V}.unit)")))
-D(definition("stringUnits", [("v", V)], LN, "(valueUnits (btList ((stringLength v) + 1) (stringTree v)))"))
+D(definition("stringValues", [("v", V)], LV, "(btList ((stringLength v) + 1) (stringTree v))"))
+D(definition("stringUnits", [("v", V)], LN, "(valueUnits (stringValues v))"))
+# a + b on the trees: the shorter one's units are added to the longer one's
+# tree, so neither is flattened and rebuilt: O(min(|a|, |b|) log (|a| + |b|))
+D(definition("stringConcat", [("a", V), ("b", V)], V,
+             "(let na : Nat := (stringLength a); (let nb : Nat := (stringLength b); (stringNode (na + nb) "
+             "(if (nb <=? na) then (btAppend (stringTree a) na (stringValues b)) else (btPrepend ((na + nb) + 1) (stringTree b) (stringValues a))))))"))
 D(definition("stringUnit", [("v", V), ("i", "Nat")], "(Option Nat)",
              f"(if (i <? (stringLength v)) then " + match("(btGet (i + 1) (stringTree v) i)", "Option", {"none": ([], none("Nat")),
                  "some": (["u"], match("u", V, {"int": (["w", "s", "x"], some("Nat", "x"))}, default=none("Nat")))}) + f" else {none('Nat')})"))

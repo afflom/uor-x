@@ -42,7 +42,6 @@ SMALLEST_DECIMAL_EXPONENT = math.ceil((INTEGRAL_EXPONENT - 1) * math.log10(2))
 DECIMAL_OFFSET = SMALLEST_DECIMAL_EXPONENT + SIGNIFICANT_DIGITS
 # Number::toString writes plain decimals from 10^-6 up to below 10^21
 PLAIN_MIN_EXPONENT, PLAIN_MAX_EXPONENT = -6, 21
-LOG2_LEVELS = math.ceil(math.log2(INTEGER_BITS + FRACTION_BITS + 1)) + 1  # floorLog2 handles values below 2^(2^levels)
 
 # --------------------------------------------------------------- ECMAScript
 INDEX_BITS = 32                                  # array indices and lengths are below 2^32
@@ -98,7 +97,6 @@ CONSTANTS = [
      "decimalOffset less the binary exponent bias, scaled for the decimal-exponent estimate"),
     ("plainMinExponent", -PLAIN_MIN_EXPONENT - 1, "Number::toString is plain from 10^-6: digits before the point down to -5"),
     ("plainMaxExponent", PLAIN_MAX_EXPONENT, "Number::toString is plain below 10^21"),
-    ("log2Levels", LOG2_LEVELS, "floorLog2 handles every value below 2^(2^log2Levels)"),
     ("maxSignificantDecimalDigits", V8_MAX_SIGNIFICANT_DECIMAL_DIGITS, "V8 StringToDouble: later digits only round"),
     # ECMAScript integers
     ("indexBits", INDEX_BITS, "array indices and lengths are below 2^indexBits"),

@@ -371,6 +371,9 @@ D(definition("makeSymbol", [("n", "Nat"), ("desc", V)], V,
 D(definition("primString", [("v", V)], LN,
              "(let k : Nat := (kindOf v); (if (k =? (Js.Constants::kindUndefined)) then %s else (if (k =? (Js.Constants::kindNull)) then %s else (if (k =? (Js.Constants::kindBoolean)) then (if (boolOf v) then %s else %s) else (if (k =? (Js.Constants::kindNumber)) then (%snumberToString (bitsOf v)) else (if (k =? (Js.Constants::kindSymbol)) then (symbolText v) else (codesOf v)))))))"
              % (units("undefined"), units("null"), units("true"), units("false"), N)))
+# a primitive as a JS string value: a string is kept as it is (its tree)
+D(definition("primStringValue", [("v", V)], V,
+             "(if ((kindOf v) =? (Js.Constants::kindString)) then v else (jsString (primString v)))"))
 D(definition("primNumber", [("v", V)], "Nat",
              f"(let k : Nat := (kindOf v); (if (k =? (Js.Constants::kindUndefined)) then {NAN} else (if (k =? (Js.Constants::kindNull)) then 0 else (if (k =? (Js.Constants::kindBoolean)) then (if (boolOf v) then (Js.Constants::oneBits) else 0) else (if (k =? (Js.Constants::kindNumber)) then (bitsOf v) else (if (k =? (Js.Constants::kindString)) then ({N}stringToNumber (codesOf v)) else {NAN}))))))"))
 D(definition("errorText", [("store", Store), ("v", V)], LN,
@@ -415,8 +418,13 @@ D(definition("keepShallower", [("es", LV), ("d", "Nat")], LV,
              recursive="es"))
 D(definition("setSlot", [("store", Store), ("i", "Nat"), ("v", V)], Store,
              f"({E}withState store ({E}setValue (project store state) i v))"))
+D(definition("allShallower", [("es", LV), ("d", "Nat")], "Bool",
+             match("es", "List", {"nil": ([], "true"),
+                                   "cons": (["e", "t"], "(if ((natOf (nthOr (tupleOf e) 0)) <? d) then (allShallower t d) else false)")}),
+             recursive="es"))
+# most native calls find no entry to drop: the store is then left as it is
 D(definition("dropCache", [("store", Store), ("d", "Nat")], Store,
-             f"(setSlot store {SLOT['convCache']} (ctor {V}.tuple (keepShallower (cacheEntries store) d)))"))
+             f"(let es : {LV} := (cacheEntries store); (if (allShallower es d) then store else (setSlot store {SLOT['convCache']} (ctor {V}.tuple (keepShallower es d)))))"))
 D(definition("conversionRequest", [("store", Store), ("v", V), ("hint", "Nat")], Native,
              f"(ctor {Native}.raised (ctor {V}.adt \"convert\" (record {C}Signed {{negative := false, magnitude := 0}}) (cons v (cons (rawNat hint) (nil {V})))) store)"))
 D(definition("userPrim", [("store", Store), ("v", V), ("hint", "Nat")], "Prim",
@@ -492,7 +500,7 @@ D(definition("toStringCodes", [("store", Store), ("v", V)], "Codes",
 D(definition("toNumberBits", [("store", Store), ("v", V)], "Prim",
              match("(toPrimitive store v 1)", "Prim", {"value": (["p"], f"(if ((kindOf p) =? (Js.Constants::kindSymbol)) then (ctor Prim.failed (typeError store {units('Cannot convert a Symbol value to a number')})) else (ctor Prim.value (jsNumber (primNumber p))))"), "failed": (["n"], "(ctor Prim.failed n)")})))
 native("js.add", with_prim("(toPrimitive store a 0)", "pa", with_prim("(toPrimitive store b 0)", "pb",
-       f"(if (((kindOf pa) =? (Js.Constants::kindSymbol)) || ((kindOf pb) =? (Js.Constants::kindSymbol))) then (typeError store (if (((kindOf pa) =? (Js.Constants::kindString)) || ((kindOf pb) =? (Js.Constants::kindString))) then {units('Cannot convert a Symbol value to a string')} else {units('Cannot convert a Symbol value to a number')})) else (if (((kindOf pa) =? (Js.Constants::kindString)) || ((kindOf pb) =? (Js.Constants::kindString))) then {done('(jsString (join2 (primString pa) (primString pb)))')} else {done('(jsNumber (' + F + 'floatAdd (Js.Constants::exponentBits) (Js.Constants::fractionBits) (primNumber pa) (primNumber pb)))')}))")))
+       f"(if (((kindOf pa) =? (Js.Constants::kindSymbol)) || ((kindOf pb) =? (Js.Constants::kindSymbol))) then (typeError store (if (((kindOf pa) =? (Js.Constants::kindString)) || ((kindOf pb) =? (Js.Constants::kindString))) then {units('Cannot convert a Symbol value to a string')} else {units('Cannot convert a Symbol value to a number')})) else (if (((kindOf pa) =? (Js.Constants::kindString)) || ((kindOf pb) =? (Js.Constants::kindString))) then {done('(Js.Values::stringConcat (primStringValue pa) (primStringValue pb))')} else {done('(jsNumber (' + F + 'floatAdd (Js.Constants::exponentBits) (Js.Constants::fractionBits) (primNumber pa) (primNumber pb)))')}))")))
 for nm, fop in (("sub", "floatSub"), ("mul", "floatMul"), ("div", "floatDiv"), ("rem", "floatRem")):
     native("js." + nm, with_num("(toNumberBits store a)", "x", with_num("(toNumberBits store b)", "y",
            done(f"(jsNumber ({F}{fop} (Js.Constants::exponentBits) (Js.Constants::fractionBits) x y))"))))

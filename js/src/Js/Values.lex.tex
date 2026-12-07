@@ -145,6 +145,48 @@ definition{
 }
 
 definition{
+  name: btCons,
+  parameters: [fuel : Nat, v : UorXCore.Syntax::Value, t : UorXCore.Syntax::Value],
+  result: UorXCore.Syntax::Value,
+  body: (match fuel
+    | Nat.zero => t
+    | Nat.succ r => (match t
+    | UorXCore.Syntax::Value.int u61 u62 u63 => (btNode v (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
+    | UorXCore.Syntax::Value.boolean u64 => (btNode v (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
+    | UorXCore.Syntax::Value.character u65 => (btNode v (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
+    | UorXCore.Syntax::Value.unit => (btNode v (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
+    | UorXCore.Syntax::Value.tuple fs => (btNode v (btCons r (field fs 0) (field fs 2)) (field fs 1))
+    | UorXCore.Syntax::Value.adt u66 u67 u68 => (btNode v (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
+    | UorXCore.Syntax::Value.pointer u69 u70 => (btNode v (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
+    | UorXCore.Syntax::Value.reference u71 => (btNode v (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
+    | UorXCore.Syntax::Value.function u72 => (btNode v (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
+    | UorXCore.Syntax::Value.closure u73 u74 => (btNode v (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
+    | UorXCore.Syntax::Value.text u75 => (btNode v (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
+    | UorXCore.Syntax::Value.uninit => (btNode v (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit)))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: btAppend,
+  parameters: [t : UorXCore.Syntax::Value, n : Nat, vs : (List UorXCore.Syntax::Value)],
+  result: UorXCore.Syntax::Value,
+  body: (match vs
+    | List.nil => t
+    | List.cons h rest => (btAppend (btSet (n + 1) t n h) (n + 1) rest)),
+  recursive_argument: vs
+}
+
+definition{
+  name: btPrepend,
+  parameters: [fuel : Nat, t : UorXCore.Syntax::Value, vs : (List UorXCore.Syntax::Value)],
+  result: UorXCore.Syntax::Value,
+  body: (match vs
+    | List.nil => t
+    | List.cons h rest => (btCons fuel h (btPrepend fuel t rest))),
+  recursive_argument: vs
+}
+
+definition{
   name: unitValues,
   parameters: [units : (List Nat)],
   result: (List UorXCore.Syntax::Value),
@@ -162,25 +204,32 @@ definition{
     | List.nil => (nil Nat)
     | List.cons h t => (match h
     | UorXCore.Syntax::Value.int w s u => (cons u (valueUnits t))
-    | UorXCore.Syntax::Value.boolean u61 => (valueUnits t)
-    | UorXCore.Syntax::Value.character u62 => (valueUnits t)
+    | UorXCore.Syntax::Value.boolean u76 => (valueUnits t)
+    | UorXCore.Syntax::Value.character u77 => (valueUnits t)
     | UorXCore.Syntax::Value.unit => (valueUnits t)
-    | UorXCore.Syntax::Value.tuple u63 => (valueUnits t)
-    | UorXCore.Syntax::Value.adt u64 u65 u66 => (valueUnits t)
-    | UorXCore.Syntax::Value.pointer u67 u68 => (valueUnits t)
-    | UorXCore.Syntax::Value.reference u69 => (valueUnits t)
-    | UorXCore.Syntax::Value.function u70 => (valueUnits t)
-    | UorXCore.Syntax::Value.closure u71 u72 => (valueUnits t)
-    | UorXCore.Syntax::Value.text u73 => (valueUnits t)
+    | UorXCore.Syntax::Value.tuple u78 => (valueUnits t)
+    | UorXCore.Syntax::Value.adt u79 u80 u81 => (valueUnits t)
+    | UorXCore.Syntax::Value.pointer u82 u83 => (valueUnits t)
+    | UorXCore.Syntax::Value.reference u84 => (valueUnits t)
+    | UorXCore.Syntax::Value.function u85 => (valueUnits t)
+    | UorXCore.Syntax::Value.closure u86 u87 => (valueUnits t)
+    | UorXCore.Syntax::Value.text u88 => (valueUnits t)
     | UorXCore.Syntax::Value.uninit => (valueUnits t))),
   recursive_argument: vs
+}
+
+definition{
+  name: stringNode,
+  parameters: [n : Nat, tree : UorXCore.Syntax::Value],
+  result: UorXCore.Syntax::Value,
+  body: (ctor UorXCore.Syntax::Value.adt "string" (record UorXCore.Syntax::Signed {negative := false, magnitude := n}) (cons tree (nil UorXCore.Syntax::Value)))
 }
 
 definition{
   name: stringOf,
   parameters: [units : (List Nat)],
   result: UorXCore.Syntax::Value,
-  body: (let n : Nat := (UorXCore.Eval::countValues (unitValues units)); (ctor UorXCore.Syntax::Value.adt "string" (record UorXCore.Syntax::Signed {negative := false, magnitude := n}) (cons (btOf (n + 1) (unitValues units)) (nil UorXCore.Syntax::Value))))
+  body: (let n : Nat := (UorXCore.Eval::countValues (unitValues units)); (stringNode n (btOf (n + 1) (unitValues units))))
 }
 
 definition{
@@ -188,17 +237,17 @@ definition{
   parameters: [v : UorXCore.Syntax::Value],
   result: Nat,
   body: (match v
-    | UorXCore.Syntax::Value.int u74 u75 u76 => 0
-    | UorXCore.Syntax::Value.boolean u77 => 0
-    | UorXCore.Syntax::Value.character u78 => 0
+    | UorXCore.Syntax::Value.int u89 u90 u91 => 0
+    | UorXCore.Syntax::Value.boolean u92 => 0
+    | UorXCore.Syntax::Value.character u93 => 0
     | UorXCore.Syntax::Value.unit => 0
-    | UorXCore.Syntax::Value.tuple u79 => 0
+    | UorXCore.Syntax::Value.tuple u94 => 0
     | UorXCore.Syntax::Value.adt name d fs => (project d magnitude)
-    | UorXCore.Syntax::Value.pointer u80 u81 => 0
-    | UorXCore.Syntax::Value.reference u82 => 0
-    | UorXCore.Syntax::Value.function u83 => 0
-    | UorXCore.Syntax::Value.closure u84 u85 => 0
-    | UorXCore.Syntax::Value.text u86 => 0
+    | UorXCore.Syntax::Value.pointer u95 u96 => 0
+    | UorXCore.Syntax::Value.reference u97 => 0
+    | UorXCore.Syntax::Value.function u98 => 0
+    | UorXCore.Syntax::Value.closure u99 u100 => 0
+    | UorXCore.Syntax::Value.text u101 => 0
     | UorXCore.Syntax::Value.uninit => 0)
 }
 
@@ -207,25 +256,39 @@ definition{
   parameters: [v : UorXCore.Syntax::Value],
   result: UorXCore.Syntax::Value,
   body: (match v
-    | UorXCore.Syntax::Value.int u87 u88 u89 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.boolean u90 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.character u91 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.int u102 u103 u104 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.boolean u105 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.character u106 => (ctor UorXCore.Syntax::Value.unit)
     | UorXCore.Syntax::Value.unit => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.tuple u92 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.tuple u107 => (ctor UorXCore.Syntax::Value.unit)
     | UorXCore.Syntax::Value.adt name d fs => (field fs 0)
-    | UorXCore.Syntax::Value.pointer u93 u94 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.reference u95 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.function u96 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.closure u97 u98 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.text u99 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.pointer u108 u109 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.reference u110 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.function u111 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.closure u112 u113 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.text u114 => (ctor UorXCore.Syntax::Value.unit)
     | UorXCore.Syntax::Value.uninit => (ctor UorXCore.Syntax::Value.unit))
+}
+
+definition{
+  name: stringValues,
+  parameters: [v : UorXCore.Syntax::Value],
+  result: (List UorXCore.Syntax::Value),
+  body: (btList ((stringLength v) + 1) (stringTree v))
 }
 
 definition{
   name: stringUnits,
   parameters: [v : UorXCore.Syntax::Value],
   result: (List Nat),
-  body: (valueUnits (btList ((stringLength v) + 1) (stringTree v)))
+  body: (valueUnits (stringValues v))
+}
+
+definition{
+  name: stringConcat,
+  parameters: [a : UorXCore.Syntax::Value, b : UorXCore.Syntax::Value],
+  result: UorXCore.Syntax::Value,
+  body: (let na : Nat := (stringLength a); (let nb : Nat := (stringLength b); (stringNode (na + nb) (if (nb <=? na) then (btAppend (stringTree a) na (stringValues b)) else (btPrepend ((na + nb) + 1) (stringTree b) (stringValues a))))))
 }
 
 definition{
@@ -236,16 +299,16 @@ definition{
     | Option.none => (ctor Option.none [Nat])
     | Option.some u => (match u
     | UorXCore.Syntax::Value.int w s x => (ctor Option.some [Nat] x)
-    | UorXCore.Syntax::Value.boolean u100 => (ctor Option.none [Nat])
-    | UorXCore.Syntax::Value.character u101 => (ctor Option.none [Nat])
+    | UorXCore.Syntax::Value.boolean u115 => (ctor Option.none [Nat])
+    | UorXCore.Syntax::Value.character u116 => (ctor Option.none [Nat])
     | UorXCore.Syntax::Value.unit => (ctor Option.none [Nat])
-    | UorXCore.Syntax::Value.tuple u102 => (ctor Option.none [Nat])
-    | UorXCore.Syntax::Value.adt u103 u104 u105 => (ctor Option.none [Nat])
-    | UorXCore.Syntax::Value.pointer u106 u107 => (ctor Option.none [Nat])
-    | UorXCore.Syntax::Value.reference u108 => (ctor Option.none [Nat])
-    | UorXCore.Syntax::Value.function u109 => (ctor Option.none [Nat])
-    | UorXCore.Syntax::Value.closure u110 u111 => (ctor Option.none [Nat])
-    | UorXCore.Syntax::Value.text u112 => (ctor Option.none [Nat])
+    | UorXCore.Syntax::Value.tuple u117 => (ctor Option.none [Nat])
+    | UorXCore.Syntax::Value.adt u118 u119 u120 => (ctor Option.none [Nat])
+    | UorXCore.Syntax::Value.pointer u121 u122 => (ctor Option.none [Nat])
+    | UorXCore.Syntax::Value.reference u123 => (ctor Option.none [Nat])
+    | UorXCore.Syntax::Value.function u124 => (ctor Option.none [Nat])
+    | UorXCore.Syntax::Value.closure u125 u126 => (ctor Option.none [Nat])
+    | UorXCore.Syntax::Value.text u127 => (ctor Option.none [Nat])
     | UorXCore.Syntax::Value.uninit => (ctor Option.none [Nat]))) else (ctor Option.none [Nat]))
 }
 

@@ -2,6 +2,7 @@
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{Js.Constants}
+\importmodule{UorXCore.Float}
 \title{Natural number addition}
 \begin{semanticmodule}
 definition{
@@ -18,17 +19,14 @@ definition{name: pow2, parameters: [ex : Nat], result: Nat, body: (powBy (ex + 1
 
 definition{name: pow10, parameters: [ex : Nat], result: Nat, body: (powBy (ex + 1) (Js.Constants::decimalBase) ex)}
 
-definition{
-  name: log2Go,
-  parameters: [level : Nat, t : Nat, acc : Nat],
-  result: Nat,
-  body: (match level
-    | Nat.zero => acc
-    | Nat.succ r => (let st : Nat := (pow2 r); (let big : Nat := (pow2 st); (if (big <=? t) then (log2Go r (prim quotient t big 0 : Nat) (acc + st)) else (log2Go r t acc))))),
-  recursive_argument: level
-}
+definition{name: bitLength, parameters: [n : Nat], result: Nat, body: (UorXCore.Float::floatBits n n)}
 
-definition{name: floorLog2, parameters: [t : Nat], result: Nat, body: (log2Go (Js.Constants::log2Levels) t 0)}
+definition{
+  name: ratioLevel,
+  parameters: [p : Nat, q : Nat, lp : Nat, lq : Nat],
+  result: Nat,
+  body: (let reached : Bool := (if (lq <=? lp) then ((prim multiply q (pow2 (prim subtract lp lq : Nat)) : Nat) <=? p) else (q <=? (prim multiply p (pow2 (prim subtract lq lp : Nat)) : Nat))); (if reached then lp else (prim subtract lp 1 : Nat)))
+}
 
 definition{
   name: roundHalfEven,
@@ -41,7 +39,7 @@ definition{
   name: roundRatio,
   parameters: [negative : Bool, p : Nat, q : Nat],
   result: Nat,
-  body: (let sgn : Nat := (if negative then (Js.Constants::signBit) else 0); (if (p =? 0) then sgn else (if (q =? 0) then (sgn + (Js.Constants::infinityBits)) else (if ((prim multiply q (pow2 ((Js.Constants::integerBits) + 1)) : Nat) <=? p) then (sgn + (Js.Constants::infinityBits)) else (if ((prim multiply p (pow2 ((Js.Constants::integralExponent) + 1)) : Nat) <? q) then sgn else (let a : Nat := (prim multiply p (pow2 (prim subtract (Js.Constants::integralExponent) 1 : Nat)) : Nat); (let t : Nat := (prim quotient a q 0 : Nat); (if (t <? (Js.Constants::twoPow53)) then (sgn + (roundHalfEven a q)) else (let k : Nat := (prim subtract (floorLog2 t) (Js.Constants::fractionBits) : Nat); (let m0 : Nat := (roundHalfEven a (prim multiply q (pow2 k) : Nat)); (let carry : Bool := (m0 =? (Js.Constants::twoPow53)); (let m : Nat := (if carry then (Js.Constants::twoPow52) else m0); (let be : Nat := ((k + 1) + (if carry then 1 else 0)); (if ((Js.Constants::maxBiasedExponent) <=? be) then (sgn + (Js.Constants::infinityBits)) else ((sgn + (prim multiply be (Js.Constants::twoPow52) : Nat)) + (prim subtract m (Js.Constants::twoPow52) : Nat))))))))))))))))
+  body: (let sgn : Nat := (if negative then (Js.Constants::signBit) else 0); (if (p =? 0) then sgn else (if (q =? 0) then (sgn + (Js.Constants::infinityBits)) else (let lq : Nat := (bitLength q); (let level : Nat := (ratioLevel p q (bitLength p) lq); (let below : Nat := (prim subtract (Js.Constants::integralExponent) 1 : Nat); (let top : Nat := (lq + (Js.Constants::fractionBits)); (if ((lq + ((Js.Constants::integerBits) + 1)) <=? level) then (sgn + (Js.Constants::infinityBits)) else (if ((level + ((Js.Constants::integralExponent) + 1)) <? lq) then sgn else (if ((level + below) <=? top) then (sgn + (roundHalfEven (prim multiply p (pow2 below) : Nat) q)) else (let k : Nat := (prim subtract (level + below) top : Nat); (let m0 : Nat := (if (level <=? top) then (roundHalfEven (prim multiply p (pow2 (prim subtract top level : Nat)) : Nat) q) else (roundHalfEven p (prim multiply q (pow2 (prim subtract level top : Nat)) : Nat))); (let carry : Bool := (m0 =? (Js.Constants::twoPow53)); (let m : Nat := (if carry then (Js.Constants::twoPow52) else m0); (let be : Nat := ((k + 1) + (if carry then 1 else 0)); (if ((Js.Constants::maxBiasedExponent) <=? be) then (sgn + (Js.Constants::infinityBits)) else ((sgn + (prim multiply be (Js.Constants::twoPow52) : Nat)) + (prim subtract m (Js.Constants::twoPow52) : Nat))))))))))))))))))
 }
 
 definition{name: fromNat, parameters: [n : Nat], result: Nat, body: (roundRatio false n 1)}
@@ -235,7 +233,7 @@ definition{
   name: positiveToString,
   parameters: [bits : Nat],
   result: (List Nat),
-  body: (let be : Nat := (prim quotient bits (Js.Constants::twoPow52) 0 : Nat); (let fr : Nat := (prim remainder bits (Js.Constants::twoPow52) 0 : Nat); (let sig : Nat := (if (be =? 0) then fr else ((Js.Constants::twoPow52) + fr)); (let eb : Nat := (if (be =? 0) then 1 else be); (let num : Nat := (if ((Js.Constants::integralExponent) <=? eb) then (prim multiply sig (pow2 (prim subtract eb (Js.Constants::integralExponent) : Nat)) : Nat) else sig); (let den : Nat := (if ((Js.Constants::integralExponent) <=? eb) then 1 else (pow2 (prim subtract (Js.Constants::integralExponent) eb : Nat))); (let lOff : Nat := ((floorLog2 sig) + eb); (let est : Nat := ((prim quotient ((prim multiply lOff (Js.Constants::log10TwoNumerator) : Nat) + (Js.Constants::decimalEstimateBias)) (Js.Constants::log10TwoDenominator) 0 : Nat) + 1); (let nOff : Nat := (adjustDigits (prim multiply 2 (Js.Constants::decimalOffset) : Nat) num den est); (let found : (Nat * Nat) := (shortestGo (Js.Constants::significantDigits) 1 bits num den nOff); (let ds : (List Nat) := (decimalCodes (first found)); (formatDecimal ds ((second found) + (codesLength ds))))))))))))))
+  body: (let be : Nat := (prim quotient bits (Js.Constants::twoPow52) 0 : Nat); (let fr : Nat := (prim remainder bits (Js.Constants::twoPow52) 0 : Nat); (let sig : Nat := (if (be =? 0) then fr else ((Js.Constants::twoPow52) + fr)); (let eb : Nat := (if (be =? 0) then 1 else be); (let num : Nat := (if ((Js.Constants::integralExponent) <=? eb) then (prim multiply sig (pow2 (prim subtract eb (Js.Constants::integralExponent) : Nat)) : Nat) else sig); (let den : Nat := (if ((Js.Constants::integralExponent) <=? eb) then 1 else (pow2 (prim subtract (Js.Constants::integralExponent) eb : Nat))); (let lOff : Nat := ((prim subtract (bitLength sig) 1 : Nat) + eb); (let est : Nat := ((prim quotient ((prim multiply lOff (Js.Constants::log10TwoNumerator) : Nat) + (Js.Constants::decimalEstimateBias)) (Js.Constants::log10TwoDenominator) 0 : Nat) + 1); (let nOff : Nat := (adjustDigits (prim multiply 2 (Js.Constants::decimalOffset) : Nat) num den est); (let found : (Nat * Nat) := (shortestGo (Js.Constants::significantDigits) 1 bits num den nOff); (let ds : (List Nat) := (decimalCodes (first found)); (formatDecimal ds ((second found) + (codesLength ds))))))))))))))
 }
 
 definition{
