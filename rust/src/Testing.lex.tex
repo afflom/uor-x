@@ -10,6 +10,20 @@
 \importmodule{UorXCore.Syntax}
 \title{Natural number addition}
 \begin{semanticmodule}
+structure{
+  name: Case,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: name, type: String}, {name: body, type: String}, {name: arguments, type: (List Mir::Value)}]
+}
+
+structure{
+  name: Fixture,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: name, type: String}, {name: program, type: Mir::Program}, {name: runs, type: (List Case)}, {name: tests, type: (List UorXCore.Structure::Test)}]
+}
+
 definition{
   name: runOne,
   parameters: [fuel : Nat, mir : Mir::Program, test : UorXCore.Structure::Test],

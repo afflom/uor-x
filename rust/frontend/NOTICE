@@ -12,11 +12,11 @@ Ported files (this crate <- UORust crates/uorust/...):
                                            stamping, the bridge and the
                                            project scaffolding are left out;
                                            embed_project writes only the body
-                                           modules; the datatype is qualified
-                                           by UorXRust.Mir and the modules
-                                           import UorXRust.Mir and
-                                           UorXRust.Prelude; bodies.json
-                                           (Listed) is new
+                                           modules, in UORust's frame (Form::
+                                           Uorust) or uor-x's (Form::UorX: no
+                                           UORust glossary, the package's
+                                           title); bodies.json (Listed) is
+                                           new
   src/layouts.rs      <- src/layouts.rs    trimmed to loading layouts.json and
                                            library_file; the layout probe
                                            (`uorust layouts`) is left out
@@ -57,4 +57,4 @@ Ported files (this crate <- UORust crates/uorust/...):
                       <- tests/fixtures/core/, tests/fixtures/layouts/sample.json
   Cargo.lock          <- Cargo.lock (the workspace's, pruned by cargo)
 
-New in uor-x: src/main.rs (CLI), src/vectors.rs, src/lib.rs, tests/embed.rs.
+New in uor-x: src/main.rs (CLI), src/vectors.rs, src/fixture.rs, src/lib.rs, tests/embed.rs.

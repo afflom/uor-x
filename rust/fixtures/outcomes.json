@@ -1,0 +1,2203 @@
+[
+ {
+  "case": "same0x0",
+  "differs": {},
+  "fixture": "accept",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same0x1",
+  "differs": {},
+  "fixture": "accept",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "kind": "panicked"
+  }
+ },
+ {
+  "case": "same0x2",
+  "differs": {},
+  "fixture": "accept",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same1x0",
+  "differs": {},
+  "fixture": "accept",
+  "fuel": 8,
+  "loads": 1,
+  "outcome": {
+   "kind": "panicked"
+  }
+ },
+ {
+  "case": "same2x0",
+  "differs": {},
+  "fixture": "accept",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same2x1",
+  "differs": {},
+  "fixture": "accept",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same2x2",
+  "differs": {},
+  "fixture": "accept",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "kind": "panicked"
+  }
+ },
+ {
+  "case": "same3x0",
+  "differs": {},
+  "fixture": "accept",
+  "fuel": 32,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same3x1",
+  "differs": {},
+  "fixture": "accept",
+  "fuel": 128,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same3x2",
+  "differs": {},
+  "fixture": "accept",
+  "fuel": 4096,
+  "loads": 0,
+  "outcome": {
+   "kind": "panicked"
+  }
+ },
+ {
+  "case": "same4x0",
+  "differs": {},
+  "fixture": "accept",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same4x1",
+  "differs": {},
+  "fixture": "accept",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same4x2",
+  "differs": {},
+  "fixture": "accept",
+  "fuel": 32,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same5x0",
+  "differs": {},
+  "fixture": "accept",
+  "fuel": 32,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same6x0",
+  "differs": {},
+  "fixture": "accept",
+  "fuel": 512,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same7x0",
+  "differs": {},
+  "fixture": "accept",
+  "fuel": 32,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same8x0",
+  "differs": {},
+  "fixture": "accept",
+  "fuel": 64,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same9x0",
+  "differs": {},
+  "fixture": "accept",
+  "fuel": 8,
+  "loads": 1,
+  "outcome": {
+   "kind": "panicked"
+  }
+ },
+ {
+  "case": "same10x0",
+  "differs": {},
+  "fixture": "accept",
+  "fuel": 2,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "passes0",
+  "fixture": "accept",
+  "fuel": 8,
+  "outcome": {
+   "kind": "passes"
+  },
+  "test": "add_overflows"
+ },
+ {
+  "case": "passes1",
+  "fixture": "accept",
+  "fuel": 32,
+  "outcome": {
+   "kind": "passes"
+  },
+  "test": "adds_small"
+ },
+ {
+  "case": "passes2",
+  "fixture": "accept",
+  "fuel": 64,
+  "outcome": {
+   "kind": "passes"
+  },
+  "test": "tests::clamps"
+ },
+ {
+  "case": "passes3",
+  "fixture": "accept",
+  "fuel": 512,
+  "outcome": {
+   "kind": "passes"
+  },
+  "test": "tests::fib_ten"
+ },
+ {
+  "case": "passes4",
+  "fixture": "accept",
+  "fuel": 8,
+  "outcome": {
+   "kind": "passes"
+  },
+  "test": "tests::share_by_zero"
+ },
+ {
+  "case": "passes5",
+  "fixture": "accept",
+  "fuel": 32,
+  "outcome": {
+   "kind": "passes"
+  },
+  "test": "tests::shares_evenly"
+ },
+ {
+  "case": "same0x0",
+  "differs": {},
+  "fixture": "core-bool",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "detail": "a switch on a value that is not a scalar",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same1x0",
+  "differs": {},
+  "fixture": "core-bool",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "detail": "a switch on a value that is not a scalar",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same2x0",
+  "differs": {},
+  "fixture": "core-bool",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "detail": "a switch on a value that is not a scalar",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same3x0",
+  "differs": {},
+  "fixture": "core-bool",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "detail": "a switch on a value that is not a scalar",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same0x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 64,
+  "loads": 2,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same0x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 64,
+  "loads": 2,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same0x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 32,
+  "loads": 2,
+  "outcome": {
+   "kind": "panicked"
+  }
+ },
+ {
+  "case": "same1x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 64,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same1x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 64,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same1x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same2x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same2x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same2x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same2x3",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same2x4",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same3x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same3x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same3x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same3x3",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same3x4",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same4x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 32,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same4x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 32,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same4x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 32,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same4x3",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same4x4",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same5x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same5x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same5x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same5x3",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 1,
+  "outcome": {
+   "kind": "panicked"
+  }
+ },
+ {
+  "case": "same5x4",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same6x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same6x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same6x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "kind": "panicked"
+  }
+ },
+ {
+  "case": "same7x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 32,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same7x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 32,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same7x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 32,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same8x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 32,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same8x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 32,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same8x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 32,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same9x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same9x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same9x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same9x3",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same9x4",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same10x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same10x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same10x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same11x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same11x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same11x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same11x3",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same11x4",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same12x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same12x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same12x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same13x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same13x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same13x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "kind": "panicked"
+  }
+ },
+ {
+  "case": "same13x3",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same13x4",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same14x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 32,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same14x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 64,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same14x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 512,
+  "loads": 0,
+  "outcome": {
+   "kind": "panicked"
+  }
+ },
+ {
+  "case": "same15x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same15x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same15x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "kind": "panicked"
+  }
+ },
+ {
+  "case": "same16x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same16x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same17x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 4,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same18x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same18x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same18x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same19x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same19x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same19x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same20x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 32,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same20x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 32,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same20x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 32,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same20x3",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 1,
+  "outcome": {
+   "kind": "panicked"
+  }
+ },
+ {
+  "case": "same20x4",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 1,
+  "outcome": {
+   "kind": "panicked"
+  }
+ },
+ {
+  "case": "same21x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 32,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same21x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 32,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same21x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 32,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same21x3",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 32,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same21x4",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 32,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same22x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 2,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same23x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same23x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "kind": "panicked"
+  }
+ },
+ {
+  "case": "same23x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same24x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 64,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same24x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 64,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same24x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 64,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same25x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 2,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same26x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 1,
+  "loads": 1,
+  "outcome": {
+   "detail": "a read of a place that holds no value",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same27x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same27x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same27x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same28x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 64,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same28x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 64,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same28x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 64,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same29x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same29x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same29x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same30x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 32,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same30x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 64,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same30x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8192,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same31x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 32,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same31x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same31x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 32,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same32x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 128,
+  "loads": 3,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same32x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 128,
+  "loads": 3,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same32x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 128,
+  "loads": 3,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same32x3",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 128,
+  "loads": 3,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same32x4",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 128,
+  "loads": 3,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same33x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same33x1",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same33x2",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same34x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "detail": "a read of an uninitialized value",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same35x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "detail": "a read of an uninitialized value",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same36x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 2,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same37x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 2,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same38x0",
+  "differs": {},
+  "fixture": "corpus",
+  "fuel": 2,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same0x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "detail": "<&[u8] as IntoIterator>::into_iter",
+   "kind": "unlinked"
+  }
+ },
+ {
+  "case": "same1x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same2x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "detail": "<&[u32] as IntoIterator>::into_iter",
+   "kind": "unlinked"
+  }
+ },
+ {
+  "case": "same3x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 32,
+  "loads": 2,
+  "outcome": {
+   "detail": "a read of an uninitialized value",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same4x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 16,
+  "loads": 1,
+  "outcome": {
+   "detail": "saturating_add",
+   "kind": "unlinked"
+  }
+ },
+ {
+  "case": "same5x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 16,
+  "loads": 1,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same6x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same7x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same8x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same8x1",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same8x2",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same9x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same10x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 2,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same11x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same12x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 16,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same12x1",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 16,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same12x2",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 16,
+  "loads": 1,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same13x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same14x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "detail": "<&[u32] as IntoIterator>::into_iter",
+   "kind": "unlinked"
+  }
+ },
+ {
+  "case": "same15x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same16x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 4,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same17x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same18x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 4,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same19x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 4,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same20x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 2,
+  "loads": 0,
+  "outcome": {
+   "detail": "BTreeSet::<String>::new",
+   "kind": "unlinked"
+  }
+ },
+ {
+  "case": "same21x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same22x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same23x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 8,
+  "loads": 1,
+  "outcome": {
+   "detail": "a generic argument whose layout the layout table does not hold",
+   "kind": "undefined"
+  }
+ },
+ {
+  "case": "same24x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 4,
+  "loads": 0,
+  "outcome": {
+   "detail": "a transmute to a pointer of uninitialized bytes",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same25x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "detail": "saturating_add",
+   "kind": "unlinked"
+  }
+ },
+ {
+  "case": "same26x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "detail": "an offset of a pointer the memory model does not place",
+   "kind": "undefined"
+  }
+ },
+ {
+  "case": "same27x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 4,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same28x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 4,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same29x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same30x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 4,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same31x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same32x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "detail": "a read of an uninitialized value",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same33x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 4,
+  "loads": 0,
+  "outcome": {
+   "detail": "a generic argument whose layout the layout table does not hold",
+   "kind": "undefined"
+  }
+ },
+ {
+  "case": "same34x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 2,
+  "loads": 0,
+  "outcome": {
+   "detail": "a read of an uninitialized value",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same35x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 1,
+  "loads": 0,
+  "outcome": {
+   "detail": "a generic argument whose layout the layout table does not hold",
+   "kind": "undefined"
+  }
+ },
+ {
+  "case": "same36x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 16,
+  "loads": 1,
+  "outcome": {
+   "detail": "<Self as cmp::PartialOrd<Rhs>>::partial_cmp",
+   "kind": "unlinked"
+  }
+ },
+ {
+  "case": "same37x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 2,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same38x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 2,
+  "loads": 0,
+  "outcome": {
+   "detail": "a read of an uninitialized value",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same39x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "detail": "a discriminant_value without a pointer to an enum and its result type",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same40x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 4,
+  "loads": 0,
+  "outcome": {
+   "detail": "a read of an uninitialized value",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same41x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 4,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same42x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 1,
+  "loads": 0,
+  "outcome": {
+   "detail": "core::num::<impl u32>::MIN",
+   "kind": "unlinked"
+  }
+ },
+ {
+  "case": "same43x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 16,
+  "loads": 1,
+  "outcome": {
+   "detail": "a discriminant_value without a pointer to an enum and its result type",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same44x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 2,
+  "loads": 0,
+  "outcome": {
+   "detail": "a read of an uninitialized value",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same45x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 2,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same46x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 2,
+  "loads": 0,
+  "outcome": {
+   "detail": "UnOp::PtrMetadata of a value that is not a pointer to an array",
+   "kind": "undefined"
+  }
+ },
+ {
+  "case": "same47x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 4,
+  "loads": 0,
+  "outcome": {
+   "detail": "a read of an uninitialized value",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same48x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 8,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same49x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 16,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same50x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 4,
+  "loads": 2,
+  "outcome": {
+   "detail": "a generic argument whose layout the layout table does not hold",
+   "kind": "undefined"
+  }
+ },
+ {
+  "case": "same51x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 4,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same52x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 4,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same53x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 2,
+  "loads": 1,
+  "outcome": {
+   "detail": "a generic argument whose layout the layout table does not hold",
+   "kind": "undefined"
+  }
+ },
+ {
+  "case": "same54x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 4,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same55x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 4,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same56x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 2,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same57x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 4,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same58x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 2,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same59x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 4,
+  "loads": 0,
+  "outcome": {
+   "detail": "a generic argument whose layout the layout table does not hold",
+   "kind": "undefined"
+  }
+ },
+ {
+  "case": "same60x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 4,
+  "loads": 0,
+  "outcome": {
+   "detail": "a generic argument whose layout the layout table does not hold",
+   "kind": "undefined"
+  }
+ },
+ {
+  "case": "same61x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 4,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same62x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 16,
+  "loads": 1,
+  "outcome": {
+   "detail": "a generic argument whose layout the layout table does not hold",
+   "kind": "undefined"
+  }
+ }
+]

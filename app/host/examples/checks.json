@@ -1,6 +1,6 @@
 [
   {"name": "AcceptCore", "language": "core", "program": "program", "expect": "pass", "structureJson": "../../../rust/fixtures/accept/structure.json", "member": "app/host/lexlean", "modules": ["Accept.Behaviour"]},
   {"name": "Accept", "language": "rust", "program": "own", "expect": "pass", "structureJson": "../../../rust/fixtures/accept/structure.json", "member": "rust", "scope": "fixtures.lexlean.toml", "modules": ["AcceptMir", "AcceptIdentity"]},
-  {"name": "Walk", "language": "rust", "program": "own", "cases": "../../../rust/fixtures/walk-cases.json", "member": "rust", "scope": "fixtures.lexlean.toml", "modules": ["WalkMir.CratePart0", "WalkIdentity"], "expect": {"same": {"program": "program", "modules": ["WalkMir.CratePart0", "WalkIdentity", "RustLibrary"]}}},
+  {"name": "Walk", "language": "rust", "program": "own", "cases": "../../../rust/fixtures/walk/cases.json", "member": "rust", "scope": "fixtures.lexlean.toml", "modules": ["WalkMir.CratePart0", "WalkIdentity"], "expect": {"same": {"program": "program", "modules": ["WalkMir.CratePart0", "WalkIdentity", "RustLibrary"]}}},
   {"name": "JsTrue", "language": "javascript", "program": "script", "tests": "tests", "fuel": 32768, "expect": "pass", "member": "app/host/lexlean", "modules": ["JsTrue"]}
 ]

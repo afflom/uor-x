@@ -22,16 +22,16 @@
       "bound": [],
       "vectors": [
         [
-          "(ctor UorXRust.Mir::Value.int 32 false 0)",
-          "(ctor UorXRust.Mir::Value.int 32 false 1)"
+          "(ctor Mir::Value.int 32 false 0)",
+          "(ctor Mir::Value.int 32 false 1)"
         ],
         [
-          "(ctor UorXRust.Mir::Value.int 32 false 1)",
-          "(ctor UorXRust.Mir::Value.int 32 false 4294967295)"
+          "(ctor Mir::Value.int 32 false 1)",
+          "(ctor Mir::Value.int 32 false 4294967295)"
         ],
         [
-          "(ctor UorXRust.Mir::Value.int 32 false 4294967295)",
-          "(ctor UorXRust.Mir::Value.int 32 false 0)"
+          "(ctor Mir::Value.int 32 false 4294967295)",
+          "(ctor Mir::Value.int 32 false 0)"
         ]
       ]
     },
@@ -58,16 +58,16 @@
       "bound": [],
       "vectors": [
         [
-          "(ctor UorXRust.Mir::Value.int 32 false 0)",
-          "(ctor UorXRust.Mir::Value.int 32 false 1)"
+          "(ctor Mir::Value.int 32 false 0)",
+          "(ctor Mir::Value.int 32 false 1)"
         ],
         [
-          "(ctor UorXRust.Mir::Value.int 32 false 1)",
-          "(ctor UorXRust.Mir::Value.int 32 false 4294967295)"
+          "(ctor Mir::Value.int 32 false 1)",
+          "(ctor Mir::Value.int 32 false 4294967295)"
         ],
         [
-          "(ctor UorXRust.Mir::Value.int 32 false 4294967295)",
-          "(ctor UorXRust.Mir::Value.int 32 false 0)"
+          "(ctor Mir::Value.int 32 false 4294967295)",
+          "(ctor Mir::Value.int 32 false 0)"
         ]
       ]
     },
@@ -82,13 +82,13 @@
       "bound": [],
       "vectors": [
         [
-          "(ctor UorXRust.Mir::Value.int 32 false 0)"
+          "(ctor Mir::Value.int 32 false 0)"
         ],
         [
-          "(ctor UorXRust.Mir::Value.int 32 false 1)"
+          "(ctor Mir::Value.int 32 false 1)"
         ],
         [
-          "(ctor UorXRust.Mir::Value.int 32 false 4294967295)"
+          "(ctor Mir::Value.int 32 false 4294967295)"
         ]
       ]
     },
@@ -104,16 +104,16 @@
       "bound": [],
       "vectors": [
         [
-          "(ctor UorXRust.Mir::Value.int 8 false 0)",
-          "(ctor UorXRust.Mir::Value.int 8 false 1)"
+          "(ctor Mir::Value.int 8 false 0)",
+          "(ctor Mir::Value.int 8 false 1)"
         ],
         [
-          "(ctor UorXRust.Mir::Value.int 8 false 1)",
-          "(ctor UorXRust.Mir::Value.int 8 false 255)"
+          "(ctor Mir::Value.int 8 false 1)",
+          "(ctor Mir::Value.int 8 false 255)"
         ],
         [
-          "(ctor UorXRust.Mir::Value.int 8 false 255)",
-          "(ctor UorXRust.Mir::Value.int 8 false 0)"
+          "(ctor Mir::Value.int 8 false 255)",
+          "(ctor Mir::Value.int 8 false 0)"
         ]
       ]
     },

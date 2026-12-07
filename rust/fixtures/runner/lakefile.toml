@@ -1,0 +1,20 @@
+name = "rustrunner"
+version = "0.1.0"
+defaultTargets = ["rustrun"]
+
+# UorXCore and UorXRust are the Lean that `lexlean build` generates from the
+# fixtures proof scope (fixtures.lexlean.toml); LexLeanRuntime is the runtime
+# library of the LexLean that tools/lexlean.sh pins, as `lexlean build` of that
+# library generates it. setup.sh copies all three here.
+[[lean_lib]]
+name = "LexLeanRuntime"
+
+[[lean_lib]]
+name = "UorXCore"
+
+[[lean_lib]]
+name = "UorXRust"
+
+[[lean_exe]]
+name = "rustrun"
+root = "RustRun"

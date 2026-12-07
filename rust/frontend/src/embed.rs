@@ -31,15 +31,8 @@ use crate::UorustError;
 pub(crate) const SEMANTICS: &str = include_str!("../assets/embed/src/Mir.lex.tex");
 
 /// The semantics module's name, which every body module imports and
-/// qualifies the datatype's names by.
-const MIR: &str = "Mir";
-
-/// The module the datatype is declared in for uor-x, which the body modules
-/// import and qualify its names by (UORust's is [`MIR`]).
-pub const MIR_MODULE: &str = "UorXRust.Mir";
-
-/// The prelude module the body modules import for uor-x.
-pub const PRELUDE_MODULE: &str = "UorXRust.Prelude";
+/// qualifies the datatype's names by: UORust's and uor-x's alike.
+pub const MIR: &str = "Mir";
 
 /// Each enum by its name's last segment: its paths, and per path its
 /// variants with their discriminants.
@@ -461,6 +454,8 @@ pub(crate) enum Callee {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Embedded {
     pub(crate) term: String,
+    /// The type of its return place, its first local: a `Mir::Ty` term.
+    pub(crate) returns: String,
     pub(crate) uses: BTreeSet<String>,
     pub(crate) blocked: BTreeSet<String>,
     pub(crate) bound: BTreeSet<String>,
@@ -711,7 +706,7 @@ fn intrinsic_gaps(name: &str) -> Vec<String> {
 }
 
 /// `Option.none` of a call site: one whose location is not read.
-fn no_span() -> String {
+pub(crate) fn no_span() -> String {
     format!("(ctor Option.none [{}])", mir_name("Span"))
 }
 
@@ -729,7 +724,7 @@ fn span_term(span: &crate::mir::ir::IrSpan) -> String {
 
 /// A LexLean name of the datatype, qualified by the semantics module.
 pub(crate) fn mir_name(name: &str) -> String {
-    format!("{MIR_MODULE}::{name}")
+    format!("{MIR}::{name}")
 }
 
 /// `(ctor Mir::T.c a b)`.
@@ -3724,6 +3719,7 @@ impl Cx<'_> {
         e.key = path.to_string();
         e.sites = self.sites.take();
         e.cost = self.cost(b, &reached, &items, &e.sites, &blocks);
+        e.returns = locals.first().cloned().unwrap_or_default();
         e.term = format!(
             "(record {} {{path := {}, arity := {}, locals := {}, blocks := {}, entry := {entry}, tracked := {}}})",
             mir_name("Body"),
@@ -3875,43 +3871,91 @@ fn census_string(s: &str) -> String {
     toml::Value::String(s.to_string()).to_string()
 }
 
+/// Whose naming a written module follows. UORust's (`uorust embed`'s own
+/// output, which `rust/fixtures/check.sh` compares the port with) carries
+/// UORust's glossary and title; uor-x's has neither: its modules are named
+/// as the rust package's `src/` names them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Form {
+    /// UORust's: `\useglossary{uorust.mir@1.0.0}`, `\title{Embedded MIR bodies}`.
+    Uorust,
+    /// uor-x's: no UORust glossary, the rust package's title.
+    UorX,
+}
+
+/// The title every module of the rust package carries.
+pub(crate) const UORX_TITLE: &str = "Natural number addition";
+
+/// The glossaries every written module uses.
+pub(crate) const GLOSSARIES: &str =
+    "\\useglossary{lexlean.std.bool@1.2.0}\n\\useglossary{lexlean.std.nat@1.2.0}\n";
+
+/// A body module: `decls` framed as module `name`, importing the datatype's
+/// module and the prelude, in `form`'s naming.
+pub(crate) fn frame(form: Form, name: &str, decls: &str) -> String {
+    let (glossary, title) = match form {
+        Form::Uorust => ("\\useglossary{uorust.mir@1.0.0}\n", "Embedded MIR bodies"),
+        Form::UorX => ("", UORX_TITLE),
+    };
+    let prelude = crate::lift::PRELUDE;
+    format!(
+        "\\begin{{lexlean}}{{{name}}}\n{GLOSSARIES}{glossary}\\importmodule{{{MIR}}}\n\\importmodule{{{prelude}}}\n\
+         \\title{{{title}}}\n\\begin{{semanticmodule}}\n{decls}\n\\end{{semanticmodule}}\n\\end{{lexlean}}\n"
+    )
+}
+
+/// A definition of no parameters: `name : result := body`.
+pub(crate) fn definition(name: &str, result: &str, body: &str) -> String {
+    format!("definition{{\n  name: {name},\n  parameters: [],\n  result: {result},\n  body: {body}\n}}")
+}
+
+/// One part of a body module: the module it is (`{Crate}Mir.{Module}PartK`),
+/// its file, the dumps' module its bodies come from, and its definitions
+/// with each body's κ.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Part {
+    pub(crate) name: String,
+    pub(crate) file: String,
+    pub(crate) module: String,
+    pub(crate) decls: Vec<(String, String)>,
+}
+
+impl Part {
+    /// The part's module text in `form`'s naming.
+    pub(crate) fn text(&self, form: Form) -> String {
+        let decls: Vec<&str> = self.decls.iter().map(|(_, d)| d.as_str()).collect();
+        frame(form, &self.name, &decls.join("\n\n"))
+    }
+}
+
+/// The namespace and directory of a crate's body modules, `{Crate}Mir`.
+pub(crate) fn home(krate: &str) -> String {
+    format!("{}{MIR}", crate::lex::pascal(&[krate]))
+}
+
 /// The embedding's body modules: for each module, its bodies in parts of
-/// at most `budget` bytes, each a definition named by its κ ([`def_name`]),
-/// by the file each part is written to, and each body's κ with its part's
-/// file. The crate's modules sit under `{Crate}Mir`, a segment no crate
-/// name can make a Lean namespace. (UORust's `embed_project`, without the
-/// project around the modules: the datatype's module, the prelude, the
-/// lexicon and the project files.)
+/// at most `budget` bytes in UORust's naming (so both namings part alike),
+/// each a definition named by its κ ([`def_name`]). The crate's modules sit
+/// under `{Crate}Mir`, a segment no crate name can make a Lean namespace.
+/// (UORust's `embed_project`, without the project around the modules: the
+/// datatype's module, the prelude, the lexicon and the project files.)
 pub(crate) fn embed_project(
     krate: &str,
     modules: &[(String, Vec<(String, Embedded)>)],
     budget: usize,
-) -> (BTreeMap<String, Vec<u8>>, BTreeMap<String, String>) {
-    let mut files: BTreeMap<String, Vec<u8>> = BTreeMap::new();
-    let mut placed: BTreeMap<String, String> = BTreeMap::new();
-    let crate_pascal = format!("{}{MIR}", crate::lex::pascal(&[krate]));
+) -> Vec<Part> {
+    let mut out = Vec::new();
+    let crate_pascal = home(krate);
     for (module, bodies) in modules {
         let pascal = crate::lex::pascal(&[module]);
+        let name = |k: usize| format!("{crate_pascal}.{pascal}Part{k}");
         let mut parts: Vec<Vec<(String, String)>> = vec![Vec::new()];
         // A part's file is its definitions and the module's frame around
         // them, whose name's number is at most the bodies' count.
-        let frame = |k: usize, decls: &str| {
-            format!(
-                "\\begin{{lexlean}}{{{crate_pascal}.{pascal}Part{k}}}\n\\useglossary{{lexlean.std.bool@1.2.0}}\n\
-                 \\useglossary{{lexlean.std.nat@1.2.0}}\n\\useglossary{{uorust.mir@1.0.0}}\n\
-                 \\importmodule{{{MIR_MODULE}}}\n\\importmodule{{{PRELUDE_MODULE}}}\n\\title{{Embedded MIR bodies}}\n\\begin{{semanticmodule}}\n{decls}\n\
-                 \\end{{semanticmodule}}\n\\end{{lexlean}}\n"
-            )
-        };
-        let overhead = frame(bodies.len(), "").len();
+        let overhead = frame(Form::Uorust, &name(bodies.len()), "").len();
         let mut size = overhead;
         for (kappa, e) in bodies {
-            let decl = format!(
-                "definition{{\n  name: {},\n  parameters: [],\n  result: {},\n  body: {}\n}}",
-                def_name(kappa),
-                mir_name("Body"),
-                e.term
-            );
+            let decl = definition(&def_name(kappa), &mir_name("Body"), &e.term);
             if size + decl.len() > budget && !parts.last().is_some_and(Vec::is_empty) {
                 parts.push(Vec::new());
                 size = overhead;
@@ -3921,17 +3965,16 @@ pub(crate) fn embed_project(
                 last.push((kappa.clone(), decl));
             }
         }
-        for (k, decls) in parts.iter().enumerate().filter(|(_, d)| !d.is_empty()) {
-            let path = format!("{crate_pascal}/{pascal}Part{k}.lex.tex");
-            let text: Vec<&str> = decls.iter().map(|(_, d)| d.as_str()).collect();
-            let text = frame(k, &text.join("\n\n"));
-            for (kappa, _) in decls {
-                placed.insert(kappa.clone(), path.clone());
-            }
-            files.insert(path, text.into_bytes());
+        for (k, decls) in parts.into_iter().enumerate().filter(|(_, d)| !d.is_empty()) {
+            out.push(Part {
+                name: name(k),
+                file: format!("{crate_pascal}/{pascal}Part{k}.lex.tex"),
+                module: module.clone(),
+                decls,
+            });
         }
     }
-    (files, placed)
+    out
 }
 
 /// One embedded body, as `bodies.json` lists it: its path as its dump
@@ -3974,6 +4017,38 @@ pub struct Embedding {
     pub width: u32,
     /// The program's parameters, as the dumps record them.
     pub program: Option<crate::vectors::ProgramFacts>,
+    /// The namespace and directory of the crate's body modules ([`home`]).
+    pub(crate) home: String,
+    /// Every body module's parts: the crate's own, then those of the
+    /// libraries `--link` brought in.
+    pub(crate) parts: Vec<Part>,
+    /// The modules (of [`Listed::module`]) holding the bodies `--link`
+    /// brought in: a linked library's (by its crate) and the link's own.
+    pub(crate) library: BTreeSet<String>,
+    /// Each body's return place's type, a `Mir::Ty` term, by κ.
+    pub(crate) returns: BTreeMap<String, String>,
+}
+
+impl Embedding {
+    /// What `uorust embed` writes: every part in UORust's naming, the
+    /// census and the list of bodies, by file.
+    pub fn uorust_files(&self) -> Result<BTreeMap<String, Vec<u8>>, UorustError> {
+        let mut files: BTreeMap<String, Vec<u8>> = self
+            .parts
+            .iter()
+            .map(|p| (p.file.clone(), p.text(Form::Uorust).into_bytes()))
+            .collect();
+        files.insert("census.toml".into(), self.census.render().into_bytes());
+        files.insert(BODIES_JSON.into(), pretty(BODIES_JSON, &self.bodies)?.into_bytes());
+        Ok(files)
+    }
+}
+
+/// `value` as pretty JSON with a closing newline, for the file `name`.
+pub(crate) fn pretty<T: serde::Serialize + ?Sized>(name: &str, value: &T) -> Result<String, UorustError> {
+    serde_json::to_string_pretty(value)
+        .map(|json| format!("{json}\n"))
+        .map_err(|e| UorustError::Tool(format!("{name}: {e}")))
 }
 
 /// The file [`embed`] lists the bodies in.
@@ -3995,18 +4070,34 @@ pub fn embed(
     embed_with(krate, &[], library, dumps, out, only, &[])
 }
 
-/// [`embed`] for a crate that builds on the crates `builds_on` as well as
-/// core and alloc, each a directory of `library` by its name (a crate of
-/// crates.io and its dependencies): its bodies make values of their enums
-/// and structs, read from their declarations as core's are. `link` names
-/// library crates (core, alloc) to link into the program, each with its
-/// dumps: a call into one names its body ([`link_library`]).
+/// [`embedding`], written to `out` as `uorust embed` writes it
+/// ([`Embedding::uorust_files`]).
 pub fn embed_with(
     krate: &str,
     builds_on: &[String],
     library: &Path,
     dumps: &Path,
     out: &Path,
+    only: &[String],
+    link: &[(&str, &Path)],
+) -> Result<Embedding, UorustError> {
+    let embedding = embedding(krate, builds_on, library, dumps, only, link)?;
+    replace_dir(out, Some(&embedding.uorust_files()?))?;
+    Ok(embedding)
+}
+
+/// [`embed`] for a crate that builds on the crates `builds_on` as well as
+/// core and alloc, each a directory of `library` by its name (a crate of
+/// crates.io and its dependencies): its bodies make values of their enums
+/// and structs, read from their declarations as core's are. `link` names
+/// library crates (core, alloc) to link into the program, each with its
+/// dumps: a call into one names its body ([`link_library`]). Nothing is
+/// written: the embedding is held in memory.
+pub fn embedding(
+    krate: &str,
+    builds_on: &[String],
+    library: &Path,
+    dumps: &Path,
     only: &[String],
     link: &[(&str, &Path)],
 ) -> Result<Embedding, UorustError> {
@@ -4029,6 +4120,7 @@ pub fn embed_with(
         for l in &linked { eprintln!("linked {}: {} bodies", l.krate, l.every.len()); }
         for (_, bodies) in &modules { for (_, e) in bodies { eprintln!("{} -> {:?} bound {:?}", e.key, e.callees, e.bound); } }
     }
+    let mut library_modules: BTreeSet<String> = BTreeSet::new();
     if !linked.is_empty() {
         let own: BTreeSet<String> = modules
             .iter()
@@ -4061,11 +4153,17 @@ pub fn embed_with(
         for (lib, mut bodies) in by_lib {
             bodies.sort_by(|a, b| a.0.cmp(&b.0));
             bodies.dedup_by(|a, b| a.0 == b.0);
+            library_modules.insert(lib.clone());
             modules.push((lib, bodies));
         }
     }
-    let (mut files, placed) = embed_project(krate, &modules, crate::project::MAX_FILE_BYTES);
+    let parts = embed_project(krate, &modules, crate::project::MAX_FILE_BYTES);
+    let placed: BTreeMap<&str, &str> = parts
+        .iter()
+        .flat_map(|p| p.decls.iter().map(move |(kappa, _)| (kappa.as_str(), p.file.as_str())))
+        .collect();
     let mut bodies = Vec::new();
+    let mut returns = BTreeMap::new();
     for (module, embedded) in &modules {
         for (kappa, e) in embedded {
             let (path, locals) = program
@@ -4080,17 +4178,13 @@ pub fn embed_with(
                 module: module.clone(),
                 args: locals.iter().skip(1).cloned().collect(),
                 result: locals.first().cloned().unwrap_or_default(),
-                file: placed.get(kappa).cloned().unwrap_or_default(),
+                file: placed.get(kappa.as_str()).map(|f| f.to_string()).unwrap_or_default(),
                 blocked: e.blocked.iter().cloned().collect(),
                 bound: e.bound.iter().cloned().collect(),
             });
+            returns.insert(kappa.clone(), e.returns.clone());
         }
     }
-    files.insert("census.toml".into(), census.render().into_bytes());
-    let json = serde_json::to_string_pretty(&bodies)
-        .map_err(|e| UorustError::Tool(format!("{BODIES_JSON}: {e}")))?;
-    files.insert(BODIES_JSON.into(), format!("{json}\n").into_bytes());
-    replace_dir(out, Some(&files))?;
     Ok(Embedding {
         census,
         bodies,
@@ -4103,6 +4197,10 @@ pub fn embed_with(
             ub_checks: program.target.debug_assertions,
             contract_checks: program.target.contract_checks,
         }),
+        home: home(krate),
+        parts,
+        library: library_modules,
+        returns,
     })
 }
 
@@ -4224,6 +4322,11 @@ pub(crate) fn dir_paths(dir: &Path) -> Result<Vec<std::path::PathBuf>, UorustErr
         .collect();
     paths.sort();
     Ok(paths)
+}
+
+/// Replace `dir` with `files` ([`replace_dir`]).
+pub fn write_dir(dir: &Path, files: &BTreeMap<String, Vec<u8>>) -> Result<(), UorustError> {
+    replace_dir(dir, Some(files))
 }
 
 /// Remove `dir` and, given `files`, write them there in its place.
@@ -4864,6 +4967,7 @@ pub(crate) fn link_library(
         .into_iter()
         .map(|(k, (kappa, mut e))| {
             e.term = rename_strings(&e.term, &renamed);
+            e.returns = rename_strings(&e.returns, &renamed);
             e.callees = e
                 .callees
                 .iter()
@@ -5384,6 +5488,7 @@ fn embed_linked(
         let (callees, found, slots) = instances(&cx, &link, &links, &every, &others);
         for (k, (_, e)) in every.iter_mut() {
             e.term = write_callees(&e.term, &callees);
+            e.returns = write_callees(&e.returns, &callees);
             // Its slots with those its callees leave it: a caller in a
             // program this one is linked into supplies them all.
             if let Some(s) = slots.get(k) {
@@ -5393,6 +5498,7 @@ fn embed_linked(
         for (_, bodies) in &mut modules {
             for (_, e) in bodies.iter_mut() {
                 e.term = write_callees(&e.term, &callees);
+                e.returns = write_callees(&e.returns, &callees);
             }
         }
         found

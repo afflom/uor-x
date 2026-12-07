@@ -1,29 +1,84 @@
 #!/usr/bin/env python3
-"""report.py: rewrite the generated part of REPORT.md from outcomes.txt
-(written by tally.sh), between the GENERATED markers."""
-import collections, os, re
-here = os.path.dirname(os.path.abspath(__file__))
-rows = [l.rstrip('\n').split(' | ') for l in open(os.path.join(here, 'outcomes.txt'))]
-kinds = ['returned', 'panicked', 'exhausted', 'ub', 'undefined', 'unlinked', 'passes', 'fails']
-by = collections.OrderedDict()
+"""report.py: write REPORT.md from outcomes.json (written by tally.sh): the
+prose below, the table of outcomes per fixture, and the outcomes other than
+returned, panicked or a passing test."""
+import collections, json, pathlib
+
+here = pathlib.Path(__file__).resolve().parent
+
+HEAD = """# Fixture identity report
+
+Each case runs one MIR body twice: lowered to core and run by
+`UorXCore.Eval` through Rust's first-order natives (`Natives::evaluate`, via
+`runRust`), and by UORust's own evaluator (`Mir::evaluate`), both with the
+fuel the case was measured to need (`fuel.json`). `tally.sh` runs every case
+by code and writes `outcomes.json`, marking any case whose outcomes differ;
+`lexlean --project fixtures.lexlean.toml verify` proves the same equalities
+(the `<Mod>Theorems` modules) in Lean's kernel. `link.sh` embeds each
+fixture, its cases in `<fixture>/cases.json`; all but core-bool are embedded
+with Rust's `core` library linked, so calls into `core` run `core`'s own MIR.
+
+* core-bool: UORust tests/fixtures/core (4 generic bool methods), which is
+  core itself, run with no arguments.
+* walk: UORust tests/fixtures/mir-path, with core linked; bodies with
+  non-scalar parameters run with no arguments, so most stop at their first
+  read of an argument they were not given.
+* corpus: inputs/corpus/src/lib.rs, bodies written for this check, boundary-value inputs.
+* accept: inputs/accept, a unit with its own tests (below).
+"""
+
+TAIL = """## accept: a unit's own tests
+
+`inputs/accept` is a crate with seven `#[test]`s (two `#[should_panic]`, one
+`#[ignore]`d). `uorx-mir dump --tests` builds it as its test target, keeps the
+test functions, drops the harness (descriptors, their thunks, `main`) and
+writes `tests.json`; `embed` copies it to `accept/` and writes the unit's
+module from it.
+`UorXRust.AcceptUnit` (written by the front end) holds the unit's
+`Structure` (package, lib target, modules, effects = `Census.hostCalls` of the
+lowered program, tests), and `UorXRust.AcceptTheorems` (written by
+`authoring/fixtures.py`) proves for each of the six tests that run
+
+    Census.passes (Testing.runOne fuel program test) = true
+
+that is, each test body run through core with the Rust natives (`runRust`) returns, or
+raises a panic exactly when it expects one. The ignored test is left out.
+
+Primitive integer constants (`u32::MAX`, `i64::MIN`, `BITS`) are written
+by the front end as the literal MIR prints, since core's source declares
+them through a macro.
+"""
+
+# The table's columns: the kinds of outcome a case or test ends in, in this order,
+# then any other kind the outcomes hold.
+KINDS = ['returned', 'panicked', 'exhausted', 'ub', 'undefined', 'unlinked', 'passes', 'fails']
+# Outcomes the report lists one by one are those of no kind here.
+EXPECTED = {'returned', 'panicked', 'passes'}
+
+
+def what(outcome):
+    """An outcome as one line: its kind, then its detail."""
+    return outcome['kind'] + (': ' + outcome['detail'] if 'detail' in outcome else '')
+
+
+rows = json.loads((here / 'outcomes.json').read_text())
+by = {}
 detail = collections.Counter()
-differs = 0
-for r in rows:
-    fx = r[0].split()[0]
-    kind = r[1].split(':')[0]
-    by.setdefault(fx, collections.Counter())[kind] += 1
-    if kind not in ('returned', 'panicked', 'passes'):
-        detail[(fx, r[1])] += 1
-    differs += len(r) > 2
-out = ['| fixture | cases | ' + ' | '.join(kinds) + ' |', '| --- ' * (len(kinds) + 2) + '|']
-for fx, c in by.items():
-    out.append('| %s | %d | %s |' % (fx, sum(c.values()), ' | '.join(str(c[k]) for k in kinds)))
-total = sum(sum(c.values()) for c in by.values())
-out += ['', '%d cases; %d differ from UORust\'s evaluator.' % (total, differs), '',
+for row in rows:
+    kind = row['outcome']['kind']
+    by.setdefault(row['fixture'], collections.Counter())[kind] += 1
+    if kind not in EXPECTED:
+        detail[(row['fixture'], what(row['outcome']))] += 1
+differs = sum(1 for row in rows if row.get('differs'))
+kinds = KINDS + sorted({row['outcome']['kind'] for row in rows} - set(KINDS))
+
+out = [HEAD, '| fixture | cases | ' + ' | '.join(kinds) + ' |', '| --- ' * (len(kinds) + 2) + '|']
+for fx, count in by.items():
+    out.append('| %s | %d | %s |' % (fx, sum(count.values()), ' | '.join(str(count[k]) for k in kinds)))
+out += ['', '%d cases; %d differ from UORust\'s evaluator.' % (len(rows), differs), '',
         '## Outcomes other than returned, panicked or a passing test', '']
-out += ['* %s, %d: %s' % (fx, n, what) for (fx, what), n in sorted(detail.items(), key=lambda x: (x[0][0], -x[1], x[0][1]))]
-p = os.path.join(here, 'REPORT.md')
-s = open(p).read()
-s = re.sub(r'(<!-- GENERATED -->\n).*?(<!-- END GENERATED -->)', lambda m: m.group(1) + '\n'.join(out) + '\n' + m.group(2), s, flags=re.S)
-open(p, 'w').write(s)
-print(total, 'cases,', differs, 'differ')
+out += ['* %s, %d: %s' % (fx, n, text)
+        for (fx, text), n in sorted(detail.items(), key=lambda item: (item[0][0], -item[1], item[0][1]))]
+out += ['', TAIL]
+(here / 'REPORT.md').write_text('\n'.join(out))
+print(len(rows), 'cases,', differs, 'differ')

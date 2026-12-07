@@ -1,0 +1,254 @@
+[
+  {
+    "path": "core::<T as mem::SizedTypeProperties>::IS_ZST",
+    "kappa": "aff59c062f52ce475a6a470ad1f31f0a7c887fbb5d60d54febf046a6d58ce894",
+    "module": "RustLibrary.Baff59c062f52ce475a6a470ad1f31f0a",
+    "name": "baff59c062f52ce475a6a470ad1f31f0a"
+  },
+  {
+    "path": "core::<T as mem::SizedTypeProperties>::SIZE",
+    "kappa": "4a8a1e7c349628f6b938b374e798742a17498d3162bbf24f5924a0698c52e1dc",
+    "module": "RustLibrary.B4a8a1e7c349628f6b938b374e798742a",
+    "name": "b4a8a1e7c349628f6b938b374e798742a"
+  },
+  {
+    "path": "core::cell::<impl at library/core/src/cell.rs:2400:1: 2400:30>::get",
+    "kappa": "39baefd7f2d845b5a3d8755c10e7938f7ae813e38442a1aa2c7044c86f74ded7",
+    "module": "RustLibrary.B39baefd7f2d845b5a3d8755c10e7938f",
+    "name": "b39baefd7f2d845b5a3d8755c10e7938f"
+  },
+  {
+    "path": "core::cell::<impl at library/core/src/cell.rs:401:1: 401:16>::replace",
+    "kappa": "11c11ff2607672e0e1d59eb2b0b3fee070962f48480579820b353dfefc377c8e",
+    "module": "RustLibrary.B11c11ff2607672e0e1d59eb2b0b3fee0",
+    "name": "b11c11ff2607672e0e1d59eb2b0b3fee0"
+  },
+  {
+    "path": "core::cell::<impl at library/core/src/cell.rs:401:1: 401:16>::set",
+    "kappa": "b030d346548db3e5cf65b11048937a084678130d1e24cc22931aaf505f38e11e",
+    "module": "RustLibrary.Bb030d346548db3e5cf65b11048937a08",
+    "name": "bb030d346548db3e5cf65b11048937a08"
+  },
+  {
+    "path": "core::cell::<impl at library/core/src/cell.rs:536:1: 536:22>::get",
+    "kappa": "b6e8896332e15cc91e2ee7a2aefe95bcae4a9b5849df5596edd19511e6511f66",
+    "module": "RustLibrary.Bb6e8896332e15cc91e2ee7a2aefe95bc",
+    "name": "bb6e8896332e15cc91e2ee7a2aefe95bc"
+  },
+  {
+    "path": "core::cmp::<impl at library/core/src/cmp.rs:417:1: 417:14>::as_raw",
+    "kappa": "5bd0bbbeb4dc6ae505a5a4d4400f9994cd14a1a45fad8530fc234bcb26091960",
+    "module": "RustLibrary.B5bd0bbbeb4dc6ae505a5a4d4400f9994",
+    "name": "b5bd0bbbeb4dc6ae505a5a4d4400f9994"
+  },
+  {
+    "path": "core::cmp::<impl at library/core/src/cmp.rs:417:1: 417:14>::is_lt",
+    "kappa": "68b3c9e5bce4f53f16199b4fc73bb719996d688db6c183cc2c51ef1901f713c9",
+    "module": "RustLibrary.B68b3c9e5bce4f53f16199b4fc73bb719",
+    "name": "b68b3c9e5bce4f53f16199b4fc73bb719"
+  },
+  {
+    "path": "core::cmp::Ord::min",
+    "kappa": "4d5b960e9a836cb7eff02f4d494831a5da31993e17c46079523b1be284e7ec63",
+    "module": "RustLibrary.B4d5b960e9a836cb7eff02f4d494831a5",
+    "name": "b4d5b960e9a836cb7eff02f4d494831a5"
+  },
+  {
+    "path": "core::cmp::PartialOrd::lt",
+    "kappa": "5e88bde3fcd9f9bac6a40b30fcec2af11ba783fc0daeb908165a882f204c2bd9",
+    "module": "RustLibrary.B5e88bde3fcd9f9bac6a40b30fcec2af1",
+    "name": "b5e88bde3fcd9f9bac6a40b30fcec2af1"
+  },
+  {
+    "path": "core::cmp::impls::<impl at library/core/src/cmp.rs:2117:5: 2119:33>::eq",
+    "kappa": "d930797856e678c88a03048fc6fbedc095017fa4bbc1a18e227504cc5cbdddba",
+    "module": "RustLibrary.Bd930797856e678c88a03048fc6fbedc0",
+    "name": "bd930797856e678c88a03048fc6fbedc0"
+  },
+  {
+    "path": "core::convert::num::<impl at library/core/src/convert/num.rs:76:9: 76:43>::from#b63164cfd9b567999bd0c518954e9db1b",
+    "kappa": "63164cfd9b567999bd0c518954e9db1bf4e8f5f7604ce88eac480d6b79779591",
+    "module": "RustLibrary.B63164cfd9b567999bd0c518954e9db1b",
+    "name": "b63164cfd9b567999bd0c518954e9db1b"
+  },
+  {
+    "path": "core::mem::replace",
+    "kappa": "aefd1de1b8b37775ec1360674883c0a1487a94dc099188d7f9a2bfc702a858fc",
+    "module": "RustLibrary.Baefd1de1b8b37775ec1360674883c0a1",
+    "name": "baefd1de1b8b37775ec1360674883c0a1"
+  },
+  {
+    "path": "core::non_null::<impl at library/core/src/ptr/non_null.rs:202:1: 202:33>::as_ptr",
+    "kappa": "ec2ec23dd5624757e1006500c468f9fa0da7ef024f900440c0031ba4e5057d66",
+    "module": "RustLibrary.Bec2ec23dd5624757e1006500c468f9fa",
+    "name": "bec2ec23dd5624757e1006500c468f9fa"
+  },
+  {
+    "path": "core::non_null::<impl at library/core/src/ptr/non_null.rs:202:1: 202:33>::cast",
+    "kappa": "fedba571b83f05bcae2f5f113b1ae339518a8d4de513c80f717244478b0c33d1",
+    "module": "RustLibrary.Bfedba571b83f05bcae2f5f113b1ae339",
+    "name": "bfedba571b83f05bcae2f5f113b1ae339"
+  },
+  {
+    "path": "core::non_null::<impl at library/core/src/ptr/non_null.rs:202:1: 202:33>::from_ref",
+    "kappa": "3a6abb0729b283c75ffb19f4d5e5c155debd56b43f553a77bb5eb178e5e4e752",
+    "module": "RustLibrary.B3a6abb0729b283c75ffb19f4d5e5c155",
+    "name": "b3a6abb0729b283c75ffb19f4d5e5c155"
+  },
+  {
+    "path": "core::num::<impl at library/core/src/num/mod.rs:1285:1: 1285:9>::saturating_add",
+    "kappa": "225cfe4e5c402e0e44391de5827f2e25c71ad2c717031ad7bfd2369b23c6d271",
+    "module": "RustLibrary.B225cfe4e5c402e0e44391de5827f2e25",
+    "name": "b225cfe4e5c402e0e44391de5827f2e25"
+  },
+  {
+    "path": "core::num::<impl at library/core/src/num/mod.rs:1285:1: 1285:9>::wrapping_add",
+    "kappa": "3fe55e88bb1d09a630021741117ac062986dca174af865d1188772045af7c939",
+    "module": "RustLibrary.B3fe55e88bb1d09a630021741117ac062",
+    "name": "b3fe55e88bb1d09a630021741117ac062"
+  },
+  {
+    "path": "core::option::<impl at library/core/src/option.rs:2115:1: 2115:19>::copied",
+    "kappa": "483f01df4f276596759863b30901df3f7dfe6dc6d1c8618d71f33ab148bd900f",
+    "module": "RustLibrary.B483f01df4f276596759863b30901df3f",
+    "name": "b483f01df4f276596759863b30901df3f"
+  },
+  {
+    "path": "core::option::<impl at library/core/src/option.rs:2764:1: 2764:37>::branch",
+    "kappa": "8170e1ba4212322b7ffb3c6b48f252b178bbf8bfc550d13212b76231e3c0b3d4",
+    "module": "RustLibrary.B8170e1ba4212322b7ffb3c6b48f252b1",
+    "name": "b8170e1ba4212322b7ffb3c6b48f252b1"
+  },
+  {
+    "path": "core::option::<impl at library/core/src/option.rs:2786:1: 2786:75>::from_residual",
+    "kappa": "58251a62ef72ec7cf222a470f545eaba2a4b0db25a2e44fcaaaec7ecb462efa2",
+    "module": "RustLibrary.B58251a62ef72ec7cf222a470f545eaba",
+    "name": "b58251a62ef72ec7cf222a470f545eaba"
+  },
+  {
+    "path": "core::option::<impl at library/core/src/option.rs:612:1: 612:18>::is_some_and",
+    "kappa": "9b54793384792b677c8842dea749a75eef55c6f1da040a162ca887befeff5bbf",
+    "module": "RustLibrary.B9b54793384792b677c8842dea749a75e",
+    "name": "b9b54793384792b677c8842dea749a75e"
+  },
+  {
+    "path": "core::option::<impl at library/core/src/option.rs:612:1: 612:18>::unwrap_or",
+    "kappa": "5d1c39b33d00137b4ede7ad2e39e333cff3462eee7da8dd35beb5d49288cf055",
+    "module": "RustLibrary.B5d1c39b33d00137b4ede7ad2e39e333c",
+    "name": "b5d1c39b33d00137b4ede7ad2e39e333c"
+  },
+  {
+    "path": "core::pattern::<impl at library/core/src/str/pattern.rs:675:1: 675:55>::into_searcher",
+    "kappa": "cf1a6ad0bfa35bfbfd8f9443caebe839d9ee6342e58d5e2efc4503b48fa2944b",
+    "module": "RustLibrary.Bcf1a6ad0bfa35bfbfd8f9443caebe839",
+    "name": "bcf1a6ad0bfa35bfbfd8f9443caebe839"
+  },
+  {
+    "path": "core::pattern::<impl at library/core/src/str/pattern.rs:943:1: 945:28>::into_searcher",
+    "kappa": "16b5a5981bd53ad0aa7bd1fe4576816468a6859faa461ed0cf195a5b2ea76deb",
+    "module": "RustLibrary.B16b5a5981bd53ad0aa7bd1fe45768164",
+    "name": "b16b5a5981bd53ad0aa7bd1fe45768164"
+  },
+  {
+    "path": "core::ptr::metadata::metadata",
+    "kappa": "ef03c824e4935bd41387f227ed1e4d49234d4391aca43bb88feb7983b2d4ba11",
+    "module": "RustLibrary.Bef03c824e4935bd41387f227ed1e4d49",
+    "name": "bef03c824e4935bd41387f227ed1e4d49"
+  },
+  {
+    "path": "core::ptr::mut_ptr::<impl at library/core/src/ptr/mut_ptr.rs:8:1: 8:29>::add",
+    "kappa": "2ce5255b7a541ede419ab18155a9d4868335dc5b95bbf5fe760e6ee97717d7ab",
+    "module": "RustLibrary.B2ce5255b7a541ede419ab18155a9d486",
+    "name": "b2ce5255b7a541ede419ab18155a9d486"
+  },
+  {
+    "path": "core::slice::<impl at library/core/src/slice/mod.rs:101:1: 101:12>::first",
+    "kappa": "861831f6cbb5999dab33d39267b0591d62166e0062acbbe754157ddd206c430d",
+    "module": "RustLibrary.B861831f6cbb5999dab33d39267b0591d",
+    "name": "b861831f6cbb5999dab33d39267b0591d"
+  },
+  {
+    "path": "core::slice::<impl at library/core/src/slice/mod.rs:101:1: 101:12>::get",
+    "kappa": "efbc43f2af258e5fa137f50a88f471b5e916042eac0d346fa3c21499d71e174c",
+    "module": "RustLibrary.Befbc43f2af258e5fa137f50a88f471b5",
+    "name": "befbc43f2af258e5fa137f50a88f471b5"
+  },
+  {
+    "path": "core::slice::<impl at library/core/src/slice/mod.rs:101:1: 101:12>::iter",
+    "kappa": "833959f35cc36f2341758dfc1ec046bd806bf9c1df8c5d6b6e77a8f3d57cef1c",
+    "module": "RustLibrary.B833959f35cc36f2341758dfc1ec046bd",
+    "name": "b833959f35cc36f2341758dfc1ec046bd"
+  },
+  {
+    "path": "core::slice::<impl at library/core/src/slice/mod.rs:101:1: 101:12>::len",
+    "kappa": "55b2190eaad1961fb42b21fe8386de9334015fe5b28310366a1d436321c343ac",
+    "module": "RustLibrary.B55b2190eaad1961fb42b21fe8386de93",
+    "name": "b55b2190eaad1961fb42b21fe8386de93"
+  },
+  {
+    "path": "core::slice::iter::<impl at library/core/src/slice/iter.rs:92:1: 92:24>::new",
+    "kappa": "a423533fe8e9f768adf00cea2f59ca8860bee78b842798a115b1dbd5ed22673a",
+    "module": "RustLibrary.Ba423533fe8e9f768adf00cea2f59ca88",
+    "name": "ba423533fe8e9f768adf00cea2f59ca88"
+  },
+  {
+    "path": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::as_bytes",
+    "kappa": "1b827ca391dac3ba7ea6ea35ab6a35fa867a827674219182192fbdb49ace75f3",
+    "module": "RustLibrary.B1b827ca391dac3ba7ea6ea35ab6a35fa",
+    "name": "b1b827ca391dac3ba7ea6ea35ab6a35fa"
+  },
+  {
+    "path": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::char_indices",
+    "kappa": "2efc9e88dd32afe75ba55cfd5ba31b1e25fe2674c32f3a32bd3a636690206bf3",
+    "module": "RustLibrary.B2efc9e88dd32afe75ba55cfd5ba31b1e",
+    "name": "b2efc9e88dd32afe75ba55cfd5ba31b1e"
+  },
+  {
+    "path": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::chars",
+    "kappa": "9cf0d254845cdd1f6254c556bb172bf1a2660d186147412022697eb096704754",
+    "module": "RustLibrary.B9cf0d254845cdd1f6254c556bb172bf1",
+    "name": "b9cf0d254845cdd1f6254c556bb172bf1"
+  },
+  {
+    "path": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::get_unchecked",
+    "kappa": "3ac009ba7a38b963a74ad3ff9480026c04d664f0ed9d6ea4079ee319ba48726b",
+    "module": "RustLibrary.B3ac009ba7a38b963a74ad3ff9480026c",
+    "name": "b3ac009ba7a38b963a74ad3ff9480026c"
+  },
+  {
+    "path": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::is_empty",
+    "kappa": "d8d42daac68bbe9cc3df5ac656636375d36648aa4782cada6dc97ad92fd8e073",
+    "module": "RustLibrary.Bd8d42daac68bbe9cc3df5ac656636375",
+    "name": "bd8d42daac68bbe9cc3df5ac656636375"
+  },
+  {
+    "path": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::len",
+    "kappa": "37a90ae32bcc9e6ddbd89613c8dbccbcdf1747d265b8c34a633b9757e799c553",
+    "module": "RustLibrary.B37a90ae32bcc9e6ddbd89613c8dbccbc",
+    "name": "b37a90ae32bcc9e6ddbd89613c8dbccbc"
+  },
+  {
+    "path": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::trim",
+    "kappa": "a48a79d71ba4572120b27bb16da7d318e149097472a6ca63b42bc553f1911951",
+    "module": "RustLibrary.Ba48a79d71ba4572120b27bb16da7d318",
+    "name": "ba48a79d71ba4572120b27bb16da7d318"
+  },
+  {
+    "path": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::trim_matches",
+    "kappa": "a1134df32f4df615b92e3bd88bbea8fbd6fcbf17f7227c59fc7560bce3fba901",
+    "module": "RustLibrary.Ba1134df32f4df615b92e3bd88bbea8fb",
+    "name": "ba1134df32f4df615b92e3bd88bbea8fb"
+  },
+  {
+    "path": "core::without_provenance",
+    "kappa": "17fc5bc710a111522b4e5927a95e090db8094b22fc0d0cb6dcca3b4fd504b0e6",
+    "module": "RustLibrary.B17fc5bc710a111522b4e5927a95e090d",
+    "name": "b17fc5bc710a111522b4e5927a95e090d"
+  },
+  {
+    "path": "core::without_provenance_mut",
+    "kappa": "40f001649a01883baeca0f4e3dca7d323a7cc231c1a0855b075f7115c6380cf4",
+    "module": "RustLibrary.B40f001649a01883baeca0f4e3dca7d32",
+    "name": "b40f001649a01883baeca0f4e3dca7d32"
+  }
+]

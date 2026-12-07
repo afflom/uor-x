@@ -1,0 +1,187 @@
+\begin{lexlean}{AcceptTheorems}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{AcceptIdentity}
+\importmodule{Mir}
+\importmodule{Natives}
+\importmodule{Testing}
+\importmodule{UorXCore.Census}
+\importmodule{UorXCore.Structure}
+\title{Natural number addition}
+\begin{semanticmodule}
+theorem{
+  name: same0x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (AcceptIdentity::program) "add" (AcceptIdentity::args0x0)) = (Mir::evaluate 16 (AcceptIdentity::program) "add" (AcceptIdentity::args0x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same0x1,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (AcceptIdentity::program) "add" (AcceptIdentity::args0x1)) = (Mir::evaluate 8 (AcceptIdentity::program) "add" (AcceptIdentity::args0x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same0x2,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (AcceptIdentity::program) "add" (AcceptIdentity::args0x2)) = (Mir::evaluate 16 (AcceptIdentity::program) "add" (AcceptIdentity::args0x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same1x0,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (AcceptIdentity::program) "add_overflows" (AcceptIdentity::args1x0)) = (Mir::evaluate 8 (AcceptIdentity::program) "add_overflows" (AcceptIdentity::args1x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same2x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (AcceptIdentity::program) "share" (AcceptIdentity::args2x0)) = (Mir::evaluate 16 (AcceptIdentity::program) "share" (AcceptIdentity::args2x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same2x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (AcceptIdentity::program) "share" (AcceptIdentity::args2x1)) = (Mir::evaluate 16 (AcceptIdentity::program) "share" (AcceptIdentity::args2x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same2x2,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (AcceptIdentity::program) "share" (AcceptIdentity::args2x2)) = (Mir::evaluate 8 (AcceptIdentity::program) "share" (AcceptIdentity::args2x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same3x0,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (AcceptIdentity::program) "fib" (AcceptIdentity::args3x0)) = (Mir::evaluate 32 (AcceptIdentity::program) "fib" (AcceptIdentity::args3x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same3x1,
+  parameters: [],
+  statement: ((Natives::evaluate 128 (AcceptIdentity::program) "fib" (AcceptIdentity::args3x1)) = (Mir::evaluate 128 (AcceptIdentity::program) "fib" (AcceptIdentity::args3x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same3x2,
+  parameters: [],
+  statement: ((Natives::evaluate 4096 (AcceptIdentity::program) "fib" (AcceptIdentity::args3x2)) = (Mir::evaluate 4096 (AcceptIdentity::program) "fib" (AcceptIdentity::args3x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same4x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (AcceptIdentity::program) "clamp_sub" (AcceptIdentity::args4x0)) = (Mir::evaluate 16 (AcceptIdentity::program) "clamp_sub" (AcceptIdentity::args4x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same4x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (AcceptIdentity::program) "clamp_sub" (AcceptIdentity::args4x1)) = (Mir::evaluate 16 (AcceptIdentity::program) "clamp_sub" (AcceptIdentity::args4x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same4x2,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (AcceptIdentity::program) "clamp_sub" (AcceptIdentity::args4x2)) = (Mir::evaluate 32 (AcceptIdentity::program) "clamp_sub" (AcceptIdentity::args4x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same5x0,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (AcceptIdentity::program) "adds_small" (AcceptIdentity::args5x0)) = (Mir::evaluate 32 (AcceptIdentity::program) "adds_small" (AcceptIdentity::args5x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same6x0,
+  parameters: [],
+  statement: ((Natives::evaluate 512 (AcceptIdentity::program) "tests::fib_ten" (AcceptIdentity::args6x0)) = (Mir::evaluate 512 (AcceptIdentity::program) "tests::fib_ten" (AcceptIdentity::args6x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same7x0,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (AcceptIdentity::program) "tests::shares_evenly" (AcceptIdentity::args7x0)) = (Mir::evaluate 32 (AcceptIdentity::program) "tests::shares_evenly" (AcceptIdentity::args7x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same8x0,
+  parameters: [],
+  statement: ((Natives::evaluate 64 (AcceptIdentity::program) "tests::clamps" (AcceptIdentity::args8x0)) = (Mir::evaluate 64 (AcceptIdentity::program) "tests::clamps" (AcceptIdentity::args8x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same9x0,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (AcceptIdentity::program) "tests::share_by_zero" (AcceptIdentity::args9x0)) = (Mir::evaluate 8 (AcceptIdentity::program) "tests::share_by_zero" (AcceptIdentity::args9x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same10x0,
+  parameters: [],
+  statement: ((Natives::evaluate 2 (AcceptIdentity::program) "tests::ignored" (AcceptIdentity::args10x0)) = (Mir::evaluate 2 (AcceptIdentity::program) "tests::ignored" (AcceptIdentity::args10x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: passes0,
+  parameters: [],
+  statement: ((UorXCore.Census::passes (Testing::runOne 8 (AcceptIdentity::program) (record UorXCore.Structure::Test {name := "add_overflows", body := "add_overflows", expectsPanic := true}))) = true),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: passes1,
+  parameters: [],
+  statement: ((UorXCore.Census::passes (Testing::runOne 32 (AcceptIdentity::program) (record UorXCore.Structure::Test {name := "adds_small", body := "adds_small", expectsPanic := false}))) = true),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: passes2,
+  parameters: [],
+  statement: ((UorXCore.Census::passes (Testing::runOne 64 (AcceptIdentity::program) (record UorXCore.Structure::Test {name := "tests::clamps", body := "tests::clamps", expectsPanic := false}))) = true),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: passes3,
+  parameters: [],
+  statement: ((UorXCore.Census::passes (Testing::runOne 512 (AcceptIdentity::program) (record UorXCore.Structure::Test {name := "tests::fib_ten", body := "tests::fib_ten", expectsPanic := false}))) = true),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: passes4,
+  parameters: [],
+  statement: ((UorXCore.Census::passes (Testing::runOne 8 (AcceptIdentity::program) (record UorXCore.Structure::Test {name := "tests::share_by_zero", body := "tests::share_by_zero", expectsPanic := true}))) = true),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: passes5,
+  parameters: [],
+  statement: ((UorXCore.Census::passes (Testing::runOne 32 (AcceptIdentity::program) (record UorXCore.Structure::Test {name := "tests::shares_evenly", body := "tests::shares_evenly", expectsPanic := false}))) = true),
+  proof: reflexivity{}
+}
+\end{semanticmodule}
+\end{lexlean}

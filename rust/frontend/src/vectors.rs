@@ -12,33 +12,66 @@
 //! The boundary values are 0, 1 and the maximum, and for a signed type
 //! also the minimum and -1; a `bool`'s are `false` and `true`; a `char`'s
 //! are U+0000, U+0001 and U+10FFFF. Each is written as a LexLean
-//! `UorXRust.Mir::Value` term as the evaluator reads one: an integer is
+//! `Mir::Value` term as the evaluator reads one: an integer is
 //! `Value.int bits signed n`, `n` its two's complement bits, as UORust's
 //! `Sampled::value` writes it.
 
-use serde::Serialize;
+use serde::{Serialize, Serializer};
 
 use crate::embed::{int_ty, mir_ctor, Listed};
 
-/// A parameter type's boundary values, as `Value` terms.
-fn values(printed: &str, width: u32) -> Option<Vec<String>> {
+/// One boundary value: an integer (its width, signedness and two's
+/// complement bits), a `bool` or a `char` (its scalar value).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Scalar {
+    /// An integer of `bits`, signed or not, by its two's complement bits.
+    Int { bits: u32, signed: bool, raw: u128 },
+    /// A `bool`.
+    Boolean(bool),
+    /// A `char`, by its scalar value.
+    Character(u32),
+}
+
+impl Scalar {
+    /// The scalar as a term of the datatype `sort` (`Value` or `Const`),
+    /// whose constructors for scalars are alike.
+    fn term(self, sort: &str) -> String {
+        match self {
+            Scalar::Int { bits, signed, raw } => mir_ctor(
+                &format!("{sort}.int"),
+                &[bits.to_string(), signed.to_string(), raw.to_string()],
+            ),
+            Scalar::Boolean(b) => mir_ctor(&format!("{sort}.boolean"), &[b.to_string()]),
+            Scalar::Character(c) => mir_ctor(&format!("{sort}.character"), &[c.to_string()]),
+        }
+    }
+
+    /// The scalar as a `Mir::Value`, an argument.
+    pub fn value(self) -> String {
+        self.term("Value")
+    }
+
+    /// The scalar as a `Mir::Const`, an operand.
+    pub fn constant(self) -> String {
+        self.term("Const")
+    }
+}
+
+/// A scalar is written as its `Value` term.
+impl Serialize for Scalar {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(&self.value())
+    }
+}
+
+/// The last scalar value, U+10FFFF.
+const LAST_CHAR: u32 = char::MAX as u32;
+
+/// A parameter type's boundary values.
+fn values(printed: &str, width: u32) -> Option<Vec<Scalar>> {
     match printed {
-        "bool" => {
-            return Some(
-                [false, true]
-                    .iter()
-                    .map(|b| mir_ctor("Value.boolean", &[b.to_string()]))
-                    .collect(),
-            )
-        }
-        "char" => {
-            return Some(
-                [0u32, 1, 0x10FFFF]
-                    .iter()
-                    .map(|c| mir_ctor("Value.character", &[c.to_string()]))
-                    .collect(),
-            )
-        }
+        "bool" => return Some([false, true].into_iter().map(Scalar::Boolean).collect()),
+        "char" => return Some([0, 1, LAST_CHAR].into_iter().map(Scalar::Character).collect()),
         _ => {}
     }
     let (bits, signed) = int_ty(printed, width)?;
@@ -64,13 +97,8 @@ fn values(printed: &str, width: u32) -> Option<Vec<String>> {
         }
     }
     Some(
-        seen.iter()
-            .map(|x| {
-                mir_ctor(
-                    "Value.int",
-                    &[bits.to_string(), signed.to_string(), x.to_string()],
-                )
-            })
+        seen.into_iter()
+            .map(|raw| Scalar::Int { bits, signed, raw })
             .collect(),
     )
 }
@@ -91,8 +119,8 @@ pub struct Vectors {
     /// The callees it leaves to a dictionary (unlinked): an evaluation
     /// that reaches one stops unless the dictionary is given.
     pub bound: Vec<String>,
-    /// The argument tuples, each a `UorXRust.Mir::Value` term per parameter.
-    pub vectors: Vec<Vec<String>>,
+    /// The argument tuples, each a `Mir::Value` term per parameter.
+    pub vectors: Vec<Vec<Scalar>>,
 }
 
 /// A body given no vectors, and why.
@@ -147,7 +175,7 @@ pub fn vectors(bodies: &[Listed], width: u32) -> File {
     let mut with = Vec::new();
     let mut skipped = Vec::new();
     for b in bodies {
-        let each: Vec<Result<Vec<String>, &String>> = b
+        let each: Vec<Result<Vec<Scalar>, &String>> = b
             .args
             .iter()
             .map(|t| values(t, width).ok_or(t))
@@ -169,9 +197,9 @@ pub fn vectors(bodies: &[Listed], width: u32) -> File {
             });
             continue;
         }
-        let inputs: Vec<Vec<String>> = each.into_iter().filter_map(Result::ok).collect();
+        let inputs: Vec<Vec<Scalar>> = each.into_iter().filter_map(Result::ok).collect();
         let n = inputs.iter().map(Vec::len).max().unwrap_or(0);
-        let tuples: Vec<Vec<String>> = if inputs.is_empty() {
+        let tuples: Vec<Vec<Scalar>> = if inputs.is_empty() {
             vec![Vec::new()]
         } else {
             (0..n)
@@ -179,7 +207,7 @@ pub fn vectors(bodies: &[Listed], width: u32) -> File {
                     inputs
                         .iter()
                         .enumerate()
-                        .map(|(j, v)| v[(i + j) % v.len()].clone())
+                        .map(|(j, v)| v[(i + j) % v.len()])
                         .collect()
                 })
                 .collect()
@@ -213,19 +241,20 @@ mod tests {
 
     #[test]
     fn a_signed_byte_has_five_boundaries() {
-        let v = values("i8", 64).unwrap();
+        let v: Vec<String> = values("i8", 64).unwrap().into_iter().map(Scalar::value).collect();
         assert_eq!(
             v,
             [0, 1, 127, 128, 255]
                 .iter()
-                .map(|x| format!("(ctor UorXRust.Mir::Value.int 8 true {x})"))
+                .map(|x| format!("(ctor Mir::Value.int 8 true {x})"))
                 .collect::<Vec<_>>()
         );
         assert_eq!(values("usize", 32).unwrap().len(), 3);
         assert_eq!(
-            values("u128", 64).unwrap()[2],
-            format!("(ctor UorXRust.Mir::Value.int 128 false {})", u128::MAX)
+            values("u128", 64).unwrap()[2].constant(),
+            format!("(ctor Mir::Const.int 128 false {})", u128::MAX)
         );
+        assert_eq!(values("char", 64).unwrap()[2], Scalar::Character(0x10FFFF));
         assert!(values("&[u8]", 64).is_none());
     }
 
@@ -244,7 +273,7 @@ mod tests {
         };
         let f = vectors(&[b], 64);
         assert_eq!(f.bodies[0].vectors.len(), 3);
-        assert!(f.bodies[0].vectors[0][0].contains("false"));
-        assert!(f.bodies[0].vectors[0][1].ends_with(" 1)"));
+        assert_eq!(f.bodies[0].vectors[0][0], Scalar::Boolean(false));
+        assert!(f.bodies[0].vectors[0][1].value().ends_with(" 1)"));
     }
 }

@@ -1,0 +1,835 @@
+\begin{lexlean}{CorpusTheorems}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{CorpusIdentity}
+\importmodule{Mir}
+\importmodule{Natives}
+\title{Natural number addition}
+\begin{semanticmodule}
+theorem{
+  name: same0x0,
+  parameters: [],
+  statement: ((Natives::evaluate 64 (CorpusIdentity::program) "closure" (CorpusIdentity::args0x0)) = (Mir::evaluate 64 (CorpusIdentity::program) "closure" (CorpusIdentity::args0x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same0x1,
+  parameters: [],
+  statement: ((Natives::evaluate 64 (CorpusIdentity::program) "closure" (CorpusIdentity::args0x1)) = (Mir::evaluate 64 (CorpusIdentity::program) "closure" (CorpusIdentity::args0x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same0x2,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (CorpusIdentity::program) "closure" (CorpusIdentity::args0x2)) = (Mir::evaluate 32 (CorpusIdentity::program) "closure" (CorpusIdentity::args0x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same1x0,
+  parameters: [],
+  statement: ((Natives::evaluate 64 (CorpusIdentity::program) "gcd" (CorpusIdentity::args1x0)) = (Mir::evaluate 64 (CorpusIdentity::program) "gcd" (CorpusIdentity::args1x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same1x1,
+  parameters: [],
+  statement: ((Natives::evaluate 64 (CorpusIdentity::program) "gcd" (CorpusIdentity::args1x1)) = (Mir::evaluate 64 (CorpusIdentity::program) "gcd" (CorpusIdentity::args1x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same1x2,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "gcd" (CorpusIdentity::args1x2)) = (Mir::evaluate 16 (CorpusIdentity::program) "gcd" (CorpusIdentity::args1x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same2x0,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "as_byte" (CorpusIdentity::args2x0)) = (Mir::evaluate 8 (CorpusIdentity::program) "as_byte" (CorpusIdentity::args2x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same2x1,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "as_byte" (CorpusIdentity::args2x1)) = (Mir::evaluate 8 (CorpusIdentity::program) "as_byte" (CorpusIdentity::args2x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same2x2,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "as_byte" (CorpusIdentity::args2x2)) = (Mir::evaluate 8 (CorpusIdentity::program) "as_byte" (CorpusIdentity::args2x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same2x3,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "as_byte" (CorpusIdentity::args2x3)) = (Mir::evaluate 8 (CorpusIdentity::program) "as_byte" (CorpusIdentity::args2x3))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same2x4,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "as_byte" (CorpusIdentity::args2x4)) = (Mir::evaluate 8 (CorpusIdentity::program) "as_byte" (CorpusIdentity::args2x4))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same3x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "classify" (CorpusIdentity::args3x0)) = (Mir::evaluate 16 (CorpusIdentity::program) "classify" (CorpusIdentity::args3x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same3x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "classify" (CorpusIdentity::args3x1)) = (Mir::evaluate 16 (CorpusIdentity::program) "classify" (CorpusIdentity::args3x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same3x2,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "classify" (CorpusIdentity::args3x2)) = (Mir::evaluate 16 (CorpusIdentity::program) "classify" (CorpusIdentity::args3x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same3x3,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "classify" (CorpusIdentity::args3x3)) = (Mir::evaluate 16 (CorpusIdentity::program) "classify" (CorpusIdentity::args3x3))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same3x4,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "classify" (CorpusIdentity::args3x4)) = (Mir::evaluate 16 (CorpusIdentity::program) "classify" (CorpusIdentity::args3x4))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same4x0,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (CorpusIdentity::program) "sign_of" (CorpusIdentity::args4x0)) = (Mir::evaluate 32 (CorpusIdentity::program) "sign_of" (CorpusIdentity::args4x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same4x1,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (CorpusIdentity::program) "sign_of" (CorpusIdentity::args4x1)) = (Mir::evaluate 32 (CorpusIdentity::program) "sign_of" (CorpusIdentity::args4x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same4x2,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (CorpusIdentity::program) "sign_of" (CorpusIdentity::args4x2)) = (Mir::evaluate 32 (CorpusIdentity::program) "sign_of" (CorpusIdentity::args4x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same4x3,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "sign_of" (CorpusIdentity::args4x3)) = (Mir::evaluate 16 (CorpusIdentity::program) "sign_of" (CorpusIdentity::args4x3))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same4x4,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "sign_of" (CorpusIdentity::args4x4)) = (Mir::evaluate 16 (CorpusIdentity::program) "sign_of" (CorpusIdentity::args4x4))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same5x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "neg" (CorpusIdentity::args5x0)) = (Mir::evaluate 16 (CorpusIdentity::program) "neg" (CorpusIdentity::args5x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same5x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "neg" (CorpusIdentity::args5x1)) = (Mir::evaluate 16 (CorpusIdentity::program) "neg" (CorpusIdentity::args5x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same5x2,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "neg" (CorpusIdentity::args5x2)) = (Mir::evaluate 16 (CorpusIdentity::program) "neg" (CorpusIdentity::args5x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same5x3,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "neg" (CorpusIdentity::args5x3)) = (Mir::evaluate 8 (CorpusIdentity::program) "neg" (CorpusIdentity::args5x3))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same5x4,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "neg" (CorpusIdentity::args5x4)) = (Mir::evaluate 16 (CorpusIdentity::program) "neg" (CorpusIdentity::args5x4))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same6x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "at" (CorpusIdentity::args6x0)) = (Mir::evaluate 16 (CorpusIdentity::program) "at" (CorpusIdentity::args6x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same6x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "at" (CorpusIdentity::args6x1)) = (Mir::evaluate 16 (CorpusIdentity::program) "at" (CorpusIdentity::args6x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same6x2,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "at" (CorpusIdentity::args6x2)) = (Mir::evaluate 8 (CorpusIdentity::program) "at" (CorpusIdentity::args6x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same7x0,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (CorpusIdentity::program) "shifts" (CorpusIdentity::args7x0)) = (Mir::evaluate 32 (CorpusIdentity::program) "shifts" (CorpusIdentity::args7x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same7x1,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (CorpusIdentity::program) "shifts" (CorpusIdentity::args7x1)) = (Mir::evaluate 32 (CorpusIdentity::program) "shifts" (CorpusIdentity::args7x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same7x2,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (CorpusIdentity::program) "shifts" (CorpusIdentity::args7x2)) = (Mir::evaluate 32 (CorpusIdentity::program) "shifts" (CorpusIdentity::args7x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same8x0,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (CorpusIdentity::program) "table" (CorpusIdentity::args8x0)) = (Mir::evaluate 32 (CorpusIdentity::program) "table" (CorpusIdentity::args8x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same8x1,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (CorpusIdentity::program) "table" (CorpusIdentity::args8x1)) = (Mir::evaluate 32 (CorpusIdentity::program) "table" (CorpusIdentity::args8x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same8x2,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (CorpusIdentity::program) "table" (CorpusIdentity::args8x2)) = (Mir::evaluate 32 (CorpusIdentity::program) "table" (CorpusIdentity::args8x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same9x0,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "widen" (CorpusIdentity::args9x0)) = (Mir::evaluate 8 (CorpusIdentity::program) "widen" (CorpusIdentity::args9x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same9x1,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "widen" (CorpusIdentity::args9x1)) = (Mir::evaluate 8 (CorpusIdentity::program) "widen" (CorpusIdentity::args9x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same9x2,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "widen" (CorpusIdentity::args9x2)) = (Mir::evaluate 8 (CorpusIdentity::program) "widen" (CorpusIdentity::args9x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same9x3,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "widen" (CorpusIdentity::args9x3)) = (Mir::evaluate 8 (CorpusIdentity::program) "widen" (CorpusIdentity::args9x3))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same9x4,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "widen" (CorpusIdentity::args9x4)) = (Mir::evaluate 8 (CorpusIdentity::program) "widen" (CorpusIdentity::args9x4))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same10x0,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "is_digit" (CorpusIdentity::args10x0)) = (Mir::evaluate 8 (CorpusIdentity::program) "is_digit" (CorpusIdentity::args10x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same10x1,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "is_digit" (CorpusIdentity::args10x1)) = (Mir::evaluate 8 (CorpusIdentity::program) "is_digit" (CorpusIdentity::args10x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same10x2,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "is_digit" (CorpusIdentity::args10x2)) = (Mir::evaluate 8 (CorpusIdentity::program) "is_digit" (CorpusIdentity::args10x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same11x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "float_cmp" (CorpusIdentity::args11x0)) = (Mir::evaluate 16 (CorpusIdentity::program) "float_cmp" (CorpusIdentity::args11x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same11x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "float_cmp" (CorpusIdentity::args11x1)) = (Mir::evaluate 16 (CorpusIdentity::program) "float_cmp" (CorpusIdentity::args11x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same11x2,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "float_cmp" (CorpusIdentity::args11x2)) = (Mir::evaluate 16 (CorpusIdentity::program) "float_cmp" (CorpusIdentity::args11x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same11x3,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "float_cmp" (CorpusIdentity::args11x3)) = (Mir::evaluate 16 (CorpusIdentity::program) "float_cmp" (CorpusIdentity::args11x3))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same11x4,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "float_cmp" (CorpusIdentity::args11x4)) = (Mir::evaluate 16 (CorpusIdentity::program) "float_cmp" (CorpusIdentity::args11x4))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same12x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "char_next" (CorpusIdentity::args12x0)) = (Mir::evaluate 16 (CorpusIdentity::program) "char_next" (CorpusIdentity::args12x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same12x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "char_next" (CorpusIdentity::args12x1)) = (Mir::evaluate 16 (CorpusIdentity::program) "char_next" (CorpusIdentity::args12x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same12x2,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "char_next" (CorpusIdentity::args12x2)) = (Mir::evaluate 16 (CorpusIdentity::program) "char_next" (CorpusIdentity::args12x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same13x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "sub_i8" (CorpusIdentity::args13x0)) = (Mir::evaluate 16 (CorpusIdentity::program) "sub_i8" (CorpusIdentity::args13x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same13x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "sub_i8" (CorpusIdentity::args13x1)) = (Mir::evaluate 16 (CorpusIdentity::program) "sub_i8" (CorpusIdentity::args13x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same13x2,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "sub_i8" (CorpusIdentity::args13x2)) = (Mir::evaluate 8 (CorpusIdentity::program) "sub_i8" (CorpusIdentity::args13x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same13x3,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "sub_i8" (CorpusIdentity::args13x3)) = (Mir::evaluate 16 (CorpusIdentity::program) "sub_i8" (CorpusIdentity::args13x3))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same13x4,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "sub_i8" (CorpusIdentity::args13x4)) = (Mir::evaluate 16 (CorpusIdentity::program) "sub_i8" (CorpusIdentity::args13x4))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same14x0,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (CorpusIdentity::program) "fact" (CorpusIdentity::args14x0)) = (Mir::evaluate 32 (CorpusIdentity::program) "fact" (CorpusIdentity::args14x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same14x1,
+  parameters: [],
+  statement: ((Natives::evaluate 64 (CorpusIdentity::program) "fact" (CorpusIdentity::args14x1)) = (Mir::evaluate 64 (CorpusIdentity::program) "fact" (CorpusIdentity::args14x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same14x2,
+  parameters: [],
+  statement: ((Natives::evaluate 512 (CorpusIdentity::program) "fact" (CorpusIdentity::args14x2)) = (Mir::evaluate 512 (CorpusIdentity::program) "fact" (CorpusIdentity::args14x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same15x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "rem" (CorpusIdentity::args15x0)) = (Mir::evaluate 16 (CorpusIdentity::program) "rem" (CorpusIdentity::args15x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same15x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "rem" (CorpusIdentity::args15x1)) = (Mir::evaluate 16 (CorpusIdentity::program) "rem" (CorpusIdentity::args15x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same15x2,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "rem" (CorpusIdentity::args15x2)) = (Mir::evaluate 8 (CorpusIdentity::program) "rem" (CorpusIdentity::args15x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same16x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "bool_ops" (CorpusIdentity::args16x0)) = (Mir::evaluate 16 (CorpusIdentity::program) "bool_ops" (CorpusIdentity::args16x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same16x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "bool_ops" (CorpusIdentity::args16x1)) = (Mir::evaluate 16 (CorpusIdentity::program) "bool_ops" (CorpusIdentity::args16x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same17x0,
+  parameters: [],
+  statement: ((Natives::evaluate 4 (CorpusIdentity::program) "closure::{closure#0}" (CorpusIdentity::args17x0)) = (Mir::evaluate 4 (CorpusIdentity::program) "closure::{closure#0}" (CorpusIdentity::args17x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same18x0,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "pick" (CorpusIdentity::args18x0)) = (Mir::evaluate 8 (CorpusIdentity::program) "pick" (CorpusIdentity::args18x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same18x1,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "pick" (CorpusIdentity::args18x1)) = (Mir::evaluate 8 (CorpusIdentity::program) "pick" (CorpusIdentity::args18x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same18x2,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "pick" (CorpusIdentity::args18x2)) = (Mir::evaluate 8 (CorpusIdentity::program) "pick" (CorpusIdentity::args18x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same19x0,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "not_bits" (CorpusIdentity::args19x0)) = (Mir::evaluate 8 (CorpusIdentity::program) "not_bits" (CorpusIdentity::args19x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same19x1,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "not_bits" (CorpusIdentity::args19x1)) = (Mir::evaluate 8 (CorpusIdentity::program) "not_bits" (CorpusIdentity::args19x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same19x2,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "not_bits" (CorpusIdentity::args19x2)) = (Mir::evaluate 8 (CorpusIdentity::program) "not_bits" (CorpusIdentity::args19x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same20x0,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (CorpusIdentity::program) "div" (CorpusIdentity::args20x0)) = (Mir::evaluate 32 (CorpusIdentity::program) "div" (CorpusIdentity::args20x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same20x1,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (CorpusIdentity::program) "div" (CorpusIdentity::args20x1)) = (Mir::evaluate 32 (CorpusIdentity::program) "div" (CorpusIdentity::args20x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same20x2,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (CorpusIdentity::program) "div" (CorpusIdentity::args20x2)) = (Mir::evaluate 32 (CorpusIdentity::program) "div" (CorpusIdentity::args20x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same20x3,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "div" (CorpusIdentity::args20x3)) = (Mir::evaluate 16 (CorpusIdentity::program) "div" (CorpusIdentity::args20x3))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same20x4,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "div" (CorpusIdentity::args20x4)) = (Mir::evaluate 16 (CorpusIdentity::program) "div" (CorpusIdentity::args20x4))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same21x0,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (CorpusIdentity::program) "sign" (CorpusIdentity::args21x0)) = (Mir::evaluate 32 (CorpusIdentity::program) "sign" (CorpusIdentity::args21x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same21x1,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (CorpusIdentity::program) "sign" (CorpusIdentity::args21x1)) = (Mir::evaluate 32 (CorpusIdentity::program) "sign" (CorpusIdentity::args21x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same21x2,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (CorpusIdentity::program) "sign" (CorpusIdentity::args21x2)) = (Mir::evaluate 32 (CorpusIdentity::program) "sign" (CorpusIdentity::args21x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same21x3,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (CorpusIdentity::program) "sign" (CorpusIdentity::args21x3)) = (Mir::evaluate 32 (CorpusIdentity::program) "sign" (CorpusIdentity::args21x3))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same21x4,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (CorpusIdentity::program) "sign" (CorpusIdentity::args21x4)) = (Mir::evaluate 32 (CorpusIdentity::program) "sign" (CorpusIdentity::args21x4))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same22x0,
+  parameters: [],
+  statement: ((Natives::evaluate 2 (CorpusIdentity::program) "TABLE" (CorpusIdentity::args22x0)) = (Mir::evaluate 2 (CorpusIdentity::program) "TABLE" (CorpusIdentity::args22x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same23x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "add" (CorpusIdentity::args23x0)) = (Mir::evaluate 16 (CorpusIdentity::program) "add" (CorpusIdentity::args23x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same23x1,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "add" (CorpusIdentity::args23x1)) = (Mir::evaluate 8 (CorpusIdentity::program) "add" (CorpusIdentity::args23x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same23x2,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "add" (CorpusIdentity::args23x2)) = (Mir::evaluate 16 (CorpusIdentity::program) "add" (CorpusIdentity::args23x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same24x0,
+  parameters: [],
+  statement: ((Natives::evaluate 64 (CorpusIdentity::program) "max3" (CorpusIdentity::args24x0)) = (Mir::evaluate 64 (CorpusIdentity::program) "max3" (CorpusIdentity::args24x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same24x1,
+  parameters: [],
+  statement: ((Natives::evaluate 64 (CorpusIdentity::program) "max3" (CorpusIdentity::args24x1)) = (Mir::evaluate 64 (CorpusIdentity::program) "max3" (CorpusIdentity::args24x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same24x2,
+  parameters: [],
+  statement: ((Natives::evaluate 64 (CorpusIdentity::program) "max3" (CorpusIdentity::args24x2)) = (Mir::evaluate 64 (CorpusIdentity::program) "max3" (CorpusIdentity::args24x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same25x0,
+  parameters: [],
+  statement: ((Natives::evaluate 2 (CorpusIdentity::program) "id" (CorpusIdentity::args25x0)) = (Mir::evaluate 2 (CorpusIdentity::program) "id" (CorpusIdentity::args25x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same26x0,
+  parameters: [],
+  statement: ((Natives::evaluate 1 (CorpusIdentity::program) "<{closure@src/lib.rs:52:55: 52:63} as Fn<(u32,)>>::call" (CorpusIdentity::args26x0)) = (Mir::evaluate 1 (CorpusIdentity::program) "<{closure@src/lib.rs:52:55: 52:63} as Fn<(u32,)>>::call" (CorpusIdentity::args26x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same27x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "mul_wide" (CorpusIdentity::args27x0)) = (Mir::evaluate 16 (CorpusIdentity::program) "mul_wide" (CorpusIdentity::args27x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same27x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "mul_wide" (CorpusIdentity::args27x1)) = (Mir::evaluate 16 (CorpusIdentity::program) "mul_wide" (CorpusIdentity::args27x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same27x2,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "mul_wide" (CorpusIdentity::args27x2)) = (Mir::evaluate 16 (CorpusIdentity::program) "mul_wide" (CorpusIdentity::args27x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same28x0,
+  parameters: [],
+  statement: ((Natives::evaluate 64 (CorpusIdentity::program) "tuple_swap" (CorpusIdentity::args28x0)) = (Mir::evaluate 64 (CorpusIdentity::program) "tuple_swap" (CorpusIdentity::args28x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same28x1,
+  parameters: [],
+  statement: ((Natives::evaluate 64 (CorpusIdentity::program) "tuple_swap" (CorpusIdentity::args28x1)) = (Mir::evaluate 64 (CorpusIdentity::program) "tuple_swap" (CorpusIdentity::args28x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same28x2,
+  parameters: [],
+  statement: ((Natives::evaluate 64 (CorpusIdentity::program) "tuple_swap" (CorpusIdentity::args28x2)) = (Mir::evaluate 64 (CorpusIdentity::program) "tuple_swap" (CorpusIdentity::args28x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same29x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "to_float_and_back" (CorpusIdentity::args29x0)) = (Mir::evaluate 16 (CorpusIdentity::program) "to_float_and_back" (CorpusIdentity::args29x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same29x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "to_float_and_back" (CorpusIdentity::args29x1)) = (Mir::evaluate 16 (CorpusIdentity::program) "to_float_and_back" (CorpusIdentity::args29x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same29x2,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "to_float_and_back" (CorpusIdentity::args29x2)) = (Mir::evaluate 16 (CorpusIdentity::program) "to_float_and_back" (CorpusIdentity::args29x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same30x0,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (CorpusIdentity::program) "triangle" (CorpusIdentity::args30x0)) = (Mir::evaluate 32 (CorpusIdentity::program) "triangle" (CorpusIdentity::args30x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same30x1,
+  parameters: [],
+  statement: ((Natives::evaluate 64 (CorpusIdentity::program) "triangle" (CorpusIdentity::args30x1)) = (Mir::evaluate 64 (CorpusIdentity::program) "triangle" (CorpusIdentity::args30x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same30x2,
+  parameters: [],
+  statement: ((Natives::evaluate 8192 (CorpusIdentity::program) "triangle" (CorpusIdentity::args30x2)) = (Mir::evaluate 8192 (CorpusIdentity::program) "triangle" (CorpusIdentity::args30x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same31x0,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (CorpusIdentity::program) "generic" (CorpusIdentity::args31x0)) = (Mir::evaluate 32 (CorpusIdentity::program) "generic" (CorpusIdentity::args31x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same31x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "generic" (CorpusIdentity::args31x1)) = (Mir::evaluate 16 (CorpusIdentity::program) "generic" (CorpusIdentity::args31x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same31x2,
+  parameters: [],
+  statement: ((Natives::evaluate 32 (CorpusIdentity::program) "generic" (CorpusIdentity::args31x2)) = (Mir::evaluate 32 (CorpusIdentity::program) "generic" (CorpusIdentity::args31x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same32x0,
+  parameters: [],
+  statement: ((Natives::evaluate 128 (CorpusIdentity::program) "manhattan" (CorpusIdentity::args32x0)) = (Mir::evaluate 128 (CorpusIdentity::program) "manhattan" (CorpusIdentity::args32x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same32x1,
+  parameters: [],
+  statement: ((Natives::evaluate 128 (CorpusIdentity::program) "manhattan" (CorpusIdentity::args32x1)) = (Mir::evaluate 128 (CorpusIdentity::program) "manhattan" (CorpusIdentity::args32x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same32x2,
+  parameters: [],
+  statement: ((Natives::evaluate 128 (CorpusIdentity::program) "manhattan" (CorpusIdentity::args32x2)) = (Mir::evaluate 128 (CorpusIdentity::program) "manhattan" (CorpusIdentity::args32x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same32x3,
+  parameters: [],
+  statement: ((Natives::evaluate 128 (CorpusIdentity::program) "manhattan" (CorpusIdentity::args32x3)) = (Mir::evaluate 128 (CorpusIdentity::program) "manhattan" (CorpusIdentity::args32x3))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same32x4,
+  parameters: [],
+  statement: ((Natives::evaluate 128 (CorpusIdentity::program) "manhattan" (CorpusIdentity::args32x4)) = (Mir::evaluate 128 (CorpusIdentity::program) "manhattan" (CorpusIdentity::args32x4))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same33x0,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "bytes" (CorpusIdentity::args33x0)) = (Mir::evaluate 16 (CorpusIdentity::program) "bytes" (CorpusIdentity::args33x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same33x1,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "bytes" (CorpusIdentity::args33x1)) = (Mir::evaluate 16 (CorpusIdentity::program) "bytes" (CorpusIdentity::args33x1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same33x2,
+  parameters: [],
+  statement: ((Natives::evaluate 16 (CorpusIdentity::program) "bytes" (CorpusIdentity::args33x2)) = (Mir::evaluate 16 (CorpusIdentity::program) "bytes" (CorpusIdentity::args33x2))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same34x0,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "core::num::<impl at library/core/src/num/mod.rs:1317:1: 1317:9>::wrapping_sub" (CorpusIdentity::args34x0)) = (Mir::evaluate 8 (CorpusIdentity::program) "core::num::<impl at library/core/src/num/mod.rs:1317:1: 1317:9>::wrapping_sub" (CorpusIdentity::args34x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same35x0,
+  parameters: [],
+  statement: ((Natives::evaluate 8 (CorpusIdentity::program) "core::num::<impl at library/core/src/num/mod.rs:449:1: 449:9>::abs_diff" (CorpusIdentity::args35x0)) = (Mir::evaluate 8 (CorpusIdentity::program) "core::num::<impl at library/core/src/num/mod.rs:449:1: 449:9>::abs_diff" (CorpusIdentity::args35x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same36x0,
+  parameters: [],
+  statement: ((Natives::evaluate 2 (CorpusIdentity::program) "i32::MIN" (CorpusIdentity::args36x0)) = (Mir::evaluate 2 (CorpusIdentity::program) "i32::MIN" (CorpusIdentity::args36x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same37x0,
+  parameters: [],
+  statement: ((Natives::evaluate 2 (CorpusIdentity::program) "i64::MIN" (CorpusIdentity::args37x0)) = (Mir::evaluate 2 (CorpusIdentity::program) "i64::MIN" (CorpusIdentity::args37x0))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: same38x0,
+  parameters: [],
+  statement: ((Natives::evaluate 2 (CorpusIdentity::program) "i16::MIN" (CorpusIdentity::args38x0)) = (Mir::evaluate 2 (CorpusIdentity::program) "i16::MIN" (CorpusIdentity::args38x0))),
+  proof: reflexivity{}
+}
+\end{semanticmodule}
+\end{lexlean}

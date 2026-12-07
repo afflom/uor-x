@@ -2,7 +2,6 @@
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{Mir}
-\importmodule{Natives}
 \importmodule{CoreMir.BoolPart0}
 \title{Natural number addition}
 \begin{semanticmodule}
@@ -34,13 +33,6 @@ definition{
   body: (record Mir::Body {path := "uorx-case same0x0", arity := 0, locals := (cons (ctor Mir::Ty.other "result::Result<(), E>") (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::ok_or") (nil Mir::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
 }
 
-theorem{
-  name: same0x0,
-  parameters: [],
-  statement: ((Natives::evaluate 8 (program) "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::ok_or" (args0x0)) = (Mir::evaluate 8 (program) "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::ok_or" (args0x0))),
-  proof: reflexivity{}
-}
-
 definition{
   name: args1x0,
   parameters: [],
@@ -53,13 +45,6 @@ definition{
   parameters: [],
   result: Mir::Body,
   body: (record Mir::Body {path := "uorx-case same1x0", arity := 0, locals := (cons (ctor Mir::Ty.other "option::Option<T>") (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::then_some") (nil Mir::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
-}
-
-theorem{
-  name: same1x0,
-  parameters: [],
-  statement: ((Natives::evaluate 8 (program) "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::then_some" (args1x0)) = (Mir::evaluate 8 (program) "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::then_some" (args1x0))),
-  proof: reflexivity{}
 }
 
 definition{
@@ -76,13 +61,6 @@ definition{
   body: (record Mir::Body {path := "uorx-case same2x0", arity := 0, locals := (cons (ctor Mir::Ty.other "result::Result<(), E>") (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::ok_or_else") (nil Mir::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
 }
 
-theorem{
-  name: same2x0,
-  parameters: [],
-  statement: ((Natives::evaluate 8 (program) "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::ok_or_else" (args2x0)) = (Mir::evaluate 8 (program) "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::ok_or_else" (args2x0))),
-  proof: reflexivity{}
-}
-
 definition{
   name: args3x0,
   parameters: [],
@@ -95,13 +73,6 @@ definition{
   parameters: [],
   result: Mir::Body,
   body: (record Mir::Body {path := "uorx-case same3x0", arity := 0, locals := (cons (ctor Mir::Ty.other "option::Option<T>") (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::then") (nil Mir::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
-}
-
-theorem{
-  name: same3x0,
-  parameters: [],
-  statement: ((Natives::evaluate 8 (program) "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::then" (args3x0)) = (Mir::evaluate 8 (program) "bool::<impl at library/core/src/bool.rs:5:1: 5:10>::then" (args3x0))),
-  proof: reflexivity{}
 }
 
 definition{

@@ -1,0 +1,1101 @@
+[
+  {
+    "theorem": "same0x0",
+    "arguments": "args0x0",
+    "body": "closure",
+    "args": [
+      "(ctor Mir::Value.int 32 false 0)"
+    ],
+    "case": "uorx-case same0x0"
+  },
+  {
+    "theorem": "same0x1",
+    "arguments": "args0x1",
+    "body": "closure",
+    "args": [
+      "(ctor Mir::Value.int 32 false 1)"
+    ],
+    "case": "uorx-case same0x1"
+  },
+  {
+    "theorem": "same0x2",
+    "arguments": "args0x2",
+    "body": "closure",
+    "args": [
+      "(ctor Mir::Value.int 32 false 4294967295)"
+    ],
+    "case": "uorx-case same0x2"
+  },
+  {
+    "theorem": "same1x0",
+    "arguments": "args1x0",
+    "body": "gcd",
+    "args": [
+      "(ctor Mir::Value.int 32 false 0)",
+      "(ctor Mir::Value.int 32 false 1)"
+    ],
+    "case": "uorx-case same1x0"
+  },
+  {
+    "theorem": "same1x1",
+    "arguments": "args1x1",
+    "body": "gcd",
+    "args": [
+      "(ctor Mir::Value.int 32 false 1)",
+      "(ctor Mir::Value.int 32 false 4294967295)"
+    ],
+    "case": "uorx-case same1x1"
+  },
+  {
+    "theorem": "same1x2",
+    "arguments": "args1x2",
+    "body": "gcd",
+    "args": [
+      "(ctor Mir::Value.int 32 false 4294967295)",
+      "(ctor Mir::Value.int 32 false 0)"
+    ],
+    "case": "uorx-case same1x2"
+  },
+  {
+    "theorem": "same2x0",
+    "arguments": "args2x0",
+    "body": "as_byte",
+    "args": [
+      "(ctor Mir::Value.int 32 true 0)"
+    ],
+    "case": "uorx-case same2x0"
+  },
+  {
+    "theorem": "same2x1",
+    "arguments": "args2x1",
+    "body": "as_byte",
+    "args": [
+      "(ctor Mir::Value.int 32 true 1)"
+    ],
+    "case": "uorx-case same2x1"
+  },
+  {
+    "theorem": "same2x2",
+    "arguments": "args2x2",
+    "body": "as_byte",
+    "args": [
+      "(ctor Mir::Value.int 32 true 2147483647)"
+    ],
+    "case": "uorx-case same2x2"
+  },
+  {
+    "theorem": "same2x3",
+    "arguments": "args2x3",
+    "body": "as_byte",
+    "args": [
+      "(ctor Mir::Value.int 32 true 2147483648)"
+    ],
+    "case": "uorx-case same2x3"
+  },
+  {
+    "theorem": "same2x4",
+    "arguments": "args2x4",
+    "body": "as_byte",
+    "args": [
+      "(ctor Mir::Value.int 32 true 4294967295)"
+    ],
+    "case": "uorx-case same2x4"
+  },
+  {
+    "theorem": "same3x0",
+    "arguments": "args3x0",
+    "body": "classify",
+    "args": [
+      "(ctor Mir::Value.int 16 true 0)"
+    ],
+    "case": "uorx-case same3x0"
+  },
+  {
+    "theorem": "same3x1",
+    "arguments": "args3x1",
+    "body": "classify",
+    "args": [
+      "(ctor Mir::Value.int 16 true 1)"
+    ],
+    "case": "uorx-case same3x1"
+  },
+  {
+    "theorem": "same3x2",
+    "arguments": "args3x2",
+    "body": "classify",
+    "args": [
+      "(ctor Mir::Value.int 16 true 32767)"
+    ],
+    "case": "uorx-case same3x2"
+  },
+  {
+    "theorem": "same3x3",
+    "arguments": "args3x3",
+    "body": "classify",
+    "args": [
+      "(ctor Mir::Value.int 16 true 32768)"
+    ],
+    "case": "uorx-case same3x3"
+  },
+  {
+    "theorem": "same3x4",
+    "arguments": "args3x4",
+    "body": "classify",
+    "args": [
+      "(ctor Mir::Value.int 16 true 65535)"
+    ],
+    "case": "uorx-case same3x4"
+  },
+  {
+    "theorem": "same4x0",
+    "arguments": "args4x0",
+    "body": "sign_of",
+    "args": [
+      "(ctor Mir::Value.int 32 true 0)"
+    ],
+    "case": "uorx-case same4x0"
+  },
+  {
+    "theorem": "same4x1",
+    "arguments": "args4x1",
+    "body": "sign_of",
+    "args": [
+      "(ctor Mir::Value.int 32 true 1)"
+    ],
+    "case": "uorx-case same4x1"
+  },
+  {
+    "theorem": "same4x2",
+    "arguments": "args4x2",
+    "body": "sign_of",
+    "args": [
+      "(ctor Mir::Value.int 32 true 2147483647)"
+    ],
+    "case": "uorx-case same4x2"
+  },
+  {
+    "theorem": "same4x3",
+    "arguments": "args4x3",
+    "body": "sign_of",
+    "args": [
+      "(ctor Mir::Value.int 32 true 2147483648)"
+    ],
+    "case": "uorx-case same4x3"
+  },
+  {
+    "theorem": "same4x4",
+    "arguments": "args4x4",
+    "body": "sign_of",
+    "args": [
+      "(ctor Mir::Value.int 32 true 4294967295)"
+    ],
+    "case": "uorx-case same4x4"
+  },
+  {
+    "theorem": "same5x0",
+    "arguments": "args5x0",
+    "body": "neg",
+    "args": [
+      "(ctor Mir::Value.int 64 true 0)"
+    ],
+    "case": "uorx-case same5x0"
+  },
+  {
+    "theorem": "same5x1",
+    "arguments": "args5x1",
+    "body": "neg",
+    "args": [
+      "(ctor Mir::Value.int 64 true 1)"
+    ],
+    "case": "uorx-case same5x1"
+  },
+  {
+    "theorem": "same5x2",
+    "arguments": "args5x2",
+    "body": "neg",
+    "args": [
+      "(ctor Mir::Value.int 64 true 9223372036854775807)"
+    ],
+    "case": "uorx-case same5x2"
+  },
+  {
+    "theorem": "same5x3",
+    "arguments": "args5x3",
+    "body": "neg",
+    "args": [
+      "(ctor Mir::Value.int 64 true 9223372036854775808)"
+    ],
+    "case": "uorx-case same5x3"
+  },
+  {
+    "theorem": "same5x4",
+    "arguments": "args5x4",
+    "body": "neg",
+    "args": [
+      "(ctor Mir::Value.int 64 true 18446744073709551615)"
+    ],
+    "case": "uorx-case same5x4"
+  },
+  {
+    "theorem": "same6x0",
+    "arguments": "args6x0",
+    "body": "at",
+    "args": [
+      "(ctor Mir::Value.int 64 false 0)"
+    ],
+    "case": "uorx-case same6x0"
+  },
+  {
+    "theorem": "same6x1",
+    "arguments": "args6x1",
+    "body": "at",
+    "args": [
+      "(ctor Mir::Value.int 64 false 1)"
+    ],
+    "case": "uorx-case same6x1"
+  },
+  {
+    "theorem": "same6x2",
+    "arguments": "args6x2",
+    "body": "at",
+    "args": [
+      "(ctor Mir::Value.int 64 false 18446744073709551615)"
+    ],
+    "case": "uorx-case same6x2"
+  },
+  {
+    "theorem": "same7x0",
+    "arguments": "args7x0",
+    "body": "shifts",
+    "args": [
+      "(ctor Mir::Value.int 32 false 0)",
+      "(ctor Mir::Value.int 32 false 1)"
+    ],
+    "case": "uorx-case same7x0"
+  },
+  {
+    "theorem": "same7x1",
+    "arguments": "args7x1",
+    "body": "shifts",
+    "args": [
+      "(ctor Mir::Value.int 32 false 1)",
+      "(ctor Mir::Value.int 32 false 4294967295)"
+    ],
+    "case": "uorx-case same7x1"
+  },
+  {
+    "theorem": "same7x2",
+    "arguments": "args7x2",
+    "body": "shifts",
+    "args": [
+      "(ctor Mir::Value.int 32 false 4294967295)",
+      "(ctor Mir::Value.int 32 false 0)"
+    ],
+    "case": "uorx-case same7x2"
+  },
+  {
+    "theorem": "same8x0",
+    "arguments": "args8x0",
+    "body": "table",
+    "args": [
+      "(ctor Mir::Value.int 64 false 0)"
+    ],
+    "case": "uorx-case same8x0"
+  },
+  {
+    "theorem": "same8x1",
+    "arguments": "args8x1",
+    "body": "table",
+    "args": [
+      "(ctor Mir::Value.int 64 false 1)"
+    ],
+    "case": "uorx-case same8x1"
+  },
+  {
+    "theorem": "same8x2",
+    "arguments": "args8x2",
+    "body": "table",
+    "args": [
+      "(ctor Mir::Value.int 64 false 18446744073709551615)"
+    ],
+    "case": "uorx-case same8x2"
+  },
+  {
+    "theorem": "same9x0",
+    "arguments": "args9x0",
+    "body": "widen",
+    "args": [
+      "(ctor Mir::Value.int 8 true 0)"
+    ],
+    "case": "uorx-case same9x0"
+  },
+  {
+    "theorem": "same9x1",
+    "arguments": "args9x1",
+    "body": "widen",
+    "args": [
+      "(ctor Mir::Value.int 8 true 1)"
+    ],
+    "case": "uorx-case same9x1"
+  },
+  {
+    "theorem": "same9x2",
+    "arguments": "args9x2",
+    "body": "widen",
+    "args": [
+      "(ctor Mir::Value.int 8 true 127)"
+    ],
+    "case": "uorx-case same9x2"
+  },
+  {
+    "theorem": "same9x3",
+    "arguments": "args9x3",
+    "body": "widen",
+    "args": [
+      "(ctor Mir::Value.int 8 true 128)"
+    ],
+    "case": "uorx-case same9x3"
+  },
+  {
+    "theorem": "same9x4",
+    "arguments": "args9x4",
+    "body": "widen",
+    "args": [
+      "(ctor Mir::Value.int 8 true 255)"
+    ],
+    "case": "uorx-case same9x4"
+  },
+  {
+    "theorem": "same10x0",
+    "arguments": "args10x0",
+    "body": "is_digit",
+    "args": [
+      "(ctor Mir::Value.character 0)"
+    ],
+    "case": "uorx-case same10x0"
+  },
+  {
+    "theorem": "same10x1",
+    "arguments": "args10x1",
+    "body": "is_digit",
+    "args": [
+      "(ctor Mir::Value.character 1)"
+    ],
+    "case": "uorx-case same10x1"
+  },
+  {
+    "theorem": "same10x2",
+    "arguments": "args10x2",
+    "body": "is_digit",
+    "args": [
+      "(ctor Mir::Value.character 1114111)"
+    ],
+    "case": "uorx-case same10x2"
+  },
+  {
+    "theorem": "same11x0",
+    "arguments": "args11x0",
+    "body": "float_cmp",
+    "args": [
+      "(ctor Mir::Value.int 32 true 0)",
+      "(ctor Mir::Value.int 32 true 1)"
+    ],
+    "case": "uorx-case same11x0"
+  },
+  {
+    "theorem": "same11x1",
+    "arguments": "args11x1",
+    "body": "float_cmp",
+    "args": [
+      "(ctor Mir::Value.int 32 true 1)",
+      "(ctor Mir::Value.int 32 true 2147483647)"
+    ],
+    "case": "uorx-case same11x1"
+  },
+  {
+    "theorem": "same11x2",
+    "arguments": "args11x2",
+    "body": "float_cmp",
+    "args": [
+      "(ctor Mir::Value.int 32 true 2147483647)",
+      "(ctor Mir::Value.int 32 true 2147483648)"
+    ],
+    "case": "uorx-case same11x2"
+  },
+  {
+    "theorem": "same11x3",
+    "arguments": "args11x3",
+    "body": "float_cmp",
+    "args": [
+      "(ctor Mir::Value.int 32 true 2147483648)",
+      "(ctor Mir::Value.int 32 true 4294967295)"
+    ],
+    "case": "uorx-case same11x3"
+  },
+  {
+    "theorem": "same11x4",
+    "arguments": "args11x4",
+    "body": "float_cmp",
+    "args": [
+      "(ctor Mir::Value.int 32 true 4294967295)",
+      "(ctor Mir::Value.int 32 true 0)"
+    ],
+    "case": "uorx-case same11x4"
+  },
+  {
+    "theorem": "same12x0",
+    "arguments": "args12x0",
+    "body": "char_next",
+    "args": [
+      "(ctor Mir::Value.character 0)"
+    ],
+    "case": "uorx-case same12x0"
+  },
+  {
+    "theorem": "same12x1",
+    "arguments": "args12x1",
+    "body": "char_next",
+    "args": [
+      "(ctor Mir::Value.character 1)"
+    ],
+    "case": "uorx-case same12x1"
+  },
+  {
+    "theorem": "same12x2",
+    "arguments": "args12x2",
+    "body": "char_next",
+    "args": [
+      "(ctor Mir::Value.character 1114111)"
+    ],
+    "case": "uorx-case same12x2"
+  },
+  {
+    "theorem": "same13x0",
+    "arguments": "args13x0",
+    "body": "sub_i8",
+    "args": [
+      "(ctor Mir::Value.int 8 true 0)",
+      "(ctor Mir::Value.int 8 true 1)"
+    ],
+    "case": "uorx-case same13x0"
+  },
+  {
+    "theorem": "same13x1",
+    "arguments": "args13x1",
+    "body": "sub_i8",
+    "args": [
+      "(ctor Mir::Value.int 8 true 1)",
+      "(ctor Mir::Value.int 8 true 127)"
+    ],
+    "case": "uorx-case same13x1"
+  },
+  {
+    "theorem": "same13x2",
+    "arguments": "args13x2",
+    "body": "sub_i8",
+    "args": [
+      "(ctor Mir::Value.int 8 true 127)",
+      "(ctor Mir::Value.int 8 true 128)"
+    ],
+    "case": "uorx-case same13x2"
+  },
+  {
+    "theorem": "same13x3",
+    "arguments": "args13x3",
+    "body": "sub_i8",
+    "args": [
+      "(ctor Mir::Value.int 8 true 128)",
+      "(ctor Mir::Value.int 8 true 255)"
+    ],
+    "case": "uorx-case same13x3"
+  },
+  {
+    "theorem": "same13x4",
+    "arguments": "args13x4",
+    "body": "sub_i8",
+    "args": [
+      "(ctor Mir::Value.int 8 true 255)",
+      "(ctor Mir::Value.int 8 true 0)"
+    ],
+    "case": "uorx-case same13x4"
+  },
+  {
+    "theorem": "same14x0",
+    "arguments": "args14x0",
+    "body": "fact",
+    "args": [
+      "(ctor Mir::Value.int 8 false 0)"
+    ],
+    "case": "uorx-case same14x0"
+  },
+  {
+    "theorem": "same14x1",
+    "arguments": "args14x1",
+    "body": "fact",
+    "args": [
+      "(ctor Mir::Value.int 8 false 1)"
+    ],
+    "case": "uorx-case same14x1"
+  },
+  {
+    "theorem": "same14x2",
+    "arguments": "args14x2",
+    "body": "fact",
+    "args": [
+      "(ctor Mir::Value.int 8 false 255)"
+    ],
+    "case": "uorx-case same14x2"
+  },
+  {
+    "theorem": "same15x0",
+    "arguments": "args15x0",
+    "body": "rem",
+    "args": [
+      "(ctor Mir::Value.int 16 false 0)",
+      "(ctor Mir::Value.int 16 false 1)"
+    ],
+    "case": "uorx-case same15x0"
+  },
+  {
+    "theorem": "same15x1",
+    "arguments": "args15x1",
+    "body": "rem",
+    "args": [
+      "(ctor Mir::Value.int 16 false 1)",
+      "(ctor Mir::Value.int 16 false 65535)"
+    ],
+    "case": "uorx-case same15x1"
+  },
+  {
+    "theorem": "same15x2",
+    "arguments": "args15x2",
+    "body": "rem",
+    "args": [
+      "(ctor Mir::Value.int 16 false 65535)",
+      "(ctor Mir::Value.int 16 false 0)"
+    ],
+    "case": "uorx-case same15x2"
+  },
+  {
+    "theorem": "same16x0",
+    "arguments": "args16x0",
+    "body": "bool_ops",
+    "args": [
+      "(ctor Mir::Value.boolean false)",
+      "(ctor Mir::Value.boolean true)"
+    ],
+    "case": "uorx-case same16x0"
+  },
+  {
+    "theorem": "same16x1",
+    "arguments": "args16x1",
+    "body": "bool_ops",
+    "args": [
+      "(ctor Mir::Value.boolean true)",
+      "(ctor Mir::Value.boolean false)"
+    ],
+    "case": "uorx-case same16x1"
+  },
+  {
+    "theorem": "same17x0",
+    "arguments": "args17x0",
+    "body": "closure::{closure#0}",
+    "args": [],
+    "case": "uorx-case same17x0"
+  },
+  {
+    "theorem": "same18x0",
+    "arguments": "args18x0",
+    "body": "pick",
+    "args": [
+      "(ctor Mir::Value.boolean false)",
+      "(ctor Mir::Value.int 16 false 1)",
+      "(ctor Mir::Value.int 16 false 65535)"
+    ],
+    "case": "uorx-case same18x0"
+  },
+  {
+    "theorem": "same18x1",
+    "arguments": "args18x1",
+    "body": "pick",
+    "args": [
+      "(ctor Mir::Value.boolean true)",
+      "(ctor Mir::Value.int 16 false 65535)",
+      "(ctor Mir::Value.int 16 false 0)"
+    ],
+    "case": "uorx-case same18x1"
+  },
+  {
+    "theorem": "same18x2",
+    "arguments": "args18x2",
+    "body": "pick",
+    "args": [
+      "(ctor Mir::Value.boolean false)",
+      "(ctor Mir::Value.int 16 false 0)",
+      "(ctor Mir::Value.int 16 false 1)"
+    ],
+    "case": "uorx-case same18x2"
+  },
+  {
+    "theorem": "same19x0",
+    "arguments": "args19x0",
+    "body": "not_bits",
+    "args": [
+      "(ctor Mir::Value.int 8 false 0)"
+    ],
+    "case": "uorx-case same19x0"
+  },
+  {
+    "theorem": "same19x1",
+    "arguments": "args19x1",
+    "body": "not_bits",
+    "args": [
+      "(ctor Mir::Value.int 8 false 1)"
+    ],
+    "case": "uorx-case same19x1"
+  },
+  {
+    "theorem": "same19x2",
+    "arguments": "args19x2",
+    "body": "not_bits",
+    "args": [
+      "(ctor Mir::Value.int 8 false 255)"
+    ],
+    "case": "uorx-case same19x2"
+  },
+  {
+    "theorem": "same20x0",
+    "arguments": "args20x0",
+    "body": "div",
+    "args": [
+      "(ctor Mir::Value.int 32 true 0)",
+      "(ctor Mir::Value.int 32 true 1)"
+    ],
+    "case": "uorx-case same20x0"
+  },
+  {
+    "theorem": "same20x1",
+    "arguments": "args20x1",
+    "body": "div",
+    "args": [
+      "(ctor Mir::Value.int 32 true 1)",
+      "(ctor Mir::Value.int 32 true 2147483647)"
+    ],
+    "case": "uorx-case same20x1"
+  },
+  {
+    "theorem": "same20x2",
+    "arguments": "args20x2",
+    "body": "div",
+    "args": [
+      "(ctor Mir::Value.int 32 true 2147483647)",
+      "(ctor Mir::Value.int 32 true 2147483648)"
+    ],
+    "case": "uorx-case same20x2"
+  },
+  {
+    "theorem": "same20x3",
+    "arguments": "args20x3",
+    "body": "div",
+    "args": [
+      "(ctor Mir::Value.int 32 true 2147483648)",
+      "(ctor Mir::Value.int 32 true 4294967295)"
+    ],
+    "case": "uorx-case same20x3"
+  },
+  {
+    "theorem": "same20x4",
+    "arguments": "args20x4",
+    "body": "div",
+    "args": [
+      "(ctor Mir::Value.int 32 true 4294967295)",
+      "(ctor Mir::Value.int 32 true 0)"
+    ],
+    "case": "uorx-case same20x4"
+  },
+  {
+    "theorem": "same21x0",
+    "arguments": "args21x0",
+    "body": "sign",
+    "args": [
+      "(ctor Mir::Value.int 32 true 0)"
+    ],
+    "case": "uorx-case same21x0"
+  },
+  {
+    "theorem": "same21x1",
+    "arguments": "args21x1",
+    "body": "sign",
+    "args": [
+      "(ctor Mir::Value.int 32 true 1)"
+    ],
+    "case": "uorx-case same21x1"
+  },
+  {
+    "theorem": "same21x2",
+    "arguments": "args21x2",
+    "body": "sign",
+    "args": [
+      "(ctor Mir::Value.int 32 true 2147483647)"
+    ],
+    "case": "uorx-case same21x2"
+  },
+  {
+    "theorem": "same21x3",
+    "arguments": "args21x3",
+    "body": "sign",
+    "args": [
+      "(ctor Mir::Value.int 32 true 2147483648)"
+    ],
+    "case": "uorx-case same21x3"
+  },
+  {
+    "theorem": "same21x4",
+    "arguments": "args21x4",
+    "body": "sign",
+    "args": [
+      "(ctor Mir::Value.int 32 true 4294967295)"
+    ],
+    "case": "uorx-case same21x4"
+  },
+  {
+    "theorem": "same22x0",
+    "arguments": "args22x0",
+    "body": "TABLE",
+    "args": [],
+    "case": "uorx-case same22x0"
+  },
+  {
+    "theorem": "same23x0",
+    "arguments": "args23x0",
+    "body": "add",
+    "args": [
+      "(ctor Mir::Value.int 32 false 0)",
+      "(ctor Mir::Value.int 32 false 1)"
+    ],
+    "case": "uorx-case same23x0"
+  },
+  {
+    "theorem": "same23x1",
+    "arguments": "args23x1",
+    "body": "add",
+    "args": [
+      "(ctor Mir::Value.int 32 false 1)",
+      "(ctor Mir::Value.int 32 false 4294967295)"
+    ],
+    "case": "uorx-case same23x1"
+  },
+  {
+    "theorem": "same23x2",
+    "arguments": "args23x2",
+    "body": "add",
+    "args": [
+      "(ctor Mir::Value.int 32 false 4294967295)",
+      "(ctor Mir::Value.int 32 false 0)"
+    ],
+    "case": "uorx-case same23x2"
+  },
+  {
+    "theorem": "same24x0",
+    "arguments": "args24x0",
+    "body": "max3",
+    "args": [
+      "(ctor Mir::Value.int 8 false 0)",
+      "(ctor Mir::Value.int 8 false 1)",
+      "(ctor Mir::Value.int 8 false 255)"
+    ],
+    "case": "uorx-case same24x0"
+  },
+  {
+    "theorem": "same24x1",
+    "arguments": "args24x1",
+    "body": "max3",
+    "args": [
+      "(ctor Mir::Value.int 8 false 1)",
+      "(ctor Mir::Value.int 8 false 255)",
+      "(ctor Mir::Value.int 8 false 0)"
+    ],
+    "case": "uorx-case same24x1"
+  },
+  {
+    "theorem": "same24x2",
+    "arguments": "args24x2",
+    "body": "max3",
+    "args": [
+      "(ctor Mir::Value.int 8 false 255)",
+      "(ctor Mir::Value.int 8 false 0)",
+      "(ctor Mir::Value.int 8 false 1)"
+    ],
+    "case": "uorx-case same24x2"
+  },
+  {
+    "theorem": "same25x0",
+    "arguments": "args25x0",
+    "body": "id",
+    "args": [],
+    "case": "uorx-case same25x0"
+  },
+  {
+    "theorem": "same26x0",
+    "arguments": "args26x0",
+    "body": "<{closure@src/lib.rs:52:55: 52:63} as Fn<(u32,)>>::call",
+    "args": [],
+    "case": "uorx-case same26x0"
+  },
+  {
+    "theorem": "same27x0",
+    "arguments": "args27x0",
+    "body": "mul_wide",
+    "args": [
+      "(ctor Mir::Value.int 16 false 0)",
+      "(ctor Mir::Value.int 16 false 1)"
+    ],
+    "case": "uorx-case same27x0"
+  },
+  {
+    "theorem": "same27x1",
+    "arguments": "args27x1",
+    "body": "mul_wide",
+    "args": [
+      "(ctor Mir::Value.int 16 false 1)",
+      "(ctor Mir::Value.int 16 false 65535)"
+    ],
+    "case": "uorx-case same27x1"
+  },
+  {
+    "theorem": "same27x2",
+    "arguments": "args27x2",
+    "body": "mul_wide",
+    "args": [
+      "(ctor Mir::Value.int 16 false 65535)",
+      "(ctor Mir::Value.int 16 false 0)"
+    ],
+    "case": "uorx-case same27x2"
+  },
+  {
+    "theorem": "same28x0",
+    "arguments": "args28x0",
+    "body": "tuple_swap",
+    "args": [
+      "(ctor Mir::Value.int 8 false 0)",
+      "(ctor Mir::Value.int 8 false 1)"
+    ],
+    "case": "uorx-case same28x0"
+  },
+  {
+    "theorem": "same28x1",
+    "arguments": "args28x1",
+    "body": "tuple_swap",
+    "args": [
+      "(ctor Mir::Value.int 8 false 1)",
+      "(ctor Mir::Value.int 8 false 255)"
+    ],
+    "case": "uorx-case same28x1"
+  },
+  {
+    "theorem": "same28x2",
+    "arguments": "args28x2",
+    "body": "tuple_swap",
+    "args": [
+      "(ctor Mir::Value.int 8 false 255)",
+      "(ctor Mir::Value.int 8 false 0)"
+    ],
+    "case": "uorx-case same28x2"
+  },
+  {
+    "theorem": "same29x0",
+    "arguments": "args29x0",
+    "body": "to_float_and_back",
+    "args": [
+      "(ctor Mir::Value.int 32 false 0)"
+    ],
+    "case": "uorx-case same29x0"
+  },
+  {
+    "theorem": "same29x1",
+    "arguments": "args29x1",
+    "body": "to_float_and_back",
+    "args": [
+      "(ctor Mir::Value.int 32 false 1)"
+    ],
+    "case": "uorx-case same29x1"
+  },
+  {
+    "theorem": "same29x2",
+    "arguments": "args29x2",
+    "body": "to_float_and_back",
+    "args": [
+      "(ctor Mir::Value.int 32 false 4294967295)"
+    ],
+    "case": "uorx-case same29x2"
+  },
+  {
+    "theorem": "same30x0",
+    "arguments": "args30x0",
+    "body": "triangle",
+    "args": [
+      "(ctor Mir::Value.int 8 false 0)"
+    ],
+    "case": "uorx-case same30x0"
+  },
+  {
+    "theorem": "same30x1",
+    "arguments": "args30x1",
+    "body": "triangle",
+    "args": [
+      "(ctor Mir::Value.int 8 false 1)"
+    ],
+    "case": "uorx-case same30x1"
+  },
+  {
+    "theorem": "same30x2",
+    "arguments": "args30x2",
+    "body": "triangle",
+    "args": [
+      "(ctor Mir::Value.int 8 false 255)"
+    ],
+    "case": "uorx-case same30x2"
+  },
+  {
+    "theorem": "same31x0",
+    "arguments": "args31x0",
+    "body": "generic",
+    "args": [
+      "(ctor Mir::Value.int 64 false 0)",
+      "(ctor Mir::Value.boolean true)"
+    ],
+    "case": "uorx-case same31x0"
+  },
+  {
+    "theorem": "same31x1",
+    "arguments": "args31x1",
+    "body": "generic",
+    "args": [
+      "(ctor Mir::Value.int 64 false 1)",
+      "(ctor Mir::Value.boolean false)"
+    ],
+    "case": "uorx-case same31x1"
+  },
+  {
+    "theorem": "same31x2",
+    "arguments": "args31x2",
+    "body": "generic",
+    "args": [
+      "(ctor Mir::Value.int 64 false 18446744073709551615)",
+      "(ctor Mir::Value.boolean true)"
+    ],
+    "case": "uorx-case same31x2"
+  },
+  {
+    "theorem": "same32x0",
+    "arguments": "args32x0",
+    "body": "manhattan",
+    "args": [
+      "(ctor Mir::Value.int 32 true 0)",
+      "(ctor Mir::Value.int 32 true 1)"
+    ],
+    "case": "uorx-case same32x0"
+  },
+  {
+    "theorem": "same32x1",
+    "arguments": "args32x1",
+    "body": "manhattan",
+    "args": [
+      "(ctor Mir::Value.int 32 true 1)",
+      "(ctor Mir::Value.int 32 true 2147483647)"
+    ],
+    "case": "uorx-case same32x1"
+  },
+  {
+    "theorem": "same32x2",
+    "arguments": "args32x2",
+    "body": "manhattan",
+    "args": [
+      "(ctor Mir::Value.int 32 true 2147483647)",
+      "(ctor Mir::Value.int 32 true 2147483648)"
+    ],
+    "case": "uorx-case same32x2"
+  },
+  {
+    "theorem": "same32x3",
+    "arguments": "args32x3",
+    "body": "manhattan",
+    "args": [
+      "(ctor Mir::Value.int 32 true 2147483648)",
+      "(ctor Mir::Value.int 32 true 4294967295)"
+    ],
+    "case": "uorx-case same32x3"
+  },
+  {
+    "theorem": "same32x4",
+    "arguments": "args32x4",
+    "body": "manhattan",
+    "args": [
+      "(ctor Mir::Value.int 32 true 4294967295)",
+      "(ctor Mir::Value.int 32 true 0)"
+    ],
+    "case": "uorx-case same32x4"
+  },
+  {
+    "theorem": "same33x0",
+    "arguments": "args33x0",
+    "body": "bytes",
+    "args": [
+      "(ctor Mir::Value.int 32 false 0)"
+    ],
+    "case": "uorx-case same33x0"
+  },
+  {
+    "theorem": "same33x1",
+    "arguments": "args33x1",
+    "body": "bytes",
+    "args": [
+      "(ctor Mir::Value.int 32 false 1)"
+    ],
+    "case": "uorx-case same33x1"
+  },
+  {
+    "theorem": "same33x2",
+    "arguments": "args33x2",
+    "body": "bytes",
+    "args": [
+      "(ctor Mir::Value.int 32 false 4294967295)"
+    ],
+    "case": "uorx-case same33x2"
+  },
+  {
+    "theorem": "same34x0",
+    "arguments": "args34x0",
+    "body": "core::num::<impl at library/core/src/num/mod.rs:1317:1: 1317:9>::wrapping_sub",
+    "args": [],
+    "case": "uorx-case same34x0"
+  },
+  {
+    "theorem": "same35x0",
+    "arguments": "args35x0",
+    "body": "core::num::<impl at library/core/src/num/mod.rs:449:1: 449:9>::abs_diff",
+    "args": [],
+    "case": "uorx-case same35x0"
+  },
+  {
+    "theorem": "same36x0",
+    "arguments": "args36x0",
+    "body": "i32::MIN",
+    "args": [],
+    "case": "uorx-case same36x0"
+  },
+  {
+    "theorem": "same37x0",
+    "arguments": "args37x0",
+    "body": "i64::MIN",
+    "args": [],
+    "case": "uorx-case same37x0"
+  },
+  {
+    "theorem": "same38x0",
+    "arguments": "args38x0",
+    "body": "i16::MIN",
+    "args": [],
+    "case": "uorx-case same38x0"
+  }
+]

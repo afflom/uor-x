@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Run every fixture case on uor-x's evaluator guest, through the rust κ-root, and compare each
-// outcome with the one fixtures/tally.sh found by running the same case with Lean's compiler.
+// outcome with the one fixtures/tally.sh found by running the same case with Lean's compiler (outcomes.json).
 //
 //   node rust/fixtures/guest.mjs CATALOG STORE
 //
@@ -10,7 +10,7 @@
 // The request is the vectors facet, whose answer LexLean reads (app/host/model.mjs vectorsOf); library bodies
 // load from the κ store as the run asks (app/host/library.mjs), in a session from the catalog's rust checkpoint. When the guest traps, app/host/reference.mjs answers the same
 // request on the reference evaluator, to compare with. Exits 1 when any case differs or a unit traps.
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { container, definesOf } from "../../app/host/unit.mjs";
@@ -22,14 +22,15 @@ const VECTORS = "text/x-lexlean;facet=vectors";
 // A vector's request is the test request `test <name>` (App.Export).
 const TEST = "test ";
 const SCOPE = "fixtures.lexlean.toml";
-const FIXTURES = [["core-bool", "CoreBool"], ["walk", "Walk"], ["corpus", "Corpus"], ["accept", "Accept"]];
+const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
+// The fixtures: each directory here with a fixture.json ({name, module}), which the front end writes beside the
+// fixture's cases.json.
+const FIXTURES = readdirSync(here, { withFileTypes: true })
+  .filter((d) => d.isDirectory() && existsSync(join(here, d.name, "fixture.json")))
+  .map((d) => readJson(join(here, d.name, "fixture.json")));
 
-// tally.sh's outcomes: "<fixture> <case> | <tag>[ | DIFFERS ...]", the tag before any detail.
-const tally = new Map();
-for (const line of readFileSync(join(here, "outcomes.txt"), "utf8").split("\n").filter(Boolean)) {
-  const [head, tag] = line.split(" | ");
-  tally.set(head, tag.split(":")[0]);
-}
+// tally.sh's outcomes (outcomes.json): each case's outcome through core, by fixture and case; the kind is the tag.
+const tally = new Map(readJson(join(here, "outcomes.json")).map((row) => [`${row.fixture} ${row.case}`, row.outcome.kind]));
 // A guest response is "pass <outcome>" or "fail <outcome>"; its first word after that is the tag.
 const tagOf = (response) => response.split(" ")[1];
 const KIN = { raised: "panicked" }; // core's word for a Rust panic
@@ -46,8 +47,8 @@ const modulesOf = (mod) => {
 };
 
 let bad = 0;
-for (const [fx, mod] of FIXTURES) {
-  const cases = JSON.parse(readFileSync(join(here, `${fx}-cases.json`), "utf8"));
+for (const { name: fx, module: mod } of FIXTURES) {
+  const cases = readJson(join(here, fx, "cases.json"));
   const { defines, names } = definesOf("rust", SCOPE, modulesOf(mod));
   const bytes = container({
     name: mod, language: "rust", program: "cases", defines,
