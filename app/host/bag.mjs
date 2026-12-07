@@ -6,7 +6,9 @@
 // one BagIt 1.0 bag (RFC 8493) in a ZIP archive, with the same layout and
 // bytes as the model's own `application/zip` facet (App.Bundle.Bag):
 // bagit.txt, bag-info.txt, manifest-sha256.txt, manifest-sha512.txt, then the
-// payload, each entry stored (method 0) with a fixed DOS time of zero.
+// payload, each entry stored (method 0) with a fixed DOS time of zero. An archive past the classic records' widths
+// (an entry or offset of 4 GiB, or 65,535 entries) takes APPNOTE's ZIP64 extensions for just the fields that
+// overflow, so no bag is too large for its format; a bag within them has the model's bytes exactly.
 //
 // A one-unit bag's payload paths are data/<media type>, exactly as the model
 // writes them; a many-unit bag's are data/<unit>/<media type>.
@@ -28,10 +30,12 @@ const CRC_TABLE = (() => {
   return t;
 })();
 
+// The register starts as all ones and the result is complemented (ISO-HDLC's init and xorout).
+const CRC_ONES = 2 ** (BYTE_BITS * Uint32Array.BYTES_PER_ELEMENT) - 1;
 export function crc32(bytes) {
-  let c = 0xffffffff;
+  let c = CRC_ONES;
   for (const b of bytes) c = CRC_TABLE[(c ^ b) & (CRC_TABLE.length - 1)] ^ (c >>> BYTE_BITS);
-  return (c ^ 0xffffffff) >>> 0;
+  return (c ^ CRC_ONES) >>> 0;
 }
 
 const hex = (algorithm, bytes) => createHash(algorithm).update(bytes).digest("hex");
@@ -46,6 +50,11 @@ export const ZIP = {
     ["commentLength", 2], ["disk", 2], ["internal", 2], ["external", 4], ["offset", 4]],
   end: [["signature", 4, 0x06054b50], ["disk", 2], ["centralDisk", 2], ["diskEntries", 2], ["entries", 2],
     ["centralSize", 4], ["centralOffset", 4], ["commentLength", 2]],
+  // ZIP64 (4.3.14, 4.3.15, 4.5.3): the end record and its locator, and the extra field's header.
+  end64: [["signature", 4, 0x06064b50], ["recordSize", 8], ["madeBy", 2], ["needed", 2], ["disk", 4], ["centralDisk", 4],
+    ["diskEntries", 8], ["entries", 8], ["centralSize", 8], ["centralOffset", 8]],
+  locator64: [["signature", 4, 0x07064b50], ["endDisk", 4], ["endOffset", 8], ["disks", 4]],
+  extra64: [["tag", 2, 0x0001], ["size", 2]],
 };
 /** Where `field` starts in a `record` of ZIP. */
 export const offsetOf = (record, field) => {
@@ -62,6 +71,10 @@ const most = (record, field) => 2 ** (BYTE_BITS * widthOf(record, field)) - 1;
 // (time 0; date 0x0021 = 1980-01-01, the first day a DOS date can name).
 const VERSION_1_0 = 10;
 const DOS_EPOCH_DATE = 0x0021;
+// 4.4.3.2: version 4.5 is the least that reads ZIP64 records.
+const VERSION_4_5 = 45;
+// A ZIP64 value is 8 bytes (4.5.3).
+const WIDE = 8;
 
 function le(width, value) {
   const out = new Uint8Array(width);
@@ -82,23 +95,47 @@ function concat(parts) {
 
 const bytesOf = (x) => (typeof x === "string" ? enc.encode(x) : x);
 
-/** A ZIP archive of stored entries, as App.Bundle.Archive writes it. */
+/**
+ * `values` for a classic `record`, with each of `wide` (field names, in APPNOTE's order) that its field cannot hold
+ * set to all ones, and those values: what a ZIP64 record or extra field then holds instead.
+ */
+function fitted(name, values, wide) {
+  const over = wide.filter((field) => values[field] >= most(name, field));
+  return { values: { ...values, ...Object.fromEntries(over.map((field) => [field, most(name, field)])) }, over: over.map((field) => values[field]) };
+}
+
+/** A ZIP64 extra field holding `values`, each 8 bytes, or nothing when there are none. */
+const extra64 = (values) => (values.length ? concat([record("extra64", { size: WIDE * values.length }), ...values.map((v) => le(WIDE, v))]) : new Uint8Array());
+
+/** A ZIP archive of stored entries, as App.Bundle.Archive writes it, with ZIP64 records where a field overflows. */
 export function archive(entries) {
-  if (entries.length > most("end", "entries")) throw new Error(`more than ${most("end", "entries")} entries needs ZIP64, which this writer does not emit`);
   const locals = [], central = [];
   let offset = 0;
   for (const { name, data } of entries) {
     const n = bytesOf(name), d = bytesOf(data);
-    if (offset > most("central", "offset") || d.length > most("local", "size")) throw new Error("an entry this far or this large needs ZIP64");
-    const fields = { needed: VERSION_1_0, date: DOS_EPOCH_DATE, crc: crc32(d), compressed: d.length, size: d.length, nameLength: n.length };
-    const header = concat([record("local", fields), n]);
-    central.push(concat([record("central", { ...fields, madeBy: VERSION_1_0, offset }), n]));
+    const plain = { date: DOS_EPOCH_DATE, crc: crc32(d), compressed: d.length, size: d.length, nameLength: n.length };
+    // A local header's extra field holds both sizes when either overflows (4.5.3); a central one, what overflows.
+    const sizes = fitted("local", plain, ["size", "compressed"]);
+    const big = sizes.over.length > 0;
+    const local = big ? { values: { ...plain, size: most("local", "size"), compressed: most("local", "compressed") }, over: [d.length, d.length] } : { values: plain, over: [] };
+    const at = fitted("central", { ...plain, offset }, ["size", "compressed", "offset"]);
+    const needed = big || at.over.length ? VERSION_4_5 : VERSION_1_0;
+    const localExtra = extra64(local.over), centralExtra = extra64(at.over);
+    const header = concat([record("local", { ...local.values, needed, extraLength: localExtra.length }), n, localExtra]);
+    central.push(concat([record("central", { ...at.values, needed, madeBy: needed, extraLength: centralExtra.length }), n, centralExtra]));
     locals.push(header, d);
     offset += header.length + d.length;
   }
   const centralBytes = concat(central);
-  return concat([...locals, centralBytes, record("end", {
-    diskEntries: entries.length, entries: entries.length, centralSize: centralBytes.length, centralOffset: offset })]);
+  const totals = { diskEntries: entries.length, entries: entries.length, centralSize: centralBytes.length, centralOffset: offset };
+  const end = fitted("end", totals, ["diskEntries", "entries", "centralSize", "centralOffset"]);
+  if (!end.over.length) return concat([...locals, centralBytes, record("end", totals)]);
+  const end64At = offset + centralBytes.length;
+  return concat([...locals, centralBytes,
+    record("end64", { ...totals, recordSize: fixedSize("end64") - offsetOf("end64", "madeBy"), madeBy: VERSION_4_5, needed: VERSION_4_5 }),
+    // The archive is one disk: the end records sit on its first (number 0), of 1 in all.
+    record("locator64", { endOffset: end64At, disks: 1 }),
+    record("end", end.values)]);
 }
 
 /**
