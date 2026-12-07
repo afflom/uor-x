@@ -30,7 +30,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:00ad3b95d8c4347f4c8f6286f5290bb8e7f64235d441c5822f57643aa6e6302f",
+  kappa: "blake3:2a8d000eb51353cdbabdfa7237e14d651d433268554c5ab3e6c8bd70cbf330d7",
 });
 
 /** The evaluator guest's bytes, admitted only when they have the pinned κ. */
@@ -181,7 +181,11 @@ export function encodeProgram(snapshot, { jets = JETS } = {}) {
 
   const functions = order.map((name) => {
     const { d, module: here } = declared.get(name);
-    let slots = d.parameters.length;
+    // A binder's slot is the first not held by a binder in scope, so a let's body or a branch frees its slots when it
+    // ends and the branches of a match share theirs; `slots` is the most any point of the body holds.
+    let next = d.parameters.length, slots = next;
+    const bind = () => { const slot = next; next += 1; slots = Math.max(slots, next); return slot; };
+    const scoped = (compileIn) => { const before = next; const node = compileIn(); next = before; return node; };
     const compile = (t, env) => {
       const go = (x) => compile(x, env);
       switch (t.kind) {
@@ -215,14 +219,14 @@ export function encodeProgram(snapshot, { jets = JETS } = {}) {
         case "if": return emit(KIND.if, go(t.condition), go(t.then_value), go(t.else_value));
         case "and": case "or": case "add": case "beq": case "ble": case "blt": return emit(KIND[t.kind], go(t.left), go(t.right));
         case "not": return emit(KIND.not, go(t.value));
-        case "let": { const value = go(t.value); const slot = slots; slots += 1; return emit(KIND.let, slot, value, compile(t.body, new Map(env).set(t.binder.name, slot))); }
+        case "let": { const value = go(t.value); return scoped(() => { const slot = bind(); return emit(KIND.let, slot, value, compile(t.body, new Map(env).set(t.binder.name, slot))); }); }
         case "match": {
           const scrutinee = go(t.scrutinee);
-          const branches = t.branches.map((b) => {
+          const branches = t.branches.map((b) => scoped(() => {
             const scope = new Map(env);
-            const taken = b.binders.map((binder) => { const slot = slots; slots += 1; scope.set(binder, slot); return slot; });
+            const taken = b.binders.map((binder) => { const slot = bind(); scope.set(binder, slot); return slot; });
             return { tag: tagOf(constructorName(here, b.constructor)), taken, body: compile(b.body, scope) };
-          });
+          }));
           const slotLists = branches.map((b) => list(b.taken));
           return emit(KIND.match, scrutinee, list(branches.flatMap((b, i) => [b.tag, b.body, b.taken.length, slotLists[i]])), branches.length);
         }

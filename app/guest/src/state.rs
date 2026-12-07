@@ -370,7 +370,7 @@ pub fn read(bytes: &[u8], program: &[u8; 32]) -> V {
                     let p = r.leb();
                     items.push(earlier(&values, p));
                 }
-                V::Ctor(tag, Rc::new(items))
+                V::Ctor(tag, Rc::new(items.into()))
             }
             RECORD => {
                 let n = r.leb();
@@ -380,7 +380,7 @@ pub fn read(bytes: &[u8], program: &[u8; 32]) -> V {
                     let p = r.leb();
                     fields.push((field, earlier(&values, p)));
                 }
-                V::Rec(Rc::new(fields))
+                V::Rec(Rc::new(fields.into()))
             }
             _ => trap(),
         };
