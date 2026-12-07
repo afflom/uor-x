@@ -3,7 +3,7 @@
 // vectors only show that the guest links and answers. These show that it runs programs.
 //
 // examples/checks.json lists the units, in a plan's fields (host/convert.mjs), each with what it must show:
-//   "expect": "pass"                every test of the unit passes
+//   "expect": "pass"                every test of the unit passes, run with the least fuel it needs (leastFuel)
 //   "expect": {"same": {...}}       its answer is byte-identical to the answer for the same unit with these
 //                                   fields replaced (a unit of its own bodies against the whole linked program)
 // A unit's definitions are the data definitions of its `modules` (a module, or a module and every module inside
@@ -16,6 +16,7 @@
 // reads (host/model.mjs vectorsOf). When a guest traps, the reference evaluator (host/reference.mjs) answers the
 // same unit, loading the same library, to compare with.
 import { readFileSync } from "node:fs";
+import { kappa } from "prism-code";
 import { resolve } from "node:path";
 import { container, definesOf } from "./unit.mjs";
 import { withLibrary } from "./library.mjs";
@@ -32,7 +33,7 @@ const firstLine = (answer) => Buffer.from(answer).toString().split("\n")[0];
 export function requestOf(unit, base, library) {
   const cases = unit.cases && JSON.parse(readFileSync(resolve(base, unit.cases), "utf8"));
   const testList = cases?.filter((c) => c.args.length === 0 && !library?.has(c.body)).map((c) => ({ name: c.body, body: c.body, expectsPanic: false }));
-  const { defines, names } = definesOf(unit.member, unit.scope ?? "lexlean.toml", unit.modules ?? []);
+  const { defines, names } = definesOf(unit.member, unit.scope, unit.modules);
   const bytes = container({
     ...unit,
     defines,
@@ -52,24 +53,55 @@ async function answerOf(root, library, { request, preload }) {
   }
 }
 
-/** True when a vectors `answer` of the unit `name` holds tests and every one passes. */
-const passes = (answer, name) => {
-  const responses = vectorsOf(answer, name).map((v) => v.response);
-  return responses.length > 0 && responses.every((r) => r.startsWith(PASS));
-};
+/** The responses of a vectors `answer` of the unit `name`. */
+const responsesOf = (answer, name) => vectorsOf(answer, name).map((v) => v.response);
+/** True when `responses` hold tests and every one passes. */
+const passes = (responses) => responses.length > 0 && responses.every((r) => r.startsWith(PASS));
+
+/**
+ * The least fuel, a power of two, with which the "pass" `unit` (its paths relative to `base`) passes on the root
+ * `root` with `library`, when `run(u)` answers its variant `u`: the fuel it is checked with, measured rather than
+ * stated. A test's response with no fuel at all is that of a run that stopped for want of fuel, and more fuel never
+ * changes a finished outcome (core's fuel law), so the fuel is doubled from 1 while some test still gives that
+ * response; a test that finishes without passing is refused. The fuel is a pure function of the root, the library
+ * and the unit, so `store` keeps it under their κ, and a unit measured before is run once, with it. Returns
+ * { fuel, got }, `got` what `run` gave for that fuel.
+ */
+export async function leastFuel(unit, base, { root, library, store }, run) {
+  const unfuelled = kappa(requestOf({ ...unit, fuel: 0 }, base, library).request);
+  const key = kappa(new TextEncoder().encode(`uor-x/least-fuel/1\n${root.root}\n${library?.label ?? ""}\n${unfuelled}`));
+  const kept = store.bound(key) && store.get(store.bound(key));
+  if (kept && kappa(kept) === store.bound(key)) {
+    const fuel = Number(new TextDecoder().decode(kept));
+    const got = await run({ ...unit, fuel });
+    if (!passes(responsesOf(got.answer, unit.name))) throw new Error(`the unit ${unit.name} does not pass with the fuel measured for it, ${fuel}`);
+    return { fuel, got };
+  }
+  const starved = responsesOf((await run({ ...unit, fuel: 0 })).answer, unit.name);
+  for (let fuel = 1; ; fuel *= 2) {
+    const got = await run({ ...unit, fuel });
+    const responses = responsesOf(got.answer, unit.name);
+    if (passes(responses)) {
+      store.bind(key, store.put(new TextEncoder().encode(String(fuel))));
+      return { fuel, got };
+    }
+    const failed = responses.find((r, i) => !r.startsWith(PASS) && r !== starved[i]);
+    if (failed !== undefined || responses.length !== starved.length) throw new Error(`the unit ${unit.name} does not pass: ${failed}`);
+  }
+}
 
 /**
  * The state a session of the opened root `root` (host/kappa.mjs openRoot) holds after the "pass" `units`, run in
- * order in that one session: its checkpoint. A session keeps what a unit leaves for the next (App.Session: every
- * library body it decoded, and the realm its language's prelude leaves), so the first unit of each language is sent
- * with every body of its library, and no later unit has to ask for one. A realm is kept with the fuel of the unit
- * that made it and reused by a unit of that fuel or more, so each unit is run with the least fuel, by doubling
- * from 1, under which it passes, and the state of that run is kept. The unit must pass with its own fuel first,
- * which bounds the doubling.
+ * order in that one session: its checkpoint, and each unit's fuel (`leastFuel`). A
+ * session keeps what a unit leaves for the next (App.Session: every library body it decoded, and the realm its
+ * language's prelude leaves), so the first unit of each language is sent with every body of its library, and no
+ * later unit has to ask for one. A realm is kept with the fuel of the unit that made it and reused by a unit of that
+ * fuel or more, so each unit is run with the least fuel under which it passes, and the state of that run is kept.
  */
-export async function warmState(units, base, { root, libraryFor }) {
+export async function warmState(units, base, { root, libraryFor, store }) {
   let state = null;
   const warmed = new Set();
+  const fuels = new Map();
   for (const unit of units) {
     const library = libraryFor(unit.language);
     const every = library && !warmed.has(library.label) ? library.paths() : [];
@@ -79,27 +111,23 @@ export async function warmState(units, base, { root, libraryFor }) {
       const answer = Buffer.from(await withLibrary(session.step, library, request, [...preload, ...every]));
       return { answer, state: session.state() };
     };
-    if (!passes((await run(unit)).answer, unit.name)) throw new Error(`the warm-up unit ${unit.name} does not pass`);
-    for (let fuel = 1; ; fuel *= 2) {
-      const got = await run({ ...unit, fuel });
-      if (passes(got.answer, unit.name)) {
-        state = got.state;
-        break;
-      }
-    }
+    const { fuel, got } = await leastFuel(unit, base, { root, library, store }, run);
+    state = got.state;
+    fuels.set(unit.name, fuel);
     if (library) warmed.add(library.label);
   }
-  return state ?? (await root.open()).state();
+  return { state: state ?? (await root.open()).state(), fuels };
 }
 
 /**
  * Check `units` (checks.json entries of the languages `root` reads) on the opened root. `libraryFor(language)`
  * gives a language's opened library or null; `snapshot` is the root's LexLean snapshot, for the reference
- * evaluator. Returns one { unit, ok, detail } per unit.
+ * evaluator; `fuels` the fuel `leastFuel` measured for a unit, by name. Returns one { unit, ok, detail } per unit.
  */
-export async function checkUnits(units, base, { root, libraryFor, snapshot }) {
+export async function checkUnits(units, base, { root, libraryFor, snapshot, fuels = new Map() }) {
   const results = [];
-  for (const unit of units) {
+  for (const given of units) {
+    const unit = fuels.has(given.name) ? { ...given, fuel: fuels.get(given.name) } : given;
     const library = libraryFor(unit.language);
     const run = (u) => answerOf(root, library, requestOf(u, base, library));
     const got = await run(unit);
@@ -114,7 +142,7 @@ export async function checkUnits(units, base, { root, libraryFor, snapshot }) {
         detail += `; the reference evaluator refuses it too (${error.message})`;
       }
     } else if (unit.expect === "pass") {
-      const responses = vectorsOf(got.answer, unit.name).map((v) => v.response);
+      const responses = responsesOf(got.answer, unit.name);
       const failed = responses.filter((r) => !r.startsWith(PASS));
       if (!responses.length) detail = `no test ran: ${firstLine(got.answer)}`;
       else if (failed.length) detail = `${failed.length} of ${responses.length} tests fail: ${failed[0]}`;

@@ -18,9 +18,12 @@ function lexlean(member, scope, args) {
   return execFileSync("sh", [join(WORKSPACE, "tools/lx.sh"), member, "--project", scope, ...args], { maxBuffer: Infinity, stdio: ["ignore", "pipe", "inherit"] });
 }
 
+/** A member's own project file, the scope a unit's modules are read in unless it names another. */
+export const PROJECT = "lexlean.toml";
+
 const snapshots = new Map();
 /** The semantic snapshot of every module of `member`'s project `scope` (`lexlean snapshot --all`), read once. */
-export function snapshot(member, scope = "lexlean.toml") {
+export function snapshot(member, scope = PROJECT) {
   const key = `${member}/${scope}`;
   if (!snapshots.has(key)) snapshots.set(key, JSON.parse(lexlean(member, scope, ["snapshot", "--all"])));
   return snapshots.get(key);
@@ -43,7 +46,7 @@ function readerScope() {
     // An interrupted process removes them too (a killed one leaves them, gitignored, for the next to ignore).
     for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => process.exit(128 + os.constants.signals[signal]));
     mkdirSync(join(project, READER), { recursive: true });
-    execFileSync("python3", [join(WORKSPACE, "tools/project.py"), "--beside", join(project, "lexlean.toml"), join(project, scope), READER], { stdio: ["ignore", "ignore", "inherit"] });
+    execFileSync("python3", [join(WORKSPACE, "tools/project.py"), "--beside", join(project, PROJECT), join(project, scope), READER], { stdio: ["ignore", "ignore", "inherit"] });
     reader = scope;
   }
   return reader;

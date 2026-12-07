@@ -17,7 +17,7 @@
 // records (library bodies) and `absent` records (paths no library holds) when a run asks for them
 // (host/library.mjs); a unit never carries them itself.
 import { readFileSync } from "node:fs";
-import { definitionsOf, snapshot } from "./model.mjs";
+import { definitionsOf, PROJECT, snapshot } from "./model.mjs";
 import { string as str, strings } from "./term.mjs";
 
 /**
@@ -25,7 +25,7 @@ import { string as str, strings } from "./term.mjs";
  * `scope`, as { name, text } (the `defines` of container()), and `names`, every string literal they hold (the
  * library paths a host can send with the first round).
  */
-export function definesOf(member, scope, modules) {
+export function definesOf(member, scope = PROJECT, modules = []) {
   const found = definitionsOf(snapshot(member, scope), modules);
   return { defines: found.map(({ name, text }) => ({ name, text })), names: [...new Set(found.flatMap((d) => strings(d.body)))] };
 }
@@ -70,7 +70,7 @@ export function container({ name, language = "core", defines = [], program, stru
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const a = { modules: [], manifests: [], scope: "lexlean.toml" };
+  const a = { modules: [], manifests: [], scope: PROJECT };
   const argv = process.argv.slice(2);
   const FLAG = "--";
   for (let i = 0; i < argv.length; i += 2) {

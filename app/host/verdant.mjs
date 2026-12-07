@@ -83,8 +83,8 @@ export async function openKappa(label, store, { library = null, checkpoint = nul
   return { root: label, session: app.session, dispatch, answer, acceptance: app.acceptance, open: app.open };
 }
 
-/** The root each language of a unit needs: none and core read with the core root. */
-export const ROOT_OF = { none: "core", core: "core", rust: "rust", javascript: "javascript" };
+/** The root a unit's language needs, where it is not the language's own: a unit of no language reads with core's. */
+export const ROOT_OF = { none: "core" };
 
 /**
  * Open a κ catalog (host/roots.mjs writes it): `{ rootFor(language) }` gives the opened root for a

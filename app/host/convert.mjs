@@ -3,6 +3,8 @@
 //
 //   node app/host/convert.mjs PLAN.json OUT.zip --catalog CATALOG.json --store DIR [--types t1,t2,...]
 //
+// Without --types, a unit is converted to every facet its root lists but the bundle (its own bag).
+//
 // PLAN.json lists the units: [{ "name", "language", "member", "scope", "modules": [...], "program", "tests",
 // "structureJson", "structure", "manifests": [...], "fuel" }], with file paths relative to the plan's directory
 // (the fields of host/unit.mjs): a unit's definitions are those of its `modules` in LexLean's snapshot of the
@@ -16,34 +18,35 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { container, definesOf } from "./unit.mjs";
-import { programBag } from "./bag.mjs";
+import { BAG_MEDIA_TYPE, programBag } from "./bag.mjs";
 import { folderStore, openCatalog } from "./verdant.mjs";
 
 // The prefix every refusal answer starts with (App.Container, App.Generate).
 const REFUSED = Buffer.from("refused: ");
 
-const FACETS = [
-  "text/x-lexlean;facet=behaviour",
-  "text/tab-separated-values",
-  "text/spdx",
-  "text/x-lexlean;facet=effects",
-  "text/x-lexlean;facet=vectors",
-];
+/**
+ * The media types of the facets `root` answers, in its order: an empty request lists them (App.Generate listing),
+ * a line each. The bundle facet is the unit's own bag, which the program's bag holds the parts of, so it is left out.
+ */
+async function facetsOf(root) {
+  const listing = Buffer.from(await root.dispatch(new Uint8Array())).toString();
+  return listing.split("\n").filter((type) => type && type !== BAG_MEDIA_TYPE);
+}
 
-export async function convert(plan, base, { rootFor, types = FACETS }) {
+export async function convert(plan, base, { rootFor, types }) {
   const units = new Map();
   for (const unit of plan) {
     const at = (p) => resolve(base, p);
     const bytes = container({
       ...unit,
-      defines: unit.modules?.length ? definesOf(unit.member, unit.scope ?? "lexlean.toml", unit.modules).defines : [],
+      defines: unit.modules?.length ? definesOf(unit.member, unit.scope, unit.modules).defines : [],
       // as the plan names them, so a unit's bytes (and its SPDX namespace) do not depend on where the plan is
       manifests: (unit.manifests || []).map((path) => ({ path, bytes: readFileSync(at(path)) })),
       structureJson: unit.structureJson && at(unit.structureJson),
     });
     const root = await rootFor(unit.language ?? "core");
     const facets = [];
-    for (const type of types) {
+    for (const type of types ?? (await facetsOf(root))) {
       const answer = Buffer.from(await root.dispatch(new Uint8Array(Buffer.concat([Buffer.from(type + "\n"), bytes]))));
       if (Buffer.from(answer.subarray(0, REFUSED.length)).equals(REFUSED)) throw new Error(`${unit.name} ${type}: ${answer.toString()}`);
       facets.push([type, answer]);

@@ -82,7 +82,7 @@ read is refused with `refused: this uor-x holo does not read a <language> progra
 
 ```sh
 cd app/host && npm install && cd ../..    # prism-code 0.11.14, the runtime Verdant Engine vendors
-sh tools/roots.sh /tmp/uor-x-kappa /tmp/uor-x-roots   # κ objects and the core, rust and javascript roots
+sh tools/roots.sh /tmp/uor-x-kappa /tmp/uor-x-roots   # κ objects and a root per App.Language variant
 node app/host/convert.mjs app/host/examples/workspace.plan.json OUT.zip \
   --catalog /tmp/uor-x-roots/catalog.json --store /tmp/uor-x-kappa
 python3 app/host/check-bag.py OUT.zip
@@ -94,13 +94,13 @@ in `docs/kappa-root.md`). An object is a definition together with any definition
 it back. It names every object it calls by κ, so the objects form a Merkle graph and a change
 re-addresses only what rests on it. LexLean takes the semantic snapshot of app/, which holds every member
 it imports, and `host/roots.mjs` stores the objects each language's application reaches and its root,
-opens the root and replays its 3 acceptance vectors. Then it runs real units of the root's languages
+opens the root and replays its acceptance vectors. Then it runs real units of the root's languages
 on the guest (`host/check.mjs`, units in `host/examples/checks.json`; the `JsTrue` unit,
 `host/lexlean/src/JsTrue.lex.tex`, is the syntax of `host/examples/js-true/one.js`), loading library bodies as the
 runs ask for them. Each unit's vectors answer is a LexLean module, and LexLean reads it back
 (`host/model.mjs` vectorsOf, in the host's own project `host/lexlean`). `catalog.json` names a root only if every check passes, and otherwise
-`tools/roots.sh` exits 1 and says why. With rust it then runs every Rust fixture case on the rust
-root and compares each with the tally (`rust/fixtures/guest.mjs`). When the guest traps,
+`tools/roots.sh` exits 1 and says why. Its languages are App.Language's variants (`App.Language.Core`, `.Rust`,
+`.JavaScript`), read from the snapshot. When the catalog has a rust root it then runs every Rust fixture case on it and compares each with the tally (`rust/fixtures/guest.mjs`). When the guest traps,
 `host/reference.mjs` answers the same request on prism-code's reference evaluator, to compare with.
 `host/profile.mjs CATALOG STORE PROFILE_GUEST UNIT` shows where a run's steps go, by function, on the
 profiling guest that `tools/guest.sh profile` builds.
@@ -204,7 +204,9 @@ Each one is derived from the input, or comes from a named source:
   surrogates are written as the spec writes them (`hexOf` of the bytes of `D800`). Offsets past a matched token are that token's length.
 * **Fuel.** A unit's default fuel is the length of its own records plus one (`App.Container::ownLength`): the library
   bodies a run loads are not the unit's, so loading one never changes its fuel. A unit can state `fuel`. More fuel
-  never changes a finished outcome (core's fuel law).
+  never changes a finished outcome (core's fuel law), so a check unit states none: `host/check.mjs` leastFuel
+  measures the least power of two under which it passes (doubling from 1 while a test still gives the response it
+  gives with no fuel), and keeps it by κ of the root, library and unit in the store.
 * **The holo.** `App.Holo` states no request, response or allocation maximum: a request is as long as it is, and
   `run` reads its lengths from the request itself (the first newline, then each record's stated length).
 * **Bundles.** `App.Bundle.Crc` reads a byte's bits from the byte range (`Text::byteCount`), and derives CRC-32's

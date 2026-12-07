@@ -1,8 +1,7 @@
 // Host-side BagIt assembly for uor-x.
 //
-// The converter answers one unit and one media type per request, within the
-// Prism's u32 request and response bounds. A program larger than that is
-// converted unit by unit, and this module assembles the unit responses into
+// The converter answers one unit and one media type per request, so a program
+// is converted unit by unit, and this module assembles the unit responses into
 // one BagIt 1.0 bag (RFC 8493) in a ZIP archive, with the same layout and
 // bytes as the model's own `application/zip` facet (App.Bundle.Bag):
 // bagit.txt, bag-info.txt, manifest-sha256.txt, manifest-sha512.txt, then the
@@ -16,6 +15,9 @@
 import { createHash } from "node:crypto";
 
 const enc = new TextEncoder();
+
+/** A bag's media type: a ZIP archive's (IANA), as the model's bundle facet names it (App.Bundle.Bag::mediaType). */
+export const BAG_MEDIA_TYPE = "application/zip";
 
 // CRC-32 (ISO-HDLC, as ZIP uses it): the reflected polynomial, one table entry per byte value.
 const BYTE_BITS = 8;
@@ -76,9 +78,10 @@ const VERSION_4_5 = 45;
 // A ZIP64 value is 8 bytes (4.5.3).
 const WIDE = 8;
 
+const BYTE_MASK = (1n << BigInt(BYTE_BITS)) - 1n;
 function le(width, value) {
   const out = new Uint8Array(width);
-  for (let i = 0; i < width; i++) out[i] = Number((BigInt(value) >> BigInt(BYTE_BITS * i)) & BigInt(CRC_TABLE.length - 1));
+  for (let i = 0; i < width; i++) out[i] = Number((BigInt(value) >> BigInt(BYTE_BITS * i)) & BYTE_MASK);
   return out;
 }
 
