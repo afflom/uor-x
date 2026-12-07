@@ -116,7 +116,7 @@ Bounds are derived from the data instead of fixed:
 | `floatToNat` width | 1100 | 1024, the binary64 integer range |
 | observed results | depth 4, then `...` | in full; a cycle is observed as `<cycle>` |
 | regexp back reference | clamped at 10^9 | clamped one past the group count |
-| corpus runs | 60 s wall clock, 4 jobs, fuel 2*10^7 | fuel alone (Verdant's request bound), one job per processor |
+| corpus runs | 60 s wall clock, 4 jobs, fuel 2*10^7 | each program's measured fuel (`corpus/fuel.tsv`: the least power of two with which the app's driver finishes it, `harness/runner/measure-fuel.sh`), one job per processor |
 | node references | 5 s timeout | none |
 
 The prelude's ports keep their sources' constants: fdlibm's in `math.js`,
@@ -237,6 +237,7 @@ in `js/` (TypeScript 5.9.3).
 cd js
 sh authoring/build.sh                    # generate the modules and lock
 harness/runner/setup.sh                  # build the runner from the generated Lean
+harness/runner/measure-fuel.sh           # measure each program's fuel (corpus/fuel.tsv)
 harness/runner/run-corpus.sh             # run the corpus, compare, explain
 node harness/expected.mjs > corpus/expected.tsv   # regenerate node's outcomes
 harness/runner/axioms.sh && sh ../tools/lx.sh js verify   # axiom policies, then verify

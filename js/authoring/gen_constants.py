@@ -163,8 +163,6 @@ for name, cp in WHITE_SPACE.items():
 
 CONSTANTS.append(("looseEqualityRounds", 2 * 2 + 1,
                   "IsLooselyEqual: each side converts at most twice (object to primitive, boolean to number), then one comparison"))
-CONSTANTS.append(("requestFuelLimit", 2 ** 32 - 1,
-                  "Verdant (prism-code) request integers are u32: the most fuel a run is ever given"))
 CONSTANTS.append(("topLevelFunction", 0,
                   "front.mjs numbers a script's functions in pre-order: its top level is function 0"))
 CONSTANTS.append(("unitModulus", 2 ** UNIT_BITS, "2^unitBits: String.fromCharCode keeps a code mod this"))

@@ -25,7 +25,8 @@ export function lexString(text) {
 }
 
 // UTF-16 units as a string, or null when a surrogate is unpaired
-const UTF16 = new TextDecoder("utf-16le", { fatal: true });
+// ignoreBOM: a text that begins with U+FEFF keeps it (by default the decoder drops it)
+const UTF16 = new TextDecoder("utf-16le", { fatal: true, ignoreBOM: true });
 function unitsText(units) {
   try {
     return UTF16.decode(Uint16Array.from(units));

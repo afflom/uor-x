@@ -6,6 +6,8 @@
 // outcome as the observer (prelude/observe.js) renders it.
 //   node harness/guest/run.mjs CATALOG STORE FILE...
 // CATALOG and STORE are what tools/roots.sh STORE OUT javascript writes.
+// Each program is given its measured fuel (corpus/fuel.tsv,
+// harness/runner/measure-fuel.sh).
 // UORX_REQUESTS=DIR also writes each program's request to DIR/<name>.request,
 // for app/host/profile.mjs CATALOG STORE PROFILE_GUEST javascript FILE.
 import fs from "node:fs";
@@ -73,12 +75,18 @@ function outcomeOf(response) {
   return m ? String.fromCharCode(...braun(m[1])) : response;
 }
 
+// the fuel each corpus program needs, by its path under corpus/
+const corpus = path.join(here, "../../corpus");
+const fuels = new Map(fs.readFileSync(path.join(corpus, "fuel.tsv"), "utf8").split("\n").filter(Boolean).map((l) => l.split("\t")));
+
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "uorx-guest-"));
 for (const file of files) {
   const { text, index } = moduleFor("Unit", [file], true);
   const unit = path.join(tmp, "unit.lex.tex");
   fs.writeFileSync(unit, text.replace("\\end{semanticmodule}", TESTS + "\\end{semanticmodule}"));
-  const bytes = container({ name: "unit", language: "javascript", modules: [unit], program: index[0].name, tests: "tests" });
+  const fuel = fuels.get(path.relative(corpus, path.resolve(file)));
+  if (fuel === undefined) throw new Error(`${file} has no fuel: run harness/runner/measure-fuel.sh`);
+  const bytes = container({ name: "unit", language: "javascript", modules: [unit], program: index[0].name, tests: "tests", fuel });
   const request = Buffer.concat([Buffer.from("text/x-lexlean;facet=vectors\n"), bytes]);
   if (process.env.UORX_REQUESTS) fs.writeFileSync(path.join(process.env.UORX_REQUESTS, path.basename(file) + ".request"), request);
   const started = Date.now();
