@@ -5,6 +5,42 @@
 \title{Natural number addition}
 \begin{semanticmodule}
 definition{
+  name: decimalGlyphs,
+  parameters: [],
+  result: (List String),
+  body: (cons "0" (cons "1" (cons "2" (cons "3" (cons "4" (cons "5" (cons "6" (cons "7" (cons "8" (cons "9" (nil String)))))))))))
+}
+
+definition{
+  name: glyphCount,
+  parameters: [glyphs : (List String)],
+  result: Nat,
+  body: (match glyphs
+    | List.nil => 0
+    | List.cons head rest => ((glyphCount rest) + 1)),
+  recursive_argument: glyphs
+}
+
+definition{
+  name: decimalBase,
+  parameters: [],
+  result: Nat,
+  body: (glyphCount (decimalGlyphs))
+}
+
+definition{
+  name: glyphAt,
+  parameters: [glyphs : (List String), index : Nat],
+  result: String,
+  body: (match glyphs
+    | List.nil => ""
+    | List.cons head rest => (match index
+      | Nat.zero => head
+      | Nat.succ before => (glyphAt rest before))),
+  recursive_argument: glyphs
+}
+
+definition{
   name: sameBool,
   parameters: [a : Bool, b : Bool],
   result: Bool,

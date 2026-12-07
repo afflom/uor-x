@@ -29,8 +29,8 @@ Module prefix `UorXCore`. Modules:
 | --- | --- |
 | `UorXCore.Syntax` | the behaviour half: values, places, CFG, calls, outcomes, natives |
 | `UorXCore.Structure` | the structure half: packages, targets, modules, effects, tests |
-| `UorXCore.Bits` | width-checked integer prelude (from UORust Mir) |
-| `UorXCore.Float` | IEEE-754 on bit patterns in Nat (from UORust Prelude) |
+| `UorXCore.Bits` | width-checked integer prelude (from UORust Mir); the decimal glyph table |
+| `UorXCore.Float` | IEEE-754 on bit patterns in Nat (from UORust Prelude), any `e`/`m` |
 | `UorXCore.Eval` | the one evaluator, `run` |
 
 ## Behaviour (`UorXCore.Syntax`)
@@ -229,3 +229,19 @@ and `runFixed fuel program store` is `drive` with `Eval::stepStore program`.
   proves its own law.
 - `plusIsAdd : plus extra fuel = extra + fuel`; `drive<Outcome>`: a finished
   outcome is a fixed point of `drive` for every fuel.
+
+## Where core's numbers come from
+
+Core fixes no width, size, depth or fuel. Integer widths are the `bits` a value
+or type carries; float formats are the `e`/`m` of `Ty.float` and
+`Rvalue.floatBinary`, and every format constant (bias, infinity, quiet bit,
+guard widths) is computed from them; the pointer width and byte order are the
+program's (`Program.pointerWidth`, `bigEndian`). Heap and locals grow with
+their contents. Fuel is always the caller's. The decimal base is the length of
+`Bits::decimalGlyphs`, and a digit is its place there (`renderValue`,
+`Float::floatPowTen`). `Float::floatIntegral` takes a `Rounding` mode
+(`towardZero`, `down`, `up`, `halfAway`, `tiesEven`), not a numeric code.
+Census's fixed-point passes are bounded by the program's body count, and
+`decimal` by its argument. The kernel checks run each example with its
+measured fuel: the fewest steps that finish it, with one fewer shown to
+exhaust (`Checks::fuelRunsOut`).

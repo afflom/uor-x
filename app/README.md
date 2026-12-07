@@ -176,6 +176,8 @@ Each one is derived from the input, or comes from a named source:
 * **LexLean.** `tools/lexlean.sh` builds the LexLean commit prism-code pins (and so its Lean toolchain).
   `tools/project.py` writes each project from the one `lexlean init` makes, with every `[limits]` key set to the
   widest value LexLean reads (an i64): no model is bounded by a size of ours, only by its own fuel.
+* **Core.** Core fixes no width, size or fuel: widths and float formats are the program's types, the decimal
+  base is the length of `UorXCore.Bits::decimalGlyphs`, and its checks run with measured fuel (core/INTERFACE.md).
 * **Runs.** `tools/verify.sh` runs until LexLean reports nothing but axiom policies to set, with no clock.
 * **ZIP.** `host/bag.mjs` writes and `host/same-bag.mjs` reads each record from a field-and-width table laid out as
   APPNOTE.TXT does, so every offset is a sum of widths.

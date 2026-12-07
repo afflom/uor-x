@@ -32,7 +32,7 @@ theorem{
 theorem{
   name: testRunPasses,
   parameters: [],
-  statement: ((Census::passes (record Census::TestRun {test := (record Structure::Test {name := "throws", body := "thrower", expectsPanic := true}), outcome := (Eval::run 10 (Checks::sample) "thrower" (nil Syntax::Value))})) = true),
+  statement: ((Census::passes (record Census::TestRun {test := (record Structure::Test {name := "throws", body := "thrower", expectsPanic := true}), outcome := (Eval::run 1 (Checks::sample) "thrower" (nil Syntax::Value))})) = true),
   proof: reflexivity{}
 }
 definition{

@@ -102,13 +102,6 @@ structure{
 }
 
 definition{
-  name: empty,
-  parameters: [],
-  result: Structure,
-  body: (record Structure {name := 0x, version := 0x, namespace := 0x, created := 0x313937302d30312d30315430303a30303a30305a, root := 0, packages := (nil Package), targets := (nil Target), modules := (nil Module), effects := (nil Effect), tests := (nil Test)})
-}
-
-definition{
   name: packageAt,
   parameters: [packages : (List Package), index : Nat],
   result: (Option Package),

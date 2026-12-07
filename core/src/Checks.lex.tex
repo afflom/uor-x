@@ -55,31 +55,38 @@ definition{
   body: (record Syntax::Program {bodies := (cons (body "thrower" 0 1 (cons (block (nil Syntax::Statement) (ctor Syntax::Terminator.raise (i32 7)) (ctor Option.none [Syntax::Place])) (nil Syntax::Block))) (cons (body "adder" 2 3 (cons (block (cons (ctor Syntax::Statement.assign (place 0) (add (ctor Syntax::Operand.copy (record Syntax::Place {base := 1, projection := (cons (ctor Syntax::Proj.field 0) (nil Syntax::Proj))})) (ctor Syntax::Operand.copy (place 2)))) (nil Syntax::Statement)) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block))) (cons (body "main" 1 5 (cons (block (cons (ctor Syntax::Statement.assign (place 2) (ctor Syntax::Rvalue.allocate (ctor Syntax::Operand.copy (place 1)))) (cons (ctor Syntax::Statement.assign (place 4) (ctor Syntax::Rvalue.aggregate (ctor Syntax::Agg.closure "adder") (cons (ctor Syntax::Operand.copy (place 1)) (nil Syntax::Operand)))) (nil Syntax::Statement))) (callOf 3 (ctor Syntax::Callee.body "thrower") (nil Syntax::Operand) (ctor Option.some [Nat] 1) (ctor Option.some [Nat] 2)) (ctor Option.none [Syntax::Place])) (cons (block (cons (ctor Syntax::Statement.assign (place 0) (ctor Syntax::Rvalue.value (ctor Syntax::Operand.copy (place 1)))) (nil Syntax::Statement)) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (cons (block (cons (ctor Syntax::Statement.assign (place 0) (add (ctor Syntax::Operand.copy (record Syntax::Place {base := 2, projection := (cons (ctor Syntax::Proj.deref) (nil Syntax::Proj))})) (ctor Syntax::Operand.copy (place 3)))) (nil Syntax::Statement)) (callOf 0 (ctor Syntax::Callee.value (ctor Syntax::Operand.copy (place 4))) (cons (ctor Syntax::Operand.copy (place 0)) (nil Syntax::Operand)) (ctor Option.some [Nat] 3) (ctor Option.none [Nat])) (ctor Option.some [Syntax::Place] (place 3))) (cons (block (nil Syntax::Statement) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block)))))) (nil Syntax::Body)))), dictionary := (nil Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0})
 }
 
+definition{
+  name: mainSteps,
+  parameters: [],
+  result: Nat,
+  body: 9
+}
+
 theorem{
   name: heapClosureAndCatch,
   parameters: [],
-  statement: ((Eval::run 100 (sample) "main" (cons (ctor Syntax::Value.int 32 false 5) (nil Syntax::Value))) = (ctor Syntax::Outcome.returned (ctor Syntax::Value.int 32 false 17))),
+  statement: ((Eval::run (mainSteps) (sample) "main" (cons (ctor Syntax::Value.int 32 false 5) (nil Syntax::Value))) = (ctor Syntax::Outcome.returned (ctor Syntax::Value.int 32 false 17))),
   proof: reflexivity{}
 }
 
 theorem{
   name: uncaughtRaise,
   parameters: [],
-  statement: ((Eval::run 100 (sample) "thrower" (nil Syntax::Value)) = (ctor Syntax::Outcome.raised (ctor Syntax::Value.int 32 false 7))),
+  statement: ((Eval::run 1 (sample) "thrower" (nil Syntax::Value)) = (ctor Syntax::Outcome.raised (ctor Syntax::Value.int 32 false 7))),
   proof: reflexivity{}
 }
 
 theorem{
   name: fuelRunsOut,
   parameters: [],
-  statement: ((Eval::run 2 (sample) "main" (cons (ctor Syntax::Value.int 32 false 5) (nil Syntax::Value))) = (ctor Syntax::Outcome.exhausted)),
+  statement: ((Eval::run (prim subtract (mainSteps) 1 : Nat) (sample) "main" (cons (ctor Syntax::Value.int 32 false 5) (nil Syntax::Value))) = (ctor Syntax::Outcome.exhausted)),
   proof: reflexivity{}
 }
 
 theorem{
   name: missingBodyUnlinked,
   parameters: [],
-  statement: ((Eval::run 10 (sample) "nowhere" (nil Syntax::Value)) = (ctor Syntax::Outcome.unlinked "nowhere")),
+  statement: ((Eval::run 0 (sample) "nowhere" (nil Syntax::Value)) = (ctor Syntax::Outcome.unlinked "nowhere")),
   proof: reflexivity{}
 }
 
@@ -117,7 +124,7 @@ definition{
 theorem{
   name: nativeRaiseLandsInCallUnwind,
   parameters: [],
-  statement: ((boomAnswer (Eval::run 10 (guarded) "guarded" (nil Syntax::Value))) = (ctor Syntax::Outcome.returned (ctor Syntax::Value.int 32 false 9))),
+  statement: ((boomAnswer (Eval::run 2 (guarded) "guarded" (nil Syntax::Value))) = (ctor Syntax::Outcome.returned (ctor Syntax::Value.int 32 false 9))),
   proof: reflexivity{}
 }
 
@@ -168,7 +175,7 @@ definition{
   parameters: [outcome : Syntax::Outcome, value : Syntax::Value],
   result: Syntax::Outcome,
   body: (match outcome
-    | Syntax::Outcome.effect operation args waiting => (Eval::resumeEffect 10 (timed) waiting value)
+    | Syntax::Outcome.effect operation args waiting => (Eval::resumeEffect 1 (timed) waiting value)
     | Syntax::Outcome.native resumption call => outcome
     | Syntax::Outcome.running s => outcome
     | Syntax::Outcome.returned v => outcome
@@ -183,14 +190,14 @@ definition{
 theorem{
   name: hostCallResumes,
   parameters: [],
-  statement: ((answerHost (Eval::run 10 (timed) "timed" (nil Syntax::Value)) (ctor Syntax::Value.int 64 false 42)) = (ctor Syntax::Outcome.returned (ctor Syntax::Value.int 64 false 42))),
+  statement: ((answerHost (Eval::run 1 (timed) "timed" (nil Syntax::Value)) (ctor Syntax::Value.int 64 false 42)) = (ctor Syntax::Outcome.returned (ctor Syntax::Value.int 64 false 42))),
   proof: reflexivity{}
 }
 
 theorem{
   name: resumeNeedsAHostCall,
   parameters: [],
-  statement: ((Eval::resumeEffect 10 (timed) (record Syntax::Store {frames := (nil Syntax::Frame), height := 0, heap := (Eval::emptyHeap), state := (nil Syntax::Value)}) (ctor Syntax::Value.unit)) = (ctor Syntax::Outcome.ub "a resume of a store that waits on no host call")),
+  statement: ((Eval::resumeEffect 0 (timed) (record Syntax::Store {frames := (nil Syntax::Frame), height := 0, heap := (Eval::emptyHeap), state := (nil Syntax::Value)}) (ctor Syntax::Value.unit)) = (ctor Syntax::Outcome.ub "a resume of a store that waits on no host call")),
   proof: reflexivity{}
 }
 
@@ -221,7 +228,7 @@ definition{
 theorem{
   name: nativeCallResumes,
   parameters: [],
-  statement: ((answerNative (Eval::run 10 (asksNative) "asks" (nil Syntax::Value)) (ctor Syntax::Value.int 64 false 42)) = (ctor Syntax::Outcome.returned (ctor Syntax::Value.int 64 false 42))),
+  statement: ((answerNative (Eval::run 2 (asksNative) "asks" (nil Syntax::Value)) (ctor Syntax::Value.int 64 false 42)) = (ctor Syntax::Outcome.returned (ctor Syntax::Value.int 64 false 42))),
   proof: reflexivity{}
 }
 
@@ -245,7 +252,7 @@ definition{
 theorem{
   name: nativeCallStopsTheRun,
   parameters: [],
-  statement: ((nativeName (Eval::run 10 (asksNative) "asks" (nil Syntax::Value))) = "demo.answer"),
+  statement: ((nativeName (Eval::run 1 (asksNative) "asks" (nil Syntax::Value))) = "demo.answer"),
   proof: reflexivity{}
 }
 
@@ -268,7 +275,7 @@ definition{
   parameters: [outcome : Syntax::Outcome],
   result: Syntax::Outcome,
   body: (match outcome
-    | Syntax::Outcome.effect operation args waiting => (if (prim equal operation "uor.load" : Bool) then (Eval::continueWith 10 (Eval::withBody (callsElsewhere) (elsewhere)) waiting) else outcome)
+    | Syntax::Outcome.effect operation args waiting => (if (prim equal operation "uor.load" : Bool) then (Eval::continueWith 4 (Eval::withBody (callsElsewhere) (elsewhere)) waiting) else outcome)
     | Syntax::Outcome.native resumption call => outcome
     | Syntax::Outcome.running s => outcome
     | Syntax::Outcome.returned v => outcome
@@ -283,7 +290,7 @@ definition{
 theorem{
   name: missingBodyIsLoaded,
   parameters: [],
-  statement: ((supplyBody (Eval::run 10 (callsElsewhere) "outer" (nil Syntax::Value))) = (ctor Syntax::Outcome.returned (ctor Syntax::Value.int 32 false 9))),
+  statement: ((supplyBody (Eval::run 1 (callsElsewhere) "outer" (nil Syntax::Value))) = (ctor Syntax::Outcome.returned (ctor Syntax::Value.int 32 false 9))),
   proof: reflexivity{}
 }
 
