@@ -10,19 +10,39 @@ import { journey } from "./prism.mjs";
 const { ModelEvalRefused } = await journey("model-eval.mjs");
 const refuse = (code, message) => { throw new ModelEvalRefused(code, message); };
 
-const uleb = (n) => { const out = []; let v = n >>> 0; do { let b = v & 0x7f; v >>>= 7; if (v) b |= 0x80; out.push(b); } while (v); return out; };
+// The WebAssembly Core Specification 2.0's binary format, as this linker reads and writes it: LEB128 numbers (5.2.2),
+// 7 bits a byte, the top bit saying more follow and the next one a signed number's sign; the module's preamble, its
+// magic and version (5.5.16); the section ids (5.5.2); the opcodes a constant initialiser uses (5.4.1, 5.4.6); an
+// export's kind (5.5.10); a memory's limits flag (5.3.7); an active data segment of memory 0 (5.5.14); and the page
+// memory grows by (2.3.8).
+const LEB_BITS = 7;
+const LEB_LOW = (1 << LEB_BITS) - 1;
+const LEB_MORE = 1 << LEB_BITS;
+const LEB_SIGN = 1 << (LEB_BITS - 1);
+const I32_BITS = 32;
+const PREAMBLE = Uint8Array.of(0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00);
+const MAGIC_BYTES = 4;
+const SECTION = Object.freeze({ custom: 0, import: 2, memory: 5, global: 6, export: 7, code: 10, data: 11, dataCount: 12 });
+const I32_CONST = 0x41;
+const END = 0x0b;
+const EXPORT_GLOBAL = 3;
+const HAS_MAXIMUM = 1;
+const ACTIVE_MEMORY_0 = 0;
+const PAGE = 65536;
+
+const uleb = (n) => { const out = []; let v = n >>> 0; do { let b = v & LEB_LOW; v >>>= LEB_BITS; if (v) b |= LEB_MORE; out.push(b); } while (v); return out; };
 function reader(bytes, at = 0) {
   const r = {
     at,
     byte: () => bytes[r.at++],
-    u32: () => { let v = 0, shift = 0, b; do { b = bytes[r.at++]; v |= (b & 0x7f) << shift; shift += 7; } while (b & 0x80); return v >>> 0; },
-    i32: () => { let v = 0, shift = 0, b; do { b = bytes[r.at++]; v |= (b & 0x7f) << shift; shift += 7; } while (b & 0x80); if (shift < 32 && (b & 0x40)) v |= -1 << shift; return v; },
+    u32: () => { let v = 0, shift = 0, b; do { b = bytes[r.at++]; v |= (b & LEB_LOW) << shift; shift += LEB_BITS; } while (b & LEB_MORE); return v >>> 0; },
+    i32: () => { let v = 0, shift = 0, b; do { b = bytes[r.at++]; v |= (b & LEB_LOW) << shift; shift += LEB_BITS; } while (b & LEB_MORE); if (shift < I32_BITS && (b & LEB_SIGN)) v |= -1 << shift; return v; },
     take: (n) => { const out = bytes.subarray(r.at, r.at + n); r.at += n; return out; },
     name: () => new TextDecoder().decode(r.take(r.u32())),
   };
   return r;
 }
-const sleb = (n) => { const out = []; let v = n | 0; for (;;) { const b = v & 0x7f; v >>= 7; if ((v === 0 && !(b & 0x40)) || (v === -1 && (b & 0x40))) { out.push(b); return out; } out.push(b | 0x80); } };
+const sleb = (n) => { const out = []; let v = n | 0; for (;;) { const b = v & LEB_LOW; v >>= LEB_BITS; if ((v === 0 && !(b & LEB_SIGN)) || (v === -1 && (b & LEB_SIGN))) { out.push(b); return out; } out.push(b | LEB_MORE); } };
 /** The stateless world, the guest contract prism-code's compileGuest takes by default. */
 export const STATELESS_CONTRACT = "hologram:guest/core-wasm@1";
 /** Each world's exports, as prism-code's runtime requires them (core.mjs, session.mjs CHECKPOINT_EXPORTS). */
@@ -30,8 +50,6 @@ export const WORLD_EXPORTS = Object.freeze({
   [STATELESS_CONTRACT]: Object.freeze(["memory", "holo_alloc", "holo_run"]),
   [CHECKPOINT_CONTRACT]: Object.freeze(["memory", "holo_alloc", "holo_restore", "holo_state", "holo_step"]),
 });
-const PAGE = 65536;
-
 /**
  * The app's guest: `evaluator` with `program` attached, exporting the functions of the world `contract`. Throws
  * `guest.evaluator` for a module that is not the evaluator guest's shape: no `__heap_base`, an import, or a memory
@@ -42,40 +60,40 @@ export function linkGuest(evaluator, program, contract = STATELESS_CONTRACT) {
   if (!GUEST_EXPORTS) refuse('guest.evaluator', `the evaluator guest serves no world ${contract}`);
   const wrong = (why) => refuse('guest.evaluator', `the evaluator guest ${why}`);
   const module = new Uint8Array(evaluator);
-  if (module.length < 8 || module[0] !== 0 || module[1] !== 0x61 || module[2] !== 0x73 || module[3] !== 0x6d) wrong('is not a WebAssembly module');
+  if (module.length < PREAMBLE.length || PREAMBLE.subarray(0, MAGIC_BYTES).some((b, i) => module[i] !== b)) wrong('is not a WebAssembly module');
   const sections = [];
-  for (const r = reader(module, 8); r.at < module.length;) { const id = r.byte(); const size = r.u32(); sections.push({ id, body: r.take(size) }); }
+  for (const r = reader(module, PREAMBLE.length); r.at < module.length;) { const id = r.byte(); const size = r.u32(); sections.push({ id, body: r.take(size) }); }
   const section = (id) => sections.find((s) => s.id === id);
-  if (section(2)) wrong('imports something, and a guest imports nothing');
-  if (!section(5) || !section(6) || !section(7)) wrong('has no memory, globals or exports of its own');
+  if (section(SECTION.import)) wrong('imports something, and a guest imports nothing');
+  if (!section(SECTION.memory) || !section(SECTION.global) || !section(SECTION.export)) wrong('has no memory, globals or exports of its own');
 
   // Globals: each a type, a mutability, and a constant initialiser. Only `i32.const n; end` is read.
   const globals = [];
-  { const r = reader(section(6).body); const n = r.u32(); for (let i = 0; i < n; i += 1) { r.byte(); r.byte(); const op = r.byte(); globals.push(op === 0x41 ? r.i32() : null); if (op !== 0x41) wrong('has a global this linker does not read'); if (r.byte() !== 0x0b) wrong('has a global this linker does not read'); } }
+  { const r = reader(section(SECTION.global).body); const n = r.u32(); for (let i = 0; i < n; i += 1) { r.byte(); r.byte(); const op = r.byte(); globals.push(op === I32_CONST ? r.i32() : null); if (op !== I32_CONST) wrong('has a global this linker does not read'); if (r.byte() !== END) wrong('has a global this linker does not read'); } }
 
   // Exports: keep the contracts' own, and read where the heap begins from the one this linker needs.
   let heapBase = null;
   const kept = [];
-  { const r = reader(section(7).body); const n = r.u32(); for (let i = 0; i < n; i += 1) { const start = r.at; const name = r.name(); const kind = r.byte(); const index = r.u32(); if (name === '__heap_base' && kind === 3) heapBase = globals[index]; if (GUEST_EXPORTS.includes(name)) kept.push(section(7).body.subarray(start, r.at)); } }
+  { const r = reader(section(SECTION.export).body); const n = r.u32(); for (let i = 0; i < n; i += 1) { const start = r.at; const name = r.name(); const kind = r.byte(); const index = r.u32(); if (name === '__heap_base' && kind === EXPORT_GLOBAL) heapBase = globals[index]; if (GUEST_EXPORTS.includes(name)) kept.push(section(SECTION.export).body.subarray(start, r.at)); } }
   if (heapBase === null || heapBase === undefined) wrong('does not export __heap_base');
   if (kept.length !== GUEST_EXPORTS.length) wrong(`does not export ${GUEST_EXPORTS.join(', ')}`);
-  section(7).body = Uint8Array.from([...uleb(kept.length), ...kept.flatMap((e) => [...e])]);
+  section(SECTION.export).body = Uint8Array.from([...uleb(kept.length), ...kept.flatMap((e) => [...e])]);
 
   // Memory: at least enough pages for the program, which is initialised when the module is instantiated.
-  { const r = reader(section(5).body); if (r.u32() !== 1) wrong('does not define exactly one memory'); const flags = r.byte(); const minimum = r.u32(); const maximum = flags & 1 ? r.u32() : null; const needed = Math.max(minimum, Math.ceil((heapBase + program.length) / PAGE)); if (maximum !== null && needed > maximum) refuse('guest.program', 'the program does not fit the memory the evaluator guest may have'); section(5).body = Uint8Array.from([1, flags, ...uleb(needed), ...(maximum === null ? [] : uleb(maximum))]); }
+  { const r = reader(section(SECTION.memory).body); if (r.u32() !== 1) wrong('does not define exactly one memory'); const flags = r.byte(); const minimum = r.u32(); const maximum = flags & HAS_MAXIMUM ? r.u32() : null; const needed = Math.max(minimum, Math.ceil((heapBase + program.length) / PAGE)); if (maximum !== null && needed > maximum) refuse('guest.program', 'the program does not fit the memory the evaluator guest may have'); section(SECTION.memory).body = Uint8Array.from([1, flags, ...uleb(needed), ...(maximum === null ? [] : uleb(maximum))]); }
 
   // Data: one more active segment, the program, at the heap's first byte.
-  const segment = [0, 0x41, ...sleb(heapBase), 0x0b, ...uleb(program.length)];
-  const data = section(11);
+  const segment = [ACTIVE_MEMORY_0, I32_CONST, ...sleb(heapBase), END, ...uleb(program.length)];
+  const data = section(SECTION.data);
   if (data) { const r = reader(data.body); const n = r.u32(); const rest = data.body.subarray(r.at); const body = new Uint8Array(uleb(n + 1).length + rest.length + segment.length + program.length); let at = 0; for (const part of [uleb(n + 1), rest, segment, program]) { body.set(part, at); at += part.length; } data.body = body; } else {
     const body = Uint8Array.from([1, ...segment, ...program]);
-    const after = sections.findIndex((s) => s.id === 0 && sections.indexOf(s) > sections.findIndex((x) => x.id === 10));
-    sections.splice(after < 0 ? sections.length : after, 0, { id: 11, body });
+    const after = sections.findIndex((s) => s.id === SECTION.custom && sections.indexOf(s) > sections.findIndex((x) => x.id === SECTION.code));
+    sections.splice(after < 0 ? sections.length : after, 0, { id: SECTION.data, body });
   }
-  const count = section(12);
+  const count = section(SECTION.dataCount);
   if (count) count.body = Uint8Array.from(uleb(reader(count.body).u32() + 1));
 
-  const out = [module.subarray(0, 8)];
+  const out = [module.subarray(0, PREAMBLE.length)];
   for (const s of sections) out.push(Uint8Array.from([s.id, ...uleb(s.body.length)]), s.body);
   const linked = new Uint8Array(out.reduce((n, part) => n + part.length, 0));
   let at = 0;
