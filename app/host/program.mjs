@@ -9,7 +9,8 @@
 // step and initial state functions, each its index plus one, 0 when the model offers no session (`sessionOf`); then three words per function
 // (parameters, slots, body node), the auxiliary words, four words per node (kind, x, y, z), and the pool. A
 // constant is a NUM node whose x is its magnitude's offset in the pool, y its length in bytes (least significant
-// first) and z 1 when it is negative.
+// first) and z 1 when it is negative. A VAR node's x is its slot, and its y 1 when it is the slot's last read on every
+// path from it (`markLastReads`), so the guest moves the value out rather than sharing it.
 //
 // A call whose arguments are all constants, to a definition whose result is a number, bytes, a string or a
 // truth value, is replaced by its value (`constantOf`): the language is pure and total, so the value is what
@@ -30,7 +31,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:7370b7657fa154b3ee279d96704b7e1aa5fe1998366e07c00798da330726a0d4",
+  kappa: "blake3:3bf81e73d606cf22ae5c80304726dbb2fc580b2e7d95a51b19a52fd63e178f9b",
 });
 
 /** The evaluator guest's bytes, admitted only when they have the pinned κ. */
@@ -127,6 +128,9 @@ const BYTE_MASK = (1n << BYTE) - 1n;
 const WORD = Uint32Array.BYTES_PER_ELEMENT;
 const FUNCTION_WORDS = 3;
 const NODE_WORDS = 4;
+// A record node's words per field (field id, value node) and a match's per branch (tag, body, binders, slot list).
+const RECORD_PAIR_WORDS = 2;
+const BRANCH_WORDS = 4;
 const PRIMITIVE_BITS = 8 * Uint16Array.BYTES_PER_ELEMENT;
 
 /**
@@ -282,6 +286,7 @@ export function encodeProgram(snapshot, { jets = JETS, fold = true } = {}) {
       }
     };
     const body = compile(d.body, new Map(d.parameters.map((p, i) => [p.name, i])));
+    markLastReads(nodes, (at) => aux[at - auxBase], body);
     return [d.parameters.length, slots, body];
   });
 
@@ -300,6 +305,46 @@ export function encodeProgram(snapshot, { jets = JETS, fold = true } = {}) {
   const constructors = Object.fromEntries([...Object.entries(TAG), ...tags].map(([name, tag]) => [tag, name]));
   const fieldNames = Object.fromEntries([...fields].map(([name, id]) => [id, name]));
   return { bytes, functions: order.length, nodes: nodes.length, names: order, session, constructors, fields: fieldNames };
+}
+
+/** A VAR node's y when it is the last read of its slot on every path from it: the guest moves the value out. */
+const LAST_READ = 1;
+
+/**
+ * Mark each VAR node of the body `body` that reads its slot last, on every path the guest's evaluation can take from
+ * it, with `LAST_READ`: nothing reads the slot again before the call returns or a binder writes it. The guest
+ * evaluates a node's parts left to right and a deciding node's first part before the rest, so a read is last when its
+ * slot is not live after it, walking the body backwards. `nodes` are the program's `[kind, x, y, z]`, `auxWord` reads
+ * an auxiliary word by its index in the program. Returns nothing; the nodes are marked in place.
+ */
+function markLastReads(nodes, auxWord, body) {
+  const listed = (start, count, stride = 1) => Array.from({ length: count }, (_, i) => auxWord(start + i * stride));
+  const without = (live, slots) => { const out = new Set(live); for (const s of slots) out.delete(s); return out; };
+  const union = (sets) => { const out = new Set(); for (const set of sets) for (const s of set) out.add(s); return out; };
+  // The slots live before node `i` is evaluated, given those live after it.
+  const liveBefore = (i, after) => {
+    const [kind, x, y, z] = nodes[i];
+    const inOrder = (parts) => parts.reduceRight((live, part) => liveBefore(part, live), after);
+    switch (kind) {
+      case KIND.var:
+        if (!after.has(x)) nodes[i][2] = LAST_READ;
+        return union([after, [x]]);
+      case KIND.constructor: case KIND.call: case KIND.primitive: return inOrder(listed(y, z));
+      case KIND.record: return inOrder(listed(x + 1, y, RECORD_PAIR_WORDS));
+      case KIND.project: return liveBefore(y, after);
+      case KIND.not: case KIND.first: case KIND.second: return liveBefore(x, after);
+      case KIND.add: case KIND.beq: case KIND.ble: case KIND.blt: return inOrder([x, y]);
+      case KIND.and: case KIND.or: return liveBefore(x, union([after, liveBefore(y, after)]));
+      case KIND.if: return liveBefore(x, union([liveBefore(y, after), liveBefore(z, after)]));
+      case KIND.let: return liveBefore(y, without(liveBefore(z, after), [x]));
+      case KIND.match: {
+        const branches = Array.from({ length: z }, (_, b) => listed(y + b * BRANCH_WORDS, BRANCH_WORDS));
+        return liveBefore(x, union(branches.map(([, branchBody, binders, slotsAt]) => without(liveBefore(branchBody, after), listed(slotsAt, binders)))));
+      }
+      default: return after;
+    }
+  };
+  liveBefore(body, new Set());
 }
 
 /**

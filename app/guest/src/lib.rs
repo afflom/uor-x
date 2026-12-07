@@ -23,8 +23,8 @@ mod state;
 use alloc::rc::Rc;
 use alloc::vec::Vec;
 use core::alloc::{GlobalAlloc, Layout};
-use core::cell::RefCell;
 use core::cmp::Ordering;
+use core::mem::ManuallyDrop;
 use int::Big;
 
 extern "C" {
@@ -182,8 +182,9 @@ const EQ: u32 = 9;
 const GT: u32 = 10;
 const PAIR: u32 = 11;
 
-fn ctor(tag: u32, args: Vec<V>) -> V {
-    V::Ctor(tag, Rc::new(Items(args)))
+/// The constructor `tag` of `args`, a vector or an array, in one block.
+fn ctor(tag: u32, args: impl Into<Rc<[V]>>) -> V {
+    V::Ctor(tag, Items::of(args.into()))
 }
 
 /// Structural equality, with a worklist rather than recursion: a list a hundred thousand long is as deep.
@@ -225,64 +226,95 @@ fn equal(a: &V, b: &V) -> bool {
     true
 }
 
-/// A constructor's items. They drop their own children with a worklist, not by recursion: dropping a long list
-/// would otherwise nest one call per cell. Only a value with no children of its own, or with none it holds alone, is
-/// dropped where it stands; the rest wait on the worklist. A value that is not a constructor or a record has no drop
-/// of its own, so dropping one is no more than its `Rc`'s count.
-struct Items(Vec<V>);
+/// A constructor's items, in the one block their `Rc` holds with its counts. They drop their own children with a
+/// worklist, not by recursion: dropping a long list would otherwise nest one call per cell (`release`). A value that
+/// is not a constructor or a record has no drop of its own, so dropping one is no more than its `Rc`'s count. Each
+/// item is dropped by `Items`' own drop, once, so none is dropped again with the block.
+#[repr(transparent)]
+struct Items([ManuallyDrop<V>]);
 
 /// A record's fields, each its name's number and its value; they drop their values as `Items` drops its own.
-struct Fields(Vec<(u32, V)>);
+#[repr(transparent)]
+struct Fields([ManuallyDrop<(u32, V)>]);
 
-impl From<Vec<V>> for Items {
-    fn from(items: Vec<V>) -> Items {
-        Items(items)
+impl Items {
+    /// `items` as a constructor's, in one block.
+    fn of(items: Rc<[V]>) -> Rc<Items> {
+        // SAFETY: `Items` is `[V]` alone, each item in a `ManuallyDrop` (both `repr(transparent)`), so the pointer
+        // and its length are the same.
+        unsafe { Rc::from_raw(Rc::into_raw(items) as *const Items) }
+    }
+
+    /// The item at `at` of items no other value holds, taken out: unit is left, for `Items`' drop to drop.
+    fn take(&mut self, at: usize) -> V {
+        core::mem::replace(&mut *self.0[at], V::Unit)
     }
 }
 
-impl From<Vec<(u32, V)>> for Fields {
-    fn from(fields: Vec<(u32, V)>) -> Fields {
-        Fields(fields)
+impl Fields {
+    /// `fields` as a record's, in one block.
+    fn of(fields: Rc<[(u32, V)]>) -> Rc<Fields> {
+        // SAFETY: `Fields` is `[(u32, V)]` alone, each field in a `ManuallyDrop` (both `repr(transparent)`), so the
+        // pointer and its length are the same.
+        unsafe { Rc::from_raw(Rc::into_raw(fields) as *const Fields) }
     }
 }
 
 impl core::ops::Deref for Items {
-    type Target = Vec<V>;
-    fn deref(&self) -> &Vec<V> {
-        &self.0
-    }
-}
-
-impl core::ops::DerefMut for Items {
-    fn deref_mut(&mut self) -> &mut Vec<V> {
-        &mut self.0
+    type Target = [V];
+    fn deref(&self) -> &[V] {
+        // SAFETY: `ManuallyDrop<V>` is `V` (`repr(transparent)`).
+        unsafe { &*(&self.0 as *const [ManuallyDrop<V>] as *const [V]) }
     }
 }
 
 impl core::ops::Deref for Fields {
-    type Target = Vec<(u32, V)>;
-    fn deref(&self) -> &Vec<(u32, V)> {
-        &self.0
+    type Target = [(u32, V)];
+    fn deref(&self) -> &[(u32, V)] {
+        // SAFETY: `ManuallyDrop<(u32, V)>` is `(u32, V)` (`repr(transparent)`).
+        unsafe { &*(&self.0 as *const [ManuallyDrop<(u32, V)>] as *const [(u32, V)]) }
     }
 }
 
 impl Drop for Items {
     fn drop(&mut self) {
-        release(self.0.drain(..));
+        // SAFETY: this is the items' one drop: each is taken once, and the block drops none of them again.
+        release(self.0.iter_mut().map(|item| unsafe { ManuallyDrop::take(item) }));
     }
 }
 
 impl Drop for Fields {
     fn drop(&mut self) {
-        release(self.0.drain(..).map(|f| f.1));
+        // SAFETY: as for `Items`: each field is taken once.
+        release(self.0.iter_mut().map(|field| unsafe { ManuallyDrop::take(field) }.1));
     }
 }
 
-/// Drop `values` and, with a worklist, every value they alone hold.
+/// The values whose own items or fields are still to drop, and whether a `release` is already dropping them.
+static mut PENDING: Vec<V> = Vec::new();
+static mut RELEASING: bool = false;
+
+/// Drop `values` and, with one worklist (`PENDING`), every value they alone hold: a value that holds values alone
+/// waits on it, and any other is dropped where it stands, which reaches no further. A drop that a drop on the
+/// worklist starts only adds to it, so drops never nest more than one deep.
 fn release(values: impl Iterator<Item = V>) {
-    let mut pending: Vec<V> = values.filter(owns_children).collect();
-    while let Some(mut v) = pending.pop() {
-        children(&mut v, &mut pending);
+    let pending = core::ptr::addr_of_mut!(PENDING);
+    for v in values {
+        if owns_children(&v) {
+            // SAFETY: a guest is single-threaded, and no reference to the worklist is held across a drop.
+            unsafe { (*pending).push(v) };
+        }
+    }
+    // SAFETY: as above.
+    unsafe {
+        if RELEASING {
+            return;
+        }
+        RELEASING = true;
+        while let Some(v) = (*pending).pop() {
+            drop(v);
+        }
+        RELEASING = false;
     }
 }
 
@@ -292,24 +324,6 @@ fn owns_children(v: &V) -> bool {
         V::Ctor(_, items) => !items.is_empty() && Rc::strong_count(items) == 1,
         V::Rec(fields) => !fields.is_empty() && Rc::strong_count(fields) == 1,
         _ => false,
-    }
-}
-
-/// Take the children `v` holds alone: each that holds children of its own goes on `out`; any other is dropped here,
-/// which reaches no further. `v` is left holding none, so its own drop does nothing more.
-fn children(v: &mut V, out: &mut Vec<V>) {
-    match v {
-        V::Ctor(_, items) => {
-            if let Some(items) = Rc::get_mut(items) {
-                out.extend(items.0.drain(..).filter(owns_children));
-            }
-        }
-        V::Rec(fields) => {
-            if let Some(fields) = Rc::get_mut(fields) {
-                out.extend(fields.0.drain(..).map(|f| f.1).filter(owns_children));
-            }
-        }
-        _ => {}
     }
 }
 
@@ -506,13 +520,13 @@ fn cells_set(cells: &V, index: &V, value: &V, node: u32) -> V {
     match cells {
         V::Ctor(tag, fields) if fields.len() == CELL_FIELDS => {
             match branch_of(index) {
-                Branch::Here => ctor(*tag, alloc::vec![value.clone(), fields[CELL_LEFT].clone(), fields[CELL_RIGHT].clone()]),
-                Branch::Odd(next) => ctor(*tag, alloc::vec![fields[CELL_VALUE].clone(), cells_set(&fields[CELL_LEFT], &next, value, node), fields[CELL_RIGHT].clone()]),
-                Branch::Even(next) => ctor(*tag, alloc::vec![fields[CELL_VALUE].clone(), fields[CELL_LEFT].clone(), cells_set(&fields[CELL_RIGHT], &next, value, node)]),
+                Branch::Here => ctor(*tag, [value.clone(), fields[CELL_LEFT].clone(), fields[CELL_RIGHT].clone()]),
+                Branch::Odd(next) => ctor(*tag, [fields[CELL_VALUE].clone(), cells_set(&fields[CELL_LEFT], &next, value, node), fields[CELL_RIGHT].clone()]),
+                Branch::Even(next) => ctor(*tag, [fields[CELL_VALUE].clone(), fields[CELL_LEFT].clone(), cells_set(&fields[CELL_RIGHT], &next, value, node)]),
             }
         }
         V::Ctor(_, fields) if fields.is_empty() => {
-            if is_zero(index) { ctor(node, alloc::vec![value.clone(), cells.clone(), cells.clone()]) } else { cells.clone() }
+            if is_zero(index) { ctor(node, [value.clone(), cells.clone(), cells.clone()]) } else { cells.clone() }
         }
         _ => trap(),
     }
@@ -563,12 +577,12 @@ impl Shapes {
 
     /// Js.Values field: the item at `at` of a node's fields, `Value.unit` when they are shorter.
     fn field(&self, fields: &V, at: usize) -> V {
-        item(fields, at).unwrap_or_else(|| ctor(self.unit, Vec::new()))
+        item(fields, at).unwrap_or_else(|| ctor(self.unit, []))
     }
 
     /// Js.Values btNode.
     fn node(&self, value: V, odd: V, even: V) -> V {
-        ctor(self.tuple, alloc::vec![list(&[value, odd, even])])
+        ctor(self.tuple, [list(&[value, odd, even])])
     }
 }
 
@@ -642,7 +656,7 @@ fn bt_set(fuel: &V, t: &V, index: &V, value: &V, shapes: &Shapes) -> V {
         };
         let fields = match shapes.fields(&t) {
             Some(fields) => fields.clone(),
-            None if is_zero(&index) => break shapes.node(value.clone(), ctor(shapes.unit, Vec::new()), ctor(shapes.unit, Vec::new())),
+            None if is_zero(&index) => break shapes.node(value.clone(), ctor(shapes.unit, []), ctor(shapes.unit, [])),
             None => break t,
         };
         let (here, odd, even) = (shapes.field(&fields, BT_VALUE), shapes.field(&fields, BT_ODD), shapes.field(&fields, BT_EVEN));
@@ -974,6 +988,9 @@ const PRIM: u32 = 20;
 const FIRST: u32 = 21;
 const SECOND: u32 = 22;
 
+/// A VAR node's y when it is the last read of its slot on every path from it (app/host/program.mjs markLastReads).
+const LAST_READ: u32 = 1;
+
 struct Node {
     kind: u32,
     x: u32,
@@ -981,9 +998,14 @@ struct Node {
     z: u32,
 }
 
+/// Where a node's operands are among its words, after its kind.
+const N_X: u32 = 1;
+const N_Y: u32 = 2;
+const N_Z: u32 = 3;
+
 fn node(index: u32) -> Node {
     let at = word(H_NODES) as usize + NODE_WORDS * index as usize;
-    Node { kind: word(at), x: word(at + 1), y: word(at + 2), z: word(at + 3) }
+    Node { kind: word(at), x: word(at + N_X as usize), y: word(at + N_Y as usize), z: word(at + N_Z as usize) }
 }
 
 fn pool(offset: u32, length: u32) -> Vec<u8> {
@@ -991,9 +1013,6 @@ fn pool(offset: u32, length: u32) -> Vec<u8> {
     // SAFETY: the linker wrote `length` bytes of the pool at this offset.
     unsafe { core::slice::from_raw_parts(start as *const u8, length as usize) }.to_vec()
 }
-
-/// A call's slots, its parameters first, shared by the frames that evaluate its body.
-type Env = Rc<RefCell<Vec<V>>>;
 
 /// What a request has already worked out, kept for the rest of it: the value of each constant node (NUM, BYTES,
 /// STR), built the first time it is reached, and the value of each definition with no parameters, evaluated the first
@@ -1036,47 +1055,71 @@ fn constant(index: u32, n: &Node) -> V {
     v
 }
 
-/// A scope of `slots` slots, the first holding the arguments, which are taken off the end of `args` from `from` on,
-/// and the rest unit.
-fn scope(slots: u32, args: &mut Vec<V>, from: usize) -> Env {
-    let given = args.len() - from;
-    if given > slots as usize {
+/// Take the values on `values` from `from` on, in order, onto the end of `into`: moved as they are, with no drop.
+fn move_onto(values: &mut Vec<V>, from: usize, into: &mut Vec<V>) {
+    let count = match values.len().checked_sub(from) {
+        Some(count) => count,
+        None => trap(),
+    };
+    into.reserve(count);
+    // SAFETY: `values` holds `count` values from `from` on and `into` has room for them past its length; once copied
+    // they belong to `into` alone, as both lengths say, so each is dropped once.
+    unsafe {
+        core::ptr::copy_nonoverlapping(values.as_ptr().add(from), into.as_mut_ptr().add(into.len()), count);
+        values.set_len(from);
+        into.set_len(into.len() + count);
+    }
+}
+
+/// Enter function `f` on the arguments that lie on `values` from `from` on, which it takes off: its slots, the
+/// arguments first and the rest unit, go on `slots` from a new `base`, and its caller's base is kept on `stack` to
+/// return to. A call its caller makes last, with nothing of the caller's left to finish (no frame above the caller's
+/// own `Return`), is a tail call: the callee's slots take the caller's place, which are dropped. Returns the body.
+fn enter(f: u32, values: &mut Vec<V>, from: usize, slots: &mut Vec<V>, base: &mut usize, stack: &mut Vec<Frame>) -> u32 {
+    let at = word(H_FUNCS) as usize + FUNCTION_WORDS * f as usize;
+    let count = word(at + F_SLOTS) as usize;
+    if values.len() - from > count {
         trap();
     }
-    let mut cells: Vec<V> = Vec::with_capacity(slots as usize);
-    cells.resize_with(slots as usize, || V::Unit);
-    for at in (0..given).rev() {
-        cells[at] = match args.pop() {
-            Some(v) => v,
-            None => trap(),
-        };
-    }
-    Rc::new(RefCell::new(cells))
-}
-
-/// The parts a strict node evaluates, left to right, before it is finished: `(first word, count, stride)`.
-fn parts(n: &Node, index: u32) -> (u32, u32, u32, bool) {
-    // (where, count, stride, in the node itself)
-    match n.kind {
-        CTOR | CALL | PRIM => (n.y, n.z, 1, false),
-        RECORD => (n.x + 1, n.y, RECORD_PAIR_WORDS as u32, false),
-        PROJECT => (index, 1, 0, true),
-        NOT | FIRST | SECOND => (index, 1, 0, true),
-        ADD | BEQ | BLE | BLT => (index, 2, 0, true),
-        _ => trap(),
-    }
-}
-
-fn part(n: &Node, index: u32, at: u32) -> u32 {
-    let (start, _, stride, own) = parts(n, index);
-    if own {
-        match (n.kind, at) {
-            (PROJECT, _) => n.y,
-            (_, 0) => n.x,
-            _ => n.y,
+    match stack.last() {
+        None | Some(Frame::Return { .. }) => slots.truncate(*base),
+        Some(_) => {
+            stack.push(Frame::Return { base: *base as u32 });
+            *base = slots.len();
         }
-    } else {
-        word((start + at * stride) as usize)
+    }
+    move_onto(values, from, slots);
+    slots.resize_with(*base + count, || V::Unit);
+    word(at + F_BODY)
+}
+
+/// Where the parts a strict node evaluates, left to right, before it is finished lie: `count` program words from
+/// `start`, `stride` apart, each a node. A node that holds its parts in its own operands names them from its own
+/// words: x then y, or PROJECT's y.
+struct Parts {
+    start: u32,
+    count: u32,
+    stride: u32,
+}
+
+impl Parts {
+    /// The parts of the strict node `n`, numbered `index`.
+    fn of(n: &Node, index: u32) -> Parts {
+        let own = (word(H_NODES) as usize + NODE_WORDS * index as usize) as u32;
+        let (start, count, stride) = match n.kind {
+            CTOR | CALL | PRIM => (n.y, n.z, 1),
+            RECORD => (n.x + 1, n.y, RECORD_PAIR_WORDS as u32),
+            PROJECT => (own + N_Y, 1, 1),
+            NOT | FIRST | SECOND => (own + N_X, 1, 1),
+            ADD | BEQ | BLE | BLT => (own + N_X, 2, 1),
+            _ => trap(),
+        };
+        Parts { start, count, stride }
+    }
+
+    /// The node of part `at`.
+    fn at(&self, at: u32) -> u32 {
+        word((self.start + at * self.stride) as usize)
     }
 }
 
@@ -1127,8 +1170,8 @@ fn checked(kind: u32, value: Option<i128>) -> V {
     };
     let (least, greatest) = if signed { (-(1i128 << (bits - 1)), (1i128 << (bits - 1)) - 1) } else { (0, (1i128 << bits) - 1) };
     match value {
-        Some(n) if n >= least && n <= greatest => ctor(SOME, alloc::vec![int(n)]),
-        _ => ctor(NONE, Vec::new()),
+        Some(n) if n >= least && n <= greatest => ctor(SOME, [int(n)]),
+        _ => ctor(NONE, []),
     }
 }
 
@@ -1202,19 +1245,19 @@ fn count(v: &V) -> usize {
 fn before(values: &[V], tail: V) -> V {
     let mut out = tail;
     for value in values.iter().rev() {
-        out = ctor(CONS, alloc::vec![value.clone(), out]);
+        out = ctor(CONS, [value.clone(), out]);
     }
     out
 }
 
 fn list(values: &[V]) -> V {
-    before(values, ctor(NIL, Vec::new()))
+    before(values, ctor(NIL, []))
 }
 
 fn option(value: Option<V>) -> V {
     match value {
-        Some(v) => ctor(SOME, alloc::vec![v]),
-        None => ctor(NONE, Vec::new()),
+        Some(v) => ctor(SOME, [v]),
+        None => ctor(NONE, []),
     }
 }
 
@@ -1350,7 +1393,7 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
                 core::cmp::Ordering::Equal => EQ,
                 core::cmp::Ordering::Greater => GT,
             },
-            Vec::new(),
+            [],
         ),
         P_NEGATE => if fixed(kind).is_some() { at(kind, exact(num(&v[0]).checked_neg())) } else { negated(&v[0]) },
         // Checked arithmetic: none outside the type.
@@ -1572,8 +1615,8 @@ fn field(v: &V, name: u32) -> V {
 /// The value of a strict node whose parts are `values` from `from` on, which it takes off.
 fn finish(n: &Node, values: &mut Vec<V>, from: usize) -> V {
     match n.kind {
-        CTOR => return ctor(n.x, values.drain(from..).collect()),
-        RECORD => return V::Rec(Rc::new(Fields(values.drain(from..).enumerate().map(|(i, value)| (word(n.x as usize + RECORD_PAIR_WORDS * i), value)).collect()))),
+        CTOR => return V::Ctor(n.x, Items::of(values.drain(from..).collect())),
+        RECORD => return V::Rec(Fields::of(values.drain(from..).enumerate().map(|(i, value)| (word(n.x as usize + RECORD_PAIR_WORDS * i), value)).collect())),
         _ => {}
     }
     let value = operate(n, &values[from..]);
@@ -1599,9 +1642,9 @@ fn operate(n: &Node, v: &[V]) -> V {
     }
 }
 
-/// The branch of a match that takes `value`: its body, with its binders set in `env`. A constructor's items move
-/// into their binders when nothing else holds them.
-fn branch(n: &Node, value: V, env: &Env) -> u32 {
+/// The branch of a match that takes `value`: its body, with its binders set in `here`, the slots of the call it is
+/// in. A constructor's items move into their binders when nothing else holds them.
+fn branch(n: &Node, value: V, here: &mut [V]) -> u32 {
     for i in 0..n.z {
         let at = n.y as usize + BRANCH_WORDS * i as usize;
         let (tag, body, binders, slots) = (word(at), word(at + 1), word(at + 2), word(at + 3));
@@ -1615,14 +1658,14 @@ fn branch(n: &Node, value: V, env: &Env) -> u32 {
         if !taken {
             continue;
         }
-        let into = |b: usize, item: V| env.borrow_mut()[word(slots as usize + b) as usize] = item;
+        let mut into = |b: usize, item: V| here[word(slots as usize + b) as usize] = item;
         match value {
             _ if binders == 0 => {}
             // Nat.succ binds the predecessor, which `minus` puts back in its narrowest form.
             V::Num(k) if binders == 1 => into(0, V::Num(k - 1)),
             V::Big(_) if binders == 1 => into(0, minus(&value, &V::Num(1))),
             V::Ctor(_, mut items) if binders as usize <= items.len() => match Rc::get_mut(&mut items) {
-                Some(owned) => owned.drain(..).take(binders as usize).enumerate().for_each(|(b, item)| into(b, item)),
+                Some(owned) => (0..binders as usize).for_each(|b| into(b, owned.take(b))),
                 None => items.iter().take(binders as usize).enumerate().for_each(|(b, item)| into(b, item.clone())),
             },
             _ => trap(),
@@ -1632,28 +1675,52 @@ fn branch(n: &Node, value: V, env: &Env) -> u32 {
     trap()
 }
 
+/// What is left to do once a node has its value. A frame reads and writes the slots of the call it belongs to, which
+/// begin at the machine's current base: every frame above a call's `Return` is that call's.
 enum Frame {
     /// A strict node part-way through its parts, whose values so far lie on the value stack from `from` on.
-    Parts { index: u32, env: Env, from: u32 },
+    Parts { index: u32, from: u32 },
     /// A node that decides what runs after its first part.
-    After { index: u32, env: Env },
+    After { index: u32 },
     /// A definition with no parameters, whose value is kept (`Kept`) when its body returns it.
     Keep { function: u32 },
+    /// A call's return to its caller, whose slots begin at `base`; the callee's, above them, are dropped.
+    Return { base: u32 },
 }
 
-/// The value of node `index` when it is a leaf, which needs no frame: a variable or a constant.
-fn leaf(index: u32, env: &Env) -> Option<V> {
+/// The value of node `index` when it is a leaf, which needs no frame: a variable of `here`, the slots of the call it
+/// is in, a field of one (read in place, with no copy of the record), or a constant.
+fn leaf(index: u32, here: &mut [V]) -> Option<V> {
     let n = node(index);
     let value = match n.kind {
-        VAR => env.borrow()[n.x as usize].clone(),
+        VAR => read(&n, here),
         NUM | BYTES | STR => constant(index, &n),
         BOOL => V::Bool(n.x != 0),
         UNIT => V::Unit,
+        PROJECT => field_of_variable(&n, here)?,
         _ => return None,
     };
     #[cfg(feature = "profile")]
     profile::count(index);
     Some(value)
+}
+
+/// The value of the VAR node `n`, a slot of `here`: moved out, leaving unit, when it is the slot's last read.
+fn read(n: &Node, here: &mut [V]) -> V {
+    let slot = &mut here[n.x as usize];
+    if n.y == LAST_READ { core::mem::replace(slot, V::Unit) } else { slot.clone() }
+}
+
+/// The value of the PROJECT node `n` when it reads a field of a variable of `here`, in place; none for a field of
+/// any other part.
+fn field_of_variable(n: &Node, here: &[V]) -> Option<V> {
+    let record = node(n.y);
+    if record.kind != VAR {
+        return None;
+    }
+    #[cfg(feature = "profile")]
+    profile::count(n.y);
+    Some(field(&here[record.x as usize], n.x))
 }
 
 /// What runs after a deciding node's first part: the node to evaluate next, or the node's value.
@@ -1662,8 +1729,8 @@ enum Next {
     Done(V),
 }
 
-/// The deciding node `n` (IF, LET, MATCH, AND, OR) once its first part is `value`, in `env`.
-fn decide(n: &Node, value: V, env: &Env) -> Next {
+/// The deciding node `n` (IF, LET, MATCH, AND, OR) once its first part is `value`, in `here`.
+fn decide(n: &Node, value: V, here: &mut [V]) -> Next {
     match n.kind {
         AND if !truth(&value) => Next::Done(value),
         AND => Next::Eval(n.y),
@@ -1671,17 +1738,17 @@ fn decide(n: &Node, value: V, env: &Env) -> Next {
         OR => Next::Eval(n.y),
         IF => Next::Eval(if truth(&value) { n.y } else { n.z }),
         LET => {
-            env.borrow_mut()[n.x as usize] = value;
+            here[n.x as usize] = value;
             Next::Eval(n.z)
         }
-        _ => Next::Eval(branch(n, value, env)),
+        _ => Next::Eval(branch(n, value, here)),
     }
 }
 
-/// The parts of the strict node `n` from `done` on that are leaves, pushed on `values`: how many parts are then done.
-fn leaves(n: &Node, index: u32, count: u32, mut done: u32, env: &Env, values: &mut Vec<V>) -> u32 {
-    while done < count {
-        match leaf(part(n, index, done), env) {
+/// The parts `parts` from `done` on that are leaves, pushed on `values`: how many parts are then done.
+fn leaves(parts: &Parts, mut done: u32, here: &mut [V], values: &mut Vec<V>) -> u32 {
+    while done < parts.count {
+        match leaf(parts.at(done), here) {
             Some(v) => values.push(v),
             None => break,
         }
@@ -1693,12 +1760,14 @@ fn leaves(n: &Node, index: u32, count: u32, mut done: u32, env: &Env, values: &m
 /// The machine: a loop over an explicit stack, as the reference evaluator's is, so a model's recursion depth is
 /// bounded by memory and not by the host's call stack. The values of the parts a strict node has evaluated lie on
 /// one value stack, so a node takes no allocation of its own for them, and a part that is a leaf (`leaf`) is
-/// evaluated where it stands, with no frame.
-fn run(start: u32, start_env: Env) -> V {
+/// evaluated where it stands, with no frame. The slots of every call in progress lie on one slot stack, each call's
+/// from its base on (`enter`), so a frame holds no scope of its own.
+fn run(f: u32, mut args: Vec<V>) -> V {
     let mut stack: Vec<Frame> = Vec::new();
+    let mut slots: Vec<V> = Vec::new();
+    let mut base = 0;
+    let mut index = enter(f, &mut args, 0, &mut slots, &mut base, &mut stack);
     let mut values: Vec<V> = Vec::new();
-    let mut index = start;
-    let mut env = start_env;
     let mut value = V::Unit;
     let mut down = true;
     loop {
@@ -1710,15 +1779,15 @@ fn run(start: u32, start_env: Env) -> V {
             profile::count(index);
             let n = node(index);
             match n.kind {
-                VAR => value = env.borrow()[n.x as usize].clone(),
+                VAR => value = read(&n, &mut slots[base..]),
                 // A constant: a NUM node holds its magnitude's bytes, least significant first, and its sign.
                 NUM | BYTES | STR => value = constant(index, &n),
                 BOOL => value = V::Bool(n.x != 0),
                 UNIT => value = V::Unit,
                 IF | LET | MATCH | AND | OR => {
                     let first = if n.kind == LET { n.y } else { n.x };
-                    match leaf(first, &env) {
-                        Some(v) => match decide(&n, v, &env) {
+                    match leaf(first, &mut slots[base..]) {
+                        Some(v) => match decide(&n, v, &mut slots[base..]) {
                             Next::Eval(next) => {
                                 index = next;
                                 down = true;
@@ -1726,34 +1795,28 @@ fn run(start: u32, start_env: Env) -> V {
                             Next::Done(v) => value = v,
                         },
                         None => {
-                            stack.push(Frame::After { index, env: env.clone() });
+                            stack.push(Frame::After { index });
                             index = first;
                             down = true;
                         }
                     }
                 }
                 // A field of a variable's record is read in place, with no frame and no copy of the record.
-                PROJECT if node(n.y).kind == VAR => {
-                    #[cfg(feature = "profile")]
-                    profile::count(n.y);
-                    value = field(&env.borrow()[node(n.y).x as usize], n.x);
-                }
+                PROJECT if node(n.y).kind == VAR => value = field_of_variable(&n, &slots[base..]).unwrap_or_else(|| trap()),
                 _ => {
-                    let (_, count, _, _) = parts(&n, index);
+                    let parts = Parts::of(&n, index);
                     let from = values.len() as u32;
-                    let done = leaves(&n, index, count, 0, &env, &mut values);
-                    if done < count {
-                        stack.push(Frame::Parts { index, env: env.clone(), from });
-                        index = part(&n, index, done);
+                    let done = leaves(&parts, 0, &mut slots[base..], &mut values);
+                    if done < parts.count {
+                        stack.push(Frame::Parts { index, from });
+                        index = parts.at(done);
                         down = true;
-                    } else if count == 0 && n.kind == CALL {
+                    } else if parts.count == 0 && n.kind == CALL {
                         match &kept().results[n.x as usize] {
                             Some(v) => value = v.clone(),
                             None => {
                                 stack.push(Frame::Keep { function: n.x });
-                                let f = word(H_FUNCS) as usize + FUNCTION_WORDS * n.x as usize;
-                                env = scope(word(f + F_SLOTS), &mut values, from as usize);
-                                index = word(f + F_BODY);
+                                index = enter(n.x, &mut values, from as usize, &mut slots, &mut base, &mut stack);
                                 down = true;
                             }
                         }
@@ -1768,25 +1831,27 @@ fn run(start: u32, start_env: Env) -> V {
                 None => return value,
             };
             match frame {
-                Frame::Parts { index: at, env: scope_of, from } => {
+                Frame::Parts { index: at, from } => {
                     let n = node(at);
                     values.push(core::mem::replace(&mut value, V::Unit));
-                    let (_, count, _, _) = parts(&n, at);
-                    let done = leaves(&n, at, count, values.len() as u32 - from, &scope_of, &mut values);
-                    if done < count {
-                        index = part(&n, at, done);
-                        env = scope_of.clone();
-                        stack.push(Frame::Parts { index: at, env: scope_of, from });
+                    let parts = Parts::of(&n, at);
+                    let done = leaves(&parts, values.len() as u32 - from, &mut slots[base..], &mut values);
+                    if done < parts.count {
+                        index = parts.at(done);
+                        stack.push(Frame::Parts { index: at, from });
                         down = true;
                     } else {
                         complete = Some((n, from));
                     }
                 }
                 Frame::Keep { function } => kept().results[function as usize] = Some(value.clone()),
-                Frame::After { index: at, env: scope_of } => {
+                Frame::Return { base: caller } => {
+                    slots.truncate(base);
+                    base = caller as usize;
+                }
+                Frame::After { index: at } => {
                     let n = node(at);
-                    env = scope_of;
-                    match decide(&n, core::mem::replace(&mut value, V::Unit), &env) {
+                    match decide(&n, core::mem::replace(&mut value, V::Unit), &mut slots[base..]) {
                         Next::Eval(next) => {
                             index = next;
                             down = true;
@@ -1798,10 +1863,8 @@ fn run(start: u32, start_env: Env) -> V {
         }
         if let Some((n, from)) = complete {
             if n.kind == CALL {
-                // A call runs the definition's body in its own scope; nothing of the caller's stays on the stack.
-                let f = word(H_FUNCS) as usize + FUNCTION_WORDS * n.x as usize;
-                env = scope(word(f + F_SLOTS), &mut values, from as usize);
-                index = word(f + F_BODY);
+                // A call runs the definition's body on its own slots.
+                index = enter(n.x, &mut values, from as usize, &mut slots, &mut base, &mut stack);
                 down = true;
             } else {
                 value = finish(&n, &mut values, from as usize);
@@ -1829,12 +1892,11 @@ fn written(offset: u32, length: u32) -> Vec<u8> {
 }
 
 /// Run function `f` on `args` and give its value.
-fn call(f: u32, mut args: Vec<V>) -> V {
-    let at = word(H_FUNCS) as usize + FUNCTION_WORDS * f as usize;
-    if args.len() != word(at) as usize {
+fn call(f: u32, args: Vec<V>) -> V {
+    if args.len() != word(word(H_FUNCS) as usize + FUNCTION_WORDS * f as usize) as usize {
         trap();
     }
-    run(word(at + F_BODY), scope(word(at + F_SLOTS), &mut args, 0))
+    run(f, args)
 }
 
 /// Bytes handed to the host: they stay where they are, and their place is `offset << 32 | length`, two wasm32

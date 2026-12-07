@@ -17,7 +17,7 @@
 //! Every count, length, tag and position is an unsigned LEB128 number. Anything else is a trap.
 
 use crate::int::Big;
-use crate::{norm, sha256, trap, V};
+use crate::{norm, sha256, trap, Fields, Items, V};
 use alloc::rc::Rc;
 use alloc::vec::Vec;
 
@@ -155,7 +155,7 @@ impl Seen {
 /// The address a value shares its parts at, when it has shared parts.
 fn shared(v: &V) -> Option<usize> {
     match v {
-        V::Ctor(_, items) => Some(Rc::as_ptr(items) as usize),
+        V::Ctor(_, items) => Some(Rc::as_ptr(items) as *const u8 as usize),
         V::Rec(fields) => Some(Rc::as_ptr(fields) as *const u8 as usize),
         V::Bytes(b) | V::Str(b) => Some(Rc::as_ptr(b) as usize),
         V::Big(b) => Some(Rc::as_ptr(b) as usize),
@@ -370,7 +370,7 @@ pub fn read(bytes: &[u8], program: &[u8; 32]) -> V {
                     let p = r.leb();
                     items.push(earlier(&values, p));
                 }
-                V::Ctor(tag, Rc::new(items.into()))
+                V::Ctor(tag, Items::of(items.into()))
             }
             RECORD => {
                 let n = r.leb();
@@ -380,7 +380,7 @@ pub fn read(bytes: &[u8], program: &[u8; 32]) -> V {
                     let p = r.leb();
                     fields.push((field, earlier(&values, p)));
                 }
-                V::Rec(Rc::new(fields.into()))
+                V::Rec(Fields::of(fields.into()))
             }
             _ => trap(),
         };
