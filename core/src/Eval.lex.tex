@@ -1316,11 +1316,9 @@ definition{
 
 definition{
   name: enterBody,
-  parameters: [program : Syntax::Program, store : Syntax::Store, path : String, args : (List Syntax::Value), context : (List Syntax::Value), call : Syntax::Call, caller : (Option Syntax::Span)],
+  parameters: [store : Syntax::Store, callee : Syntax::Body, args : (List Syntax::Value), context : (List Syntax::Value), call : Syntax::Call, caller : (Option Syntax::Span)],
   result: Syntax::Outcome,
-  body: (match (findBody (project program bodies) path)
-    | Option.none => (ctor Syntax::Outcome.unlinked path)
-    | Option.some callee => (running store (cons (enterFrame callee args (project call destination) (project call target) (project call unwind) (project call onReturn) context caller) (project store frames))))
+  body: (running store (cons (enterFrame callee args (project call destination) (project call target) (project call unwind) (project call onReturn) context caller) (project store frames)))
 }
 
 definition{
@@ -1362,7 +1360,7 @@ definition{
         | Option.none => (loadBody path store)
         | Option.some found => (match (evalOperands store (project call args))
           | EvaluatedList.stop outcome => outcome
-          | EvaluatedList.found values => (enterBody program store path values context call caller)))
+          | EvaluatedList.found values => (enterBody store found values context call caller)))
       | Syntax::Callee.value op => (match (evalOperand store op)
         | Evaluated.stop outcome => outcome
         | Evaluated.found value => (match value
@@ -1370,12 +1368,12 @@ definition{
             | Option.none => (loadBody path store)
             | Option.some found => (match (evalOperands store (project call args))
               | EvaluatedList.stop outcome => outcome
-              | EvaluatedList.found values => (enterBody program store path values context call caller)))
+              | EvaluatedList.found values => (enterBody store found values context call caller)))
           | Syntax::Value.closure path captures => (match (findBody (project program bodies) path)
             | Option.none => (loadBody path store)
             | Option.some found => (match (evalOperands store (project call args))
               | EvaluatedList.stop outcome => outcome
-              | EvaluatedList.found values => (enterBody program store path (cons (ctor Syntax::Value.tuple captures) values) context call caller)))
+              | EvaluatedList.found values => (enterBody store found (cons (ctor Syntax::Value.tuple captures) values) context call caller)))
           | Syntax::Value.int p q r => (notFunctionItem)
           | Syntax::Value.boolean p => (notCallable)
           | Syntax::Value.character p => (notCallable)
@@ -1392,7 +1390,7 @@ definition{
           | Option.none => (loadBody path store)
           | Option.some found => (match (evalOperands store (project call args))
             | EvaluatedList.stop outcome => outcome
-            | EvaluatedList.found values => (enterBody program store path values context call caller))))
+            | EvaluatedList.found values => (enterBody store found values context call caller))))
       | Syntax::Callee.native name => (match (evalOperands store (project call args))
         | EvaluatedList.stop outcome => outcome
         | EvaluatedList.found values => (ctor Syntax::Outcome.native (ctor Syntax::Resumption.atCall) (nativeCall program name values (project call destination) (project call target) (project call unwind) caller 0 store)))
