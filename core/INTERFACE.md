@@ -33,6 +33,14 @@ Module prefix `UorXCore`. Modules:
 | `UorXCore.Float` | IEEE-754 on bit patterns in Nat (from UORust Prelude), any `e`/`m` |
 | `UorXCore.Eval` | the one evaluator, `run` |
 
+Checking core (from the workspace root):
+
+```sh
+python3 tools/project.py core UorXCore uor-x-core
+sh tools/lx.sh core check --all
+sh tools/verify.sh core          # the kernel scope, then the equation scope on the guest
+```
+
 ## Behaviour (`UorXCore.Syntax`)
 
 * `Value`: `int width signed bits` (any width; the bit pattern is the
