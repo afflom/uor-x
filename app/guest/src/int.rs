@@ -41,6 +41,15 @@ impl Big {
         Big { neg: neg && !mag.is_empty(), mag }
     }
 
+    /// The magnitude's bytes, least significant first, with no zero byte on top: what `from_bytes` reads back.
+    pub fn magnitude_bytes(&self) -> Vec<u8> {
+        let mut out: Vec<u8> = self.mag.iter().flat_map(|l| l.to_le_bytes()).collect();
+        while out.last() == Some(&0) {
+            out.pop();
+        }
+        out
+    }
+
     /// The value as an `i128`, when it fits.
     pub fn small(&self) -> Option<i128> {
         let limbs = (u128::BITS / LIMB) as usize;

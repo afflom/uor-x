@@ -4128,6 +4128,11 @@
   "Quot.sound",
   "propext"
  ],
+ "realmMain": [
+  "Classical.choice",
+  "Quot.sound",
+  "propext"
+ ],
  "resumeHost": [
   "Classical.choice",
   "Quot.sound",

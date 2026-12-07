@@ -29,9 +29,9 @@ Shared modules:
 
 ## Authoring
 
-Edit `authoring/**/*.lex.src`, where a byte literal can be written `b"text"`;
-`python3 tools/lexsrc.py facets` writes `src/**/*.lex.tex` with every such
-literal as hex. `src/` is generated: do not edit it by hand.
+`src/**/*.lex.tex` is the source, in LexLean's own syntax: a byte constant is a
+`0x` literal, and a byte named by its glyph is `(Facets.Text::code 0x7b)`.
+Facets.Print is generated from LexLean's snapshot (tools/codecs.sh).
 
 ## Checking
 

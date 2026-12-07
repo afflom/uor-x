@@ -800,12 +800,13 @@ D(definition("hostBody", [], C + "Body", body_record(
 # the host call "js.prelude" stops the run with the store the prelude leaves,
 # the same for every program: the host keeps it as a κ checkpoint and starts
 # later units there (Js.Driver::fromCheckpoint).
+D(definition("preludeCheckpoint", [], "String", '"js.prelude"'))
 D(definition("linkedMain", [("prelude", "String"), ("program", "String")], C + "Body", body_record(
     '"js/main"', 0, "(localTypes 4)", lst(Block, [
         block([], call_term(place(1), f'(ctor {C}Callee.native "js.realm")', [], 1)),
         block([f"(ctor {C}Statement.assign {place(2)} (ctor {C}Rvalue.aggregate (ctor {C}Agg.tuple) (nil {Operand})))"],
               call_term(place(3), f"(ctor {C}Callee.body prelude)", [copy(place(2)), copy(place(1)), copy(place(2))], 2)),
-        block([], call_term(place(3), f'(ctor {C}Callee.host "js.prelude")', [], 3)),
+        block([], call_term(place(3), f'(ctor {C}Callee.host (preludeCheckpoint))', [], 3)),
         block([], call_term(place(0), f"(ctor {C}Callee.body program)", [copy(place(2)), copy(place(1)), copy(place(2))], 4)),
         block([], EXIT)]))))
 D(definition("programOf", [("main", C + "Body"), ("bodies", f"(List {C}Body)")], C + "Program",
@@ -816,6 +817,10 @@ D(definition("programOf", [("main", C + "Body"), ("bodies", f"(List {C}Body)")],
 # and the host answers with the library object of that path (Js.Library).
 D(definition("programMain", [("script", J + "Script")], C + "Body",
              "(linkedMain (functionPath \"p\" (Js.Constants::topLevelFunction)) (functionPath \"\" (project script entry)))"))
+# The realm a unit's js/main stops in at "js.prelude": js/main of a program
+# that names no function of its own (it never runs past the checkpoint).
+D(definition("realmMain", [], C + "Body",
+             "(linkedMain (functionPath \"p\" (Js.Constants::topLevelFunction)) (functionPath \"\" 0))"))
 D(definition("lowerScript", [("script", J + "Script")], C + "Program",
              "(programOf (programMain script) (lowerFunctions (arenaOf script) \"\" (project script functions) 0))"))
 # A library object (Js.Syntax::Body, frontend/library.mjs): one prelude

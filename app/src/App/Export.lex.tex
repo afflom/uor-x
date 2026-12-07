@@ -5,17 +5,30 @@
 \importmodule{App.Container}
 \importmodule{App.Language}
 \importmodule{App.Generate}
+\importmodule{App.Drive}
+\importmodule{App.Session}
+\importmodule{App.Model}
 \title{Natural number addition}
 \begin{semanticmodule}
 definition{
   name: answerUnit,
-  parameters: [ask : Bytes, source : Bytes],
-  result: Bytes,
-  body: (match (App.Container::prepare source)
-    | Option.none => (App.Container::refusedUnit)
+  parameters: [cache : App.Session::Cache, ask : Bytes, source : Bytes],
+  result: (App.Session::Cache * Bytes),
+  body: (match (App.Container::prepare cache source)
+    | Option.none => (cache, (App.Container::refusedUnit))
     | Option.some ready => (match (App.Language::load ready)
-      | Option.none => (App.Container::refusedLanguage ready)
-      | Option.some loaded => (App.Generate::answer (project loaded runtime) ask (project loaded unit)))),
+      | Option.none => (cache, (App.Container::refusedLanguage ready))
+      | Option.some loaded => (let unit : App.Model::Source := (project loaded unit); (let warmed : App.Session::Cache := (if (App.Generate::runsTests ask) then (App.Drive::warm (project loaded runtime) (project loaded cache) (project unit fuel) (project unit program)) else (project loaded cache)); (warmed, (App.Generate::answer (project loaded runtime) warmed ask unit)))))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: step,
+  parameters: [cache : App.Session::Cache, request : Bytes],
+  result: (App.Session::Cache * Bytes),
+  body: (match (UorXFacets.Facets.Text::find request 0x0a)
+    | Option.none => (answerUnit cache request (App.Container::bareUnit))
+    | Option.some stop => (answerUnit cache (UorXFacets.Facets.Text::piece request 0 stop) (UorXFacets.Facets.Text::rest request (stop + 1)))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -23,9 +36,7 @@ definition{
   name: run,
   parameters: [request : Bytes],
   result: Bytes,
-  body: (match (UorXFacets.Facets.Text::find request 0x0a)
-    | Option.none => (answerUnit request (App.Container::bareUnit))
-    | Option.some stop => (answerUnit (UorXFacets.Facets.Text::piece request 0 stop) (UorXFacets.Facets.Text::rest request (stop + 1)))),
+  body: (second (step (App.Session::empty) request)),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 

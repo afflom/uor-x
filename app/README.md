@@ -151,7 +151,6 @@ That bag holds SPDX for the Rust front end's `Cargo.lock` and `js/package-lock.j
 ## Checking a member
 
 ```sh
-for p in facets app; do python3 tools/lexsrc.py $p; done   # authoring/*.lex.src -> src/*.lex.tex
 python3 tools/project.py app UorXApp uor-x-app core=core facets=facets js=js rust=rust
 sh tools/lx.sh app check --all
 sh tools/verify.sh app                                     # verify, setting the axiom policies LexLean observes

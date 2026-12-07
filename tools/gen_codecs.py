@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate the printers and decoders of a module's datatypes from LexLean's own reading of them.
 
-    python3 tools/gen_codecs.py SNAPSHOT printer MODULE OUT.lex.src
-    python3 tools/gen_codecs.py SNAPSHOT decoder MODULE OUT_MODULE OUT.lex.src [TYPE_MODULE=DECODER_MODULE ...]
+    python3 tools/gen_codecs.py SNAPSHOT printer MODULE OUT.lex.tex
+    python3 tools/gen_codecs.py SNAPSHOT decoder MODULE OUT_MODULE OUT.lex.tex [TYPE_MODULE=DECODER_MODULE ...]
 
 SNAPSHOT is LexLean's semantic snapshot of app/ (`sh tools/lx.sh app snapshot --all`), which holds every
 member's declarations as typed IR; MODULE names the module whose structures and inductives are read, in
@@ -20,8 +20,8 @@ the last `::`. A term `(name)` names a definition, looked up in `env`, a list of
 `fuel`. A type of another module is decoded by that module's decoder module, named as TYPE_MODULE=DECODER_MODULE.
 
 A type with a field of a function type has neither (and so has every type that holds one). A type that holds
-itself through a container is generated as one mutual group with its container's printer or decoder. Write the
-output's src/ with tools/lexsrc.py, and set its axiom policies with tools/verify.sh.
+itself through a container is generated as one mutual group with its container's printer or decoder. Byte
+constants are written as LexLean's `0x` literals. Set the output's axiom policies with tools/verify.sh.
 """
 import json, sys
 
@@ -33,6 +33,11 @@ PRIMITIVE = {"nat": "Nat", "bool": "Bool", "string": "String", "bytes": "Bytes"}
 CONTAINER = {"list": "List", "option": "Option"}
 PRINT_MODULE = "UorXFacets.Facets.Print"
 TERM_KINDS = ("braces items", "atom word", "text bytes", "number value", "hexBytes bytes", "typeArgument text")
+
+
+def lit(text):
+    """A LexLean bytes literal holding `text`'s UTF-8 bytes."""
+    return "0x" + text.encode("utf-8").hex()
 
 
 def inner(t):
@@ -159,7 +164,7 @@ def printers(types, module):
         if t["kind"] == "nat":
             return f"({T}::decimal {x})"
         if t["kind"] == "bool":
-            return f'(if {x} then b"true" else b"false")'
+            return f'(if {x} then {lit("true")} else {lit("false")})'
         if t["kind"] == "string":
             return f"(lexString (prim utf8_encode {x} : Bytes))"
         if t["kind"] in CONTAINER:
@@ -180,21 +185,21 @@ def printers(types, module):
             arms = []
             for c, fields in items:
                 if not fields:
-                    arms.append(f'    | {q}.{c} => b"(ctor {q}.{c})"')
+                    arms.append(f'    | {q}.{c} => {lit(f"(ctor {q}.{c})")}')
                     continue
                 binders = [f"a{i}" for i in range(len(fields))]
-                parts = [f'b"(ctor {q}.{c}"']
+                parts = [lit(f"(ctor {q}.{c}")]
                 for b, t in zip(binders, fields):
-                    parts += ['b" "', call(t, b)]
+                    parts += [lit(" "), call(t, b)]
                     calls.update(printed_by(t))
-                arms.append(f"    | {q}.{c} {' '.join(binders)} => {join(parts + ['b\")\"'], T)}")
+                arms.append(f"    | {q}.{c} {' '.join(binders)} => {join(parts + [lit(')')], T)}")
             body = "(match value\n" + "\n".join(arms) + ")"
         else:
-            parts = [f'b"(record {q} {{"']
+            parts = [lit(f"(record {q} {{")]
             for i, (f, t) in enumerate(items):
-                parts += [f'b"{", " if i else ""}{f} := "', call(t, f"(project value {f})")]
+                parts += [lit(f'{", " if i else ""}{f} := '), call(t, f"(project value {f})")]
                 calls.update(printed_by(t))
-            body = join(parts + ['b"})"'], T)
+            body = join(parts + [lit("})")], T)
         emit(f"print{name}", f"value : {q}", body, calls, "value" if mutual else None, mutual)
 
     def printed_by(t):
@@ -205,12 +210,12 @@ def printers(types, module):
     def container_printer(name, t, mutual):
         e, ety = inner(t), spelled(inner(t), module)
         if t["kind"] == "list":
-            body = (f"(match items\n    | List.nil => b\"(nil {ety})\"\n"
-                    f"    | List.cons head tail => {join(['b\"(cons \"', call(e, 'head'), 'b\" \"', f'({name} tail)', 'b\")\"'], T)})")
+            body = (f"(match items\n    | List.nil => {lit(f'(nil {ety})')}\n"
+                    f"    | List.cons head tail => {join([lit('(cons '), call(e, 'head'), lit(' '), f'({name} tail)', lit(')')], T)})")
             emit(name, f"items : (List {ety})", body, printed_by(e) | {name}, "items", mutual)
         else:
-            body = (f"(match items\n    | Option.none => b\"(ctor Option.none [{ety}])\"\n"
-                    f"    | Option.some inner => {join([f'b\"(ctor Option.some [{ety}] \"', call(e, 'inner'), 'b\")\"'], T)})")
+            body = (f"(match items\n    | Option.none => {lit(f'(ctor Option.none [{ety}])')}\n"
+                    f"    | Option.some inner => {join([lit(f'(ctor Option.some [{ety}] '), call(e, 'inner'), lit(')')], T)})")
             emit(name, f"items : (Option {ety})", body, printed_by(e), "items" if mutual else None, mutual)
 
     for kind, name, items in types:
@@ -240,9 +245,9 @@ PRINT_PRELUDE = [
     {"name": "escapeFrom", "parameters": "value : Bytes, offset : Nat, fuel : Nat, out : Bytes", "result": "Bytes", "mutual": None, "recursive": "fuel",
      "body": r'''(match fuel
     | Nat.zero => out
-    | Nat.succ more => (let byte : Nat := (Facets.Text::byteAt value offset); (if (byte =? (Facets.Text::noByte)) then out else (if (byte =? (Facets.Text::code b"\"")) then (escapeFrom value (offset + 1) more (Facets.Text::cat out b"\\\"")) else (if (byte =? (Facets.Text::code b"\\")) then (escapeFrom value (offset + 1) more (Facets.Text::cat out b"\\\\")) else (if ((byte <? (Facets.Text::code b" ")) || ((byte =? (Facets.Text::code b"\x25")) || (byte =? (Facets.Text::code b"\x7f")))) then (escapeFrom value (offset + 1) more (Facets.Text::cat out (Facets.Text::cat b"\\u00" (Facets.Text::cat (Facets.Text::digitGlyph (prim quotient byte (Facets.Text::hexBase) 0 : Nat)) (Facets.Text::digitGlyph (prim remainder byte (Facets.Text::hexBase) 0 : Nat)))))) else (if ((byte =? (Facets.Text::code b"\xc2")) && (((Facets.Text::code b"\x80") <=? (Facets.Text::byteAt value (offset + 1))) && ((Facets.Text::byteAt value (offset + 1)) <=? (Facets.Text::code b"\x9f")))) then (escapeFrom value (offset + 2) more (Facets.Text::cat out (Facets.Text::cat b"\\u00" (Facets.Text::cat (Facets.Text::digitGlyph (prim quotient (Facets.Text::byteAt value (offset + 1)) (Facets.Text::hexBase) 0 : Nat)) (Facets.Text::digitGlyph (prim remainder (Facets.Text::byteAt value (offset + 1)) (Facets.Text::hexBase) 0 : Nat)))))) else (escapeFrom value (offset + 1) more (Facets.Text::cat out (Facets.Text::byteOf byte))))))))))'''},
+    | Nat.succ more => (let byte : Nat := (Facets.Text::byteAt value offset); (if (byte =? (Facets.Text::noByte)) then out else (if (byte =? (Facets.Text::code 0x22)) then (escapeFrom value (offset + 1) more (Facets.Text::cat out 0x5c22)) else (if (byte =? (Facets.Text::code 0x5c)) then (escapeFrom value (offset + 1) more (Facets.Text::cat out 0x5c5c)) else (if ((byte <? (Facets.Text::code 0x20)) || ((byte =? (Facets.Text::code 0x25)) || (byte =? (Facets.Text::code 0x7f)))) then (escapeFrom value (offset + 1) more (Facets.Text::cat out (Facets.Text::cat 0x5c753030 (Facets.Text::cat (Facets.Text::digitGlyph (prim quotient byte (Facets.Text::hexBase) 0 : Nat)) (Facets.Text::digitGlyph (prim remainder byte (Facets.Text::hexBase) 0 : Nat)))))) else (if ((byte =? (Facets.Text::code 0xc2)) && (((Facets.Text::code 0x80) <=? (Facets.Text::byteAt value (offset + 1))) && ((Facets.Text::byteAt value (offset + 1)) <=? (Facets.Text::code 0x9f)))) then (escapeFrom value (offset + 2) more (Facets.Text::cat out (Facets.Text::cat 0x5c753030 (Facets.Text::cat (Facets.Text::digitGlyph (prim quotient (Facets.Text::byteAt value (offset + 1)) (Facets.Text::hexBase) 0 : Nat)) (Facets.Text::digitGlyph (prim remainder (Facets.Text::byteAt value (offset + 1)) (Facets.Text::hexBase) 0 : Nat)))))) else (escapeFrom value (offset + 1) more (Facets.Text::cat out (Facets.Text::byteOf byte))))))))))'''},
     {"name": "lexString", "parameters": "value : Bytes", "result": "Bytes", "mutual": None, "recursive": None,
-     "body": r'''(Facets.Text::cat b"\"" (Facets.Text::cat (escapeFrom value 0 (prim length value : Nat) 0x) b"\""))'''},
+     "body": r'''(Facets.Text::cat 0x22 (Facets.Text::cat (escapeFrom value 0 (prim length value : Nat) 0x) 0x22))'''},
 ]
 
 
@@ -305,17 +310,17 @@ def decoders(types, module, other):
                 built = bind_all(pairs, f"(ctor Option.some [{result}] (ctor {result}.{c}{''.join(' ' + v for v in vs)}))", result)
                 arms.append((c, len(fields), built))
             for c, n, built in reversed(arms):
-                chain = f"(if ({TM}::isConstructor items b\"{name}.{c}\" {n}) then {built} else {chain})"
+                chain = f"(if ({TM}::isConstructor items {lit(f"{name}.{c}")} {n}) then {built} else {chain})"
             body = (f"(match ({TM}::resolve env term)\n      | {TM}::Term.node items => {chain}\n"
                     + "".join(f"      | {TM}::Term.{c} => (ctor Option.none [{result}])\n" for c in TERM_KINDS[:1]) + others(result)[len(f"      | {TM}::Term.{TERM_KINDS[0]} => (ctor Option.none [{result}])\n"):] + ")")
         else:
             vs = [f"v{i}" for i in range(len(items))]
             pairs = []
             for i, (f, t) in enumerate(items):
-                term, callee = call(t, f"({TM}::fieldOf fields b\"{f}\")")
+                term, callee = call(t, f"({TM}::fieldOf fields {lit(f)})")
                 pairs.append((vs[i], term)); calls.add(callee)
             record = f"(record {result} {{" + ", ".join(f"{f} := {vs[i]}" for i, (f, _) in enumerate(items)) + "})"
-            body = (f"(match ({TM}::recordFields env term b\"{name}\")\n      | Option.none => (ctor Option.none [{result}])\n"
+            body = (f"(match ({TM}::recordFields env term {lit(name)})\n      | Option.none => (ctor Option.none [{result}])\n"
                     f"      | Option.some fields => {bind_all(pairs, f'(ctor Option.some [{result}] {record})', result)})")
         emit(f"decode{name}", result, body, calls, mutual)
 
@@ -329,13 +334,13 @@ def decoders(types, module, other):
             cons_case = bind_all([("x", head), ("xs", rest(2))], f"(ctor Option.some [{result}] (cons x xs))", result)
             app_case = bind_all([("xs", rest(2)), ("ys", rest(3))], f"(ctor Option.some [{result}] (prim append xs ys : {result}))", result)
             call_case = bind_all([("xs", rest(1)), ("ys", rest(2))], f"(ctor Option.some [{result}] (prim append xs ys : {result}))", result)
-            body = (f"(match ({TM}::resolve env term)\n      | {TM}::Term.node items => (if ({TM}::isHead items b\"nil\") then (ctor Option.some [{result}] (nil {ety})) else (if ({TM}::isHead items b\"cons\") then {cons_case} else (if ({TM}::isAppend items) then {app_case} else (if ({TM}::isAppendCall items) then {call_case} else (ctor Option.none [{result}])))))\n"
+            body = (f"(match ({TM}::resolve env term)\n      | {TM}::Term.node items => (if ({TM}::isHead items {lit("nil")}) then (ctor Option.some [{result}] (nil {ety})) else (if ({TM}::isHead items {lit("cons")}) then {cons_case} else (if ({TM}::isAppend items) then {app_case} else (if ({TM}::isAppendCall items) then {call_case} else (ctor Option.none [{result}])))))\n"
                     + others(result) + ")")
         else:
             result = f"(Option {ety})"
             some, callee = call(e, f"({TM}::argument items 3)")
             some_case = bind_all([("x", some)], f"(ctor Option.some [{result}] (ctor Option.some [{ety}] x))", result)
-            body = (f"(match ({TM}::resolve env term)\n      | {TM}::Term.node items => (if ({TM}::isConstructor items b\"Option.none\" 1) then (ctor Option.some [{result}] (ctor Option.none [{ety}])) else (if ({TM}::isConstructor items b\"Option.some\" 2) then {some_case} else (ctor Option.none [{result}])))\n"
+            body = (f"(match ({TM}::resolve env term)\n      | {TM}::Term.node items => (if ({TM}::isConstructor items {lit("Option.none")} 1) then (ctor Option.some [{result}] (ctor Option.none [{ety}])) else (if ({TM}::isConstructor items {lit("Option.some")} 2) then {some_case} else (ctor Option.none [{result}])))\n"
                     + others(result) + ")")
         emit(dname, result, body, {callee, dname}, mutual)
 

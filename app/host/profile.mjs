@@ -6,20 +6,20 @@
 // CATALOG and STORE are what tools/roots.sh writes. PROFILE_GUEST is what `tools/guest.sh profile` prints: the
 // guest built to count each node's evaluations and append the counts to its answer. UNIT names an entry of
 // examples/checks.json; otherwise LANGUAGE's root answers REQUEST_FILE's bytes. Library loads are answered as
-// convert.mjs answers them (host/library.mjs), and the steps of every round are summed. Prints each function's
+// convert.mjs answers them (host/library.mjs): in a session from the catalog's checkpoint for the root, when it
+// names one (host/verdant.mjs), and the steps of every round are summed. Prints each function's
 // own steps (the nodes of its body), most first, with its share of the whole, for every function that took a
 // step; and the steps and time of each round.
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { compileGuest } from "prism-code";
+import { CHECKPOINT_CONTRACT, checkpointBytes, compileGuest, grantOf, restoreState, runStep } from "prism-code";
 import { CATALOG_SCHEMA, snapshotOf } from "./kappa.mjs";
 import { encodeProgram } from "./program.mjs";
-import { journey } from "./prism.mjs";
+import { linkGuest } from "./link.mjs";
 import { openLibrary, withLibrary } from "./library.mjs";
 import { folderStore, ROOT_OF } from "./verdant.mjs";
 import { CHECKS, requestOf } from "./check.mjs";
 
-const { linkGuest } = await journey("model-guest.mjs");
 const WORD = 8; // the profiling guest writes each count, and the answer's length, as a little-endian u64
 
 const [catalogPath, storeDir, guestPath, ...rest] = process.argv.slice(2);
@@ -39,9 +39,11 @@ if (rest.length === 1) {
 }
 const index = catalog.libraries?.[language];
 const library = index ? openLibrary(index, store) : null;
-const { snapshot } = snapshotOf(catalog.roots[ROOT_OF[language] ?? language] ?? catalog.roots.all, store);
+const name = catalog.roots[ROOT_OF[language] ?? language] ? (ROOT_OF[language] ?? language) : "all";
+const { snapshot } = snapshotOf(catalog.roots[name], store);
 const program = encodeProgram(snapshot);
-const module = await compileGuest(linkGuest(readFileSync(guestPath), program.bytes));
+const checkpoint = catalog.checkpoints?.[name];
+const evaluator = readFileSync(guestPath);
 
 // Each function's nodes: its body is the last node it emitted, so function i owns the nodes after i-1's body.
 const view = new DataView(program.bytes.buffer);
@@ -56,25 +58,49 @@ for (let f = 0, from = 0; f < program.functions; f += 1) {
 
 const steps = new Float64Array(program.functions);
 const rounds = [];
-const dispatch = async (r) => {
-  const instance = new WebAssembly.Instance(module, {});
-  const { memory, holo_alloc, holo_run } = instance.exports;
-  const at = holo_alloc(r.length) >>> 0;
-  new Uint8Array(memory.buffer, at, r.length).set(r);
-  const started = performance.now();
-  const packed = BigInt.asUintN(64, holo_run(at, r.length));
-  const ms = performance.now() - started;
-  const out = new DataView(memory.buffer, Number(packed >> 32n), Number(packed & 0xffffffffn));
-  const answerLength = Number(out.getBigUint64(out.byteLength - WORD, true));
+// The answer and its counts: a stateless guest counts one round; a session's counts are its whole, so far.
+const counted = (out, before) => {
+  const view = new DataView(out.buffer, out.byteOffset, out.byteLength);
+  const answerLength = Number(view.getBigUint64(out.byteLength - WORD, true));
+  const counts = new Float64Array(program.nodes);
   let total = 0;
   for (let n = 0; n < program.nodes; n += 1) {
-    const c = Number(out.getBigUint64(answerLength + WORD * n, true));
+    counts[n] = Number(view.getBigUint64(answerLength + WORD * n, true));
+    const c = counts[n] - (before?.[n] ?? 0);
     steps[ownerOf[n]] += c;
     total += c;
   }
-  rounds.push({ ms, total });
-  return new Uint8Array(memory.buffer.slice(out.byteOffset, out.byteOffset + answerLength));
+  return { answer: out.slice(0, answerLength), counts, total };
 };
+let dispatch;
+if (checkpoint) {
+  const module = await compileGuest(linkGuest(evaluator, program.bytes, CHECKPOINT_CONTRACT), grantOf(null), CHECKPOINT_CONTRACT);
+  const instance = restoreState(new WebAssembly.Instance(module, {}), await checkpointBytes(checkpoint, store));
+  let before = null;
+  dispatch = async (r) => {
+    const started = performance.now();
+    const [out] = runStep(instance, r);
+    const ms = performance.now() - started;
+    const got = counted(out, before);
+    before = got.counts;
+    rounds.push({ ms, total: got.total });
+    return got.answer;
+  };
+} else {
+  const module = await compileGuest(linkGuest(evaluator, program.bytes));
+  dispatch = async (r) => {
+    const instance = new WebAssembly.Instance(module, {});
+    const { memory, holo_alloc, holo_run } = instance.exports;
+    const at = holo_alloc(r.length) >>> 0;
+    new Uint8Array(memory.buffer, at, r.length).set(r);
+    const started = performance.now();
+    const packed = BigInt.asUintN(64, holo_run(at, r.length));
+    const ms = performance.now() - started;
+    const got = counted(new Uint8Array(memory.buffer.slice(Number(packed >> 32n), Number(packed >> 32n) + Number(packed & 0xffffffffn))), null);
+    rounds.push({ ms, total: got.total });
+    return got.answer;
+  };
+}
 const answer = await withLibrary(dispatch, library, request, preload);
 
 const whole = steps.reduce((a, b) => a + b, 0);

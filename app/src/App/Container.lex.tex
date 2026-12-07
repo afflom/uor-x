@@ -7,6 +7,7 @@
 \importmodule{App.Model}
 \importmodule{App.Decode.Term}
 \importmodule{App.Decode.Structure}
+\importmodule{App.Session}
 \title{Natural number addition}
 \begin{semanticmodule}
 
@@ -69,6 +70,25 @@ definition{
   body: (match entries
     | List.nil => (nil Bytes)
     | List.cons entry tail => (if (UorXFacets.Facets.Text::same (first entry) tag) then (cons (second entry) (allOf tail tag)) else (allOf tail tag))),
+  recursive_argument: entries,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: loaded,
+  parameters: [tag : Bytes],
+  result: Bool,
+  body: (if (UorXFacets.Facets.Text::same tag 0x626f6479) then true else (UorXFacets.Facets.Text::same tag 0x616273656e74)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: ownLength,
+  parameters: [entries : (List (Bytes * Bytes))],
+  result: Nat,
+  body: (match entries
+    | List.nil => 1
+    | List.cons entry tail => (if (loaded (first entry)) then (ownLength tail) else ((prim length (second entry) : Nat) + (ownLength tail)))),
   recursive_argument: entries,
   axioms: [Quot.sound, propext]
 }
@@ -184,12 +204,12 @@ structure{
   name: Prepared,
   type_parameters: [],
   parameters: [],
-  fields: [{name: entries, type: (List (Bytes * Bytes))}, {name: env, type: (List (Bytes * App.Decode.Term::Term))}, {name: depth, type: Nat}, {name: language, type: Bytes}, {name: program, type: (Option App.Decode.Term::Term)}]
+  fields: [{name: entries, type: (List (Bytes * Bytes))}, {name: env, type: (List (Bytes * App.Decode.Term::Term))}, {name: depth, type: Nat}, {name: language, type: Bytes}, {name: program, type: (Option App.Decode.Term::Term)}, {name: cache, type: App.Session::Cache}]
 }
 
 definition{
   name: prepare,
-  parameters: [source : Bytes],
+  parameters: [cache : App.Session::Cache, source : Bytes],
   result: (Option Prepared),
   body: (match (container source)
     | Option.none => (ctor Option.none [Prepared])
@@ -197,7 +217,7 @@ definition{
       | Option.none => (ctor Option.none [Prepared])
       | Option.some env => (ctor Option.some [Prepared] (record Prepared {entries := entries, env := env, depth := ((prim length source : Nat) + 1), language := (match (firstOf entries 0x6c616e6775616765)
           | Option.none => 0x636f7265
-          | Option.some given => given), program := (termOf (firstOf entries 0x70726f6772616d))})))),
+          | Option.some given => given), program := (termOf (firstOf entries 0x70726f6772616d)), cache := cache})))),
   axioms: [Quot.sound, propext]
 }
 
@@ -209,7 +229,7 @@ definition{
       | Option.none => 0x756e6974
       | Option.some given => given); (match (withTests entries env depth (givenStructure entries env depth name))
       | Option.none => (ctor Option.none [App.Model::Source])
-      | Option.some structure => (ctor Option.some [App.Model::Source] (record App.Model::Source {name := name, program := program, structure := structure, manifests := (manifestsOf (allOf entries 0x6d616e6966657374)), fuel := (number (firstOf entries 0x6675656c) depth), absent := (allOf entries 0x616273656e74)}))))))),
+      | Option.some structure => (ctor Option.some [App.Model::Source] (record App.Model::Source {name := name, program := program, structure := structure, manifests := (manifestsOf (allOf entries 0x6d616e6966657374)), fuel := (number (firstOf entries 0x6675656c) (ownLength entries)), absent := (allOf entries 0x616273656e74)}))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -247,6 +267,14 @@ theorem{
   name: refuses_a_record_longer_than_its_container,
   parameters: [],
   statement: ((container 0x756f722d782d756e697420310a6e616d6520390a61620a) = (ctor Option.none [(List (Bytes * Bytes))])),
+  proof: reflexivity{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: library_records_add_no_fuel,
+  parameters: [],
+  statement: ((ownLength (cons (0x6e616d65, 0x6162) (cons (0x626f6479, 0x78797a) (cons (0x616273656e74, 0x70) (nil (Bytes * Bytes)))))) = 3),
   proof: reflexivity{},
   axioms: [Quot.sound, propext]
 }

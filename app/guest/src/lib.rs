@@ -17,6 +17,7 @@
 extern crate alloc;
 
 mod int;
+mod state;
 
 use alloc::rc::Rc;
 use alloc::vec::Vec;
@@ -51,12 +52,16 @@ fn word(index: usize) -> u32 {
     unsafe { core::ptr::read_unaligned((base() + 4 * index) as *const u32) }
 }
 
-const MAGIC: u32 = 0x3156_4555; // "UEV1"
+const MAGIC: u32 = 0x3256_4555; // "UEV2"
 const H_ENTRY: usize = 2;
 const H_FUNCS: usize = 3;
 const H_NODES: usize = 4;
 const H_POOL: usize = 6;
 const H_TOTAL: usize = 7;
+/// A session's functions, each as its index plus one (zero when the program has none): the step, from a state and a
+/// request to the next state and the answer, and the state a session starts in.
+const H_STEP: usize = 8;
+const H_INITIAL: usize = 9;
 
 /// An allocator of power-of-two blocks, one free list for each size: a block a value drops is the next one of its
 /// size, so a request holds the memory its live values take, not all it ever made. A host runs every request on a
@@ -158,6 +163,12 @@ fn ctor(tag: u32, args: Vec<V>) -> V {
 
 /// Structural equality, with a worklist rather than recursion: a list a hundred thousand long is as deep.
 fn equal(a: &V, b: &V) -> bool {
+    match (a, b) {
+        (V::Num(p), V::Num(q)) => return p == q,
+        (V::Bool(p), V::Bool(q)) => return p == q,
+        (V::Bytes(p), V::Bytes(q)) | (V::Str(p), V::Str(q)) => return p == q,
+        _ => {}
+    }
     let mut pending: Vec<(V, V)> = alloc::vec![(a.clone(), b.clone())];
     while let Some((x, y)) = pending.pop() {
         let same = match (&x, &y) {
@@ -389,6 +400,47 @@ fn pool(offset: u32, length: u32) -> Vec<u8> {
 }
 
 type Env = Rc<RefCell<Vec<V>>>;
+
+/// What a request has already worked out, kept for the rest of it: the value of each constant node (NUM, BYTES,
+/// STR), built the first time it is reached, and the value of each definition with no parameters, evaluated the first
+/// time it is called. The language is pure and total, so either is what every later evaluation would give.
+struct Kept {
+    constants: Vec<Option<V>>,
+    results: Vec<Option<V>>,
+}
+
+static mut KEPT: Kept = Kept { constants: Vec::new(), results: Vec::new() };
+
+#[allow(static_mut_refs)]
+fn kept() -> &'static mut Kept {
+    // SAFETY: a guest is single-threaded, and no caller holds the reference across another call.
+    let k = unsafe { &mut KEPT };
+    if k.constants.is_empty() {
+        k.constants.resize(node_count(), None);
+        k.results.resize(word(1) as usize, None);
+    }
+    k
+}
+
+/// The number of nodes: they lie between the node table's first word and the pool's first byte, four words each.
+fn node_count() -> usize {
+    (word(H_POOL) as usize / 4 - word(H_NODES) as usize) / 4
+}
+
+/// The value of a constant node, built once.
+fn constant(index: u32, n: &Node) -> V {
+    let slot = &mut kept().constants[index as usize];
+    if let Some(v) = slot {
+        return v.clone();
+    }
+    let v = match n.kind {
+        NUM => norm(Big::from_bytes(&pool(n.x, n.y), n.z != 0)),
+        BYTES => V::Bytes(Rc::new(pool(n.x, n.y))),
+        _ => V::Str(Rc::new(pool(n.x, n.y))),
+    };
+    *slot = Some(v.clone());
+    v
+}
 
 fn scope(slots: u32) -> Env {
     Rc::new(RefCell::new(alloc::vec![V::Unit; slots as usize]))
@@ -825,24 +877,30 @@ fn branch(n: &Node, value: &V, env: &Env) -> u32 {
     for i in 0..n.z {
         let at = (n.y + 4 * i) as usize;
         let (tag, body, binders, slots) = (word(at), word(at + 1), word(at + 2), word(at + 3));
-        let taken: Option<Vec<V>> = match value {
-            V::Num(k) if tag == ZERO && *k == 0 => Some(Vec::new()),
-            V::Num(k) if tag == SUCC && *k > 0 => Some(alloc::vec![V::Num(*k - 1)]),
-            V::Big(k) if tag == SUCC && !k.neg => Some(alloc::vec![minus(value, &V::Num(1))]),
-            V::Bool(b) if tag == (if *b { TRUE } else { FALSE }) => Some(Vec::new()),
-            V::Ctor(t, items) if *t == tag => Some((**items).clone()),
-            _ => None,
+        let taken = match value {
+            V::Num(k) => (tag == ZERO && *k == 0) || (tag == SUCC && *k > 0),
+            V::Big(k) => tag == SUCC && !k.neg,
+            V::Bool(b) => tag == if *b { TRUE } else { FALSE },
+            V::Ctor(t, _) => *t == tag,
+            _ => false,
         };
-        if let Some(values) = taken {
-            if values.len() < binders as usize {
-                trap();
-            }
+        if !taken {
+            continue;
+        }
+        if binders > 0 {
             let mut scope = env.borrow_mut();
             for b in 0..binders as usize {
-                scope[word(slots as usize + b) as usize] = values[b].clone();
+                let into = word(slots as usize + b) as usize;
+                scope[into] = match value {
+                    // Nat.succ binds the predecessor; a Big is never 128-bit, so its predecessor is still a Big or Num.
+                    V::Num(k) if b == 0 => V::Num(*k - 1),
+                    V::Big(_) if b == 0 => minus(value, &V::Num(1)),
+                    V::Ctor(_, items) if b < items.len() => items[b].clone(),
+                    _ => trap(),
+                };
             }
-            return body;
         }
+        return body;
     }
     trap()
 }
@@ -852,6 +910,8 @@ enum Frame {
     Parts { index: u32, env: Env, values: Vec<V> },
     /// A node that decides what runs after its first part.
     After { index: u32, env: Env },
+    /// A definition with no parameters, whose value is kept (`Kept`) when its body returns it.
+    Keep { function: u32 },
 }
 
 /// The machine: a loop over an explicit stack, as the reference evaluator's is, so a model's recursion depth is
@@ -870,10 +930,8 @@ fn run(start: u32, start_env: Env) -> V {
             let n = node(index);
             match n.kind {
                 VAR => value = env.borrow()[n.x as usize].clone(),
-                // A constant: its magnitude's bytes, least significant first, and its sign.
-                NUM => value = norm(Big::from_bytes(&pool(n.x, n.y), n.z != 0)),
-                BYTES => value = V::Bytes(Rc::new(pool(n.x, n.y))),
-                STR => value = V::Str(Rc::new(pool(n.x, n.y))),
+                // A constant: a NUM node holds its magnitude's bytes, least significant first, and its sign.
+                NUM | BYTES | STR => value = constant(index, &n),
                 BOOL => value = V::Bool(n.x != 0),
                 UNIT => value = V::Unit,
                 IF | LET | MATCH | AND | OR => {
@@ -887,14 +945,20 @@ fn run(start: u32, start_env: Env) -> V {
                 _ => {
                     let (_, count, _, _) = parts(&n, index);
                     if count > 0 {
-                        stack.push(Frame::Parts { index, env: env.clone(), values: Vec::new() });
+                        stack.push(Frame::Parts { index, env: env.clone(), values: Vec::with_capacity(count as usize) });
                         index = part(&n, index, 0);
                         down = true;
                     } else if n.kind == CALL {
-                        let f = word(H_FUNCS) as usize + 3 * n.x as usize;
-                        env = scope(word(f + 1));
-                        index = word(f + 2);
-                        down = true;
+                        match &kept().results[n.x as usize] {
+                            Some(v) => value = v.clone(),
+                            None => {
+                                stack.push(Frame::Keep { function: n.x });
+                                let f = word(H_FUNCS) as usize + 3 * n.x as usize;
+                                env = scope(word(f + 1));
+                                index = word(f + 2);
+                                down = true;
+                            }
+                        }
                     } else {
                         value = finish(&n, Vec::new());
                     }
@@ -937,6 +1001,7 @@ fn run(start: u32, start_env: Env) -> V {
                     value = finish(&n, values);
                 }
             }
+            Frame::Keep { function } => kept().results[function as usize] = Some(value.clone()),
             Frame::After { index: at, env: scope_of } => {
                 let n = node(at);
                 env = scope_of;
@@ -974,29 +1039,139 @@ pub extern "C" fn holo_alloc(length: u32) -> u32 {
     bump(length as usize, 1) as u32
 }
 
-/// Run the request at `offset`. Returns `offset << 32 | length` of the response.
-#[no_mangle]
-pub extern "C" fn holo_run(offset: u32, length: u32) -> u64 {
+fn program() {
     if word(0) != MAGIC {
         trap();
     }
-    // SAFETY: the host wrote `length` bytes at the offset `holo_alloc` gave it.
-    let request = unsafe { core::slice::from_raw_parts(offset as usize as *const u8, length as usize) }.to_vec();
-    let f = word(H_FUNCS) as usize + 3 * word(H_ENTRY) as usize;
-    let env = scope(word(f + 1));
-    env.borrow_mut()[0] = V::Bytes(Rc::new(request));
-    match &run(word(f + 2), env) {
-        V::Bytes(bytes) => {
+}
+
+/// The bytes the host wrote at `offset`, which `holo_alloc` or `holo_restore` gave it.
+fn written(offset: u32, length: u32) -> Vec<u8> {
+    // SAFETY: the host wrote `length` bytes at the offset this guest gave it.
+    unsafe { core::slice::from_raw_parts(offset as usize as *const u8, length as usize) }.to_vec()
+}
+
+/// Run function `f` on `args` and give its value.
+fn call(f: u32, args: Vec<V>) -> V {
+    let at = word(H_FUNCS) as usize + 3 * f as usize;
+    if args.len() != word(at) as usize {
+        trap();
+    }
+    let env = scope(word(at + 1));
+    for (i, v) in args.into_iter().enumerate() {
+        env.borrow_mut()[i] = v;
+    }
+    run(word(at + 2), env)
+}
+
+/// Bytes handed to the host: they stay where they are, and their place is `offset << 32 | length`.
+fn hand(bytes: Vec<u8>) -> u64 {
+    let at = bytes.as_ptr() as u32;
+    let len = bytes.len() as u32;
+    core::mem::forget(bytes);
+    ((at as u64) << 32) | len as u64
+}
+
+/// Run the request at `offset` (`hologram:guest/core-wasm@1`). Returns `offset << 32 | length` of the response.
+#[no_mangle]
+pub extern "C" fn holo_run(offset: u32, length: u32) -> u64 {
+    program();
+    match call(word(H_ENTRY), alloc::vec![V::Bytes(Rc::new(written(offset, length)))]) {
+        V::Bytes(ref bytes) => {
             #[cfg(feature = "profile")]
             let bytes = &Rc::new(profile::appended(bytes));
-            let out = bytes.clone();
-            let at = out.as_ptr() as u32;
-            let len = out.len() as u32;
-            core::mem::forget(out);
-            ((at as u64) << 32) | len as u64
+            hand((**bytes).clone())
         }
         _ => trap(),
     }
+}
+
+// ---- Sessions with a resident state that the host can name and restore (`hologram:guest/core-wasm@3`).
+
+/// The session's state: a value, or the bytes `holo_restore` was given for it, read when a step first needs it.
+enum Resident {
+    Fresh,
+    Restored(u32, u32),
+    Held(V),
+}
+
+static mut RESIDENT: Resident = Resident::Fresh;
+
+fn session_function(header: usize) -> u32 {
+    match word(header) {
+        0 => trap(),
+        f => f - 1,
+    }
+}
+
+/// The digest of the program a state belongs to: SHA-256 of the program's words and pool.
+fn program_digest() -> [u8; 32] {
+    // SAFETY: the linker placed the program's `word(H_TOTAL)` bytes at `base()`.
+    let bytes = unsafe { core::slice::from_raw_parts(base() as *const u8, word(H_TOTAL) as usize) };
+    state::program_digest(bytes)
+}
+
+#[allow(static_mut_refs)]
+fn resident() -> V {
+    program();
+    // SAFETY: a guest is single-threaded.
+    let held = unsafe { &mut RESIDENT };
+    let v = match held {
+        Resident::Held(v) => return v.clone(),
+        Resident::Fresh => call(session_function(H_INITIAL), Vec::new()),
+        Resident::Restored(offset, length) => state::read(&written(*offset, *length), &program_digest()),
+    };
+    *held = Resident::Held(v.clone());
+    v
+}
+
+/// Run one step of the session on the request at `offset`: the step function takes the resident state and the
+/// request to the next state, which stays resident, and one response. Returns `offset << 32 | length` of the
+/// responses frame: a big-endian u32 count, then each response as a big-endian u32 length and its bytes.
+#[no_mangle]
+#[allow(static_mut_refs)]
+pub extern "C" fn holo_step(offset: u32, length: u32) -> u64 {
+    let request = written(offset, length);
+    let state = resident();
+    match call(session_function(H_STEP), alloc::vec![state, V::Bytes(Rc::new(request))]) {
+        V::Ctor(PAIR, ref parts) => {
+            let answer = match &parts[1] {
+                V::Bytes(b) => b.clone(),
+                _ => trap(),
+            };
+            // SAFETY: a guest is single-threaded.
+            unsafe { RESIDENT = Resident::Held(parts[0].clone()) };
+            #[cfg(feature = "profile")]
+            let answer = Rc::new(profile::appended(&answer));
+            let one = 1u32.to_be_bytes();
+            let size = match u32::try_from(answer.len()) {
+                Ok(n) => n.to_be_bytes(),
+                Err(_) => trap(),
+            };
+            let mut frame = Vec::with_capacity(one.len() + size.len() + answer.len());
+            frame.extend_from_slice(&one);
+            frame.extend_from_slice(&size);
+            frame.extend_from_slice(&answer);
+            hand(frame)
+        }
+        _ => trap(),
+    }
+}
+
+/// The resident state as bytes (`state.rs`). Returns `offset << 32 | length`.
+#[no_mangle]
+pub extern "C" fn holo_state() -> u64 {
+    hand(state::write(&resident(), &program_digest()))
+}
+
+/// Reserve `length` bytes for a state the host restores; it is read when the session first needs it. Returns their
+/// offset.
+#[no_mangle]
+pub extern "C" fn holo_restore(length: u32) -> u32 {
+    let at = holo_alloc(length);
+    // SAFETY: a guest is single-threaded.
+    unsafe { RESIDENT = Resident::Restored(at, length) };
+    at
 }
 
 /// A profiling build (`tools/guest.sh profile`, never pinned): it counts each node's evaluations and appends the

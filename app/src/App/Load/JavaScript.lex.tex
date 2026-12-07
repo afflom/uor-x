@@ -7,21 +7,37 @@
 \importmodule{UorXCore.Syntax}
 \importmodule{App.Decode.Term}
 \importmodule{App.Decode.Js}
+\importmodule{App.Session}
 \title{Natural number addition}
 \begin{semanticmodule}
+structure{
+  name: Loaded,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: unit, type: App.Model::Source}, {name: cache, type: App.Session::Cache}]
+}
+
+definition{
+  name: libraryBody,
+  parameters: [payload : Bytes],
+  result: (Option UorXCore.Syntax::Body),
+  body: (match (App.Decode.Term::read payload)
+    | Option.none => (ctor Option.none [UorXCore.Syntax::Body])
+    | Option.some term => (match (App.Decode.Js::decodeBody (nil (Bytes * App.Decode.Term::Term)) ((prim length payload : Nat) + 1) term)
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Body])
+      | Option.some body => (ctor Option.some [UorXCore.Syntax::Body] (UorXJs.Js.Lower::lowerLibrary body)))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
 definition{
   name: libraryBodies,
-  parameters: [ready : App.Container::Prepared, payloads : (List Bytes)],
-  result: (Option (List UorXCore.Syntax::Body)),
+  parameters: [cache : App.Session::Cache, payloads : (List Bytes)],
+  result: (Option App.Session::Cache),
   body: (match payloads
-    | List.nil => (ctor Option.some [(List UorXCore.Syntax::Body)] (nil UorXCore.Syntax::Body))
-    | List.cons payload tail => (match (App.Decode.Term::read payload)
-      | Option.none => (ctor Option.none [(List UorXCore.Syntax::Body)])
-      | Option.some term => (match (App.Decode.Js::decodeBody (project ready env) (project ready depth) term)
-        | Option.none => (ctor Option.none [(List UorXCore.Syntax::Body)])
-        | Option.some body => (match (libraryBodies ready tail)
-          | Option.none => (ctor Option.none [(List UorXCore.Syntax::Body)])
-          | Option.some rest => (ctor Option.some [(List UorXCore.Syntax::Body)] (cons (UorXJs.Js.Lower::lowerLibrary body) rest)))))),
+    | List.nil => (ctor Option.some [App.Session::Cache] cache)
+    | List.cons payload tail => (if (App.Session::has cache payload) then (libraryBodies cache tail) else (match (libraryBody payload)
+      | Option.none => (ctor Option.none [App.Session::Cache])
+      | Option.some body => (libraryBodies (App.Session::keep cache payload body) tail)))),
   recursive_argument: payloads,
   axioms: [Classical.choice, Quot.sound, propext]
 }
@@ -36,14 +52,16 @@ definition{
 definition{
   name: load,
   parameters: [ready : App.Container::Prepared],
-  result: (Option App.Model::Source),
+  result: (Option Loaded),
   body: (match (project ready program)
-    | Option.none => (ctor Option.none [App.Model::Source])
+    | Option.none => (ctor Option.none [Loaded])
     | Option.some term => (match (App.Decode.Js::decodeScript (project ready env) (project ready depth) term)
-      | Option.none => (ctor Option.none [App.Model::Source])
-      | Option.some script => (match (libraryBodies ready (App.Container::allOf (project ready entries) 0x626f6479))
-        | Option.none => (ctor Option.none [App.Model::Source])
-        | Option.some library => (App.Container::unitOf ready (withLibrary (UorXJs.Js.Lower::lowerScript script) library))))),
+      | Option.none => (ctor Option.none [Loaded])
+      | Option.some script => (match (libraryBodies (project ready cache) (App.Container::allOf (project ready entries) 0x626f6479))
+        | Option.none => (ctor Option.none [Loaded])
+        | Option.some cache => (match (App.Container::unitOf ready (withLibrary (UorXJs.Js.Lower::lowerScript script) (project cache library)))
+          | Option.none => (ctor Option.none [Loaded])
+          | Option.some unit => (ctor Option.some [Loaded] (record Loaded {unit := unit, cache := cache})))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 \end{semanticmodule}

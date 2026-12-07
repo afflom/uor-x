@@ -14,6 +14,7 @@
 \importmodule{App.Model}
 \importmodule{App.Language}
 \importmodule{App.Drive}
+\importmodule{App.Session}
 \title{Natural number addition}
 \begin{semanticmodule}
 inductive{
@@ -118,9 +119,9 @@ definition{
 
 definition{
   name: runsOf,
-  parameters: [language : App.Language::Language, unit : App.Model::Source],
+  parameters: [language : App.Language::Language, cache : App.Session::Cache, unit : App.Model::Source],
   result: (List UorXCore.Census::TestRun),
-  body: (App.Drive::settled (project unit absent) (App.Drive::runTests language (project unit fuel) (project unit program) (project (project unit structure) tests))),
+  body: (App.Drive::settled (project unit absent) (App.Drive::runTests language cache (project unit fuel) (project unit program) (project (project unit structure) tests))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -149,17 +150,17 @@ definition{
 
 definition{
   name: produce,
-  parameters: [language : App.Language::Language, facet : Facet, unit : App.Model::Source],
+  parameters: [language : App.Language::Language, cache : App.Session::Cache, facet : Facet, unit : App.Model::Source],
   result: Bytes,
   body: (match facet
     | Facet.behaviour => (behaviourOf unit)
     | Facet.coverage => (coverageOf unit)
     | Facet.spdx => (spdxOf unit)
     | Facet.effects => (effectsOf unit)
-    | Facet.vectors => (let runs : (List UorXCore.Census::TestRun) := (runsOf language unit); (match (App.Drive::loads runs)
+    | Facet.vectors => (let runs : (List UorXCore.Census::TestRun) := (runsOf language cache unit); (match (App.Drive::loads runs)
       | List.nil => (vectorsOf unit runs)
       | List.cons path rest => (App.Drive::loadAnswer (cons path rest))))
-    | Facet.bundle => (let ran : (List UorXCore.Census::TestRun) := (runsOf language unit); (match (App.Drive::loads ran)
+    | Facet.bundle => (let ran : (List UorXCore.Census::TestRun) := (runsOf language cache unit); (match (App.Drive::loads ran)
       | List.nil => (bundleOf unit ran)
       | List.cons missing others => (App.Drive::loadAnswer (cons missing others))))),
   axioms: [Classical.choice, Quot.sound, propext]
@@ -167,11 +168,11 @@ definition{
 
 definition{
   name: generate,
-  parameters: [language : App.Language::Language, mediaType : Bytes, unit : App.Model::Source],
+  parameters: [language : App.Language::Language, cache : App.Session::Cache, mediaType : Bytes, unit : App.Model::Source],
   result: Bytes,
   body: (if ((prim length mediaType : Nat) =? 0) then (listing) else (match (parse mediaType)
     | Option.none => (refusal mediaType)
-    | Option.some facet => (produce language facet unit))),
+    | Option.some facet => (produce language cache facet unit))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -188,11 +189,11 @@ definition{
 
 definition{
   name: answerTest,
-  parameters: [language : App.Language::Language, name : Bytes, unit : App.Model::Source],
+  parameters: [language : App.Language::Language, cache : App.Session::Cache, name : Bytes, unit : App.Model::Source],
   result: Bytes,
   body: (match (findTest (project (project unit structure) tests) name)
     | Option.none => (UorXFacets.Facets.Text::cat 0x726566757365643a206e6f2074657374206973206e616d656420 name)
-    | Option.some test => (match (App.Drive::settled (project unit absent) (App.Drive::runTests language (project unit fuel) (project unit program) (cons test (nil UorXCore.Structure::Test))))
+    | Option.some test => (match (App.Drive::settled (project unit absent) (App.Drive::runTests language cache (project unit fuel) (project unit program) (cons test (nil UorXCore.Structure::Test))))
       | List.nil => (UorXFacets.Facets.Text::cat 0x726566757365643a206e6f2074657374206973206e616d656420 name)
       | List.cons run rest => (match (App.Drive::loads (cons run rest))
         | List.nil => (UorXFacets.Facets.Vectors::response run)
@@ -201,10 +202,26 @@ definition{
 }
 
 definition{
+  name: runsTests,
+  parameters: [request : Bytes],
+  result: Bool,
+  body: (if (UorXFacets.Facets.Text::begins request 0x7465737420) then true else (match (parse request)
+    | Option.none => false
+    | Option.some facet => (match facet
+      | Facet.behaviour => false
+      | Facet.coverage => false
+      | Facet.spdx => false
+      | Facet.effects => false
+      | Facet.vectors => true
+      | Facet.bundle => true))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
   name: answer,
-  parameters: [language : App.Language::Language, request : Bytes, unit : App.Model::Source],
+  parameters: [language : App.Language::Language, cache : App.Session::Cache, request : Bytes, unit : App.Model::Source],
   result: Bytes,
-  body: (if (UorXFacets.Facets.Text::begins request 0x7465737420) then (answerTest language (UorXFacets.Facets.Text::rest request (prim length 0x7465737420 : Nat)) unit) else (generate language request unit)),
+  body: (if (UorXFacets.Facets.Text::begins request 0x7465737420) then (answerTest language cache (UorXFacets.Facets.Text::rest request (prim length 0x7465737420 : Nat)) unit) else (generate language cache request unit)),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -228,8 +245,8 @@ theorem{
 
 theorem{
   name: routes_every_facet_to_its_generator,
-  parameters: [language : App.Language::Language, facet : Facet, unit : App.Model::Source],
-  statement: ((generate language (spelling facet) unit) = (produce language facet unit)),
+  parameters: [language : App.Language::Language, cache : App.Session::Cache, facet : Facet, unit : App.Model::Source],
+  statement: ((generate language cache (spelling facet) unit) = (produce language cache facet unit)),
   proof: cases{
     branches: [
       {proof: reflexivity{}, binders: [], constructor: behaviour},
@@ -246,16 +263,16 @@ theorem{
 
 theorem{
   name: lists_the_facets,
-  parameters: [language : App.Language::Language, unit : App.Model::Source],
-  statement: ((generate language 0x unit) = 0x746578742f782d6c65786c65616e3b66616365743d6265686176696f75720a746578742f7461622d7365706172617465642d76616c7565730a746578742f737064780a746578742f782d6c65786c65616e3b66616365743d656666656374730a746578742f782d6c65786c65616e3b66616365743d766563746f72730a6170706c69636174696f6e2f7a69700a),
+  parameters: [language : App.Language::Language, cache : App.Session::Cache, unit : App.Model::Source],
+  statement: ((generate language cache 0x unit) = 0x746578742f782d6c65786c65616e3b66616365743d6265686176696f75720a746578742f7461622d7365706172617465642d76616c7565730a746578742f737064780a746578742f782d6c65786c65616e3b66616365743d656666656374730a746578742f782d6c65786c65616e3b66616365743d766563746f72730a6170706c69636174696f6e2f7a69700a),
   proof: reflexivity{},
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
 theorem{
   name: refuses_a_media_type_it_has_not,
-  parameters: [language : App.Language::Language, unit : App.Model::Source],
-  statement: ((generate language 0x696d6167652f706e67 unit) = 0x726566757365643a206e6f20666163657420686173206d65646961207479706520696d6167652f706e673b20616e20656d7074792072657175657374206c697374732074686520666163657473),
+  parameters: [language : App.Language::Language, cache : App.Session::Cache, unit : App.Model::Source],
+  statement: ((generate language cache 0x696d6167652f706e67 unit) = 0x726566757365643a206e6f20666163657420686173206d65646961207479706520696d6167652f706e673b20616e20656d7074792072657175657374206c697374732074686520666163657473),
   proof: reflexivity{},
   axioms: [Classical.choice, Quot.sound, propext]
 }

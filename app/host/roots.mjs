@@ -10,12 +10,15 @@
 // its index. Then each root runs the units host/examples/checks.json lists for its
 // languages on the guest, loading library bodies as they ask (host/check.mjs). A root that fails a check is
 // left out of the catalog, listed under `refused` with the checks it failed, and the command exits 1.
-// OUT_DIR/catalog.json maps each language to its root's κ and each library language to its index's κ.
+// A root with sessions (host/kappa.mjs) gets a checkpoint first: the state one session holds after the root's
+// "pass" units (host/check.mjs warmState), which its checks and every later unit start from.
+// OUT_DIR/catalog.json maps each language to its root's κ, each library language to its index's κ, and each
+// session root's language to its checkpoint's κ.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CATALOG_SCHEMA, storeModel, openRoot } from "./kappa.mjs";
-import { CHECKS, checkUnits } from "./check.mjs";
+import { CHECKS, checkUnits, warmState } from "./check.mjs";
 import { bodiesOfIndex, bodiesOfModules, openLibrary, storeLibrary } from "./library.mjs";
 import { sourcesOf, substitute, WORKSPACE } from "./model.mjs";
 import { folderStore, openKappa, ROOT_OF } from "./verdant.mjs";
@@ -44,6 +47,7 @@ const checks = JSON.parse(readFileSync(CHECKS, "utf8"));
 const base = fileURLToPath(new URL(".", CHECKS));
 
 const roots = {};
+const checkpoints = {};
 const refused = {};
 for (const language of languages) {
   if (!(language in VARIANTS)) throw new Error(`no root for ${language}: one of ${Object.keys(VARIANTS).join(", ")}`);
@@ -55,14 +59,22 @@ for (const language of languages) {
   if (passed !== total) throw new Error(`${name}: ${passed} of ${total} acceptance vectors pass`);
   console.log(`${name}: root ${made.root}, ${made.objects} objects, ${passed} of ${total} vectors`);
   const units = checks.filter((u) => language === "all" || (ROOT_OF[u.language] ?? u.language) === language);
-  const results = await checkUnits(units, base, { root: await openKappa(made.root, store), libraryFor, snapshot });
+  let checkpoint = null;
+  if (opened.session) {
+    checkpoint = store.put(await warmState(units.filter((u) => u.expect === "pass"), base, { root: opened, libraryFor }));
+    console.log(`  checkpoint ${checkpoint}`);
+  }
+  const root = await openKappa(made.root, store, { checkpoint });
+  const results = await checkUnits(units, base, { root, libraryFor, snapshot });
   for (const r of results) console.log(`  ${r.ok ? "runs" : "FAILS"} ${r.unit}${r.ok ? "" : `: ${r.detail}`}`);
-  if (results.every((r) => r.ok)) roots[language] = made.root;
-  else {
+  if (results.every((r) => r.ok)) {
+    roots[language] = made.root;
+    if (checkpoint) checkpoints[language] = checkpoint;
+  } else {
     refused[language] = { root: made.root, failed: results.filter((r) => !r.ok) };
     console.log(`  ${name} is left out of the catalog`);
   }
 }
 mkdirSync(out, { recursive: true });
-writeFileSync(join(out, "catalog.json"), JSON.stringify({ schema: CATALOG_SCHEMA, roots, libraries, refused }, null, 2) + "\n");
+writeFileSync(join(out, "catalog.json"), JSON.stringify({ schema: CATALOG_SCHEMA, roots, libraries, checkpoints, refused }, null, 2) + "\n");
 process.exitCode = Object.keys(refused).length ? 1 : 0;

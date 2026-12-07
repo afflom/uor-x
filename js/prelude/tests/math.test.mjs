@@ -268,7 +268,7 @@ for (const k of unaryNames.concat(["atan2", "pow", "imul", "hypot", "random"])) 
   expect("sin(valueOf)", Object.is(M.sin(v("s", 1)), R.sin(1)));
   expect("sin('2')", Object.is(M.sin("2"), R.sin("2")) && Object.is(M.sin(), R.sin()) && Object.is(M.cos(null), R.cos(null)));
   let threw = false;
-  try { M.random(); } catch (e) { threw = /host call Math.random/.test(e.message); }
+  try { M.random(); } catch (e) { threw = e.message.includes("host call Math.random"); }
   expect("random is a host call", threw);
 }
 const unsupported = await frontEndUnsupported("math");

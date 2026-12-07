@@ -27,8 +27,11 @@ const NUMBER_BITS = `function __numberBits(x) {
   var f = new Float64Array(1); f[0] = x; return new BigUint64Array(f.buffer)[0].toString();
 }\n`;
 
+// the extensions of TypeScript sources, whose types are erased before a run
+const TYPED = [".ts", ".tsx"];
+
 export function runInNode(source, fileName) {
-  const js = /\.tsx?$/.test(fileName) ? eraseTypes(source, fileName) : source;
+  const js = TYPED.includes(path.extname(fileName)) ? eraseTypes(source, fileName) : source;
   const code = '"use strict";\n' + js + "\n" + NUMBER_BITS + OBSERVER + "\n__result;\n";
   try {
     // microtasks run when the script ends (afterEvaluate), as a host's would;

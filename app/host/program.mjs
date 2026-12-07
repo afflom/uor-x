@@ -1,10 +1,12 @@
 // The program uor-x's evaluator guest (app/guest) runs: a model's semantic snapshot as the table of nodes the
 // guest reads in place. This is prism-code's `encodeProgram` (model-guest.mjs, 0.11.14) with the one change the
 // guest makes: an integer constant takes as many bytes as its value needs, so no number is refused for its
-// width. The program says which guest it is for with its magic, "UEV1".
+// width, and it names the functions of a session (hologram:guest/core-wasm@3), which the guest keeps a state for.
+// The program says which guest it is for with its magic, "UEV2".
 //
-// The layout, word by word: the magic, the number of functions, 0, where the functions start, where the nodes
-// start, where the auxiliary words start, where the byte pool starts, and the total; then three words per function
+// The layout, word by word: the magic, the number of functions, 0 (the entry, function 0), where the functions start,
+// where the nodes start, where the auxiliary words start, where the byte pool starts, the total, and the session's
+// step and initial state functions, each its index plus one, 0 when the model offers no session (`sessionOf`); then three words per function
 // (parameters, slots, body node), the auxiliary words, four words per node (kind, x, y, z), and the pool. A
 // constant is a NUM node whose x is its magnitude's offset in the pool, y its length in bytes (least significant
 // first) and z 1 when it is negative.
@@ -23,7 +25,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:2bf9b489fbf76c1cca825bc69aef02359e958543859a6473cd8e969d282c3c4f",
+  kappa: "blake3:836a8443b5ca4fbd7ca06ccfbcae28d2becbf4d0d9bf1dedd9dfcca4dd67b204",
 });
 
 /** The evaluator guest's bytes, admitted only when they have the pinned κ. */
@@ -33,7 +35,7 @@ export function evaluatorBytes() {
   return bytes;
 }
 
-const MAGIC = 0x31564555; // "UEV1", as app/guest reads it
+const MAGIC = 0x32564555; // "UEV2", as app/guest reads it
 const KIND = Object.freeze({ var: 0, num: 1, bytes: 2, string: 3, bool: 4, unit: 5, constructor: 6, record: 7, project: 8, call: 9, if: 10, let: 11, match: 12, and: 13, or: 14, not: 15, add: 16, beq: 17, ble: 18, blt: 19, primitive: 20, first: 21, second: 22 });
 const TAG = Object.freeze({ "Option.none": 0, "Option.some": 1, "List.nil": 2, "List.cons": 3, "Nat.zero": 4, "Nat.succ": 5, "Bool.false": 6, "Bool.true": 7, "Ordering.lt": 8, "Ordering.eq": 9, "Ordering.gt": 10, "Prod.mk": 11 });
 const FIRST_OWN_TAG = 32;
@@ -70,8 +72,9 @@ export function encodeProgram(snapshot, { jets = JETS } = {}) {
 
   const constantOf = folding(program.reach);
 
-  const order = [program.entry];
-  const indexOf = new Map([[program.entry, 0]]);
+  const session = sessionOf(snapshot, program);
+  const order = [program.entry, ...(session ? [session.step, session.initial] : [])];
+  const indexOf = new Map(order.map((name, i) => [name, i]));
   const uncovered = new Set();
   const visit = (t, here) => {
     if (Array.isArray(t)) { for (const x of t) visit(x, here); return; }
@@ -91,7 +94,7 @@ export function encodeProgram(snapshot, { jets = JETS } = {}) {
   for (let i = 0; i < order.length; i += 1) { const at = declared.get(order[i]); visit(at.d.body, at.module); }
   if (uncovered.size) refuse("guest.uncovered", `the model uses ${[...uncovered].sort().join(", ")}, which the evaluator guest does not run yet`);
 
-  const HEADER = 8;
+  const HEADER = 10;
   const auxBase = HEADER + 3 * order.length;
   const aux = [];
   const nodes = [];
@@ -181,12 +184,39 @@ export function encodeProgram(snapshot, { jets = JETS } = {}) {
   const nodesAt = auxBase + aux.length;
   const poolAt = 4 * (nodesAt + 4 * nodes.length);
   const total = poolAt + pool.length;
-  const words = [MAGIC, order.length, 0, HEADER, nodesAt, auxBase, poolAt, total, ...functions.flat(), ...aux, ...nodes.flat()];
+  const sessionWords = session ? [indexOf.get(session.step) + 1, indexOf.get(session.initial) + 1] : [0, 0];
+  const words = [MAGIC, order.length, 0, HEADER, nodesAt, auxBase, poolAt, total, ...sessionWords, ...functions.flat(), ...aux, ...nodes.flat()];
   const bytes = new Uint8Array(total);
   const view = new DataView(bytes.buffer);
   words.forEach((w, i) => view.setUint32(4 * i, w >>> 0, true));
   bytes.set(pool, poolAt);
-  return { bytes, functions: order.length, nodes: nodes.length, names: order };
+  return { bytes, functions: order.length, nodes: nodes.length, names: order, session };
+}
+
+/**
+ * The session a model offers (hologram:guest/core-wasm@3), read from its structure: among its application's library
+ * roots, the step is a definition from a state and a request (bytes) to the next state and the answer (a pair of the
+ * state's type and bytes), and the initial state a definition of no parameters whose result is the step's state type.
+ * Returns `{ step, initial }`, qualified names, or null when the model offers no session.
+ */
+export function sessionOf(snapshot, program) {
+  const { declared } = program.reach;
+  const definition = (name) => (declared.get(name)?.d?.kind === "definition" ? declared.get(name).d : null);
+  // A library root is a Lean name: the Lean name of a module, a dot, the definition's name (the longest module that leads it).
+  const named = (lean) => {
+    const owners = snapshot.modules.filter((m) => lean.startsWith(`${m.lean_module}.`)).sort((a, b) => b.lean_module.length - a.lean_module.length);
+    return owners.length ? `${owners[0].name}::${lean.slice(owners[0].lean_module.length + 1)}` : null;
+  };
+  const roots = (program.application.libraryRoots ?? []).map(named).filter((n) => n && definition(n));
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const step = roots.find((n) => {
+    const d = definition(n);
+    return d.parameters.length === 2 && d.parameters[1].type.kind === "bytes" && d.result.kind === "product" && same(d.result.left, d.parameters[0].type) && d.result.right.kind === "bytes";
+  });
+  if (!step) return null;
+  const state = definition(step).parameters[0].type;
+  const initial = roots.find((n) => definition(n).parameters.length === 0 && same(definition(n).result, state));
+  return initial ? { step, initial } : null;
 }
 
 // The results a call is folded to: what a NUM, BYTES, STR or BOOL node holds.

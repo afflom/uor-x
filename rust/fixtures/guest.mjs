@@ -8,15 +8,14 @@
 // unit: its own bodies and one case body per case (the `cases` program of its *Identity module), with every
 // case as a test of no arguments, its definitions LexLean's (the fixtures project's snapshot, app/host/unit.mjs).
 // The request is the vectors facet, whose answer LexLean reads (app/host/model.mjs vectorsOf); library bodies
-// load from the κ store as the run asks (app/host/library.mjs). When the guest traps, app/host/reference.mjs answers the same
+// load from the κ store as the run asks (app/host/library.mjs), in a session from the catalog's rust checkpoint. When the guest traps, app/host/reference.mjs answers the same
 // request on the reference evaluator, to compare with. Exits 1 when any case differs or a unit traps.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { container, definesOf } from "../../app/host/unit.mjs";
 import { snapshot, vectorsOf } from "../../app/host/model.mjs";
-import { openLibrary, withLibrary } from "../../app/host/library.mjs";
-import { folderStore, openKappa } from "../../app/host/verdant.mjs";
+import { folderStore, openCatalog } from "../../app/host/verdant.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const VECTORS = "text/x-lexlean;facet=vectors";
@@ -36,10 +35,7 @@ const tagOf = (response) => response.split(" ")[1];
 const KIN = { raised: "panicked" }; // core's word for a Rust panic
 
 const [catalogPath, storeDir] = process.argv.slice(2);
-const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
-const store = folderStore(storeDir);
-const root = await openKappa(catalog.roots.rust, store);
-const library = openLibrary(catalog.libraries.rust, store);
+const root = await openCatalog(catalogPath, folderStore(storeDir)).rootFor("rust");
 // A unit's modules: its *Identity module and the part modules of a *Mir it imports, which hold the unit's own
 // bodies (library bodies stay in the κ store; Mir and Natives are the root's).
 const PROGRAM = "Mir";
@@ -61,7 +57,7 @@ for (const [fx, mod] of FIXTURES) {
   let answer;
   const started = Date.now();
   try {
-    answer = Buffer.from(await withLibrary(root.dispatch, library, request, names));
+    answer = Buffer.from(await root.answer(request, { preload: names }));
   } catch (error) {
     bad += 1;
     console.log(`${fx}: the guest trapped (${error.message}); compare with app/host/reference.mjs on this request`);

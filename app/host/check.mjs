@@ -14,7 +14,7 @@
 // cases file: each case of no arguments whose body is not a library body (a unit's tests name its own
 // functions). A unit is named in module form, so its vectors answer is the module <name>.Vectors, which LexLean
 // reads (host/model.mjs vectorsOf). When a guest traps, the reference evaluator (host/reference.mjs) answers the
-// same request, to compare with.
+// same unit, loading the same library, to compare with.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { container, definesOf } from "./unit.mjs";
@@ -43,14 +43,49 @@ export function requestOf(unit, base, library) {
   return { request: new Uint8Array(Buffer.concat([Buffer.from(VECTORS + "\n"), bytes])), preload: names };
 }
 
-/** Run `request` through `dispatch` with `library`; give { answer } or { trapped, request } (the round that trapped). */
-async function answerOf(dispatch, library, { request, preload }) {
-  let last = request;
+/** Answer a unit's `request` on `root` with `library`: { answer }, or { trapped } when the guest trapped. */
+async function answerOf(root, library, { request, preload }) {
   try {
-    return { answer: Buffer.from(await withLibrary((r) => dispatch((last = r)), library, request, preload)) };
+    return { answer: Buffer.from(await root.answer(request, { library, preload })) };
   } catch (error) {
-    return { trapped: error.message, request: last };
+    return { trapped: error.message };
   }
+}
+
+/** True when a vectors `answer` of the unit `name` holds tests and every one passes. */
+const passes = (answer, name) => {
+  const responses = vectorsOf(answer, name).map((v) => v.response);
+  return responses.length > 0 && responses.every((r) => r.startsWith(PASS));
+};
+
+/**
+ * The state a session of the opened root `root` (host/kappa.mjs openRoot) holds after the "pass" `units`, run in
+ * order in that one session: its checkpoint. A session keeps what a unit leaves for the next (App.Session: the
+ * library bodies it decoded, the realm its language's prelude leaves), and a realm is kept with the fuel of the
+ * unit that made it and reused by a unit of that fuel or more. So each unit is run with the least fuel, by
+ * doubling from 1, under which it passes, and its state is kept: the run that passes left what every unit
+ * passing with that fuel leaves. The unit must pass with its own fuel first, which bounds the doubling.
+ */
+export async function warmState(units, base, { root, libraryFor }) {
+  let state = null;
+  for (const unit of units) {
+    const library = libraryFor(unit.language);
+    const run = async (u) => {
+      const session = await root.open(state);
+      const { request, preload } = requestOf(u, base, library);
+      const answer = Buffer.from(await withLibrary(session.step, library, request, preload));
+      return { answer, state: session.state() };
+    };
+    if (!passes((await run(unit)).answer, unit.name)) throw new Error(`the warm-up unit ${unit.name} does not pass`);
+    for (let fuel = 1; ; fuel *= 2) {
+      const got = await run({ ...unit, fuel });
+      if (passes(got.answer, unit.name)) {
+        state = got.state;
+        break;
+      }
+    }
+  }
+  return state ?? (await root.open()).state();
 }
 
 /**
@@ -62,13 +97,14 @@ export async function checkUnits(units, base, { root, libraryFor, snapshot }) {
   const results = [];
   for (const unit of units) {
     const library = libraryFor(unit.language);
-    const run = (u) => answerOf(root.dispatch, library, requestOf(u, base, library));
+    const run = (u) => answerOf(root, library, requestOf(u, base, library));
     const got = await run(unit);
     let detail = null;
     if (got.trapped) {
       detail = `the guest trapped (${got.trapped})`;
       try {
-        const answer = referenceAnswer(snapshot, got.request);
+        const { request, preload } = requestOf(unit, base, library);
+        const answer = await withLibrary((r) => referenceAnswer(snapshot, r), library, request, preload);
         detail += `; the reference evaluator answers "${firstLine(answer)}"`;
       } catch (error) {
         detail += `; the reference evaluator refuses it too (${error.message})`;

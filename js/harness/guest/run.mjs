@@ -2,8 +2,10 @@
 // (app/host/unit.mjs) asked for its vectors facet and answered by the
 // JavaScript κ-root on uor-x's evaluator guest (app/host/verdant.mjs), which
 // loads the prelude bodies a run calls from the library's κ objects
-// (app/host/library.mjs). The first round carries the bodies the program
-// names (frontend/library.mjs unitLoads). Prints
+// (app/host/library.mjs), in a session from the catalog's JavaScript
+// checkpoint (the prelude's realm already made). The first round carries the
+// bodies the program names (frontend/library.mjs unitLoads). Answers are kept
+// by κ in STORE, so a program answered before is read back. Prints
 // path<TAB>agrees|DIFFERS<TAB>milliseconds, comparing the vector's response
 // with the one the expected outcome (harness/expected.mjs) gives.
 //   node harness/guest/run.mjs CATALOG STORE FILE...
@@ -25,24 +27,15 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const host = path.join(here, "../../../app/host");
 const load = (m) => import(pathToFileURL(path.join(host, m)).href);
 const { container } = await load("unit.mjs");
-const { folderStore, openKappa } = await load("verdant.mjs");
-const { openLibrary, withLibrary } = await load("library.mjs");
+const { folderStore, openCatalog } = await load("verdant.mjs");
 const { vectorsOf } = await load("model.mjs");
 
-// the root and library the catalog names for JavaScript, opened as
-// verdant.mjs openCatalog opens them, with each request round timed
+// the root, library and checkpoint the catalog names for JavaScript
 const [catalogFile, storeDir, ...files] = process.argv.slice(2);
-const catalog = JSON.parse(fs.readFileSync(catalogFile, "utf8"));
-const store = folderStore(storeDir);
-const kappaRoot = await openKappa(catalog.roots.javascript, store);
-const library = openLibrary(catalog.libraries.javascript, store);
-const round = async (request) => {
-  const started = Date.now();
-  const answer = await kappaRoot.dispatch(request);
-  if (process.env.UORX_TRACE)
-    console.error(`  ${request.length} bytes in ${Date.now() - started} ms -> ${new TextDecoder().decode(answer.subarray(0, 60)).replaceAll("\n", " ")}`);
-  return answer;
-};
+const root = await openCatalog(catalogFile, folderStore(storeDir)).rootFor("javascript");
+const round = process.env.UORX_TRACE
+  ? (request, answer, ms) => console.error(`  ${request.length} bytes in ${ms} ms -> ${new TextDecoder().decode(answer.subarray(0, 60)).replaceAll("\n", " ")}`)
+  : null;
 
 // The unit, in module form so that its vectors answer is the module
 // <UNIT>.Vectors; its program is the script, its one test js/main (the
@@ -78,7 +71,7 @@ for (const file of files) {
   const request = Buffer.concat([Buffer.from("text/x-lexlean;facet=vectors\n"), bytes]);
   if (process.env.UORX_REQUESTS) fs.writeFileSync(path.join(process.env.UORX_REQUESTS, path.basename(file) + ".request"), request);
   const started = Date.now();
-  const answer = await withLibrary(round, library, request, unitLoads(arena));
+  const answer = await root.answer(request, { preload: unitLoads(arena), round });
   const vectors = vectorsOf(answer, UNIT);
   const want = responseFor(expectedOf(name));
   const agrees = vectors.length === 1 && vectors[0].response === want;

@@ -66,6 +66,7 @@ export function openLibrary(label, store) {
   const index = JSON.parse(new TextDecoder().decode(bytes));
   if (index.schema !== INDEX_SCHEMA) throw new Error(`${label} is not a ${INDEX_SCHEMA}`);
   return {
+    label,
     has: (path) => Object.hasOwn(index.bodies, path),
     body: (path) => {
       // Own keys only: a path such as "constructor" names nothing in the index.
@@ -100,6 +101,10 @@ const concat = (parts) => {
  * The first round already carries what `preload` reaches: the library paths the caller knows the unit names
  * (unit.mjs definesOf gives them for a unit of LexLean definitions). Each round adds a path not given before, so the library's size bounds the rounds; a path
  * asked for after it was given is refused, because its body did not satisfy the run.
+ *
+ * Every round sends the whole container, the bodies of earlier rounds included, so a session's step (which keeps
+ * the bodies it decoded, App.Session) answers what the stateless entry answers: a unit's default fuel is its
+ * container's length.
  */
 export async function withLibrary(dispatch, library, request, preload = []) {
   const given = new Set();

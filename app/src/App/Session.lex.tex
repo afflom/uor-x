@@ -1,0 +1,115 @@
+\begin{lexlean}{App.Session}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Syntax}
+\title{Natural number addition}
+\begin{semanticmodule}
+inductive{
+  name: Shelf,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: empty, fields: []},
+    {name: node, fields: [Bytes, UorXCore.Syntax::Body, Shelf, Shelf]}
+  ]
+}
+
+structure{
+  name: Realm,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: fuel, type: Nat}, {name: store, type: UorXCore.Syntax::Store}, {name: answer, type: UorXCore.Syntax::Value}]
+}
+
+structure{
+  name: Cache,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: shelf, type: Shelf}, {name: library, type: (List UorXCore.Syntax::Body)}, {name: realm, type: (Option Realm)}]
+}
+
+definition{
+  name: empty,
+  parameters: [],
+  result: Cache,
+  body: (record Cache {shelf := (ctor Shelf.empty), library := (nil UorXCore.Syntax::Body), realm := (ctor Option.none [Realm])})
+}
+
+definition{
+  name: lesser,
+  parameters: [],
+  result: Ordering,
+  body: (prim compare_bytes 0x 0x01 : Ordering),
+  axioms: [propext]
+}
+
+definition{
+  name: before,
+  parameters: [left : Bytes, right : Bytes],
+  result: Bool,
+  body: (prim equal (prim compare_bytes left right : Ordering) (lesser) : Bool),
+  axioms: [propext]
+}
+
+definition{
+  name: shelved,
+  parameters: [shelf : Shelf, payload : Bytes],
+  result: Bool,
+  body: (match shelf
+    | Shelf.empty => false
+    | Shelf.node key body below above => (if (prim equal payload key : Bool) then true else (if (before payload key) then (shelved below payload) else (shelved above payload)))),
+  recursive_argument: shelf,
+  axioms: [propext]
+}
+
+definition{
+  name: shelve,
+  parameters: [shelf : Shelf, payload : Bytes, body : UorXCore.Syntax::Body],
+  result: Shelf,
+  body: (match shelf
+    | Shelf.empty => (ctor Shelf.node payload body (ctor Shelf.empty) (ctor Shelf.empty))
+    | Shelf.node key held below above => (if (prim equal payload key : Bool) then (ctor Shelf.node key held below above) else (if (before payload key) then (ctor Shelf.node key held (shelve below payload body) above) else (ctor Shelf.node key held below (shelve above payload body))))),
+  recursive_argument: shelf,
+  axioms: [propext]
+}
+
+definition{
+  name: has,
+  parameters: [cache : Cache, payload : Bytes],
+  result: Bool,
+  body: (shelved (project cache shelf) payload),
+  axioms: [propext]
+}
+
+definition{
+  name: keep,
+  parameters: [cache : Cache, payload : Bytes, body : UorXCore.Syntax::Body],
+  result: Cache,
+  body: (record Cache {shelf := (shelve (project cache shelf) payload body), library := (cons body (project cache library)), realm := (project cache realm)}),
+  axioms: [propext]
+}
+
+definition{
+  name: withRealm,
+  parameters: [cache : Cache, realm : Realm],
+  result: Cache,
+  body: (record Cache {shelf := (project cache shelf), library := (project cache library), realm := (ctor Option.some [Realm] realm)})
+}
+
+theorem{
+  name: an_empty_cache_has_nothing,
+  parameters: [],
+  statement: ((has (empty) 0x61) = false),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: a_kept_body_joins_the_library,
+  parameters: [],
+  statement: ((project (keep (empty) 0x61 (record UorXCore.Syntax::Body {path := "a", arity := 0, locals := (nil UorXCore.Syntax::Ty), blocks := (nil UorXCore.Syntax::Block), entry := 0, tracked := (ctor Option.none [Bool])})) library) = (cons (record UorXCore.Syntax::Body {path := "a", arity := 0, locals := (nil UorXCore.Syntax::Ty), blocks := (nil UorXCore.Syntax::Block), entry := 0, tracked := (ctor Option.none [Bool])}) (nil UorXCore.Syntax::Body))),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+\end{semanticmodule}
+\end{lexlean}
