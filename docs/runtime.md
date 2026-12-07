@@ -57,9 +57,11 @@ any other path.
    (`data/<unit>/<media type>`). A long evaluation runs on a fuel budget and resumes, so no single
    request has to hold a whole program.
 5. **Proofs where they belong.** Lean's kernel proves the laws: routing, fuel, the heap, resume,
-   and the readers' round trips. Examples on whole programs are acceptance vectors that the guest
-   replays. Nothing is proved by evaluating a large input in the kernel, and nothing produces a
-   monolithic certificate.
+   and the readers' round trips. A closed equation that only computes (on text above all, through
+   `prim utf8_encode`) is an equation check that the guest evaluates (`tools/equations.sh`,
+   `app/README.md` "Equation checks"): Verdant is the runtime, so what it computes is what is
+   checked. Examples on whole programs are acceptance vectors that the guest replays. Nothing is
+   proved by evaluating a large input in the kernel, and nothing produces a monolithic certificate.
 
 ## What this replaced
 
@@ -88,11 +90,12 @@ any other path.
   sources give the same κ.
 * Each member proves its own theorems with `lexlean verify`, beside the definitions they are about.
   prism-code's kernel path does not lower product types yet, so theorems stay in the members.
+* Each member's equation scope (`MEMBER/equations/`, where it has one) runs on the guest:
+  `tools/verify.sh MEMBER` verifies the kernel scope and then runs `tools/equations.sh MEMBER`.
 
 ## Open
 
-* Every member verifies with native LexLean at the commit prism-code pins (Lean v4.32.2): all seven
-  scopes pass with no source change (7 Dec). prism-code's own kernel path (`prism-code check`) still
+* Every member verifies with native LexLean at the commit prism-code pins (Lean v4.32.2). prism-code's own kernel path (`prism-code check`) still
   refuses each member before proving anything, as of 0.11.14, reporting "a limit of this prover, not
   a verdict": core function types, facets `utf8_encode` over String, app products, rust mutual
   recursion, js pair types. Proofs stay in each member's `lexlean verify` until it covers these.
