@@ -1,6 +1,6 @@
-# core: the program model (interface, v0.1, 6 Dec 2026)
+# core: the program model (interface, package version 0.1.0)
 
-Owner: the "Build the core and Rust layer" thread. Language-neutral only: a
+Language-neutral only: a
 construct enters core only if two languages can use it with the same meaning.
 Ask before depending on anything not listed here.
 
@@ -130,15 +130,15 @@ waiting call, if any. Checks: `hostCallResumes`, `resumeNeedsAHostCall`.
 ## Loading bodies (`uor.load`)
 
 A call whose body is not in the program stops with the resumable effect
-`Outcome.effect "uor.load" [text path] store` (it was `unlinked path`). The
+`Outcome.effect "uor.load" [text path] store`. The
 host fetches the body by its κ address from its store and continues with
 `Eval::continueWith fuel (Eval::withBody program body) store`, which
 runs the same store on against the larger program: the call is evaluated
 again and now finds its body. So a program ships only the bodies it reaches
 first, and the rest are loaded on demand. `run` still gives `unlinked` when
 the entry body itself is missing. Check: `missingBodyIsLoaded`. A front end
-that wants the old outcome maps the effect back (Rust's `observe` gives
-`unlinked path`).
+that reports a missing body as `unlinked path` maps the effect back (Rust's
+`observe` does).
 
 ## Natives (first-order)
 
@@ -164,7 +164,7 @@ A language answers with a plain function `call -> Native` and continues with
 `Eval::resumeNative fuel program resumption call answer` (fuel is
 `call.fuel`). `Eval::nativeAnswer resumption call answer` is the one step
 without running on. The loop that answers is first-order and lives with the
-language (`UorXRust.Natives::drive`, `runRust`) or in the app, which
+language (`UorXRust.Natives::runWith`, `runRust`) or in the app, which
 dispatches by name prefix (`rust.*`, `js.*`). Core names no language's
 operations. Any core helper (`readPlace`, `placeOf`, `readAt`, `writeAt`,
 `assignValue`, `finishCall`, `allocate`, ...) may be used to answer.
@@ -192,9 +192,7 @@ UorXCore.Eval::stepStore program store         -- one step, reads no fuel
 `Structure {name, version, namespace, created, root, packages, targets,
 modules, effects, tests}` with `Package`, `Target`, `Module {path, package,
 target, bodies}`, `Effect {body, operation}`, `Test {name, body,
-expectsPanic}`. Taken from the facets thread's draft, extended with modules,
-effects and tests; facets should import this rather than keep its own copy.
-`Test.name` is a `String` (was `Bytes` in the first draft).
+expectsPanic}`; `Test.name` is a `String`. Facets reads these from core.
 
 ## Census (`UorXCore.Census`)
 
@@ -217,20 +215,19 @@ What a program needs and does, computed from its core syntax alone:
   the honesty count, in the shape of UORust's `uorust/register/1` [lift]
   table. A body is residue when it holds a construct the evaluator does not
   read, calls a body the program lacks, or calls a residue body; the rest
-  are lifted. `effects` counts bodies that make host calls. `residueBodies`
-  lists the residue (in the order it is found).
+  are lifted. `effects` counts bodies that make host calls.
 
-- `renderValue : Value -> String`, `renderOutcome : Outcome -> String`: one
-  text form for outcomes everywhere. Integers read as signed or unsigned
-  decimal with a Rust-style suffix (`-5i8`, `7u32`); compound values are
+- `renderOutcome : Outcome -> String`: one text form for outcomes
+  everywhere. Integers read as signed or unsigned decimal with a Rust-style
+  suffix (`-5i8`, `7u32`); compound values are
   s-expressions (`(tuple -5i8 true)`, `(adt name 0 ...)`,
   `(pointer local 1 3 [0 2])`, `(closure path ...)`, `(text 5 hello)`);
   outcomes are `returned V`, `raised V`, `effect OP V...`, `ub R`,
   `undefined K`, `unlinked P`, `aborted`, `exhausted`, `running`. Text carries
   its UTF-8 byte length before it, so a reader takes exactly that many
-  bytes and no escaping is needed. These use `propext` (the string prelude does), and the kernel
-  does not reduce them under `reflexivity{}`: check them by running the
-  exported code, as the facets thread does for parsers.
+  bytes and no escaping is needed. It computes through `utf8_encode`, which
+  Lean's kernel does not reduce, so an example of it is a closed equation the
+  Verdant guest evaluates (the equation scope, tools/equations.sh).
 
 Census's work is near-linear in the program, in three layers:
 
@@ -297,7 +294,7 @@ dividend by it so the quotient by a significand of at most `m + 1` bits keeps
 is `floatGuardRoundBits` or more above the value's top bit. The pointer
 width and byte order are the program's (`Program.pointerWidth`, `bigEndian`). Heap and locals grow with
 their contents. Fuel is always the caller's. The decimal base is the length of
-`Bits::decimalGlyphs`, and a digit is its place there (`renderValue`,
+`Bits::decimalGlyphs`, and a digit is its place there (`renderOutcome`,
 `Float::floatPowTen`). `Float::floatIntegral` takes a `Rounding` mode
 (`towardZero`, `down`, `up`, `halfAway`, `tiesEven`), not a numeric code.
 Census's residue worklist is bounded by the program's body count (each

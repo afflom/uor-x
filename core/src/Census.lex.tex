@@ -844,22 +844,6 @@ definition{
 }
 
 definition{
-  name: renderValue,
-  parameters: [v : Syntax::Value],
-  result: String,
-  body: (glue (valueParts v (nil String))),
-  axioms: [Classical.choice, Quot.sound, propext]
-}
-
-definition{
-  name: renderValues,
-  parameters: [vs : (List Syntax::Value)],
-  result: String,
-  body: (glue (valuesParts vs (nil String))),
-  axioms: [Classical.choice, Quot.sound, propext]
-}
-
-definition{
   name: renderOutcome,
   parameters: [o : Syntax::Outcome],
   result: String,
@@ -1208,14 +1192,6 @@ definition{
   parameters: [program : Syntax::Program],
   result: (List Rank),
   body: (ranked (unlinkedNamed (graphOf program))),
-  axioms: [propext]
-}
-
-definition{
-  name: residueBodies,
-  parameters: [program : Syntax::Program],
-  result: (List String),
-  body: (residueNamed (graphOf program) (nameSites (undefinedSites program))),
   axioms: [propext]
 }
 
