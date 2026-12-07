@@ -234,7 +234,9 @@ Each one is derived from the input, or comes from a named source:
   (`tools/project.py --beside`), so no reader waits on another, and nothing is timed.
 * **Core.** Core fixes no width, size or fuel: widths and float formats are the program's types, the decimal
   base is the length of `UorXCore.Bits::decimalGlyphs`, and its checks run with measured fuel (core/INTERFACE.md).
-* **Runs.** `tools/verify.sh` runs until LexLean reports nothing but axiom policies to set, with no clock.
+* **Runs.** `tools/verify.sh` runs until LexLean reports nothing but axiom policies to set, with no clock. The policies
+  it tries are the sets of Lean's standard axioms as prism-code names them (`STANDARD_AXIOMS`), and each round tries
+  one more per refused declaration (`tools/axioms.mjs`), so there are at most as many rounds as such sets.
 * **ZIP.** `host/bag.mjs` writes and `host/same-bag.mjs` reads each record from a field-and-width table laid out as
   APPNOTE.TXT does, so every offset is a sum of widths. A field a value overflows is all ones, with its value in
   APPNOTE's ZIP64 records, so no bag is too large for the format.
