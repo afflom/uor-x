@@ -109,17 +109,17 @@ definition{
 }
 
 definition{
-  name: minusTwoBits,
-  parameters: [],
-  result: Nat,
-  body: 13835058055282163712
-}
-
-definition{
   name: halfBits,
   parameters: [],
   result: Nat,
   body: 4602678819172646912
+}
+
+definition{
+  name: twoBits,
+  parameters: [],
+  result: Nat,
+  body: 4611686018427387904
 }
 
 definition{
@@ -147,14 +147,14 @@ definition{
   name: log10TwoNumerator,
   parameters: [],
   result: Nat,
-  body: 30103
+  body: 301
 }
 
 definition{
   name: log10TwoDenominator,
   parameters: [],
   result: Nat,
-  body: 100000
+  body: 1000
 }
 
 definition{
@@ -168,7 +168,7 @@ definition{
   name: decimalEstimateBias,
   parameters: [],
   result: Nat,
-  body: 1739275
+  body: 17425
 }
 
 definition{
@@ -183,13 +183,6 @@ definition{
   parameters: [],
   result: Nat,
   body: 21
-}
-
-definition{
-  name: maxSignificantDecimalDigits,
-  parameters: [],
-  result: Nat,
-  body: 780
 }
 
 definition{
@@ -389,14 +382,14 @@ definition{
 }
 
 definition{
-  name: emojiHighFirst,
+  name: caselessHighFirst,
   parameters: [],
   result: Nat,
   body: 55356
 }
 
 definition{
-  name: emojiHighLast,
+  name: caselessHighLast,
   parameters: [],
   result: Nat,
   body: 55359
@@ -407,34 +400,6 @@ definition{
   parameters: [],
   result: Nat,
   body: 57343
-}
-
-definition{
-  name: hashBits,
-  parameters: [],
-  result: Nat,
-  body: 32
-}
-
-definition{
-  name: hashModulus,
-  parameters: [],
-  result: Nat,
-  body: 4294967296
-}
-
-definition{
-  name: hashTopBit,
-  parameters: [],
-  result: Nat,
-  body: 2147483648
-}
-
-definition{
-  name: hashMultiplier,
-  parameters: [],
-  result: Nat,
-  body: 2654435761
 }
 
 definition{
@@ -774,13 +739,6 @@ definition{
 }
 
 definition{
-  name: storedNatBits,
-  parameters: [],
-  result: Nat,
-  body: 64
-}
-
-definition{
   name: kindUndefined,
   parameters: [],
   result: Nat,
@@ -904,6 +862,27 @@ definition{
   parameters: [],
   result: Nat,
   body: 3
+}
+
+definition{
+  name: hintDefault,
+  parameters: [],
+  result: Nat,
+  body: 0
+}
+
+definition{
+  name: hintNumber,
+  parameters: [],
+  result: Nat,
+  body: 1
+}
+
+definition{
+  name: hintString,
+  parameters: [],
+  result: Nat,
+  body: 2
 }
 \end{semanticmodule}
 \end{lexlean}
