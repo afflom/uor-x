@@ -15,7 +15,7 @@ engine.
   (temporal dead zones, `new` on classes and arrows, decorator order) is put
   back by `frontend/faithful.mjs`. The comparison fails on any difference
   not listed in `corpus/differences.tsv`, which is now empty.
-- **`lexlean verify` passes** for the package with core (13 modules).
+- **`lexlean verify` passes** for the package with core.
 - **No model limits remain in the corpus.** Fractional exponents (fdlibm
   `pow`), Unicode case mapping and normalization, `localeCompare`,
   `toString(radix)`, JSON, Date, Map/Set, Symbol, iterators,
@@ -45,7 +45,8 @@ guest offers:
   store`; `Js.Driver::resumeHost` continues it with the host's answer.
   Randomness and the clock come from the host this way.
 - **The library is κ objects.** Each prelude function is its own object
-  (565 of them, 3.8 MB in all): a `Js.Syntax::Body`, the syntax of that one
+  (572 of them, 3.9 MB in all, as `node frontend/library.mjs`
+  reports on 7 Dec): a `Js.Syntax::Body`, the syntax of that one
   function under its path `js/pf<i>`, written as one self-contained term in
   `library/pf<i>.term` (the term's bytes alone), which is what the host stores and addresses by κ; `library/index.json` lists each object's path, file and loads.
   It is lowered on load (`Js.Lower::lowerLibrary`), as Rust's MIR bodies are:

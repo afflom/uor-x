@@ -95,7 +95,8 @@ it back. It names every object it calls by κ, so the objects form a Merkle grap
 re-addresses only what rests on it. LexLean takes the semantic snapshot of app/, which holds every member
 it imports, and `host/roots.mjs` stores the objects each language's application reaches and its root,
 opens the root and replays its 3 acceptance vectors. Then it runs real units of the root's languages
-on the guest (`host/check.mjs`, units in `host/examples/checks.json`), loading library bodies as the
+on the guest (`host/check.mjs`, units in `host/examples/checks.json`; the `JsTrue` unit,
+`host/lexlean/src/JsTrue.lex.tex`, is the syntax of `host/examples/js-true/one.js`), loading library bodies as the
 runs ask for them. Each unit's vectors answer is a LexLean module, and LexLean reads it back
 (`host/model.mjs` vectorsOf, in the host's own project `host/lexlean`). `catalog.json` names a root only if every check passes, and otherwise
 `tools/roots.sh` exits 1 and says why. With rust it then runs every Rust fixture case on the rust
@@ -105,17 +106,17 @@ root and compares each with the tally (`rust/fixtures/guest.mjs`). When the gues
 profiling guest that `tools/guest.sh profile` builds.
 The guest is uor-x's own (`guest/`, built by `tools/guest.sh`, pinned by κ in `host/program.mjs`):
 prism-code's evaluator guest with integers as wide as their values, so Js.Number's exact powers run.
-All three roots pass:
+All three roots pass. `tools/roots.sh` prints each root's κ, the objects it reaches and its vectors:
 
-| Root | Reads | Objects it reaches | Their bytes |
-| --- | --- | --- | --- |
-| `uor-x-core` | core units | 694 | 1.8 MB |
-| `uor-x-rust` | core and Rust units | 1055 | 3.3 MB |
-| `uor-x-javascript` | core and JavaScript units | 1572 | 4.1 MB |
+| Root | Reads |
+| --- | --- |
+| `uor-x-core` | core units |
+| `uor-x-rust` | core and Rust units |
+| `uor-x-javascript` | core and JavaScript units |
 
-The three roots reach 1963 distinct objects (5.6 MB), and 679 of them (1.8 MB) are shared by all
-three and stored once. The libraries are separate: Rust's 47 bodies (0.2 MB) and JavaScript's
-prelude functions, loaded only by the runs that reach them. A unit loads only the objects its language's root reaches: a Rust unit never
+Objects that more than one root reaches are stored once (most of core's objects are in all three). The
+libraries are separate: Rust's bodies and JavaScript's prelude functions, loaded only by the runs that reach
+them. A unit loads only the objects its language's root reaches: a Rust unit never
 reads a JavaScript object.
 
 `host/verdant.mjs` opens the root a unit's language needs. Every object is checked against its κ as
