@@ -52,7 +52,7 @@ version = "0.1.0"
 kind = "path"
 source = "core"
 module_prefix = "UorXCore"
-tree_sha256 = "598ff00cab00f77492e8f3e5b602cc4f60861547bc1e03cf532da55245287d20"
+tree_sha256 = "3ab95bd1852c5fcedda7c89e8d8ada8fd830769819260657c79985b823942157"
 manifest_sha256 = "509472e2aa04369cbe6c4dbb2aec5a04ccd588a3ce2119b04298f63b7e88b3f7"
 imports = []
 
