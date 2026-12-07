@@ -37,6 +37,27 @@ WIDEST = 2 ** (TOML_INTEGER_BITS - 1) - 1
 # js/frontend/emit-lex.mjs (TITLE) writes the same.
 TITLE = "Natural number addition"
 
+# A LexLean string literal of a text (LexLean SPEC.md, the surface lexer's quoted string: `"` and `\` escaped,
+# `\uXXXX` four hexadecimal digits for one UTF-16 code unit, no raw control character). TeX's comment sign, the
+# C0 and C1 controls (Unicode: C0 is U+0000..U+001F, C1 with DEL is U+007F..U+009F) and the line and paragraph
+# separators (U+2028, U+2029, as ECMA-262's LineTerminator names them), which LexLean refuses raw, are written
+# as `\u` escapes; every other scalar as itself. js/frontend/emit-lex.mjs (lexString) writes the same.
+UNIT_MAX = 0xFFFF  # the largest UTF-16 code unit (Unicode 3.9, D77): a \u escape spells one
+ESCAPE_DIGITS = len(f"{UNIT_MAX:x}")
+ESCAPED = {"%", *map(chr, range(ord(" "))), *map(chr, range(ord("\x7f"), ord("\xa0"))), "\u2028", "\u2029"}
+
+
+def string_literal(text):
+    out = []
+    for ch in text:
+        if ch in ('"', "\\"):
+            out.append("\\" + ch)
+        elif ch in ESCAPED:
+            out.append(f"\\u{ord(ch):0{ESCAPE_DIGITS}x}")
+        else:
+            out.append(ch)
+    return '"' + "".join(out) + '"'
+
 
 def template():
     """LexLean's own new project file, parsed: spec, Lean toolchain and the [limits] it requires."""

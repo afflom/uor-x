@@ -1,6 +1,7 @@
 \begin{lexlean}{App.Decode.Structure}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Bits}
 \importmodule{UorXCore.Structure}
 \importmodule{App.Decode.Term}
 \importmodule{UorXFacets.Facets.Text}
@@ -15,7 +16,7 @@ definition{
   body: (match fuel
     | Nat.zero => (ctor Option.none [UorXCore.Structure::Ecosystem])
     | Nat.succ more => (match (App.Decode.Term::resolve env term)
-      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x45636f73797374656d2e636172676f 0) then (ctor Option.some [UorXCore.Structure::Ecosystem] (ctor UorXCore.Structure::Ecosystem.cargo)) else (if (App.Decode.Term::isConstructor items 0x45636f73797374656d2e6e706d 0) then (ctor Option.some [UorXCore.Structure::Ecosystem] (ctor UorXCore.Structure::Ecosystem.npm)) else (ctor Option.none [UorXCore.Structure::Ecosystem])))
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items (UorXCore.Bits::bytes "Ecosystem.cargo") 0) then (ctor Option.some [UorXCore.Structure::Ecosystem] (ctor UorXCore.Structure::Ecosystem.cargo)) else (if (App.Decode.Term::isConstructor items (UorXCore.Bits::bytes "Ecosystem.npm") 0) then (ctor Option.some [UorXCore.Structure::Ecosystem] (ctor UorXCore.Structure::Ecosystem.npm)) else (ctor Option.none [UorXCore.Structure::Ecosystem])))
       | App.Decode.Term::Term.braces items => (ctor Option.none [UorXCore.Structure::Ecosystem])
       | App.Decode.Term::Term.atom word => (ctor Option.none [UorXCore.Structure::Ecosystem])
       | App.Decode.Term::Term.text bytes => (ctor Option.none [UorXCore.Structure::Ecosystem])
@@ -33,11 +34,11 @@ definition{
   body: (match fuel
     | Nat.zero => (ctor Option.none [UorXCore.Structure::Checksum])
     | Nat.succ more => (match (App.Decode.Term::resolve env term)
-      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items 0x436865636b73756d2e6e6f6e65 0) then (ctor Option.some [UorXCore.Structure::Checksum] (ctor UorXCore.Structure::Checksum.none)) else (if (App.Decode.Term::isConstructor items 0x436865636b73756d2e73686131 1) then (match (App.Decode.Term::bytesOf (App.Decode.Term::argument items 2))
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isConstructor items (UorXCore.Bits::bytes "Checksum.none") 0) then (ctor Option.some [UorXCore.Structure::Checksum] (ctor UorXCore.Structure::Checksum.none)) else (if (App.Decode.Term::isConstructor items (UorXCore.Bits::bytes "Checksum.sha1") 1) then (match (App.Decode.Term::bytesOf (App.Decode.Term::argument items 2))
       | Option.none => (ctor Option.none [UorXCore.Structure::Checksum])
-      | Option.some v0 => (ctor Option.some [UorXCore.Structure::Checksum] (ctor UorXCore.Structure::Checksum.sha1 v0))) else (if (App.Decode.Term::isConstructor items 0x436865636b73756d2e736861323536 1) then (match (App.Decode.Term::bytesOf (App.Decode.Term::argument items 2))
+      | Option.some v0 => (ctor Option.some [UorXCore.Structure::Checksum] (ctor UorXCore.Structure::Checksum.sha1 v0))) else (if (App.Decode.Term::isConstructor items (UorXCore.Bits::bytes "Checksum.sha256") 1) then (match (App.Decode.Term::bytesOf (App.Decode.Term::argument items 2))
       | Option.none => (ctor Option.none [UorXCore.Structure::Checksum])
-      | Option.some v0 => (ctor Option.some [UorXCore.Structure::Checksum] (ctor UorXCore.Structure::Checksum.sha256 v0))) else (if (App.Decode.Term::isConstructor items 0x436865636b73756d2e736861353132 1) then (match (App.Decode.Term::bytesOf (App.Decode.Term::argument items 2))
+      | Option.some v0 => (ctor Option.some [UorXCore.Structure::Checksum] (ctor UorXCore.Structure::Checksum.sha256 v0))) else (if (App.Decode.Term::isConstructor items (UorXCore.Bits::bytes "Checksum.sha512") 1) then (match (App.Decode.Term::bytesOf (App.Decode.Term::argument items 2))
       | Option.none => (ctor Option.none [UorXCore.Structure::Checksum])
       | Option.some v0 => (ctor Option.some [UorXCore.Structure::Checksum] (ctor UorXCore.Structure::Checksum.sha512 v0))) else (ctor Option.none [UorXCore.Structure::Checksum])))))
       | App.Decode.Term::Term.braces items => (ctor Option.none [UorXCore.Structure::Checksum])
@@ -57,7 +58,7 @@ definition{
   body: (match fuel
     | Nat.zero => (ctor Option.none [(List Nat)])
     | Nat.succ more => (match (App.Decode.Term::resolve env term)
-      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List Nat)] (nil Nat)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 1))
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items (UorXCore.Bits::bytes "nil")) then (ctor Option.some [(List Nat)] (nil Nat)) else (if (App.Decode.Term::isHead items (UorXCore.Bits::bytes "cons")) then (match (App.Decode.Term::natOf (App.Decode.Term::argument items 1))
       | Option.none => (ctor Option.none [(List Nat)])
       | Option.some x => (match (decodeListNat env more (App.Decode.Term::argument items 2))
       | Option.none => (ctor Option.none [(List Nat)])
@@ -86,23 +87,23 @@ definition{
   result: (Option UorXCore.Structure::Package),
   body: (match fuel
     | Nat.zero => (ctor Option.none [UorXCore.Structure::Package])
-    | Nat.succ more => (match (App.Decode.Term::recordFields env term 0x5061636b616765)
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term (UorXCore.Bits::bytes "Package"))
       | Option.none => (ctor Option.none [UorXCore.Structure::Package])
-      | Option.some fields => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields 0x6e616d65))
+      | Option.some fields => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "name")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Package])
-      | Option.some v0 => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields 0x76657273696f6e))
+      | Option.some v0 => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "version")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Package])
-      | Option.some v1 => (match (decodeEcosystem env more (App.Decode.Term::fieldOf fields 0x65636f73797374656d))
+      | Option.some v1 => (match (decodeEcosystem env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "ecosystem")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Package])
-      | Option.some v2 => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields 0x736f75726365))
+      | Option.some v2 => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "source")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Package])
-      | Option.some v3 => (match (decodeChecksum env more (App.Decode.Term::fieldOf fields 0x636865636b73756d))
+      | Option.some v3 => (match (decodeChecksum env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "checksum")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Package])
-      | Option.some v4 => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields 0x6c6963656e7365))
+      | Option.some v4 => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "license")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Package])
-      | Option.some v5 => (match (decodeListNat env more (App.Decode.Term::fieldOf fields 0x646570656e64656e63696573))
+      | Option.some v5 => (match (decodeListNat env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "dependencies")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Package])
-      | Option.some v6 => (match (App.Decode.Term::boolOf (App.Decode.Term::fieldOf fields 0x6c6f63616c))
+      | Option.some v6 => (match (App.Decode.Term::boolOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "local")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Package])
       | Option.some v7 => (ctor Option.some [UorXCore.Structure::Package] (record UorXCore.Structure::Package {name := v0, version := v1, ecosystem := v2, source := v3, checksum := v4, license := v5, dependencies := v6, local := v7})))))))))))),
   recursive_argument: fuel,
@@ -115,11 +116,11 @@ definition{
   result: (Option UorXCore.Structure::Setting),
   body: (match fuel
     | Nat.zero => (ctor Option.none [UorXCore.Structure::Setting])
-    | Nat.succ more => (match (App.Decode.Term::recordFields env term 0x53657474696e67)
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term (UorXCore.Bits::bytes "Setting"))
       | Option.none => (ctor Option.none [UorXCore.Structure::Setting])
-      | Option.some fields => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields 0x6b6579))
+      | Option.some fields => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "key")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Setting])
-      | Option.some v0 => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields 0x76616c7565))
+      | Option.some v0 => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "value")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Setting])
       | Option.some v1 => (ctor Option.some [UorXCore.Structure::Setting] (record UorXCore.Structure::Setting {key := v0, value := v1})))))),
   recursive_argument: fuel,
@@ -133,7 +134,7 @@ definition{
   body: (match fuel
     | Nat.zero => (ctor Option.none [(List Bytes)])
     | Nat.succ more => (match (App.Decode.Term::resolve env term)
-      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List Bytes)] (nil Bytes)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (App.Decode.Term::bytesOf (App.Decode.Term::argument items 1))
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items (UorXCore.Bits::bytes "nil")) then (ctor Option.some [(List Bytes)] (nil Bytes)) else (if (App.Decode.Term::isHead items (UorXCore.Bits::bytes "cons")) then (match (App.Decode.Term::bytesOf (App.Decode.Term::argument items 1))
       | Option.none => (ctor Option.none [(List Bytes)])
       | Option.some x => (match (decodeListBytes env more (App.Decode.Term::argument items 2))
       | Option.none => (ctor Option.none [(List Bytes)])
@@ -163,7 +164,7 @@ definition{
   body: (match fuel
     | Nat.zero => (ctor Option.none [(List UorXCore.Structure::Setting)])
     | Nat.succ more => (match (App.Decode.Term::resolve env term)
-      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXCore.Structure::Setting)] (nil UorXCore.Structure::Setting)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeSetting env more (App.Decode.Term::argument items 1))
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items (UorXCore.Bits::bytes "nil")) then (ctor Option.some [(List UorXCore.Structure::Setting)] (nil UorXCore.Structure::Setting)) else (if (App.Decode.Term::isHead items (UorXCore.Bits::bytes "cons")) then (match (decodeSetting env more (App.Decode.Term::argument items 1))
       | Option.none => (ctor Option.none [(List UorXCore.Structure::Setting)])
       | Option.some x => (match (decodeListSetting env more (App.Decode.Term::argument items 2))
       | Option.none => (ctor Option.none [(List UorXCore.Structure::Setting)])
@@ -192,15 +193,15 @@ definition{
   result: (Option UorXCore.Structure::Target),
   body: (match fuel
     | Nat.zero => (ctor Option.none [UorXCore.Structure::Target])
-    | Nat.succ more => (match (App.Decode.Term::recordFields env term 0x546172676574)
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term (UorXCore.Bits::bytes "Target"))
       | Option.none => (ctor Option.none [UorXCore.Structure::Target])
-      | Option.some fields => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields 0x6e616d65))
+      | Option.some fields => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "name")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Target])
-      | Option.some v0 => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields 0x6b696e64))
+      | Option.some v0 => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "kind")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Target])
-      | Option.some v1 => (match (decodeListBytes env more (App.Decode.Term::fieldOf fields 0x726f6f7473))
+      | Option.some v1 => (match (decodeListBytes env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "roots")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Target])
-      | Option.some v2 => (match (decodeListSetting env more (App.Decode.Term::fieldOf fields 0x73657474696e6773))
+      | Option.some v2 => (match (decodeListSetting env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "settings")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Target])
       | Option.some v3 => (ctor Option.some [UorXCore.Structure::Target] (record UorXCore.Structure::Target {name := v0, kind := v1, roots := v2, settings := v3})))))))),
   recursive_argument: fuel,
@@ -214,7 +215,7 @@ definition{
   body: (match fuel
     | Nat.zero => (ctor Option.none [(List String)])
     | Nat.succ more => (match (App.Decode.Term::resolve env term)
-      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List String)] (nil String)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 1))
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items (UorXCore.Bits::bytes "nil")) then (ctor Option.some [(List String)] (nil String)) else (if (App.Decode.Term::isHead items (UorXCore.Bits::bytes "cons")) then (match (App.Decode.Term::stringOf env (App.Decode.Term::argument items 1))
       | Option.none => (ctor Option.none [(List String)])
       | Option.some x => (match (decodeListString env more (App.Decode.Term::argument items 2))
       | Option.none => (ctor Option.none [(List String)])
@@ -243,15 +244,15 @@ definition{
   result: (Option UorXCore.Structure::Module),
   body: (match fuel
     | Nat.zero => (ctor Option.none [UorXCore.Structure::Module])
-    | Nat.succ more => (match (App.Decode.Term::recordFields env term 0x4d6f64756c65)
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term (UorXCore.Bits::bytes "Module"))
       | Option.none => (ctor Option.none [UorXCore.Structure::Module])
-      | Option.some fields => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields 0x70617468))
+      | Option.some fields => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "path")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Module])
-      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields 0x7061636b616765))
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "package")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Module])
-      | Option.some v1 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields 0x746172676574))
+      | Option.some v1 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "target")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Module])
-      | Option.some v2 => (match (decodeListString env more (App.Decode.Term::fieldOf fields 0x626f64696573))
+      | Option.some v2 => (match (decodeListString env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "bodies")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Module])
       | Option.some v3 => (ctor Option.some [UorXCore.Structure::Module] (record UorXCore.Structure::Module {path := v0, package := v1, target := v2, bodies := v3})))))))),
   recursive_argument: fuel,
@@ -264,11 +265,11 @@ definition{
   result: (Option UorXCore.Structure::Effect),
   body: (match fuel
     | Nat.zero => (ctor Option.none [UorXCore.Structure::Effect])
-    | Nat.succ more => (match (App.Decode.Term::recordFields env term 0x456666656374)
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term (UorXCore.Bits::bytes "Effect"))
       | Option.none => (ctor Option.none [UorXCore.Structure::Effect])
-      | Option.some fields => (match (App.Decode.Term::stringOf env (App.Decode.Term::fieldOf fields 0x626f6479))
+      | Option.some fields => (match (App.Decode.Term::stringOf env (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "body")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Effect])
-      | Option.some v0 => (match (App.Decode.Term::stringOf env (App.Decode.Term::fieldOf fields 0x6f7065726174696f6e))
+      | Option.some v0 => (match (App.Decode.Term::stringOf env (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "operation")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Effect])
       | Option.some v1 => (ctor Option.some [UorXCore.Structure::Effect] (record UorXCore.Structure::Effect {body := v0, operation := v1})))))),
   recursive_argument: fuel,
@@ -281,13 +282,13 @@ definition{
   result: (Option UorXCore.Structure::Test),
   body: (match fuel
     | Nat.zero => (ctor Option.none [UorXCore.Structure::Test])
-    | Nat.succ more => (match (App.Decode.Term::recordFields env term 0x54657374)
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term (UorXCore.Bits::bytes "Test"))
       | Option.none => (ctor Option.none [UorXCore.Structure::Test])
-      | Option.some fields => (match (App.Decode.Term::stringOf env (App.Decode.Term::fieldOf fields 0x6e616d65))
+      | Option.some fields => (match (App.Decode.Term::stringOf env (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "name")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Test])
-      | Option.some v0 => (match (App.Decode.Term::stringOf env (App.Decode.Term::fieldOf fields 0x626f6479))
+      | Option.some v0 => (match (App.Decode.Term::stringOf env (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "body")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Test])
-      | Option.some v1 => (match (App.Decode.Term::boolOf (App.Decode.Term::fieldOf fields 0x6578706563747350616e6963))
+      | Option.some v1 => (match (App.Decode.Term::boolOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "expectsPanic")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Test])
       | Option.some v2 => (ctor Option.some [UorXCore.Structure::Test] (record UorXCore.Structure::Test {name := v0, body := v1, expectsPanic := v2}))))))),
   recursive_argument: fuel,
@@ -301,7 +302,7 @@ definition{
   body: (match fuel
     | Nat.zero => (ctor Option.none [(List UorXCore.Structure::Package)])
     | Nat.succ more => (match (App.Decode.Term::resolve env term)
-      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXCore.Structure::Package)] (nil UorXCore.Structure::Package)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodePackage env more (App.Decode.Term::argument items 1))
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items (UorXCore.Bits::bytes "nil")) then (ctor Option.some [(List UorXCore.Structure::Package)] (nil UorXCore.Structure::Package)) else (if (App.Decode.Term::isHead items (UorXCore.Bits::bytes "cons")) then (match (decodePackage env more (App.Decode.Term::argument items 1))
       | Option.none => (ctor Option.none [(List UorXCore.Structure::Package)])
       | Option.some x => (match (decodeListPackage env more (App.Decode.Term::argument items 2))
       | Option.none => (ctor Option.none [(List UorXCore.Structure::Package)])
@@ -331,7 +332,7 @@ definition{
   body: (match fuel
     | Nat.zero => (ctor Option.none [(List UorXCore.Structure::Target)])
     | Nat.succ more => (match (App.Decode.Term::resolve env term)
-      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXCore.Structure::Target)] (nil UorXCore.Structure::Target)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeTarget env more (App.Decode.Term::argument items 1))
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items (UorXCore.Bits::bytes "nil")) then (ctor Option.some [(List UorXCore.Structure::Target)] (nil UorXCore.Structure::Target)) else (if (App.Decode.Term::isHead items (UorXCore.Bits::bytes "cons")) then (match (decodeTarget env more (App.Decode.Term::argument items 1))
       | Option.none => (ctor Option.none [(List UorXCore.Structure::Target)])
       | Option.some x => (match (decodeListTarget env more (App.Decode.Term::argument items 2))
       | Option.none => (ctor Option.none [(List UorXCore.Structure::Target)])
@@ -361,7 +362,7 @@ definition{
   body: (match fuel
     | Nat.zero => (ctor Option.none [(List UorXCore.Structure::Module)])
     | Nat.succ more => (match (App.Decode.Term::resolve env term)
-      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXCore.Structure::Module)] (nil UorXCore.Structure::Module)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeModule env more (App.Decode.Term::argument items 1))
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items (UorXCore.Bits::bytes "nil")) then (ctor Option.some [(List UorXCore.Structure::Module)] (nil UorXCore.Structure::Module)) else (if (App.Decode.Term::isHead items (UorXCore.Bits::bytes "cons")) then (match (decodeModule env more (App.Decode.Term::argument items 1))
       | Option.none => (ctor Option.none [(List UorXCore.Structure::Module)])
       | Option.some x => (match (decodeListModule env more (App.Decode.Term::argument items 2))
       | Option.none => (ctor Option.none [(List UorXCore.Structure::Module)])
@@ -391,7 +392,7 @@ definition{
   body: (match fuel
     | Nat.zero => (ctor Option.none [(List UorXCore.Structure::Effect)])
     | Nat.succ more => (match (App.Decode.Term::resolve env term)
-      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXCore.Structure::Effect)] (nil UorXCore.Structure::Effect)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeEffect env more (App.Decode.Term::argument items 1))
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items (UorXCore.Bits::bytes "nil")) then (ctor Option.some [(List UorXCore.Structure::Effect)] (nil UorXCore.Structure::Effect)) else (if (App.Decode.Term::isHead items (UorXCore.Bits::bytes "cons")) then (match (decodeEffect env more (App.Decode.Term::argument items 1))
       | Option.none => (ctor Option.none [(List UorXCore.Structure::Effect)])
       | Option.some x => (match (decodeListEffect env more (App.Decode.Term::argument items 2))
       | Option.none => (ctor Option.none [(List UorXCore.Structure::Effect)])
@@ -421,7 +422,7 @@ definition{
   body: (match fuel
     | Nat.zero => (ctor Option.none [(List UorXCore.Structure::Test)])
     | Nat.succ more => (match (App.Decode.Term::resolve env term)
-      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items 0x6e696c) then (ctor Option.some [(List UorXCore.Structure::Test)] (nil UorXCore.Structure::Test)) else (if (App.Decode.Term::isHead items 0x636f6e73) then (match (decodeTest env more (App.Decode.Term::argument items 1))
+      | App.Decode.Term::Term.node items => (if (App.Decode.Term::isHead items (UorXCore.Bits::bytes "nil")) then (ctor Option.some [(List UorXCore.Structure::Test)] (nil UorXCore.Structure::Test)) else (if (App.Decode.Term::isHead items (UorXCore.Bits::bytes "cons")) then (match (decodeTest env more (App.Decode.Term::argument items 1))
       | Option.none => (ctor Option.none [(List UorXCore.Structure::Test)])
       | Option.some x => (match (decodeListTest env more (App.Decode.Term::argument items 2))
       | Option.none => (ctor Option.none [(List UorXCore.Structure::Test)])
@@ -450,27 +451,27 @@ definition{
   result: (Option UorXCore.Structure::Structure),
   body: (match fuel
     | Nat.zero => (ctor Option.none [UorXCore.Structure::Structure])
-    | Nat.succ more => (match (App.Decode.Term::recordFields env term 0x537472756374757265)
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term (UorXCore.Bits::bytes "Structure"))
       | Option.none => (ctor Option.none [UorXCore.Structure::Structure])
-      | Option.some fields => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields 0x6e616d65))
+      | Option.some fields => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "name")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Structure])
-      | Option.some v0 => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields 0x76657273696f6e))
+      | Option.some v0 => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "version")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Structure])
-      | Option.some v1 => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields 0x6e616d657370616365))
+      | Option.some v1 => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "namespace")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Structure])
-      | Option.some v2 => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields 0x63726561746564))
+      | Option.some v2 => (match (App.Decode.Term::bytesOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "created")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Structure])
-      | Option.some v3 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields 0x726f6f74))
+      | Option.some v3 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "root")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Structure])
-      | Option.some v4 => (match (decodeListPackage env more (App.Decode.Term::fieldOf fields 0x7061636b61676573))
+      | Option.some v4 => (match (decodeListPackage env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "packages")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Structure])
-      | Option.some v5 => (match (decodeListTarget env more (App.Decode.Term::fieldOf fields 0x74617267657473))
+      | Option.some v5 => (match (decodeListTarget env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "targets")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Structure])
-      | Option.some v6 => (match (decodeListModule env more (App.Decode.Term::fieldOf fields 0x6d6f64756c6573))
+      | Option.some v6 => (match (decodeListModule env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "modules")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Structure])
-      | Option.some v7 => (match (decodeListEffect env more (App.Decode.Term::fieldOf fields 0x65666665637473))
+      | Option.some v7 => (match (decodeListEffect env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "effects")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Structure])
-      | Option.some v8 => (match (decodeListTest env more (App.Decode.Term::fieldOf fields 0x7465737473))
+      | Option.some v8 => (match (decodeListTest env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "tests")))
       | Option.none => (ctor Option.none [UorXCore.Structure::Structure])
       | Option.some v9 => (ctor Option.some [UorXCore.Structure::Structure] (record UorXCore.Structure::Structure {name := v0, version := v1, namespace := v2, created := v3, root := v4, packages := v5, targets := v6, modules := v7, effects := v8, tests := v9})))))))))))))),
   recursive_argument: fuel,

@@ -1,6 +1,7 @@
 \begin{lexlean}{Facets.Print}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Bits}
 \importmodule{UorXCore.Syntax}
 \importmodule{Facets.Text}
 \title{Natural number addition}
@@ -9,7 +10,7 @@ definition{
   name: piecesSigned,
   parameters: [value : UorXCore.Syntax::Signed, after : (List Bytes)],
   result: (List Bytes),
-  body: (cons 0x287265636f726420556f7258436f72652e53796e7461783a3a5369676e6564207b (cons 0x6e65676174697665203a3d20 (cons (if (project value negative) then 0x74727565 else 0x66616c7365) (cons 0x2c206d61676e6974756465203a3d20 (cons (Facets.Text::decimal (project value magnitude)) (cons 0x7d29 after))))))
+  body: (cons (UorXCore.Bits::bytes "(record UorXCore.Syntax::Signed {") (cons (UorXCore.Bits::bytes "negative := ") (cons (if (project value negative) then (UorXCore.Bits::bytes "true") else (UorXCore.Bits::bytes "false")) (cons (UorXCore.Bits::bytes ", magnitude := ") (cons (Facets.Text::decimal (project value magnitude)) (cons (UorXCore.Bits::bytes "})") after))))))
 }
 
 definition{
@@ -17,12 +18,12 @@ definition{
   parameters: [value : UorXCore.Syntax::Ty, after : (List Bytes)],
   result: (List Bytes),
   body: (match value
-    | UorXCore.Syntax::Ty.int a0 a1 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a54792e696e74 (cons 0x20 (cons (Facets.Text::decimal a0) (cons 0x20 (cons (if a1 then 0x74727565 else 0x66616c7365) (cons 0x29 after))))))
-    | UorXCore.Syntax::Ty.boolean => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a54792e626f6f6c65616e29 after)
-    | UorXCore.Syntax::Ty.character => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a54792e63686172616374657229 after)
-    | UorXCore.Syntax::Ty.unit => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a54792e756e697429 after)
-    | UorXCore.Syntax::Ty.float a0 a1 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a54792e666c6f6174 (cons 0x20 (cons (Facets.Text::decimal a0) (cons 0x20 (cons (Facets.Text::decimal a1) (cons 0x29 after))))))
-    | UorXCore.Syntax::Ty.other a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a54792e6f74686572 (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x29 after))))),
+    | UorXCore.Syntax::Ty.int a0 a1 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Ty.int") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a0) (cons (UorXCore.Bits::bytes " ") (cons (if a1 then (UorXCore.Bits::bytes "true") else (UorXCore.Bits::bytes "false")) (cons (UorXCore.Bits::bytes ")") after))))))
+    | UorXCore.Syntax::Ty.boolean => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Ty.boolean)") after)
+    | UorXCore.Syntax::Ty.character => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Ty.character)") after)
+    | UorXCore.Syntax::Ty.unit => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Ty.unit)") after)
+    | UorXCore.Syntax::Ty.float a0 a1 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Ty.float") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a0) (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a1) (cons (UorXCore.Bits::bytes ")") after))))))
+    | UorXCore.Syntax::Ty.other a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Ty.other") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes ")") after))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -31,8 +32,8 @@ definition{
   parameters: [value : UorXCore.Syntax::Root, after : (List Bytes)],
   result: (List Bytes),
   body: (match value
-    | UorXCore.Syntax::Root.local a0 a1 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a526f6f742e6c6f63616c (cons 0x20 (cons (Facets.Text::decimal a0) (cons 0x20 (cons (Facets.Text::decimal a1) (cons 0x29 after))))))
-    | UorXCore.Syntax::Root.heap a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a526f6f742e68656170 (cons 0x20 (cons (Facets.Text::decimal a0) (cons 0x29 after)))))
+    | UorXCore.Syntax::Root.local a0 a1 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Root.local") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a0) (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a1) (cons (UorXCore.Bits::bytes ")") after))))))
+    | UorXCore.Syntax::Root.heap a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Root.heap") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a0) (cons (UorXCore.Bits::bytes ")") after)))))
 }
 
 definition{
@@ -40,8 +41,8 @@ definition{
   parameters: [items : (List Nat), after : (List Bytes)],
   result: (List Bytes),
   body: (match items
-    | List.nil => (cons 0x286e696c204e617429 after)
-    | List.cons head tail => (cons 0x28636f6e7320 (cons (Facets.Text::decimal head) (cons 0x20 (piecesListNat tail (cons 0x29 after)))))),
+    | List.nil => (cons (UorXCore.Bits::bytes "(nil Nat)") after)
+    | List.cons head tail => (cons (UorXCore.Bits::bytes "(cons ") (cons (Facets.Text::decimal head) (cons (UorXCore.Bits::bytes " ") (piecesListNat tail (cons (UorXCore.Bits::bytes ")") after)))))),
   recursive_argument: items
 }
 
@@ -50,18 +51,18 @@ definition{
   parameters: [value : UorXCore.Syntax::Value, after : (List Bytes)],
   result: (List Bytes),
   body: (match value
-    | UorXCore.Syntax::Value.int a0 a1 a2 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e696e74 (cons 0x20 (cons (Facets.Text::decimal a0) (cons 0x20 (cons (if a1 then 0x74727565 else 0x66616c7365) (cons 0x20 (cons (Facets.Text::decimal a2) (cons 0x29 after))))))))
-    | UorXCore.Syntax::Value.boolean a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e626f6f6c65616e (cons 0x20 (cons (if a0 then 0x74727565 else 0x66616c7365) (cons 0x29 after))))
-    | UorXCore.Syntax::Value.character a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e636861726163746572 (cons 0x20 (cons (Facets.Text::decimal a0) (cons 0x29 after))))
-    | UorXCore.Syntax::Value.unit => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e756e697429 after)
-    | UorXCore.Syntax::Value.tuple a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e7475706c65 (cons 0x20 (piecesListValue a0 (cons 0x29 after))))
-    | UorXCore.Syntax::Value.adt a0 a1 a2 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e616474 (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x20 (piecesSigned a1 (cons 0x20 (piecesListValue a2 (cons 0x29 after))))))))
-    | UorXCore.Syntax::Value.pointer a0 a1 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e706f696e746572 (cons 0x20 (piecesRoot a0 (cons 0x20 (piecesListNat a1 (cons 0x29 after))))))
-    | UorXCore.Syntax::Value.reference a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e7265666572656e6365 (cons 0x20 (piecesValue a0 (cons 0x29 after))))
-    | UorXCore.Syntax::Value.function a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e66756e6374696f6e (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x29 after))))
-    | UorXCore.Syntax::Value.closure a0 a1 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e636c6f73757265 (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x20 (piecesListValue a1 (cons 0x29 after))))))
-    | UorXCore.Syntax::Value.text a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e74657874 (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x29 after))))
-    | UorXCore.Syntax::Value.uninit => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a56616c75652e756e696e697429 after)),
+    | UorXCore.Syntax::Value.int a0 a1 a2 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Value.int") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a0) (cons (UorXCore.Bits::bytes " ") (cons (if a1 then (UorXCore.Bits::bytes "true") else (UorXCore.Bits::bytes "false")) (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a2) (cons (UorXCore.Bits::bytes ")") after))))))))
+    | UorXCore.Syntax::Value.boolean a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Value.boolean") (cons (UorXCore.Bits::bytes " ") (cons (if a0 then (UorXCore.Bits::bytes "true") else (UorXCore.Bits::bytes "false")) (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Value.character a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Value.character") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a0) (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Value.unit => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Value.unit)") after)
+    | UorXCore.Syntax::Value.tuple a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Value.tuple") (cons (UorXCore.Bits::bytes " ") (piecesListValue a0 (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Value.adt a0 a1 a2 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Value.adt") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes " ") (piecesSigned a1 (cons (UorXCore.Bits::bytes " ") (piecesListValue a2 (cons (UorXCore.Bits::bytes ")") after))))))))
+    | UorXCore.Syntax::Value.pointer a0 a1 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Value.pointer") (cons (UorXCore.Bits::bytes " ") (piecesRoot a0 (cons (UorXCore.Bits::bytes " ") (piecesListNat a1 (cons (UorXCore.Bits::bytes ")") after))))))
+    | UorXCore.Syntax::Value.reference a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Value.reference") (cons (UorXCore.Bits::bytes " ") (piecesValue a0 (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Value.function a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Value.function") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Value.closure a0 a1 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Value.closure") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes " ") (piecesListValue a1 (cons (UorXCore.Bits::bytes ")") after))))))
+    | UorXCore.Syntax::Value.text a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Value.text") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Value.uninit => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Value.uninit)") after)),
   mutual: PrintValue,
   recursive_argument: value,
   axioms: [Quot.sound, propext]
@@ -72,8 +73,8 @@ definition{
   parameters: [items : (List UorXCore.Syntax::Value), after : (List Bytes)],
   result: (List Bytes),
   body: (match items
-    | List.nil => (cons 0x286e696c20556f7258436f72652e53796e7461783a3a56616c756529 after)
-    | List.cons head tail => (cons 0x28636f6e7320 (piecesValue head (cons 0x20 (piecesListValue tail (cons 0x29 after)))))),
+    | List.nil => (cons (UorXCore.Bits::bytes "(nil UorXCore.Syntax::Value)") after)
+    | List.cons head tail => (cons (UorXCore.Bits::bytes "(cons ") (piecesValue head (cons (UorXCore.Bits::bytes " ") (piecesListValue tail (cons (UorXCore.Bits::bytes ")") after)))))),
   mutual: PrintValue,
   recursive_argument: items,
   axioms: [Quot.sound, propext]
@@ -84,16 +85,16 @@ definition{
   parameters: [value : UorXCore.Syntax::Const, after : (List Bytes)],
   result: (List Bytes),
   body: (match value
-    | UorXCore.Syntax::Const.int a0 a1 a2 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a436f6e73742e696e74 (cons 0x20 (cons (Facets.Text::decimal a0) (cons 0x20 (cons (if a1 then 0x74727565 else 0x66616c7365) (cons 0x20 (cons (Facets.Text::decimal a2) (cons 0x29 after))))))))
-    | UorXCore.Syntax::Const.boolean a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a436f6e73742e626f6f6c65616e (cons 0x20 (cons (if a0 then 0x74727565 else 0x66616c7365) (cons 0x29 after))))
-    | UorXCore.Syntax::Const.character a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a436f6e73742e636861726163746572 (cons 0x20 (cons (Facets.Text::decimal a0) (cons 0x29 after))))
-    | UorXCore.Syntax::Const.text a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a436f6e73742e74657874 (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x29 after))))
-    | UorXCore.Syntax::Const.unit => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a436f6e73742e756e697429 after)
-    | UorXCore.Syntax::Const.function a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a436f6e73742e66756e6374696f6e (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x29 after))))
-    | UorXCore.Syntax::Const.variant a0 a1 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a436f6e73742e76617269616e74 (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x20 (piecesSigned a1 (cons 0x29 after))))))
-    | UorXCore.Syntax::Const.reference a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a436f6e73742e7265666572656e6365 (cons 0x20 (piecesValue a0 (cons 0x29 after))))
-    | UorXCore.Syntax::Const.value a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a436f6e73742e76616c7565 (cons 0x20 (piecesValue a0 (cons 0x29 after))))
-    | UorXCore.Syntax::Const.other a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a436f6e73742e6f74686572 (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x29 after))))),
+    | UorXCore.Syntax::Const.int a0 a1 a2 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Const.int") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a0) (cons (UorXCore.Bits::bytes " ") (cons (if a1 then (UorXCore.Bits::bytes "true") else (UorXCore.Bits::bytes "false")) (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a2) (cons (UorXCore.Bits::bytes ")") after))))))))
+    | UorXCore.Syntax::Const.boolean a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Const.boolean") (cons (UorXCore.Bits::bytes " ") (cons (if a0 then (UorXCore.Bits::bytes "true") else (UorXCore.Bits::bytes "false")) (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Const.character a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Const.character") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a0) (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Const.text a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Const.text") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Const.unit => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Const.unit)") after)
+    | UorXCore.Syntax::Const.function a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Const.function") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Const.variant a0 a1 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Const.variant") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes " ") (piecesSigned a1 (cons (UorXCore.Bits::bytes ")") after))))))
+    | UorXCore.Syntax::Const.reference a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Const.reference") (cons (UorXCore.Bits::bytes " ") (piecesValue a0 (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Const.value a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Const.value") (cons (UorXCore.Bits::bytes " ") (piecesValue a0 (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Const.other a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Const.other") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes ")") after))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -102,13 +103,13 @@ definition{
   parameters: [value : UorXCore.Syntax::Proj, after : (List Bytes)],
   result: (List Bytes),
   body: (match value
-    | UorXCore.Syntax::Proj.deref => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a50726f6a2e646572656629 after)
-    | UorXCore.Syntax::Proj.field a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a50726f6a2e6669656c64 (cons 0x20 (cons (Facets.Text::decimal a0) (cons 0x29 after))))
-    | UorXCore.Syntax::Proj.index a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a50726f6a2e696e646578 (cons 0x20 (cons (Facets.Text::decimal a0) (cons 0x29 after))))
-    | UorXCore.Syntax::Proj.constantIndex a0 a1 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a50726f6a2e636f6e7374616e74496e646578 (cons 0x20 (cons (Facets.Text::decimal a0) (cons 0x20 (cons (if a1 then 0x74727565 else 0x66616c7365) (cons 0x29 after))))))
-    | UorXCore.Syntax::Proj.downcast a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a50726f6a2e646f776e63617374 (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x29 after))))
-    | UorXCore.Syntax::Proj.subslice a0 a1 a2 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a50726f6a2e737562736c696365 (cons 0x20 (cons (Facets.Text::decimal a0) (cons 0x20 (cons (Facets.Text::decimal a1) (cons 0x20 (cons (if a2 then 0x74727565 else 0x66616c7365) (cons 0x29 after))))))))
-    | UorXCore.Syntax::Proj.other a0 a1 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a50726f6a2e6f74686572 (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a1 : Bytes)) (cons 0x29 after))))))),
+    | UorXCore.Syntax::Proj.deref => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Proj.deref)") after)
+    | UorXCore.Syntax::Proj.field a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Proj.field") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a0) (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Proj.index a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Proj.index") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a0) (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Proj.constantIndex a0 a1 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Proj.constantIndex") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a0) (cons (UorXCore.Bits::bytes " ") (cons (if a1 then (UorXCore.Bits::bytes "true") else (UorXCore.Bits::bytes "false")) (cons (UorXCore.Bits::bytes ")") after))))))
+    | UorXCore.Syntax::Proj.downcast a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Proj.downcast") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Proj.subslice a0 a1 a2 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Proj.subslice") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a0) (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a1) (cons (UorXCore.Bits::bytes " ") (cons (if a2 then (UorXCore.Bits::bytes "true") else (UorXCore.Bits::bytes "false")) (cons (UorXCore.Bits::bytes ")") after))))))))
+    | UorXCore.Syntax::Proj.other a0 a1 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Proj.other") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a1 : Bytes)) (cons (UorXCore.Bits::bytes ")") after))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -117,8 +118,8 @@ definition{
   parameters: [items : (List UorXCore.Syntax::Proj), after : (List Bytes)],
   result: (List Bytes),
   body: (match items
-    | List.nil => (cons 0x286e696c20556f7258436f72652e53796e7461783a3a50726f6a29 after)
-    | List.cons head tail => (cons 0x28636f6e7320 (piecesProj head (cons 0x20 (piecesListProj tail (cons 0x29 after)))))),
+    | List.nil => (cons (UorXCore.Bits::bytes "(nil UorXCore.Syntax::Proj)") after)
+    | List.cons head tail => (cons (UorXCore.Bits::bytes "(cons ") (piecesProj head (cons (UorXCore.Bits::bytes " ") (piecesListProj tail (cons (UorXCore.Bits::bytes ")") after)))))),
   recursive_argument: items,
   axioms: [Quot.sound, propext]
 }
@@ -127,7 +128,7 @@ definition{
   name: piecesPlace,
   parameters: [value : UorXCore.Syntax::Place, after : (List Bytes)],
   result: (List Bytes),
-  body: (cons 0x287265636f726420556f7258436f72652e53796e7461783a3a506c616365207b (cons 0x62617365203a3d20 (cons (Facets.Text::decimal (project value base)) (cons 0x2c2070726f6a656374696f6e203a3d20 (piecesListProj (project value projection) (cons 0x7d29 after)))))),
+  body: (cons (UorXCore.Bits::bytes "(record UorXCore.Syntax::Place {") (cons (UorXCore.Bits::bytes "base := ") (cons (Facets.Text::decimal (project value base)) (cons (UorXCore.Bits::bytes ", projection := ") (piecesListProj (project value projection) (cons (UorXCore.Bits::bytes "})") after)))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -136,10 +137,10 @@ definition{
   parameters: [value : UorXCore.Syntax::Operand, after : (List Bytes)],
   result: (List Bytes),
   body: (match value
-    | UorXCore.Syntax::Operand.copy a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a4f706572616e642e636f7079 (cons 0x20 (piecesPlace a0 (cons 0x29 after))))
-    | UorXCore.Syntax::Operand.move a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a4f706572616e642e6d6f7665 (cons 0x20 (piecesPlace a0 (cons 0x29 after))))
-    | UorXCore.Syntax::Operand.constant a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a4f706572616e642e636f6e7374616e74 (cons 0x20 (piecesConst a0 (cons 0x29 after))))
-    | UorXCore.Syntax::Operand.context a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a4f706572616e642e636f6e74657874 (cons 0x20 (cons (Facets.Text::decimal a0) (cons 0x29 after))))),
+    | UorXCore.Syntax::Operand.copy a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Operand.copy") (cons (UorXCore.Bits::bytes " ") (piecesPlace a0 (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Operand.move a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Operand.move") (cons (UorXCore.Bits::bytes " ") (piecesPlace a0 (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Operand.constant a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Operand.constant") (cons (UorXCore.Bits::bytes " ") (piecesConst a0 (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Operand.context a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Operand.context") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a0) (cons (UorXCore.Bits::bytes ")") after))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -148,32 +149,32 @@ definition{
   parameters: [value : UorXCore.Syntax::BinOp, after : (List Bytes)],
   result: (List Bytes),
   body: (match value
-    | UorXCore.Syntax::BinOp.add => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e61646429 after)
-    | UorXCore.Syntax::BinOp.addUnchecked => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e616464556e636865636b656429 after)
-    | UorXCore.Syntax::BinOp.addWithOverflow => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e616464576974684f766572666c6f7729 after)
-    | UorXCore.Syntax::BinOp.sub => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e73756229 after)
-    | UorXCore.Syntax::BinOp.subUnchecked => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e737562556e636865636b656429 after)
-    | UorXCore.Syntax::BinOp.subWithOverflow => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e737562576974684f766572666c6f7729 after)
-    | UorXCore.Syntax::BinOp.mul => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e6d756c29 after)
-    | UorXCore.Syntax::BinOp.mulUnchecked => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e6d756c556e636865636b656429 after)
-    | UorXCore.Syntax::BinOp.mulWithOverflow => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e6d756c576974684f766572666c6f7729 after)
-    | UorXCore.Syntax::BinOp.div => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e64697629 after)
-    | UorXCore.Syntax::BinOp.rem => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e72656d29 after)
-    | UorXCore.Syntax::BinOp.bitXor => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e626974586f7229 after)
-    | UorXCore.Syntax::BinOp.bitAnd => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e626974416e6429 after)
-    | UorXCore.Syntax::BinOp.bitOr => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e6269744f7229 after)
-    | UorXCore.Syntax::BinOp.shl => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e73686c29 after)
-    | UorXCore.Syntax::BinOp.shlUnchecked => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e73686c556e636865636b656429 after)
-    | UorXCore.Syntax::BinOp.shr => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e73687229 after)
-    | UorXCore.Syntax::BinOp.shrUnchecked => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e736872556e636865636b656429 after)
-    | UorXCore.Syntax::BinOp.eq => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e657129 after)
-    | UorXCore.Syntax::BinOp.lt => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e6c7429 after)
-    | UorXCore.Syntax::BinOp.le => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e6c6529 after)
-    | UorXCore.Syntax::BinOp.ne => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e6e6529 after)
-    | UorXCore.Syntax::BinOp.ge => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e676529 after)
-    | UorXCore.Syntax::BinOp.gt => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e677429 after)
-    | UorXCore.Syntax::BinOp.cmp => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e636d7029 after)
-    | UorXCore.Syntax::BinOp.offset => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a42696e4f702e6f666673657429 after))
+    | UorXCore.Syntax::BinOp.add => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.add)") after)
+    | UorXCore.Syntax::BinOp.addUnchecked => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.addUnchecked)") after)
+    | UorXCore.Syntax::BinOp.addWithOverflow => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.addWithOverflow)") after)
+    | UorXCore.Syntax::BinOp.sub => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.sub)") after)
+    | UorXCore.Syntax::BinOp.subUnchecked => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.subUnchecked)") after)
+    | UorXCore.Syntax::BinOp.subWithOverflow => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.subWithOverflow)") after)
+    | UorXCore.Syntax::BinOp.mul => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.mul)") after)
+    | UorXCore.Syntax::BinOp.mulUnchecked => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.mulUnchecked)") after)
+    | UorXCore.Syntax::BinOp.mulWithOverflow => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.mulWithOverflow)") after)
+    | UorXCore.Syntax::BinOp.div => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.div)") after)
+    | UorXCore.Syntax::BinOp.rem => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.rem)") after)
+    | UorXCore.Syntax::BinOp.bitXor => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.bitXor)") after)
+    | UorXCore.Syntax::BinOp.bitAnd => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.bitAnd)") after)
+    | UorXCore.Syntax::BinOp.bitOr => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.bitOr)") after)
+    | UorXCore.Syntax::BinOp.shl => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.shl)") after)
+    | UorXCore.Syntax::BinOp.shlUnchecked => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.shlUnchecked)") after)
+    | UorXCore.Syntax::BinOp.shr => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.shr)") after)
+    | UorXCore.Syntax::BinOp.shrUnchecked => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.shrUnchecked)") after)
+    | UorXCore.Syntax::BinOp.eq => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.eq)") after)
+    | UorXCore.Syntax::BinOp.lt => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.lt)") after)
+    | UorXCore.Syntax::BinOp.le => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.le)") after)
+    | UorXCore.Syntax::BinOp.ne => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.ne)") after)
+    | UorXCore.Syntax::BinOp.ge => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.ge)") after)
+    | UorXCore.Syntax::BinOp.gt => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.gt)") after)
+    | UorXCore.Syntax::BinOp.cmp => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.cmp)") after)
+    | UorXCore.Syntax::BinOp.offset => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::BinOp.offset)") after))
 }
 
 definition{
@@ -181,8 +182,8 @@ definition{
   parameters: [value : UorXCore.Syntax::UnOp, after : (List Bytes)],
   result: (List Bytes),
   body: (match value
-    | UorXCore.Syntax::UnOp.not => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a556e4f702e6e6f7429 after)
-    | UorXCore.Syntax::UnOp.neg => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a556e4f702e6e656729 after))
+    | UorXCore.Syntax::UnOp.not => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::UnOp.not)") after)
+    | UorXCore.Syntax::UnOp.neg => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::UnOp.neg)") after))
 }
 
 definition{
@@ -190,10 +191,10 @@ definition{
   parameters: [value : UorXCore.Syntax::Agg, after : (List Bytes)],
   result: (List Bytes),
   body: (match value
-    | UorXCore.Syntax::Agg.tuple => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a4167672e7475706c6529 after)
-    | UorXCore.Syntax::Agg.adt a0 a1 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a4167672e616474 (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x20 (piecesSigned a1 (cons 0x29 after))))))
-    | UorXCore.Syntax::Agg.closure a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a4167672e636c6f73757265 (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x29 after))))
-    | UorXCore.Syntax::Agg.other a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a4167672e6f74686572 (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x29 after))))),
+    | UorXCore.Syntax::Agg.tuple => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Agg.tuple)") after)
+    | UorXCore.Syntax::Agg.adt a0 a1 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Agg.adt") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes " ") (piecesSigned a1 (cons (UorXCore.Bits::bytes ")") after))))))
+    | UorXCore.Syntax::Agg.closure a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Agg.closure") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Agg.other a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Agg.other") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes ")") after))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -202,8 +203,8 @@ definition{
   parameters: [items : (List UorXCore.Syntax::Operand), after : (List Bytes)],
   result: (List Bytes),
   body: (match items
-    | List.nil => (cons 0x286e696c20556f7258436f72652e53796e7461783a3a4f706572616e6429 after)
-    | List.cons head tail => (cons 0x28636f6e7320 (piecesOperand head (cons 0x20 (piecesListOperand tail (cons 0x29 after)))))),
+    | List.nil => (cons (UorXCore.Bits::bytes "(nil UorXCore.Syntax::Operand)") after)
+    | List.cons head tail => (cons (UorXCore.Bits::bytes "(cons ") (piecesOperand head (cons (UorXCore.Bits::bytes " ") (piecesListOperand tail (cons (UorXCore.Bits::bytes ")") after)))))),
   recursive_argument: items,
   axioms: [Quot.sound, propext]
 }
@@ -213,20 +214,20 @@ definition{
   parameters: [value : UorXCore.Syntax::Rvalue, after : (List Bytes)],
   result: (List Bytes),
   body: (match value
-    | UorXCore.Syntax::Rvalue.value a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a5276616c75652e76616c7565 (cons 0x20 (piecesOperand a0 (cons 0x29 after))))
-    | UorXCore.Syntax::Rvalue.address a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a5276616c75652e61646472657373 (cons 0x20 (piecesPlace a0 (cons 0x29 after))))
-    | UorXCore.Syntax::Rvalue.binary a0 a1 a2 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a5276616c75652e62696e617279 (cons 0x20 (piecesBinOp a0 (cons 0x20 (piecesOperand a1 (cons 0x20 (piecesOperand a2 (cons 0x29 after))))))))
-    | UorXCore.Syntax::Rvalue.unary a0 a1 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a5276616c75652e756e617279 (cons 0x20 (piecesUnOp a0 (cons 0x20 (piecesOperand a1 (cons 0x29 after))))))
-    | UorXCore.Syntax::Rvalue.discriminant a0 a1 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a5276616c75652e6469736372696d696e616e74 (cons 0x20 (piecesPlace a0 (cons 0x20 (piecesTy a1 (cons 0x29 after))))))
-    | UorXCore.Syntax::Rvalue.aggregate a0 a1 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a5276616c75652e616767726567617465 (cons 0x20 (piecesAgg a0 (cons 0x20 (piecesListOperand a1 (cons 0x29 after))))))
-    | UorXCore.Syntax::Rvalue.convert a0 a1 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a5276616c75652e636f6e76657274 (cons 0x20 (piecesOperand a0 (cons 0x20 (piecesTy a1 (cons 0x29 after))))))
-    | UorXCore.Syntax::Rvalue.floatBinary a0 a1 a2 a3 a4 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a5276616c75652e666c6f617442696e617279 (cons 0x20 (cons (Facets.Text::decimal a0) (cons 0x20 (cons (Facets.Text::decimal a1) (cons 0x20 (piecesBinOp a2 (cons 0x20 (piecesOperand a3 (cons 0x20 (piecesOperand a4 (cons 0x29 after))))))))))))
-    | UorXCore.Syntax::Rvalue.floatNeg a0 a1 a2 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a5276616c75652e666c6f61744e6567 (cons 0x20 (cons (Facets.Text::decimal a0) (cons 0x20 (cons (Facets.Text::decimal a1) (cons 0x20 (piecesOperand a2 (cons 0x29 after))))))))
-    | UorXCore.Syntax::Rvalue.numeric a0 a1 a2 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a5276616c75652e6e756d65726963 (cons 0x20 (piecesTy a0 (cons 0x20 (piecesTy a1 (cons 0x20 (piecesOperand a2 (cons 0x29 after))))))))
-    | UorXCore.Syntax::Rvalue.repeat a0 a1 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a5276616c75652e726570656174 (cons 0x20 (piecesOperand a0 (cons 0x20 (piecesOperand a1 (cons 0x29 after))))))
-    | UorXCore.Syntax::Rvalue.allocate a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a5276616c75652e616c6c6f63617465 (cons 0x20 (piecesOperand a0 (cons 0x29 after))))
-    | UorXCore.Syntax::Rvalue.native a0 a1 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a5276616c75652e6e6174697665 (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x20 (piecesListOperand a1 (cons 0x29 after))))))
-    | UorXCore.Syntax::Rvalue.other a0 a1 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a5276616c75652e6f74686572 (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a1 : Bytes)) (cons 0x29 after))))))),
+    | UorXCore.Syntax::Rvalue.value a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Rvalue.value") (cons (UorXCore.Bits::bytes " ") (piecesOperand a0 (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Rvalue.address a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Rvalue.address") (cons (UorXCore.Bits::bytes " ") (piecesPlace a0 (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Rvalue.binary a0 a1 a2 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Rvalue.binary") (cons (UorXCore.Bits::bytes " ") (piecesBinOp a0 (cons (UorXCore.Bits::bytes " ") (piecesOperand a1 (cons (UorXCore.Bits::bytes " ") (piecesOperand a2 (cons (UorXCore.Bits::bytes ")") after))))))))
+    | UorXCore.Syntax::Rvalue.unary a0 a1 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Rvalue.unary") (cons (UorXCore.Bits::bytes " ") (piecesUnOp a0 (cons (UorXCore.Bits::bytes " ") (piecesOperand a1 (cons (UorXCore.Bits::bytes ")") after))))))
+    | UorXCore.Syntax::Rvalue.discriminant a0 a1 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Rvalue.discriminant") (cons (UorXCore.Bits::bytes " ") (piecesPlace a0 (cons (UorXCore.Bits::bytes " ") (piecesTy a1 (cons (UorXCore.Bits::bytes ")") after))))))
+    | UorXCore.Syntax::Rvalue.aggregate a0 a1 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Rvalue.aggregate") (cons (UorXCore.Bits::bytes " ") (piecesAgg a0 (cons (UorXCore.Bits::bytes " ") (piecesListOperand a1 (cons (UorXCore.Bits::bytes ")") after))))))
+    | UorXCore.Syntax::Rvalue.convert a0 a1 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Rvalue.convert") (cons (UorXCore.Bits::bytes " ") (piecesOperand a0 (cons (UorXCore.Bits::bytes " ") (piecesTy a1 (cons (UorXCore.Bits::bytes ")") after))))))
+    | UorXCore.Syntax::Rvalue.floatBinary a0 a1 a2 a3 a4 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Rvalue.floatBinary") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a0) (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a1) (cons (UorXCore.Bits::bytes " ") (piecesBinOp a2 (cons (UorXCore.Bits::bytes " ") (piecesOperand a3 (cons (UorXCore.Bits::bytes " ") (piecesOperand a4 (cons (UorXCore.Bits::bytes ")") after))))))))))))
+    | UorXCore.Syntax::Rvalue.floatNeg a0 a1 a2 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Rvalue.floatNeg") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a0) (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a1) (cons (UorXCore.Bits::bytes " ") (piecesOperand a2 (cons (UorXCore.Bits::bytes ")") after))))))))
+    | UorXCore.Syntax::Rvalue.numeric a0 a1 a2 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Rvalue.numeric") (cons (UorXCore.Bits::bytes " ") (piecesTy a0 (cons (UorXCore.Bits::bytes " ") (piecesTy a1 (cons (UorXCore.Bits::bytes " ") (piecesOperand a2 (cons (UorXCore.Bits::bytes ")") after))))))))
+    | UorXCore.Syntax::Rvalue.repeat a0 a1 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Rvalue.repeat") (cons (UorXCore.Bits::bytes " ") (piecesOperand a0 (cons (UorXCore.Bits::bytes " ") (piecesOperand a1 (cons (UorXCore.Bits::bytes ")") after))))))
+    | UorXCore.Syntax::Rvalue.allocate a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Rvalue.allocate") (cons (UorXCore.Bits::bytes " ") (piecesOperand a0 (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Rvalue.native a0 a1 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Rvalue.native") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes " ") (piecesListOperand a1 (cons (UorXCore.Bits::bytes ")") after))))))
+    | UorXCore.Syntax::Rvalue.other a0 a1 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Rvalue.other") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a1 : Bytes)) (cons (UorXCore.Bits::bytes ")") after))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -235,9 +236,9 @@ definition{
   parameters: [value : UorXCore.Syntax::Statement, after : (List Bytes)],
   result: (List Bytes),
   body: (match value
-    | UorXCore.Syntax::Statement.assign a0 a1 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a53746174656d656e742e61737369676e (cons 0x20 (piecesPlace a0 (cons 0x20 (piecesRvalue a1 (cons 0x29 after))))))
-    | UorXCore.Syntax::Statement.marker a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a53746174656d656e742e6d61726b6572 (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x29 after))))
-    | UorXCore.Syntax::Statement.other a0 a1 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a53746174656d656e742e6f74686572 (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a1 : Bytes)) (cons 0x29 after))))))),
+    | UorXCore.Syntax::Statement.assign a0 a1 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Statement.assign") (cons (UorXCore.Bits::bytes " ") (piecesPlace a0 (cons (UorXCore.Bits::bytes " ") (piecesRvalue a1 (cons (UorXCore.Bits::bytes ")") after))))))
+    | UorXCore.Syntax::Statement.marker a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Statement.marker") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Statement.other a0 a1 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Statement.other") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a1 : Bytes)) (cons (UorXCore.Bits::bytes ")") after))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -246,11 +247,11 @@ definition{
   parameters: [value : UorXCore.Syntax::Callee, after : (List Bytes)],
   result: (List Bytes),
   body: (match value
-    | UorXCore.Syntax::Callee.body a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a43616c6c65652e626f6479 (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x29 after))))
-    | UorXCore.Syntax::Callee.value a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a43616c6c65652e76616c7565 (cons 0x20 (piecesOperand a0 (cons 0x29 after))))
-    | UorXCore.Syntax::Callee.bound a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a43616c6c65652e626f756e64 (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x29 after))))
-    | UorXCore.Syntax::Callee.native a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a43616c6c65652e6e6174697665 (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x29 after))))
-    | UorXCore.Syntax::Callee.host a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a43616c6c65652e686f7374 (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x29 after))))),
+    | UorXCore.Syntax::Callee.body a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Callee.body") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Callee.value a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Callee.value") (cons (UorXCore.Bits::bytes " ") (piecesOperand a0 (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Callee.bound a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Callee.bound") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Callee.native a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Callee.native") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Callee.host a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Callee.host") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes ")") after))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -258,7 +259,7 @@ definition{
   name: piecesSpan,
   parameters: [value : UorXCore.Syntax::Span, after : (List Bytes)],
   result: (List Bytes),
-  body: (cons 0x287265636f726420556f7258436f72652e53796e7461783a3a5370616e207b (cons 0x66696c65203a3d20 (cons (Facets.Text::lexString (prim utf8_encode (project value file) : Bytes)) (cons 0x2c206c696e65203a3d20 (cons (Facets.Text::decimal (project value line)) (cons 0x2c20636f6c756d6e203a3d20 (cons (Facets.Text::decimal (project value column)) (cons 0x7d29 after)))))))),
+  body: (cons (UorXCore.Bits::bytes "(record UorXCore.Syntax::Span {") (cons (UorXCore.Bits::bytes "file := ") (cons (Facets.Text::lexString (prim utf8_encode (project value file) : Bytes)) (cons (UorXCore.Bits::bytes ", line := ") (cons (Facets.Text::decimal (project value line)) (cons (UorXCore.Bits::bytes ", column := ") (cons (Facets.Text::decimal (project value column)) (cons (UorXCore.Bits::bytes "})") after)))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -267,8 +268,8 @@ definition{
   parameters: [items : (Option Nat), after : (List Bytes)],
   result: (List Bytes),
   body: (match items
-    | Option.none => (cons 0x2863746f72204f7074696f6e2e6e6f6e65205b4e61745d29 after)
-    | Option.some inner => (cons 0x2863746f72204f7074696f6e2e736f6d65205b4e61745d20 (cons (Facets.Text::decimal inner) (cons 0x29 after))))
+    | Option.none => (cons (UorXCore.Bits::bytes "(ctor Option.none [Nat])") after)
+    | Option.some inner => (cons (UorXCore.Bits::bytes "(ctor Option.some [Nat] ") (cons (Facets.Text::decimal inner) (cons (UorXCore.Bits::bytes ")") after))))
 }
 
 definition{
@@ -276,8 +277,8 @@ definition{
   parameters: [items : (Option String), after : (List Bytes)],
   result: (List Bytes),
   body: (match items
-    | Option.none => (cons 0x2863746f72204f7074696f6e2e6e6f6e65205b537472696e675d29 after)
-    | Option.some inner => (cons 0x2863746f72204f7074696f6e2e736f6d65205b537472696e675d20 (cons (Facets.Text::lexString (prim utf8_encode inner : Bytes)) (cons 0x29 after)))),
+    | Option.none => (cons (UorXCore.Bits::bytes "(ctor Option.none [String])") after)
+    | Option.some inner => (cons (UorXCore.Bits::bytes "(ctor Option.some [String] ") (cons (Facets.Text::lexString (prim utf8_encode inner : Bytes)) (cons (UorXCore.Bits::bytes ")") after)))),
   axioms: [Quot.sound, propext]
 }
 
@@ -286,8 +287,8 @@ definition{
   parameters: [items : (Option UorXCore.Syntax::Span), after : (List Bytes)],
   result: (List Bytes),
   body: (match items
-    | Option.none => (cons 0x2863746f72204f7074696f6e2e6e6f6e65205b556f7258436f72652e53796e7461783a3a5370616e5d29 after)
-    | Option.some inner => (cons 0x2863746f72204f7074696f6e2e736f6d65205b556f7258436f72652e53796e7461783a3a5370616e5d20 (piecesSpan inner (cons 0x29 after)))),
+    | Option.none => (cons (UorXCore.Bits::bytes "(ctor Option.none [UorXCore.Syntax::Span])") after)
+    | Option.some inner => (cons (UorXCore.Bits::bytes "(ctor Option.some [UorXCore.Syntax::Span] ") (piecesSpan inner (cons (UorXCore.Bits::bytes ")") after)))),
   axioms: [Quot.sound, propext]
 }
 
@@ -295,7 +296,7 @@ definition{
   name: piecesCall,
   parameters: [value : UorXCore.Syntax::Call, after : (List Bytes)],
   result: (List Bytes),
-  body: (cons 0x287265636f726420556f7258436f72652e53796e7461783a3a43616c6c207b (cons 0x64657374696e6174696f6e203a3d20 (piecesPlace (project value destination) (cons 0x2c2063616c6c6565203a3d20 (piecesCallee (project value callee) (cons 0x2c2061726773203a3d20 (piecesListOperand (project value args) (cons 0x2c20636f6e74657874203a3d20 (piecesListOperand (project value context) (cons 0x2c20746172676574203a3d20 (piecesOptionNat (project value target) (cons 0x2c20756e77696e64203a3d20 (piecesOptionNat (project value unwind) (cons 0x2c206f6e52657475726e203a3d20 (piecesOptionString (project value onReturn) (cons 0x2c2073697465203a3d20 (piecesOptionSpan (project value site) (cons 0x7d29 after)))))))))))))))))),
+  body: (cons (UorXCore.Bits::bytes "(record UorXCore.Syntax::Call {") (cons (UorXCore.Bits::bytes "destination := ") (piecesPlace (project value destination) (cons (UorXCore.Bits::bytes ", callee := ") (piecesCallee (project value callee) (cons (UorXCore.Bits::bytes ", args := ") (piecesListOperand (project value args) (cons (UorXCore.Bits::bytes ", context := ") (piecesListOperand (project value context) (cons (UorXCore.Bits::bytes ", target := ") (piecesOptionNat (project value target) (cons (UorXCore.Bits::bytes ", unwind := ") (piecesOptionNat (project value unwind) (cons (UorXCore.Bits::bytes ", onReturn := ") (piecesOptionString (project value onReturn) (cons (UorXCore.Bits::bytes ", site := ") (piecesOptionSpan (project value site) (cons (UorXCore.Bits::bytes "})") after)))))))))))))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -303,7 +304,7 @@ definition{
   name: piecesArm,
   parameters: [value : UorXCore.Syntax::Arm, after : (List Bytes)],
   result: (List Bytes),
-  body: (cons 0x287265636f726420556f7258436f72652e53796e7461783a3a41726d207b (cons 0x76616c7565203a3d20 (cons (Facets.Text::decimal (project value value)) (cons 0x2c20746172676574203a3d20 (cons (Facets.Text::decimal (project value target)) (cons 0x7d29 after))))))
+  body: (cons (UorXCore.Bits::bytes "(record UorXCore.Syntax::Arm {") (cons (UorXCore.Bits::bytes "value := ") (cons (Facets.Text::decimal (project value value)) (cons (UorXCore.Bits::bytes ", target := ") (cons (Facets.Text::decimal (project value target)) (cons (UorXCore.Bits::bytes "})") after))))))
 }
 
 definition{
@@ -311,8 +312,8 @@ definition{
   parameters: [items : (List UorXCore.Syntax::Arm), after : (List Bytes)],
   result: (List Bytes),
   body: (match items
-    | List.nil => (cons 0x286e696c20556f7258436f72652e53796e7461783a3a41726d29 after)
-    | List.cons head tail => (cons 0x28636f6e7320 (piecesArm head (cons 0x20 (piecesListArm tail (cons 0x29 after)))))),
+    | List.nil => (cons (UorXCore.Bits::bytes "(nil UorXCore.Syntax::Arm)") after)
+    | List.cons head tail => (cons (UorXCore.Bits::bytes "(cons ") (piecesArm head (cons (UorXCore.Bits::bytes " ") (piecesListArm tail (cons (UorXCore.Bits::bytes ")") after)))))),
   recursive_argument: items
 }
 
@@ -321,14 +322,14 @@ definition{
   parameters: [value : UorXCore.Syntax::Terminator, after : (List Bytes)],
   result: (List Bytes),
   body: (match value
-    | UorXCore.Syntax::Terminator.jump a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a5465726d696e61746f722e6a756d70 (cons 0x20 (cons (Facets.Text::decimal a0) (cons 0x29 after))))
-    | UorXCore.Syntax::Terminator.switch a0 a1 a2 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a5465726d696e61746f722e737769746368 (cons 0x20 (piecesOperand a0 (cons 0x20 (piecesListArm a1 (cons 0x20 (cons (Facets.Text::decimal a2) (cons 0x29 after))))))))
-    | UorXCore.Syntax::Terminator.exit => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a5465726d696e61746f722e6578697429 after)
-    | UorXCore.Syntax::Terminator.unreachable => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a5465726d696e61746f722e756e726561636861626c6529 after)
-    | UorXCore.Syntax::Terminator.call a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a5465726d696e61746f722e63616c6c (cons 0x20 (piecesCall a0 (cons 0x29 after))))
-    | UorXCore.Syntax::Terminator.check a0 a1 a2 a3 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a5465726d696e61746f722e636865636b (cons 0x20 (piecesOperand a0 (cons 0x20 (cons (if a1 then 0x74727565 else 0x66616c7365) (cons 0x20 (piecesOperand a2 (cons 0x20 (cons (Facets.Text::decimal a3) (cons 0x29 after))))))))))
-    | UorXCore.Syntax::Terminator.raise a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a5465726d696e61746f722e7261697365 (cons 0x20 (piecesOperand a0 (cons 0x29 after))))
-    | UorXCore.Syntax::Terminator.other a0 a1 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a5465726d696e61746f722e6f74686572 (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a1 : Bytes)) (cons 0x29 after))))))),
+    | UorXCore.Syntax::Terminator.jump a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Terminator.jump") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a0) (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Terminator.switch a0 a1 a2 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Terminator.switch") (cons (UorXCore.Bits::bytes " ") (piecesOperand a0 (cons (UorXCore.Bits::bytes " ") (piecesListArm a1 (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a2) (cons (UorXCore.Bits::bytes ")") after))))))))
+    | UorXCore.Syntax::Terminator.exit => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Terminator.exit)") after)
+    | UorXCore.Syntax::Terminator.unreachable => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Terminator.unreachable)") after)
+    | UorXCore.Syntax::Terminator.call a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Terminator.call") (cons (UorXCore.Bits::bytes " ") (piecesCall a0 (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Terminator.check a0 a1 a2 a3 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Terminator.check") (cons (UorXCore.Bits::bytes " ") (piecesOperand a0 (cons (UorXCore.Bits::bytes " ") (cons (if a1 then (UorXCore.Bits::bytes "true") else (UorXCore.Bits::bytes "false")) (cons (UorXCore.Bits::bytes " ") (piecesOperand a2 (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a3) (cons (UorXCore.Bits::bytes ")") after))))))))))
+    | UorXCore.Syntax::Terminator.raise a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Terminator.raise") (cons (UorXCore.Bits::bytes " ") (piecesOperand a0 (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Terminator.other a0 a1 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Terminator.other") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a1 : Bytes)) (cons (UorXCore.Bits::bytes ")") after))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -337,8 +338,8 @@ definition{
   parameters: [items : (List UorXCore.Syntax::Statement), after : (List Bytes)],
   result: (List Bytes),
   body: (match items
-    | List.nil => (cons 0x286e696c20556f7258436f72652e53796e7461783a3a53746174656d656e7429 after)
-    | List.cons head tail => (cons 0x28636f6e7320 (piecesStatement head (cons 0x20 (piecesListStatement tail (cons 0x29 after)))))),
+    | List.nil => (cons (UorXCore.Bits::bytes "(nil UorXCore.Syntax::Statement)") after)
+    | List.cons head tail => (cons (UorXCore.Bits::bytes "(cons ") (piecesStatement head (cons (UorXCore.Bits::bytes " ") (piecesListStatement tail (cons (UorXCore.Bits::bytes ")") after)))))),
   recursive_argument: items,
   axioms: [Quot.sound, propext]
 }
@@ -348,8 +349,8 @@ definition{
   parameters: [items : (Option UorXCore.Syntax::Place), after : (List Bytes)],
   result: (List Bytes),
   body: (match items
-    | Option.none => (cons 0x2863746f72204f7074696f6e2e6e6f6e65205b556f7258436f72652e53796e7461783a3a506c6163655d29 after)
-    | Option.some inner => (cons 0x2863746f72204f7074696f6e2e736f6d65205b556f7258436f72652e53796e7461783a3a506c6163655d20 (piecesPlace inner (cons 0x29 after)))),
+    | Option.none => (cons (UorXCore.Bits::bytes "(ctor Option.none [UorXCore.Syntax::Place])") after)
+    | Option.some inner => (cons (UorXCore.Bits::bytes "(ctor Option.some [UorXCore.Syntax::Place] ") (piecesPlace inner (cons (UorXCore.Bits::bytes ")") after)))),
   axioms: [Quot.sound, propext]
 }
 
@@ -357,7 +358,7 @@ definition{
   name: piecesBlock,
   parameters: [value : UorXCore.Syntax::Block, after : (List Bytes)],
   result: (List Bytes),
-  body: (cons 0x287265636f726420556f7258436f72652e53796e7461783a3a426c6f636b207b (cons 0x73746174656d656e7473203a3d20 (piecesListStatement (project value statements) (cons 0x2c207465726d696e61746f72203a3d20 (piecesTerminator (project value terminator) (cons 0x2c206361746368203a3d20 (piecesOptionPlace (project value catch) (cons 0x7d29 after)))))))),
+  body: (cons (UorXCore.Bits::bytes "(record UorXCore.Syntax::Block {") (cons (UorXCore.Bits::bytes "statements := ") (piecesListStatement (project value statements) (cons (UorXCore.Bits::bytes ", terminator := ") (piecesTerminator (project value terminator) (cons (UorXCore.Bits::bytes ", catch := ") (piecesOptionPlace (project value catch) (cons (UorXCore.Bits::bytes "})") after)))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -366,8 +367,8 @@ definition{
   parameters: [items : (List UorXCore.Syntax::Ty), after : (List Bytes)],
   result: (List Bytes),
   body: (match items
-    | List.nil => (cons 0x286e696c20556f7258436f72652e53796e7461783a3a547929 after)
-    | List.cons head tail => (cons 0x28636f6e7320 (piecesTy head (cons 0x20 (piecesListTy tail (cons 0x29 after)))))),
+    | List.nil => (cons (UorXCore.Bits::bytes "(nil UorXCore.Syntax::Ty)") after)
+    | List.cons head tail => (cons (UorXCore.Bits::bytes "(cons ") (piecesTy head (cons (UorXCore.Bits::bytes " ") (piecesListTy tail (cons (UorXCore.Bits::bytes ")") after)))))),
   recursive_argument: items,
   axioms: [Quot.sound, propext]
 }
@@ -377,8 +378,8 @@ definition{
   parameters: [items : (List UorXCore.Syntax::Block), after : (List Bytes)],
   result: (List Bytes),
   body: (match items
-    | List.nil => (cons 0x286e696c20556f7258436f72652e53796e7461783a3a426c6f636b29 after)
-    | List.cons head tail => (cons 0x28636f6e7320 (piecesBlock head (cons 0x20 (piecesListBlock tail (cons 0x29 after)))))),
+    | List.nil => (cons (UorXCore.Bits::bytes "(nil UorXCore.Syntax::Block)") after)
+    | List.cons head tail => (cons (UorXCore.Bits::bytes "(cons ") (piecesBlock head (cons (UorXCore.Bits::bytes " ") (piecesListBlock tail (cons (UorXCore.Bits::bytes ")") after)))))),
   recursive_argument: items,
   axioms: [Quot.sound, propext]
 }
@@ -388,15 +389,15 @@ definition{
   parameters: [items : (Option Bool), after : (List Bytes)],
   result: (List Bytes),
   body: (match items
-    | Option.none => (cons 0x2863746f72204f7074696f6e2e6e6f6e65205b426f6f6c5d29 after)
-    | Option.some inner => (cons 0x2863746f72204f7074696f6e2e736f6d65205b426f6f6c5d20 (cons (if inner then 0x74727565 else 0x66616c7365) (cons 0x29 after))))
+    | Option.none => (cons (UorXCore.Bits::bytes "(ctor Option.none [Bool])") after)
+    | Option.some inner => (cons (UorXCore.Bits::bytes "(ctor Option.some [Bool] ") (cons (if inner then (UorXCore.Bits::bytes "true") else (UorXCore.Bits::bytes "false")) (cons (UorXCore.Bits::bytes ")") after))))
 }
 
 definition{
   name: piecesBody,
   parameters: [value : UorXCore.Syntax::Body, after : (List Bytes)],
   result: (List Bytes),
-  body: (cons 0x287265636f726420556f7258436f72652e53796e7461783a3a426f6479207b (cons 0x70617468203a3d20 (cons (Facets.Text::lexString (prim utf8_encode (project value path) : Bytes)) (cons 0x2c206172697479203a3d20 (cons (Facets.Text::decimal (project value arity)) (cons 0x2c206c6f63616c73203a3d20 (piecesListTy (project value locals) (cons 0x2c20626c6f636b73203a3d20 (piecesListBlock (project value blocks) (cons 0x2c20656e747279203a3d20 (cons (Facets.Text::decimal (project value entry)) (cons 0x2c20747261636b6564203a3d20 (piecesOptionBool (project value tracked) (cons 0x7d29 after)))))))))))))),
+  body: (cons (UorXCore.Bits::bytes "(record UorXCore.Syntax::Body {") (cons (UorXCore.Bits::bytes "path := ") (cons (Facets.Text::lexString (prim utf8_encode (project value path) : Bytes)) (cons (UorXCore.Bits::bytes ", arity := ") (cons (Facets.Text::decimal (project value arity)) (cons (UorXCore.Bits::bytes ", locals := ") (piecesListTy (project value locals) (cons (UorXCore.Bits::bytes ", blocks := ") (piecesListBlock (project value blocks) (cons (UorXCore.Bits::bytes ", entry := ") (cons (Facets.Text::decimal (project value entry)) (cons (UorXCore.Bits::bytes ", tracked := ") (piecesOptionBool (project value tracked) (cons (UorXCore.Bits::bytes "})") after)))))))))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -404,7 +405,7 @@ definition{
   name: piecesBinding,
   parameters: [value : UorXCore.Syntax::Binding, after : (List Bytes)],
   result: (List Bytes),
-  body: (cons 0x287265636f726420556f7258436f72652e53796e7461783a3a42696e64696e67207b (cons 0x6e616d65203a3d20 (cons (Facets.Text::lexString (prim utf8_encode (project value name) : Bytes)) (cons 0x2c2070617468203a3d20 (cons (Facets.Text::lexString (prim utf8_encode (project value path) : Bytes)) (cons 0x7d29 after)))))),
+  body: (cons (UorXCore.Bits::bytes "(record UorXCore.Syntax::Binding {") (cons (UorXCore.Bits::bytes "name := ") (cons (Facets.Text::lexString (prim utf8_encode (project value name) : Bytes)) (cons (UorXCore.Bits::bytes ", path := ") (cons (Facets.Text::lexString (prim utf8_encode (project value path) : Bytes)) (cons (UorXCore.Bits::bytes "})") after)))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -413,8 +414,8 @@ definition{
   parameters: [items : (List UorXCore.Syntax::Body), after : (List Bytes)],
   result: (List Bytes),
   body: (match items
-    | List.nil => (cons 0x286e696c20556f7258436f72652e53796e7461783a3a426f647929 after)
-    | List.cons head tail => (cons 0x28636f6e7320 (piecesBody head (cons 0x20 (piecesListBody tail (cons 0x29 after)))))),
+    | List.nil => (cons (UorXCore.Bits::bytes "(nil UorXCore.Syntax::Body)") after)
+    | List.cons head tail => (cons (UorXCore.Bits::bytes "(cons ") (piecesBody head (cons (UorXCore.Bits::bytes " ") (piecesListBody tail (cons (UorXCore.Bits::bytes ")") after)))))),
   recursive_argument: items,
   axioms: [Quot.sound, propext]
 }
@@ -424,8 +425,8 @@ definition{
   parameters: [items : (List UorXCore.Syntax::Binding), after : (List Bytes)],
   result: (List Bytes),
   body: (match items
-    | List.nil => (cons 0x286e696c20556f7258436f72652e53796e7461783a3a42696e64696e6729 after)
-    | List.cons head tail => (cons 0x28636f6e7320 (piecesBinding head (cons 0x20 (piecesListBinding tail (cons 0x29 after)))))),
+    | List.nil => (cons (UorXCore.Bits::bytes "(nil UorXCore.Syntax::Binding)") after)
+    | List.cons head tail => (cons (UorXCore.Bits::bytes "(cons ") (piecesBinding head (cons (UorXCore.Bits::bytes " ") (piecesListBinding tail (cons (UorXCore.Bits::bytes ")") after)))))),
   recursive_argument: items,
   axioms: [Quot.sound, propext]
 }
@@ -434,7 +435,7 @@ definition{
   name: piecesProgram,
   parameters: [value : UorXCore.Syntax::Program, after : (List Bytes)],
   result: (List Bytes),
-  body: (cons 0x287265636f726420556f7258436f72652e53796e7461783a3a50726f6772616d207b (cons 0x626f64696573203a3d20 (piecesListBody (project value bodies) (cons 0x2c2064696374696f6e617279203a3d20 (piecesListBinding (project value dictionary) (cons 0x2c20706f696e7465725769647468203a3d20 (cons (Facets.Text::decimal (project value pointerWidth)) (cons 0x2c20626967456e6469616e203a3d20 (cons (if (project value bigEndian) then 0x74727565 else 0x66616c7365) (cons 0x2c20676c6f62616c73203a3d20 (cons (Facets.Text::decimal (project value globals)) (cons 0x7d29 after)))))))))))),
+  body: (cons (UorXCore.Bits::bytes "(record UorXCore.Syntax::Program {") (cons (UorXCore.Bits::bytes "bodies := ") (piecesListBody (project value bodies) (cons (UorXCore.Bits::bytes ", dictionary := ") (piecesListBinding (project value dictionary) (cons (UorXCore.Bits::bytes ", pointerWidth := ") (cons (Facets.Text::decimal (project value pointerWidth)) (cons (UorXCore.Bits::bytes ", bigEndian := ") (cons (if (project value bigEndian) then (UorXCore.Bits::bytes "true") else (UorXCore.Bits::bytes "false")) (cons (UorXCore.Bits::bytes ", globals := ") (cons (Facets.Text::decimal (project value globals)) (cons (UorXCore.Bits::bytes "})") after)))))))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -443,8 +444,8 @@ definition{
   parameters: [value : UorXCore.Syntax::Cells, after : (List Bytes)],
   result: (List Bytes),
   body: (match value
-    | UorXCore.Syntax::Cells.empty => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a43656c6c732e656d70747929 after)
-    | UorXCore.Syntax::Cells.node a0 a1 a2 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a43656c6c732e6e6f6465 (cons 0x20 (piecesValue a0 (cons 0x20 (piecesCells a1 (cons 0x20 (piecesCells a2 (cons 0x29 after))))))))),
+    | UorXCore.Syntax::Cells.empty => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Cells.empty)") after)
+    | UorXCore.Syntax::Cells.node a0 a1 a2 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Cells.node") (cons (UorXCore.Bits::bytes " ") (piecesValue a0 (cons (UorXCore.Bits::bytes " ") (piecesCells a1 (cons (UorXCore.Bits::bytes " ") (piecesCells a2 (cons (UorXCore.Bits::bytes ")") after))))))))),
   recursive_argument: value,
   axioms: [Quot.sound, propext]
 }
@@ -453,7 +454,7 @@ definition{
   name: piecesHeap,
   parameters: [value : UorXCore.Syntax::Heap, after : (List Bytes)],
   result: (List Bytes),
-  body: (cons 0x287265636f726420556f7258436f72652e53796e7461783a3a48656170207b (cons 0x63656c6c73203a3d20 (piecesCells (project value cells) (cons 0x2c2073697a65203a3d20 (cons (Facets.Text::decimal (project value size)) (cons 0x7d29 after)))))),
+  body: (cons (UorXCore.Bits::bytes "(record UorXCore.Syntax::Heap {") (cons (UorXCore.Bits::bytes "cells := ") (piecesCells (project value cells) (cons (UorXCore.Bits::bytes ", size := ") (cons (Facets.Text::decimal (project value size)) (cons (UorXCore.Bits::bytes "})") after)))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -461,7 +462,7 @@ definition{
   name: piecesFrame,
   parameters: [value : UorXCore.Syntax::Frame, after : (List Bytes)],
   result: (List Bytes),
-  body: (cons 0x287265636f726420556f7258436f72652e53796e7461783a3a4672616d65207b (cons 0x626f6479203a3d20 (piecesBody (project value body) (cons 0x2c20626c6f636b203a3d20 (cons (Facets.Text::decimal (project value block)) (cons 0x2c2073746174656d656e74203a3d20 (cons (Facets.Text::decimal (project value statement)) (cons 0x2c206c6f63616c73203a3d20 (piecesHeap (project value locals) (cons 0x2c2064657374696e6174696f6e203a3d20 (piecesPlace (project value destination) (cons 0x2c20746172676574203a3d20 (piecesOptionNat (project value target) (cons 0x2c20756e77696e64203a3d20 (piecesOptionNat (project value unwind) (cons 0x2c206f6e52657475726e203a3d20 (piecesOptionString (project value onReturn) (cons 0x2c20636f6e74657874203a3d20 (piecesListValue (project value context) (cons 0x2c2063616c6c6572203a3d20 (piecesOptionSpan (project value caller) (cons 0x7d29 after)))))))))))))))))))))),
+  body: (cons (UorXCore.Bits::bytes "(record UorXCore.Syntax::Frame {") (cons (UorXCore.Bits::bytes "body := ") (piecesBody (project value body) (cons (UorXCore.Bits::bytes ", block := ") (cons (Facets.Text::decimal (project value block)) (cons (UorXCore.Bits::bytes ", statement := ") (cons (Facets.Text::decimal (project value statement)) (cons (UorXCore.Bits::bytes ", locals := ") (piecesHeap (project value locals) (cons (UorXCore.Bits::bytes ", destination := ") (piecesPlace (project value destination) (cons (UorXCore.Bits::bytes ", target := ") (piecesOptionNat (project value target) (cons (UorXCore.Bits::bytes ", unwind := ") (piecesOptionNat (project value unwind) (cons (UorXCore.Bits::bytes ", onReturn := ") (piecesOptionString (project value onReturn) (cons (UorXCore.Bits::bytes ", context := ") (piecesListValue (project value context) (cons (UorXCore.Bits::bytes ", caller := ") (piecesOptionSpan (project value caller) (cons (UorXCore.Bits::bytes "})") after)))))))))))))))))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -470,8 +471,8 @@ definition{
   parameters: [items : (List UorXCore.Syntax::Frame), after : (List Bytes)],
   result: (List Bytes),
   body: (match items
-    | List.nil => (cons 0x286e696c20556f7258436f72652e53796e7461783a3a4672616d6529 after)
-    | List.cons head tail => (cons 0x28636f6e7320 (piecesFrame head (cons 0x20 (piecesListFrame tail (cons 0x29 after)))))),
+    | List.nil => (cons (UorXCore.Bits::bytes "(nil UorXCore.Syntax::Frame)") after)
+    | List.cons head tail => (cons (UorXCore.Bits::bytes "(cons ") (piecesFrame head (cons (UorXCore.Bits::bytes " ") (piecesListFrame tail (cons (UorXCore.Bits::bytes ")") after)))))),
   recursive_argument: items,
   axioms: [Quot.sound, propext]
 }
@@ -480,7 +481,7 @@ definition{
   name: piecesStore,
   parameters: [value : UorXCore.Syntax::Store, after : (List Bytes)],
   result: (List Bytes),
-  body: (cons 0x287265636f726420556f7258436f72652e53796e7461783a3a53746f7265207b (cons 0x6672616d6573203a3d20 (piecesListFrame (project value frames) (cons 0x2c20686569676874203a3d20 (cons (Facets.Text::decimal (project value height)) (cons 0x2c2068656170203a3d20 (piecesHeap (project value heap) (cons 0x2c207374617465203a3d20 (piecesListValue (project value state) (cons 0x7d29 after)))))))))),
+  body: (cons (UorXCore.Bits::bytes "(record UorXCore.Syntax::Store {") (cons (UorXCore.Bits::bytes "frames := ") (piecesListFrame (project value frames) (cons (UorXCore.Bits::bytes ", height := ") (cons (Facets.Text::decimal (project value height)) (cons (UorXCore.Bits::bytes ", heap := ") (piecesHeap (project value heap) (cons (UorXCore.Bits::bytes ", state := ") (piecesListValue (project value state) (cons (UorXCore.Bits::bytes "})") after)))))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -489,16 +490,16 @@ definition{
   parameters: [value : UorXCore.Syntax::Resumption, after : (List Bytes)],
   result: (List Bytes),
   body: (match value
-    | UorXCore.Syntax::Resumption.atCall => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a526573756d7074696f6e2e617443616c6c29 after)
-    | UorXCore.Syntax::Resumption.atAssign => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a526573756d7074696f6e2e617441737369676e29 after)
-    | UorXCore.Syntax::Resumption.atReturn => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a526573756d7074696f6e2e617452657475726e29 after))
+    | UorXCore.Syntax::Resumption.atCall => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Resumption.atCall)") after)
+    | UorXCore.Syntax::Resumption.atAssign => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Resumption.atAssign)") after)
+    | UorXCore.Syntax::Resumption.atReturn => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Resumption.atReturn)") after))
 }
 
 definition{
   name: piecesNativeCall,
   parameters: [value : UorXCore.Syntax::NativeCall, after : (List Bytes)],
   result: (List Bytes),
-  body: (cons 0x287265636f726420556f7258436f72652e53796e7461783a3a4e617469766543616c6c207b (cons 0x70726f6772616d203a3d20 (piecesProgram (project value program) (cons 0x2c206e616d65203a3d20 (cons (Facets.Text::lexString (prim utf8_encode (project value name) : Bytes)) (cons 0x2c2061726773203a3d20 (piecesListValue (project value args) (cons 0x2c2064657374696e6174696f6e203a3d20 (piecesPlace (project value destination) (cons 0x2c20746172676574203a3d20 (piecesOptionNat (project value target) (cons 0x2c20756e77696e64203a3d20 (piecesOptionNat (project value unwind) (cons 0x2c2073697465203a3d20 (piecesOptionSpan (project value site) (cons 0x2c206675656c203a3d20 (cons (Facets.Text::decimal (project value fuel)) (cons 0x2c2073746f7265203a3d20 (piecesStore (project value store) (cons 0x7d29 after)))))))))))))))))))),
+  body: (cons (UorXCore.Bits::bytes "(record UorXCore.Syntax::NativeCall {") (cons (UorXCore.Bits::bytes "program := ") (piecesProgram (project value program) (cons (UorXCore.Bits::bytes ", name := ") (cons (Facets.Text::lexString (prim utf8_encode (project value name) : Bytes)) (cons (UorXCore.Bits::bytes ", args := ") (piecesListValue (project value args) (cons (UorXCore.Bits::bytes ", destination := ") (piecesPlace (project value destination) (cons (UorXCore.Bits::bytes ", target := ") (piecesOptionNat (project value target) (cons (UorXCore.Bits::bytes ", unwind := ") (piecesOptionNat (project value unwind) (cons (UorXCore.Bits::bytes ", site := ") (piecesOptionSpan (project value site) (cons (UorXCore.Bits::bytes ", fuel := ") (cons (Facets.Text::decimal (project value fuel)) (cons (UorXCore.Bits::bytes ", store := ") (piecesStore (project value store) (cons (UorXCore.Bits::bytes "})") after)))))))))))))))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -507,16 +508,16 @@ definition{
   parameters: [value : UorXCore.Syntax::Outcome, after : (List Bytes)],
   result: (List Bytes),
   body: (match value
-    | UorXCore.Syntax::Outcome.running a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a4f7574636f6d652e72756e6e696e67 (cons 0x20 (piecesStore a0 (cons 0x29 after))))
-    | UorXCore.Syntax::Outcome.returned a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a4f7574636f6d652e72657475726e6564 (cons 0x20 (piecesValue a0 (cons 0x29 after))))
-    | UorXCore.Syntax::Outcome.raised a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a4f7574636f6d652e726169736564 (cons 0x20 (piecesValue a0 (cons 0x29 after))))
-    | UorXCore.Syntax::Outcome.effect a0 a1 a2 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a4f7574636f6d652e656666656374 (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x20 (piecesListValue a1 (cons 0x20 (piecesStore a2 (cons 0x29 after))))))))
-    | UorXCore.Syntax::Outcome.native a0 a1 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a4f7574636f6d652e6e6174697665 (cons 0x20 (piecesResumption a0 (cons 0x20 (piecesNativeCall a1 (cons 0x29 after))))))
-    | UorXCore.Syntax::Outcome.ub a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a4f7574636f6d652e7562 (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x29 after))))
-    | UorXCore.Syntax::Outcome.undefined a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a4f7574636f6d652e756e646566696e6564 (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x29 after))))
-    | UorXCore.Syntax::Outcome.unlinked a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a4f7574636f6d652e756e6c696e6b6564 (cons 0x20 (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons 0x29 after))))
-    | UorXCore.Syntax::Outcome.aborted => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a4f7574636f6d652e61626f7274656429 after)
-    | UorXCore.Syntax::Outcome.exhausted => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a4f7574636f6d652e65786861757374656429 after)),
+    | UorXCore.Syntax::Outcome.running a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Outcome.running") (cons (UorXCore.Bits::bytes " ") (piecesStore a0 (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Outcome.returned a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Outcome.returned") (cons (UorXCore.Bits::bytes " ") (piecesValue a0 (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Outcome.raised a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Outcome.raised") (cons (UorXCore.Bits::bytes " ") (piecesValue a0 (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Outcome.effect a0 a1 a2 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Outcome.effect") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes " ") (piecesListValue a1 (cons (UorXCore.Bits::bytes " ") (piecesStore a2 (cons (UorXCore.Bits::bytes ")") after))))))))
+    | UorXCore.Syntax::Outcome.native a0 a1 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Outcome.native") (cons (UorXCore.Bits::bytes " ") (piecesResumption a0 (cons (UorXCore.Bits::bytes " ") (piecesNativeCall a1 (cons (UorXCore.Bits::bytes ")") after))))))
+    | UorXCore.Syntax::Outcome.ub a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Outcome.ub") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Outcome.undefined a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Outcome.undefined") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Outcome.unlinked a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Outcome.unlinked") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Outcome.aborted => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Outcome.aborted)") after)
+    | UorXCore.Syntax::Outcome.exhausted => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Outcome.exhausted)") after)),
   axioms: [Quot.sound, propext]
 }
 
@@ -525,10 +526,10 @@ definition{
   parameters: [value : UorXCore.Syntax::Native, after : (List Bytes)],
   result: (List Bytes),
   body: (match value
-    | UorXCore.Syntax::Native.done a0 a1 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a4e61746976652e646f6e65 (cons 0x20 (piecesValue a0 (cons 0x20 (piecesStore a1 (cons 0x29 after))))))
-    | UorXCore.Syntax::Native.resume a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a4e61746976652e726573756d65 (cons 0x20 (piecesStore a0 (cons 0x29 after))))
-    | UorXCore.Syntax::Native.raised a0 a1 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a4e61746976652e726169736564 (cons 0x20 (piecesValue a0 (cons 0x20 (piecesStore a1 (cons 0x29 after))))))
-    | UorXCore.Syntax::Native.stop a0 => (cons 0x2863746f7220556f7258436f72652e53796e7461783a3a4e61746976652e73746f70 (cons 0x20 (piecesOutcome a0 (cons 0x29 after))))),
+    | UorXCore.Syntax::Native.done a0 a1 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Native.done") (cons (UorXCore.Bits::bytes " ") (piecesValue a0 (cons (UorXCore.Bits::bytes " ") (piecesStore a1 (cons (UorXCore.Bits::bytes ")") after))))))
+    | UorXCore.Syntax::Native.resume a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Native.resume") (cons (UorXCore.Bits::bytes " ") (piecesStore a0 (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Native.raised a0 a1 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Native.raised") (cons (UorXCore.Bits::bytes " ") (piecesValue a0 (cons (UorXCore.Bits::bytes " ") (piecesStore a1 (cons (UorXCore.Bits::bytes ")") after))))))
+    | UorXCore.Syntax::Native.stop a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Native.stop") (cons (UorXCore.Bits::bytes " ") (piecesOutcome a0 (cons (UorXCore.Bits::bytes ")") after))))),
   axioms: [Quot.sound, propext]
 }
 

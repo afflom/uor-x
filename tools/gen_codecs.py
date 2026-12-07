@@ -9,8 +9,8 @@ member's declarations as typed IR; MODULE names the module whose structures and 
 declaration order. Nothing here reads LexLean source text.
 
 `printer` writes Facets.Print: `print<T> : T -> Bytes` for every type T, which writes a value as the LexLean
-term that denotes it, so the behaviour facet can write a program back as LexLean source. Its byte strings are
-written `0x...` (hex), and its output is facets' source itself (facets/src/Facets/Print.lex.tex).
+term that denotes it, so the behaviour facet can write a program back as LexLean source. Its fixed text is written
+as text, `(UorXCore.Bits::bytes "...")`, and its output is facets' source itself (facets/src/Facets/Print.lex.tex).
 
 `decoder` writes OUT_MODULE: `decode<T> (env) (fuel) (term : App.Decode.Term::Term) : (Option T)` for every
 type T, and `decodeList<T>` / `decodeOption<T>` for the containers its fields use: the inverse of the printers.
@@ -21,12 +21,13 @@ the last `::`. A term `(name)` names a definition, looked up in `env`, a list of
 `fuel`. A type of another module is decoded by that module's decoder module, named as TYPE_MODULE=DECODER_MODULE.
 
 A type with a field of a function type has neither (and so has every type that holds one). A type that holds
-itself through a container is generated as one mutual group with its container's printer or decoder. Byte
-constants are written as LexLean's `0x` literals. Set the output's axiom policies with tools/verify.sh.
+itself through a container is generated as one mutual group with its container's printer or decoder. Fixed text
+is written as a LexLean string turned into its UTF-8 bytes by UorXCore.Bits::bytes, which the host folds at link.
+Set the output's axiom policies with tools/verify.sh.
 """
 import json, sys
 
-from project import TITLE
+from project import TITLE, string_literal
 
 TERM_MODULE = "App.Decode.Term"
 TERM = f"{TERM_MODULE}::Term"
@@ -35,6 +36,7 @@ ENV = f"(List (Bytes * {TERM}))"
 PRIMITIVE = {"nat": "Nat", "bool": "Bool", "string": "String", "bytes": "Bytes"}
 CONTAINER = {"list": "List", "option": "Option"}
 PRINT_MODULE = "UorXFacets.Facets.Print"
+BITS_MODULE = "UorXCore.Bits"
 TERM_KINDS = ("braces items", "atom word", "text bytes", "number value", "hexBytes bytes", "typeArgument text")
 
 # The items of the printed terms the decoders take apart, as App.Decode.Term::argument numbers them: each shape is
@@ -156,8 +158,8 @@ def module_text(name, imports, prelude, body):
 
 
 def lit(text):
-    """A Bytes literal: the UTF-8 of `text` in hex, which the kernel computes through."""
-    return "0x" + text.encode().hex()
+    """The Bytes of a fixed text: its LexLean string, as UTF-8 (UorXCore.Bits::bytes)."""
+    return f"({BITS_MODULE}::bytes {string_literal(text)})"
 
 
 def chain(parts, after):
@@ -394,11 +396,11 @@ def main(snapshot_path, mode, module, *rest):
     if mode == "printer":
         (out_path,) = rest
         policy = policies(snapshot, PRINT_MODULE)
-        text = module_text("Facets.Print", [module, "Facets.Text"], "", "\n".join(render(d) for d in with_policies(printers(types, module), policy)))
+        text = module_text("Facets.Print", [BITS_MODULE, module, "Facets.Text"], "", "\n".join(render(d) for d in with_policies(printers(types, module), policy)))
     elif mode == "decoder":
         out_module, out_path, *others = rest
         other = dict(o.split("=", 1) for o in others)
-        imports = [module, TERM_MODULE, TEXT_MODULE] + sorted(set(other.values()) | set(other))
+        imports = [BITS_MODULE, module, TERM_MODULE, TEXT_MODULE] + sorted(set(other.values()) | set(other))
         defs = with_policies(decoders(types, module, other), policies(snapshot, out_module))
         text = module_text(out_module, imports, "", "\n".join(render(d) for d in defs))
     else:
