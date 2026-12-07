@@ -96,12 +96,14 @@ outcome gives (node's observer text as a JS string value, or the refusal).
   prelude's realm and the whole library decoded), and a library body loads in
   place, so a program is one request. All 181 agree; the median program takes
   1.8 s with three running at once (store answers not yet cached). The longest
-  are `numberformat/03` (110 s, 2.28 billion guest steps), `unicode/04` (92 s,
-  was 22 minutes) and `numberformat/02` (55 s); `numberformat/04` went from
+  are `numberformat/03` (98 s, 1.97 billion guest steps, was 2.56 billion),
+  `unicode/04` (87 s, 1.72 billion, was 2.19; 22 minutes before sessions) and
+  `numberformat/02` (47 s, 0.95 billion, was 1.23). `numberformat/04` went from
   0.94 to 0.36 billion steps once a string concatenation stopped flattening and
-  rebuilding both strings. The heap and the arrays' and strings' Braun trees
-  run as guest jets (`docs/runtime.md`). What is left is the interpreter's own
-  work, spread thin: core's `setValue`, `findBody` and frame addressing lead.
+  rebuilding both strings. The heap, the arrays' and strings' Braun trees and
+  core's body lookup run as guest jets (`docs/runtime.md`); string comparison,
+  slices and property lookup work on the trees. What is left is the
+  interpreter's own work, spread thin over many functions.
 
 ## No linear structures on the hot paths
 

@@ -76,26 +76,55 @@ D(definition("btPrepend", [("fuel", "Nat"), ("t", V), ("vs", LV)], V,
 D(definition("unitValues", [("units", LN)], LV,
              match("units", "List", {"nil": ([], f"(nil {V})"), "cons": (["h", "t"], f"(cons (ctor {V}.int (Js.Constants::unitBits) false h) (unitValues t))")}),
              recursive="units"))
-D(definition("valueUnits", [("vs", LV)], LN,
-             match("vs", "List", {"nil": ([], "(nil Nat)"),
-                                   "cons": (["h", "t"], match("h", V, {"int": (["w", "s", "u"], "(cons u (valueUnits t))")}, default="(valueUnits t)"))}),
-             recursive="vs"))
 D(definition("stringNode", [("n", "Nat"), ("tree", V)], V,
              f"(ctor {V}.adt \"string\" (record {C}Signed {{negative := false, magnitude := n}}) (cons tree (nil {V})))"))
 D(definition("stringOf", [("units", LN)], V,
              f"(let n : Nat := ({E}countValues (unitValues units)); (stringNode n (btOf (n + 1) (unitValues units))))"))
 D(definition("stringLength", [("v", V)], "Nat", match("v", V, {"adt": (["name", "d", "fs"], "(project d magnitude)")}, default="0")))
 D(definition("stringTree", [("v", V)], V, match("v", V, {"adt": (["name", "d", "fs"], "(field fs 0)")}, default=f"(ctor {V}.unit)")))
-D(definition("stringValues", [("v", V)], LV, "(btList ((stringLength v) + 1) (stringTree v))"))
-D(definition("stringUnits", [("v", V)], LN, "(valueUnits (stringValues v))"))
+# A string is read where its units are, one btGet (a guest primitive) per
+# index: whole-string natives walk the tree instead of flattening it.
+D(definition("unitAt", [("t", V), ("i", "Nat")], "(Option Nat)",
+             match("(btGet (i + 1) t i)", "Option", {"none": ([], none("Nat")),
+                 "some": (["u"], match("u", V, {"int": (["w", "s", "x"], some("Nat", "x"))}, default=none("Nat")))})))
+# the values (unitsIn: the units) at indices lo .. lo + count - 1 of a tree,
+# in front of acc; the walk goes down from the last, so each is consed once
+D(definition("valuesIn", [("count", "Nat"), ("t", V), ("lo", "Nat"), ("acc", LV)], LV,
+             "(match count\n    | Nat.zero => acc\n    | Nat.succ r => "
+             + match("(btGet ((lo + r) + 1) t (lo + r))", "Option", {"none": ([], "(valuesIn r t lo acc)"), "some": (["v"], "(valuesIn r t lo (cons v acc))")})
+             + ")", recursive="count"))
+D(definition("unitsIn", [("count", "Nat"), ("t", V), ("lo", "Nat"), ("acc", LN)], LN,
+             "(match count\n    | Nat.zero => acc\n    | Nat.succ r => "
+             + match("(unitAt t (lo + r))", "Option", {"none": ([], "(unitsIn r t lo acc)"), "some": (["u"], "(unitsIn r t lo (cons u acc))")})
+             + ")", recursive="count"))
+D(definition("stringValues", [("v", V)], LV, f"(valuesIn (stringLength v) (stringTree v) 0 (nil {V}))"))
+D(definition("stringUnits", [("v", V)], LN, "(unitsIn (stringLength v) (stringTree v) 0 (nil Nat))"))
+# units lo .. hi - 1 as a new string (empty when hi <= lo)
+D(definition("stringSlice", [("v", V), ("lo", "Nat"), ("hi", "Nat")], V,
+             f"(let k : Nat := (prim subtract hi lo : Nat); (stringNode k (btOf (k + 1) (valuesIn k (stringTree v) lo (nil {V})))))"))
+# the first index below count where the trees' units differ
+D(definition("mismatch", [("count", "Nat"), ("a", V), ("b", V), ("i", "Nat")], "(Option Nat)",
+             "(match count\n    | Nat.zero => %s\n    | Nat.succ r => " % none("Nat")
+             + match("(unitAt a i)", "Option", {"none": ([], some("Nat", "i")),
+                 "some": (["x"], match("(unitAt b i)", "Option", {"none": ([], some("Nat", "i")),
+                     "some": (["y"], f"(if (x =? y) then (mismatch r a b (i + 1)) else {some('Nat', 'i')})")}))})
+             + ")", recursive="count"))
+D(definition("stringsEqual", [("a", V), ("b", V)], "Bool",
+             "(let n : Nat := (stringLength a); (if (n =? (stringLength b)) then "
+             + match("(mismatch n (stringTree a) (stringTree b) 0)", "Option", {"none": ([], "true"), "some": (["i"], "false")}) + " else false))"))
+# code unit order: the first unit that differs, or else the shorter first
+D(definition("stringLess", [("a", V), ("b", V)], "Bool",
+             "(let na : Nat := (stringLength a); (let nb : Nat := (stringLength b); "
+             + match("(mismatch (if (na <? nb) then na else nb) (stringTree a) (stringTree b) 0)", "Option", {"none": ([], "(na <? nb)"),
+                 "some": (["i"], match("(unitAt (stringTree a) i)", "Option", {"none": ([], "false"),
+                     "some": (["x"], match("(unitAt (stringTree b) i)", "Option", {"none": ([], "false"), "some": (["y"], "(x <? y)")}))}))}) + "))"))
 # a + b on the trees: the shorter one's units are added to the longer one's
 # tree, so neither is flattened and rebuilt: O(min(|a|, |b|) log (|a| + |b|))
 D(definition("stringConcat", [("a", V), ("b", V)], V,
              "(let na : Nat := (stringLength a); (let nb : Nat := (stringLength b); (stringNode (na + nb) "
              "(if (nb <=? na) then (btAppend (stringTree a) na (stringValues b)) else (btPrepend ((na + nb) + 1) (stringTree b) (stringValues a))))))"))
 D(definition("stringUnit", [("v", V), ("i", "Nat")], "(Option Nat)",
-             f"(if (i <? (stringLength v)) then " + match("(btGet (i + 1) (stringTree v) i)", "Option", {"none": ([], none("Nat")),
-                 "some": (["u"], match("u", V, {"int": (["w", "s", "x"], some("Nat", "x"))}, default=none("Nat")))}) + f" else {none('Nat')})"))
+             f"(if (i <? (stringLength v)) then (unitAt (stringTree v) i) else {none('Nat')})"))
 
 # UTF-16 code units: counted, compared, and to and from a LexLean String (UTF-8)
 D(definition("codesEq", [("a", LN), ("b", LN)], "Bool",

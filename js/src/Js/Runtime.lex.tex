@@ -154,6 +154,13 @@ definition{
 }
 
 definition{
+  name: stringOrEmpty,
+  parameters: [v : UorXCore.Syntax::Value],
+  result: UorXCore.Syntax::Value,
+  body: (if ((kindOf v) =? (Js.Constants::kindString)) then v else (jsString (nil Nat)))
+}
+
+definition{
   name: bitsOf,
   parameters: [v : UorXCore.Syntax::Value],
   result: Nat,
@@ -280,20 +287,6 @@ definition{
 }
 
 definition{
-  name: codesLess,
-  parameters: [a : (List Nat), b : (List Nat)],
-  result: Bool,
-  body: (match a
-    | List.nil => (match b
-    | List.nil => false
-    | List.cons h t => true)
-    | List.cons h t => (match b
-    | List.nil => false
-    | List.cons g u => (if (h =? g) then (codesLess t u) else (h <? g)))),
-  recursive_argument: a
-}
-
-definition{
   name: dropCodes,
   parameters: [a : (List Nat), n : Nat],
   result: (List Nat),
@@ -352,10 +345,24 @@ definition{
 }
 
 definition{
+  name: decodeEntry,
+  parameters: [v : UorXCore.Syntax::Value, key : (List Nat)],
+  result: JsProp,
+  body: (let fs : (List UorXCore.Syntax::Value) := (tupleOf v); (record JsProp {key := key, value := (nthOr fs 1), enumerable := (boolOf (nthOr fs 2)), getter := (nthOr fs 3), setter := (nthOr fs 4), writable := (boolOf (nthOr fs 5)), configurable := (boolOf (nthOr fs 6))}))
+}
+
+definition{
+  name: entryKey,
+  parameters: [e : UorXCore.Syntax::Value],
+  result: (List Nat),
+  body: (codesOf (nthOr (tupleOf e) 0))
+}
+
+definition{
   name: decodeProp,
   parameters: [v : UorXCore.Syntax::Value],
   result: JsProp,
-  body: (let fs : (List UorXCore.Syntax::Value) := (tupleOf v); (record JsProp {key := (codesOf (nthOr fs 0)), value := (nthOr fs 1), enumerable := (boolOf (nthOr fs 2)), getter := (nthOr fs 3), setter := (nthOr fs 4), writable := (boolOf (nthOr fs 5)), configurable := (boolOf (nthOr fs 6))}))
+  body: (decodeEntry v (entryKey v))
 }
 
 definition{
@@ -693,13 +700,6 @@ definition{
 }
 
 definition{
-  name: entryKey,
-  parameters: [e : UorXCore.Syntax::Value],
-  result: (List Nat),
-  body: (codesOf (nthOr (tupleOf e) 0))
-}
-
-definition{
   name: propsOfEntries,
   parameters: [ps : UorXCore.Syntax::Value, es : (List UorXCore.Syntax::Value)],
   result: UorXCore.Syntax::Value,
@@ -958,7 +958,7 @@ definition{
   result: (Option JsProp),
   body: (match (propEntry ps key)
     | Option.none => (ctor Option.none [JsProp])
-    | Option.some e => (ctor Option.some [JsProp] (decodeProp e)))
+    | Option.some e => (ctor Option.some [JsProp] (decodeEntry e key)))
 }
 
 definition{
@@ -1736,7 +1736,7 @@ definition{
       | Prim.failed n => (ctor Prim.failed n)
       | Prim.value pa => (match (toPrimitive store b 1)
       | Prim.failed n => (ctor Prim.failed n)
-      | Prim.value pb => (if (((kindOf pa) =? (Js.Constants::kindString)) && ((kindOf pb) =? (Js.Constants::kindString))) then (ctor Prim.value (jsBool (codesLess (codesOf pa) (codesOf pb)))) else (match (Js.Number::numberLess (primNumber pa) (primNumber pb))
+      | Prim.value pb => (if (((kindOf pa) =? (Js.Constants::kindString)) && ((kindOf pb) =? (Js.Constants::kindString))) then (ctor Prim.value (jsBool (Js.Values::stringLess pa pb))) else (match (Js.Number::numberLess (primNumber pa) (primNumber pb))
         | Option.none => (ctor Prim.value (ctor UorXCore.Syntax::Value.unit))
         | Option.some t => (ctor Prim.value (jsBool t)))))),
   axioms: [Quot.sound, propext]
@@ -1786,7 +1786,7 @@ definition{
   name: strictEquals,
   parameters: [a : UorXCore.Syntax::Value, b : UorXCore.Syntax::Value],
   result: Bool,
-  body: (let ka : Nat := (kindOf a); (if (not (ka =? (kindOf b))) then false else (if (ka =? (Js.Constants::kindNumber)) then (Js.Number::numberEqual (bitsOf a) (bitsOf b)) else (if (ka =? (Js.Constants::kindString)) then (Js.Values::codesEq (codesOf a) (codesOf b)) else (if (ka =? (Js.Constants::kindBoolean)) then (UorXCore.Bits::sameBool (boolOf a) (boolOf b)) else (if (ka =? (Js.Constants::kindObject)) then ((addrOf a) =? (addrOf b)) else (if (ka =? (Js.Constants::kindSymbol)) then ((symbolNumber a) =? (symbolNumber b)) else true)))))))
+  body: (let ka : Nat := (kindOf a); (if (not (ka =? (kindOf b))) then false else (if (ka =? (Js.Constants::kindNumber)) then (Js.Number::numberEqual (bitsOf a) (bitsOf b)) else (if (ka =? (Js.Constants::kindString)) then (Js.Values::stringsEqual a b) else (if (ka =? (Js.Constants::kindBoolean)) then (UorXCore.Bits::sameBool (boolOf a) (boolOf b)) else (if (ka =? (Js.Constants::kindObject)) then ((addrOf a) =? (addrOf b)) else (if (ka =? (Js.Constants::kindSymbol)) then ((symbolNumber a) =? (symbolNumber b)) else true)))))))
 }
 
 definition{
@@ -3078,14 +3078,14 @@ definition{
   name: bStringPrototypeSlice,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, this : UorXCore.Syntax::Value, args : (List UorXCore.Syntax::Value)],
   result: UorXCore.Syntax::Native,
-  body: (let cs : (List Nat) := (codesOf this); (let n : Nat := (Js.Values::countCodes cs); (let lo : Nat := (relIndex (nthOr args 0) n 0); (let hi : Nat := (relIndex (nthOr args 1) n n); (ctor UorXCore.Syntax::Native.done (jsString (takeCodes (dropCodes cs lo) (prim subtract hi lo : Nat))) store)))))
+  body: (let s : UorXCore.Syntax::Value := (stringOrEmpty this); (let n : Nat := (Js.Values::stringLength s); (let lo : Nat := (relIndex (nthOr args 0) n 0); (let hi : Nat := (relIndex (nthOr args 1) n n); (ctor UorXCore.Syntax::Native.done (Js.Values::stringSlice s lo hi) store)))))
 }
 
 definition{
   name: bStringPrototypeSubstring,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, this : UorXCore.Syntax::Value, args : (List UorXCore.Syntax::Value)],
   result: UorXCore.Syntax::Native,
-  body: (let cs : (List Nat) := (codesOf this); (let n : Nat := (Js.Values::countCodes cs); (let x : Nat := (clampIndex (nthOr args 0) n 0); (let y : Nat := (clampIndex (nthOr args 1) n n); (let lo : Nat := (if (x <? y) then x else y); (let hi : Nat := (if (x <? y) then y else x); (ctor UorXCore.Syntax::Native.done (jsString (takeCodes (dropCodes cs lo) (prim subtract hi lo : Nat))) store)))))))
+  body: (let s : UorXCore.Syntax::Value := (stringOrEmpty this); (let n : Nat := (Js.Values::stringLength s); (let x : Nat := (clampIndex (nthOr args 0) n 0); (let y : Nat := (clampIndex (nthOr args 1) n n); (let lo : Nat := (if (x <? y) then x else y); (let hi : Nat := (if (x <? y) then y else x); (ctor UorXCore.Syntax::Native.done (Js.Values::stringSlice s lo hi) store)))))))
 }
 
 definition{

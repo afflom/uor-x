@@ -89,6 +89,7 @@ D(definition("kindOf", [("v", V)], "Nat", match("v", V, {
     "adt": (["name", "d", "fs"], '(if (prim equal name "string" : Bool) then (Js.Constants::kindString) else (if (prim equal name "null" : Bool) then (Js.Constants::kindNull) else (if (prim equal name "symbol" : Bool) then (Js.Constants::kindSymbol) else (Js.Constants::kindOther))))'),
     "pointer": (["root", "steps"], match("root", C + "Root", {"heap": (["a"], "(Js.Constants::kindObject)"), "local": (["x", "y"], "(Js.Constants::kindOther)")}))}, default="(Js.Constants::kindOther)")))
 D(definition("codesOf", [("v", V)], LN, "(if ((kindOf v) =? (Js.Constants::kindString)) then (Js.Values::stringUnits v) else (nil Nat))"))
+D(definition("stringOrEmpty", [("v", V)], V, "(if ((kindOf v) =? (Js.Constants::kindString)) then v else (jsString (nil Nat)))"))
 D(definition("bitsOf", [("v", V)], "Nat", match("v", V, {"int": (["w", "s", "bits"], "bits"), "boolean": (["b"], "(if b then 1 else 0)")}, default=NAN)))
 D(definition("addrOf", [("v", V)], "Nat", match("v", V, {"pointer": (["root", "steps"], match("root", C + "Root", {"heap": (["a"], "a"), "local": (["x", "y"], "0")}))}, default="0")))
 D(definition("boolOf", [("v", V)], "Bool", match("v", V, {"boolean": (["b"], "b")}, default="false")))
@@ -98,11 +99,6 @@ D(definition("textOf", [("v", V)], "String", match("v", V, {"text": (["t"], "t")
 
 D(definition("join2", [("a", LN), ("b", LN)], LN,
              match("a", "List", {"nil": ([], "b"), "cons": (["h", "t"], "(cons h (join2 t b))")}), recursive="a"))
-D(definition("codesLess", [("a", LN), ("b", LN)], "Bool",
-             match("a", "List", {"nil": ([], match("b", "List", {"nil": ([], "false"), "cons": (["h", "t"], "true")})),
-                                  "cons": (["h", "t"], match("b", "List", {"nil": ([], "false"),
-                                                                           "cons": (["g", "u"], "(if (h =? g) then (codesLess t u) else (h <? g))")}))}),
-             recursive="a"))
 D(definition("dropCodes", [("a", LN), ("n", "Nat")], LN,
              match("a", "List", {"nil": ([], "(nil Nat)"), "cons": (["h", "t"], "(if (n =? 0) then (cons h t) else (dropCodes t (prim subtract n 1 : Nat)))")}), recursive="a"))
 D(definition("takeCodes", [("a", LN), ("n", "Nat")], LN,
@@ -122,8 +118,11 @@ D(definition("encodeProp", [("p", "JsProp")], V,
              f"(ctor {V}.tuple (cons (jsString (project p key)) (cons (project p value) (cons (jsBool (project p enumerable)) (cons (project p getter) (cons (project p setter) (cons (jsBool (project p writable)) (cons (jsBool (project p configurable)) (nil {V})))))))))"))
 D(definition("nthOr", [("vs", LV), ("i", "Nat")], V,
              match(f"({E}nthValue vs i)", "Option", {"none": ([], UNDEF), "some": (["v"], "v")})))
-D(definition("decodeProp", [("v", V)], "JsProp",
-             f"(let fs : {LV} := (tupleOf v); (record JsProp {{key := (codesOf (nthOr fs 0)), value := (nthOr fs 1), enumerable := (boolOf (nthOr fs 2)), getter := (nthOr fs 3), setter := (nthOr fs 4), writable := (boolOf (nthOr fs 5)), configurable := (boolOf (nthOr fs 6))}}))"))
+# an entry found under key (its stored key is key's string, so not read back)
+D(definition("decodeEntry", [("v", V), ("key", LN)], "JsProp",
+             f"(let fs : {LV} := (tupleOf v); (record JsProp {{key := key, value := (nthOr fs 1), enumerable := (boolOf (nthOr fs 2)), getter := (nthOr fs 3), setter := (nthOr fs 4), writable := (boolOf (nthOr fs 5)), configurable := (boolOf (nthOr fs 6))}}))"))
+D(definition("entryKey", [("e", V)], LN, "(codesOf (nthOr (tupleOf e) 0))"))
+D(definition("decodeProp", [("v", V)], "JsProp", "(decodeEntry v (entryKey v))"))
 # ------------------------------------------------------------- elements --
 # An array's elements: [count, tree], the tree a Braun tree (Js.Values).
 D(definition("mkElems", [("n", "Nat"), ("t", V)], V, f"(ctor {V}.tuple (cons (ctor {V}.int (Js.Constants::storedNatBits) false n) (cons t (nil {V}))))"))
@@ -207,7 +206,6 @@ D(definition("liveEntries", [("vs", LV)], LV,
              match("vs", "List", {"nil": ([], f"(nil {V})"), "cons": (["h", "t"], match("h", V, {"uninit": ([], "(liveEntries t)")}, default="(cons h (liveEntries t))"))}),
              recursive="vs"))
 D(definition("propsEntryList", [("ps", V)], LV, "(liveEntries (Js.Values::btList ((propsNext ps) + 1) (propsEntries ps)))"))
-D(definition("entryKey", [("e", V)], LN, "(codesOf (nthOr (tupleOf e) 0))"))
 D(definition("propsOfEntries", [("ps", V), ("es", LV)], V,
              match("es", "List", {"nil": ([], "ps"), "cons": (["e", "t"], "(propsOfEntries (propsPut ps (entryKey e) e) t)")}), recursive="es"))
 # delete a key; once most numbers are dead the store is rebuilt
@@ -248,7 +246,7 @@ D(definition("dataProp", [("key", LN), ("value", V), ("enumerable", "Bool")], "J
 D(definition("isAccessor", [("p", "JsProp")], "Bool",
              "((not ((kindOf (project p getter)) =? (Js.Constants::kindUndefined))) || (not ((kindOf (project p setter)) =? (Js.Constants::kindUndefined))))"))
 D(definition("findProp", [("ps", V), ("key", LN)], "(Option JsProp)",
-             match("(propEntry ps key)", "Option", {"none": ([], none("JsProp")), "some": (["e"], some("JsProp", "(decodeProp e)"))})))
+             match("(propEntry ps key)", "Option", {"none": ([], none("JsProp")), "some": (["e"], some("JsProp", "(decodeEntry e key)"))})))
 D(definition("defineProp", [("ps", V), ("p", "JsProp")], V, "(propsPut ps (project p key) (encodeProp p))"))
 # replace a data value, or add an enumerable data property at the end
 D(definition("putProp", [("ps", V), ("key", LN), ("value", V)], V,
@@ -536,14 +534,14 @@ native("js.exp", with_num("(toNumberBits store a)", "x", with_num("(toNumberBits
        f"{done('(jsNumber (powRatio x (' + F + 'floatToNat (Js.Constants::exponentBits) (Js.Constants::fractionBits) (Js.Constants::integerBits) (' + F + 'floatAbs (Js.Constants::exponentBits) (Js.Constants::fractionBits) y)) (' + F + 'floatNegative (Js.Constants::exponentBits) (Js.Constants::fractionBits) y)))')} else (callJs store {string('__math_pow')} {UNDEF} (cons (jsNumber x) (cons (jsNumber y) (nil {V}))))))")))
 D(definition("lessThan", [("store", Store), ("a", V), ("b", V)], "Prim",
              with_prim("(toPrimitive store a 1)", "pa", with_prim("(toPrimitive store b 1)", "pb",
-                       f"(if (((kindOf pa) =? (Js.Constants::kindString)) && ((kindOf pb) =? (Js.Constants::kindString))) then (ctor Prim.value (jsBool (codesLess (codesOf pa) (codesOf pb)))) else "
+                       f"(if (((kindOf pa) =? (Js.Constants::kindString)) && ((kindOf pb) =? (Js.Constants::kindString))) then (ctor Prim.value (jsBool (Js.Values::stringLess pa pb))) else "
                        f"(match ({N}numberLess (primNumber pa) (primNumber pb))\n        | Option.none => (ctor Prim.value {UNDEF})\n        | Option.some t => (ctor Prim.value (jsBool t))))")).replace("=> n\n", "=> (ctor Prim.failed n)\n")))
 native("js.lt", with_prim("(lessThan store a b)", "r", f"(if ((kindOf r) =? (Js.Constants::kindUndefined)) then {done('(jsBool false)')} else {done('r')})"))
 native("js.gt", with_prim("(lessThan store b a)", "r", f"(if ((kindOf r) =? (Js.Constants::kindUndefined)) then {done('(jsBool false)')} else {done('r')})"))
 native("js.le", with_prim("(lessThan store b a)", "r", f"(if ((kindOf r) =? (Js.Constants::kindUndefined)) then {done('(jsBool false)')} else {done('(jsBool (not (boolOf r)))')})"))
 native("js.ge", with_prim("(lessThan store a b)", "r", f"(if ((kindOf r) =? (Js.Constants::kindUndefined)) then {done('(jsBool false)')} else {done('(jsBool (not (boolOf r)))')})"))
 D(definition("strictEquals", [("a", V), ("b", V)], "Bool",
-             f"(let ka : Nat := (kindOf a); (if (not (ka =? (kindOf b))) then false else (if (ka =? (Js.Constants::kindNumber)) then ({N}numberEqual (bitsOf a) (bitsOf b)) else (if (ka =? (Js.Constants::kindString)) then (Js.Values::codesEq (codesOf a) (codesOf b)) else (if (ka =? (Js.Constants::kindBoolean)) then (boolOf a) = (boolOf b) else (if (ka =? (Js.Constants::kindObject)) then ((addrOf a) =? (addrOf b)) else (if (ka =? (Js.Constants::kindSymbol)) then ((symbolNumber a) =? (symbolNumber b)) else true)))))))".replace("(boolOf a) = (boolOf b)", f"({B}sameBool (boolOf a) (boolOf b))")))
+             f"(let ka : Nat := (kindOf a); (if (not (ka =? (kindOf b))) then false else (if (ka =? (Js.Constants::kindNumber)) then ({N}numberEqual (bitsOf a) (bitsOf b)) else (if (ka =? (Js.Constants::kindString)) then (Js.Values::stringsEqual a b) else (if (ka =? (Js.Constants::kindBoolean)) then (boolOf a) = (boolOf b) else (if (ka =? (Js.Constants::kindObject)) then ((addrOf a) =? (addrOf b)) else (if (ka =? (Js.Constants::kindSymbol)) then ((symbolNumber a) =? (symbolNumber b)) else true)))))))".replace("(boolOf a) = (boolOf b)", f"({B}sameBool (boolOf a) (boolOf b))")))
 native("js.strictEq", done("(jsBool (strictEquals a b))"))
 native("js.strictNe", done("(jsBool (not (strictEquals a b)))"))
 D(definition("looseEquals", [("fuel", "Nat"), ("store", Store), ("a", V), ("b", V)], "Prim",
@@ -877,15 +875,15 @@ builtin("String.prototype.lastIndexOf", with_codes(f"(toStringCodes store {ARG(0
     "none": ([], done(f"(jsNumber {MINUS_ONE})")), "some": (["i"], done(f"(jsNumber ({N}fromNat i))"))})))
 builtin("String.prototype.indexOf", with_codes(f"(toStringCodes store {ARG(0)})", "pat", match(f"(let from : Nat := (clampIndex {ARG(1)} (Js.Values::countCodes {STR}) 0); (indexFrom (dropCodes {STR} from) pat from))", "Option", {
     "none": ([], done(f"(jsNumber {MINUS_ONE})")), "some": (["i"], done(f"(jsNumber ({N}fromNat i))"))})))
-builtin("String.prototype.slice", lets([("cs", LN, STR), ("n", "Nat", "(Js.Values::countCodes cs)"), ("lo", "Nat", f"(relIndex {ARG(0)} n 0)"), ("hi", "Nat", f"(relIndex {ARG(1)} n n)")],
-        done("(jsString (takeCodes (dropCodes cs lo) (prim subtract hi lo : Nat)))")))
+builtin("String.prototype.slice", lets([("s", V, "(stringOrEmpty this)"), ("n", "Nat", "(Js.Values::stringLength s)"), ("lo", "Nat", f"(relIndex {ARG(0)} n 0)"), ("hi", "Nat", f"(relIndex {ARG(1)} n n)")],
+        done("(Js.Values::stringSlice s lo hi)")))
 D(definition("lastIndexIn", [("a", LN), ("p", LN), ("i", "Nat"), ("limit", "Nat"), ("best", "(Option Nat)")], "(Option Nat)",
              match("a", "List", {"nil": ([], f"(if ((i <=? limit) && (startsWith (nil Nat) p)) then {some('Nat', 'i')} else best)"),
                                   "cons": (["h", "t"], f"(lastIndexIn t p (i + 1) limit (if ((i <=? limit) && (startsWith (cons h t) p)) then {some('Nat', 'i')} else best))")}),
              recursive="a"))
-builtin("String.prototype.substring", lets([("cs", LN, STR), ("n", "Nat", "(Js.Values::countCodes cs)"), ("x", "Nat", f"(clampIndex {ARG(0)} n 0)"), ("y", "Nat", f"(clampIndex {ARG(1)} n n)"),
+builtin("String.prototype.substring", lets([("s", V, "(stringOrEmpty this)"), ("n", "Nat", "(Js.Values::stringLength s)"), ("x", "Nat", f"(clampIndex {ARG(0)} n 0)"), ("y", "Nat", f"(clampIndex {ARG(1)} n n)"),
                                             ("lo", "Nat", "(if (x <? y) then x else y)"), ("hi", "Nat", "(if (x <? y) then y else x)")],
-        done("(jsString (takeCodes (dropCodes cs lo) (prim subtract hi lo : Nat)))")))
+        done("(Js.Values::stringSlice s lo hi)")))
 D(definition("clampIndex", [("v", V), ("len", "Nat"), ("dflt", "Nat")], "Nat",
              f"(if ((kindOf v) =? (Js.Constants::kindUndefined)) then dflt else (let x : Nat := (primNumber v); (if (({N}isNaN x) || ({F}floatNegative (Js.Constants::exponentBits) (Js.Constants::fractionBits) x)) then 0 else (let m : Nat := ({F}floatToNat (Js.Constants::exponentBits) (Js.Constants::fractionBits) (Js.Constants::integerBits) ({F}floatTrunc (Js.Constants::exponentBits) (Js.Constants::fractionBits) x)); (if (len <? m) then len else m)))))"))
 builtin("String.prototype.concat", with_codes(f"(concatStrings store args {STR})", "cs", done("(jsString cs)")))
