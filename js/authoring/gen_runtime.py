@@ -14,8 +14,9 @@ An object is one heap cell, Value.adt "object" cls [props, proto, call, elements
   props     a property store [next, live, entries, index]: entries is a Braun
             tree from insertion number to entry [key, value, enumerable, getter,
             setter, writable, configurable] (uninit once deleted), index a
-            binary trie on the key's own bits giving its insertion number; find,
-            define and delete are O(log n), listing is in insertion order
+            crit-bit trie on the key's own bits giving its insertion number
+            (a path branches only where keys differ; the key is compared once,
+            at its leaf), listing is in insertion order
             (an accessor has a getter or setter other than undefined)
   proto     the prototype, an object or null
   call      a closure (a callable object) or undefined
@@ -171,38 +172,78 @@ D(definition("elemsSet", [("es", V), ("i", "Nat"), ("v", V)], V,
              "(let n : Nat := (elemsCount es); (if (i <? n) then (mkElems n (Js.Values::btSet (i + 1) (elemsTree es) i v)) else (elemsPush (elemsPad (prim subtract i n : Nat) es i) v)))"))
 # ------------------------------------------------------- property store --
 # [next, live, entries, index]: next numbers the next new property, live
-# counts those not deleted. The index is a binary trie: a node is [key, its
-# insertion number (unit once deleted), zero child, one child]. A key's path
-# is its own bits, no hash: level by level the low bit of each of its units
-# in turn, then of each unit halved, and so on (a unit is dropped once its
-# bits are taken), then zeros. The cursor is a queue (front, back) of what is
-# left of the units.
+# counts those not deleted. The index is a crit-bit (PATRICIA) trie over the
+# key's own bits, no hash. Unit i of a key reads as its code plus one, and as
+# zero past the key's end (so a key and its extensions differ); bits are
+# ordered by unit, then from the high bit down. A leaf is Value.adt "leaf"
+# with the insertion number as discriminant and the key's units as fields; an
+# inner node is a tuple [int place false threshold, zero child, one child,
+# mask] that branches on bit mask of unit place, the first bit at
+# which the keys below it differ. They all agree above that bit, so the bit is
+# set exactly when the unit is at least threshold (their common high bits
+# with the mask): a step is one comparison. A path reads only the units it
+# branches on, and the key is compared once, at the leaf. The empty index is
+# unit.
 D(definition("keyMatches", [("vs", LV), ("key", LN)], "Bool",
              match("vs", "List", {"nil": ([], match("key", "List", {"nil": ([], "true"), "cons": (["k", "ks"], "false")})),
                                    "cons": (["h", "t"], match("key", "List", {"nil": ([], "false"),
                                        "cons": (["k", "ks"], match("h", V, {"int": (["w", "sg", "u"], "(if (u =? k) then (keyMatches t ks) else false)")}, default="false"))}))}),
              recursive="vs"))
-D(definition("nodeIs", [("fs", LV), ("key", LN)], "Bool", "(keyMatches (tupleOf (nthOr fs 0)) key)"))
-# the unit whose low bit is next, the front left after it, and the back with its rest
-D(definition("cursorUnit", [("front", LN), ("back", LN)], "Nat",
-             match("front", "List", {"nil": ([], match("back", "List", {"nil": ([], "0"), "cons": (["c", "u"], "c")})), "cons": (["c", "u"], "c")})))
-D(definition("cursorFront", [("front", LN), ("back", LN)], LN,
-             match("front", "List", {"nil": ([], match("back", "List", {"nil": ([], "(nil Nat)"), "cons": (["c", "u"], "u")})), "cons": (["c", "u"], "u")})))
-D(definition("cursorBack", [("front", LN), ("back", LN)], LN,
-             "(let c : Nat := (cursorUnit front back); (let h : Nat := (prim quotient c 2 0 : Nat); (let rest : (List Nat) := "
-             + match("front", "List", {"nil": ([], "(nil Nat)"), "cons": (["d", "u"], "back")})
-             + "; (if (h =? 0) then rest else (cons h rest)))))"))
-D(definition("cursorBit", [("front", LN), ("back", LN)], "Nat", "(prim remainder (cursorUnit front back) 2 0 : Nat)"))
-D(definition("trieGet", [("fuel", "Nat"), ("t", V), ("key", LN), ("front", LN), ("back", LN)], f"(Option {V})",
-             "(match fuel\n    | Nat.zero => (ctor Option.none [%s])\n    | Nat.succ r => " % V
-             + match("t", V, {"tuple": (["fs"], f"(if (nodeIs fs key) then {some(V, '(nthOr fs 1)')} else (trieGet r (if ((cursorBit front back) =? 0) then (nthOr fs 2) else (nthOr fs 3)) key (cursorFront front back) (cursorBack front back)))")}, default=none(V))
-             + ")", recursive="fuel"))
-D(definition("trieNode", [("k", V), ("n", V), ("zero", V), ("one", V)], V,
-             f"(ctor {V}.tuple (cons k (cons n (cons zero (cons one (nil {V}))))))"))
-D(definition("trieSet", [("fuel", "Nat"), ("t", V), ("key", LN), ("front", LN), ("back", LN), ("n", V)], V,
+
+
+def crit_node(j, th, z, o, m):
+    return f"(ctor {V}.tuple (cons (ctor {V}.int {j} false {th}) (cons {z} (cons {o} (cons {nat_value(m)} (nil {V}))))))"
+
+
+def crit_inner(t, body, default):
+    """body with j, th, z, o bound to the fields of inner node t (fs3 its mask); default otherwise"""
+    return match(t, V, {"tuple": (["fs"], match("fs", "List", {"cons": (["p", "fs1"], match("p", V, {"int": (["j", "sg", "th"],
+                 match("fs1", "List", {"cons": (["z", "fs2"], match("fs2", "List", {"cons": (["o", "fs3"], body)}, default=default))}, default=default))}, default=default))}, default=default))}, default=default)
+
+
+def crit_side(key, j, th):
+    """whether key's unit j is at least th: the one side"""
+    return "(" + th + " <=? " + match(f"(prim index {key} {j} : (Option Nat))", "Option", {"none": ([], "0"), "some": (["cu"], "(cu + 1)")}) + ")"
+
+
+D(definition("critUnit", [("key", LN), ("i", "Nat")], "Nat", match("(prim index key i : (Option Nat))", "Option", {"none": ([], "0"), "some": (["cu"], "(cu + 1)")})))
+D(definition("critLeafOf", [("key", LN), ("n", "Nat")], V,
+             f"(ctor {V}.adt \"leaf\" (record {C}Signed {{negative := false, magnitude := n}}) (codesValues key))"))
+# the leaf a key's bits lead to
+D(definition("critLeaf", [("fuel", "Nat"), ("t", V), ("key", LN)], V,
              "(match fuel\n    | Nat.zero => t\n    | Nat.succ r => "
-             + match("t", V, {"tuple": (["fs"], "(if (nodeIs fs key) then (trieNode (nthOr fs 0) n (nthOr fs 2) (nthOr fs 3)) else (let f2 : (List Nat) := (cursorFront front back); (let b2 : (List Nat) := (cursorBack front back); (if ((cursorBit front back) =? 0) then (trieNode (nthOr fs 0) (nthOr fs 1) (trieSet r (nthOr fs 2) key f2 b2 n) (nthOr fs 3)) else (trieNode (nthOr fs 0) (nthOr fs 1) (nthOr fs 2) (trieSet r (nthOr fs 3) key f2 b2 n))))))")},
-                     default=f"(trieNode (ctor {V}.tuple (codesValues key)) n (ctor {V}.unit) (ctor {V}.unit))")
+             + crit_inner("t", f"(critLeaf r (if {crit_side('key', 'j', 'th')} then o else z) key)", "t")
+             + ")", recursive="fuel"))
+# the first (highest) bit at which naturals a and b differ: halving both
+# until they agree, m doubles to twice that bit
+D(definition("critSpan", [("fuel", "Nat"), ("a", "Nat"), ("b", "Nat"), ("m", "Nat")], "Nat",
+             "(match fuel\n    | Nat.zero => m\n    | Nat.succ r => (if (a =? b) then m else (critSpan r (prim quotient a 2 0 : Nat) (prim quotient b 2 0 : Nat) (prim multiply m 2 : Nat))))",
+             recursive="fuel"))
+D(structure("Crit", [("place", "Nat"), ("mask", "Nat"), ("threshold", "Nat")]))
+D(definition("critAt", [("i", "Nat"), ("a", "Nat"), ("span", "Nat")], "Crit",
+             "(let m : Nat := (prim quotient span 2 0 : Nat); (record Crit {place := i, mask := m, threshold := ((prim multiply (prim quotient a span 0 : Nat) span : Nat) + m)}))"))
+# the first bit at which a stored key (vs, from unit i on) and another key differ
+D(definition("critOf", [("vs", LV), ("key", LN), ("i", "Nat")], "Crit",
+             match("vs", "List", {"nil": ([], "(let b : Nat := (critUnit key i); (critAt i b (critSpan b 0 b 1)))"),
+                                   "cons": (["h", "t"], "(let a : Nat := ((bitsOf h) + 1); (let b : Nat := (critUnit key i); (if (a =? b) then (critOf t key (i + 1)) else (critAt i a (critSpan (a + b) a b 1)))))")}),
+             recursive="vs"))
+# the new key's leaf hangs off at bit c, on the side of its own bit there
+D(definition("critSplit", [("t", V), ("key", LN), ("c", "Crit"), ("leaf", V)], V,
+             f"(let j : Nat := (project c place); (let th : Nat := (project c threshold); (if {crit_side('key', 'j', 'th')} then {crit_node('j', 'th', 't', 'leaf', '(project c mask)')} else {crit_node('j', 'th', 'leaf', 't', '(project c mask)')})))"))
+# insert below the nodes whose bit comes before c (they are ordered along a path)
+D(definition("critInsert", [("fuel", "Nat"), ("t", V), ("key", LN), ("c", "Crit"), ("leaf", V)], V,
+             "(match fuel\n    | Nat.zero => t\n    | Nat.succ r => "
+             + crit_inner("t", "(let m : Nat := (natOf (nthOr fs 3)); (if (((project c place) <? j) || (((project c place) =? j) && (m <? (project c mask)))) then (critSplit t key c leaf) else "
+                          f"(if {crit_side('key', 'j', 'th')} then {crit_node('j', 'th', 'z', '(critInsert r o key c leaf)', 'm')} else {crit_node('j', 'th', '(critInsert r z key c leaf)', 'o', 'm')})))",
+                          "(critSplit t key c leaf)")
+             + ")", recursive="fuel"))
+# drop a key that is in t: its leaf's parent gives way to the sibling
+D(definition("trieDrop", [("fuel", "Nat"), ("t", V), ("key", LN)], V,
+             "(match fuel\n    | Nat.zero => t\n    | Nat.succ r => "
+             + crit_inner("t", f"(let m : Nat := (natOf (nthOr fs 3)); (if {crit_side('key', 'j', 'th')} then (let o2 : {V} := (trieDrop r o key); "
+                          + match("o2", V, {"unit": ([], "z")}, default=crit_node("j", "th", "z", "o2", "m"))
+                          + f") else (let z2 : {V} := (trieDrop r z key); " + match("z2", V, {"unit": ([], "o")}, default=crit_node("j", "th", "z2", "o", "m")) + ")))",
+                          f"(ctor {V}.unit)")
              + ")", recursive="fuel"))
 D(definition("mkProps", [("next", "Nat"), ("live", "Nat"), ("entries", V), ("index", V)], V,
              f"(ctor {V}.tuple (cons {nat_value('next')} (cons {nat_value('live')} (cons entries (cons index (nil {V}))))))"))
@@ -211,19 +252,22 @@ D(definition("propsNext", [("ps", V)], "Nat", "(natOf (nthOr (tupleOf ps) 0))"))
 D(definition("propsLive", [("ps", V)], "Nat", "(natOf (nthOr (tupleOf ps) 1))"))
 D(definition("propsEntries", [("ps", V)], V, "(nthOr (tupleOf ps) 2)"))
 D(definition("propsIndex", [("ps", V)], V, "(nthOr (tupleOf ps) 3)"))
+# the leaf of the index a key leads to (a trie's depth is below its count of keys)
+D(definition("propLeaf", [("ps", V), ("key", LN)], V, "(critLeaf ((propsNext ps) + 1) (propsIndex ps) key)"))
 # the insertion number of a live key
 D(definition("propSlot", [("ps", V), ("key", LN)], "(Option Nat)",
-             match("(trieGet ((propsNext ps) + 1) (propsIndex ps) key key (nil Nat))", "Option", {"none": ([], none("Nat")),
-                   "some": (["n"], match("n", V, {"adt": (["tag", "d", "fs"], some("Nat", "(project d magnitude)"))}, default=none("Nat")))})))
+             match("(propLeaf ps key)", V, {"adt": (["tag", "d", "fs"], f"(if (keyMatches fs key) then {some('Nat', '(project d magnitude)')} else {none('Nat')})")}, default=none("Nat"))))
 # the stored entry of a key, or none
 D(definition("propEntry", [("ps", V), ("key", LN)], f"(Option {V})",
              match("(propSlot ps key)", "Option", {"none": ([], none(V)), "some": (["i"], "(Js.Values::btGet (i + 1) (propsEntries ps) i)")})))
-# store entry e under key (replacing it in place, or adding it at the end)
+# store entry e under key: in place, or a new number at the end whose leaf
+# hangs off the index at the first bit where key leaves the key it led to
+D(definition("propsAdd", [("ps", V), ("e", V), ("index", V)], V,
+             "(let n : Nat := (propsNext ps); (mkProps (n + 1) ((propsLive ps) + 1) (Js.Values::btSet (n + 1) (propsEntries ps) n e) index))"))
 D(definition("propsPut", [("ps", V), ("key", LN), ("e", V)], V,
-             match("(propSlot ps key)", "Option", {
-                 "some": (["i"], "(mkProps (propsNext ps) (propsLive ps) (Js.Values::btSet (i + 1) (propsEntries ps) i e) (propsIndex ps))"),
-                 "none": ([], lets([("n", "Nat", "(propsNext ps)")],
-                     f"(mkProps (n + 1) ((propsLive ps) + 1) (Js.Values::btSet (n + 1) (propsEntries ps) n e) (trieSet (n + 1) (propsIndex ps) key key (nil Nat) {nat_value('n')}))"))})))
+             match("(propLeaf ps key)", V, {"adt": (["tag", "d", "fs"], "(if (keyMatches fs key) then (let i : Nat := (project d magnitude); (mkProps (propsNext ps) (propsLive ps) (Js.Values::btSet (i + 1) (propsEntries ps) i e) (propsIndex ps))) "
+                                                    "else (propsAdd ps e (critInsert ((propsNext ps) + 1) (propsIndex ps) key (critOf fs key 0) (critLeafOf key (propsNext ps)))))")},
+                   default="(propsAdd ps e (critLeafOf key (propsNext ps)))")))
 # the live entries in insertion order
 D(definition("liveEntries", [("vs", LV)], LV,
              match("vs", "List", {"nil": ([], f"(nil {V})"), "cons": (["h", "t"], match("h", V, {"uninit": ([], "(liveEntries t)")}, default="(cons h (liveEntries t))"))}),
@@ -235,7 +279,7 @@ D(definition("propsOfEntries", [("ps", V), ("es", LV)], V,
 D(definition("propsDelete", [("ps", V), ("key", LN)], V,
              match("(propSlot ps key)", "Option", {"none": ([], "ps"),
                  "some": (["i"], lets([("n", "Nat", "(propsNext ps)"),
-                     ("after", V, f"(mkProps n (prim subtract (propsLive ps) 1 : Nat) (Js.Values::btSet (i + 1) (propsEntries ps) i (ctor {V}.uninit)) (trieSet (n + 1) (propsIndex ps) key key (nil Nat) (ctor {V}.unit)))")],
+                     ("after", V, f"(mkProps n (prim subtract (propsLive ps) 1 : Nat) (Js.Values::btSet (i + 1) (propsEntries ps) i (ctor {V}.uninit)) (trieDrop (n + 1) (propsIndex ps) key))")],
                      "(if ((prim multiply (propsLive after) 2 : Nat) <? n) then (propsOfEntries (emptyProps) (propsEntryList after)) else after)"))})))
 D(definition("decodeProps", [("vs", LV)], "(List JsProp)",
              match("vs", "List", {"nil": ([], "(nil JsProp)"), "cons": (["h", "t"], "(cons (decodeProp h) (decodeProps t))")}), recursive="vs"))

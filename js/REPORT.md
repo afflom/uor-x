@@ -112,7 +112,7 @@ every per-operation cost that grew with the size of the data is gone:
 |---|---|---|
 | Array elements | a list: index and push O(n) | a Braun tree `[count, tree]`: get, set, push, pop O(log n) |
 | Strings | a list of units: `length`, `charCodeAt`, `s[i]` O(n), and every property access decoded the string | `Value.adt "string"` with the length as discriminant and a Braun tree of units (`Js.Values`): length O(1), a unit O(log n) |
-| Object properties | a list decoded and re-encoded on every access | a property store: entries in insertion order in a Braun tree, keys in a binary trie over the key's own bits (no hash, so no collisions to resolve); find, define, delete O(log n), only the found entry is decoded; rebuilt when most entries are deleted |
+| Object properties | a list decoded and re-encoded on every access | a property store: entries in insertion order in a Braun tree, keys in a crit-bit (PATRICIA) trie over the key's own bits (no hash, so no collisions to resolve): a path branches only on the bits where stored keys differ and the key is compared once, at its leaf; only the found entry is decoded; rebuilt when most entries are deleted |
 | `Array.prototype.join`, `String(array)` | fixed depth 16 (arrays over 16 elements failed) | primitive elements natively, others through the prelude's `__arrayJoin` under the run's fuel; cycles join as `""` |
 | `Array.prototype.sort` | insertion sort, O(n²) | stable bottom-up merge sort |
 | Prototype chain walks | fixed depth 64 | bounded by the heap size (`setPrototypeOf` refuses cycles, with V8's errors) |
@@ -146,7 +146,7 @@ Bounds are derived from the data instead of fixed:
 | `floatToNat` width | 1100 | 1024, the binary64 integer range |
 | significant digits of a decimal literal | 780 (V8's cap), the rest folded into a sticky bit | all kept: the exact decimal is rounded once |
 | `log10 2` estimate | 30103 / 10^5 | 301 / 10^3: the least power of ten whose error over the whole binary exponent span stays under one |
-| property-store keys | a 32-bit multiplicative hash (Knuth's prime) | the key's own bits, walked with a cursor queue |
+| property-store keys | a 32-bit multiplicative hash (Knuth's prime) | the key's own bits, in a crit-bit trie that branches on the first bit where keys differ |
 | natural numbers in the store | a 64-bit `Value.int` | `Value.adt "nat"`, unbounded |
 | radices, UTF-8 lead bytes, surrogate ranges | written out | from the digit and letter glyphs, the UTF-8 byte layout and the surrogate width |
 | well-known symbols, integrity levels | listed again in Python | read from `prelude/lib/symbol.js` and `object.js` through TypeScript (`frontend/prelude.mjs --strings`) |
