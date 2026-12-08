@@ -197,10 +197,17 @@ definition{
 }
 
 definition{
+  name: stringName,
+  parameters: [],
+  result: String,
+  body: "string"
+}
+
+definition{
   name: stringNode,
   parameters: [n : Nat, tree : UorXCore.Syntax::Value],
   result: UorXCore.Syntax::Value,
-  body: (ctor UorXCore.Syntax::Value.adt "string" (record UorXCore.Syntax::Signed {negative := false, magnitude := n}) (cons tree (nil UorXCore.Syntax::Value)))
+  body: (ctor UorXCore.Syntax::Value.adt (stringName) (record UorXCore.Syntax::Signed {negative := false, magnitude := n}) (cons tree (nil UorXCore.Syntax::Value)))
 }
 
 definition{
@@ -304,7 +311,21 @@ definition{
   name: stringUnits,
   parameters: [v : UorXCore.Syntax::Value],
   result: (List Nat),
-  body: (unitsIn (stringLength v) (stringTree v) 0 (nil Nat))
+  body: (match v
+    | UorXCore.Syntax::Value.int u115 u116 u117 => (nil Nat)
+    | UorXCore.Syntax::Value.boolean u118 => (nil Nat)
+    | UorXCore.Syntax::Value.character u119 => (nil Nat)
+    | UorXCore.Syntax::Value.unit => (nil Nat)
+    | UorXCore.Syntax::Value.tuple u120 => (nil Nat)
+    | UorXCore.Syntax::Value.adt name d fs => (unitsIn (project d magnitude) (match fs
+    | List.nil => (ctor UorXCore.Syntax::Value.unit)
+    | List.cons tree rest => tree) 0 (nil Nat))
+    | UorXCore.Syntax::Value.pointer u121 u122 => (nil Nat)
+    | UorXCore.Syntax::Value.reference u123 => (nil Nat)
+    | UorXCore.Syntax::Value.function u124 => (nil Nat)
+    | UorXCore.Syntax::Value.closure u125 u126 => (nil Nat)
+    | UorXCore.Syntax::Value.text u127 => (nil Nat)
+    | UorXCore.Syntax::Value.uninit => (nil Nat))
 }
 
 definition{

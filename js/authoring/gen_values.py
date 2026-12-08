@@ -78,8 +78,10 @@ D(definition("btPrepend", [("fuel", "Nat"), ("t", V), ("vs", LV)], V,
 D(definition("unitValues", [("units", LN)], LV,
              match("units", "List", {"nil": ([], f"(nil {V})"), "cons": (["h", "t"], f"(cons (ctor {V}.int (Js.Constants::unitBits) false h) (unitValues t))")}),
              recursive="units"))
+# the name of a string's Value.adt
+D(definition("stringName", [], "String", string("string")))
 D(definition("stringNode", [("n", "Nat"), ("tree", V)], V,
-             f"(ctor {V}.adt \"string\" (record {C}Signed {{negative := false, magnitude := n}}) (cons tree (nil {V})))"))
+             f"(ctor {V}.adt (stringName) (record {C}Signed {{negative := false, magnitude := n}}) (cons tree (nil {V})))"))
 D(definition("stringOf", [("units", LN)], V,
              f"(let vs : {LV} := (unitValues units); (let n : Nat := ({E}countValues vs); (stringNode n (btOf (n + 1) vs))))"))
 D(definition("stringLength", [("v", V)], "Nat", match("v", V, {"adt": (["name", "d", "fs"], "(project d magnitude)")}, default="0")))
@@ -100,7 +102,9 @@ D(definition("unitsIn", [("count", "Nat"), ("t", V), ("lo", "Nat"), ("acc", LN)]
              + match("(unitAt t (lo + r))", "Option", {"none": ([], "(unitsIn r t lo acc)"), "some": (["u"], "(unitsIn r t lo (cons u acc))")})
              + ")", recursive="count"))
 D(definition("stringValues", [("v", V)], LV, f"(valuesIn (stringLength v) (stringTree v) 0 (nil {V}))"))
-D(definition("stringUnits", [("v", V)], LN, "(unitsIn (stringLength v) (stringTree v) 0 (nil Nat))"))
+# (stringLength and stringTree read in one match)
+D(definition("stringUnits", [("v", V)], LN,
+             match("v", V, {"adt": (["name", "d", "fs"], f"(unitsIn (project d magnitude) {match('fs', 'List', {'nil': ([], f'(ctor {V}.unit)'), 'cons': (['tree', 'rest'], 'tree')})} 0 (nil Nat))")}, default="(nil Nat)")))
 # units lo .. hi - 1 as a new string (empty when hi <= lo)
 D(definition("stringSlice", [("v", V), ("lo", "Nat"), ("hi", "Nat")], V,
              f"(let k : Nat := (prim subtract hi lo : Nat); (stringNode k (btOf (k + 1) (valuesIn k (stringTree v) lo (nil {V})))))"))

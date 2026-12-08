@@ -591,6 +591,26 @@ fn prop_got(ps: &V, key: &V, receiver: &V, given: &[V]) -> V {
     }
 }
 
+/// `string_of` (uor-x's jet of Js.Values stringOf): the JavaScript string of the code units `units`, as stringOf
+/// builds it: `Value.adt "string"`, its discriminant the count of units (a `Signed` record, `negative` then
+/// `magnitude`, as stringNode writes it) and one field, the Braun tree (`bt_of`, with one more unit of fuel than the
+/// count) of the units as values (`unit_values`). `given` is the tag of `Value.int` and Js.Constants unitBits
+/// (`unit_values`), the tags of a tuple and of the unit (`Shapes`), the tag of `Value.adt` and Js.Values stringName
+/// (the name it carries), and the numbers of the fields `negative` and `magnitude`.
+fn string_of(units: &V, given: &[V]) -> V {
+    let (int_tag, unit_bits, shapes, adt, name, negative, magnitude) = match given {
+        [int_tag, unit_bits, tuple, unit, adt, name, negative, magnitude, ..] => {
+            (tag(int_tag), unit_bits, Shapes { tuple: tag(tuple), unit: tag(unit) }, tag(adt), name.clone(), tag(negative), tag(magnitude))
+        }
+        _ => trap(),
+    };
+    let values = unit_values(units, int_tag, unit_bits);
+    let count = int(items(&values).len() as i128);
+    let tree = bt_of(&plus(&count, &V::Num(1)), &values, &shapes);
+    let length = V::Rec(Fields::of(Rc::from([(negative, V::Bool(false)), (magnitude, count)])));
+    ctor(adt, [name, length, list(&[tree])])
+}
+
 /// `text_units` (uor-x's jet of Js.Values textUnits): the UTF-16 code units of a text, its UTF-8 bytes read by
 /// `utf8_units` from the first, with as much fuel as it has bytes.
 fn text_units(text: &V, u: &Utf8) -> V {
@@ -2177,6 +2197,7 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         operation::VALUES_IN => values_in(&v[0], &v[1], &v[2], &v[3], &Shapes::of(&v[4..])),
         operation::PROP_GOT => prop_got(&v[0], &v[1], &v[2], &v[3..]),
         operation::TEXT_UNITS => text_units(&v[0], &Utf8::of(&v[1..])),
+        operation::STRING_OF => string_of(&v[0], &v[1..]),
         operation::PICK => pick(&v[0], &v[1], &v[2], tag(&given(v, 3))),
         operation::BT_GET => bt_get(&v[0], &v[1], &v[2], &Shapes::of(&v[3..])),
         operation::BT_SET => bt_set(&v[0], &v[1], &v[2], &v[3], &Shapes::of(&v[4..])),
