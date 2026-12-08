@@ -985,6 +985,15 @@ definition{
 }
 
 definition{
+  name: withTop,
+  parameters: [store : Syntax::Store, frame : Syntax::Frame],
+  result: Syntax::Store,
+  body: (match (project store frames)
+    | List.nil => store
+    | List.cons stale below => (withFrames store (cons frame below)))
+}
+
+definition{
   name: withTopBody,
   parameters: [store : Syntax::Store, body : Syntax::Body],
   result: Syntax::Store,
@@ -998,6 +1007,15 @@ definition{
   parameters: [store : Syntax::Store, frame : Syntax::Frame],
   result: Syntax::Store,
   body: (withStack store (cons frame (project store frames)) ((project store height) + 1))
+}
+
+definition{
+  name: pushAbove,
+  parameters: [store : Syntax::Store, frame : Syntax::Frame, entered : Syntax::Frame],
+  result: Syntax::Store,
+  body: (match (project store frames)
+    | List.nil => (pushFrame store entered)
+    | List.cons stale below => (withStack store (cons entered (cons frame below)) ((project store height) + 1)))
 }
 
 definition{
@@ -1283,7 +1301,7 @@ definition{
       | Option.none => (readNothing)
       | Option.some whole => (ctor Evaluated.found whole))
     | List.cons step rest => (match (stepsHere (project target projection) locals)
-      | Option.none => (readPlace store target)
+      | Option.none => (readPlace (withTop store frame) target)
       | Option.some steps => (match (cellsGet locals (project target base))
         | Option.none => (readNothing)
         | Option.some whole => (match (readSteps steps whole)
@@ -1380,7 +1398,7 @@ definition{
     | Syntax::Rvalue.value op => (evalOperand store frame op)
     | Syntax::Rvalue.address source => (match (stepsHere (project source projection) (project frame locals))
       | Option.some steps => (ctor Evaluated.found (ctor Syntax::Value.pointer (ctor Syntax::Root.local (depthOf store) (project source base)) steps))
-      | Option.none => (match (placeOf store source)
+      | Option.none => (match (placeOf (withTop store frame) source)
         | Located.stop outcome => (ctor Evaluated.stop outcome)
         | Located.found loc => (pointerTo loc)))
     | Syntax::Rvalue.binary op left right => (match (evalOperand store frame left)
@@ -1524,11 +1542,21 @@ definition{
   body: (record Syntax::Frame {block := block, statement := 0, locals := locals, activation := (project frame activation)})
 }
 
+inductive{
+  name: Moved,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: advanced, fields: [Syntax::Store, Syntax::Frame]}, {name: jumped, fields: [Syntax::Store, Syntax::Frame]}, {name: stop, fields: [Syntax::Outcome]}]
+}
+
 definition{
-  name: jumpTo,
-  parameters: [store : Syntax::Store, frame : Syntax::Frame, rest : (List Syntax::Frame), block : Nat],
+  name: movedOutcome,
+  parameters: [moved : Moved],
   result: Syntax::Outcome,
-  body: (ctor Syntax::Outcome.running (withStack store (cons (moveTo frame block) rest) (project store height)))
+  body: (match moved
+    | Moved.advanced after frame => (ctor Syntax::Outcome.running (withTop after frame))
+    | Moved.jumped after frame => (ctor Syntax::Outcome.running (withTop after frame))
+    | Moved.stop outcome => outcome)
 }
 
 definition{
@@ -1657,15 +1685,17 @@ definition{
 
 definition{
   name: assignHere,
-  parameters: [store : Syntax::Store, frame : Syntax::Frame, rest : (List Syntax::Frame), target : Syntax::Place, result : Syntax::Value],
-  result: Syntax::Outcome,
-  body: (match (writeLocals frame target result)
-    | Landing.written locals => (ctor Syntax::Outcome.running (withStack store (cons (advanceWith frame locals) rest) (project store height)))
-    | Landing.missing => (writeNothing)
-    | Landing.elsewhere => (match (writeDeref frame (depthOf store) target result)
-      | Landing.written locals => (ctor Syntax::Outcome.running (withStack store (cons (advanceWith frame locals) rest) (project store height)))
-      | Landing.missing => (writeNothing)
-      | Landing.elsewhere => (assignPlace store target result)))
+  parameters: [store : Syntax::Store, frame : Syntax::Frame, target : Syntax::Place, evaluated : Evaluated],
+  result: Moved,
+  body: (match evaluated
+    | Evaluated.stop outcome => (ctor Moved.stop outcome)
+    | Evaluated.found result => (match (writeLocals frame target result)
+      | Landing.written locals => (ctor Moved.advanced store (advanceWith frame locals))
+      | Landing.missing => (ctor Moved.stop (writeNothing))
+      | Landing.elsewhere => (match (writeDeref frame (depthOf store) target result)
+        | Landing.written locals => (ctor Moved.advanced store (advanceWith frame locals))
+        | Landing.missing => (ctor Moved.stop (writeNothing))
+        | Landing.elsewhere => (ctor Moved.stop (assignPlace (withTop store frame) target result)))))
 }
 
 definition{
@@ -1674,16 +1704,7 @@ definition{
   result: Syntax::Outcome,
   body: (match (project store frames)
     | List.nil => (assignPlace store target result)
-    | List.cons top rest => (assignHere store top rest target result))
-}
-
-definition{
-  name: assignEvaluated,
-  parameters: [store : Syntax::Store, frame : Syntax::Frame, rest : (List Syntax::Frame), target : Syntax::Place, evaluated : Evaluated],
-  result: Syntax::Outcome,
-  body: (match evaluated
-    | Evaluated.stop outcome => outcome
-    | Evaluated.found result => (assignHere store frame rest target result))
+    | List.cons top rest => (movedOutcome (assignHere store top target (ctor Evaluated.found result))))
 }
 
 definition{
@@ -1700,20 +1721,27 @@ definition{
 }
 
 definition{
+  name: finishMoved,
+  parameters: [store : Syntax::Store, destination : Syntax::Place, target : (Option Nat), value : Syntax::Value],
+  result: Moved,
+  body: (match target
+    | Option.none => (ctor Moved.stop (callNeverReturns))
+    | Option.some block => (match (project store frames)
+      | List.nil => (ctor Moved.stop (finishPlace store destination block value))
+      | List.cons top rest => (match (writeLocals top destination value)
+        | Landing.written locals => (ctor Moved.jumped store (landWith top block locals))
+        | Landing.missing => (ctor Moved.stop (writeNothing))
+        | Landing.elsewhere => (match (writeDeref top (depthOf store) destination value)
+          | Landing.written locals => (ctor Moved.jumped store (landWith top block locals))
+          | Landing.missing => (ctor Moved.stop (writeNothing))
+          | Landing.elsewhere => (ctor Moved.stop (finishPlace store destination block value))))))
+}
+
+definition{
   name: finishCall,
   parameters: [store : Syntax::Store, destination : Syntax::Place, target : (Option Nat), value : Syntax::Value],
   result: Syntax::Outcome,
-  body: (match target
-    | Option.none => (callNeverReturns)
-    | Option.some block => (match (project store frames)
-      | List.nil => (finishPlace store destination block value)
-      | List.cons top rest => (match (writeLocals top destination value)
-        | Landing.written locals => (ctor Syntax::Outcome.running (withStack store (cons (landWith top block locals) rest) (project store height)))
-        | Landing.missing => (writeNothing)
-        | Landing.elsewhere => (match (writeDeref top (depthOf store) destination value)
-          | Landing.written locals => (ctor Syntax::Outcome.running (withStack store (cons (landWith top block locals) rest) (project store height)))
-          | Landing.missing => (writeNothing)
-          | Landing.elsewhere => (finishPlace store destination block value)))))
+  body: (movedOutcome (finishMoved store destination target value))
 }
 
 definition{
@@ -1781,11 +1809,13 @@ definition{
 
 definition{
   name: enterBody,
-  parameters: [store : Syntax::Store, frame : Syntax::Frame, callee : Syntax::Body, front : (List Syntax::Value), context : (List Syntax::Value), call : Syntax::Call, caller : (Option Syntax::Span)],
-  result: Syntax::Outcome,
-  body: (let given : Nat := (countValues front); (match (fillOperands store frame (project call args) (placeValues (blankCells (localsSize callee (given + (prim length (project call args) : Nat)))) front 1) (given + 1))
-    | Filled.stop outcome => outcome
-    | Filled.found cells => (ctor Syntax::Outcome.running (pushFrame store (frameFor callee cells (project call destination) (project call target) (project call unwind) (project call onReturn) context caller)))))
+  parameters: [store : Syntax::Store, frame : Syntax::Frame, callee : Syntax::Body, front : (List Syntax::Value), call : Syntax::Call, caller : (Option Syntax::Span)],
+  result: Moved,
+  body: (match (evalOperands store frame (project call context))
+    | EvaluatedList.stop outcome => (ctor Moved.stop outcome)
+    | EvaluatedList.found context => (let given : Nat := (countValues front); (match (fillOperands store frame (project call args) (placeValues (blankCells (localsSize callee (given + (prim length (project call args) : Nat)))) front 1) (given + 1))
+      | Filled.stop outcome => (ctor Moved.stop outcome)
+      | Filled.found cells => (let entered : Syntax::Frame := (frameFor callee cells (project call destination) (project call target) (project call unwind) (project call onReturn) context caller); (ctor Moved.jumped (pushAbove store frame entered) entered)))))
 }
 
 definition{
@@ -1818,44 +1848,42 @@ definition{
 
 definition{
   name: evalCall,
-  parameters: [program : Syntax::Program, store : Syntax::Store, frame : Syntax::Frame, call : Syntax::Call, caller : (Option Syntax::Span)],
-  result: Syntax::Outcome,
-  body: (match (evalOperands store frame (project call context))
-    | EvaluatedList.stop outcome => outcome
-    | EvaluatedList.found context => (match (project call callee)
-      | Syntax::Callee.body path => (match (findBody (project program bodies) path)
-        | Option.none => (loadBody path store)
-        | Option.some found => (enterBody store frame found (nil Syntax::Value) context call caller))
-      | Syntax::Callee.value op => (match (evalOperand store frame op)
-        | Evaluated.stop outcome => outcome
-        | Evaluated.found value => (match value
-          | Syntax::Value.function path => (match (findBody (project program bodies) path)
-            | Option.none => (loadBody path store)
-            | Option.some found => (enterBody store frame found (nil Syntax::Value) context call caller))
-          | Syntax::Value.closure path captures => (match (findBody (project program bodies) path)
-            | Option.none => (loadBody path store)
-            | Option.some found => (enterBody store frame found (cons (ctor Syntax::Value.tuple captures) (nil Syntax::Value)) context call caller))
-          | Syntax::Value.int p q r => (notFunctionItem)
-          | Syntax::Value.boolean p => (notCallable)
-          | Syntax::Value.character p => (notCallable)
-          | Syntax::Value.unit => (notCallable)
-          | Syntax::Value.tuple p => (notFunctionItem)
-          | Syntax::Value.adt p q r => (notFunctionItem)
-          | Syntax::Value.reference r => (notFunctionItem)
-          | Syntax::Value.pointer p q => (notFunctionItem)
-          | Syntax::Value.text p => (notCallable)
-          | Syntax::Value.uninit => (ctor Syntax::Outcome.ub "a call of an uninitialized value")))
-      | Syntax::Callee.bound name => (match (findBinding (project program dictionary) name)
-        | Option.none => (ctor Syntax::Outcome.unlinked name)
-        | Option.some path => (match (findBody (project program bodies) path)
-          | Option.none => (loadBody path store)
-          | Option.some found => (enterBody store frame found (nil Syntax::Value) context call caller)))
-      | Syntax::Callee.native name => (match (evalOperands store frame (project call args))
-        | EvaluatedList.stop outcome => outcome
-        | EvaluatedList.found values => (ctor Syntax::Outcome.native (ctor Syntax::Resumption.atCall) (nativeCall program name values (project call destination) (project call target) (project call unwind) caller 0 store)))
-      | Syntax::Callee.host operation => (match (evalOperands store frame (project call args))
-        | EvaluatedList.stop outcome => outcome
-        | EvaluatedList.found values => (ctor Syntax::Outcome.effect operation values store))))
+  parameters: [fuel : Nat, program : Syntax::Program, store : Syntax::Store, frame : Syntax::Frame, call : Syntax::Call, caller : (Option Syntax::Span)],
+  result: Moved,
+  body: (match (project call callee)
+    | Syntax::Callee.body path => (match (findBody (project program bodies) path)
+      | Option.none => (ctor Moved.stop (loadBody path (withTop store frame)))
+      | Option.some found => (enterBody store frame found (nil Syntax::Value) call caller))
+    | Syntax::Callee.value op => (match (evalOperand store frame op)
+      | Evaluated.stop outcome => (ctor Moved.stop outcome)
+      | Evaluated.found value => (match value
+        | Syntax::Value.function path => (match (findBody (project program bodies) path)
+          | Option.none => (ctor Moved.stop (loadBody path (withTop store frame)))
+          | Option.some found => (enterBody store frame found (nil Syntax::Value) call caller))
+        | Syntax::Value.closure path captures => (match (findBody (project program bodies) path)
+          | Option.none => (ctor Moved.stop (loadBody path (withTop store frame)))
+          | Option.some found => (enterBody store frame found (cons (ctor Syntax::Value.tuple captures) (nil Syntax::Value)) call caller))
+        | Syntax::Value.int p q r => (ctor Moved.stop (notFunctionItem))
+        | Syntax::Value.boolean p => (ctor Moved.stop (notCallable))
+        | Syntax::Value.character p => (ctor Moved.stop (notCallable))
+        | Syntax::Value.unit => (ctor Moved.stop (notCallable))
+        | Syntax::Value.tuple p => (ctor Moved.stop (notFunctionItem))
+        | Syntax::Value.adt p q r => (ctor Moved.stop (notFunctionItem))
+        | Syntax::Value.reference r => (ctor Moved.stop (notFunctionItem))
+        | Syntax::Value.pointer p q => (ctor Moved.stop (notFunctionItem))
+        | Syntax::Value.text p => (ctor Moved.stop (notCallable))
+        | Syntax::Value.uninit => (ctor Moved.stop (ctor Syntax::Outcome.ub "a call of an uninitialized value"))))
+    | Syntax::Callee.bound name => (match (findBinding (project program dictionary) name)
+      | Option.none => (ctor Moved.stop (ctor Syntax::Outcome.unlinked name))
+      | Option.some path => (match (findBody (project program bodies) path)
+        | Option.none => (ctor Moved.stop (loadBody path (withTop store frame)))
+        | Option.some found => (enterBody store frame found (nil Syntax::Value) call caller)))
+    | Syntax::Callee.native name => (match (evalOperands store frame (project call args))
+      | EvaluatedList.stop outcome => (ctor Moved.stop outcome)
+      | EvaluatedList.found values => (ctor Moved.stop (ctor Syntax::Outcome.native (ctor Syntax::Resumption.atCall) (nativeCall program name values (project call destination) (project call target) (project call unwind) caller fuel (withTop store frame)))))
+    | Syntax::Callee.host operation => (match (evalOperands store frame (project call args))
+      | EvaluatedList.stop outcome => (ctor Moved.stop outcome)
+      | EvaluatedList.found values => (ctor Moved.stop (ctor Syntax::Outcome.effect operation values (withTop store frame)))))
 }
 
 definition{
@@ -1881,31 +1909,31 @@ definition{
 definition{
   name: returnInto,
   parameters: [store : Syntax::Store, top : Syntax::Frame, rest : (List Syntax::Frame), result : Syntax::Value],
-  result: Syntax::Outcome,
+  result: Moved,
   body: (match rest
-    | List.nil => (ctor Syntax::Outcome.returned result)
-    | List.cons caller below => (if (prim equal (project (project (project caller activation) body) path) "" : Bool) then (ctor Syntax::Outcome.returned result) else (let entered : Syntax::Activation := (project top activation); (match (project entered target)
-      | Option.none => (callNeverReturns)
-      | Option.some block => (let callerHeight : Nat := (prim subtract (project store height) 1 : Nat); (match (writeLocals caller (project entered destination) result)
-        | Landing.written locals => (ctor Syntax::Outcome.running (withStack store (cons (landWith caller block locals) below) callerHeight))
-        | Landing.missing => (returnNothing)
-        | Landing.elsewhere => (match (writeDeref caller (prim subtract callerHeight 1 : Nat) (project entered destination) result)
-          | Landing.written locals => (ctor Syntax::Outcome.running (withStack store (cons (landWith caller block locals) below) callerHeight))
-          | Landing.missing => (returnNothing)
-          | Landing.elsewhere => (returnPlace (withStack store rest callerHeight) (project entered destination) block result))))))))
+    | List.nil => (ctor Moved.stop (ctor Syntax::Outcome.returned result))
+    | List.cons caller below => (if (prim equal (project (project (project caller activation) body) path) "" : Bool) then (ctor Moved.stop (ctor Syntax::Outcome.returned result)) else (let entered : Syntax::Activation := (project top activation); (match (project entered target)
+      | Option.none => (ctor Moved.stop (callNeverReturns))
+      | Option.some block => (let back : Syntax::Store := (withStack store rest (prim subtract (project store height) 1 : Nat)); (match (writeLocals caller (project entered destination) result)
+        | Landing.written locals => (ctor Moved.jumped back (landWith caller block locals))
+        | Landing.missing => (ctor Moved.stop (returnNothing))
+        | Landing.elsewhere => (match (writeDeref caller (depthOf back) (project entered destination) result)
+          | Landing.written locals => (ctor Moved.jumped back (landWith caller block locals))
+          | Landing.missing => (ctor Moved.stop (returnNothing))
+          | Landing.elsewhere => (ctor Moved.stop (returnPlace back (project entered destination) block result)))))))))
 }
 
 definition{
   name: evalReturn,
-  parameters: [program : Syntax::Program, store : Syntax::Store],
-  result: Syntax::Outcome,
+  parameters: [fuel : Nat, program : Syntax::Program, store : Syntax::Store, frame : Syntax::Frame],
+  result: Moved,
   body: (match (project store frames)
-    | List.nil => (returnNoFrame)
-    | List.cons top rest => (match (cellsGet (project top locals) 0)
-      | Option.none => (ctor Syntax::Outcome.ub "a return with no return place")
-      | Option.some returned => (let entered : Syntax::Activation := (project top activation); (match (project entered onReturn)
-        | Option.none => (returnInto store top rest returned)
-        | Option.some name => (ctor Syntax::Outcome.native (ctor Syntax::Resumption.atReturn) (nativeCall program name (cons returned (nil Syntax::Value)) (project entered destination) (project entered target) (project entered unwind) (project entered caller) 0 store))))))
+    | List.nil => (ctor Moved.stop (returnNoFrame))
+    | List.cons stale rest => (match (cellsGet (project frame locals) 0)
+      | Option.none => (ctor Moved.stop (ctor Syntax::Outcome.ub "a return with no return place"))
+      | Option.some returned => (let entered : Syntax::Activation := (project frame activation); (match (project entered onReturn)
+        | Option.none => (returnInto store frame rest returned)
+        | Option.some name => (ctor Moved.stop (ctor Syntax::Outcome.native (ctor Syntax::Resumption.atReturn) (nativeCall program name (cons returned (nil Syntax::Value)) (project entered destination) (project entered target) (project entered unwind) (project entered caller) fuel (withTop store frame))))))))
 }
 
 definition{
@@ -1917,52 +1945,52 @@ definition{
 
 definition{
   name: jumpWhenKind,
-  parameters: [store : Syntax::Store, frame : Syntax::Frame, rest : (List Syntax::Frame), ops : (List Syntax::Operand), kind : Nat, target : Nat, otherwise : Nat],
-  result: Syntax::Outcome,
+  parameters: [store : Syntax::Store, frame : Syntax::Frame, ops : (List Syntax::Operand), kind : Nat, target : Nat, otherwise : Nat],
+  result: Moved,
   body: (match ops
-    | List.nil => (jumpTo store frame rest target)
+    | List.nil => (ctor Moved.jumped store (moveTo frame target))
     | List.cons head others => (match (evalOperand store frame head)
-      | Evaluated.stop outcome => outcome
-      | Evaluated.found value => (if ((Syntax::valueKind value) =? kind) then (jumpWhenKind store frame rest others kind target otherwise) else (jumpTo store frame rest otherwise)))),
+      | Evaluated.stop outcome => (ctor Moved.stop outcome)
+      | Evaluated.found value => (if ((Syntax::valueKind value) =? kind) then (jumpWhenKind store frame others kind target otherwise) else (ctor Moved.jumped store (moveTo frame otherwise))))),
   recursive_argument: ops
 }
 
 definition{
   name: evalTerminator,
-  parameters: [program : Syntax::Program, store : Syntax::Store, frame : Syntax::Frame, rest : (List Syntax::Frame), terminator : Syntax::Terminator],
-  result: Syntax::Outcome,
+  parameters: [fuel : Nat, program : Syntax::Program, store : Syntax::Store, frame : Syntax::Frame, terminator : Syntax::Terminator],
+  result: Moved,
   body: (match terminator
-    | Syntax::Terminator.jump block => (jumpTo store frame rest block)
+    | Syntax::Terminator.jump block => (ctor Moved.jumped store (moveTo frame block))
     | Syntax::Terminator.switch op arms otherwise => (match (evalOperand store frame op)
-      | Evaluated.stop outcome => outcome
+      | Evaluated.stop outcome => (ctor Moved.stop outcome)
       | Evaluated.found value => (match (scalarOf value)
-        | Option.none => (ctor Syntax::Outcome.ub "a switch on a value that is not a scalar")
-        | Option.some number => (jumpTo store frame rest (switchTarget arms number (reprOfValue value) otherwise))))
-    | Syntax::Terminator.whenKind ops kind target otherwise => (jumpWhenKind store frame rest ops kind target otherwise)
-    | Syntax::Terminator.exit => (evalReturn program store)
-    | Syntax::Terminator.unreachable => (ctor Syntax::Outcome.ub "an unreachable terminator reached")
-    | Syntax::Terminator.call call => (evalCall program store frame call (passedCaller frame (project call site)))
+        | Option.none => (ctor Moved.stop (ctor Syntax::Outcome.ub "a switch on a value that is not a scalar"))
+        | Option.some number => (ctor Moved.jumped store (moveTo frame (switchTarget arms number (reprOfValue value) otherwise)))))
+    | Syntax::Terminator.whenKind ops kind target otherwise => (jumpWhenKind store frame ops kind target otherwise)
+    | Syntax::Terminator.exit => (evalReturn fuel program store frame)
+    | Syntax::Terminator.unreachable => (ctor Moved.stop (ctor Syntax::Outcome.ub "an unreachable terminator reached"))
+    | Syntax::Terminator.call call => (evalCall fuel program store frame call (passedCaller frame (project call site)))
     | Syntax::Terminator.check condition expected payload block => (match (evalOperand store frame condition)
-      | Evaluated.stop outcome => outcome
+      | Evaluated.stop outcome => (ctor Moved.stop outcome)
       | Evaluated.found value => (match value
-        | Syntax::Value.boolean b => (if (Bits::sameBool b expected) then (jumpTo store frame rest block) else (match (evalOperand store frame payload)
-          | Evaluated.stop outcome => outcome
-          | Evaluated.found raised => (raiseFrom store raised)))
-        | Syntax::Value.int p q r => (notBool)
-        | Syntax::Value.character p => (notBool)
-        | Syntax::Value.unit => (notBool)
-        | Syntax::Value.tuple p => (notBool)
-        | Syntax::Value.adt p q r => (notBool)
-        | Syntax::Value.reference r => (notBool)
-        | Syntax::Value.pointer p q => (notBool)
-        | Syntax::Value.function p => (notBool)
-        | Syntax::Value.closure p q => (notBool)
-        | Syntax::Value.text p => (notBool)
-        | Syntax::Value.uninit => (uninitRead)))
+        | Syntax::Value.boolean b => (if (Bits::sameBool b expected) then (ctor Moved.jumped store (moveTo frame block)) else (match (evalOperand store frame payload)
+          | Evaluated.stop outcome => (ctor Moved.stop outcome)
+          | Evaluated.found raised => (ctor Moved.stop (raiseFrom (withTop store frame) raised))))
+        | Syntax::Value.int p q r => (ctor Moved.stop (notBool))
+        | Syntax::Value.character p => (ctor Moved.stop (notBool))
+        | Syntax::Value.unit => (ctor Moved.stop (notBool))
+        | Syntax::Value.tuple p => (ctor Moved.stop (notBool))
+        | Syntax::Value.adt p q r => (ctor Moved.stop (notBool))
+        | Syntax::Value.reference r => (ctor Moved.stop (notBool))
+        | Syntax::Value.pointer p q => (ctor Moved.stop (notBool))
+        | Syntax::Value.function p => (ctor Moved.stop (notBool))
+        | Syntax::Value.closure p q => (ctor Moved.stop (notBool))
+        | Syntax::Value.text p => (ctor Moved.stop (notBool))
+        | Syntax::Value.uninit => (ctor Moved.stop (uninitRead))))
     | Syntax::Terminator.raise op => (match (evalOperand store frame op)
-      | Evaluated.stop outcome => outcome
-      | Evaluated.found payload => (raiseFrom store payload))
-    | Syntax::Terminator.other kind text => (ctor Syntax::Outcome.undefined kind))
+      | Evaluated.stop outcome => (ctor Moved.stop outcome)
+      | Evaluated.found payload => (ctor Moved.stop (raiseFrom (withTop store frame) payload)))
+    | Syntax::Terminator.other kind text => (ctor Moved.stop (ctor Syntax::Outcome.undefined kind)))
 }
 
 definition{
@@ -1973,106 +2001,174 @@ definition{
 }
 
 definition{
-  name: evalAssign,
-  parameters: [program : Syntax::Program, store : Syntax::Store, frame : Syntax::Frame, rest : (List Syntax::Frame), target : Syntax::Place, value : Syntax::Rvalue],
-  result: Syntax::Outcome,
-  body: (match value
-    | Syntax::Rvalue.allocate inner => (match (evalOperand store frame inner)
-      | Evaluated.stop outcome => outcome
-      | Evaluated.found initial => (assignHere (allocate store initial) frame rest target (ctor Syntax::Value.pointer (ctor Syntax::Root.heap (heapSize store)) (nil Nat))))
-    | Syntax::Rvalue.native name ops => (match (evalOperands store frame ops)
-      | EvaluatedList.stop outcome => outcome
-      | EvaluatedList.found values => (ctor Syntax::Outcome.native (ctor Syntax::Resumption.atAssign) (nativeCall program name values target (ctor Option.none [Nat]) (ctor Option.none [Nat]) (project (project frame activation) caller) 0 store)))
-    | Syntax::Rvalue.value a => (assignEvaluated store frame rest target (evalRvalue store frame value))
-    | Syntax::Rvalue.address a => (assignEvaluated store frame rest target (evalRvalue store frame value))
-    | Syntax::Rvalue.binary a b c => (assignEvaluated store frame rest target (evalRvalue store frame value))
-    | Syntax::Rvalue.unary a b => (assignEvaluated store frame rest target (evalRvalue store frame value))
-    | Syntax::Rvalue.discriminant a b => (assignEvaluated store frame rest target (evalRvalue store frame value))
-    | Syntax::Rvalue.kind a b => (assignEvaluated store frame rest target (evalRvalue store frame value))
-    | Syntax::Rvalue.aggregate a b => (assignEvaluated store frame rest target (evalRvalue store frame value))
-    | Syntax::Rvalue.convert a b => (assignEvaluated store frame rest target (evalRvalue store frame value))
-    | Syntax::Rvalue.floatBinary a b c d f => (assignEvaluated store frame rest target (evalRvalue store frame value))
-    | Syntax::Rvalue.floatNeg a b c => (assignEvaluated store frame rest target (evalRvalue store frame value))
-    | Syntax::Rvalue.numeric a b c => (assignEvaluated store frame rest target (evalRvalue store frame value))
-    | Syntax::Rvalue.repeat a b => (assignEvaluated store frame rest target (evalRvalue store frame value))
-    | Syntax::Rvalue.other a b => (assignEvaluated store frame rest target (evalRvalue store frame value)))
+  name: stepFrame,
+  parameters: [fuel : Nat, program : Syntax::Program, store : Syntax::Store, frame : Syntax::Frame, block : Syntax::Block],
+  result: Moved,
+  body: (match (nthStatement (project block statements) (project frame statement))
+    | Option.some statement => (match statement
+      | Syntax::Statement.assign target value => (match value
+        | Syntax::Rvalue.allocate inner => (match (evalOperand store frame inner)
+          | Evaluated.stop outcome => (ctor Moved.stop outcome)
+          | Evaluated.found initial => (assignHere (allocate store initial) frame target (ctor Evaluated.found (ctor Syntax::Value.pointer (ctor Syntax::Root.heap (heapSize store)) (nil Nat)))))
+        | Syntax::Rvalue.native name ops => (match (evalOperands store frame ops)
+          | EvaluatedList.stop outcome => (ctor Moved.stop outcome)
+          | EvaluatedList.found values => (ctor Moved.stop (ctor Syntax::Outcome.native (ctor Syntax::Resumption.atAssign) (nativeCall program name values target (ctor Option.none [Nat]) (ctor Option.none [Nat]) (project (project frame activation) caller) fuel (withTop store frame)))))
+        | Syntax::Rvalue.value a => (assignHere store frame target (evalRvalue store frame value))
+        | Syntax::Rvalue.address a => (assignHere store frame target (evalRvalue store frame value))
+        | Syntax::Rvalue.binary a b c => (assignHere store frame target (evalRvalue store frame value))
+        | Syntax::Rvalue.unary a b => (assignHere store frame target (evalRvalue store frame value))
+        | Syntax::Rvalue.discriminant a b => (assignHere store frame target (evalRvalue store frame value))
+        | Syntax::Rvalue.kind a b => (assignHere store frame target (evalRvalue store frame value))
+        | Syntax::Rvalue.aggregate a b => (assignHere store frame target (evalRvalue store frame value))
+        | Syntax::Rvalue.convert a b => (assignHere store frame target (evalRvalue store frame value))
+        | Syntax::Rvalue.floatBinary a b c d f => (assignHere store frame target (evalRvalue store frame value))
+        | Syntax::Rvalue.floatNeg a b c => (assignHere store frame target (evalRvalue store frame value))
+        | Syntax::Rvalue.numeric a b c => (assignHere store frame target (evalRvalue store frame value))
+        | Syntax::Rvalue.repeat a b => (assignHere store frame target (evalRvalue store frame value))
+        | Syntax::Rvalue.other a b => (assignHere store frame target (evalRvalue store frame value)))
+      | Syntax::Statement.marker kind => (ctor Moved.advanced store (advanceFrame frame))
+      | Syntax::Statement.other kind text => (ctor Moved.stop (ctor Syntax::Outcome.undefined kind)))
+    | Option.none => (evalTerminator fuel program store frame (project block terminator)))
 }
 
 definition{
-  name: evalStatement,
-  parameters: [program : Syntax::Program, store : Syntax::Store, frame : Syntax::Frame, rest : (List Syntax::Frame), statement : Syntax::Statement],
-  result: Syntax::Outcome,
-  body: (match statement
-    | Syntax::Statement.assign target value => (evalAssign program store frame rest target value)
-    | Syntax::Statement.marker kind => (ctor Syntax::Outcome.running (withStack store (cons (advanceFrame frame) rest) (project store height)))
-    | Syntax::Statement.other kind text => (ctor Syntax::Outcome.undefined kind))
+  name: blockOf,
+  parameters: [frame : Syntax::Frame],
+  result: (Option Syntax::Block),
+  body: (nthBlock (project (project (project frame activation) body) blocks) (project frame block))
 }
 
 definition{
-  name: withFuel,
-  parameters: [call : Syntax::NativeCall, fuel : Nat],
-  result: Syntax::NativeCall,
-  body: (record Syntax::NativeCall {program := (project call program), name := (project call name), args := (project call args), destination := (project call destination), target := (project call target), unwind := (project call unwind), site := (project call site), fuel := fuel, store := (project call store)})
+  name: missingBlock,
+  parameters: [],
+  result: Syntax::Outcome,
+  body: (ctor Syntax::Outcome.ub "a jump to a block the body does not have")
+}
+
+inductive{
+  name: Loaded,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: found, fields: [Syntax::Frame, Syntax::Block]}, {name: stop, fields: [Syntax::Outcome]}]
+}
+
+definition{
+  name: loadTop,
+  parameters: [store : Syntax::Store],
+  result: Loaded,
+  body: (match (project store frames)
+    | List.nil => (ctor Loaded.stop (ctor Syntax::Outcome.ub "a step with no frame"))
+    | List.cons frame rest => (match (blockOf frame)
+      | Option.none => (ctor Loaded.stop (missingBlock))
+      | Option.some block => (ctor Loaded.found frame block)))
+}
+
+definition{
+  name: spend,
+  parameters: [fuel : Nat, outcome : Syntax::Outcome],
+  result: Syntax::Outcome,
+  body: (match fuel
+    | Nat.zero => (ctor Syntax::Outcome.exhausted)
+    | Nat.succ rest => outcome)
 }
 
 definition{
   name: stepStore,
   parameters: [program : Syntax::Program, store : Syntax::Store],
   result: Syntax::Outcome,
-  body: (match (project store frames)
-    | List.nil => (ctor Syntax::Outcome.ub "a step with no frame")
-    | List.cons frame rest => (match (nthBlock (project (project (project frame activation) body) blocks) (project frame block))
-      | Option.none => (ctor Syntax::Outcome.ub "a jump to a block the body does not have")
-      | Option.some block => (match (nthStatement (project block statements) (project frame statement))
-        | Option.some statement => (evalStatement program store frame rest statement)
-        | Option.none => (evalTerminator program store frame rest (project block terminator)))))
+  body: (match (loadTop store)
+    | Loaded.stop outcome => outcome
+    | Loaded.found frame block => (movedOutcome (stepFrame 0 program store frame block)))
+}
+
+definition{
+  name: runFrame,
+  parameters: [fuel : Nat, program : Syntax::Program, store : Syntax::Store, frame : Syntax::Frame, block : Syntax::Block],
+  result: Syntax::Outcome,
+  body: (match fuel
+    | Nat.zero => (ctor Syntax::Outcome.exhausted)
+    | Nat.succ rest => (match (stepFrame rest program store frame block)
+      | Moved.advanced after next => (runFrame rest program after next block)
+      | Moved.jumped after next => (match (blockOf next)
+        | Option.none => (spend rest (missingBlock))
+        | Option.some target => (runFrame rest program after next target))
+      | Moved.stop outcome => (match outcome
+        | Syntax::Outcome.running next => (match (loadTop next)
+          | Loaded.stop stopped => (spend rest stopped)
+          | Loaded.found top target => (runFrame rest program next top target))
+        | Syntax::Outcome.returned value => outcome
+        | Syntax::Outcome.raised value => outcome
+        | Syntax::Outcome.effect operation args waiting => outcome
+        | Syntax::Outcome.native resumption call => outcome
+        | Syntax::Outcome.ub reason => outcome
+        | Syntax::Outcome.undefined kind => outcome
+        | Syntax::Outcome.unlinked path => outcome
+        | Syntax::Outcome.aborted => outcome
+        | Syntax::Outcome.exhausted => outcome))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: resumeFrame,
+  parameters: [fuel : Nat, program : Syntax::Program, store : Syntax::Store, frame : Syntax::Frame],
+  result: Syntax::Outcome,
+  body: (match (blockOf frame)
+    | Option.none => (spend fuel (missingBlock))
+    | Option.some block => (runFrame fuel program store frame block))
 }
 
 definition{
   name: runStore,
   parameters: [fuel : Nat, program : Syntax::Program, store : Syntax::Store],
   result: Syntax::Outcome,
-  body: (match fuel
-    | Nat.zero => (ctor Syntax::Outcome.exhausted)
-    | Nat.succ rest => (match (stepStore program store)
-      | Syntax::Outcome.running next => (runStore rest program next)
-      | Syntax::Outcome.returned value => (ctor Syntax::Outcome.returned value)
-      | Syntax::Outcome.raised value => (ctor Syntax::Outcome.raised value)
-      | Syntax::Outcome.effect operation args waiting => (ctor Syntax::Outcome.effect operation args waiting)
-      | Syntax::Outcome.native resumption call => (ctor Syntax::Outcome.native resumption (withFuel call rest))
-      | Syntax::Outcome.ub reason => (ctor Syntax::Outcome.ub reason)
-      | Syntax::Outcome.undefined kind => (ctor Syntax::Outcome.undefined kind)
-      | Syntax::Outcome.unlinked path => (ctor Syntax::Outcome.unlinked path)
-      | Syntax::Outcome.aborted => (ctor Syntax::Outcome.aborted)
-      | Syntax::Outcome.exhausted => (ctor Syntax::Outcome.exhausted))),
-  recursive_argument: fuel
+  body: (match (project store frames)
+    | List.nil => (spend fuel (ctor Syntax::Outcome.ub "a step with no frame"))
+    | List.cons frame rest => (resumeFrame fuel program store frame))
+}
+
+definition{
+  name: runMoved,
+  parameters: [fuel : Nat, program : Syntax::Program, moved : Moved],
+  result: Syntax::Outcome,
+  body: (match moved
+    | Moved.advanced store frame => (resumeFrame fuel program store frame)
+    | Moved.jumped store frame => (resumeFrame fuel program store frame)
+    | Moved.stop outcome => (match outcome
+      | Syntax::Outcome.running next => (runStore fuel program next)
+      | Syntax::Outcome.returned value => outcome
+      | Syntax::Outcome.raised value => outcome
+      | Syntax::Outcome.effect operation args waiting => outcome
+      | Syntax::Outcome.native resumption call => outcome
+      | Syntax::Outcome.ub reason => outcome
+      | Syntax::Outcome.undefined kind => outcome
+      | Syntax::Outcome.unlinked path => outcome
+      | Syntax::Outcome.aborted => outcome
+      | Syntax::Outcome.exhausted => outcome))
 }
 
 definition{
   name: pendingHost,
   parameters: [store : Syntax::Store],
   result: (Option Syntax::Call),
-  body: (match (project store frames)
-    | List.nil => (ctor Option.none [Syntax::Call])
-    | List.cons frame rest => (match (nthBlock (project (project (project frame activation) body) blocks) (project frame block))
-      | Option.none => (ctor Option.none [Syntax::Call])
-      | Option.some block => (match (nthStatement (project block statements) (project frame statement))
-        | Option.some statement => (ctor Option.none [Syntax::Call])
-        | Option.none => (match (project block terminator)
-          | Syntax::Terminator.call call => (match (project call callee)
-            | Syntax::Callee.host operation => (ctor Option.some [Syntax::Call] call)
-            | Syntax::Callee.body path => (ctor Option.none [Syntax::Call])
-            | Syntax::Callee.value op => (ctor Option.none [Syntax::Call])
-            | Syntax::Callee.bound name => (ctor Option.none [Syntax::Call])
-            | Syntax::Callee.native name => (ctor Option.none [Syntax::Call]))
-          | Syntax::Terminator.jump b => (ctor Option.none [Syntax::Call])
-          | Syntax::Terminator.switch op arms otherwise => (ctor Option.none [Syntax::Call])
-          | Syntax::Terminator.whenKind ops kind target otherwise => (ctor Option.none [Syntax::Call])
-          | Syntax::Terminator.exit => (ctor Option.none [Syntax::Call])
-          | Syntax::Terminator.unreachable => (ctor Option.none [Syntax::Call])
-          | Syntax::Terminator.check c e p b => (ctor Option.none [Syntax::Call])
-          | Syntax::Terminator.raise op => (ctor Option.none [Syntax::Call])
-          | Syntax::Terminator.other kind text => (ctor Option.none [Syntax::Call])))))
+  body: (match (loadTop store)
+    | Loaded.stop outcome => (ctor Option.none [Syntax::Call])
+    | Loaded.found frame block => (match (nthStatement (project block statements) (project frame statement))
+      | Option.some statement => (ctor Option.none [Syntax::Call])
+      | Option.none => (match (project block terminator)
+        | Syntax::Terminator.call call => (match (project call callee)
+          | Syntax::Callee.host operation => (ctor Option.some [Syntax::Call] call)
+          | Syntax::Callee.body path => (ctor Option.none [Syntax::Call])
+          | Syntax::Callee.value op => (ctor Option.none [Syntax::Call])
+          | Syntax::Callee.bound name => (ctor Option.none [Syntax::Call])
+          | Syntax::Callee.native name => (ctor Option.none [Syntax::Call]))
+        | Syntax::Terminator.jump b => (ctor Option.none [Syntax::Call])
+        | Syntax::Terminator.switch op arms otherwise => (ctor Option.none [Syntax::Call])
+        | Syntax::Terminator.whenKind ops kind target otherwise => (ctor Option.none [Syntax::Call])
+        | Syntax::Terminator.exit => (ctor Option.none [Syntax::Call])
+        | Syntax::Terminator.unreachable => (ctor Option.none [Syntax::Call])
+        | Syntax::Terminator.check c e p b => (ctor Option.none [Syntax::Call])
+        | Syntax::Terminator.raise op => (ctor Option.none [Syntax::Call])
+        | Syntax::Terminator.other kind text => (ctor Option.none [Syntax::Call]))))
 }
 
 definition{
@@ -2081,53 +2177,40 @@ definition{
   result: Syntax::Outcome,
   body: (match (pendingHost store)
     | Option.none => (ctor Syntax::Outcome.ub "a resume of a store that waits on no host call")
-    | Option.some call => (match (finishCall store (project call destination) (project call target) value)
-      | Syntax::Outcome.running next => (runStore fuel program next)
-      | Syntax::Outcome.returned v => (ctor Syntax::Outcome.returned v)
-      | Syntax::Outcome.raised v => (ctor Syntax::Outcome.raised v)
-      | Syntax::Outcome.effect operation args waiting => (ctor Syntax::Outcome.effect operation args waiting)
-      | Syntax::Outcome.native resumption pending => (ctor Syntax::Outcome.native resumption pending)
-      | Syntax::Outcome.ub reason => (ctor Syntax::Outcome.ub reason)
-      | Syntax::Outcome.undefined kind => (ctor Syntax::Outcome.undefined kind)
-      | Syntax::Outcome.unlinked path => (ctor Syntax::Outcome.unlinked path)
-      | Syntax::Outcome.aborted => (ctor Syntax::Outcome.aborted)
-      | Syntax::Outcome.exhausted => (ctor Syntax::Outcome.exhausted)))
+    | Option.some call => (runMoved fuel program (finishMoved store (project call destination) (project call target) value)))
+}
+
+definition{
+  name: nativeMoved,
+  parameters: [resumption : Syntax::Resumption, call : Syntax::NativeCall, answer : Syntax::Native],
+  result: Moved,
+  body: (match answer
+    | Syntax::Native.done result after => (match resumption
+      | Syntax::Resumption.atCall => (finishMoved after (project call destination) (project call target) result)
+      | Syntax::Resumption.atAssign => (ctor Moved.stop (assignValue after (project call destination) result))
+      | Syntax::Resumption.atReturn => (match (project after frames)
+        | List.nil => (ctor Moved.stop (returnNoFrame))
+        | List.cons again below => (returnInto after again below result)))
+    | Syntax::Native.resume after => (ctor Moved.stop (ctor Syntax::Outcome.running after))
+    | Syntax::Native.raised payload after => (match resumption
+      | Syntax::Resumption.atCall => (ctor Moved.stop (raiseAt after (project call unwind) payload))
+      | Syntax::Resumption.atAssign => (ctor Moved.stop (raiseFrom after payload))
+      | Syntax::Resumption.atReturn => (ctor Moved.stop (raiseFrom after payload)))
+    | Syntax::Native.stop outcome => (ctor Moved.stop outcome))
 }
 
 definition{
   name: nativeAnswer,
   parameters: [resumption : Syntax::Resumption, call : Syntax::NativeCall, answer : Syntax::Native],
   result: Syntax::Outcome,
-  body: (match answer
-    | Syntax::Native.done result after => (match resumption
-      | Syntax::Resumption.atCall => (finishCall after (project call destination) (project call target) result)
-      | Syntax::Resumption.atAssign => (assignValue after (project call destination) result)
-      | Syntax::Resumption.atReturn => (match (project after frames)
-        | List.nil => (returnNoFrame)
-        | List.cons again below => (returnInto after again below result)))
-    | Syntax::Native.resume after => (ctor Syntax::Outcome.running after)
-    | Syntax::Native.raised payload after => (match resumption
-      | Syntax::Resumption.atCall => (raiseAt after (project call unwind) payload)
-      | Syntax::Resumption.atAssign => (raiseFrom after payload)
-      | Syntax::Resumption.atReturn => (raiseFrom after payload))
-    | Syntax::Native.stop outcome => outcome)
+  body: (movedOutcome (nativeMoved resumption call answer))
 }
 
 definition{
   name: resumeNative,
   parameters: [fuel : Nat, program : Syntax::Program, resumption : Syntax::Resumption, call : Syntax::NativeCall, answer : Syntax::Native],
   result: Syntax::Outcome,
-  body: (match (nativeAnswer resumption call answer)
-    | Syntax::Outcome.running next => (runStore fuel program next)
-    | Syntax::Outcome.returned v => (ctor Syntax::Outcome.returned v)
-    | Syntax::Outcome.raised v => (ctor Syntax::Outcome.raised v)
-    | Syntax::Outcome.effect operation args waiting => (ctor Syntax::Outcome.effect operation args waiting)
-    | Syntax::Outcome.native again pending => (ctor Syntax::Outcome.native again pending)
-    | Syntax::Outcome.ub reason => (ctor Syntax::Outcome.ub reason)
-    | Syntax::Outcome.undefined kind => (ctor Syntax::Outcome.undefined kind)
-    | Syntax::Outcome.unlinked path => (ctor Syntax::Outcome.unlinked path)
-    | Syntax::Outcome.aborted => (ctor Syntax::Outcome.aborted)
-    | Syntax::Outcome.exhausted => (ctor Syntax::Outcome.exhausted))
+  body: (runMoved fuel program (nativeMoved resumption call answer))
 }
 
 definition{

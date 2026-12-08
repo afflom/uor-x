@@ -73,7 +73,9 @@ sh tools/verify.sh core          # the kernel scope, then the equation scope on 
   expected), `raise operand`, `other kind text`.
 * `Call {destination, callee, args, context, target, unwind, onReturn, site}`.
   `unwind = some b`: a raise in the callee lands in block `b` of the caller,
-  and the raised value is written to `b`'s `catch` place.
+  and the raised value is written to `b`'s `catch` place. `context` is
+  evaluated when the call enters a body, whose frame keeps it; a native or
+  host call has none to read and does not evaluate it.
 * `Callee`: `body path`, `value operand` (a `function` or a `closure`; a
   closure's captures are passed as one leading `tuple` argument), `bound name`
   (resolved through `Program.dictionary`), `native name` (stops with
@@ -122,12 +124,24 @@ Activation {body, destination, target, unwind, onReturn, context, caller}`, so
 a step rebuilds a four-field frame and shares the activation.
 `withTopBody store body` gives the top frame another body (a host that keeps a
 store and starts each unit there with its own entry).
+The run loop (`runFrame fuel program store frame block`) holds the top frame
+and its current block apart from the store: a step (`stepFrame`) gives the
+frame it moved to (`Moved.advanced` within the block, `Moved.jumped` to
+another, whose block is looked up once) or stops (`Moved.stop`), and the
+store's own top frame is left stale meanwhile. The frame is folded back
+(`withTop store frame`) only where the whole store is read or handed on: a
+call, a return, a raise, a native or host call, an assignment or a read that
+`placeOf` locates, and the `running` outcome of `stepStore`. A call pushes
+only its caller under the entered frame (`pushAbove`) and the loop goes on in
+the callee; a return lands in the caller's locals and drops the returning
+frame (`returnInto`), and the loop goes on in the caller. A native's or a host
+call's answer lands in the waiting frame and the loop goes on from it
+(`finishMoved`, `nativeMoved`, `runMoved`), without rebuilding the store.
 A statement is evaluated against the top frame it was stepped from: a place
 that is one of that frame's locals under field, downcast, index and
 constant-index-from-the-start projections (`stepsHere`) is read and written in its locals
-directly, and the store is rebuilt once with the advanced frame (a call's
-result lands in its caller's locals the same way); a local with no
-projection is read and written without building steps. A deref of one of the
+directly (a call's result lands in its caller's locals the same way); a local
+with no projection is read and written without building steps. A deref of one of the
 frame's locals (`*l` followed by such projections) takes its location from the
 pointer at once (`derefHere`, in `placeOf`), and a write through a pointer to
 the same frame's local lands in its locals; any other place (a deref of a deref,
@@ -206,6 +220,7 @@ UorXCore.Eval::run (fuel : Nat) (program : Program) (path : String)
                    (args : List Value) : Outcome
 UorXCore.Eval::runStore fuel program store     -- run on from a store
 UorXCore.Eval::stepStore program store         -- one step, reads no fuel
+                                               --   (a native it stops at carries fuel 0)
 ```
 
 ## Structure (`UorXCore.Structure`)
