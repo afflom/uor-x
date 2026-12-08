@@ -696,7 +696,7 @@ fn find_body(bodies: &V, path: &V, field: u32) -> V {
 }
 
 // ---- uor-x's jets of JavaScript's pure leaves (app/host/program.mjs JETS): Js.Number roundRatio, Js.Runtime
-// keyMatches and Js.Values utf8Units. Each follows its definition term by term on the guest's integers,
+// keyMatches and critLeaf, and Js.Values utf8Units. Each follows its definition term by term on the guest's integers,
 // so it gives the model's value for every input. The constants each definition reads (Js.Constants) are not this
 // file's: the program passes them after the call's own arguments (JETS `extra`), in the order the jet names them.
 
@@ -834,6 +834,37 @@ fn key_matches(vs: &V, key: &V, int: u32) -> V {
         }
         vs = v[1].clone();
         key = k[1].clone();
+    }
+}
+
+/// `crit_leaf` (uor-x's jet of Js.Runtime critLeaf): the node of the crit-bit trie `t` that `key`'s units lead to, at
+/// most `fuel` inner nodes down. An inner node is a `Value.tuple` whose fields begin `Value.int place _ threshold`,
+/// then the zero and the one child; it leads to the one child when the key's unit at `place` (its code plus one, zero
+/// past the key's end) is at least `threshold`. Any other value, or the node where the fuel runs out, is where the walk
+/// ends. `tuple` and `int` are the tags of `Value.tuple` and `Value.int`, whose first field is the place.
+fn crit_leaf(fuel: &V, t: &V, key: &V, tuple: u32, int: u32) -> V {
+    const PLACE: usize = 0;
+    let (mut fuel, mut t) = (fuel.clone(), t.clone());
+    loop {
+        fuel = match spend(&fuel) {
+            Some(rest) => rest,
+            None => return t,
+        };
+        let fields = match &t {
+            V::Ctor(tag, parts) if *tag == tuple => parts[0].clone(),
+            _ => return t,
+        };
+        let next = match (item(&fields, 0), item(&fields, 1), item(&fields, 2)) {
+            (Some(V::Ctor(tag, bit)), Some(zero), Some(one)) if tag == int => {
+                let unit = match small(&bit[PLACE]).and_then(|at| usize::try_from(at).ok()).and_then(|at| item(key, at)) {
+                    Some(code) => plus(&code, &V::Num(1)),
+                    None => V::Num(0),
+                };
+                if at_most(&bit[INT_MAGNITUDE], &unit) { one } else { zero }
+            }
+            _ => return t,
+        };
+        t = next;
     }
 }
 
@@ -1493,6 +1524,7 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         operation::UTF8_UNITS => utf8_units(&v[0], bytes(&v[1]), &v[2], &Utf8::of(&v[3..])),
         operation::KEY_MATCHES => key_matches(&v[0], &v[1], tag(&given(v, 2))),
         operation::SHORTEST_GO => shortest_go(&v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &Decimal::of(&v[6..])),
+        operation::CRIT_LEAF => crit_leaf(&v[0], &v[1], &v[2], tag(&given(v, 3)), tag(&given(v, 4))),
         operation::UNITS_IN => units_in(&v[0], &v[1], &v[2], &v[3], &Shapes::of(&v[4..]), tag(&given(v, 6))),
         _ => trap(),
     }
