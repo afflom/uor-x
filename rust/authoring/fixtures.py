@@ -26,10 +26,9 @@ import json, pathlib, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC, FIX = ROOT / 'src', ROOT / 'fixtures'
 sys.path.insert(0, str(ROOT.parent / 'tools'))
-from project import TITLE, write  # noqa: E402
+from project import GLOSSARIES, TITLE, write  # noqa: E402
 
-HEAD = ('\\begin{lexlean}{%s}\n\\useglossary{lexlean.std.bool@1.2.0}\n\\useglossary{lexlean.std.nat@1.2.0}\n'
-        '%s\\title{' + TITLE + '}\n\\begin{semanticmodule}\n')
+HEAD = '\\begin{lexlean}{%s}\n' + GLOSSARIES + '%s\\title{' + TITLE + '}\n\\begin{semanticmodule}\n'
 TAIL = '\\end{semanticmodule}\n\\end{lexlean}\n'
 STRUCTURE = 'UorXCore.Structure::'
 # The laws of Rust's evaluation: proved in their own scope, not with the model or the fixtures.

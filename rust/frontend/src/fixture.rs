@@ -24,7 +24,7 @@ use serde::Serialize;
 
 use crate::embed::{
     definition, frame, mir_ctor, mir_name, mir_string, no_span, pretty, replace_dir, Embedding,
-    Form, Listed, BODIES_JSON, GLOSSARIES, MIR, UORX_TITLE,
+    Form, Listed, BODIES_JSON, MIR,
 };
 use crate::structure::{Module, Structure};
 use crate::vectors::{Scalar, Vectors};
@@ -126,8 +126,11 @@ fn module(name: &str, imports: &[String], decls: &[String]) -> String {
         .iter()
         .map(|m| format!("\\importmodule{{{m}}}\n"))
         .collect();
+    let frame = crate::embed::uorx_frame();
     format!(
-        "\\begin{{lexlean}}{{{name}}}\n{GLOSSARIES}{imports}\\title{{{UORX_TITLE}}}\n\\begin{{semanticmodule}}\n{}\n\\end{{semanticmodule}}\n\\end{{lexlean}}\n",
+        "\\begin{{lexlean}}{{{name}}}\n{}{imports}\\title{{{}}}\n\\begin{{semanticmodule}}\n{}\n\\end{{semanticmodule}}\n\\end{{lexlean}}\n",
+        frame.glossaries(),
+        frame.title,
         decls.join("\n\n")
     )
 }

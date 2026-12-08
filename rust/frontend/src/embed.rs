@@ -3751,26 +3751,57 @@ pub enum Form {
     UorX,
 }
 
-/// The title every module of the rust package carries.
-pub(crate) const UORX_TITLE: &str = "Natural number addition";
+/// The frame every uor-x module carries (`tools/module.toml`, which says
+/// why): the glossaries it uses and its title.
+#[derive(serde::Deserialize)]
+pub(crate) struct ModuleFrame {
+    glossaries: Vec<String>,
+    pub(crate) title: String,
+}
 
-/// The glossaries every written module uses.
-pub(crate) const GLOSSARIES: &str =
-    "\\useglossary{lexlean.std.bool@1.2.0}\n\\useglossary{lexlean.std.nat@1.2.0}\n";
+impl ModuleFrame {
+    /// Its `\\useglossary` lines.
+    pub(crate) fn glossaries(&self) -> String {
+        useglossaries(self.glossaries.iter().map(String::as_str))
+    }
+}
+
+/// uor-x's module frame, read from `tools/module.toml`.
+pub(crate) fn uorx_frame() -> &'static ModuleFrame {
+    static READ: std::sync::OnceLock<ModuleFrame> = std::sync::OnceLock::new();
+    READ.get_or_init(|| {
+        toml::from_str(include_str!("../../../tools/module.toml"))
+            .expect("tools/module.toml: a glossaries list and a title")
+    })
+}
+
+/// The `\\useglossary` lines of `glossaries`.
+fn useglossaries<'a>(glossaries: impl Iterator<Item = &'a str>) -> String {
+    glossaries.map(|g| format!("\\useglossary{{{g}}}\n")).collect()
+}
+
+/// UORust's body-module frame (`uorust embed`): its glossaries, its own
+/// glossary last, and its title.
+const UORUST_GLOSSARIES: &[&str] = &[
+    "lexlean.std.bool@1.2.0",
+    "lexlean.std.nat@1.2.0",
+    "uorust.mir@1.0.0",
+];
+const UORUST_TITLE: &str = "Embedded MIR bodies";
 
 /// A body module: `decls` framed as module `name`, importing the datatype's
 /// module, in `form`'s naming. UORust's frame imports its prelude too.
 pub(crate) fn frame(form: Form, name: &str, decls: &str) -> String {
-    let (glossary, prelude, title) = match form {
+    let (glossaries, prelude, title) = match form {
         Form::Uorust => (
-            "\\useglossary{uorust.mir@1.0.0}\n",
+            useglossaries(UORUST_GLOSSARIES.iter().copied()),
             format!("\\importmodule{{{}}}\n", crate::lift::PRELUDE),
-            "Embedded MIR bodies",
+            UORUST_TITLE,
         ),
-        Form::UorX => ("", String::new(), UORX_TITLE),
+        Form::UorX => (uorx_frame().glossaries(), String::new(), uorx_frame().title.as_str()),
     };
     format!(
-        "\\begin{{lexlean}}{{{name}}}\n{GLOSSARIES}{glossary}\\importmodule{{{MIR}}}\n{prelude}\
+        "\\begin{{lexlean}}{{{name}}}\n{glossaries}\\importmodule{{{MIR}}}\n{prelude}\
          \\title{{{title}}}\n\\begin{{semanticmodule}}\n{decls}\n\\end{{semanticmodule}}\n\\end{{lexlean}}\n"
     )
 }

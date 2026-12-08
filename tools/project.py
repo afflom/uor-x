@@ -30,14 +30,11 @@ LANGUAGE = "1.2"
 # TOML 1.0 (Integer): integers are 64-bit signed, so the widest is 2^63 - 1.
 TOML_INTEGER_BITS = 64
 WIDEST = 2 ** (TOML_INTEGER_BITS - 1) - 1
-# The title of every uor-x module, generated or written. A title is a phrase of the glossaries the module uses
-# (LexLean SPEC.md 15.3: label-words, type-nouns, nominal entries). core, facets, js and rust are source packages
-# of app, and a package's manifest declares only builtin glossaries (SPEC.md, "The manifest of a package"), so no
-# member can load a titles glossary of its own; the builtin ones (lexlean.std.nat, .bool, .int, core's) name
-# natural numbers, booleans, integers and proof steps, none what a module of ours holds. This phrase, of
-# lexlean.std.nat (type-noun "Natural number", label-word "addition"), is the one every module carries.
+# The frame every uor-x module carries (tools/module.toml says why): its title, and its glossaries' lines.
 # js/frontend/emit-lex.mjs (TITLE) writes the same.
-TITLE = "Natural number addition"
+FRAME = tomllib.loads((TOOLS / "module.toml").read_text())
+TITLE = FRAME["title"]
+GLOSSARIES = "".join("\\useglossary{%s}\n" % g for g in FRAME["glossaries"])
 
 # A LexLean string literal of a text (LexLean SPEC.md, the surface lexer's quoted string: `"` and `\` escaped,
 # `\uXXXX` four hexadecimal digits for one UTF-16 code unit, no raw control character). TeX's comment sign, the

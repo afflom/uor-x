@@ -1,0 +1,11 @@
+# The frame of every module uor-x writes, generated or by hand: the glossaries it uses and its title. Read by
+# tools/project.py (TITLE, GLOSSARIES), the generators that use it, and the Rust front end (rust/frontend).
+#
+# A title is a phrase of the glossaries the module uses (LexLean SPEC.md 15.3: label-words, type-nouns, nominal
+# entries). core, facets, js and rust are source packages of app, and a package's manifest declares only builtin
+# glossaries (SPEC.md, "The manifest of a package"), so no member can load a titles glossary of its own; the builtin
+# ones (lexlean.std.nat, .bool, .int, core's) name natural numbers, booleans, integers and proof steps, none what a
+# module of ours holds. This phrase, of lexlean.std.nat (type-noun "Natural number", label-word "addition"), is the
+# one every module carries.
+glossaries = ["lexlean.std.bool@1.2.0", "lexlean.std.nat@1.2.0"]
+title = "Natural number addition"

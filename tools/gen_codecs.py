@@ -27,7 +27,7 @@ Set the output's axiom policies with tools/verify.sh.
 """
 import json, sys
 
-from project import TITLE, string_literal
+from project import GLOSSARIES, TITLE, string_literal
 
 TERM_MODULE = "App.Decode.Term"
 TERM = f"{TERM_MODULE}::Term"
@@ -152,7 +152,7 @@ def render(d):
 
 
 def module_text(name, imports, prelude, body):
-    head = f"\\begin{{lexlean}}{{{name}}}\n\\useglossary{{lexlean.std.bool@1.2.0}}\n\\useglossary{{lexlean.std.nat@1.2.0}}\n"
+    head = f"\\begin{{lexlean}}{{{name}}}\n{GLOSSARIES}"
     head += "".join(f"\\importmodule{{{i}}}\n" for i in imports) + f"\\title{{{TITLE}}}\n\\begin{{semanticmodule}}\n"
     return head + prelude + body + "\\end{semanticmodule}\n\\end{lexlean}\n"
 
