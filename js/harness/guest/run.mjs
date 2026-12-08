@@ -8,7 +8,9 @@
 // program's fuel is measured on the guest the first time its root, library
 // and program are seen, and kept by κ in STORE with the answers
 // (app/host/check.mjs fuelToFinish), so a run again on the same roots reads
-// both back, and an interrupted run resumes. Prints
+// both back, and an interrupted run resumes. The answers the workers give are
+// read by LexLean here, all that have come in at once, and each reading is
+// kept by κ in STORE too (app/host/check.mjs readAnswers). Prints
 // path<TAB>agrees|DIFFERS<TAB>fuel<TAB>milliseconds per program, then a
 // summary. A program whose response differs must be listed, with its
 // explanation, in corpus/differences.tsv (path<TAB>explanation); the run exits
@@ -22,7 +24,12 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { CORPUS, unescape } from "../expected.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const host = path.join(here, "../../../app/host");
+const load = (m) => import(pathToFileURL(path.join(host, m)).href);
+const { readAnswers } = await load("check.mjs");
+const { folderStore } = await load("verdant.mjs");
 const [catalogFile, storeDir, ...named] = process.argv.slice(2);
+const store = folderStore(storeDir);
 
 /** A table of the corpus: path<TAB>value per line, values escaped (harness/expected.mjs). */
 function readTable(name) {
@@ -46,7 +53,7 @@ for (const f of files) if (!expected.has(f)) throw new Error(`${f} has no expect
 // JS string (Js.Values: adt "string", its length, a Braun tree of its UTF-16
 // units, index 0 at the root, odd indices left, even right); "fail" and
 // `undefined <construct>` when the model refuses the program.
-const { BYTE_BITS } = await import(pathToFileURL(path.join(here, "../../../app/host/octet.mjs")).href);
+const { BYTE_BITS } = await load("octet.mjs");
 const UNIT_TYPE = "u" + Uint16Array.BYTES_PER_ELEMENT * BYTE_BITS;
 const braun = (units) =>
   units.length === 0 ? "()"
@@ -57,9 +64,32 @@ const observedResponse = (text) => {
 };
 const responseFor = (file) => (refused.has(file) ? `fail undefined ${refused.get(file)}` : observedResponse(expected.get(file)));
 
-// one worker per processor, each taking the next program when it is free
+// The answers come in from the workers, read in batches: whatever came in
+// while LexLean read the batch before is the next batch.
 const model = new Map();
+let root = null;
+const unread = [];
+let reading = null;
+function readUnread() {
+  const batch = unread.splice(0);
+  const vectors = readAnswers(batch, root, store);
+  batch.forEach((got, i) => {
+    const [vector, ...more] = vectors[i];
+    if (!vector || more.length) throw new Error(`${got.file} answers ${vectors[i].length} vectors for its one test`);
+    model.set(got.file, vector.response);
+    console.log(`${got.file}\t${vector.response === responseFor(got.file) ? "agrees" : "DIFFERS"}\t${got.fuel}\t${got.ms}`);
+  });
+  reading = null;
+}
+const toRead = (got) => {
+  unread.push({ ...got, file: path.relative(CORPUS, got.file) });
+  reading ??= setImmediate(readUnread);
+};
+
+// one worker per processor, each taking the next program when it is free,
+// with the fuel the last program took as a guess of its own
 const queue = [...files];
+let guess;
 const workers = Array.from({ length: Math.min(os.availableParallelism(), queue.length) }, () =>
   new Promise((resolve, reject) => {
     const worker = fork(path.join(here, "worker.mjs"), [catalogFile, storeDir]);
@@ -67,19 +97,20 @@ const workers = Array.from({ length: Math.min(os.availableParallelism(), queue.l
     const next = () => {
       const file = (running = queue.shift());
       if (file === undefined) return worker.disconnect();
-      worker.send({ file: path.join(CORPUS, file) });
+      worker.send({ file: path.join(CORPUS, file), guess });
     };
     worker.on("message", (got) => {
-      if (!got.ready) {
-        const file = path.relative(CORPUS, got.file);
-        model.set(file, got.response);
-        console.log(`${file}\t${got.response === responseFor(file) ? "agrees" : "DIFFERS"}\t${got.fuel}\t${got.ms}`);
+      if (got.ready) root = got.root;
+      else {
+        guess = got.fuel;
+        toRead(got);
       }
       next();
     });
     worker.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`a worker exited with ${code}${running ? ` running ${running}` : ""}`))));
   }));
 await Promise.all(workers);
+readUnread();
 
 const differ = files.filter((f) => model.get(f) !== responseFor(f));
 const unexplained = differ.filter((f) => !explained.has(f));

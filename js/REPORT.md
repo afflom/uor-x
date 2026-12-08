@@ -79,18 +79,24 @@ programs named) through the javascript κ-root on uor-x's evaluator guest
 `uor.load` from the κ store. A program is a unit (`app/host/unit.mjs`) whose
 one definition is its script term; its first round carries the bodies it
 names (`unitLoads`); its vectors answer is read back by LexLean
-(`app/host/model.mjs vectorsOf`) and compared with the response the expected
+(`app/host/model.mjs vectorsOfAnswers`) and compared with the response the expected
 outcome gives (node's observer text as a JS string value, or the refusal).
 
 No fuel is stated. Each program runs with the least fuel, a power of two,
 with which it finishes, measured on the guest as `roots.sh` measures its own
-check units (`app/host/check.mjs fuelToFinish`): doubled from 1 while its
-response is still the one it gives with no fuel. The fuel is a pure function
-of the root, the library and the program, so the store keeps it under their
-κ beside the answers: a run again on the same roots reads both back, and a
-change to the lowering or to core measures again only the programs whose
-root it changes. LexLean reads each distinct answer once (runs that stop
-alike give the same answer whatever their fuel).
+check units (`app/host/check.mjs fuelToFinish`): it finishes when its
+response is no longer the one it gives with no fuel, and more fuel never
+changes a finished outcome, so the search starts from the fuel the last
+program took (most take alike) and doubles while the program does not
+finish, halves while it still does; with no guess it doubles from 1. The
+fuel is a pure function of the root, the library and the program, so the
+store keeps it under their κ beside the answers: a run again on the same
+roots reads both back, and a change to the lowering or to core measures again
+only the programs whose root it changes. The measure compares answers, not
+responses (a unit of one test), so LexLean reads only each program's final
+answer: the runner reads all the answers that have come in in one LexLean
+run, and keeps each reading by κ in the store
+(`app/host/check.mjs readAnswers`).
 
 - **All 181 programs agree on the guest**: 172 with node, and the 9 that use
   regular expressions are refused as expected.

@@ -53,35 +53,50 @@ function readerScope() {
 }
 
 /**
- * The module `name` that `bytes` hold (a LexLean module an answer carries), as LexLean reads it: written under its
- * module path into this process's own source root of the host's project, snapshotted alone, and removed.
+ * The modules that `held` hold ({ name, bytes }: LexLean modules answers carry, their names distinct), as LexLean
+ * reads them: each written under its module path into this process's own source root of the host's project, all
+ * snapshotted in one LexLean run (its start and lock paid once), and removed.
  */
-export function readModule(name, bytes) {
+export function readModules(held) {
   const scope = readerScope();
-  const path = join(READER, ...name.split(".")) + ".lex.tex";
-  const file = join(WORKSPACE, HOST, path);
+  const paths = held.map(({ name }) => join(READER, ...name.split(".")) + ".lex.tex");
+  if (new Set(paths).size !== paths.length) throw new Error("two modules to read have one name");
+  const files = paths.map((path) => join(WORKSPACE, HOST, path));
   try {
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, bytes);
-    const read = JSON.parse(lexlean(HOST, scope, ["snapshot", path]));
-    const module = read.modules.find((m) => m.name === name);
-    if (!module) throw new Error(`LexLean read no module ${name}`);
-    return module;
+    held.forEach(({ bytes }, i) => {
+      mkdirSync(dirname(files[i]), { recursive: true });
+      writeFileSync(files[i], bytes);
+    });
+    const read = new Map(JSON.parse(lexlean(HOST, scope, ["snapshot", ...paths])).modules.map((m) => [m.name, m]));
+    return held.map(({ name }) => {
+      if (!read.has(name)) throw new Error(`LexLean read no module ${name}`);
+      return read.get(name);
+    });
   } finally {
-    rmSync(file, { force: true });
+    for (const file of files) rmSync(file, { force: true });
   }
 }
 
-/**
- * The acceptance vectors a vectors facet answer holds, as [{ request, response }] texts: its module (App.Generate
- * names it `<unit>.Vectors` for a unit named in module form) read by LexLean, and its acceptanceVectors evaluated as data.
- */
-export function vectorsOf(answer, unit) {
-  const module = readModule(`${unit}.Vectors`, answer);
+/** The module `name` that `bytes` hold, as LexLean reads it (readModules). */
+export const readModule = (name, bytes) => readModules([{ name, bytes }])[0];
+
+// The acceptance vectors of a vectors module LexLean read, as [{ request, response }] texts.
+function vectorsIn(module) {
   const definition = module.declarations.find((d) => d.kind === "definition" && d.linked_ir.name === "acceptanceVectors");
-  if (!definition) throw new Error(`${unit}.Vectors holds no acceptanceVectors`);
+  if (!definition) throw new Error(`${module.name} holds no acceptanceVectors`);
   return data(definition.linked_ir.body).map((v) => ({ request: v.request.toString(), response: v.response.toString() }));
 }
+/** The module that the vectors facet answer of the unit `unit` holds: App.Generate names it `<unit>.Vectors`, for a unit named in module form. */
+const vectorsModule = (unit) => `${unit}.Vectors`;
+
+/**
+ * The acceptance vectors a vectors facet answer holds, as [{ request, response }] texts: its module read by LexLean,
+ * and its acceptanceVectors evaluated as data.
+ */
+export const vectorsOf = (answer, unit) => vectorsIn(readModule(vectorsModule(unit), answer));
+
+/** The acceptance vectors of each of `answers` ({ answer, unit }, the units' names distinct), read in one LexLean run (vectorsOf). */
+export const vectorsOfAnswers = (answers) => readModules(answers.map(({ answer, unit }) => ({ name: vectorsModule(unit), bytes: answer }))).map(vectorsIn);
 
 /**
  * The bytes of every source the snapshot's modules `names` were read from, keyed as LexLean names them

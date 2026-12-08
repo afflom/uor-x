@@ -7,10 +7,14 @@
 // checkpoint (the prelude's realm already made). The first round carries the
 // bodies the program names (frontend/library.mjs unitLoads). Each program runs
 // with the least fuel with which it finishes (app/host/check.mjs fuelToFinish):
-// measured on the guest the first time, then kept by κ in STORE with the
-// answers, so a program answered before is read back.
+// measured on the guest the first time, from a guess (run.mjs gives the fuel
+// the last program measured took: most programs take alike), then kept by κ
+// in STORE with the answers, so a program answered before is read back.
 //   node harness/guest/worker.mjs CATALOG STORE   (forked by run.mjs)
-// Each message { file } is answered with { file, fuel, response, ms }.
+// The first message says { ready, root }, the root's κ. Each message
+// { file, guess } is answered with { file, unit, fuel, answer, ms }: `answer`
+// the κ of the answer, kept in STORE, for run.mjs to read with LexLean (the
+// vectors module <unit>.Vectors), many at once.
 // UORX_TRACE=1 prints each request round; UORX_REQUESTS=DIR writes each
 // program's request to DIR/<name>.request, for
 // app/host/profile.mjs CATALOG STORE PROFILE_GUEST javascript FILE.
@@ -19,7 +23,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { MODULE, scriptValue } from "../../frontend/emit-lex.mjs";
 import { unitLoads } from "../../frontend/library.mjs";
-import { arenaOf } from "../../frontend/to-lex.mjs";
+import { arenaOf, scriptName } from "../../frontend/to-lex.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const host = path.join(here, "../../../app/host");
@@ -27,7 +31,7 @@ const load = (m) => import(pathToFileURL(path.join(host, m)).href);
 const { container } = await load("unit.mjs");
 const { VECTORS, fuelToFinish } = await load("check.mjs");
 const { folderStore, openCatalog } = await load("verdant.mjs");
-const { leanModuleOf, vectorsOf } = await load("model.mjs");
+const { leanModuleOf } = await load("model.mjs");
 const { build } = await load("term.mjs");
 
 // the root, library and checkpoint the catalog names for JavaScript
@@ -38,54 +42,47 @@ const round = process.env.UORX_TRACE
   ? (request, answer, ms) => console.error(`  ${request.length} bytes in ${ms} ms -> ${new TextDecoder().decode(answer).split("\n", 1)[0]}`)
   : null;
 
-// The unit, in module form so that its vectors answer is the module
-// <UNIT>.Vectors; its program is the script, its one test js/main (the
-// program's main() under the observer).
+// A program's unit is named in module form, letters and digits that begin
+// with a capital (App.Generate moduleName keeps such a name as it is): UNIT
+// and the program's name in the corpus. So its vectors answer is the module
+// <unit>.Vectors, and the answers of many programs can be read together. Its
+// program is the script, its one test js/main (the program's main() under the
+// observer).
 const UNIT = "Corpus";
 const TESTS = [{ name: "main", body: "js/main", expectsPanic: false }];
 // The script's type, as the unit packs it (app/host/packed.mjs).
 const SCRIPT = build.type(leanModuleOf("js", MODULE), "Script");
 
-// The response each answer read so far holds, by the answer's text: runs that
-// stop alike (or finish alike) give the same answer whatever their fuel, so
-// LexLean reads it once.
-const read = new Map();
-function responseOf(answer) {
-  const key = new TextDecoder().decode(answer);
-  if (!read.has(key)) {
-    const vectors = vectorsOf(answer, UNIT);
-    if (vectors.length !== TESTS.length) throw new Error(`${vectors.length} vectors for ${TESTS.length} tests`);
-    read.set(key, vectors[0].response);
-  }
-  return read.get(key);
-}
-
-/** The request of `file`'s unit, run with `fuel`. */
-function requestOf(arena, fuel) {
-  const program = { module: MODULE, name: "program", body: scriptValue(arena), type: SCRIPT };
-  const bytes = container({ name: UNIT, language: "javascript", defines: [program], program: program.name, testList: TESTS, fuel });
+/** The request of the unit `name` of the script `script`, run with `fuel`. */
+function requestOf(name, script, fuel) {
+  const program = { module: MODULE, name: "program", body: script, type: SCRIPT };
+  const bytes = container({ name, language: "javascript", defines: [program], program: program.name, testList: TESTS, fuel });
   return Buffer.concat([Buffer.from(VECTORS + "\n"), bytes]);
 }
 
 /**
- * `file`'s response with the least fuel with which it finishes (app/host/check.mjs fuelToFinish), measured on the
- * guest the first time the root, library and program are seen and then read back from the store.
+ * `file`'s unit name, and its answer with the least fuel with which it finishes (app/host/check.mjs fuelToFinish),
+ * measured on the guest from `guess` (a power of two, or none) the first time the root, library and program are seen
+ * and then read back from the store. The unit has one test, so its answer holds one response and differs from another answer just when the response
+ * does: the answers stand for the responses, and none is read while the fuel is measured.
  */
-async function run(file) {
+async function run(file, guess) {
   const arena = arenaOf(file, true);
   const preload = unitLoads(arena);
+  const name = scriptName(file);
+  const unit = `${UNIT}${name[0].toUpperCase()}${name.slice(1)}`;
+  const script = scriptValue(arena);
   const attempt = async (fuel) => {
-    const request = requestOf(arena, fuel);
-    if (process.env.UORX_REQUESTS) fs.writeFileSync(path.join(process.env.UORX_REQUESTS, path.basename(file) + ".request"), request);
-    const response = responseOf(await root.answer(request, { preload, round }));
-    return { got: response, responses: [response] };
+    const answer = await root.answer(requestOf(unit, script, fuel), { preload, round });
+    return { got: answer, responses: [new TextDecoder().decode(answer)] };
   };
-  const { fuel, got } = await fuelToFinish({ root: root.root, checkpoint: root.checkpoint, library: root.library, unfuelled: requestOf(arena, 0) }, store, attempt);
-  return { fuel, response: got };
+  const { fuel, got } = await fuelToFinish({ root: root.root, checkpoint: root.checkpoint, library: root.library, unfuelled: requestOf(unit, script, 0) }, store, attempt, guess);
+  if (process.env.UORX_REQUESTS) fs.writeFileSync(path.join(process.env.UORX_REQUESTS, path.basename(file) + ".request"), requestOf(unit, script, fuel));
+  return { unit, fuel, answer: store.put(got) };
 }
 
-process.on("message", async ({ file }) => {
+process.on("message", async ({ file, guess }) => {
   const started = Date.now();
-  process.send({ file, ...(await run(file)), ms: Date.now() - started });
+  process.send({ file, ...(await run(file, guess)), ms: Date.now() - started });
 });
-process.send({ ready: true });
+process.send({ ready: true, root: root.root });

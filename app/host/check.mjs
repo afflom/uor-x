@@ -20,7 +20,7 @@ import { kappa } from "prism-code";
 import { resolve } from "node:path";
 import { container, definesOf } from "./unit.mjs";
 import { withLibrary } from "./library.mjs";
-import { vectorsOf } from "./model.mjs";
+import { vectorsOf, vectorsOfAnswers } from "./model.mjs";
 import { referenceAnswer } from "./reference.mjs";
 
 export const CHECKS = new URL("./examples/checks.json", import.meta.url);
@@ -56,6 +56,31 @@ async function answerOf(root, library, { request, preload }) {
 
 /** The responses of a vectors `answer` of the unit `name`. */
 const responsesOf = (answer, name) => vectorsOf(answer, name).map((v) => v.response);
+/**
+ * The acceptance vectors of each of `answers` ({ answer, unit }: `answer` the κ of a vectors answer of the root `root`,
+ * kept in `store`; `unit` its unit's name, a name no other unit of `answers` has). Reading an answer is a function of
+ * its bytes and of the model they name, the root's, so each reading is kept by κ in `store`, and the answers not read
+ * before are read together, in one LexLean run (host/model.mjs vectorsOfAnswers).
+ */
+export function readAnswers(answers, root, store) {
+  const keyOf = (answer) => kappa(new TextEncoder().encode(`uor-x/vectors/1\n${root}\n${answer}`));
+  const keptOf = (answer) => {
+    const label = store.bound(keyOf(answer));
+    const kept = label && store.get(label);
+    return kept && kappa(kept) === label ? JSON.parse(new TextDecoder().decode(kept)) : null;
+  };
+  const unread = [...new Map(answers.filter(({ answer }) => !keptOf(answer)).map((a) => [a.answer, a])).values()];
+  const bytesOf = (answer) => {
+    const bytes = store.get(answer);
+    if (!bytes || kappa(bytes) !== answer) throw new Error(`the κ store holds no answer ${answer}`);
+    return bytes;
+  };
+  if (unread.length) {
+    const read = vectorsOfAnswers(unread.map(({ answer, unit }) => ({ answer: bytesOf(answer), unit })));
+    unread.forEach(({ answer }, i) => store.bind(keyOf(answer), store.put(new TextEncoder().encode(JSON.stringify(read[i])))));
+  }
+  return answers.map(({ answer }) => keptOf(answer));
+}
 /** True when `responses` hold tests and every one passes. */
 const passes = (responses) => responses.length > 0 && responses.every((r) => r.startsWith(PASS));
 
