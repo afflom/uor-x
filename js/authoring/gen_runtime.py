@@ -1027,11 +1027,13 @@ def name_byte(i):
 
 
 def chained(rows, call_of, fallback):
-    """Dispatch on a name: a decision tree over the bytes of its UTF-8
-    encoding bs (at each node, a binary search on the byte at the position that
-    best separates the remaining names), so a lookup costs a few byte tests
-    and one string comparison instead of one comparison per name. The tree is
-    one expression, so a level costs its byte read and its tests, and no call."""
+    """Dispatch on a name: a binary search on its length (a primitive on the
+    name itself), then, among the names of that length, a decision tree over
+    the bytes of its UTF-8 encoding bs (at each node, a binary search on the
+    byte at the position that best separates the remaining names), so a lookup
+    costs a few tests and one string comparison instead of one comparison per
+    name, and encodes the name only when another name has its length. The tree
+    is one expression, so a level costs its read and its tests, and no call."""
     def byte(nm, i):
         b = nm.encode("utf-8")
         return b[i] if i < len(b) else VALUE["byteLimit"]
@@ -1053,9 +1055,34 @@ def chained(rows, call_of, fallback):
             bound = "(Js.Constants::byteLimit)" if vs[mid] == VALUE["byteLimit"] else vs[mid]  # past a name's end
             return f"(if ({x} <? {bound}) then {search(vs[:mid])} else {search(vs[mid:])})"
         return f"(let {x} : Nat := {name_byte(best)}; {search(vals)})"
+    # A group of names of one length is told apart by comparing the name with
+    # each in turn, unless the byte tree costs less: its encoding, a byte read
+    # and a test per level, and one comparison (each cost its count of terms).
+    encode = "(let bs : Bytes := (prim utf8_encode name : Bytes); "
+    cost = lambda expr: expr.count("(")
+    equal = cost(f"(if (prim equal name {string('')} : Bool) then  else )")
+    level = cost(f"(let x : Nat := {name_byte(0)}; (if (x <? 0) then  else ))")
+
+    def by_bytes(group):
+        if len(group) * equal <= cost(encode) + level * (len(group) - 1).bit_length() + equal:
+            out = fallback
+            for name, d in reversed(group):
+                out = f"(if (prim equal name {string(name)} : Bool) then {call_of(d)} else {out})"
+            return out
+        return f"{encode}{node(group, 0)})"
     if not rows:
         return fallback
-    return f"(let bs : Bytes := (prim utf8_encode name : Bytes); {node(list(rows), 0)})"
+    lengths = {}
+    for r in rows:
+        lengths.setdefault(len(r[0]), []).append(r)
+    ns = sorted(lengths)
+
+    def by_length(vs):
+        if len(vs) == 1:
+            return by_bytes(lengths[vs[0]])
+        mid = len(vs) // 2
+        return f"(if (n <? {vs[mid]}) then {by_length(vs[:mid])} else {by_length(vs[mid:])})"
+    return f"(let n : Nat := (prim length name : Nat); {by_length(ns)})"
 for name, body in BUILTINS:
     if body is None:
         continue
