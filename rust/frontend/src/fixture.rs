@@ -39,6 +39,9 @@ const CASE: &str = "uorx-case ";
 /// The namespace of core's structure datatypes.
 const STRUCTURE: &str = "UorXCore.Structure::";
 
+/// The namespace of core's Bits, whose `bytes` writes a text's UTF-8.
+const BITS: &str = "UorXCore.Bits::";
+
 /// A case body's blocks: the call of the case's body, then the exit it
 /// returns to.
 const CALL_BLOCK: usize = 0;
@@ -135,10 +138,9 @@ fn module(name: &str, imports: &[String], decls: &[String]) -> String {
     )
 }
 
-/// Bytes as a LexLean byte literal.
-fn hex_bytes(text: &str) -> String {
-    let hex: String = text.bytes().map(|b| format!("{b:02x}")).collect();
-    format!("0x{hex}")
+/// The Bytes of a text: its LexLean string, as UTF-8 (core's `Bits::bytes`).
+fn text_bytes(text: &str) -> String {
+    format!("({BITS}bytes {})", mir_string(text))
 }
 
 fn boolean(b: bool) -> &'static str {
@@ -515,13 +517,13 @@ fn unit(prefix: &str, s: &Structure) -> String {
             format!(
                 "(record {} {{name := {}, version := {}, ecosystem := (ctor {}Ecosystem.{}), source := {}, checksum := {}, license := {}, dependencies := {}, local := {}}})",
                 st("Package"),
-                hex_bytes(&p.name),
-                hex_bytes(&p.version),
+                text_bytes(&p.name),
+                text_bytes(&p.version),
                 STRUCTURE,
                 p.ecosystem,
-                hex_bytes(&p.source),
+                text_bytes(&p.source),
                 checksum(&p.checksum.kind, &p.checksum.hex),
-                hex_bytes(&p.license),
+                text_bytes(&p.license),
                 cons_list(&deps, "Nat"),
                 boolean(p.local),
             )
@@ -531,7 +533,7 @@ fn unit(prefix: &str, s: &Structure) -> String {
         .targets
         .iter()
         .map(|t| {
-            let roots: Vec<String> = t.roots.iter().map(|r| hex_bytes(r)).collect();
+            let roots: Vec<String> = t.roots.iter().map(|r| text_bytes(r)).collect();
             let settings: Vec<String> = t
                 .settings
                 .iter()
@@ -539,16 +541,16 @@ fn unit(prefix: &str, s: &Structure) -> String {
                     format!(
                         "(record {} {{key := {}, value := {}}})",
                         st("Setting"),
-                        hex_bytes(&x.key),
-                        hex_bytes(&x.value)
+                        text_bytes(&x.key),
+                        text_bytes(&x.value)
                     )
                 })
                 .collect();
             format!(
                 "(record {} {{name := {}, kind := {}, roots := {}, settings := {}}})",
                 st("Target"),
-                hex_bytes(&t.name),
-                hex_bytes(&t.kind),
+                text_bytes(&t.name),
+                text_bytes(&t.kind),
                 cons_list(&roots, "Bytes"),
                 cons_list(&settings, &st("Setting")),
             )
@@ -562,7 +564,7 @@ fn unit(prefix: &str, s: &Structure) -> String {
             format!(
                 "(record {} {{path := {}, package := {}, target := {}, bodies := {}}})",
                 st("Module"),
-                hex_bytes(&m.path),
+                text_bytes(&m.path),
                 m.package,
                 m.target,
                 cons_list(&bodies, "String"),
@@ -590,10 +592,10 @@ fn unit(prefix: &str, s: &Structure) -> String {
             &format!(
                 "(record {} {{name := {}, version := {}, namespace := {}, created := {}, root := {}, packages := {}, targets := {}, modules := {}, effects := (UorXCore.Census::hostCalls (Lower::lower ({prefix}Identity::program))), tests := (tests)}})",
                 st("Structure"),
-                hex_bytes(&s.name),
-                hex_bytes(&s.version),
-                hex_bytes(&s.namespace),
-                hex_bytes(&s.created),
+                text_bytes(&s.name),
+                text_bytes(&s.version),
+                text_bytes(&s.namespace),
+                text_bytes(&s.created),
                 s.root,
                 cons_list(&packages, &st("Package")),
                 cons_list(&targets, &st("Target")),
@@ -604,6 +606,7 @@ fn unit(prefix: &str, s: &Structure) -> String {
     let imports: Vec<String> = [
         format!("{prefix}Identity"),
         "Lower".into(),
+        "UorXCore.Bits".into(),
         "UorXCore.Census".into(),
         "UorXCore.Structure".into(),
     ]
@@ -629,8 +632,7 @@ mod tests {
             module_file("RustLibrary.B0ee1"),
             "RustLibrary/B0ee1.lex.tex"
         );
-        assert_eq!(hex_bytes("ab"), "0x6162");
-        assert_eq!(hex_bytes(""), "0x");
+        assert_eq!(text_bytes("a%"), "(UorXCore.Bits::bytes \"a\\u0025\")");
     }
 
     #[test]
