@@ -2745,9 +2745,7 @@ definition{
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
     | Option.some i => (match (elementAt store a i)
-    | Option.none => (match (keyCodes store b)
-      | Codes.failed n => n
-      | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
+    | Option.none => (let key : (List Nat) := (Js.Number::decimalCodes i); (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done v store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
@@ -2834,9 +2832,7 @@ definition{
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
     | Option.some i => (match (elementAt store a i)
-    | Option.none => (match (keyCodes store b)
-      | Codes.failed n => n
-      | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
+    | Option.none => (let key : (List Nat) := (Js.Number::decimalCodes i); (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
@@ -3240,7 +3236,7 @@ definition{
   result: (List UorXCore.Syntax::Value),
   body: (match count
     | Nat.zero => (nil UorXCore.Syntax::Value)
-    | Nat.succ r => (cons (jsString (Js.Number::numberToString (Js.Number::fromNat i))) (indexKeys r (i + 1)))),
+    | Nat.succ r => (cons (jsString (Js.Number::decimalCodes i)) (indexKeys r (i + 1)))),
   recursive_argument: count
 }
 
@@ -3250,19 +3246,19 @@ definition{
   result: (List UorXCore.Syntax::Value),
   body: (match es
     | List.nil => (nil UorXCore.Syntax::Value)
-    | List.cons h t => (match h
-    | UorXCore.Syntax::Value.int u690 u691 u692 => (cons (jsString (Js.Number::numberToString (Js.Number::fromNat i))) (presentIndexKeys t (i + 1)))
-    | UorXCore.Syntax::Value.boolean u693 => (cons (jsString (Js.Number::numberToString (Js.Number::fromNat i))) (presentIndexKeys t (i + 1)))
-    | UorXCore.Syntax::Value.character u694 => (cons (jsString (Js.Number::numberToString (Js.Number::fromNat i))) (presentIndexKeys t (i + 1)))
-    | UorXCore.Syntax::Value.unit => (cons (jsString (Js.Number::numberToString (Js.Number::fromNat i))) (presentIndexKeys t (i + 1)))
-    | UorXCore.Syntax::Value.tuple u695 => (cons (jsString (Js.Number::numberToString (Js.Number::fromNat i))) (presentIndexKeys t (i + 1)))
-    | UorXCore.Syntax::Value.adt u696 u697 u698 => (cons (jsString (Js.Number::numberToString (Js.Number::fromNat i))) (presentIndexKeys t (i + 1)))
-    | UorXCore.Syntax::Value.pointer u699 u700 => (cons (jsString (Js.Number::numberToString (Js.Number::fromNat i))) (presentIndexKeys t (i + 1)))
-    | UorXCore.Syntax::Value.reference u701 => (cons (jsString (Js.Number::numberToString (Js.Number::fromNat i))) (presentIndexKeys t (i + 1)))
-    | UorXCore.Syntax::Value.function u702 => (cons (jsString (Js.Number::numberToString (Js.Number::fromNat i))) (presentIndexKeys t (i + 1)))
-    | UorXCore.Syntax::Value.closure u703 u704 => (cons (jsString (Js.Number::numberToString (Js.Number::fromNat i))) (presentIndexKeys t (i + 1)))
-    | UorXCore.Syntax::Value.text u705 => (cons (jsString (Js.Number::numberToString (Js.Number::fromNat i))) (presentIndexKeys t (i + 1)))
-    | UorXCore.Syntax::Value.uninit => (presentIndexKeys t (i + 1)))),
+    | List.cons h t => (let rest : (List UorXCore.Syntax::Value) := (presentIndexKeys t (i + 1)); (match h
+    | UorXCore.Syntax::Value.int u690 u691 u692 => (cons (jsString (Js.Number::decimalCodes i)) rest)
+    | UorXCore.Syntax::Value.boolean u693 => (cons (jsString (Js.Number::decimalCodes i)) rest)
+    | UorXCore.Syntax::Value.character u694 => (cons (jsString (Js.Number::decimalCodes i)) rest)
+    | UorXCore.Syntax::Value.unit => (cons (jsString (Js.Number::decimalCodes i)) rest)
+    | UorXCore.Syntax::Value.tuple u695 => (cons (jsString (Js.Number::decimalCodes i)) rest)
+    | UorXCore.Syntax::Value.adt u696 u697 u698 => (cons (jsString (Js.Number::decimalCodes i)) rest)
+    | UorXCore.Syntax::Value.pointer u699 u700 => (cons (jsString (Js.Number::decimalCodes i)) rest)
+    | UorXCore.Syntax::Value.reference u701 => (cons (jsString (Js.Number::decimalCodes i)) rest)
+    | UorXCore.Syntax::Value.function u702 => (cons (jsString (Js.Number::decimalCodes i)) rest)
+    | UorXCore.Syntax::Value.closure u703 u704 => (cons (jsString (Js.Number::decimalCodes i)) rest)
+    | UorXCore.Syntax::Value.text u705 => (cons (jsString (Js.Number::decimalCodes i)) rest)
+    | UorXCore.Syntax::Value.uninit => rest))),
   recursive_argument: es
 }
 

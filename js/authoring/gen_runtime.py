@@ -797,16 +797,20 @@ def read_prop(found):
     """js.getProp's body, the value it finds (not a getter's) given to `found`:
     an element at a number key is read without the key's text"""
     return match("b", V, {"int": (["bw", "bs", "bx"], match("(numberIndex bx)", "Option", {
-        "some": (["i"], match("(elementAt store a i)", "Option", {"some": (["v"], done(found("v"))), "none": ([], read_keyed(found))})),
+        "some": (["i"], match("(elementAt store a i)", "Option", {"some": (["v"], done(found("v"))), "none": ([], let("key", LN, f"({N}decimalCodes i)", read_key(found)))})),
         "none": ([], read_keyed(found))}))}, default=read_keyed(found))
 
 
+def read_key(found):
+    """js.getProp's body by the key's text, `key`"""
+    return (f"(if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key {units('read')})) else " + match("(getFrom store a key)", "Got", {
+        "value": (["v"], done(found("v"))), "missing": ([], done(UNDEF)),
+        "getter": (["g", "recv"], f"(if ((kindOf g) =? (Js.Constants::kindUndefined)) then {done(UNDEF)} else (pushCall call store g recv (nil {V})))")}) + ")")
+
+
 def read_keyed(found):
-    """js.getProp's body by the key's text"""
-    return with_codes("(keyCodes store b)", "key",
-                      f"(if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key {units('read')})) else " + match("(getFrom store a key)", "Got", {
-                          "value": (["v"], done(found("v"))), "missing": ([], done(UNDEF)),
-                          "getter": (["g", "recv"], f"(if ((kindOf g) =? (Js.Constants::kindUndefined)) then {done(UNDEF)} else (pushCall call store g recv (nil {V})))")}) + ")")
+    """js.getProp's body by the key's text, found by keyCodes (an index's text is its decimal, numberIndex)"""
+    return with_codes("(keyCodes store b)", "key", read_key(found))
 
 
 native("js.getProp", read_prop(lambda v: v))
@@ -925,11 +929,11 @@ native("js.constructThis", f"(if ((isCallable store a) && (not ((project (objAt 
 native("js.constructResult", done("(if ((kindOf a) =? (Js.Constants::kindObject)) then a else b)"))
 # for-in: the enumerable string keys of the object and its prototypes
 D(definition("indexKeys", [("count", "Nat"), ("i", "Nat")], LV,
-             f"(match count\n    | Nat.zero => (nil {V})\n    | Nat.succ r => (cons (jsString ({N}numberToString ({N}fromNat i))) (indexKeys r (i + 1))))", recursive="count"))
+             f"(match count\n    | Nat.zero => (nil {V})\n    | Nat.succ r => (cons (jsString ({N}decimalCodes i)) (indexKeys r (i + 1))))", recursive="count"))
 D(definition("presentIndexKeys", [("es", LV), ("i", "Nat")], LV,
              match("es", "List", {"nil": ([], f"(nil {V})"),
-                                   "cons": (["h", "t"], match("h", V, {"uninit": ([], "(presentIndexKeys t (i + 1))")},
-                                                              default=f"(cons (jsString ({N}numberToString ({N}fromNat i))) (presentIndexKeys t (i + 1)))"))}),
+                                   "cons": (["h", "t"], let("rest", LV, "(presentIndexKeys t (i + 1))", match("h", V, {"uninit": ([], "rest")},
+                                                                                                                default=f"(cons (jsString ({N}decimalCodes i)) rest)")))}),
              recursive="es"))
 # integer-like keys first, ascending; then the others in insertion order
 D(definition("insertIndex", [("n", "Nat"), ("key", LN), ("sorted", LV)], LV,
