@@ -244,7 +244,9 @@ Each one is derived from the input, or comes from a named source:
 * **Reading a module.** `host/model.mjs` reads a module an answer carries in a LexLean scope of its own process
   (`tools/project.py --beside`), so no reader waits on another, and nothing is timed.
 * **Core.** Core fixes no width, size or fuel: widths and float formats are the program's types, the decimal
-  base is the length of `UorXCore.Bits::decimalGlyphs`, and its checks run with measured fuel (core/INTERFACE.md).
+  base is the length of `UorXCore.Bits::decimalGlyphs`, every bit pattern's radix is `Bits::binaryRadix` (IEEE 754's
+  radix for binary formats), a Braun tree's branching is `Eval::braunBranches`, and its checks run with measured fuel
+  (core/INTERFACE.md).
 * **Runs.** `tools/verify.sh` runs until LexLean reports nothing but axiom policies to set, with no clock. The policies
   it tries are the sets of Lean's standard axioms as prism-code names them (`STANDARD_AXIOMS`), and each round tries
   one more per refused declaration (`tools/axioms.mjs`), so there are at most as many rounds as such sets.
