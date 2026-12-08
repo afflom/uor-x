@@ -7,7 +7,8 @@
 set -e
 W="$(cd "$(dirname "$0")/.." && pwd)"
 member=$1; store=${2:-$W/store}
-python3 "$W/tools/project.py" --equations "$W/$member"
 set -- $(python3 "$W/tools/project.py" --equations-scope "$W/$member")
+[ $# -gt 0 ] || { echo "$member has no equation modules" >&2; exit 1; }
+python3 "$W/tools/project.py" --equations "$W/$member"
 sh "$W/tools/lx.sh" "$member" --project "$1" check --all
 node "$W/app/host/equations.mjs" "$member" "$1" "$2" "$store"

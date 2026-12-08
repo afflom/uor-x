@@ -22,7 +22,7 @@ import { CATALOG_SCHEMA, storeModel, openRoot } from "./kappa.mjs";
 import { CHECKS, checkUnits, leastFuel, requestOf, warmState } from "./check.mjs";
 import { bodiesOfModules, openLibrary, storeLibrary } from "./library.mjs";
 import { PROJECT, sourcesOf, substitute } from "./model.mjs";
-import { folderStore, openKappa, ROOT_OF } from "./verdant.mjs";
+import { folderStore, openKappa, rootOf } from "./verdant.mjs";
 
 // Each language's library bodies (host/library.mjs), read through LexLean: rust's are the RustLibrary modules of its
 // fixtures project, js's the Js.Library module its front end writes from the prelude.
@@ -64,7 +64,7 @@ for (const language of languages) {
   const { total, passed } = await opened.acceptance();
   if (passed !== total) throw new Error(`${name}: ${passed} of ${total} acceptance vectors pass`);
   console.log(`${name}: root ${made.root}, ${made.objects} objects, ${passed} of ${total} vectors`);
-  const units = checks.filter((u) => language === ALL || (ROOT_OF[u.language] ?? u.language) === language);
+  const units = checks.filter((u) => language === ALL || rootOf(u.language) === language);
   let checkpoint = null;
   let fuels = new Map();
   if (opened.session) {

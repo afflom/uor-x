@@ -304,11 +304,11 @@ export async function openRoot(label, store) {
     }
     return { total: vectors.length, passed };
   };
-  let sessionModule = null;
+  let checkpointGuest = null;
   const open = async (state = null) => {
     if (!root.session) throw new Error(`the root ${label} has no session`);
-    sessionModule ??= await compileGuest(guestFor(CHECKPOINT_CONTRACT), grantOf(null), CHECKPOINT_CONTRACT);
-    const instance = new WebAssembly.Instance(sessionModule, {});
+    checkpointGuest ??= await compileGuest(guestFor(CHECKPOINT_CONTRACT), grantOf(null), CHECKPOINT_CONTRACT);
+    const instance = new WebAssembly.Instance(checkpointGuest, {});
     if (state) restoreState(instance, state);
     return {
       step: async (request) => {

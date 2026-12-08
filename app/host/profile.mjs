@@ -17,7 +17,7 @@ import { CATALOG_SCHEMA, programOf } from "./kappa.mjs";
 import { LAYOUT, WORD as PROGRAM_WORD, wordsOf } from "./program.mjs";
 import { linkGuest } from "./link.mjs";
 import { openLibrary, withLibrary } from "./library.mjs";
-import { folderStore, ROOT_OF } from "./verdant.mjs";
+import { folderStore, rootOf } from "./verdant.mjs";
 import { CHECKS, requestOf } from "./check.mjs";
 
 const WORD = 8; // the profiling guest writes each count, and the answer's length, as a little-endian u64
@@ -39,7 +39,7 @@ if (rest.length === 1) {
 }
 const index = catalog.libraries?.[language];
 const library = index ? openLibrary(index, store) : null;
-const name = catalog.roots[ROOT_OF[language] ?? language] ? (ROOT_OF[language] ?? language) : "all";
+const name = catalog.roots[rootOf(language)] ? rootOf(language) : "all";
 const { encoded: program } = programOf(catalog.roots[name], store);
 const checkpoint = catalog.checkpoints?.[name];
 const evaluator = readFileSync(guestPath);

@@ -10,7 +10,7 @@
 import { readFileSync } from "node:fs";
 import { snapshotOf } from "./kappa.mjs";
 import { journey } from "./prism.mjs";
-import { folderStore, ROOT_OF } from "./verdant.mjs";
+import { folderStore, rootOf } from "./verdant.mjs";
 
 const { modelProgram } = await journey("model-eval.mjs");
 
@@ -23,7 +23,7 @@ export function referenceAnswer(snapshot, request) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [catalogPath, storeDir, language, requestFile] = process.argv.slice(2);
   const { roots } = JSON.parse(readFileSync(catalogPath, "utf8"));
-  const label = roots[ROOT_OF[language] ?? language] ?? roots.all;
+  const label = roots[rootOf(language)] ?? roots.all;
   const { snapshot } = snapshotOf(label, folderStore(storeDir));
   const answer = referenceAnswer(snapshot, new Uint8Array(readFileSync(requestFile)));
   console.log(new TextDecoder().decode(answer));

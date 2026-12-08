@@ -64,7 +64,8 @@ const passes = (responses) => responses.length > 0 && responses.every((r) => r.s
  * `root` with `library`, when `run(u)` answers its variant `u`: the fuel it is checked with, measured rather than
  * stated. A test's response with no fuel at all is that of a run that stopped for want of fuel, and more fuel never
  * changes a finished outcome (core's fuel law), so the fuel is doubled from 1 while some test still gives that
- * response; a test that finishes without passing is refused. The fuel is a pure function of the root, the library
+ * response; a test that finishes without passing is refused. A test that never finishes is not: no fuel shows that
+ * it never will, so a "pass" unit must finish. The fuel is a pure function of the root, the library
  * and the unit, so `store` keeps it under their κ, and a unit measured before is run once, with it. Returns
  * { fuel, got }, `got` what `run` gave for that fuel.
  */
@@ -87,7 +88,8 @@ export async function leastFuel(unit, base, { root, library, store }, run) {
       return { fuel, got };
     }
     const failed = responses.find((r, i) => !r.startsWith(PASS) && r !== starved[i]);
-    if (failed !== undefined || responses.length !== starved.length) throw new Error(`the unit ${unit.name} does not pass: ${failed}`);
+    if (responses.length !== starved.length) throw new Error(`the unit ${unit.name} gives ${responses.length} responses with fuel ${fuel}, ${starved.length} with none`);
+    if (failed !== undefined) throw new Error(`the unit ${unit.name} does not pass: ${failed}`);
   }
 }
 
