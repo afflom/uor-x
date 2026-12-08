@@ -119,8 +119,11 @@ No size below is chosen. Each one comes from a spec, the rule, its data or the h
   where a width doesn't divide them. Fixed 16-byte `pshufb` or `tbl` tables are a 128-bit idea, so they
   aren't the form.
 
-  The E8 embedding, the 12,288-cell complex, the Hopf tower and the seven operators as published explain
-  the structure but do no work in the compiler.
+  The byte-to-class map, the seven operators and the Atlas ISA are settled in docs/uor-answers.md. A byte's
+  class is a per-byte bit computation (bit i is the E8 coordinate eᵢ, bit 0 is ignored, bits 4 and 5 give the
+  modality), and σ, τ and μ lift to bit operations on bytes. The seven operators are prism's composition
+  operators, and they are the rule language's combinators. uor-x's compiled output is the Atlas ISA. The E8
+  embedding, the 12,288-cell complex and the Hopf tower explain the structure but do no work in the compiler.
 
 ## What carries over, adapts or retires
 
@@ -167,13 +170,21 @@ No size below is chosen. Each one comes from a spec, the rule, its data or the h
 
 A κ is the hash of canonical content, and the same κ at every width is the identity rule.
 
-## Open, because only UOR can settle it
+## Settled by UOR study
 
-* **The map from a byte to its class.** The sources give four statements that conflict: `b mod 96`
-  (atlas-12288), an unspecified mix (hologram-cs), an α-resonance evaluation with no values (the Hologram
-  book appendix), and `24·h₂ + 8·d + ℓ` (an unpublished `uor-atlas.md`).
-* **What the seven operators mean for lanes.** The sources give them only as a free monoid with a fold.
-* **"Atlas ISA",** which hologram-compute's ADR-043 names as a future backend and never defines.
+docs/uor-answers.md answers the three points that were open here. Each answer comes from UOR's sources by
+derivation and is checked over every case:
 
-Nothing else in the plan waits on them. Everything else above is settled by derivation from a spec, the
-rule, its data or the host.
+* **The map from a byte to its class.** The α-resonance and label statements are one partition: 32 classes
+  of 4 bytes and 64 of 2. The class is computed from the byte's bits, and atlas-core's E8-equivariant
+  identification numbers it as 24·h₂ + 8·d + ℓ. `b mod 96` is a lossy stand-in that the generators can't act
+  on.
+* **The seven operators** are prism's (ADR-026): compose, parallel_compose, fold_n, tree_fold, first_admit,
+  partition_product and partition_coproduct. Each has a width-free lane meaning, and σ, τ and μ are separate
+  maps on classes.
+* **The Atlas ISA** is hologram-compute's unbuilt future backend. Its instruction set is forced to be the
+  18 `PrimitiveOp`s, the Atlas maps and the seven operators over lanes of any width, which is uor-x's lane
+  rule language.
+
+Everything in the plan is now settled by derivation from a spec, the rule, its data, the host or UOR's
+structure.

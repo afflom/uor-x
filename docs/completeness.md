@@ -50,7 +50,7 @@ not separate work items: a construct lowers once, and every library that uses it
 
 ## L. The lane rule language
 
-- [ ] L1 Define the rule language as a closed LexLean model, with lanes, masks, columns, blocks, fixed-order reductions and host imports at block boundaries. It has a total semantics in which the width is a parameter.
+- [ ] L1 Define the rule language as a closed LexLean model whose combinators are prism's seven operators (docs/uor-answers.md section 2), with lanes, masks, columns, blocks, fixed-order reductions and host imports at block boundaries. It has a total semantics in which the width is a parameter.
 - [ ] L2 The width-1 instance as the reference semantics.
 - [ ] L3 Prove that every width gives the same result as width 1, including masked tails and fixed-order reductions.
 - [ ] L4 Integer lanes at every width the packages need, and float lanes as IEEE bit patterns, both reusing `core/src/Bits` and `core/src/Float`.
@@ -107,8 +107,8 @@ not separate work items: a construct lowers once, and every library that uses it
 
 ## A. Atlas operations that do real work
 
-- [ ] A1 A byte's class as a per-element map. This waits on UOR to fix the byte-to-class map, since the sources give four conflicting statements (docs/plan.md).
-- [ ] A2 σ and τ as lane-uniform index-map permutations and μ as a per-element map, with a modular checksum (R96 style) as a canonical-tree reduction.
+- [ ] A1 A byte's class as a per-element bit computation (docs/uor-answers.md section 1). LexLean theorems over all 256 bytes cover three facts: it is onto the 96 classes with fibres of 4 and 2, it equals the α-resonance partition, and it is equivariant under σ, τ and μ.
+- [ ] A2 σ, τ and μ as their byte lifts (Gray steps on bit pairs, a swap of bits 4 and 5; τ⁴ = xor 0x4E) and as lane permutations on class-ordered columns, with a modular checksum (R96 style) as a canonical-tree reduction.
 - [ ] A3 A class layout with the 3-fold modality as an axis of its own, so that the power-of-two axes take the host's width and predicated tails cover any width that doesn't divide them.
 
 ## X. Retiring the scalar machinery
@@ -135,8 +135,8 @@ Order, from the dependencies: X1, X2, X3, then the rest.
 ## Order
 
 * L1 to L3 come first: the rule language and its width-independence proof are what everything compiles to.
-* Every size is derived (from a spec, the rule, its data or the host). Only A1 waits on outside input.
+* Every size is derived (from a spec, the rule, its data or the host). Nothing waits on outside input.
 * X1 to X3 can run beside L, because they only split and repoint.
 * C1 and C2 next, since the registers make C3 to C9 mechanical. B1, B2 and W1 can start beside them.
 * C3 and C4 (Rust) and C6 to C8 (JS) follow L. W2 to W7 follow C3. B3 to B7 follow B2.
-* A1 waits on UOR. Everything else in A, P and T can run when its inputs exist.
+* A, P and T can run when their inputs exist; A1 is settled in docs/uor-answers.md.
