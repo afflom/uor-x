@@ -1,0 +1,15 @@
+[package]
+name = "uorx-lanes"
+version = "0.1.0"
+edition = "2024"
+description = "The native backend for uor-x lane rules: reads the CPU's vector width at run time and runs a rule by strip-mining."
+publish = false
+
+[[bin]]
+name = "uorx-lanes"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+debug = false
