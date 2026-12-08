@@ -14,7 +14,6 @@ pub(crate) mod site;
 #[allow(dead_code)]
 pub(crate) mod spec;
 pub(crate) mod stdlib;
-pub(crate) mod trips;
 
 use std::path::Path;
 

@@ -76,10 +76,6 @@ fn without_def_ids(text: &str) -> String {
 pub(crate) struct CoreStruct {
     pub(crate) path: String,
     pub(crate) params: Vec<String>,
-    /// The type each type parameter that has one defaults to, as written:
-    /// rustc prints a type with its defaulted arguments left out.
-    #[allow(dead_code)]
-    pub(crate) defaults: BTreeMap<String, String>,
     pub(crate) fields: Vec<(Option<String>, String)>,
     /// For an enum whose variants hold no data, its variants; such an enum
     /// has no fields.
@@ -87,9 +83,6 @@ pub(crate) struct CoreStruct {
     /// For an enum whose variants hold data, each variant and its fields.
     #[allow(clippy::type_complexity)]
     pub(crate) data: Option<Vec<(String, Vec<(Option<String>, String)>)>>,
-    /// Whether such an enum's variants set their own discriminants.
-    #[allow(dead_code)]
-    pub(crate) explicit: bool,
     /// Such an enum's discriminants, in its variants' order, where each is
     /// a literal or follows one.
     /// Each is held as its low 64 bits, two's complement, as `discriminant`
@@ -319,24 +312,6 @@ fn generic_names(g: &syn::Generics) -> Vec<String> {
         .collect()
 }
 
-/// The defaults a declaration's type parameters are given, by parameter,
-/// each as `text` prints a type.
-fn generic_defaults(
-    g: &syn::Generics,
-    text: &dyn Fn(&syn::Type) -> String,
-) -> BTreeMap<String, String> {
-    g.params
-        .iter()
-        .filter_map(|p| match p {
-            syn::GenericParam::Type(t) => t
-                .default
-                .as_ref()
-                .map(|(_, d)| (t.ident.to_string(), text(d))),
-            _ => None,
-        })
-        .collect()
-}
-
 /// Every struct and enum of unit variants of core's source under `root` (the
 /// directory holding `library/core/src`), and every module's `use` names: a
 /// file's module is its path there.
@@ -493,11 +468,9 @@ pub(crate) fn library_decls(root: &Path, krates: &[&str]) -> CoreDecls {
                     out.structs.push(CoreStruct {
                         path: at(st.ident.to_string()),
                         params,
-                        defaults: generic_defaults(&st.generics, &text),
                         fields,
                         variants: None,
                         data: None,
-                        explicit: false,
                         values: None,
                         repr: reprs(&st.attrs),
                         unsized_params: maybe_sized(&st.generics),
@@ -510,11 +483,9 @@ pub(crate) fn library_decls(root: &Path, krates: &[&str]) -> CoreDecls {
                     out.structs.push(CoreStruct {
                         path: at(e.ident.to_string()),
                         params: Vec::new(),
-                        defaults: BTreeMap::new(),
                         fields: Vec::new(),
                         variants: Some(e.variants.iter().map(|v| v.ident.to_string()).collect()),
                         data: None,
-                        explicit: e.variants.iter().any(|v| v.discriminant.is_some()),
                         // Each variant's discriminant, as Rust assigns them:
                         // the literal it sets, or one past the previous.
                         values: {
@@ -611,11 +582,9 @@ pub(crate) fn library_decls(root: &Path, krates: &[&str]) -> CoreDecls {
                     out.structs.push(CoreStruct {
                         path: at(e.ident.to_string()),
                         params: generic_names(&e.generics),
-                        defaults: generic_defaults(&e.generics, &text),
                         fields: Vec::new(),
                         variants: None,
                         data: Some(data),
-                        explicit: e.variants.iter().any(|v| v.discriminant.is_some()),
                         values: None,
                         repr: reprs(&e.attrs),
                         unsized_params: maybe_sized(&e.generics),

@@ -469,37 +469,6 @@ pub(crate) struct Embedded {
     pub(crate) sites: Vec<Site>,
     /// Its key in the program.
     pub(crate) key: String,
-    /// What one run of it costs the evaluator at most.
-    pub(crate) cost: Cost,
-}
-
-/// The most one run of a body costs the evaluator (UE-19), from its loops'
-/// bounds ([`crate::mir::trips`]): the differential check's fuel.
-#[derive(Clone, Debug, Default)]
-// The bounds are UORust's differential check's fuel, which uor-x does not
-// port; they are kept as the embedding computes them.
-#[allow(dead_code)]
-pub(crate) enum Cost {
-    /// A body [`Cx::body`] did not embed, whose cost is not read.
-    #[default]
-    Unread,
-    Bounded {
-        /// Its own steps: each statement and each terminator, once for each
-        /// run of its block, and its constant items' blocks once.
-        steps: u128,
-        /// The bodies it calls, each with the most runs of the block that
-        /// calls it, and whether it is a constant item (evaluated once on
-        /// entry, and its value pinned when it returns).
-        calls: Vec<(String, u128, bool)>,
-        /// The most fuel a step's own work takes past the step, a
-        /// transmute's encoding and decoding: the evaluator bounds it by
-        /// the fuel left.
-        work: u128,
-        /// The fuel pinning its value takes, as a constant item's, where
-        /// its layout is read.
-        pin: Option<u128>,
-    },
-    Unbounded(String),
 }
 
 /// What a body leaves to its instance: a type's layout or a count, as the
@@ -525,9 +494,6 @@ pub(crate) struct Site {
     /// bindings are its trait's `Self` (`<T as Trait>::C`), or none for a
     /// part of the body, which shares the body's parameters.
     pub(crate) constant: bool,
-    /// The body's block that makes the call, or none for a constant item,
-    /// which the body evaluates once, on entry.
-    pub(crate) block: Option<usize>,
 }
 
 /// The evaluator, which the embedding began by reading
@@ -1973,7 +1939,6 @@ impl Cx<'_> {
             args: Vec::new(),
             dest: String::new(),
             constant: true,
-            block: None,
         });
         token
     }
@@ -3161,7 +3126,6 @@ impl Cx<'_> {
                                 args: args.iter().map(|a| arg_type(body, a)).collect(),
                                 dest: place_type(body, destination).unwrap_or_default(),
                                 constant: false,
-                                block: Some(self.block.get()),
                             });
                             token
                         }
@@ -3449,93 +3413,6 @@ impl Cx<'_> {
     }
 
     /// The body `b`, named `path` in the program, as a `Mir::Body` term.
-    /// What one run of `b` costs the evaluator at most ([`Cost`]): its
-    /// blocks control `reached` each run at most its loops' bounds, its
-    /// constant `items` evaluated once, its `sites`' callees called from
-    /// their blocks, its rendered `blocks` read for the transmutes in them.
-    fn cost(
-        &self,
-        b: &IrBody,
-        reached: &BTreeSet<usize>,
-        items: &[String],
-        sites: &[Site],
-        blocks: &[String],
-    ) -> Cost {
-        let runs = match crate::mir::trips::runs(b, reached, self.width) {
-            crate::mir::trips::Runs::Bounded(r) => r,
-            crate::mir::trips::Runs::Unbounded(why) => return Cost::Unbounded(why),
-        };
-        let pointer_call = reached.iter().any(|&i| {
-            matches!(&b.blocks[i].terminator, IrTerminator::Call { callee, .. }
-                if matches!(crate::mir::parse::operand(callee), Some(IrOperand::Copy(_) | IrOperand::Move(_))))
-        });
-        if pointer_call {
-            return Cost::Unbounded("calls a function pointer, whose callee bounds no loop".into());
-        }
-        let run = |i: usize| if reached.contains(&i) { runs[i] } else { 0 };
-        // A constant item's block is one step, its call; a static's borrow
-        // is a block of a statement and a jump past it.
-        let entry: u128 = items
-            .iter()
-            .map(|k| if self.slots(k) > 1 { 3 } else { 1 })
-            .sum();
-        let steps = (0..b.blocks.len())
-            .map(|i| run(i).saturating_mul(b.blocks[i].statements.len() as u128 + 1))
-            .fold(entry, u128::saturating_add);
-        let calls = sites
-            .iter()
-            .map(|s| (s.callee.clone(), s.block.map_or(1, run), s.constant))
-            .collect();
-        let mut work = 0u128;
-        for block in blocks {
-            for name in [
-                "Rvalue.transmute",
-                "Callee.transmute",
-                "Callee.rawEq",
-                "Callee.writeBytes",
-            ] {
-                let needle = format!("(ctor {} ", mir_name(name));
-                for (at, _) in block.match_indices(&needle) {
-                    match transmute_work(&block[at..]) {
-                        Some(w) => work = work.max(w),
-                        None => {
-                            return Cost::Unbounded(
-                                "transmutes at a layout its instance supplies, whose size no bound reads"
-                                    .into(),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        Cost::Bounded {
-            steps,
-            calls,
-            work,
-            pin: b.locals.first().and_then(|t| self.pin_work(t)),
-        }
-    }
-
-    /// The fuel pinning a value of `ty` takes ([`Cost`]): a step for each
-    /// value in it and one more to rebuild each value it holds others in,
-    /// and one to end. A pointer in it is followed, so its pointee's size
-    /// is read where the value is a reference to a value of no pointer.
-    fn pin_work(&self, ty: &str) -> Option<u128> {
-        let depth = layout_depth(self.structs);
-        let nodes = |ty: &str| -> Option<u128> {
-            let laid = self.layout(ty, depth).filter(|l| l.assumed.is_none())?;
-            if laid.term.contains(&mir_name("Layout.pointer")) {
-                return None;
-            }
-            layout_pieces(&sexp(&laid.term)?)
-        };
-        let count = match ty.strip_prefix("&mut ").or_else(|| ty.strip_prefix('&')) {
-            Some(inner) => nodes(inner.trim_start_matches("'static "))?.checked_add(1)?,
-            None => nodes(ty)?,
-        };
-        count.checked_mul(2)?.checked_add(1)
-    }
-
     pub(crate) fn body(&self, b: &IrBody, path: &str) -> Embedded {
         let mut e = Embedded::default();
         self.items.borrow_mut().clear();
@@ -3688,7 +3565,6 @@ impl Cx<'_> {
         e.slots = self.slots.take();
         e.key = path.to_string();
         e.sites = self.sites.take();
-        e.cost = self.cost(b, &reached, &items, &e.sites, &blocks);
         e.returns = locals.first().cloned().unwrap_or_default();
         e.term = format!(
             "(record {} {{path := {}, arity := {}, locals := {}, blocks := {}, entry := {entry}, tracked := {}}})",
@@ -4337,158 +4213,6 @@ pub(crate) struct Program {
     pub(crate) globals: usize,
 }
 
-/// A term read as an s-expression: an atom, or a parenthesized list.
-#[derive(Debug, PartialEq, Eq)]
-enum Sexp {
-    Atom(String),
-    List(Vec<Sexp>),
-}
-
-/// The s-expression `text` starts with.
-fn sexp(text: &str) -> Option<Sexp> {
-    fn one(chars: &[char], i: &mut usize) -> Option<Sexp> {
-        while chars.get(*i).is_some_and(|c| c.is_whitespace()) {
-            *i += 1;
-        }
-        match chars.get(*i)? {
-            '(' => {
-                *i += 1;
-                let mut items = Vec::new();
-                loop {
-                    while chars.get(*i).is_some_and(|c| c.is_whitespace()) {
-                        *i += 1;
-                    }
-                    if *chars.get(*i)? == ')' {
-                        *i += 1;
-                        return Some(Sexp::List(items));
-                    }
-                    items.push(one(chars, i)?);
-                }
-            }
-            ')' => None,
-            '"' => {
-                let start = *i;
-                *i += 1;
-                while *chars.get(*i)? != '"' {
-                    *i += if chars[*i] == '\\' { 2 } else { 1 };
-                }
-                *i += 1;
-                Some(Sexp::Atom(chars[start..*i].iter().collect()))
-            }
-            _ => {
-                let start = *i;
-                while chars
-                    .get(*i)
-                    .is_some_and(|c| !c.is_whitespace() && *c != '(' && *c != ')')
-                {
-                    *i += 1;
-                }
-                Some(Sexp::Atom(chars[start..*i].iter().collect()))
-            }
-        }
-    }
-    let chars: Vec<char> = text.chars().collect();
-    one(&chars, &mut 0)
-}
-
-/// A constructor term's name and arguments: `(ctor Mir::T.c a b)`.
-fn ctor_of(s: &Sexp) -> Option<(&str, &[Sexp])> {
-    match s {
-        Sexp::List(items) => match items.as_slice() {
-            [Sexp::Atom(c), Sexp::Atom(name), args @ ..] if c == "ctor" => Some((name, args)),
-            _ => None,
-        },
-        Sexp::Atom(_) => None,
-    }
-}
-
-/// The layouts a list term of layouts holds, however its runs are joined.
-fn layouts_in(s: &Sexp) -> Vec<&Sexp> {
-    if ctor_of(s).is_some_and(|(n, _)| n.starts_with(&mir_name("Layout."))) {
-        return vec![s];
-    }
-    match s {
-        Sexp::List(items) => items.iter().flat_map(layouts_in).collect(),
-        Sexp::Atom(_) => Vec::new(),
-    }
-}
-
-/// The pieces of a value a layout encodes, as the evaluator's encoding and
-/// decoding take them, one task each: the layout itself, and each piece
-/// of each value it holds, an array's elements each, a tagged enum's
-/// largest variant's.
-fn layout_pieces(s: &Sexp) -> Option<u128> {
-    let (name, args) = ctor_of(s)?;
-    let kind = name.strip_prefix(&format!("{}.", mir_name("Layout")))?;
-    let below = match kind {
-        "array" => {
-            let Sexp::Atom(n) = args.get(1)? else {
-                return None;
-            };
-            layout_pieces(args.first()?)?.checked_mul(n.parse().ok()?)?
-        }
-        "record" => layouts_in(args.get(3)?)
-            .into_iter()
-            .map(layout_pieces)
-            .try_fold(0u128, |a, p| a.checked_add(p?))?,
-        "tagged" => layouts_in(args.get(11)?)
-            .into_iter()
-            .map(layout_pieces)
-            .try_fold(0u128, |a, p| Some(a.max(p?)))?,
-        "ranged" => layout_pieces(args.first()?)?,
-        _ => 0,
-    };
-    below.checked_add(1)
-}
-
-/// The bytes a layout spans, as its term states them.
-fn layout_size(s: &Sexp) -> Option<u128> {
-    let (name, args) = ctor_of(s)?;
-    let nat = |i: usize| match args.get(i) {
-        Some(Sexp::Atom(n)) => n.parse::<u128>().ok(),
-        _ => None,
-    };
-    match name.strip_prefix(&format!("{}.", mir_name("Layout")))? {
-        "boolean" => Some(1),
-        "character" => Some(4),
-        "array" => nat(1)?.checked_mul(nat(2)?),
-        "ranged" => layout_size(args.first()?),
-        _ => nat(0),
-    }
-}
-
-/// The fuel a step's own work takes past it, `text` starting with the
-/// term of what does it, each part having the fuel left: a transmute's
-/// source's encoding (a task for each piece and one to end) or its
-/// target's decoding (two for each, the piece and the value built of it
-/// or its range checked, and one to end), whichever is more; a `raw_eq`'s
-/// encoding of its layout; a `write_bytes`'s transmute of its element's
-/// bytes to the element. None where a layout is its instance's.
-fn transmute_work(text: &str) -> Option<u128> {
-    let term = sexp(text)?;
-    let (name, args) = ctor_of(&term)?;
-    fn layout(g: &Sexp) -> Option<&Sexp> {
-        let (name, args) = ctor_of(g)?;
-        (name == mir_name("Generic.layout") || name == mir_name("Generic.aligned"))
-            .then(|| args.first())
-            .flatten()
-    }
-    let encode = |l: &Sexp| layout_pieces(l)?.checked_add(1);
-    let decode = |l: &Sexp| layout_pieces(l)?.checked_mul(2)?.checked_add(1);
-    if name == mir_name("Callee.rawEq") {
-        return encode(layout(args.first()?)?);
-    }
-    if name == mir_name("Callee.writeBytes") {
-        let element = layout(args.first()?)?;
-        // The element's bytes, an array of a piece for each, and its end.
-        let bytes = layout_size(element)?.checked_add(2)?;
-        return Some(bytes.max(decode(element)?));
-    }
-    let from = encode(layout(args.first()?)?)?;
-    let to = decode(layout(args.get(1)?)?)?;
-    Some(from.max(to))
-}
-
 /// A body's κ, as the core register keys it: its crate path and its text
 /// as rustc prints it without spans, with the build's allocation numbers
 /// renumbered.
@@ -4950,13 +4674,6 @@ pub(crate) fn link_library(
                     }
                 })
                 .collect();
-            if let Cost::Bounded { calls, .. } = &mut e.cost {
-                for (c, _, _) in calls.iter_mut() {
-                    if mine.contains(c.as_str()) {
-                        *c = format!("{krate}::{c}");
-                    }
-                }
-            }
             e.key = format!("{krate}::{}", e.key);
             // Its calls are written: no site is left to bind.
             e.sites.clear();
