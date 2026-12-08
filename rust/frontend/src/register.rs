@@ -35,7 +35,6 @@ pub enum Status {
     /// uor-x reads; the reason cites it.
     NotApplicable(&'static str),
     /// Lowered by the named lowering function (C3).
-    #[allow(dead_code)] // filled as the lowering lands
     Lowered(&'static str),
 }
 
@@ -105,6 +104,14 @@ const FAKE_BORROW: &str = concat!(
      aliasable borrow that is discarded after borrow-checking\"); ",
     phase!()
 );
+
+/// The functions of uor-x's Rust lowering (`rust/intake/src/lower/body.rs`, docs/completeness.md C3) that lower
+/// the rows marked lowered: rustc's monomorphic MIR from rustc_public (`uorx-intake`) to lane rules.
+const LOWER_STATEMENT: &str = "uorx_intake::lower::body::statement";
+const LOWER_TERMINATOR: &str = "uorx_intake::lower::body::terminator";
+const LOWER_ASSIGN: &str = "uorx_intake::lower::body::assign";
+const LOWER_OPERAND_KIND: &str = "uorx_intake::lower::body::operand_kind";
+const LOWER_PLACE: &str = "uorx_intake::lower::body::place";
 
 /// A row of the register.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -321,17 +328,17 @@ pub fn markdown() -> String {
 fn statement(k: MirStatementKind) -> Status {
     use MirStatementKind as K;
     match k {
-        K::Assign => Status::Open,
+        K::Assign => Status::Lowered(LOWER_STATEMENT),
         K::FakeRead => na!("StatementKind::FakeRead"),
-        K::SetDiscriminant => Status::Open,
-        K::StorageLive => Status::Open,
-        K::StorageDead => Status::Open,
-        K::PlaceMention => Status::Open,
+        K::SetDiscriminant => Status::Lowered(LOWER_STATEMENT),
+        K::StorageLive => Status::Lowered(LOWER_STATEMENT),
+        K::StorageDead => Status::Lowered(LOWER_STATEMENT),
+        K::PlaceMention => Status::Lowered(LOWER_STATEMENT),
         K::AscribeUserType => na!("StatementKind::AscribeUserType"),
-        K::Coverage => Status::Open,
-        K::Intrinsic => Status::Open,
-        K::ConstEvalCounter => Status::Open,
-        K::Nop => Status::Open,
+        K::Coverage => Status::Lowered(LOWER_STATEMENT),
+        K::Intrinsic => Status::Lowered(LOWER_STATEMENT),
+        K::ConstEvalCounter => Status::Lowered(LOWER_STATEMENT),
+        K::Nop => Status::Lowered(LOWER_STATEMENT),
         K::BackwardIncompatibleDropHint => Status::Open,
     }
 }
@@ -339,24 +346,24 @@ fn statement(k: MirStatementKind) -> Status {
 fn non_diverging_intrinsic(k: MirNonDivergingIntrinsic) -> Status {
     use MirNonDivergingIntrinsic as K;
     match k {
-        K::Assume => Status::Open,
-        K::CopyNonOverlapping => Status::Open,
+        K::Assume => Status::Lowered(LOWER_STATEMENT),
+        K::CopyNonOverlapping => Status::Lowered(LOWER_STATEMENT),
     }
 }
 
 fn terminator(k: MirTerminatorKind) -> Status {
     use MirTerminatorKind as K;
     match k {
-        K::Goto => Status::Open,
-        K::SwitchInt => Status::Open,
-        K::UnwindResume => Status::Open,
-        K::UnwindTerminate => Status::Open,
-        K::Return => Status::Open,
-        K::Unreachable => Status::Open,
-        K::Drop => Status::Open,
-        K::Call => Status::Open,
+        K::Goto => Status::Lowered(LOWER_TERMINATOR),
+        K::SwitchInt => Status::Lowered(LOWER_TERMINATOR),
+        K::UnwindResume => Status::Lowered(LOWER_TERMINATOR),
+        K::UnwindTerminate => Status::Lowered(LOWER_TERMINATOR),
+        K::Return => Status::Lowered(LOWER_TERMINATOR),
+        K::Unreachable => Status::Lowered(LOWER_TERMINATOR),
+        K::Drop => Status::Lowered(LOWER_TERMINATOR),
+        K::Call => Status::Lowered(LOWER_TERMINATOR),
         K::TailCall => Status::Open,
-        K::Assert => Status::Open,
+        K::Assert => Status::Lowered(LOWER_TERMINATOR),
         K::Yield => Status::Open,
         K::CoroutineDrop => Status::Open,
         K::FalseEdge => na!("TerminatorKind::FalseEdge"),
@@ -368,42 +375,42 @@ fn terminator(k: MirTerminatorKind) -> Status {
 fn rvalue(k: MirRvalue) -> Status {
     use MirRvalue as K;
     match k {
-        K::Use => Status::Open,
-        K::Repeat => Status::Open,
-        K::Ref => Status::Open,
-        K::ThreadLocalRef => Status::Open,
-        K::RawPtr => Status::Open,
-        K::Cast => Status::Open,
-        K::BinaryOp => Status::Open,
-        K::UnaryOp => Status::Open,
-        K::Discriminant => Status::Open,
-        K::Aggregate => Status::Open,
-        K::CopyForDeref => Status::Open,
+        K::Use => Status::Lowered(LOWER_ASSIGN),
+        K::Repeat => Status::Lowered(LOWER_ASSIGN),
+        K::Ref => Status::Lowered(LOWER_ASSIGN),
+        K::ThreadLocalRef => Status::Lowered(LOWER_ASSIGN),
+        K::RawPtr => Status::Lowered(LOWER_ASSIGN),
+        K::Cast => Status::Lowered(LOWER_ASSIGN),
+        K::BinaryOp => Status::Lowered(LOWER_ASSIGN),
+        K::UnaryOp => Status::Lowered(LOWER_ASSIGN),
+        K::Discriminant => Status::Lowered(LOWER_ASSIGN),
+        K::Aggregate => Status::Lowered(LOWER_ASSIGN),
+        K::CopyForDeref => Status::Lowered(LOWER_ASSIGN),
         K::WrapUnsafeBinder => Status::Open,
-        K::Reborrow => Status::Open,
+        K::Reborrow => Status::Lowered(LOWER_ASSIGN),
     }
 }
 
 fn operand(k: MirOperand) -> Status {
     use MirOperand as K;
     match k {
-        K::Copy => Status::Open,
-        K::Move => Status::Open,
-        K::Constant => Status::Open,
-        K::RuntimeChecks => Status::Open,
+        K::Copy => Status::Lowered(LOWER_OPERAND_KIND),
+        K::Move => Status::Lowered(LOWER_OPERAND_KIND),
+        K::Constant => Status::Lowered(LOWER_OPERAND_KIND),
+        K::RuntimeChecks => Status::Lowered(LOWER_OPERAND_KIND),
     }
 }
 
 fn projection(k: MirProjectionElem) -> Status {
     use MirProjectionElem as K;
     match k {
-        K::Deref => Status::Open,
-        K::Field => Status::Open,
-        K::Index => Status::Open,
-        K::ConstantIndex => Status::Open,
+        K::Deref => Status::Lowered(LOWER_PLACE),
+        K::Field => Status::Lowered(LOWER_PLACE),
+        K::Index => Status::Lowered(LOWER_PLACE),
+        K::ConstantIndex => Status::Lowered(LOWER_PLACE),
         K::Subslice => Status::Open,
-        K::Downcast => Status::Open,
-        K::OpaqueCast => Status::Open,
+        K::Downcast => Status::Lowered(LOWER_PLACE),
+        K::OpaqueCast => Status::Lowered(LOWER_PLACE),
         K::UnwrapUnsafeBinder => Status::Open,
     }
 }
@@ -411,106 +418,106 @@ fn projection(k: MirProjectionElem) -> Status {
 fn borrow(k: MirBorrowKind) -> Status {
     use MirBorrowKind as K;
     match k {
-        K::Shared => Status::Open,
+        K::Shared => Status::Lowered(LOWER_ASSIGN),
         K::Fake => Status::NotApplicable(FAKE_BORROW),
-        K::Mut => Status::Open,
+        K::Mut => Status::Lowered(LOWER_ASSIGN),
     }
 }
 
 fn cast(k: MirCastKind) -> Status {
     use MirCastKind as K;
     match k {
-        K::PointerExposeProvenance => Status::Open,
-        K::PointerWithExposedProvenance => Status::Open,
-        K::PointerCoercion => Status::Open,
-        K::IntToInt => Status::Open,
-        K::FloatToInt => Status::Open,
-        K::FloatToFloat => Status::Open,
-        K::IntToFloat => Status::Open,
-        K::PtrToPtr => Status::Open,
-        K::FnPtrToPtr => Status::Open,
-        K::Transmute => Status::Open,
-        K::Subtype => Status::Open,
+        K::PointerExposeProvenance => Status::Lowered(LOWER_ASSIGN),
+        K::PointerWithExposedProvenance => Status::Lowered(LOWER_ASSIGN),
+        K::PointerCoercion => Status::Lowered(LOWER_ASSIGN),
+        K::IntToInt => Status::Lowered(LOWER_ASSIGN),
+        K::FloatToInt => Status::Lowered(LOWER_ASSIGN),
+        K::FloatToFloat => Status::Lowered(LOWER_ASSIGN),
+        K::IntToFloat => Status::Lowered(LOWER_ASSIGN),
+        K::PtrToPtr => Status::Lowered(LOWER_ASSIGN),
+        K::FnPtrToPtr => Status::Lowered(LOWER_ASSIGN),
+        K::Transmute => Status::Lowered(LOWER_ASSIGN),
+        K::Subtype => Status::Lowered(LOWER_ASSIGN),
     }
 }
 
 fn aggregate(k: MirAggregateKind) -> Status {
     use MirAggregateKind as K;
     match k {
-        K::Array => Status::Open,
-        K::Tuple => Status::Open,
-        K::Adt => Status::Open,
-        K::Closure => Status::Open,
+        K::Array => Status::Lowered(LOWER_ASSIGN),
+        K::Tuple => Status::Lowered(LOWER_ASSIGN),
+        K::Adt => Status::Lowered(LOWER_ASSIGN),
+        K::Closure => Status::Lowered(LOWER_ASSIGN),
         K::Coroutine => Status::Open,
         K::CoroutineClosure => Status::Open,
-        K::RawPtr => Status::Open,
+        K::RawPtr => Status::Lowered(LOWER_ASSIGN),
     }
 }
 
 fn bin_op(k: MirBinOp) -> Status {
     use MirBinOp as K;
     match k {
-        K::Add => Status::Open,
-        K::AddUnchecked => Status::Open,
-        K::AddWithOverflow => Status::Open,
-        K::Sub => Status::Open,
-        K::SubUnchecked => Status::Open,
-        K::SubWithOverflow => Status::Open,
-        K::Mul => Status::Open,
-        K::MulUnchecked => Status::Open,
-        K::MulWithOverflow => Status::Open,
-        K::Div => Status::Open,
-        K::Rem => Status::Open,
-        K::BitXor => Status::Open,
-        K::BitAnd => Status::Open,
-        K::BitOr => Status::Open,
-        K::Shl => Status::Open,
-        K::ShlUnchecked => Status::Open,
-        K::Shr => Status::Open,
-        K::ShrUnchecked => Status::Open,
-        K::Eq => Status::Open,
-        K::Lt => Status::Open,
-        K::Le => Status::Open,
-        K::Ne => Status::Open,
-        K::Ge => Status::Open,
-        K::Gt => Status::Open,
-        K::Cmp => Status::Open,
-        K::Offset => Status::Open,
+        K::Add => Status::Lowered(LOWER_ASSIGN),
+        K::AddUnchecked => Status::Lowered(LOWER_ASSIGN),
+        K::AddWithOverflow => Status::Lowered(LOWER_ASSIGN),
+        K::Sub => Status::Lowered(LOWER_ASSIGN),
+        K::SubUnchecked => Status::Lowered(LOWER_ASSIGN),
+        K::SubWithOverflow => Status::Lowered(LOWER_ASSIGN),
+        K::Mul => Status::Lowered(LOWER_ASSIGN),
+        K::MulUnchecked => Status::Lowered(LOWER_ASSIGN),
+        K::MulWithOverflow => Status::Lowered(LOWER_ASSIGN),
+        K::Div => Status::Lowered(LOWER_ASSIGN),
+        K::Rem => Status::Lowered(LOWER_ASSIGN),
+        K::BitXor => Status::Lowered(LOWER_ASSIGN),
+        K::BitAnd => Status::Lowered(LOWER_ASSIGN),
+        K::BitOr => Status::Lowered(LOWER_ASSIGN),
+        K::Shl => Status::Lowered(LOWER_ASSIGN),
+        K::ShlUnchecked => Status::Lowered(LOWER_ASSIGN),
+        K::Shr => Status::Lowered(LOWER_ASSIGN),
+        K::ShrUnchecked => Status::Lowered(LOWER_ASSIGN),
+        K::Eq => Status::Lowered(LOWER_ASSIGN),
+        K::Lt => Status::Lowered(LOWER_ASSIGN),
+        K::Le => Status::Lowered(LOWER_ASSIGN),
+        K::Ne => Status::Lowered(LOWER_ASSIGN),
+        K::Ge => Status::Lowered(LOWER_ASSIGN),
+        K::Gt => Status::Lowered(LOWER_ASSIGN),
+        K::Cmp => Status::Lowered(LOWER_ASSIGN),
+        K::Offset => Status::Lowered(LOWER_ASSIGN),
     }
 }
 
 fn un_op(k: MirUnOp) -> Status {
     use MirUnOp as K;
     match k {
-        K::Not => Status::Open,
-        K::Neg => Status::Open,
-        K::PtrMetadata => Status::Open,
+        K::Not => Status::Lowered(LOWER_ASSIGN),
+        K::Neg => Status::Lowered(LOWER_ASSIGN),
+        K::PtrMetadata => Status::Lowered(LOWER_ASSIGN),
     }
 }
 
 fn runtime_checks(k: MirRuntimeChecks) -> Status {
     use MirRuntimeChecks as K;
     match k {
-        K::UbChecks => Status::Open,
-        K::ContractChecks => Status::Open,
-        K::OverflowChecks => Status::Open,
+        K::UbChecks => Status::Lowered(LOWER_OPERAND_KIND),
+        K::ContractChecks => Status::Lowered(LOWER_OPERAND_KIND),
+        K::OverflowChecks => Status::Lowered(LOWER_OPERAND_KIND),
     }
 }
 
 fn assert(k: MirAssertKind) -> Status {
     use MirAssertKind as K;
     match k {
-        K::BoundsCheck => Status::Open,
-        K::Overflow => Status::Open,
-        K::OverflowNeg => Status::Open,
-        K::DivisionByZero => Status::Open,
-        K::RemainderByZero => Status::Open,
-        K::ResumedAfterReturn => Status::Open,
-        K::ResumedAfterPanic => Status::Open,
-        K::ResumedAfterDrop => Status::Open,
-        K::MisalignedPointerDereference => Status::Open,
-        K::NullPointerDereference => Status::Open,
-        K::InvalidEnumConstruction => Status::Open,
+        K::BoundsCheck => Status::Lowered(LOWER_TERMINATOR),
+        K::Overflow => Status::Lowered(LOWER_TERMINATOR),
+        K::OverflowNeg => Status::Lowered(LOWER_TERMINATOR),
+        K::DivisionByZero => Status::Lowered(LOWER_TERMINATOR),
+        K::RemainderByZero => Status::Lowered(LOWER_TERMINATOR),
+        K::ResumedAfterReturn => Status::Lowered(LOWER_TERMINATOR),
+        K::ResumedAfterPanic => Status::Lowered(LOWER_TERMINATOR),
+        K::ResumedAfterDrop => Status::Lowered(LOWER_TERMINATOR),
+        K::MisalignedPointerDereference => Status::Lowered(LOWER_TERMINATOR),
+        K::NullPointerDereference => Status::Lowered(LOWER_TERMINATOR),
+        K::InvalidEnumConstruction => Status::Lowered(LOWER_TERMINATOR),
     }
 }
 

@@ -8,136 +8,136 @@ Every construct a Rust package's MIR can contain at toolchain 1.97.1, each with 
 
 | Source | open | not applicable | lowered | total |
 |---|---:|---:|---:|---:|
-| `rustc_middle::mir` | 113 | 5 | 0 | 118 |
+| `rustc_middle::mir` | 10 | 5 | 103 | 118 |
 | `core::intrinsics` | 225 | 0 | 0 | 225 |
 | `core::intrinsics::gpu` | 2 | 0 | 0 | 2 |
 | `core::intrinsics::simd` | 75 | 0 | 0 | 75 |
 | `core::intrinsics::simd::scalable` | 5 | 0 | 0 | 5 |
 | `rustc_hir::LangItem` | 214 | 0 | 0 | 214 |
-| **total** | **634** | **5** | **0** | **639** |
+| **total** | **531** | **5** | **103** | **639** |
 
 ## Constructs
 
 | Construct | Source | Status | Reason or lowering |
 |---|---|---|---|
-| `StatementKind::Assign` | `rustc_middle::mir` | open |  |
+| `StatementKind::Assign` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::statement |
 | `StatementKind::FakeRead` | `rustc_middle::mir` | not applicable | rustc_middle::mir::StatementKind::FakeRead: "Disallowed after drop elaboration.", and AnalysisPhase::PostCleanup: "Beginning in this phase, the following variants are disallowed: ... StatementKind::FakeRead"; uor-x reads MIR before ElaborateBoxDerefs (src/dump.rs), which rustc runs after CleanupPostBorrowck (entering AnalysisPhase::PostCleanup) and ElaborateDrops |
-| `StatementKind::SetDiscriminant` | `rustc_middle::mir` | open |  |
-| `StatementKind::StorageLive` | `rustc_middle::mir` | open |  |
-| `StatementKind::StorageDead` | `rustc_middle::mir` | open |  |
-| `StatementKind::PlaceMention` | `rustc_middle::mir` | open |  |
+| `StatementKind::SetDiscriminant` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::statement |
+| `StatementKind::StorageLive` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::statement |
+| `StatementKind::StorageDead` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::statement |
+| `StatementKind::PlaceMention` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::statement |
 | `StatementKind::AscribeUserType` | `rustc_middle::mir` | not applicable | rustc_middle::mir::StatementKind::AscribeUserType: "Disallowed after drop elaboration.", and AnalysisPhase::PostCleanup: "Beginning in this phase, the following variants are disallowed: ... StatementKind::AscribeUserType"; uor-x reads MIR before ElaborateBoxDerefs (src/dump.rs), which rustc runs after CleanupPostBorrowck (entering AnalysisPhase::PostCleanup) and ElaborateDrops |
-| `StatementKind::Coverage` | `rustc_middle::mir` | open |  |
-| `StatementKind::Intrinsic` | `rustc_middle::mir` | open |  |
-| `StatementKind::ConstEvalCounter` | `rustc_middle::mir` | open |  |
-| `StatementKind::Nop` | `rustc_middle::mir` | open |  |
+| `StatementKind::Coverage` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::statement |
+| `StatementKind::Intrinsic` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::statement |
+| `StatementKind::ConstEvalCounter` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::statement |
+| `StatementKind::Nop` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::statement |
 | `StatementKind::BackwardIncompatibleDropHint` | `rustc_middle::mir` | open |  |
-| `NonDivergingIntrinsic::Assume` | `rustc_middle::mir` | open |  |
-| `NonDivergingIntrinsic::CopyNonOverlapping` | `rustc_middle::mir` | open |  |
-| `TerminatorKind::Goto` | `rustc_middle::mir` | open |  |
-| `TerminatorKind::SwitchInt` | `rustc_middle::mir` | open |  |
-| `TerminatorKind::UnwindResume` | `rustc_middle::mir` | open |  |
-| `TerminatorKind::UnwindTerminate` | `rustc_middle::mir` | open |  |
-| `TerminatorKind::Return` | `rustc_middle::mir` | open |  |
-| `TerminatorKind::Unreachable` | `rustc_middle::mir` | open |  |
-| `TerminatorKind::Drop` | `rustc_middle::mir` | open |  |
-| `TerminatorKind::Call` | `rustc_middle::mir` | open |  |
+| `NonDivergingIntrinsic::Assume` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::statement |
+| `NonDivergingIntrinsic::CopyNonOverlapping` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::statement |
+| `TerminatorKind::Goto` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
+| `TerminatorKind::SwitchInt` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
+| `TerminatorKind::UnwindResume` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
+| `TerminatorKind::UnwindTerminate` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
+| `TerminatorKind::Return` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
+| `TerminatorKind::Unreachable` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
+| `TerminatorKind::Drop` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
+| `TerminatorKind::Call` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
 | `TerminatorKind::TailCall` | `rustc_middle::mir` | open |  |
-| `TerminatorKind::Assert` | `rustc_middle::mir` | open |  |
+| `TerminatorKind::Assert` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
 | `TerminatorKind::Yield` | `rustc_middle::mir` | open |  |
 | `TerminatorKind::CoroutineDrop` | `rustc_middle::mir` | open |  |
 | `TerminatorKind::FalseEdge` | `rustc_middle::mir` | not applicable | rustc_middle::mir::TerminatorKind::FalseEdge: "Disallowed after drop elaboration.", and AnalysisPhase::PostCleanup: "Beginning in this phase, the following variants are disallowed: ... TerminatorKind::FalseEdge"; uor-x reads MIR before ElaborateBoxDerefs (src/dump.rs), which rustc runs after CleanupPostBorrowck (entering AnalysisPhase::PostCleanup) and ElaborateDrops |
 | `TerminatorKind::FalseUnwind` | `rustc_middle::mir` | not applicable | rustc_middle::mir::TerminatorKind::FalseUnwind: "Disallowed after drop elaboration.", and AnalysisPhase::PostCleanup: "Beginning in this phase, the following variants are disallowed: ... TerminatorKind::FalseUnwind"; uor-x reads MIR before ElaborateBoxDerefs (src/dump.rs), which rustc runs after CleanupPostBorrowck (entering AnalysisPhase::PostCleanup) and ElaborateDrops |
 | `TerminatorKind::InlineAsm` | `rustc_middle::mir` | open |  |
-| `Rvalue::Use` | `rustc_middle::mir` | open |  |
-| `Rvalue::Repeat` | `rustc_middle::mir` | open |  |
-| `Rvalue::Ref` | `rustc_middle::mir` | open |  |
-| `Rvalue::ThreadLocalRef` | `rustc_middle::mir` | open |  |
-| `Rvalue::RawPtr` | `rustc_middle::mir` | open |  |
-| `Rvalue::Cast` | `rustc_middle::mir` | open |  |
-| `Rvalue::BinaryOp` | `rustc_middle::mir` | open |  |
-| `Rvalue::UnaryOp` | `rustc_middle::mir` | open |  |
-| `Rvalue::Discriminant` | `rustc_middle::mir` | open |  |
-| `Rvalue::Aggregate` | `rustc_middle::mir` | open |  |
-| `Rvalue::CopyForDeref` | `rustc_middle::mir` | open |  |
+| `Rvalue::Use` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `Rvalue::Repeat` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `Rvalue::Ref` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `Rvalue::ThreadLocalRef` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `Rvalue::RawPtr` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `Rvalue::Cast` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `Rvalue::BinaryOp` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `Rvalue::UnaryOp` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `Rvalue::Discriminant` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `Rvalue::Aggregate` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `Rvalue::CopyForDeref` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
 | `Rvalue::WrapUnsafeBinder` | `rustc_middle::mir` | open |  |
-| `Rvalue::Reborrow` | `rustc_middle::mir` | open |  |
-| `Operand::Copy` | `rustc_middle::mir` | open |  |
-| `Operand::Move` | `rustc_middle::mir` | open |  |
-| `Operand::Constant` | `rustc_middle::mir` | open |  |
-| `Operand::RuntimeChecks` | `rustc_middle::mir` | open |  |
-| `ProjectionElem::Deref` | `rustc_middle::mir` | open |  |
-| `ProjectionElem::Field` | `rustc_middle::mir` | open |  |
-| `ProjectionElem::Index` | `rustc_middle::mir` | open |  |
-| `ProjectionElem::ConstantIndex` | `rustc_middle::mir` | open |  |
+| `Rvalue::Reborrow` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `Operand::Copy` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::operand_kind |
+| `Operand::Move` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::operand_kind |
+| `Operand::Constant` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::operand_kind |
+| `Operand::RuntimeChecks` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::operand_kind |
+| `ProjectionElem::Deref` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::place |
+| `ProjectionElem::Field` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::place |
+| `ProjectionElem::Index` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::place |
+| `ProjectionElem::ConstantIndex` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::place |
 | `ProjectionElem::Subslice` | `rustc_middle::mir` | open |  |
-| `ProjectionElem::Downcast` | `rustc_middle::mir` | open |  |
-| `ProjectionElem::OpaqueCast` | `rustc_middle::mir` | open |  |
+| `ProjectionElem::Downcast` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::place |
+| `ProjectionElem::OpaqueCast` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::place |
 | `ProjectionElem::UnwrapUnsafeBinder` | `rustc_middle::mir` | open |  |
-| `BorrowKind::Shared` | `rustc_middle::mir` | open |  |
+| `BorrowKind::Shared` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
 | `BorrowKind::Fake` | `rustc_middle::mir` | not applicable | rustc_middle::mir::AnalysisPhase::PostCleanup: "Beginning in this phase, the following variants are disallowed: ... Rvalue::Ref with BorrowKind::Fake" (BorrowKind::Fake: "An immutable, aliasable borrow that is discarded after borrow-checking"); uor-x reads MIR before ElaborateBoxDerefs (src/dump.rs), which rustc runs after CleanupPostBorrowck (entering AnalysisPhase::PostCleanup) and ElaborateDrops |
-| `BorrowKind::Mut` | `rustc_middle::mir` | open |  |
-| `CastKind::PointerExposeProvenance` | `rustc_middle::mir` | open |  |
-| `CastKind::PointerWithExposedProvenance` | `rustc_middle::mir` | open |  |
-| `CastKind::PointerCoercion` | `rustc_middle::mir` | open |  |
-| `CastKind::IntToInt` | `rustc_middle::mir` | open |  |
-| `CastKind::FloatToInt` | `rustc_middle::mir` | open |  |
-| `CastKind::FloatToFloat` | `rustc_middle::mir` | open |  |
-| `CastKind::IntToFloat` | `rustc_middle::mir` | open |  |
-| `CastKind::PtrToPtr` | `rustc_middle::mir` | open |  |
-| `CastKind::FnPtrToPtr` | `rustc_middle::mir` | open |  |
-| `CastKind::Transmute` | `rustc_middle::mir` | open |  |
-| `CastKind::Subtype` | `rustc_middle::mir` | open |  |
-| `AggregateKind::Array` | `rustc_middle::mir` | open |  |
-| `AggregateKind::Tuple` | `rustc_middle::mir` | open |  |
-| `AggregateKind::Adt` | `rustc_middle::mir` | open |  |
-| `AggregateKind::Closure` | `rustc_middle::mir` | open |  |
+| `BorrowKind::Mut` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `CastKind::PointerExposeProvenance` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `CastKind::PointerWithExposedProvenance` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `CastKind::PointerCoercion` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `CastKind::IntToInt` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `CastKind::FloatToInt` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `CastKind::FloatToFloat` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `CastKind::IntToFloat` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `CastKind::PtrToPtr` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `CastKind::FnPtrToPtr` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `CastKind::Transmute` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `CastKind::Subtype` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `AggregateKind::Array` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `AggregateKind::Tuple` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `AggregateKind::Adt` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `AggregateKind::Closure` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
 | `AggregateKind::Coroutine` | `rustc_middle::mir` | open |  |
 | `AggregateKind::CoroutineClosure` | `rustc_middle::mir` | open |  |
-| `AggregateKind::RawPtr` | `rustc_middle::mir` | open |  |
-| `BinOp::Add` | `rustc_middle::mir` | open |  |
-| `BinOp::AddUnchecked` | `rustc_middle::mir` | open |  |
-| `BinOp::AddWithOverflow` | `rustc_middle::mir` | open |  |
-| `BinOp::Sub` | `rustc_middle::mir` | open |  |
-| `BinOp::SubUnchecked` | `rustc_middle::mir` | open |  |
-| `BinOp::SubWithOverflow` | `rustc_middle::mir` | open |  |
-| `BinOp::Mul` | `rustc_middle::mir` | open |  |
-| `BinOp::MulUnchecked` | `rustc_middle::mir` | open |  |
-| `BinOp::MulWithOverflow` | `rustc_middle::mir` | open |  |
-| `BinOp::Div` | `rustc_middle::mir` | open |  |
-| `BinOp::Rem` | `rustc_middle::mir` | open |  |
-| `BinOp::BitXor` | `rustc_middle::mir` | open |  |
-| `BinOp::BitAnd` | `rustc_middle::mir` | open |  |
-| `BinOp::BitOr` | `rustc_middle::mir` | open |  |
-| `BinOp::Shl` | `rustc_middle::mir` | open |  |
-| `BinOp::ShlUnchecked` | `rustc_middle::mir` | open |  |
-| `BinOp::Shr` | `rustc_middle::mir` | open |  |
-| `BinOp::ShrUnchecked` | `rustc_middle::mir` | open |  |
-| `BinOp::Eq` | `rustc_middle::mir` | open |  |
-| `BinOp::Lt` | `rustc_middle::mir` | open |  |
-| `BinOp::Le` | `rustc_middle::mir` | open |  |
-| `BinOp::Ne` | `rustc_middle::mir` | open |  |
-| `BinOp::Ge` | `rustc_middle::mir` | open |  |
-| `BinOp::Gt` | `rustc_middle::mir` | open |  |
-| `BinOp::Cmp` | `rustc_middle::mir` | open |  |
-| `BinOp::Offset` | `rustc_middle::mir` | open |  |
-| `UnOp::Not` | `rustc_middle::mir` | open |  |
-| `UnOp::Neg` | `rustc_middle::mir` | open |  |
-| `UnOp::PtrMetadata` | `rustc_middle::mir` | open |  |
-| `RuntimeChecks::UbChecks` | `rustc_middle::mir` | open |  |
-| `RuntimeChecks::ContractChecks` | `rustc_middle::mir` | open |  |
-| `RuntimeChecks::OverflowChecks` | `rustc_middle::mir` | open |  |
-| `AssertKind::BoundsCheck` | `rustc_middle::mir` | open |  |
-| `AssertKind::Overflow` | `rustc_middle::mir` | open |  |
-| `AssertKind::OverflowNeg` | `rustc_middle::mir` | open |  |
-| `AssertKind::DivisionByZero` | `rustc_middle::mir` | open |  |
-| `AssertKind::RemainderByZero` | `rustc_middle::mir` | open |  |
-| `AssertKind::ResumedAfterReturn` | `rustc_middle::mir` | open |  |
-| `AssertKind::ResumedAfterPanic` | `rustc_middle::mir` | open |  |
-| `AssertKind::ResumedAfterDrop` | `rustc_middle::mir` | open |  |
-| `AssertKind::MisalignedPointerDereference` | `rustc_middle::mir` | open |  |
-| `AssertKind::NullPointerDereference` | `rustc_middle::mir` | open |  |
-| `AssertKind::InvalidEnumConstruction` | `rustc_middle::mir` | open |  |
+| `AggregateKind::RawPtr` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::Add` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::AddUnchecked` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::AddWithOverflow` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::Sub` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::SubUnchecked` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::SubWithOverflow` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::Mul` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::MulUnchecked` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::MulWithOverflow` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::Div` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::Rem` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::BitXor` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::BitAnd` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::BitOr` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::Shl` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::ShlUnchecked` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::Shr` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::ShrUnchecked` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::Eq` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::Lt` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::Le` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::Ne` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::Ge` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::Gt` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::Cmp` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `BinOp::Offset` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `UnOp::Not` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `UnOp::Neg` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `UnOp::PtrMetadata` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `RuntimeChecks::UbChecks` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::operand_kind |
+| `RuntimeChecks::ContractChecks` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::operand_kind |
+| `RuntimeChecks::OverflowChecks` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::operand_kind |
+| `AssertKind::BoundsCheck` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
+| `AssertKind::Overflow` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
+| `AssertKind::OverflowNeg` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
+| `AssertKind::DivisionByZero` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
+| `AssertKind::RemainderByZero` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
+| `AssertKind::ResumedAfterReturn` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
+| `AssertKind::ResumedAfterPanic` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
+| `AssertKind::ResumedAfterDrop` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
+| `AssertKind::MisalignedPointerDereference` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
+| `AssertKind::NullPointerDereference` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
+| `AssertKind::InvalidEnumConstruction` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
 | `core::intrinsics::atomic_cxchg` | `core::intrinsics` | open |  |
 | `core::intrinsics::atomic_cxchgweak` | `core::intrinsics` | open |  |
 | `core::intrinsics::atomic_load` | `core::intrinsics` | open |  |
