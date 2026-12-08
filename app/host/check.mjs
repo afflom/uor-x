@@ -59,17 +59,23 @@ const responsesOf = (answer, name) => vectorsOf(answer, name).map((v) => v.respo
 /** True when `responses` hold tests and every one passes. */
 const passes = (responses) => responses.length > 0 && responses.every((r) => r.startsWith(PASS));
 
+// The least power of two: the fuel a measure starts from when it is given no guess.
+const LEAST_FUEL = 1;
+
 /**
  * The least fuel, a power of two, with which a request finishes on the root `root` with `library`: `attempt(fuel)`
  * runs the request with that fuel and gives { got, responses }, its vectors' responses. A response with no fuel at
- * all is that of a run that stopped for want of fuel, and more fuel never changes a finished outcome (core's fuel
- * law), so the fuel is doubled from 1 while some response is still the one it gives with none. A request that never
- * finishes is not refused: no fuel shows that it never will. The fuel is a pure function of the root, the state a
- * session starts from (`checkpoint`: a realm is reused only by a run of at least its fuel, App.Drive realmFor), the
- * library and the request, so `store` keeps it under their κ (`unfuelled` is the request with fuel 0), and a request
- * measured before is run once, with it. Returns { fuel, got, responses }, what `attempt` gave for that fuel.
+ * all is that of a run that stopped for want of fuel, so a request finishes with a fuel when every response differs
+ * from the one it gives with none. More fuel never changes a finished outcome (core's fuel law), so a request that
+ * finishes with a fuel finishes with every greater one, and the least power of two is found from any power of two
+ * `from` (a guess, such as the fuel of a like request): doubled while the request does not finish, halved while it
+ * still does. From 1, the fuel is doubled from 1. A request that never finishes is not refused: no fuel shows that
+ * it never will. The fuel is a pure function of the root, the state a session starts from (`checkpoint`: a realm is
+ * reused only by a run of at least its fuel, App.Drive realmFor), the library and the request, so `store` keeps it
+ * under their κ (`unfuelled` is the request with fuel 0), and a request measured before is run once, with it.
+ * Returns { fuel, got, responses }, what `attempt` gave for that fuel.
  */
-export async function fuelToFinish({ root, checkpoint = null, library, unfuelled }, store, attempt) {
+export async function fuelToFinish({ root, checkpoint = null, library, unfuelled }, store, attempt, from = LEAST_FUEL) {
   const key = kappa(new TextEncoder().encode(`uor-x/least-fuel/2\n${root}\n${checkpoint ?? ""}\n${library ?? ""}\n${kappa(unfuelled)}`));
   const kept = store.bound(key) && store.get(store.bound(key));
   if (kept && kappa(kept) === store.bound(key)) {
@@ -77,14 +83,27 @@ export async function fuelToFinish({ root, checkpoint = null, library, unfuelled
     return { fuel, ...(await attempt(fuel)) };
   }
   const starved = (await attempt(0)).responses;
-  for (let fuel = 1; ; fuel *= 2) {
+  // What `attempt` gives for `fuel` when the request finishes with it, or null.
+  const finished = async (fuel) => {
     const tried = await attempt(fuel);
     if (tried.responses.length !== starved.length) throw new Error(`${tried.responses.length} responses with fuel ${fuel}, ${starved.length} with none`);
-    if (tried.responses.every((r, i) => r !== starved[i])) {
-      store.bind(key, store.put(new TextEncoder().encode(String(fuel))));
-      return { fuel, ...tried };
+    return tried.responses.every((r, i) => r !== starved[i]) ? tried : null;
+  };
+  if (from < LEAST_FUEL || !Number.isInteger(Math.log2(from))) throw new Error(`the fuel to start from, ${from}, is not a power of two`);
+  let fuel = from;
+  let tried = await finished(fuel);
+  if (tried) {
+    while (fuel > LEAST_FUEL) {
+      const lower = await finished(fuel / 2);
+      if (!lower) break;
+      [fuel, tried] = [fuel / 2, lower];
     }
+  } else {
+    do tried = await finished((fuel *= 2));
+    while (!tried);
   }
+  store.bind(key, store.put(new TextEncoder().encode(String(fuel))));
+  return { fuel, ...tried };
 }
 
 /**
@@ -95,9 +114,14 @@ export async function fuelToFinish({ root, checkpoint = null, library, unfuelled
  */
 export async function leastFuel(unit, base, { root, library, store }, run) {
   const unfuelled = requestOf({ ...unit, fuel: 0 }, base, library).request;
+  // The responses of each answer read so far, by its text: runs that stop alike give one answer whatever their fuel,
+  // so LexLean reads it once.
+  const read = new Map();
   const attempt = async (fuel) => {
     const got = await run({ ...unit, fuel });
-    return { got, responses: responsesOf(got.answer, unit.name) };
+    const text = got.answer.toString();
+    if (!read.has(text)) read.set(text, responsesOf(got.answer, unit.name));
+    return { got, responses: read.get(text) };
   };
   const { fuel, got, responses } = await fuelToFinish({ root: root.root, library: library?.label, unfuelled }, store, attempt);
   const failed = responses.find((r) => !r.startsWith(PASS));
