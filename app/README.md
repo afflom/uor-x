@@ -123,9 +123,9 @@ them. A unit loads only the objects its language's root reaches: a Rust unit nev
 reads a JavaScript object.
 
 A root is made after its objects are compiled by `host/program.mjs` (prism-code's `encodeProgram`, with constants
-as long as their values), each function to a position-independent code object stored by κ, and it names the code
-manifest (each function's code κ), the skeleton program (every function's signature, no code) and the evaluator
-guest linked with the skeleton for each world it serves (uor-x's on-demand worlds, `host/link.mjs`), so a change to
+as long as their values), each function to a position-independent code object stored by κ, and it names the
+skeleton program (every function's signature and its code's κ, no code), the names only tools read (functions',
+constructors' and fields') and the evaluator guest linked with the skeleton for each world it serves (uor-x's on-demand worlds, `host/link.mjs`), so a change to
 the encoding or the link is a new root. `host/verdant.mjs` opens the root a unit's language needs, checks the guest
 it names against its κ, and runs it as prism-code's runtime runs a guest: when a run first calls a function, the
 guest stops, and the host reads that function's code object, checks it against its κ, places it at the ends of the

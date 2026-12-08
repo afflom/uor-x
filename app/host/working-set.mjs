@@ -8,16 +8,16 @@
 // the least with which it passes (host/check.mjs leastFuel), kept by κ in STORE.
 //
 // Prints, per unit: the code objects it read (host/kappa.mjs: one per function, linked into the guest when first
-// called) against every one its root's manifest names, the library bodies it read against every body its library
-// holds (count and bytes), and the rest of
-// what it read by kind (the root's guest, the checkpoint's state, the JSON schema an object names, or else
-// `bytes`). A library is the catalog's `libraries[language]`: a library index or a module graph (host/modules.mjs).
+// called) against every one its root's skeleton names (count and bytes), the library bodies it read against every body
+// its library holds (count and bytes), and the rest of what it read by kind (the root's guest, the checkpoint's state,
+// the JSON schema an object names, or else `bytes`). A library is the catalog's `libraries[language]`: a library index
+// or a module graph (host/modules.mjs).
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { kappa } from "prism-code";
 import { CHECKS, leastFuel, requestOf } from "./check.mjs";
-import { manifestOf } from "./kappa.mjs";
 import { INDEX_SCHEMA } from "./library.mjs";
+import { skeletonOf } from "./program.mjs";
 import { GRAPH_SCHEMA, openModuleGraph, readModule } from "./modules.mjs";
 import { folderStore, openKappa, rootOf } from "./verdant.mjs";
 
@@ -99,11 +99,11 @@ for (const unit of units) {
 
   const bodies = index ? bodiesOf(index, store) : new Map();
   const bodyLabels = new Set(bodies.values());
-  const { manifest } = manifestOf(catalog.roots[name], store);
-  const codeLabels = new Set(manifest.functions.map((f) => f.code));
-  const readCode = [...view.reads.keys()].filter((l) => codeLabels.has(l));
   const readBodies = [...view.reads.keys()].filter((l) => bodyLabels.has(l));
-  const guests = new Set(Object.values(JSON.parse(decoder.decode(store.get(catalog.roots[name]))).guests ?? {}));
+  const rootObject = JSON.parse(decoder.decode(store.get(catalog.roots[name])));
+  const guests = new Set(Object.values(rootObject.guests));
+  const codeLabels = new Set(skeletonOf(store.get(rootObject.skeleton)).codes);
+  const readCodes = [...view.reads.keys()].filter((l) => codeLabels.has(l));
   const kinds = new Map();
   for (const [label, length] of view.reads) {
     if (bodyLabels.has(label) || codeLabels.has(label)) continue;
@@ -112,7 +112,7 @@ for (const unit of units) {
     kinds.set(kind, { count: k.count + 1, bytes: k.bytes + length });
   }
   console.log(`${unit.name} (${unit.language}, root ${name}, fuel ${fuel}, ${rounds} rounds, ${ms} ms)`);
-  console.log(`  code: ${share(readCode.length, codeLabels.size)} functions' objects, ${share(sizeOf(readCode, store), sizeOf(codeLabels, store))} bytes`);
+  console.log(`  code: ${share(readCodes.length, codeLabels.size)} functions' objects, ${share(sizeOf(readCodes, store), sizeOf(codeLabels, store))} bytes`);
   if (index) {
     console.log(`  library bodies: ${share(readBodies.length, bodyLabels.size)}, ${share(sizeOf(readBodies, store), sizeOf(bodyLabels, store))} bytes`);
   }

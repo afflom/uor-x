@@ -28,7 +28,7 @@ any other path.
    closures. It is prism-code's evaluator guest with integers as wide as their values (`app/guest`,
    `docs/kappa-root.md`): Verdant is the base, and its 128-bit cap is not a limit of uor-x.
 3. **Everything κ-addressed.**
-   * A unit container is named by its κ, and so are every object, every root, each function's code, the manifest and the
+   * A unit container is named by its κ, and so are every object, every root, each function's code, the skeleton and the
      linked guests, which the root names.
    * An answer is cached under the κ of the guest and of the request (with the checkpoint, the library and
      the bodies sent first, for a session), as Verdant's transition cache does: a conversion already made is

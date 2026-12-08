@@ -14,7 +14,7 @@
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { checkpointBytes } from "prism-code";
-import { CATALOG_SCHEMA, openRoot } from "./kappa.mjs";
+import { CATALOG_SCHEMA, namesOf, openRoot } from "./kappa.mjs";
 import { openLibrary, withLibrary } from "./library.mjs";
 import { folderStore, rootOf } from "./verdant.mjs";
 import { CHECKS, requestOf } from "./check.mjs";
@@ -43,9 +43,10 @@ const name = catalog.roots[rootOf(language)] ? rootOf(language) : "all";
 const checkpoint = catalog.checkpoints?.[name];
 
 // Each node's function: a run links a function's code when it first calls it (host/kappa.mjs openRoot), so which
-// nodes are whose is told as each is linked.
+// nodes are whose is told as each is linked, by index, and named by the root's names (host/kappa.mjs namesOf).
+const { names } = namesOf(catalog.roots[name], store);
 const ownerOf = [];
-const told = ({ linked }) => { for (const { name: f, nodes: [from, to] } of linked) for (let n = from; n < to; n += 1) ownerOf[n] = f; };
+const told = ({ linked }) => { for (const { index, nodes: [from, to] } of linked) for (let n = from; n < to; n += 1) ownerOf[n] = names.functions[index]; };
 const opened = await openRoot(catalog.roots[name], store, { evaluator: readFileSync(guestPath), told });
 
 const steps = new Map();

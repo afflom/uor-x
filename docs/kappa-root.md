@@ -45,22 +45,33 @@ These are the project's settled choices, and what prism-code and Verdant Engine 
   (`app/host/program.mjs` compileProgram, with its folding and jets: definitions the guest runs as one primitive, by
   closure digest). A reference map gives each word's kind (none, node, auxiliary, pool) in two bits, so the host
   places the code at any table ends (`relocate`, a link patch, format.json `program.link`).
-* **Manifest** (`uor-x/kappa-manifest/1`): per function index its name, parameters, slots and code κ; the entry;
-  the session's step and initial state; the constructors' and fields' names (what a value the guest gives back
-  reads by).
-* **Skeleton**: the program a root's guests are linked with: every function's parameters and slots, no code, and
-  as its pool the manifest's κ, so the guest, and the state digest it binds a checkpoint to, names all the code.
-* **Root** (`uor-x/kappa-root/4`): the application and entry (name and object κ), the session's step and
+* **Skeleton** (`app/guest/format.json` `skeleton`): the program a root's guests are linked with: the entry, the
+  session's step and initial state, every function's parameters and slots, no code, and as its pool each function's
+  code κ, the raw digest of the hash a κ label names (BLAKE3, 32 bytes), in function order. So the guest, and the
+  state digest it binds a checkpoint to, names all the code, and the host links a function's code by it.
+* **Names** (`uor-x/kappa-names/1`): each function's name by index, the constructors' names by tag and the fields'
+  by number: what a profile prints and a value the guest gives back reads by (`app/host/kappa.mjs` namesOf). Only
+  tools read it (profile.mjs, equations.mjs, rust/fixtures/tally.mjs, ondemand-test.mjs); a run never does.
+* **Root** (`uor-x/kappa-root/5`): the application and entry (name and object κ), the session's step and
   initial state when the model offers one, the snapshot's identity (`semantic_id`, compiler semantics), every
-  source file by κ, and what linking them made: the evaluator guest's κ, the manifest's, the skeleton's, and the
+  source file by κ, and what linking them made: the evaluator guest's κ, the names', the skeleton's, and the
   κ of the evaluator linked with the skeleton for each on-demand world the root serves (`uor-x:guest/on-demand@1`
   and `@3`: the stock worlds' exports and `holo_link`, `holo_wants`, `holo_resume`, `app/host/link.mjs`). The
   root is made after the link, so whatever code encodes or links, a change to what it makes is a new root, and
   nothing kept under the root or its guest is read for it.
 * **On demand** (`app/host/kappa.mjs` openRoot): a run calls its guest; when the guest stops at a function whose
   code is not linked (`holo_wants`), the host reads that function's code object, checks it against its κ, places
-  it at the ends of the instance's tables, links it and resumes. A caller can be told what each run linked and
-  read. `stockGuest` makes a guest with every function linked, from the same code objects, for a stock Verdant
+  it at the ends of the instance's tables, links it and resumes. The code κ and the tables' first ends are the
+  skeleton's, which the host takes from the guest it read (`app/host/link.mjs` programOf, the data segment
+  `linkGuest` attached), so a run reads its root, its guest, the code objects it calls and nothing else of the
+  root: no manifest and no second copy of the skeleton. A caller can be told what each run linked and read.
+* **What a run reads** (8 Dec, `app/host/working-set.mjs`, the checks' warm-up units from their checkpoints): the
+  code digests moved into the skeleton, so the guest grew by 32 bytes a function (23 KB core, 35 KB rust, 45 KB
+  javascript), and a run no longer reads a JSON manifest (115, 173 and 227 KB) or the skeleton apart (12 to 23 KB).
+  Without the checkpoint's state and the library index, a core run reads 447 KB where it read 550, a rust one 483
+  where it read 639, a javascript one 647 where it read 852. A separate binary manifest would have held the same
+  digests in one more object the run reads, and the skeleton would still have needed its κ to name the code, so
+  binding the digests into the skeleton is the smaller read, and nothing is read twice. `stockGuest` makes a guest with every function linked, from the same code objects, for a stock Verdant
   runtime (`hologram:guest/core-wasm@1` or `@3`).
 * **Checkpoint**: the state a session of a root holds after its warm-up units (`app/host/check.mjs`
   warmState), as the guest writes it (`app/guest/src/state.rs`), stored by κ.

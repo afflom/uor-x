@@ -80,6 +80,35 @@ export async function compileWorld(guest, contract) {
   if (exported.length !== expected.length || exported.some((n, i) => n !== expected[i])) refuse("guest.evaluator", `the guest exports ${exported.join(", ")}, not ${contract}'s ${expected.join(", ")}`);
   return module;
 }
+/** A WebAssembly module's sections, each `{ id, body }`, in order; `wrong(why)` refuses bytes that are not a module. */
+function sectionsOf(module, wrong) {
+  if (module.length < PREAMBLE.length || PREAMBLE.subarray(0, MAGIC_BYTES).some((b, i) => module[i] !== b)) wrong('is not a WebAssembly module');
+  const sections = [];
+  for (const r = reader(module, PREAMBLE.length); r.at < module.length;) { const id = r.byte(); const size = r.u32(); sections.push({ id, body: r.take(size) }); }
+  return sections;
+}
+
+/**
+ * The program a guest `linkGuest` made carries: its last data segment, the one linkGuest attaches at `__heap_base`. So a
+ * host that holds a guest takes its program from it rather than reading the program again. Each data segment is read
+ * as linkGuest writes one, active in memory 0 at an `i32.const` offset; a guest with another is refused.
+ */
+export function programOf(guest) {
+  const wrong = (why) => refuse('guest.evaluator', `the guest ${why}`);
+  const data = sectionsOf(new Uint8Array(guest), wrong).find((s) => s.id === SECTION.data);
+  if (!data) wrong('has no program');
+  const r = reader(data.body);
+  let program = null;
+  for (let n = r.u32(), i = 0; i < n; i += 1) {
+    if (r.u32() !== ACTIVE_MEMORY_0 || r.byte() !== I32_CONST) wrong('has a data segment this linker does not read');
+    r.i32();
+    if (r.byte() !== END) wrong('has a data segment this linker does not read');
+    program = r.take(r.u32());
+  }
+  if (!program) wrong('has no program');
+  return program;
+}
+
 /**
  * The app's guest: `evaluator` with `program` attached, exporting the functions of the world `contract`. Throws
  * `guest.evaluator` for a module that is not the evaluator guest's shape: no `__heap_base`, an import, or a memory
@@ -90,9 +119,7 @@ export function linkGuest(evaluator, program, contract = STATELESS_CONTRACT) {
   if (!GUEST_EXPORTS) refuse('guest.evaluator', `the evaluator guest serves no world ${contract}`);
   const wrong = (why) => refuse('guest.evaluator', `the evaluator guest ${why}`);
   const module = new Uint8Array(evaluator);
-  if (module.length < PREAMBLE.length || PREAMBLE.subarray(0, MAGIC_BYTES).some((b, i) => module[i] !== b)) wrong('is not a WebAssembly module');
-  const sections = [];
-  for (const r = reader(module, PREAMBLE.length); r.at < module.length;) { const id = r.byte(); const size = r.u32(); sections.push({ id, body: r.take(size) }); }
+  const sections = sectionsOf(module, wrong);
   const section = (id) => sections.find((s) => s.id === id);
   if (section(SECTION.import)) wrong('imports something, and a guest imports nothing');
   if (!section(SECTION.memory) || !section(SECTION.global) || !section(SECTION.export)) wrong('has no memory, globals or exports of its own');

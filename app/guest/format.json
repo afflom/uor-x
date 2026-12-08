@@ -37,6 +37,10 @@
     "words": { "header": ["magic", "parameters", "slots", "body", "aux", "nodes", "pool"] },
     "numbers": { "reference": ["none", "node", "aux", "pool"] }
   },
+  "skeleton": {
+    "about": "A skeleton program, which an on-demand guest is linked with and which only the host writes and reads (app/host/program.mjs skeletonProgram): a program (program.words) whose every function is unlinked and has no body, with no auxiliary words or nodes, and as its pool each function's code κ in function order, each the raw digest of the hash `digest` names (the hash of a κ label), as many bytes as it gives. The host links a function's code object by it (app/host/kappa.mjs openRoot), and the program's digest, which a guest's state is bound to, names all the code.",
+    "digest": "blake3"
+  },
   "state": {
     "magic": "UXS1",
     "numbers": {

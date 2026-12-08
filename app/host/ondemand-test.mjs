@@ -16,7 +16,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { CHECKPOINT_CONTRACT, checkpointBytes, compileGuest, grantOf, readState, restoreState, runGuest, runStep } from "prism-code";
-import { manifestOf, openRoot, snapshotOf, stockGuest, stockProgram } from "./kappa.mjs";
+import { namesOf, openRoot, snapshotOf, stockGuest, stockProgram } from "./kappa.mjs";
 import { FORMAT, magicOf } from "./program.mjs";
 import { STATELESS_CONTRACT } from "./link.mjs";
 import { openLibrary, withLibrary } from "./library.mjs";
@@ -49,8 +49,8 @@ const report = (what, identical, detail) => {
 };
 
 for (const [name, label] of Object.entries(catalog.roots)) {
-  const { root, manifest } = manifestOf(label, store);
-  const total = manifest.functions.length;
+  const { root, names } = namesOf(label, store);
+  const total = names.functions.length;
   // What the runs of one check linked: the functions, counted over its calls.
   let linked = new Set();
   const counted = () => { const n = linked.size; linked = new Set(); return `linked ${n} of ${total} functions`; };

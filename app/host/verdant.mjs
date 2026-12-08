@@ -4,7 +4,7 @@
 // guest answering App.Holo.dispatch.
 //
 // Answers are kept by κ. A request's answer is a pure function of the guest the root names (whose skeleton program
-// names the code manifest by κ, and so every function's code) and the request, so it is stored under the κ of both (host/kappa.mjs keyOf) and a repeated request is read back, as Verdant Engine's
+// names every function's code by κ) and the request, so it is stored under the κ of both (host/kappa.mjs keyOf) and a repeated request is read back, as Verdant Engine's
 // KappaTransitionCache does. A store is a folder of files named by the hex of their κ.
 //
 // A root whose model offers a session (hologram:guest/core-wasm@3: App.Holo's step and initial state) answers a

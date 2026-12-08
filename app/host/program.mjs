@@ -16,9 +16,10 @@
 // moves the value out rather than sharing it.
 //
 // Code on demand: each function compiles to a code object of its own (`compileProgram`), position independent, and a
-// root's guests run a skeleton program (`skeletonProgram`) that links none of it; a run links a function's code when
-// it first calls it, by a link patch (`linkPatch`) that places the code at the ends of the guest's tables. A program
-// with every function linked (`encodeProgram`) is the same code objects placed one after another.
+// root's guests run a skeleton program (`skeletonProgram`) that links none of it but names each function's code by κ;
+// a run links a function's code when it first calls it, by a link patch (`linkPatch`) that places the code at the ends
+// of the guest's tables. A program with every function linked (`encodeProgram`) is the same code objects placed one
+// after another.
 //
 // A call whose arguments are all constants, to a definition whose result is a number, bytes, a string or a
 // truth value, is replaced by its value (`constantOf`): the language is pure and total, so the value is what
@@ -30,7 +31,7 @@
 // JavaScript's numbers call on every operation, run as the guest's `power` and `bits`. Keyed by digest, so a definition changed in one term is run
 // as written; the model's definition stays the specification.
 import { readFileSync } from "node:fs";
-import { kappa } from "prism-code";
+import { blake3, kappa } from "prism-code";
 import { BYTE_BITS, BYTE_MASK } from "./octet.mjs";
 import { journey } from "./prism.mjs";
 
@@ -619,31 +620,64 @@ function placeAll(codes, at) {
 const concat = (parts) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out; };
 
 /**
- * A program with every function linked: `compiled`'s code objects (`compileProgram`) placed one after another, as a
- * stock world's guest runs it (every function's `linked` 1). Returns its bytes.
+ * A program with every function linked: the code objects `codes` placed one after another, function by function, with
+ * the entry `entry` and the session `session` (`compileProgram`'s), as a stock world's guest runs it (every function's
+ * `linked` 1). Returns its bytes.
  */
-export function encodeProgram(compiled) {
-  const { functions, entry, session } = compiled;
-  const empty = programBytes({ functions: functions.map((f) => ({ ...f, body: 0, linked: LINKED })), entry, session, aux: [], nodes: [], pool: [] });
-  const { placed } = placeAll(functions.map((f) => f.code), endsOf(empty));
+export function encodeProgram({ codes, entry, session }) {
+  // Where the tables of a program of as many functions begin: what precedes them is the header and the functions' entries.
+  const empty = programBytes({ functions: codes.map(() => ({ parameters: 0, slots: 0, body: 0, linked: LINKED })), entry, session, aux: [], nodes: [], pool: [] });
+  const { placed } = placeAll(codes, endsOf(empty));
   return programBytes({
     functions: placed.map((p) => ({ parameters: p.parameters, slots: p.slots, body: p.body, linked: LINKED })), entry, session,
     aux: placed.flatMap((p) => [...p.aux]), nodes: placed.flatMap((p) => [...p.nodes]), pool: concat(placed.map((p) => p.pool)),
   });
 }
 
+// A skeleton's pool (format.json `skeleton`): each function's code κ, the raw digest of the hash a κ label names, as
+// many bytes as that hash gives. prism-code's `kappa` writes a label as the hash's name, a colon and the digest in hex;
+// a label made here from a digest (`labelOf`) is checked to be the one it writes.
+const DIGEST = Object.freeze({ hash: FORMAT.skeleton.digest, of: blake3, bytes: blake3(new Uint8Array()).length });
+/** The κ label of the bytes whose raw digest (format.json `skeleton.digest`) is `digest`. */
+export const labelOf = (digest) => `${DIGEST.hash}:${Buffer.from(digest.buffer, digest.byteOffset, digest.byteLength).toString("hex")}`;
+{
+  const probe = new Uint8Array();
+  if (labelOf(DIGEST.of(probe)) !== kappa(probe)) throw new Error(`prism-code's κ label is not one of app/guest/format.json skeleton.digest ${DIGEST.hash}`);
+}
+
 /**
- * The skeleton program of `compiled` (`compileProgram`), the one an on-demand guest is linked with: every function's
- * parameters and slots, none of its code (`linked` 0), no auxiliary words or nodes, and as its pool the bytes of
- * `manifest`, the κ label of the root's code manifest, so the program, and the digest the guest's state binds to,
- * names the code.
+ * The skeleton program of `compiled` (`compileProgram`), the one an on-demand guest is linked with (format.json
+ * `skeleton`): every function's parameters and slots, none of its code (`linked` 0), no auxiliary words or nodes, and as
+ * its pool each function's code κ as a raw digest, in function order, so the program, and the digest the guest's state
+ * binds to, names all the code, and the host links a function's code by it (`skeletonOf`).
  */
-export function skeletonProgram(compiled, manifest) {
+export function skeletonProgram(compiled) {
   const { functions, entry, session } = compiled;
   return programBytes({
     functions: functions.map((f) => ({ parameters: f.parameters, slots: f.slots, body: 0, linked: UNLINKED })), entry, session,
-    aux: [], nodes: [], pool: new TextEncoder().encode(manifest),
+    aux: [], nodes: [], pool: concat(functions.map((f) => DIGEST.of(f.code))),
   });
+}
+
+/**
+ * What the skeleton program `bytes` (`skeletonProgram`) names: `{ entry, session, codes, ends }`, `entry` and `session`
+ * as compileProgram gives them, `codes` each function's code κ label in function order, and `ends` the ends of its
+ * tables (`endsOf`), where a guest that runs it links the first code. A program that is not a skeleton is refused.
+ */
+export function skeletonOf(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const part = (name) => view.getUint32(WORD * LAYOUT.header[name], true);
+  if (bytes.byteLength < WORD * HEADER || part("magic") !== MAGIC) refuse("guest.program", "a skeleton is not a uor-x program");
+  const functions = part("functions");
+  const ends = endsOf(bytes);
+  if (ends.aux || ends.nodes || ends.pool !== functions * DIGEST.bytes || part("total") !== bytes.byteLength) refuse("guest.program", "a program is not a skeleton of its functions' code");
+  const pool = bytes.subarray(part("pool_at"), part("total"));
+  // A session's functions are written each as its index plus one, 0 when the model offers none (`programBytes`).
+  const session = part("step") ? { step: part("step") - 1, initial: part("initial") - 1 } : null;
+  return {
+    entry: part("entry"), session, ends,
+    codes: Array.from({ length: functions }, (_, i) => labelOf(pool.subarray(i * DIGEST.bytes, (i + 1) * DIGEST.bytes))),
+  };
 }
 
 // A link patch (format.json `program.link`): its header, its functions' entries, then its auxiliary words, nodes and pool.

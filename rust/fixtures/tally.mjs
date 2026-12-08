@@ -22,7 +22,7 @@
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { manifestOf, sessionModule, SESSION_ONLY, settledState, storeModel } from "../../app/host/kappa.mjs";
+import { namesOf, sessionModule, SESSION_ONLY, settledState, storeModel } from "../../app/host/kappa.mjs";
 import { snapshot, WORKSPACE } from "../../app/host/model.mjs";
 import { stateValues } from "../../app/host/equations.mjs";
 import { folderStore } from "../../app/host/verdant.mjs";
@@ -60,7 +60,7 @@ const { root } = storeModel({ ...model, modules: [...model.modules, own] }, stor
 
 const state = await settledState(root, store);
 
-const { values } = stateValues(state, manifestOf(root, store).manifest);
+const { values } = stateValues(state, namesOf(root, store).names);
 const position = new Map(values.map((v, i) => [v, i]));
 // A constructor's own name, after its type's; a value's record fields by name.
 const ownName = (c) => c.slice(c.lastIndexOf(".") + 1);

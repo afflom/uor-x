@@ -20,7 +20,7 @@
 // The state's bytes (app/guest/src/state.rs) write each distinct value once, so an equation holds exactly when its
 // two sides are written at one position: the guest's own equality of values. Every equation whose sides differ is
 // listed with both values (host/term.mjs value), and the command exits 1.
-import { listTerm, manifestOf, sessionModule, settledState, SESSION_ONLY, storeModel } from "./kappa.mjs";
+import { listTerm, namesOf, sessionModule, settledState, SESSION_ONLY, storeModel } from "./kappa.mjs";
 import { snapshot } from "./model.mjs";
 import { BYTE_BITS } from "./octet.mjs";
 import { FORMAT, magicOf, numbered } from "./program.mjs";
@@ -43,7 +43,7 @@ const LEB_MORE = 1 << Number(LEB_BITS);
 
 /**
  * The values a session's state holds (state.rs), each as host/term.mjs `value` reads them, named by `named`'s
- * `constructors` and `fields` (a root's code manifest, host/kappa.mjs manifestOf).
+ * `constructors` and `fields` (a root's names, host/kappa.mjs namesOf).
  */
 export function stateValues(bytes, named) {
   if (STATE_MAGIC.some((b, i) => bytes[i] !== b)) throw new Error("the guest's state is not a uor-x state");
@@ -170,7 +170,7 @@ export async function checkEquations(model, root, store) {
     let named = null;
     const results = sides.map(([l, r], i) => {
       if (holds[i]) return { holds: true };
-      named ??= stateValues(state, manifestOf(root, store).manifest);
+      named ??= stateValues(state, namesOf(root, store).names);
       return { holds: false, left: value(named.values[l]), right: value(named.values[r]) };
     });
     out.push({ ...t, root, results });
