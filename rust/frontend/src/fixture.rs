@@ -8,9 +8,10 @@
 //! * `<src>/RustLibrary/B<hex>.lex.tex`: each body `--link` brought in, its
 //!   definition alone, as module `RustLibrary.B<hex>` (named by its κ).
 //! * `<src>/<Fixture>Identity.lex.tex`: `program` (every body), `own` (the
-//!   crate's), per case its arguments `args<i>x<j>` and a body of no
-//!   arguments `case<i>x<j>` calling the case's body on them, and `cases`
-//!   (the crate's bodies and those).
+//!   crate's), per case (a run of one of the crate's own bodies) its
+//!   arguments `args<i>x<j>` and a body of no arguments `case<i>x<j>`
+//!   calling the case's body on them, and `cases` (the crate's bodies and
+//!   those).
 //! * `<src>/<Fixture>Unit.lex.tex`: `tests` and `structure`, where the dumps
 //!   have a structure.
 //! * `<dir>/`: `fixture.json`, `bodies.json`, `census.toml`, `vectors.json`,
@@ -330,16 +331,15 @@ pub fn write(
             ),
         )
     };
-    let own: Vec<String> = bodies
-        .iter()
-        .filter(|b| !library(b))
-        .map(qualified)
-        .collect();
+    // The crate's own bodies are its cases; a library body is only run as
+    // a case's callee, loaded when the run reaches it.
+    let crate_bodies: Vec<Listed> = bodies.iter().filter(|b| !library(b)).cloned().collect();
+    let own: Vec<String> = crate_bodies.iter().map(qualified).collect();
     let mut decls_out = vec![
         program("program", bodies.iter().map(qualified).collect()),
         program("own", own.clone()),
     ];
-    let vectors = vectors(embedding, &bodies);
+    let vectors = vectors(embedding, &crate_bodies);
     let runs_of: BTreeMap<&str, &Vectors> = vectors
         .bodies
         .iter()
@@ -347,7 +347,7 @@ pub fn write(
         .collect();
     let mut cases = Vec::new();
     let mut wrappers = Vec::new();
-    for (i, b) in bodies.iter().enumerate() {
+    for (i, b) in crate_bodies.iter().enumerate() {
         let runs: Vec<Vec<Scalar>> = match runs_of.get(b.path.as_str()) {
             Some(v) if !v.vectors.is_empty() => v.vectors.clone(),
             _ => vec![Vec::new()],

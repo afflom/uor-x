@@ -1,0 +1,14 @@
+\begin{lexlean}{RustLibrary.B4b89ab8413c48cb5db2b69bcc106953d}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Mir}
+\title{-}
+\begin{semanticmodule}
+definition{
+  name: b4b89ab8413c48cb5db2b69bcc106953d,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "core::ptr::read", arity := 1, locals := (prim append (cons (ctor Mir::Ty.other "T") (nil Mir::Ty)) (cons (ctor Mir::Ty.other "*const T") (cons (ctor Mir::Ty.other "*const T") (nil Mir::Ty))) : (List Mir::Ty)), blocks := (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.marker "StatementKind::StorageLive") (cons (ctor Mir::Statement.assign (record Mir::Place {base := 2, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.value (ctor Mir::Operand.copy (record Mir::Place {base := 1, projection := (nil Mir::Proj)})))) (nil Mir::Statement))), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.intrinsic "read_via_copy") (cons (ctor Mir::Operand.move (record Mir::Place {base := 2, projection := (nil Mir::Proj)})) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.marker "StatementKind::StorageDead") (nil Mir::Statement)), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+\end{semanticmodule}
+\end{lexlean}

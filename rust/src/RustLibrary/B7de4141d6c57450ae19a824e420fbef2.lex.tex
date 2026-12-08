@@ -1,0 +1,14 @@
+\begin{lexlean}{RustLibrary.B7de4141d6c57450ae19a824e420fbef2}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Mir}
+\title{-}
+\begin{semanticmodule}
+definition{
+  name: b7de4141d6c57450ae19a824e420fbef2,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "core::mem::size_of", arity := 0, locals := (cons (ctor Mir::Ty.int 64 false) (cons (ctor Mir::Ty.other "const") (nil Mir::Ty))), blocks := (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.assign (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.value (ctor Mir::Operand.copy (record Mir::Place {base := 1, projection := (nil Mir::Proj)})))) (nil Mir::Statement)), terminator := (ctor Mir::Terminator.exit)}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 1, projection := (nil Mir::Proj)}) (ctor Mir::Callee.constant "core::<T as mem::SizedTypeProperties>::SIZE" (cons (ctor Mir::Generic.slot 0) (nil Mir::Generic))) (nil Mir::Operand) (ctor Option.some [Nat] 0) (ctor Option.none [Mir::Span]))}) (nil Mir::Block))), entry := 1, tracked := (ctor Option.none [Bool])})
+}
+\end{semanticmodule}
+\end{lexlean}

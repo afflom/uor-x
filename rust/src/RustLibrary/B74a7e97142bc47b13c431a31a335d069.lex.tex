@@ -1,0 +1,14 @@
+\begin{lexlean}{RustLibrary.B74a7e97142bc47b13c431a31a335d069}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Mir}
+\title{-}
+\begin{semanticmodule}
+definition{
+  name: b74a7e97142bc47b13c431a31a335d069,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "alloc::raw_vec::<impl at library/alloc/src/raw_vec/mod.rs:570:1: 570:34>::ptr", arity := 1, locals := (prim append (cons (ctor Mir::Ty.other "*mut T") (cons (ctor Mir::Ty.other "&RawVecInner<A>") (nil Mir::Ty))) (cons (ctor Mir::Ty.other "core::ptr::NonNull<T>") (cons (ctor Mir::Ty.other "&raw_vec::RawVecInner<A>") (nil Mir::Ty))) : (List Mir::Ty)), blocks := (prim append (cons (record Mir::Block {statements := (prim append (cons (ctor Mir::Statement.marker "StatementKind::StorageLive") (nil Mir::Statement)) (cons (ctor Mir::Statement.marker "StatementKind::StorageLive") (cons (ctor Mir::Statement.assign (record Mir::Place {base := 3, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.borrow (ctor Mir::BorrowKind.shared) (record Mir::Place {base := 1, projection := (cons (ctor Mir::Proj.deref) (nil Mir::Proj))}))) (nil Mir::Statement))) : (List Mir::Statement)), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 2, projection := (nil Mir::Proj)}) (ctor Mir::Callee.instance "alloc::raw_vec::<impl at library/alloc/src/raw_vec/mod.rs:570:1: 570:34>::non_null" (cons (ctor Mir::Generic.slot 0) (cons (ctor Mir::Generic.slot 1) (nil Mir::Generic)))) (cons (ctor Mir::Operand.move (record Mir::Place {base := 3, projection := (nil Mir::Proj)})) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (nil Mir::Block)) (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.marker "StatementKind::StorageDead") (nil Mir::Statement)), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.instance "core::non_null::<impl at library/core/src/ptr/non_null.rs:202:1: 202:33>::as_ptr" (cons (ctor Mir::Generic.slot 1) (cons (ctor Mir::Generic.slot 0) (nil Mir::Generic)))) (cons (ctor Mir::Operand.move (record Mir::Place {base := 2, projection := (nil Mir::Proj)})) (nil Mir::Operand)) (ctor Option.some [Nat] 2) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.marker "StatementKind::StorageDead") (nil Mir::Statement)), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))) : (List Mir::Block)), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+\end{semanticmodule}
+\end{lexlean}

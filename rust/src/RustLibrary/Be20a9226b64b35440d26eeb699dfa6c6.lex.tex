@@ -1,0 +1,14 @@
+\begin{lexlean}{RustLibrary.Be20a9226b64b35440d26eeb699dfa6c6}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Mir}
+\title{-}
+\begin{semanticmodule}
+definition{
+  name: be20a9226b64b35440d26eeb699dfa6c6,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "core::unreachable_unchecked", arity := 0, locals := (prim append (cons (ctor Mir::Ty.other "!") (cons (ctor Mir::Ty.unit) (nil Mir::Ty))) (cons (ctor Mir::Ty.boolean) (cons (ctor Mir::Ty.unit) (nil Mir::Ty))) : (List Mir::Ty)), blocks := (prim append (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.marker "StatementKind::StorageLive") (cons (ctor Mir::Statement.marker "StatementKind::StorageLive") (nil Mir::Statement))), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 2, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "core::check_language_ub") (nil Mir::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.switch (ctor Mir::Operand.move (record Mir::Place {base := 2, projection := (nil Mir::Proj)})) (cons (record Mir::Arm {value := 0, target := 4}) (nil Mir::Arm)) 2)}) (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.marker "StatementKind::StorageLive") (nil Mir::Statement)), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 3, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "core::unreachable_unchecked::precondition_check") (nil Mir::Operand) (ctor Option.some [Nat] 3) (ctor Option.none [Mir::Span]))}) (nil Mir::Block)))) (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.marker "StatementKind::StorageDead") (cons (ctor Mir::Statement.assign (record Mir::Place {base := 1, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.value (ctor Mir::Operand.constant (ctor Mir::Const.unit)))) (nil Mir::Statement))), terminator := (ctor Mir::Terminator.jump 5)}) (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.assign (record Mir::Place {base := 1, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.value (ctor Mir::Operand.constant (ctor Mir::Const.unit)))) (nil Mir::Statement)), terminator := (ctor Mir::Terminator.jump 5)}) (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.marker "StatementKind::StorageDead") (cons (ctor Mir::Statement.marker "StatementKind::StorageDead") (nil Mir::Statement))), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.intrinsic "unreachable") (nil Mir::Operand) (ctor Option.none [Nat]) (ctor Option.none [Mir::Span]))}) (nil Mir::Block)))) : (List Mir::Block)), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+\end{semanticmodule}
+\end{lexlean}

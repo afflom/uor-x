@@ -791,61 +791,6 @@
           "(ctor Mir::Value.int 32 false 4294967295)"
         ]
       ]
-    },
-    {
-      "path": "core::num::<impl at library/core/src/num/mod.rs:1317:1: 1317:9>::wrapping_sub",
-      "name": "b108cfab0af7a18c5fa7bceb3b9b62599",
-      "file": "RustLibrary/B108cfab0af7a18c5fa7bceb3b9b62599.lex.tex",
-      "args": [],
-      "result": "",
-      "bound": [],
-      "vectors": [
-        []
-      ]
-    },
-    {
-      "path": "core::num::<impl at library/core/src/num/mod.rs:449:1: 449:9>::abs_diff",
-      "name": "b15ca1f79add2101089e524dd51957c59",
-      "file": "RustLibrary/B15ca1f79add2101089e524dd51957c59.lex.tex",
-      "args": [],
-      "result": "",
-      "bound": [],
-      "vectors": [
-        []
-      ]
-    },
-    {
-      "path": "i32::MIN",
-      "name": "b0ee1adace9209e47d5dce0fc96cf4a5c",
-      "file": "RustLibrary/B0ee1adace9209e47d5dce0fc96cf4a5c.lex.tex",
-      "args": [],
-      "result": "",
-      "bound": [],
-      "vectors": [
-        []
-      ]
-    },
-    {
-      "path": "i64::MIN",
-      "name": "b38b3ba5b60b95f49f49bb09061d79abb",
-      "file": "RustLibrary/B38b3ba5b60b95f49f49bb09061d79abb.lex.tex",
-      "args": [],
-      "result": "",
-      "bound": [],
-      "vectors": [
-        []
-      ]
-    },
-    {
-      "path": "i16::MIN",
-      "name": "b7b085f1bafeea55785920ea93158208b",
-      "file": "RustLibrary/B7b085f1bafeea55785920ea93158208b.lex.tex",
-      "args": [],
-      "result": "",
-      "bound": [],
-      "vectors": [
-        []
-      ]
     }
   ],
   "skipped": [

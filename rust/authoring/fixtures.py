@@ -127,12 +127,12 @@ def theorems(fixture, fuels, unmeasured):
 
 
 def record(fixture):
-    """The fixture as a Testing::Fixture: its program, one Case per identity case, its unit tests."""
+    """The fixture as a Testing::Fixture: its program, its own bodies, one Case per identity case, its unit tests."""
     identity = fixture['module'] + 'Identity'
     runs = ['(record Testing::Case {name := %s, body := %s, arguments := (%s::%s)})' % (
         string_literal(c['theorem']), string_literal(c['body']), identity, c['arguments']) for c in cases_of(fixture)]
-    return '(record Testing::Fixture {name := %s, program := (%s::program), runs := %s, tests := %s})' % (
-        string_literal(fixture['name']), identity, cons(runs, 'Testing::Case'), cons(tests_of(fixture), STRUCTURE + 'Test'))
+    return '(record Testing::Fixture {name := %s, program := (%s::program), own := (%s::own), runs := %s, tests := %s})' % (
+        string_literal(fixture['name']), identity, identity, cons(runs, 'Testing::Case'), cons(tests_of(fixture), STRUCTURE + 'Test'))
 
 
 def main():

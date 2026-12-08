@@ -1,0 +1,14 @@
+\begin{lexlean}{RustLibrary.B44f1b9e53d947f76a9813008e4cd23ce}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Mir}
+\title{-}
+\begin{semanticmodule}
+definition{
+  name: b44f1b9e53d947f76a9813008e4cd23ce,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "alloc::string::<impl at library/alloc/src/string.rs:424:1: 424:12>::new", arity := 0, locals := (cons (ctor Mir::Ty.other "string::String") (cons (ctor Mir::Ty.other "vec::Vec<u8>") (nil Mir::Ty))), blocks := (prim append (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.marker "StatementKind::StorageLive") (nil Mir::Statement)), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 1, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "alloc::vec::<impl at library/alloc/src/vec/mod.rs:447:1: 447:15>::new") (nil Mir::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (nil Mir::Block)) (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.assign (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.aggregate (ctor Mir::Agg.adt "" (record Mir::Signed {negative := false, magnitude := 0})) (cons (ctor Mir::Operand.move (record Mir::Place {base := 1, projection := (nil Mir::Proj)})) (nil Mir::Operand)))) (nil Mir::Statement)), terminator := (ctor Mir::Terminator.jump 2)}) (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.marker "StatementKind::StorageDead") (nil Mir::Statement)), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))) : (List Mir::Block)), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+\end{semanticmodule}
+\end{lexlean}

@@ -1,0 +1,14 @@
+\begin{lexlean}{RustLibrary.B6b163f656f9ad98eb5fddf89b08f12b0}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Mir}
+\title{-}
+\begin{semanticmodule}
+definition{
+  name: b6b163f656f9ad98eb5fddf89b08f12b0,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "core::option::unwrap_failed", arity := 0, locals := (cons (ctor Mir::Ty.other "!") (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "core::panicking::panic") (cons (ctor Mir::Operand.constant (ctor Mir::Const.text "called `Option::unwrap()` on a `None` value")) (nil Mir::Operand)) (ctor Option.none [Nat]) (ctor Option.none [Mir::Span]))}) (nil Mir::Block)), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+\end{semanticmodule}
+\end{lexlean}

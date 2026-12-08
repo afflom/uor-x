@@ -1,0 +1,14 @@
+\begin{lexlean}{RustLibrary.Be5ee4f52329706081c72c5603ddf1615}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Mir}
+\title{-}
+\begin{semanticmodule}
+definition{
+  name: be5ee4f52329706081c72c5603ddf1615,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "core::option::<impl at library/core/src/option.rs:612:1: 612:18>::is_some", arity := 1, locals := (prim append (cons (ctor Mir::Ty.boolean) (nil Mir::Ty)) (cons (ctor Mir::Ty.other "&Option<T>") (cons (ctor Mir::Ty.int 64 true) (nil Mir::Ty))) : (List Mir::Ty)), blocks := (prim append (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.marker "StatementKind::PlaceMention") (cons (ctor Mir::Statement.assign (record Mir::Place {base := 2, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.discriminant (record Mir::Place {base := 1, projection := (cons (ctor Mir::Proj.deref) (nil Mir::Proj))}) (ctor Mir::Ty.int 64 true))) (nil Mir::Statement))), terminator := (ctor Mir::Terminator.switch (ctor Mir::Operand.move (record Mir::Place {base := 2, projection := (nil Mir::Proj)})) (cons (record Mir::Arm {value := 1, target := 2}) (nil Mir::Arm)) 1)}) (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.assign (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.value (ctor Mir::Operand.constant (ctor Mir::Const.boolean false)))) (nil Mir::Statement)), terminator := (ctor Mir::Terminator.jump 3)}) (nil Mir::Block))) (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.assign (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.value (ctor Mir::Operand.constant (ctor Mir::Const.boolean true)))) (nil Mir::Statement)), terminator := (ctor Mir::Terminator.jump 3)}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))) : (List Mir::Block)), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+\end{semanticmodule}
+\end{lexlean}

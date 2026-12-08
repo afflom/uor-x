@@ -1,0 +1,14 @@
+\begin{lexlean}{RustLibrary.Ba9cec1304545a9bab863b00cbd463dd1}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Mir}
+\title{-}
+\begin{semanticmodule}
+definition{
+  name: ba9cec1304545a9bab863b00cbd463dd1,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "alloc::collections::btree::node::KV_IDX_CENTER", arity := 0, locals := (cons (ctor Mir::Ty.int 64 false) (cons (ctor Mir::Ty.other "(usize, bool)") (nil Mir::Ty))), blocks := (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.assign (record Mir::Place {base := 1, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.binary (ctor Mir::BinOp.subWithOverflow) (ctor Mir::Operand.constant (ctor Mir::Const.function "collections::btree::node::B")) (ctor Mir::Operand.constant (ctor Mir::Const.int 64 false 1)))) (nil Mir::Statement)), terminator := (ctor Mir::Terminator.assert (ctor Mir::Operand.move (record Mir::Place {base := 1, projection := (cons (ctor Mir::Proj.field 1) (nil Mir::Proj))})) false (ctor Mir::AssertKind.overflow) 1)}) (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.assign (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.value (ctor Mir::Operand.move (record Mir::Place {base := 1, projection := (cons (ctor Mir::Proj.field 0) (nil Mir::Proj))})))) (nil Mir::Statement)), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+\end{semanticmodule}
+\end{lexlean}

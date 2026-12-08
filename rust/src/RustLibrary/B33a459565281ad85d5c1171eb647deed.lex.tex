@@ -1,0 +1,14 @@
+\begin{lexlean}{RustLibrary.B33a459565281ad85d5c1171eb647deed}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Mir}
+\title{-}
+\begin{semanticmodule}
+definition{
+  name: b33a459565281ad85d5c1171eb647deed,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "core::location::<impl at library/core/src/panic/location.rs:98:1: 98:22>::caller", arity := 0, locals := (cons (ctor Mir::Ty.other "&panic::location::Location<'_>") (nil Mir::Ty)), blocks := (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.intrinsic "caller_location") (nil Mir::Operand) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+\end{semanticmodule}
+\end{lexlean}

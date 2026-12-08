@@ -1062,40 +1062,5 @@
       "(ctor Mir::Value.int 32 false 4294967295)"
     ],
     "case": "uorx-case same33x2"
-  },
-  {
-    "theorem": "same34x0",
-    "arguments": "args34x0",
-    "body": "core::num::<impl at library/core/src/num/mod.rs:1317:1: 1317:9>::wrapping_sub",
-    "args": [],
-    "case": "uorx-case same34x0"
-  },
-  {
-    "theorem": "same35x0",
-    "arguments": "args35x0",
-    "body": "core::num::<impl at library/core/src/num/mod.rs:449:1: 449:9>::abs_diff",
-    "args": [],
-    "case": "uorx-case same35x0"
-  },
-  {
-    "theorem": "same36x0",
-    "arguments": "args36x0",
-    "body": "i32::MIN",
-    "args": [],
-    "case": "uorx-case same36x0"
-  },
-  {
-    "theorem": "same37x0",
-    "arguments": "args37x0",
-    "body": "i64::MIN",
-    "args": [],
-    "case": "uorx-case same37x0"
-  },
-  {
-    "theorem": "same38x0",
-    "arguments": "args38x0",
-    "body": "i16::MIN",
-    "args": [],
-    "case": "uorx-case same38x0"
   }
 ]

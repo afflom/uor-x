@@ -296,12 +296,1128 @@
     "result": "usize",
     "file": "WalkMir/Bf35877303a8862267169d82e56428d13.lex.tex",
     "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:860:1: 860:97>::awaken",
+    "kappa": "046e6dabb13d95de7df3c48564007da332eeff20dc288600c9ba7a1a63172ea0",
+    "name": "b046e6dabb13d95de7df3c48564007da3",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B046e6dabb13d95de7df3c48564007da3.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::vec::<impl at library/alloc/src/vec/mod.rs:447:1: 447:15>::new",
+    "kappa": "098274120d0e8df8260babf539b1bb4f9068bb95e7a3329d7356a53b20373514",
+    "name": "b098274120d0e8df8260babf539b1bb4f",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B098274120d0e8df8260babf539b1bb4f.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::map::entry::<impl at library/alloc/src/collections/btree/map/entry.rs:416:1: 416:69>::into_mut",
+    "kappa": "0b108fb5026c205ef8e05e1b995ddeec7d658d390e16455981ff0d1bb4e9851b",
+    "name": "b0b108fb5026c205ef8e05e1b995ddeec",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B0b108fb5026c205ef8e05e1b995ddeec.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::slice_insert",
+    "kappa": "0f2c798a8ef5e107acd3ab4f0572c50a5284185dbae622ad9e2184e04c5e93ef",
+    "name": "b0f2c798a8ef5e107acd3ab4f0572c50a",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B0f2c798a8ef5e107acd3ab4f0572c50a.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:425:1: 425:58>::dormant",
+    "kappa": "0fcced27c83074f0788124e7714d4c8e9f9c8741c63754d93bf1a2ad243f7d77",
+    "name": "b0fcced27c83074f0788124e7714d4c8e",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B0fcced27c83074f0788124e7714d4c8e.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::string::<impl at library/alloc/src/string.rs:424:1: 424:12>::from_utf8_unchecked",
+    "kappa": "12c2f6cd98ddac9688d07212c9ff4a3f216d525196ca929003b786407909fdb0",
+    "name": "b12c2f6cd98ddac9688d07212c9ff4a3f",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B12c2f6cd98ddac9688d07212c9ff4a3f.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::raw_vec::<impl at library/alloc/src/raw_vec/mod.rs:570:1: 570:34>::non_null",
+    "kappa": "1498f4d3609356a63171544cd1a20f23d4bf3c05914031d31622179489d25b38",
+    "name": "b1498f4d3609356a63171544cd1a20f23",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B1498f4d3609356a63171544cd1a20f23.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:723:1: 723:73>::force",
+    "kappa": "1568f4fcc40f815d2abdb3acc58328c13fdfce6918323808f3b95364d3d9b5b9",
+    "name": "b1568f4fcc40f815d2abdb3acc58328c1",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B1568f4fcc40f815d2abdb3acc58328c1.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::vec::<impl at library/alloc/src/vec/mod.rs:1053:1: 1053:32>::as_slice",
+    "kappa": "21bbc8e0621a2f33886daa70718e688b8ce8e753eeb7b7a7836f22b218a840ef",
+    "name": "b21bbc8e0621a2f33886daa70718e688b",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B21bbc8e0621a2f33886daa70718e688b.lex.tex",
+    "blocked": [
+      "intrinsic aggregate_raw_ptr: a subrange the memory model does not place",
+      "intrinsic aggregate_raw_ptr: metadata the memory model does not place"
+    ],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:223:1: 223:54>::new_leaf",
+    "kappa": "230d34d2874a763d7347dc2c5b2ae8bcbfeb688ced1f084244bbc57494b036bb",
+    "name": "b230d34d2874a763d7347dc2c5b2ae8bc",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B230d34d2874a763d7347dc2c5b2ae8bc.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::set::<impl at library/alloc/src/collections/btree/set.rs:328:1: 328:20>::new",
+    "kappa": "2980e1dded0feabbe8c2e1866d897b914d4015c8fab5af0336264b2eb5fe1174",
+    "name": "b2980e1dded0feabbe8c2e1866d897b91",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B2980e1dded0feabbe8c2e1866d897b91.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::boxed::<impl at library/alloc/src/boxed.rs:1503:1: 1503:40>::from_raw_in",
+    "kappa": "2d4be340fa3ceff4a0382d42756b5ffb070d7e78ad62cff29a00371f49103535",
+    "name": "b2d4be340fa3ceff4a0382d42756b5ffb",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B2d4be340fa3ceff4a0382d42756b5ffb.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:425:1: 425:58>::as_leaf_mut",
+    "kappa": "2dfdb649da6fe5ea0b186cf067ee791fdea90b36b45e578f675a9fea5833e13d",
+    "name": "b2dfdb649da6fe5ea0b186cf067ee791f",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B2dfdb649da6fe5ea0b186cf067ee791f.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::string::<impl at library/alloc/src/string.rs:2677:9: 2677:38>::eq#b32c24cfa5c498dc7315fc8bbfcea1bcc",
+    "kappa": "32c24cfa5c498dc7315fc8bbfcea1bccde507c94f4bab38779a96fe8a0515279",
+    "name": "b32c24cfa5c498dc7315fc8bbfcea1bcc",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B32c24cfa5c498dc7315fc8bbfcea1bcc.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::boxed::<impl at library/alloc/src/boxed.rs:1503:1: 1503:40>::into_raw_with_allocator",
+    "kappa": "3c4de45bca3c4070d08da15f993318893dbacad247afb052913e0d8c4ac3b969",
+    "name": "b3c4de45bca3c4070d08da15f99331889",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B3c4de45bca3c4070d08da15f99331889.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::rt_error",
+    "kappa": "3e7d2f6355aafa7dc299cb3ad119fa9965da689a184bee32fc23bb707ccde1bd",
+    "name": "b3e7d2f6355aafa7dc299cb3ad119fa99",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B3e7d2f6355aafa7dc299cb3ad119fa99.lex.tex",
+    "blocked": [],
     "bound": [
-      "<str as ToString>::to_string",
-      "BTreeSet::<String>::insert",
-      "BTreeSet::<String>::len",
-      "BTreeSet::<String>::new"
+      "alloc::__rust_alloc_error_handler"
     ]
+  },
+  {
+    "path": "alloc::raw_vec::<impl at library/alloc/src/raw_vec/mod.rs:192:1: 192:35>::ptr",
+    "kappa": "43e8d6155dbddc4ad882218f493c90373372641f2ee65c1c84f902d8518328c6",
+    "name": "b43e8d6155dbddc4ad882218f493c9037",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B43e8d6155dbddc4ad882218f493c9037.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::string::<impl at library/alloc/src/string.rs:424:1: 424:12>::new",
+    "kappa": "44f1b9e53d947f76a9813008e4cd23cee0d7529d2d15da45ed8778dc72e97e88",
+    "name": "b44f1b9e53d947f76a9813008e4cd23ce",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B44f1b9e53d947f76a9813008e4cd23ce.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:947:1: 947:90>::insert",
+    "kappa": "463c6176d1af65d8ec5cf354bcf80cfda819f67b3c9989e392c55a66f3cb8b29",
+    "name": "b463c6176d1af65d8ec5cf354bcf80cfd",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B463c6176d1af65d8ec5cf354bcf80cfd.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::map::entry::<impl at library/alloc/src/collections/btree/map/entry.rs:305:1: 305:67>::insert_entry",
+    "kappa": "4c51f82436a7216c895e79b0337eee53673bf01ca01b7fe26e14a51219a6e4a5",
+    "name": "b4c51f82436a7216c895e79b0337eee53",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B4c51f82436a7216c895e79b0337eee53.lex.tex",
+    "blocked": [],
+    "bound": [
+      "<A as Clone>::clone"
+    ]
+  },
+  {
+    "path": "alloc::raw_vec::<impl at library/alloc/src/raw_vec/mod.rs:192:1: 192:35>::new_in::{constant#0}::promoted[1]",
+    "kappa": "4e77db7495cb8ad8095b119d821cb58109a3142d7f2d8a2be77490b86c3f357a",
+    "name": "b4e77db7495cb8ad8095b119d821cb581",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B4e77db7495cb8ad8095b119d821cb581.lex.tex",
+    "blocked": [],
+    "bound": [
+      "<T as core::mem::SizedTypeProperties>::LAYOUT"
+    ]
+  },
+  {
+    "path": "alloc::boxed::<impl at library/alloc/src/boxed.rs:502:1: 502:32>::new_uninit_in",
+    "kappa": "52076a3591bd5d48ff0c5c2722cec4fbab778bf49e7cb8bfd2f7142ae35b94c4",
+    "name": "b52076a3591bd5d48ff0c5c2722cec4fb",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B52076a3591bd5d48ff0c5c2722cec4fb.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:69:1: 69:26>::init",
+    "kappa": "5304effb2a37bb848c30edffd4c7e2ad12b955e57f2d80bf5350d955614cb980",
+    "name": "b5304effb2a37bb848c30edffd4c7e2ad",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B5304effb2a37bb848c30edffd4c7e2ad.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::map::entry::<impl at library/alloc/src/collections/btree/map/entry.rs:416:1: 416:69>::get_mut",
+    "kappa": "543c93bfbec5f83213f1e512f090d0eded5538a5238ebefd8edb69e52b5d1b7f",
+    "name": "b543c93bfbec5f83213f1e512f090d0ed",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B543c93bfbec5f83213f1e512f090d0ed.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::map::entry::<impl at library/alloc/src/collections/btree/map/entry.rs:305:1: 305:67>::insert",
+    "kappa": "585f001f0d9800191f3fe5fdc36f61f1164381a5d3f38588a3980172305d37c4",
+    "name": "b585f001f0d9800191f3fe5fdc36f61f1",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B585f001f0d9800191f3fe5fdc36f61f1.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:798:1: 798:89>::new_kv",
+    "kappa": "5e0ff3ae73b7d31b5a6e760302ff8267f2af66be282bb9fab82e112c190ccfe1",
+    "name": "b5e0ff3ae73b7d31b5a6e760302ff8267",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B5e0ff3ae73b7d31b5a6e760302ff8267.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::boxed::<impl at library/alloc/src/boxed.rs:502:1: 502:32>::try_new_uninit_in",
+    "kappa": "600c8941d5d386ee13ac2d75867826fd2cb0d43d9f97550989550e9dd34aafd2",
+    "name": "b600c8941d5d386ee13ac2d75867826fd",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B600c8941d5d386ee13ac2d75867826fd.lex.tex",
+    "blocked": [],
+    "bound": [
+      "<A as core::alloc::Allocator>::allocate",
+      "<T as core::mem::SizedTypeProperties>::IS_ZST"
+    ]
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:425:1: 425:58>::reborrow_mut",
+    "kappa": "60a73ec66cb45f5ea1a427dd10d58e86b0e5eba9e204938fae9dd25770cc1bbb",
+    "name": "b60a73ec66cb45f5ea1a427dd10d58e86",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B60a73ec66cb45f5ea1a427dd10d58e86.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:318:1: 318:81>::ascend::{constant#0}",
+    "kappa": "666639f7e8e8077e05fcb929567265c74b77f9698af99a089667c296bdb50768",
+    "name": "b666639f7e8e8077e05fcb929567265c7",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B666639f7e8e8077e05fcb929567265c7.lex.tex",
+    "blocked": [],
+    "bound": [
+      "<BorrowType as collections::btree::node::marker::BorrowType>::TRAVERSAL_PERMIT"
+    ]
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:223:1: 223:54>::from_new_leaf",
+    "kappa": "670b04afb51dc5235a1f4faa93c89936c7d90691ea1a434cdb17de7cd7b8d163",
+    "name": "b670b04afb51dc5235a1f4faa93c89936",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B670b04afb51dc5235a1f4faa93c89936.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::btree::borrow::<impl at library/alloc/src/collections/btree/borrow.rs:22:1: 22:33>::reborrow",
+    "kappa": "684f53056b16bd71c8abc90cfbc1dc04af8905a7bc79a107dcee8d7b21fcc286",
+    "name": "b684f53056b16bd71c8abc90cfbc1dc04",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B684f53056b16bd71c8abc90cfbc1dc04.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::vec::<impl at library/alloc/src/vec/mod.rs:1053:1: 1053:32>::as_ptr",
+    "kappa": "6a01fe6ef3b59674ce60314c27803721437431a90ed7d755624e75245453f2fd",
+    "name": "b6a01fe6ef3b59674ce60314c27803721",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B6a01fe6ef3b59674ce60314c27803721.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:1156:1: 1156:94>::kv_mut",
+    "kappa": "6c9c1c98d3a4f70ff329679e3cbbcc1cb4de07d556d79725a966b6e0f606f46e",
+    "name": "b6c9c1c98d3a4f70ff329679e3cbbcc1c",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B6c9c1c98d3a4f70ff329679e3cbbcc1c.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:1130:1: 1130:94>::into_val_mut",
+    "kappa": "6dc170f394dc213bed461657a8627855d8a45c7e5473d981e1f6090fe1480086",
+    "name": "b6dc170f394dc213bed461657a8627855",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B6dc170f394dc213bed461657a8627855.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::boxed::<impl at library/alloc/src/boxed.rs:1503:1: 1503:40>::into_non_null_with_allocator",
+    "kappa": "6e858c22f47754d02cda46fa91a6a8ebbb30e7ca4d27a7c9e6fc79d1a802bdd3",
+    "name": "b6e858c22f47754d02cda46fa91a6a8eb",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B6e858c22f47754d02cda46fa91a6a8eb.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::raw_vec::<impl at library/alloc/src/raw_vec/mod.rs:570:1: 570:34>::new_in",
+    "kappa": "732091fec219948ec4f4139ad59cfe826043a1bd2a8ac48067985b59676e90b8",
+    "name": "b732091fec219948ec4f4139ad59cfe82",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B732091fec219948ec4f4139ad59cfe82.lex.tex",
+    "blocked": [],
+    "bound": [
+      "core::mem::Alignment::as_nonzero_usize"
+    ]
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:318:1: 318:81>::ascend",
+    "kappa": "736dcafc15af202bc739bbe5db255947e453a792c5302c8465abd5d6b7a60636",
+    "name": "b736dcafc15af202bc739bbe5db255947",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B736dcafc15af202bc739bbe5db255947.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::raw_vec::<impl at library/alloc/src/raw_vec/mod.rs:570:1: 570:34>::ptr",
+    "kappa": "74a7e97142bc47b13c431a31a335d0690d6f701d0fe30b612c0e956b4ac98f42",
+    "name": "b74a7e97142bc47b13c431a31a335d069",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B74a7e97142bc47b13c431a31a335d069.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::set_val::<impl at library/alloc/src/collections/btree/set_val.rs:5:62: 5:69>::default",
+    "kappa": "778d093d411e8499b991a66786576a7793efc375751b21f649e9b70d345dcdf1",
+    "name": "b778d093d411e8499b991a66786576a77",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B778d093d411e8499b991a66786576a77.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::raw_vec::<impl at library/alloc/src/raw_vec/mod.rs:96:1: 96:26>::new",
+    "kappa": "7e938accc1099ea5d97c7329ce04c5710b45a63b47236ee5c58fdf58c4c5daa3",
+    "name": "b7e938accc1099ea5d97c7329ce04c571",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B7e938accc1099ea5d97c7329ce04c571.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::boxed::<impl at library/alloc/src/boxed.rs:1172:1: 1172:50>::assume_init",
+    "kappa": "7ebd59032a353e1cf8a7dd4d27a2a53bd3b2921a2f6b66c7c09c3366faad95a6",
+    "name": "b7ebd59032a353e1cf8a7dd4d27a2a53b",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B7ebd59032a353e1cf8a7dd4d27a2a53b.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:747:1: 747:70>::cast_to_leaf_unchecked",
+    "kappa": "83062a89fca9fc7a9a145bd25019337eef6f8914686dfe9e71daf5a54e0990d3",
+    "name": "b83062a89fca9fc7a9a145bd25019337e",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B83062a89fca9fc7a9a145bd25019337e.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:1245:1: 1245:88>::split",
+    "kappa": "83cfc66347666834be322f4030cf49ce686cd7dd12296d12857733c40246a4b4",
+    "name": "b83cfc66347666834be322f4030cf49ce",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B83cfc66347666834be322f4030cf49ce.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::string::<impl at library/alloc/src/string.rs:2807:1: 2809:31>::index",
+    "kappa": "84f02c4b189acd46edb3b9c733357cbdba0cd0ead5d2132488d6f816a1858a1f",
+    "name": "b84f02c4b189acd46edb3b9c733357cbd",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B84f02c4b189acd46edb3b9c733357cbd.lex.tex",
+    "blocked": [],
+    "bound": [
+      "<I as SliceIndex<str>>::index"
+    ]
+  },
+  {
+    "path": "alloc::map::entry::<impl at library/alloc/src/collections/btree/map/entry.rs:416:1: 416:69>::insert",
+    "kappa": "863a5b2f28e22b7ce31d119cf7872bd6d4094a4344c0b3ab806585ba92304c82",
+    "name": "b863a5b2f28e22b7ce31d119cf7872bd6",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B863a5b2f28e22b7ce31d119cf7872bd6.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:282:1: 282:61>::len",
+    "kappa": "889ffd27f8432c6c57a9c3c0d1b2c3eb872ee7ee3cdafd07ff0fe47cba600989",
+    "name": "b889ffd27f8432c6c57a9c3c0d1b2c3eb",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B889ffd27f8432c6c57a9c3c0d1b2c3eb.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:264:1: 264:67>::as_internal_ptr",
+    "kappa": "88d66257d05d035407ca106620800f8dffc4f1c1c5d918b41365ab642a2ad164",
+    "name": "b88d66257d05d035407ca106620800f8d",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B88d66257d05d035407ca106620800f8d.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:425:1: 425:58>::into_leaf_mut",
+    "kappa": "9368f3fa3b7643656303dc1244ae69281704830e1a14b75f70a8c9288549e532",
+    "name": "b9368f3fa3b7643656303dc1244ae6928",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B9368f3fa3b7643656303dc1244ae6928.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::btree::borrow::<impl at library/alloc/src/collections/btree/borrow.rs:22:1: 22:33>::new",
+    "kappa": "9482cef29a60672e8266a10c13097e837403ef527edaecc8efcfb668ef951d19",
+    "name": "b9482cef29a60672e8266a10c13097e83",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B9482cef29a60672e8266a10c13097e83.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:874:1: 874:91>::new_edge",
+    "kappa": "961fac164b3885d6503f2792383317b191df8dd6863f7173762e35334cd7c2bc",
+    "name": "b961fac164b3885d6503f2792383317b1",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B961fac164b3885d6503f2792383317b1.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::raw_vec::<impl at library/alloc/src/raw_vec/mod.rs:192:1: 192:35>::new_in",
+    "kappa": "963a38e1dbc20f16f8c2851917d65c71ec8f3219a3dc61ee197a7302b3e1bbaa",
+    "name": "b963a38e1dbc20f16f8c2851917d65c71",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B963a38e1dbc20f16f8c2851917d65c71.lex.tex",
+    "blocked": [],
+    "bound": [
+      "core::mem::Alignment::of::<T>"
+    ]
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:1093:1: 1094:70>::descend",
+    "kappa": "993e5f3f2d9b2b0f58e7c7c7a7feb8e39edbaeaa22c91a417eac8009f66e0246",
+    "name": "b993e5f3f2d9b2b0f58e7c7c7a7feb8e3",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B993e5f3f2d9b2b0f58e7c7c7a7feb8e3.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:547:1: 547:66>::len_mut",
+    "kappa": "9e842efba0dadb87f631ce1ad0cebe0aa4900e778d8dc63d50178d3d9d82c4a3",
+    "name": "b9e842efba0dadb87f631ce1ad0cebe0a",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B9e842efba0dadb87f631ce1ad0cebe0a.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:1655:1: 1655:85>::forget_node_type",
+    "kappa": "9e9fd52de8d7857e08bc9e13887f21393f7ced2755cabcf2c8b5b87deb21c1ea",
+    "name": "b9e9fd52de8d7857e08bc9e13887f2139",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B9e9fd52de8d7857e08bc9e13887f2139.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:282:1: 282:61>::as_leaf_ptr",
+    "kappa": "a06ecd2440bbe7c822f760ecacc960b778878b6b8f0e6bec0917a5b65b99cbcb",
+    "name": "ba06ecd2440bbe7c822f760ecacc960b7",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Ba06ecd2440bbe7c822f760ecacc960b7.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:636:1: 636:52>::borrow_mut",
+    "kappa": "a07adac93c7e8755dbba348b90cb6d8a6dc9ffa640b28dcace413d598230a33c",
+    "name": "ba07adac93c7e8755dbba348b90cb6d8a",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Ba07adac93c7e8755dbba348b90cb6d8a.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::splitpoint",
+    "kappa": "a213acab92804aa1c69c8e4fdd04f946da26e2260f2ea0b36915682d71c688b8",
+    "name": "ba213acab92804aa1c69c8e4fdd04f946",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Ba213acab92804aa1c69c8e4fdd04f946.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::map::<impl at library/alloc/src/collections/btree/map.rs:632:1: 632:26>::new",
+    "kappa": "a2fd76665dead3ae210df89804ea793c47f7221c880b6d2995608d573422499d",
+    "name": "ba2fd76665dead3ae210df89804ea793c",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Ba2fd76665dead3ae210df89804ea793c.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:1679:1: 1679:93>::force",
+    "kappa": "a4013540aa1a19759694a414cd3371ae6a6029b5087074343965ff4052fd6002",
+    "name": "ba4013540aa1a19759694a414cd3371ae",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Ba4013540aa1a19759694a414cd3371ae.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::search::<impl at library/alloc/src/collections/btree/search.rs:42:1: 42:93>::search_tree",
+    "kappa": "a41e03c202f185a0333b370ec83ec7cf4168453d7c8164de3a420dedd5d23b04",
+    "name": "ba41e03c202f185a0333b370ec83ec7cf",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Ba41e03c202f185a0333b370ec83ec7cf.lex.tex",
+    "blocked": [],
+    "bound": [
+      "search::<impl NodeRef<BorrowType, K, V, LeafOrInternal>>::search_node::<Q>"
+    ]
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:709:1: 709:63>::forget_type",
+    "kappa": "a4759c33bb58278bafe04c58152cdaf254d1a9960d2ff74c8746a0e517f84821",
+    "name": "ba4759c33bb58278bafe04c58152cdaf2",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Ba4759c33bb58278bafe04c58152cdaf2.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::ct_error",
+    "kappa": "a551ea5f88682ce80ffe5d5c92c3cdc63dd231dce836008a6b81b64388a25f3b",
+    "name": "ba551ea5f88682ce80ffe5d5c92c3cdc6",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Ba551ea5f88682ce80ffe5d5c92c3cdc6.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::map::<impl at library/alloc/src/collections/btree/map.rs:700:1: 700:51>::insert",
+    "kappa": "a608976d29e3f779c0c8a4ba6d1dbf89202ab4204e6ea7afae48c6e8411bca6d",
+    "name": "ba608976d29e3f779c0c8a4ba6d1dbf89",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Ba608976d29e3f779c0c8a4ba6d1dbf89.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::collections::btree::node::KV_IDX_CENTER",
+    "kappa": "a9cec1304545a9bab863b00cbd463dd12b228717f6788c6b9800396c61b8ea7b",
+    "name": "ba9cec1304545a9bab863b00cbd463dd1",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Ba9cec1304545a9bab863b00cbd463dd1.lex.tex",
+    "blocked": [],
+    "bound": [
+      "collections::btree::node::B"
+    ]
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:461:1: 461:57>::awaken",
+    "kappa": "ab2c9c62e5d3f893f34138fe0fef4550f78e0a058afdb7f49c1151f8d62691b4",
+    "name": "bab2c9c62e5d3f893f34138fe0fef4550",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bab2c9c62e5d3f893f34138fe0fef4550.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::raw_vec::<impl at library/alloc/src/raw_vec/mod.rs:192:1: 192:35>::new_in::{constant#0}::promoted[0]",
+    "kappa": "ae586117dbef666a6597689c30d31860ab9ab0a01a0ec427fc066b1fca40016c",
+    "name": "bae586117dbef666a6597689c30d31860",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bae586117dbef666a6597689c30d31860.lex.tex",
+    "blocked": [],
+    "bound": [
+      "<T as core::mem::SizedTypeProperties>::LAYOUT"
+    ]
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:656:1: 656:68>::push_with_handle",
+    "kappa": "aed9b685a3f2e54164b6889e51f6035685a395687648ae1f8d8732f9635c5472",
+    "name": "baed9b685a3f2e54164b6889e51f60356",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Baed9b685a3f2e54164b6889e51f60356.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:1093:1: 1094:70>::descend::{constant#0}",
+    "kappa": "b0d275d0f174be0c4dc3249e2b8d3a388b5d10d7722102e58a91566ec4108e7b",
+    "name": "bb0d275d0f174be0c4dc3249e2b8d3a38",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bb0d275d0f174be0c4dc3249e2b8d3a38.lex.tex",
+    "blocked": [],
+    "bound": [
+      "<BorrowType as collections::btree::node::marker::BorrowType>::TRAVERSAL_PERMIT"
+    ]
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:482:1: 482:66>::val_area_mut",
+    "kappa": "b7dd9828e9a3abfb3839c32df83f35060425a1ff05cd4ca524a82b9b112e032e",
+    "name": "bb7dd9828e9a3abfb3839c32df83f3506",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bb7dd9828e9a3abfb3839c32df83f3506.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::raw_vec::ZERO_CAP",
+    "kappa": "bf4726a9f831ee5017852f1d0cea0827f555aba9e6cdb378d282b6ed6d3f0d4e",
+    "name": "bbf4726a9f831ee5017852f1d0cea0827",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bbf4726a9f831ee5017852f1d0cea0827.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:837:1: 837:98>::dormant",
+    "kappa": "c4dbcf35752ba55fbbdc1a7079001fd9ff1996a7e37559d1e5ef9e3911145fb7",
+    "name": "bc4dbcf35752ba55fbbdc1a7079001fd9",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bc4dbcf35752ba55fbbdc1a7079001fd9.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::raw_vec::<impl at library/alloc/src/raw_vec/mod.rs:192:1: 192:35>::new_in::{constant#0}",
+    "kappa": "c95378edd50154c4f13fb6037537cc0789e5efb9ef06b97d5a1e89d9db866c95",
+    "name": "bc95378edd50154c4f13fb6037537cc07",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bc95378edd50154c4f13fb6037537cc07.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:1050:1: 1050:90>::insert_recursing",
+    "kappa": "ca417fba4976028a1af83e1485da191474512558584bf8f0b0c13e92306de87b",
+    "name": "bca417fba4976028a1af83e1485da1914",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bca417fba4976028a1af83e1485da1914.lex.tex",
+    "blocked": [],
+    "bound": [
+      "<A as Clone>::clone",
+      "<impl FnOnce(SplitResult<'a, K, V, marker::LeafOrInternal>) as FnOnce<(SplitResult<'_, K, V, LeafOrInternal>,)>>::call_once"
+    ]
+  },
+  {
+    "path": "alloc::set::<impl at library/alloc/src/collections/btree/set.rs:349:1: 349:45>::insert",
+    "kappa": "cd785540957cfbe1c2c5f21e96ca975147a42cd261a90a1583fba2651f2dd22b",
+    "name": "bcd785540957cfbe1c2c5f21e96ca9751",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bcd785540957cfbe1c2c5f21e96ca9751.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::string::<impl at library/alloc/src/string.rs:424:1: 424:12>::as_str",
+    "kappa": "ce38772d75759f4cec268d5711b7c318489cc38a0fe020168ecc246dcf233750",
+    "name": "bce38772d75759f4cec268d5711b7c318",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bce38772d75759f4cec268d5711b7c318.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:925:1: 925:90>::insert_fit",
+    "kappa": "ce9ad5e556900bd8891acb6daf8e601b568d535cf9c6adec0c5185ea9153cc54",
+    "name": "bce9ad5e556900bd8891acb6daf8e601b",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bce9ad5e556900bd8891acb6daf8e601b.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:69:1: 69:26>::new",
+    "kappa": "cfd7c4b2007c9a1f7a75e17451507e89697e671ff0f380071671ccd8f24bc4a3",
+    "name": "bcfd7c4b2007c9a1f7a75e17451507e89",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bcfd7c4b2007c9a1f7a75e17451507e89.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::map::<impl at library/alloc/src/collections/btree/map.rs:700:1: 700:51>::entry",
+    "kappa": "d6c20e99a6a12c347fbdf9421b1e0e855c577a51dbbb9a2466f4281076a4d895",
+    "name": "bd6c20e99a6a12c347fbdf9421b1e0e85",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bd6c20e99a6a12c347fbdf9421b1e0e85.lex.tex",
+    "blocked": [],
+    "bound": [
+      "<A as Clone>::clone"
+    ]
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:482:1: 482:66>::key_area_mut",
+    "kappa": "d7dca91e1dac30219f196b145526ee1f7a5842d2f64fcfe6d2d3bfb7057d4815",
+    "name": "bd7dca91e1dac30219f196b145526ee1f",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bd7dca91e1dac30219f196b145526ee1f.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::map::<impl at library/alloc/src/collections/btree/map.rs:2681:1: 2681:51>::len",
+    "kappa": "da1768f36545aeb08ab88e018caa87424ed29cab98a81a40a2ea847ffe294f2d",
+    "name": "bda1768f36545aeb08ab88e018caa8742",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bda1768f36545aeb08ab88e018caa8742.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:1769:1: 1769:51>::forget_node_type",
+    "kappa": "dd537a89b4912762dd036aa6b9e5ade8a5b363536023b4ffd8c646d102655676",
+    "name": "bdd537a89b4912762dd036aa6b9e5ade8",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bdd537a89b4912762dd036aa6b9e5ade8.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::handle_alloc_error",
+    "kappa": "e8895849e4e56dd9231d3b4e66a252dac018f38655e92df01256aec74b9d5feb",
+    "name": "be8895849e4e56dd9231d3b4e66a252da",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Be8895849e4e56dd9231d3b4e66a252da.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::collections::btree::node::CAPACITY",
+    "kappa": "e9f3a5d6164396096b473c412b061d0fceafdbfe3e04871dfd610feabe50dc77",
+    "name": "be9f3a5d6164396096b473c412b061d0f",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Be9f3a5d6164396096b473c412b061d0f.lex.tex",
+    "blocked": [],
+    "bound": [
+      "collections::btree::node::B"
+    ]
+  },
+  {
+    "path": "alloc::move_to_slice",
+    "kappa": "ed83071e3d828b8f06c81aa81ec4ee9d8eed2a3ae57148ec73cc95d0275c2ac0",
+    "name": "bed83071e3d828b8f06c81aa81ec4ee9d",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bed83071e3d828b8f06c81aa81ec4ee9d.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::set::<impl at library/alloc/src/collections/btree/set.rs:349:1: 349:45>::len",
+    "kappa": "ef5533029ec6777e351b049f7d0d02d54118141bd42e07fd52682d7dfb71f67d",
+    "name": "bef5533029ec6777e351b049f7d0d02d5",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bef5533029ec6777e351b049f7d0d02d5.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::string::<impl at library/alloc/src/string.rs:2917:1: 2917:50>::spec_to_string",
+    "kappa": "f840218864f0b4fb72f356b1854f548fa09511f9900a79d5314362384e8c93b4",
+    "name": "bf840218864f0b4fb72f356b1854f548f",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bf840218864f0b4fb72f356b1854f548f.lex.tex",
+    "blocked": [],
+    "bound": [
+      "<T as Display>::fmt"
+    ]
+  },
+  {
+    "path": "alloc::node::<impl at library/alloc/src/collections/btree/node.rs:1218:1: 1218:94>::split_leaf_data",
+    "kappa": "fbf123c8b6a342c2bdda12bc5295360846c9f9ee0e374ec48589ddf4105f00bd",
+    "name": "bfbf123c8b6a342c2bdda12bc52953608",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bfbf123c8b6a342c2bdda12bc52953608.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "alloc::string::<impl at library/alloc/src/string.rs:2904:1: 2904:46>::to_string",
+    "kappa": "fec33205711225856d873f7ae970351a4db4aac9f77547894ceb322b7216779a",
+    "name": "bfec33205711225856d873f7ae970351a",
+    "module": "alloc",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bfec33205711225856d873f7ae970351a.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::result::<impl at library/core/src/result.rs:2182:1: 2183:21>::from_residual",
+    "kappa": "029c514864104783b87d9e888acf679d4614fba148981a8e02772e0c535150a4",
+    "name": "b029c514864104783b87d9e888acf679d",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B029c514864104783b87d9e888acf679d.lex.tex",
+    "blocked": [],
+    "bound": [
+      "<F as convert::From<E>>::from"
+    ]
+  },
+  {
+    "path": "core::option::<impl at library/core/src/option.rs:612:1: 612:18>::insert",
+    "kappa": "03e5660bd0aefe2244e00fae425165576c49aa2a8255cf52e4a9f02581c62adb",
+    "name": "b03e5660bd0aefe2244e00fae42516557",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B03e5660bd0aefe2244e00fae42516557.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::slice::index::<impl at library/core/src/slice/index.rs:25:1: 27:32>::index_mut",
+    "kappa": "064b1027839030d0c45b38857d46e9df558e54846ef94658de1c3737bbc80ee8",
+    "name": "b064b1027839030d0c45b38857d46e9df",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B064b1027839030d0c45b38857d46e9df.lex.tex",
+    "blocked": [],
+    "bound": [
+      "<I as SliceIndex<[T]>>::index_mut"
+    ]
+  },
+  {
+    "path": "core::result::unwrap_failed",
+    "kappa": "0793f1160b113f99ae8f75102855b95e3bd79831626b9294e76b781f13d02743",
+    "name": "b0793f1160b113f99ae8f75102855b95e",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B0793f1160b113f99ae8f75102855b95e.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::<T as mem::SizedTypeProperties>::ALIGNMENT",
+    "kappa": "088528907b53a6ecda24ef040af3f3daeda44dd1f3dcb31b0930fbf296197ee3",
+    "name": "b088528907b53a6ecda24ef040af3f3da",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B088528907b53a6ecda24ef040af3f3da.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::slice::<impl at library/core/src/slice/mod.rs:101:1: 101:12>::as_ptr",
+    "kappa": "0abd5553b130366de3a7ecd36a929fe426606d07b5be85be3d09739a73c6d244",
+    "name": "b0abd5553b130366de3a7ecd36a929fe4",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B0abd5553b130366de3a7ecd36a929fe4.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::alignment::<impl at library/core/src/mem/alignment.rs:32:1: 32:15>::as_nonzero_usize",
+    "kappa": "0e0dea81286f772c63dcfdad00e09d676ecaa0e3e6eb5dd83c1f76d654126b5e",
+    "name": "b0e0dea81286f772c63dcfdad00e09d67",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B0e0dea81286f772c63dcfdad00e09d67.lex.tex",
+    "blocked": [
+      "intrinsic transmute of a type whose layout the embedding does not read"
+    ],
+    "bound": []
+  },
+  {
+    "path": "core::slice::cmp::<impl at library/core/src/slice/cmp.rs:14:1: 16:29>::eq",
+    "kappa": "0fd5a346088afe499cb9875684231f675282ad048ecfa7184bf1c05058f024d3",
+    "name": "b0fd5a346088afe499cb9875684231f67",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B0fd5a346088afe499cb9875684231f67.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::option::<impl at library/core/src/option.rs:612:1: 612:18>::is_none",
+    "kappa": "1025394e8ba58d7ab8a88019de34b665a11f0e01d4936fbf7e07302d45720002",
+    "name": "b1025394e8ba58d7ab8a88019de34b665",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B1025394e8ba58d7ab8a88019de34b665.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::layout::<impl at library/core/src/alloc/layout.rs:44:1: 44:12>::is_size_alignment_valid",
+    "kappa": "1197ff765439f1fb4a93b0c32a0f8dcfd52d8f177b10288846c1245656c06a92",
+    "name": "b1197ff765439f1fb4a93b0c32a0f8dcf",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B1197ff765439f1fb4a93b0c32a0f8dcf.lex.tex",
+    "blocked": [],
+    "bound": []
   },
   {
     "path": "core::cell::<impl at library/core/src/cell.rs:401:1: 401:16>::replace",
@@ -315,6 +1431,52 @@
     "bound": []
   },
   {
+    "path": "core::maybe_dangling::<impl at library/core/src/mem/maybe_dangling.rs:76:1: 76:33>::new",
+    "kappa": "11cbdf6f143e8b73f3174c1309826ee484de99334728c03501293e90a3d9c024",
+    "name": "b11cbdf6f143e8b73f3174c1309826ee4",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B11cbdf6f143e8b73f3174c1309826ee4.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::slice::<impl at library/core/src/slice/mod.rs:101:1: 101:12>::get_unchecked_mut",
+    "kappa": "11f117527d93add21ff3a3bc8839e8534dc5ed658e7a1d59e391b12fbd6ea67a",
+    "name": "b11f117527d93add21ff3a3bc8839e853",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B11f117527d93add21ff3a3bc8839e853.lex.tex",
+    "blocked": [],
+    "bound": [
+      "<I as SliceIndex<[T]>>::get_unchecked_mut"
+    ]
+  },
+  {
+    "path": "core::maybe_uninit::<impl at library/core/src/mem/maybe_uninit.rs:384:1: 384:23>::new",
+    "kappa": "165bd6643e4962e0fe3fb098945dafb97da42987d6147e5f382eb4886064501a",
+    "name": "b165bd6643e4962e0fe3fb098945dafb9",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B165bd6643e4962e0fe3fb098945dafb9.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::maybe_is_nonoverlapping::runtime",
+    "kappa": "16762e6762c82736796d085d50363cbb8170ca07e99ba3a23896b3929b1715c6",
+    "name": "b16762e6762c82736796d085d50363cbb",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B16762e6762c82736796d085d50363cbb.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
     "path": "core::pattern::<impl at library/core/src/str/pattern.rs:943:1: 945:28>::into_searcher",
     "kappa": "16b5a5981bd53ad0aa7bd1fe4576816468a6859faa461ed0cf195a5b2ea76deb",
     "name": "b16b5a5981bd53ad0aa7bd1fe45768164",
@@ -322,6 +1484,17 @@
     "args": [],
     "result": "",
     "file": "RustLibrary/B16b5a5981bd53ad0aa7bd1fe45768164.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::non_null::<impl at library/core/src/ptr/non_null.rs:202:1: 202:33>::from_mut",
+    "kappa": "1790f6aea7a16df5022ca835943cf281057895ad9ff78fde662ae9e700248cdf",
+    "name": "b1790f6aea7a16df5022ca835943cf281",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B1790f6aea7a16df5022ca835943cf281.lex.tex",
     "blocked": [],
     "bound": []
   },
@@ -348,6 +1521,17 @@
     "bound": []
   },
   {
+    "path": "core::layout::<impl at library/core/src/alloc/layout.rs:44:1: 44:12>::size",
+    "kappa": "220a6d4baa0d820dfde6f90c59fcd8261a2049a90ecd7627174347c565455501",
+    "name": "b220a6d4baa0d820dfde6f90c59fcd826",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B220a6d4baa0d820dfde6f90c59fcd826.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
     "path": "core::num::<impl at library/core/src/num/mod.rs:1285:1: 1285:9>::saturating_add",
     "kappa": "225cfe4e5c402e0e44391de5827f2e25c71ad2c717031ad7bfd2369b23c6d271",
     "name": "b225cfe4e5c402e0e44391de5827f2e25",
@@ -355,6 +1539,61 @@
     "args": [],
     "result": "",
     "file": "RustLibrary/B225cfe4e5c402e0e44391de5827f2e25.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::num::<impl u16>::MIN",
+    "kappa": "248541cdc7f7c83e6ee34bdce02347cc85e58fa6764e6438e8b76790b5a8312e",
+    "name": "b248541cdc7f7c83e6ee34bdce02347cc",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B248541cdc7f7c83e6ee34bdce02347cc.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::ptr::const_ptr::<impl at library/core/src/ptr/const_ptr.rs:7:1: 7:31>::is_aligned_to",
+    "kappa": "251c3759ecf135fa875bd034726655ed17c8a6e037ee8b16db08bf18696f29c0",
+    "name": "b251c3759ecf135fa875bd034726655ed",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B251c3759ecf135fa875bd034726655ed.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::layout::<impl at library/core/src/alloc/layout.rs:44:1: 44:12>::new",
+    "kappa": "285f0fdfabc07d458333d9c22e39ce8189dc0c9b0d1cb715a966c1cbd7368b83",
+    "name": "b285f0fdfabc07d458333d9c22e39ce81",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B285f0fdfabc07d458333d9c22e39ce81.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::intrinsics::ub_checks",
+    "kappa": "2a715e7d820cb32c2c0c0f10141c538cd2a77c25c7bb645f4b7e85a9909ac154",
+    "name": "b2a715e7d820cb32c2c0c0f10141c538c",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B2a715e7d820cb32c2c0c0f10141c538c.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::maybe_is_nonoverlapping::compiletime",
+    "kappa": "2aee7e4e7e33008a63c7336b227b28aa3b72f100530ef481a4b52ca1992f0dba",
+    "name": "b2aee7e4e7e33008a63c7336b227b28aa",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B2aee7e4e7e33008a63c7336b227b28aa.lex.tex",
     "blocked": [],
     "bound": []
   },
@@ -381,6 +1620,43 @@
     "bound": []
   },
   {
+    "path": "core::niche_types::<impl at library/core/src/num/niche_types.rs:21:9: 21:19>::new_unchecked#b32ed1cba7ebe814287549394fefc8e0f",
+    "kappa": "32ed1cba7ebe814287549394fefc8e0f5753d28f46468a711693f298746b7ecf",
+    "name": "b32ed1cba7ebe814287549394fefc8e0f",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B32ed1cba7ebe814287549394fefc8e0f.lex.tex",
+    "blocked": [
+      "intrinsic transmute of a type whose layout the embedding does not read"
+    ],
+    "bound": []
+  },
+  {
+    "path": "core::location::<impl at library/core/src/panic/location.rs:98:1: 98:22>::caller",
+    "kappa": "33a459565281ad85d5c1171eb647deedb869028e736f34516a3e2469e4e9f7db",
+    "name": "b33a459565281ad85d5c1171eb647deed",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B33a459565281ad85d5c1171eb647deed.lex.tex",
+    "blocked": [
+      "intrinsic caller_location"
+    ],
+    "bound": []
+  },
+  {
+    "path": "core::ptr::const_ptr::<impl at library/core/src/ptr/const_ptr.rs:7:1: 7:31>::cast",
+    "kappa": "34c420ce3e89c1cd6bbd1dc3200f5757cfd724865c16573860a2070b3e3dfaef",
+    "name": "b34c420ce3e89c1cd6bbd1dc3200f5757",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B34c420ce3e89c1cd6bbd1dc3200f5757.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
     "path": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::len",
     "kappa": "37a90ae32bcc9e6ddbd89613c8dbccbcdf1747d265b8c34a633b9757e799c553",
     "name": "b37a90ae32bcc9e6ddbd89613c8dbccbc",
@@ -388,6 +1664,17 @@
     "args": [],
     "result": "",
     "file": "RustLibrary/B37a90ae32bcc9e6ddbd89613c8dbccbc.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::alignment::<impl at library/core/src/mem/alignment.rs:32:1: 32:15>::new",
+    "kappa": "37a979b306f315a28561a72206fc3decc75cb433e9734bea9bbbe51734c20048",
+    "name": "b37a979b306f315a28561a72206fc3dec",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B37a979b306f315a28561a72206fc3dec.lex.tex",
     "blocked": [],
     "bound": []
   },
@@ -400,6 +1687,19 @@
     "result": "",
     "file": "RustLibrary/B39baefd7f2d845b5a3d8755c10e7938f.lex.tex",
     "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::alignment::<impl at library/core/src/mem/alignment.rs:32:1: 32:15>::new_unchecked",
+    "kappa": "3a6ab5f0fc5649b1daabe017cb42666978d9a142560b23db6bb2b1e6de292530",
+    "name": "b3a6ab5f0fc5649b1daabe017cb426669",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B3a6ab5f0fc5649b1daabe017cb426669.lex.tex",
+    "blocked": [
+      "intrinsic transmute of a type whose layout the embedding does not read"
+    ],
     "bound": []
   },
   {
@@ -427,6 +1727,39 @@
     ]
   },
   {
+    "path": "core::num::<impl usize>::MIN",
+    "kappa": "3b38eb98484ae47185d799bafd7fa41904efa212e92d9b8f38ff327850b0e356",
+    "name": "b3b38eb98484ae47185d799bafd7fa419",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B3b38eb98484ae47185d799bafd7fa419.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::unreachable_unchecked::precondition_check",
+    "kappa": "3f0978566f112984d54f949031296975c5cf1d1a416c3eb77b6e473b7c0b14a7",
+    "name": "b3f0978566f112984d54f949031296975",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B3f0978566f112984d54f949031296975.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::ptr::mut_ptr::<impl at library/core/src/ptr/mut_ptr.rs:8:1: 8:29>::write",
+    "kappa": "3fa8014a9772bde370f416dde63dd58123032bbfe78c72c4ef68f017a55acce5",
+    "name": "b3fa8014a9772bde370f416dde63dd581",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B3fa8014a9772bde370f416dde63dd581.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
     "path": "core::num::<impl at library/core/src/num/mod.rs:1285:1: 1285:9>::wrapping_add",
     "kappa": "3fe55e88bb1d09a630021741117ac062986dca174af865d1188772045af7c939",
     "name": "b3fe55e88bb1d09a630021741117ac062",
@@ -434,6 +1767,17 @@
     "args": [],
     "result": "",
     "file": "RustLibrary/B3fe55e88bb1d09a630021741117ac062.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::convert::num::<impl at library/core/src/convert/num.rs:76:9: 76:43>::from#b40ab0a68073eff5f34c9f80cc1d9f84b",
+    "kappa": "40ab0a68073eff5f34c9f80cc1d9f84bc40f5ca0b28d3968dac3a2582f71d7b2",
+    "name": "b40ab0a68073eff5f34c9f80cc1d9f84b",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B40ab0a68073eff5f34c9f80cc1d9f84b.lex.tex",
     "blocked": [],
     "bound": []
   },
@@ -449,6 +1793,39 @@
     "bound": []
   },
   {
+    "path": "core::option::<impl at library/core/src/option.rs:612:1: 612:18>::as_mut",
+    "kappa": "428f1498867b951482d74def16883bdd5ca9ebc3e9b883f3f7cf7df19f345ecb",
+    "name": "b428f1498867b951482d74def16883bdd",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B428f1498867b951482d74def16883bdd.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::non_null::<impl at library/core/src/ptr/non_null.rs:1755:1: 1755:56>::from",
+    "kappa": "42abd964a8d1e7221fa28400da737b05e9f03591282dfc1392012fbaee016c99",
+    "name": "b42abd964a8d1e7221fa28400da737b05",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B42abd964a8d1e7221fa28400da737b05.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::layout::<impl at library/core/src/alloc/layout.rs:44:1: 44:12>::is_size_align_valid",
+    "kappa": "44be45b21c1853245f55c23008dae8eb093f6e642498850821ffde7df0ac811b",
+    "name": "b44be45b21c1853245f55c23008dae8eb",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B44be45b21c1853245f55c23008dae8eb.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
     "path": "core::num::<impl u32>::MIN",
     "kappa": "45751e8093ac03fdcae5bbcfd7ad274351d2ae363165457fb653cf2e9fdf88a9",
     "name": "b45751e8093ac03fdcae5bbcfd7ad2743",
@@ -456,6 +1833,17 @@
     "args": [],
     "result": "",
     "file": "RustLibrary/B45751e8093ac03fdcae5bbcfd7ad2743.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::panic_nounwind_fmt",
+    "kappa": "4591f49dd4c57cd4a0c483b3450bccc45a8bb866d6b4ba400f4786198d043b5f",
+    "name": "b4591f49dd4c57cd4a0c483b3450bccc4",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B4591f49dd4c57cd4a0c483b3450bccc4.lex.tex",
     "blocked": [],
     "bound": []
   },
@@ -471,6 +1859,39 @@
     "bound": []
   },
   {
+    "path": "core::array::<impl at library/core/src/array/mod.rs:520:1: 520:31>::as_mut_slice",
+    "kappa": "49125166316ceb02babebbd693f5bdbd37a0a65b6e49b28ff9e4d2b230019b92",
+    "name": "b49125166316ceb02babebbd693f5bdbd",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B49125166316ceb02babebbd693f5bdbd.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::ptr::copy_nonoverlapping::precondition_check",
+    "kappa": "49318e5d955a49743c8d7b6d93a10187d5d56ee3f2e21ed14214bd4705584a42",
+    "name": "b49318e5d955a49743c8d7b6d93a10187",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B49318e5d955a49743c8d7b6d93a10187.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::fmt::flags::ALIGN_UNKNOWN",
+    "kappa": "4a692bbb46dc098cd743e249dcdfb0bd680005799066404735e6931ffee279ef",
+    "name": "b4a692bbb46dc098cd743e249dcdfb0bd",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B4a692bbb46dc098cd743e249dcdfb0bd.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
     "path": "core::<T as mem::SizedTypeProperties>::SIZE",
     "kappa": "4a8a1e7c349628f6b938b374e798742a17498d3162bbf24f5924a0698c52e1dc",
     "name": "b4a8a1e7c349628f6b938b374e798742a",
@@ -478,6 +1899,85 @@
     "args": [],
     "result": "",
     "file": "RustLibrary/B4a8a1e7c349628f6b938b374e798742a.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::panicking::panic_fmt",
+    "kappa": "4ae03d6e6ed134a24a4ff3894255f2aa81c0ce4fbc24a24ad9d3365cc15c08dd",
+    "name": "b4ae03d6e6ed134a24a4ff3894255f2aa",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B4ae03d6e6ed134a24a4ff3894255f2aa.lex.tex",
+    "blocked": [],
+    "bound": [
+      "panicking::panic_fmt::panic_impl"
+    ]
+  },
+  {
+    "path": "core::ptr::read",
+    "kappa": "4b89ab8413c48cb5db2b69bcc106953da0de5871a66504524fa2b77740149410",
+    "name": "b4b89ab8413c48cb5db2b69bcc106953d",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B4b89ab8413c48cb5db2b69bcc106953d.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::manually_drop::<impl at library/core/src/mem/manually_drop.rs:273:1: 273:48>::deref",
+    "kappa": "5016c5c5abebece29ef1c1b19f1deabe6570de8e0ae52918d1c076d8ff9a25d7",
+    "name": "b5016c5c5abebece29ef1c1b19f1deabe",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B5016c5c5abebece29ef1c1b19f1deabe.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::str::traits::<impl at library/core/src/str/traits.rs:27:1: 27:29>::eq",
+    "kappa": "51d1cfaec7e9bcf2c43d11afcec079ff425c3f5a5ee71ace098e8512f4d4a09f",
+    "name": "b51d1cfaec7e9bcf2c43d11afcec079ff",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B51d1cfaec7e9bcf2c43d11afcec079ff.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::cmp::impls::<impl at library/core/src/cmp.rs:2117:5: 2119:33>::eq::<std::string::String, &str>",
+    "kappa": "53fce5accf3101baff2a11294568a1733fb13152c77646e87c94144c226b0f63",
+    "name": "b53fce5accf3101baff2a11294568a173",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B53fce5accf3101baff2a11294568a173.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::num::<impl at library/core/src/num/mod.rs:424:1: 424:9>::is_negative",
+    "kappa": "54884bc4960405ad176c0dfe0b755306e6545dd17115752b44979c3e8c2c6925",
+    "name": "b54884bc4960405ad176c0dfe0b755306",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B54884bc4960405ad176c0dfe0b755306.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::option::<impl at library/core/src/option.rs:612:1: 612:18>::unwrap_unchecked",
+    "kappa": "556eaf65cefd67c42214819e98254d57956be7987330d4b0bd21f9305aeed3bf",
+    "name": "b556eaf65cefd67c42214819e98254d57",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B556eaf65cefd67c42214819e98254d57.lex.tex",
     "blocked": [],
     "bound": []
   },
@@ -504,6 +2004,39 @@
     "bound": []
   },
   {
+    "path": "core::unique::<impl at library/core/src/ptr/unique.rs:79:1: 79:32>::new_unchecked",
+    "kappa": "58fd3545237597148fd9e30eee672a9cfcca27503e48d287fa8328a1ee87a02d",
+    "name": "b58fd3545237597148fd9e30eee672a9c",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B58fd3545237597148fd9e30eee672a9c.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::fmt::<impl at library/core/src/fmt/mod.rs:725:1: 725:23>::new",
+    "kappa": "590b4e5c79069034f11fa8017b0be19f100452c58cf92c5818f3c8e8ee4e947d",
+    "name": "b590b4e5c79069034f11fa8017b0be19f",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B590b4e5c79069034f11fa8017b0be19f.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::num::<impl at library/core/src/num/mod.rs:1447:1: 1447:11>::count_ones",
+    "kappa": "5a800079337f4671e278662983784c87f13e885c6d74043e44fb49b5b82335cb",
+    "name": "b5a800079337f4671e278662983784c87",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B5a800079337f4671e278662983784c87.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
     "path": "core::option::<impl at library/core/src/option.rs:612:1: 612:18>::unwrap_or",
     "kappa": "5d1c39b33d00137b4ede7ad2e39e333cff3462eee7da8dd35beb5d49288cf055",
     "name": "b5d1c39b33d00137b4ede7ad2e39e333c",
@@ -511,6 +2044,41 @@
     "args": [],
     "result": "",
     "file": "RustLibrary/B5d1c39b33d00137b4ede7ad2e39e333c.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::manually_drop::<impl at library/core/src/mem/manually_drop.rs:165:1: 165:24>::new",
+    "kappa": "5ebb5fa4a2e833534b5960e65ae8c7c59b8b4833f20dc815d9ccad36cb07ae29",
+    "name": "b5ebb5fa4a2e833534b5960e65ae8c7c5",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B5ebb5fa4a2e833534b5960e65ae8c7c5.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::str::traits::<impl at library/core/src/str/traits.rs:55:1: 57:32>::index",
+    "kappa": "5f3c823812a32e33377af8f7122be60dbac4d05458cbb5a2e685d31cb09ce79d",
+    "name": "b5f3c823812a32e33377af8f7122be60d",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B5f3c823812a32e33377af8f7122be60d.lex.tex",
+    "blocked": [],
+    "bound": [
+      "<I as SliceIndex<str>>::index"
+    ]
+  },
+  {
+    "path": "core::ptr::copy",
+    "kappa": "61612ae2c4fae4921a9b6ecf5df51269242c21c446d416ed883a0cbd5b6c2e7d",
+    "name": "b61612ae2c4fae4921a9b6ecf5df51269",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B61612ae2c4fae4921a9b6ecf5df51269.lex.tex",
     "blocked": [],
     "bound": []
   },
@@ -526,6 +2094,17 @@
     "bound": []
   },
   {
+    "path": "core::ptr::const_ptr::<impl at library/core/src/ptr/const_ptr.rs:7:1: 7:31>::read",
+    "kappa": "63733b57e0dbcca04bf423669fde6179d565318b5c4ac8372814e5921cd623f8",
+    "name": "b63733b57e0dbcca04bf423669fde6179",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B63733b57e0dbcca04bf423669fde6179.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
     "path": "core::cmp::Ord::min::<u32>",
     "kappa": "67f10763e726cb5c50771ab615f1fb5d9c91c7a58a8427411f2ed992087e327b",
     "name": "b67f10763e726cb5c50771ab615f1fb5d",
@@ -533,6 +2112,42 @@
     "args": [],
     "result": "",
     "file": "RustLibrary/B67f10763e726cb5c50771ab615f1fb5d.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::maybe_is_aligned::runtime",
+    "kappa": "6ac6ec726ad095db5bc8387f91e15d03f038253108ebae8b6002b4f34a3d15ff",
+    "name": "b6ac6ec726ad095db5bc8387f91e15d03",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B6ac6ec726ad095db5bc8387f91e15d03.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::ptr::const_ptr::<impl at library/core/src/ptr/const_ptr.rs:7:1: 7:31>::is_null",
+    "kappa": "6af5079e2f8698d5047de7113c1313a160e6bce91ea7bc22809764796409cd3c",
+    "name": "b6af5079e2f8698d5047de7113c1313a1",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B6af5079e2f8698d5047de7113c1313a1.lex.tex",
+    "blocked": [],
+    "bound": [
+      "ptr::const_ptr::<impl *const T>::is_null::compiletime",
+      "ptr::const_ptr::<impl *const T>::is_null::runtime"
+    ]
+  },
+  {
+    "path": "core::option::unwrap_failed",
+    "kappa": "6b163f656f9ad98eb5fddf89b08f12b0eb24289955d8eb0ddae6bd1976bc19d7",
+    "name": "b6b163f656f9ad98eb5fddf89b08f12b0",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B6b163f656f9ad98eb5fddf89b08f12b0.lex.tex",
     "blocked": [],
     "bound": []
   },
@@ -548,6 +2163,140 @@
     "bound": []
   },
   {
+    "path": "core::ptr::copy_nonoverlapping",
+    "kappa": "6e7446d269e631309a45cafbcde250a3b541dd30820227b46368a1910cfd51db",
+    "name": "b6e7446d269e631309a45cafbcde250a3",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B6e7446d269e631309a45cafbcde250a3.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::maybe_is_nonoverlapping",
+    "kappa": "6fe729a9a9801604588a75a51cf5b214f19f3879173820626389ff30e3124dcf",
+    "name": "b6fe729a9a9801604588a75a51cf5b214",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B6fe729a9a9801604588a75a51cf5b214.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::alignment::<impl at library/core/src/mem/alignment.rs:32:1: 32:15>::of",
+    "kappa": "722874d79b5d00d4cb13ab6aa1ea45e7a22cafe7501fc637cf19708df3d3da66",
+    "name": "b722874d79b5d00d4cb13ab6aa1ea45e7",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B722874d79b5d00d4cb13ab6aa1ea45e7.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::slice::cmp::<impl at library/core/src/slice/cmp.rs:146:1: 148:30>::equal_same_length",
+    "kappa": "7310a44ae059ffd236e317fc7519670dfebdb0c4dcdaa00ec78d8c2413e7ab03",
+    "name": "b7310a44ae059ffd236e317fc7519670d",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B7310a44ae059ffd236e317fc7519670d.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::slice::<impl at library/core/src/slice/mod.rs:101:1: 101:12>::get_unchecked",
+    "kappa": "763cdeab725dcb8c829f3931facfa8075b0be18200a7217f24ff44d38515264f",
+    "name": "b763cdeab725dcb8c829f3931facfa807",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B763cdeab725dcb8c829f3931facfa807.lex.tex",
+    "blocked": [],
+    "bound": [
+      "<I as SliceIndex<[T]>>::get_unchecked"
+    ]
+  },
+  {
+    "path": "core::num::<impl u16>::MAX",
+    "kappa": "76c7c787997843db746b0dad161de092aa7c3c30145ed16dc7f3c78aa3c76b74",
+    "name": "b76c7c787997843db746b0dad161de092",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B76c7c787997843db746b0dad161de092.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::num::<impl at library/core/src/num/mod.rs:1447:1: 1447:11>::abs_diff",
+    "kappa": "790a8f81f67493a99fa22351dd6423b8d35454ad4a11991c5855218479907b72",
+    "name": "b790a8f81f67493a99fa22351dd6423b8",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B790a8f81f67493a99fa22351dd6423b8.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::maybe_uninit::<impl at library/core/src/mem/maybe_uninit.rs:384:1: 384:23>::as_ptr",
+    "kappa": "7a3c63c7bb701bac1ffa53ca1a1a579fbda70b8185b4813a48b65e265a31b7cc",
+    "name": "b7a3c63c7bb701bac1ffa53ca1a1a579f",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B7a3c63c7bb701bac1ffa53ca1a1a579f.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::non_null::<impl at library/core/src/ptr/non_null.rs:202:1: 202:33>::new_unchecked::precondition_check",
+    "kappa": "7aa2904faa244b0a7c2aed131ccbdefde4cd76b213ec18708c996e8a7ed92bf6",
+    "name": "b7aa2904faa244b0a7c2aed131ccbdefd",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B7aa2904faa244b0a7c2aed131ccbdefd.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::check_language_ub",
+    "kappa": "7ca3b31bc62d62ff3370b0f247eee35b54df97823b9abc4451e0aa5cde57b353",
+    "name": "b7ca3b31bc62d62ff3370b0f247eee35b",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B7ca3b31bc62d62ff3370b0f247eee35b.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::mem::size_of",
+    "kappa": "7de4141d6c57450ae19a824e420fbef297edecdbd85d3bbd1b3ce81b4609e5b4",
+    "name": "b7de4141d6c57450ae19a824e420fbef2",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B7de4141d6c57450ae19a824e420fbef2.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::ptr::mut_ptr::<impl at library/core/src/ptr/mut_ptr.rs:8:1: 8:29>::cast_const",
+    "kappa": "7e10b343aa6c01d9e61a60bfa75d9875f236e9bc2f0cf412c33d3f6265b1286a",
+    "name": "b7e10b343aa6c01d9e61a60bfa75d9875",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B7e10b343aa6c01d9e61a60bfa75d9875.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
     "path": "core::option::<impl at library/core/src/option.rs:2764:1: 2764:37>::branch",
     "kappa": "8170e1ba4212322b7ffb3c6b48f252b178bbf8bfc550d13212b76231e3c0b3d4",
     "name": "b8170e1ba4212322b7ffb3c6b48f252b1",
@@ -555,6 +2304,17 @@
     "args": [],
     "result": "",
     "file": "RustLibrary/B8170e1ba4212322b7ffb3c6b48f252b1.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::intrinsics::unlikely",
+    "kappa": "82051eb5571f76061d01ff3934b38916aab2422797684284f3ee39defc6ea469",
+    "name": "b82051eb5571f76061d01ff3934b38916",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B82051eb5571f76061d01ff3934b38916.lex.tex",
     "blocked": [],
     "bound": []
   },
@@ -570,6 +2330,39 @@
     "bound": []
   },
   {
+    "path": "core::num::<impl at library/core/src/num/mod.rs:424:1: 424:9>::wrapping_abs",
+    "kappa": "83a4dbab4a9800ec30bbdbd52b0475c36253f6b97cfda2ab6cfc3cb4ff3d9a46",
+    "name": "b83a4dbab4a9800ec30bbdbd52b0475c3",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B83a4dbab4a9800ec30bbdbd52b0475c3.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::panicking::panic",
+    "kappa": "85356ceff2ebdee3494be1ec52c02f321ee046ef5761a7ad49b6b5e00983cf74",
+    "name": "b85356ceff2ebdee3494be1ec52c02f32",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B85356ceff2ebdee3494be1ec52c02f32.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::<T as mem::SizedTypeProperties>::LAYOUT",
+    "kappa": "85ae412738732edc9f3e73ca84b1a9d9bd52d754df1a9c33200ad2d3e5d39597",
+    "name": "b85ae412738732edc9f3e73ca84b1a9d9",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B85ae412738732edc9f3e73ca84b1a9d9.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
     "path": "core::slice::<impl at library/core/src/slice/mod.rs:101:1: 101:12>::first",
     "kappa": "861831f6cbb5999dab33d39267b0591d62166e0062acbbe754157ddd206c430d",
     "name": "b861831f6cbb5999dab33d39267b0591d",
@@ -581,6 +2374,135 @@
     "bound": []
   },
   {
+    "path": "core::maybe_is_aligned::compiletime",
+    "kappa": "8667e4ecd41f99969f4ae4b468f8f0d8f32738ac6fb448399172b1f7e49afed2",
+    "name": "b8667e4ecd41f99969f4ae4b468f8f0d8",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B8667e4ecd41f99969f4ae4b468f8f0d8.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::rt::<impl at library/core/src/fmt/rt.rs:87:1: 87:18>::new_display",
+    "kappa": "87c75037f55ac1e4ebe38ce0e93a1320e7b86aedc05b80872b3f3dd14b159092",
+    "name": "b87c75037f55ac1e4ebe38ce0e93a1320",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B87c75037f55ac1e4ebe38ce0e93a1320.lex.tex",
+    "blocked": [],
+    "bound": [
+      "&'a T",
+      "&'b mut fmt::Formatter<'c>",
+      "<T as fmt::Display>::fmt as for<'a, 'b, 'c> fn"
+    ]
+  },
+  {
+    "path": "core::maybe_uninit::<impl at library/core/src/mem/maybe_uninit.rs:384:1: 384:23>::assume_init_read",
+    "kappa": "8b34e92f3cbf91e931ef284c855c2b37abf54b2bc1f533f4fb69254474e1a539",
+    "name": "b8b34e92f3cbf91e931ef284c855c2b37",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B8b34e92f3cbf91e931ef284c855c2b37.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::intrinsics::cold_path",
+    "kappa": "8d1130f1b1f19a8135b2e71393070bb96d07752f3aceab44acd48a5580eaa2c8",
+    "name": "b8d1130f1b1f19a8135b2e71393070bb9",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B8d1130f1b1f19a8135b2e71393070bb9.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::alignment::<impl at library/core/src/mem/alignment.rs:32:1: 32:15>::as_usize",
+    "kappa": "91c1d99011b7df5f6d43e2000a853859190956cc729727f7e2f90df871bbb0c6",
+    "name": "b91c1d99011b7df5f6d43e2000a853859",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B91c1d99011b7df5f6d43e2000a853859.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::option::<impl at library/core/src/option.rs:612:1: 612:18>::map",
+    "kappa": "92bc1affbd2b2593702eab6b08b65f5054b794f86a1d2399595b5b27addebaa0",
+    "name": "b92bc1affbd2b2593702eab6b08b65f50",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B92bc1affbd2b2593702eab6b08b65f50.lex.tex",
+    "blocked": [],
+    "bound": [
+      "<F as function::FnOnce<(T,)>>::call_once"
+    ]
+  },
+  {
+    "path": "core::maybe_dangling::<impl at library/core/src/mem/maybe_dangling.rs:76:1: 76:33>::as_ref",
+    "kappa": "9302054bced8752e5afca5fb90e60f843384b0af55834e9b269ae85c7656f1a0",
+    "name": "b9302054bced8752e5afca5fb90e60f84",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B9302054bced8752e5afca5fb90e60f84.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::layout::<impl at library/core/src/alloc/layout.rs:44:1: 44:12>::from_size_align_unchecked",
+    "kappa": "948a2d93a43b37748969ff89c11bf7264de47c96f01cf9d92d6f10ad2585c8f8",
+    "name": "b948a2d93a43b37748969ff89c11bf726",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B948a2d93a43b37748969ff89c11bf726.lex.tex",
+    "blocked": [
+      "intrinsic transmute of a type whose layout the embedding does not read"
+    ],
+    "bound": []
+  },
+  {
+    "path": "core::panic_info::<impl at library/core/src/panic/panic_info.rs:32:1: 32:23>::new",
+    "kappa": "981f37982f57dfba09274f3a346d83d860826f4e34681a56f075c060cf60fbc4",
+    "name": "b981f37982f57dfba09274f3a346d83d8",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B981f37982f57dfba09274f3a346d83d8.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::num::<impl at library/core/src/num/mod.rs:1447:1: 1447:11>::checked_mul",
+    "kappa": "99174f7d4fb9a51c43512b7c390b846224a1610e305dbfdc269082fbba59046b",
+    "name": "b99174f7d4fb9a51c43512b7c390b8462",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B99174f7d4fb9a51c43512b7c390b8462.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::panic_nounwind",
+    "kappa": "992aca74f7fbe921272a71e05d53e82ac5024ce118cab7076ad26445a8beacc2",
+    "name": "b992aca74f7fbe921272a71e05d53e82a",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B992aca74f7fbe921272a71e05d53e82a.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
     "path": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::chars",
     "kappa": "9cf0d254845cdd1f6254c556bb172bf1a2660d186147412022697eb096704754",
     "name": "b9cf0d254845cdd1f6254c556bb172bf1",
@@ -588,6 +2510,28 @@
     "args": [],
     "result": "",
     "file": "RustLibrary/B9cf0d254845cdd1f6254c556bb172bf1.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::result::<impl at library/core/src/result.rs:573:1: 573:24>::expect",
+    "kappa": "9dbf21d747f60c8533e4bdbc08edc197885347c936a986d71f32291982705f56",
+    "name": "b9dbf21d747f60c8533e4bdbc08edc197",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B9dbf21d747f60c8533e4bdbc08edc197.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::num::<impl at library/core/src/num/mod.rs:1447:1: 1447:11>::is_power_of_two",
+    "kappa": "a097498309ac632cb6b22585d0404e4fd34886cb18aeecf3e8a79ea7f3427ded",
+    "name": "ba097498309ac632cb6b22585d0404e4f",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Ba097498309ac632cb6b22585d0404e4f.lex.tex",
     "blocked": [],
     "bound": []
   },
@@ -604,6 +2548,39 @@
       "<<P as pattern::Pattern>::Searcher<'_> as ReverseSearcher<'_>>::next_reject_back",
       "<<P as pattern::Pattern>::Searcher<'_> as Searcher<'_>>::next_reject"
     ]
+  },
+  {
+    "path": "core::layout::<impl at library/core/src/alloc/layout.rs:44:1: 44:12>::max_size_for_alignment",
+    "kappa": "a148db3f7e51e6705047a24f56af4a1fc86282ae0411fe3b61e5d93e4cb8279a",
+    "name": "ba148db3f7e51e6705047a24f56af4a1f",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Ba148db3f7e51e6705047a24f56af4a1f.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::ptr::mut_ptr::<impl at library/core/src/ptr/mut_ptr.rs:8:1: 8:29>::is_null",
+    "kappa": "a3140ecc51014531d4d4291313c0b2bcda9c85ac980eedb4a102a8a7af2002fa",
+    "name": "ba3140ecc51014531d4d4291313c0b2bc",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Ba3140ecc51014531d4d4291313c0b2bc.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::ptr::write",
+    "kappa": "a39c2164d7b16d6a571d34a6dc92cc223c42b8039ef96ec3330d0b38b0a255d2",
+    "name": "ba39c2164d7b16d6a571d34a6dc92cc22",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Ba39c2164d7b16d6a571d34a6dc92cc22.lex.tex",
+    "blocked": [],
+    "bound": []
   },
   {
     "path": "core::slice::iter::<impl at library/core/src/slice/iter.rs:92:1: 92:24>::new",
@@ -641,6 +2618,61 @@
     "bound": []
   },
   {
+    "path": "core::maybe_is_aligned",
+    "kappa": "aa29f837098c1d2b0c22890981ce291896478c41e3a27eab5e2c8480ef4f28d5",
+    "name": "baa29f837098c1d2b0c22890981ce2918",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Baa29f837098c1d2b0c22890981ce2918.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::ptr::copy::precondition_check",
+    "kappa": "aba24e3f1e1cc87997c54d35dc0c77638a1dddfcf5e45cebcabc0dc0698dfc85",
+    "name": "baba24e3f1e1cc87997c54d35dc0c7763",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Baba24e3f1e1cc87997c54d35dc0c7763.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::<A as mem::SizedTypeProperties>::SIZE",
+    "kappa": "ad4a809bd066849d8590395e79ad54e6ed2c12c1b6746f25fec98753d467dd3d",
+    "name": "bad4a809bd066849d8590395e79ad54e6",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bad4a809bd066849d8590395e79ad54e6.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::num::<impl at library/core/src/num/mod.rs:1447:1: 1447:11>::overflowing_mul",
+    "kappa": "ad5458f4d1343ea324ca0fb74ed8877442a7ecf00d7ad6ac98675ce4c4a39f90",
+    "name": "bad5458f4d1343ea324ca0fb74ed88774",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bad5458f4d1343ea324ca0fb74ed88774.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::maybe_uninit::<impl at library/core/src/mem/maybe_uninit.rs:384:1: 384:23>::write",
+    "kappa": "addb5455ef2265f035cb1855c9d8761d9fc2dac5e74e29b2393a7a03236c08b2",
+    "name": "baddb5455ef2265f035cb1855c9d8761d",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Baddb5455ef2265f035cb1855c9d8761d.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
     "path": "core::mem::replace",
     "kappa": "aefd1de1b8b37775ec1360674883c0a1487a94dc099188d7f9a2bfc702a858fc",
     "name": "baefd1de1b8b37775ec1360674883c0a1",
@@ -674,6 +2706,30 @@
     "bound": []
   },
   {
+    "path": "core::unique::<impl at library/core/src/ptr/unique.rs:79:1: 79:32>::as_non_null_ptr",
+    "kappa": "b1adb20017d87234c9fbbc9647a63e729a65548921ceb70ae8b5362896162b53",
+    "name": "bb1adb20017d87234c9fbbc9647a63e72",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bb1adb20017d87234c9fbbc9647a63e72.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::panic_nounwind_fmt::runtime",
+    "kappa": "b2554cbcd231c3e5ef690fd593f5e2039b7840417e462ce593072fd102e953ab",
+    "name": "bb2554cbcd231c3e5ef690fd593f5e203",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bb2554cbcd231c3e5ef690fd593f5e203.lex.tex",
+    "blocked": [],
+    "bound": [
+      "panic_nounwind_fmt::runtime::panic_impl"
+    ]
+  },
+  {
     "path": "core::cell::<impl at library/core/src/cell.rs:536:1: 536:22>::get",
     "kappa": "b6e8896332e15cc91e2ee7a2aefe95bcae4a9b5849df5596edd19511e6511f66",
     "name": "bb6e8896332e15cc91e2ee7a2aefe95bc",
@@ -681,6 +2737,186 @@
     "args": [],
     "result": "",
     "file": "RustLibrary/Bb6e8896332e15cc91e2ee7a2aefe95bc.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::cmp::impls::<impl at library/core/src/cmp.rs:2117:5: 2119:33>::eq::<[u8], [u8]>",
+    "kappa": "ba07ef111a641fee728a5de548f5ea087e76d29ee1ddad03e893936579ad7962",
+    "name": "bba07ef111a641fee728a5de548f5ea08",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bba07ef111a641fee728a5de548f5ea08.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::option::<impl at library/core/src/option.rs:612:1: 612:18>::unwrap",
+    "kappa": "baa761285d65641ba13fd2fdcb55a37d84d795d0f3c4d344c75ac7e8e4f0aae3",
+    "name": "bbaa761285d65641ba13fd2fdcb55a37d",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bbaa761285d65641ba13fd2fdcb55a37d.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::layout::<impl at library/core/src/alloc/layout.rs:44:1: 44:12>::from_size_align_unchecked::precondition_check",
+    "kappa": "bd8448565ef2a4f550683974557dbb871efc9e0e9a74b847949c036be398c021",
+    "name": "bbd8448565ef2a4f550683974557dbb87",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bbd8448565ef2a4f550683974557dbb87.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::unique::<impl at library/core/src/ptr/unique.rs:79:1: 79:32>::from_non_null",
+    "kappa": "be1daf5b735c29bc23a6af1d79b1619c81afcf757e6b8f5b672e755a0b81f543",
+    "name": "bbe1daf5b735c29bc23a6af1d79b1619c",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bbe1daf5b735c29bc23a6af1d79b1619c.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::ptr::const_ptr::<impl at library/core/src/ptr/const_ptr.rs:7:1: 7:31>::addr",
+    "kappa": "be978907f84f6cb2f3636b4dc6ad8b7e44c5973d51bd132a8b377f0cc1755196",
+    "name": "bbe978907f84f6cb2f3636b4dc6ad8b7e",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bbe978907f84f6cb2f3636b4dc6ad8b7e.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::manually_drop::<impl at library/core/src/mem/manually_drop.rs:283:1: 283:51>::deref_mut",
+    "kappa": "bf2493649eae5e786e02bae3d132d54199bc5613b4fe25ce18df710c7519f883",
+    "name": "bbf2493649eae5e786e02bae3d132d541",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bbf2493649eae5e786e02bae3d132d541.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::option::<impl at library/core/src/option.rs:612:1: 612:18>::as_ref",
+    "kappa": "bf2a573a6f7c062dc7a7ec9ee78aebae79f0437d2983e6be1124649d0beceb99",
+    "name": "bbf2a573a6f7c062dc7a7ec9ee78aebae",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bbf2a573a6f7c062dc7a7ec9ee78aebae.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::num::<impl at library/core/src/num/mod.rs:424:1: 424:9>::wrapping_neg",
+    "kappa": "bf8f5aad420c7fe1d25869cee780944d05098ee0d50056b9e68ea9456abf95ec",
+    "name": "bbf8f5aad420c7fe1d25869cee780944d",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bbf8f5aad420c7fe1d25869cee780944d.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::alignment::<impl at library/core/src/mem/alignment.rs:32:1: 32:15>::new_unchecked::precondition_check",
+    "kappa": "bfdfc8f5901d515ae3598e9c4ade272f166929f433a6e8695545db6b8506fdb0",
+    "name": "bbfdfc8f5901d515ae3598e9c4ade272f",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bbfdfc8f5901d515ae3598e9c4ade272f.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::maybe_uninit::<impl at library/core/src/mem/maybe_uninit.rs:384:1: 384:23>::assume_init_mut",
+    "kappa": "c373dd525024b36b98899f77db91132b003be4f59bef760343534ad8a980932d",
+    "name": "bc373dd525024b36b98899f77db91132b",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bc373dd525024b36b98899f77db91132b.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::fmt::<impl at library/core/src/fmt/mod.rs:567:1: 567:23>::new",
+    "kappa": "c914f026d99e99f17d3c37537b7e855c9834b5730748e21ed2ba0b08f55ee6e3",
+    "name": "bc914f026d99e99f17d3c37537b7e855c",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bc914f026d99e99f17d3c37537b7e855c.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::rt::<impl at library/core/src/fmt/rt.rs:87:1: 87:18>::new_debug",
+    "kappa": "cac799f510bc24e641d84f2a730b91e74fb7a2aad61d1b0e3905ba929387b25e",
+    "name": "bcac799f510bc24e641d84f2a730b91e7",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bcac799f510bc24e641d84f2a730b91e7.lex.tex",
+    "blocked": [],
+    "bound": [
+      "&'a T",
+      "&'b mut fmt::Formatter<'c>",
+      "<T as fmt::Debug>::fmt as for<'a, 'b, 'c> fn"
+    ]
+  },
+  {
+    "path": "core::num::<impl at library/core/src/num/mod.rs:424:1: 424:9>::wrapping_sub",
+    "kappa": "cb390382937c776de88261687905062ea3b86bda3313ef376e5a07039105406c",
+    "name": "bcb390382937c776de88261687905062e",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bcb390382937c776de88261687905062e.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::fmt::<impl at library/core/src/fmt/mod.rs:332:1: 332:23>::new",
+    "kappa": "cc16cacfe4dc528d23e498a94382d18346740a1c47a53534137819eeae79f0f7",
+    "name": "bcc16cacfe4dc528d23e498a94382d183",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bcc16cacfe4dc528d23e498a94382d183.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::result::<impl at library/core/src/result.rs:2162:1: 2162:43>::branch",
+    "kappa": "cc392d3b209d67c821567548b6eb99a730ea40b84043090599561a3a13cb156a",
+    "name": "bcc392d3b209d67c821567548b6eb99a7",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bcc392d3b209d67c821567548b6eb99a7.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::non_null::<impl at library/core/src/ptr/non_null.rs:88:1: 88:26>::dangling",
+    "kappa": "cc692e6944e70fcda5a1848920c56a9dcfb1d5b8fbdd4d0077091a8db76bd041",
+    "name": "bcc692e6944e70fcda5a1848920c56a9d",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bcc692e6944e70fcda5a1848920c56a9d.lex.tex",
     "blocked": [],
     "bound": []
   },
@@ -696,6 +2932,61 @@
     "bound": []
   },
   {
+    "path": "core::num::<impl usize>::MAX",
+    "kappa": "cfce71f219d031e520ea155ebd27384d9b95b508d2565ce1ad5ceb139aa9c63a",
+    "name": "bcfce71f219d031e520ea155ebd27384d",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bcfce71f219d031e520ea155ebd27384d.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::unique::<impl at library/core/src/ptr/unique.rs:79:1: 79:32>::cast",
+    "kappa": "d29f85affce28f806a4af6231aa2526e66bac3100d19baa792d73465affff322",
+    "name": "bd29f85affce28f806a4af6231aa2526e",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bd29f85affce28f806a4af6231aa2526e.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::non_null::<impl at library/core/src/ptr/non_null.rs:202:1: 202:33>::new_unchecked",
+    "kappa": "d2e645949e1a4548a63e5461b37dabed3cbf1a3debd825c9e42cfc24138ec5b4",
+    "name": "bd2e645949e1a4548a63e5461b37dabed",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bd2e645949e1a4548a63e5461b37dabed.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::array::<impl at library/core/src/array/mod.rs:397:1: 399:30>::index_mut",
+    "kappa": "d71725dc3acae162ed8ee50b82d4082cd3800f45c78c193ed4113e705be563c1",
+    "name": "bd71725dc3acae162ed8ee50b82d4082c",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bd71725dc3acae162ed8ee50b82d4082c.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::maybe_dangling::<impl at library/core/src/mem/maybe_dangling.rs:76:1: 76:33>::as_mut",
+    "kappa": "d8a359e12697eaa287bb2d4a720a61f7f3551f625b494264add186c4320a38c9",
+    "name": "bd8a359e12697eaa287bb2d4a720a61f7",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bd8a359e12697eaa287bb2d4a720a61f7.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
     "path": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::is_empty",
     "kappa": "d8d42daac68bbe9cc3df5ac656636375d36648aa4782cada6dc97ad92fd8e073",
     "name": "bd8d42daac68bbe9cc3df5ac656636375",
@@ -707,17 +2998,26 @@
     "bound": []
   },
   {
-    "path": "core::cmp::impls::<impl at library/core/src/cmp.rs:2117:5: 2119:33>::eq",
-    "kappa": "d930797856e678c88a03048fc6fbedc095017fa4bbc1a18e227504cc5cbdddba",
-    "name": "bd930797856e678c88a03048fc6fbedc0",
+    "path": "core::check_language_ub::compiletime",
+    "kappa": "db99d267a3466fa1a28f8963497c7e69349cf2984945593f66a7106cbef77f7a",
+    "name": "bdb99d267a3466fa1a28f8963497c7e69",
     "module": "core",
     "args": [],
     "result": "",
-    "file": "RustLibrary/Bd930797856e678c88a03048fc6fbedc0.lex.tex",
+    "file": "RustLibrary/Bdb99d267a3466fa1a28f8963497c7e69.lex.tex",
     "blocked": [],
-    "bound": [
-      "<A as cmp::PartialEq<B>>::eq"
-    ]
+    "bound": []
+  },
+  {
+    "path": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::as_ptr",
+    "kappa": "dc36a8594628b602447ef4b4bef6fd68d142ac73cef5984cc985ed0789fe55fa",
+    "name": "bdc36a8594628b602447ef4b4bef6fd68",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bdc36a8594628b602447ef4b4bef6fd68.lex.tex",
+    "blocked": [],
+    "bound": []
   },
   {
     "path": "core::num::<impl u8>::MAX",
@@ -727,6 +3027,39 @@
     "args": [],
     "result": "",
     "file": "RustLibrary/Be0d8effd3ea1c252da9ca071790529e2.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::option::<impl at library/core/src/option.rs:612:1: 612:18>::ok_or",
+    "kappa": "e1e26cca86b65b161085eb51e47daba4ee0045089de6538352106234c18c0cc8",
+    "name": "be1e26cca86b65b161085eb51e47daba4",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Be1e26cca86b65b161085eb51e47daba4.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::unreachable_unchecked",
+    "kappa": "e20a9226b64b35440d26eeb699dfa6c6a9bd7cac9d9455887583149b539cbb62",
+    "name": "be20a9226b64b35440d26eeb699dfa6c6",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Be20a9226b64b35440d26eeb699dfa6c6.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::option::<impl at library/core/src/option.rs:612:1: 612:18>::is_some",
+    "kappa": "e5ee4f52329706081c72c5603ddf1615071818cf9e05a08096e4a3c3253be142",
+    "name": "be5ee4f52329706081c72c5603ddf1615",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Be5ee4f52329706081c72c5603ddf1615.lex.tex",
     "blocked": [],
     "bound": []
   },
@@ -742,6 +3075,17 @@
     "bound": []
   },
   {
+    "path": "core::panic_nounwind_fmt::compiletime",
+    "kappa": "e900e01bdeeebd69c471597874e1efad2b5efd24d47e7b37436564b8b32b0639",
+    "name": "be900e01bdeeebd69c471597874e1efad",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Be900e01bdeeebd69c471597874e1efad.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
     "path": "core::non_null::<impl at library/core/src/ptr/non_null.rs:202:1: 202:33>::as_ptr",
     "kappa": "ec2ec23dd5624757e1006500c468f9fa0da7ef024f900440c0031ba4e5057d66",
     "name": "bec2ec23dd5624757e1006500c468f9fa",
@@ -749,6 +3093,30 @@
     "args": [],
     "result": "",
     "file": "RustLibrary/Bec2ec23dd5624757e1006500c468f9fa.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::non_null::<impl at library/core/src/ptr/non_null.rs:88:1: 88:26>::without_provenance",
+    "kappa": "ecfd2f0c6258c4c677c675943e381425d8396178e9c408fa2037ff9e5e9be07b",
+    "name": "becfd2f0c6258c4c677c675943e381425",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Becfd2f0c6258c4c677c675943e381425.lex.tex",
+    "blocked": [
+      "intrinsic transmute of a type whose layout the embedding does not read"
+    ],
+    "bound": []
+  },
+  {
+    "path": "core::<T as mem::SizedTypeProperties>::ALIGN",
+    "kappa": "eefe8205045958a98942566c9eed0698936ce3ef4fc2f0e87dcf8aa48ffb0825",
+    "name": "beefe8205045958a98942566c9eed0698",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Beefe8205045958a98942566c9eed0698.lex.tex",
     "blocked": [],
     "bound": []
   },
@@ -764,6 +3132,17 @@
     "bound": []
   },
   {
+    "path": "core::slice::<impl at library/core/src/slice/mod.rs:101:1: 101:12>::as_mut_ptr",
+    "kappa": "ef36197a78366a9d29ccc9415d5c6292ad1bb0d2b68833dfca37a460dfa78457",
+    "name": "bef36197a78366a9d29ccc9415d5c6292",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bef36197a78366a9d29ccc9415d5c6292.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
     "path": "core::slice::<impl at library/core/src/slice/mod.rs:101:1: 101:12>::get",
     "kappa": "efbc43f2af258e5fa137f50a88f471b5e916042eac0d346fa3c21499d71e174c",
     "name": "befbc43f2af258e5fa137f50a88f471b5",
@@ -775,6 +3154,105 @@
     "bound": [
       "<I as SliceIndex<[T]>>::get"
     ]
+  },
+  {
+    "path": "core::check_language_ub::runtime",
+    "kappa": "f120fa7823965e6c2650fdd81d3210076c9fca84ee4b62e7137895a7a9adaceb",
+    "name": "bf120fa7823965e6c2650fdd81d321007",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bf120fa7823965e6c2650fdd81d321007.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::fmt::<impl at library/core/src/fmt/mod.rs:809:1: 809:23>::from_str",
+    "kappa": "f20a92d14537705d2f152fae2a4a7b4eacf630ffbc8d28f573b332c25afd5ba0",
+    "name": "bf20a92d14537705d2f152fae2a4a7b4e",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bf20a92d14537705d2f152fae2a4a7b4e.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::maybe_is_aligned_and_not_null",
+    "kappa": "f2d6ef039f565f5439b7e08f22d55525a0ad863afb2e49da0a97302b9053d043",
+    "name": "bf2d6ef039f565f5439b7e08f22d55525",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bf2d6ef039f565f5439b7e08f22d55525.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::mem::align_of",
+    "kappa": "f37de8680216e206f9ac39b0fc12f193008dcbbab6d7bea1281a96df119bcc39",
+    "name": "bf37de8680216e206f9ac39b0fc12f193",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bf37de8680216e206f9ac39b0fc12f193.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::num::<impl at library/core/src/num/mod.rs:424:1: 424:9>::unsigned_abs",
+    "kappa": "f4c7f4bacafd7556f3fa1e9d6d11fa24e5a54dc2b432c295cc7abbbac4be6ac6",
+    "name": "bf4c7f4bacafd7556f3fa1e9d6d11fa24",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bf4c7f4bacafd7556f3fa1e9d6d11fa24.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::maybe_uninit::<impl at library/core/src/mem/maybe_uninit.rs:384:1: 384:23>::as_mut_ptr",
+    "kappa": "f68b63b35ca0af294ea0963e5ed41edae5b045bd4d4227d85d15fe0c75f65979",
+    "name": "bf68b63b35ca0af294ea0963e5ed41eda",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bf68b63b35ca0af294ea0963e5ed41eda.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::num::<impl isize>::MAX",
+    "kappa": "f94439dcf473e239889b11f1a1f2b0800868ba873185884a1ec87e8bbd78ecf2",
+    "name": "bf94439dcf473e239889b11f1a1f2b080",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bf94439dcf473e239889b11f1a1f2b080.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::nonzero::<impl at library/core/src/num/nonzero.rs:395:1: 397:26>::get",
+    "kappa": "fb71181fee04ad9d1b6dd4f760c59ef6741c1931169b7619095c0ed1a6a44974",
+    "name": "bfb71181fee04ad9d1b6dd4f760c59ef6",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bfb71181fee04ad9d1b6dd4f760c59ef6.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::layout::<impl at library/core/src/alloc/layout.rs:44:1: 44:12>::align",
+    "kappa": "fd2592345b77ace114dfd978c9c02a37545b9907079875e392daa9463f4a77f8",
+    "name": "bfd2592345b77ace114dfd978c9c02a37",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bfd2592345b77ace114dfd978c9c02a37.lex.tex",
+    "blocked": [],
+    "bound": []
   },
   {
     "path": "core::non_null::<impl at library/core/src/ptr/non_null.rs:202:1: 202:33>::cast",

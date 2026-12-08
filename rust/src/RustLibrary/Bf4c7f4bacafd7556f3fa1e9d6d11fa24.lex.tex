@@ -1,0 +1,14 @@
+\begin{lexlean}{RustLibrary.Bf4c7f4bacafd7556f3fa1e9d6d11fa24}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Mir}
+\title{-}
+\begin{semanticmodule}
+definition{
+  name: bf4c7f4bacafd7556f3fa1e9d6d11fa24,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "core::num::<impl at library/core/src/num/mod.rs:424:1: 424:9>::unsigned_abs", arity := 1, locals := (prim append (cons (ctor Mir::Ty.int 32 false) (cons (ctor Mir::Ty.int 32 true) (nil Mir::Ty))) (cons (ctor Mir::Ty.int 32 true) (cons (ctor Mir::Ty.int 32 true) (nil Mir::Ty))) : (List Mir::Ty)), blocks := (cons (record Mir::Block {statements := (prim append (cons (ctor Mir::Statement.marker "StatementKind::StorageLive") (nil Mir::Statement)) (cons (ctor Mir::Statement.marker "StatementKind::StorageLive") (cons (ctor Mir::Statement.assign (record Mir::Place {base := 3, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.value (ctor Mir::Operand.copy (record Mir::Place {base := 1, projection := (nil Mir::Proj)})))) (nil Mir::Statement))) : (List Mir::Statement)), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 2, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "core::num::<impl at library/core/src/num/mod.rs:424:1: 424:9>::wrapping_abs") (cons (ctor Mir::Operand.move (record Mir::Place {base := 3, projection := (nil Mir::Proj)})) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (prim append (cons (ctor Mir::Statement.marker "StatementKind::StorageDead") (nil Mir::Statement)) (cons (ctor Mir::Statement.assign (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.cast (ctor Mir::CastKind.intToInt) (ctor Mir::Operand.move (record Mir::Place {base := 2, projection := (nil Mir::Proj)})) (ctor Mir::Ty.int 32 false))) (cons (ctor Mir::Statement.marker "StatementKind::StorageDead") (nil Mir::Statement))) : (List Mir::Statement)), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+\end{semanticmodule}
+\end{lexlean}

@@ -1,0 +1,14 @@
+\begin{lexlean}{RustLibrary.B4a692bbb46dc098cd743e249dcdfb0bd}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Mir}
+\title{-}
+\begin{semanticmodule}
+definition{
+  name: b4a692bbb46dc098cd743e249dcdfb0bd,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "core::fmt::flags::ALIGN_UNKNOWN", arity := 0, locals := (prim append (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)) (cons (ctor Mir::Ty.int 32 false) (cons (ctor Mir::Ty.boolean) (nil Mir::Ty))) : (List Mir::Ty)), blocks := (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.assign (record Mir::Place {base := 1, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.cast (ctor Mir::CastKind.intToInt) (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 29)) (ctor Mir::Ty.int 32 false))) (cons (ctor Mir::Statement.assign (record Mir::Place {base := 2, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.binary (ctor Mir::BinOp.lt) (ctor Mir::Operand.move (record Mir::Place {base := 1, projection := (nil Mir::Proj)})) (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 32)))) (nil Mir::Statement))), terminator := (ctor Mir::Terminator.assert (ctor Mir::Operand.move (record Mir::Place {base := 2, projection := (nil Mir::Proj)})) true (ctor Mir::AssertKind.overflow) 1)}) (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.assign (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.binary (ctor Mir::BinOp.shl) (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 3)) (ctor Mir::Operand.constant (ctor Mir::Const.int 32 true 29)))) (nil Mir::Statement)), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+\end{semanticmodule}
+\end{lexlean}

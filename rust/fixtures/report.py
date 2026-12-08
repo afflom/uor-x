@@ -15,13 +15,14 @@ fuel the case was measured to need (`fuel.json`). `tally.mjs` runs every case
 on uor-x's evaluator guest and writes `outcomes.json`, marking any case whose
 outcomes differ; `lexlean --project fixtures.lexlean.toml verify` proves the
 same equalities (the `<Mod>Theorems` modules) in Lean's kernel. `link.sh`
-embeds each fixture, its cases in `<fixture>/cases.json`; all but core-bool
-are embedded with Rust's `core` library linked, so calls into `core` run
-`core`'s own MIR.
+embeds each fixture, its cases in `<fixture>/cases.json`: a case is a run of
+one of the crate's own bodies. All but core-bool are embedded with Rust's
+`core` and `alloc` libraries linked, so calls into them run their own MIR, each
+library body lowered when a run first calls it.
 
 * core-bool: UORust tests/fixtures/core (generic bool methods), which is
   core itself, run with no arguments.
-* walk: UORust tests/fixtures/mir-path, with core linked; bodies with
+* walk: UORust tests/fixtures/mir-path, with core and alloc linked; bodies with
   non-scalar parameters run with no arguments, so most stop at their first
   read of an argument they were not given.
 * corpus: inputs/corpus/src/lib.rs, bodies written for this check, boundary-value inputs.

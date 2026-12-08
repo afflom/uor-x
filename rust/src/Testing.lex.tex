@@ -21,7 +21,7 @@ structure{
   name: Fixture,
   type_parameters: [],
   parameters: [],
-  fields: [{name: name, type: String}, {name: program, type: Mir::Program}, {name: runs, type: (List Case)}, {name: tests, type: (List UorXCore.Structure::Test)}]
+  fields: [{name: name, type: String}, {name: program, type: Mir::Program}, {name: own, type: Mir::Program}, {name: runs, type: (List Case)}, {name: tests, type: (List UorXCore.Structure::Test)}]
 }
 
 definition{
@@ -203,7 +203,7 @@ definition{
   result: (List Tried),
   body: (match fixtures
     | List.nil => (nil Tried)
-    | List.cons fixture rest => (let lowered : UorXCore.Syntax::Program := (Lower::lower (project fixture program)); (prim append (prim append (identities fixture lowered (project fixture runs)) (units fixture lowered (project fixture tests)) : (List Tried)) (start rest) : (List Tried)))),
+    | List.cons fixture rest => (let lowered : UorXCore.Syntax::Program := (Lower::lower (project fixture own)); (prim append (prim append (identities fixture lowered (project fixture runs)) (units fixture lowered (project fixture tests)) : (List Tried)) (start rest) : (List Tried)))),
   recursive_argument: fixtures
 }
 
