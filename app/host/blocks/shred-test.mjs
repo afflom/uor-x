@@ -1,13 +1,18 @@
 #!/usr/bin/env node
 // Structured values as columns (host/blocks/shred.mjs) checked, types read from LexLean's snapshot of lanes (which
 // takes in core): round trips of every kind of type, lanes' Rule::Cell, Rule::State and Rule::Rule, a recursive type's
-// node table in post-order, empty lists and no values; the same κ laid into arenas at three units and kept in a κ
-// store; refusals of columns that are not the form; and the size beside host/packed.mjs's LEB128 packing for the
-// values it can pack.
+// node table in post-order with dense arguments, empty lists and no values, values a million deep; the same κ laid
+// into arenas at three units and kept in a κ store; refusals of columns that are not the canonical form (permuted,
+// shared and forward nodes among them); entries linear in the values; and the size beside host/packed.mjs's LEB128
+// packing for the values it can pack.
 //
 //   node app/host/blocks/shred-test.mjs
 //
-// Needs LexLean (tools/lx.sh). Exits 1 when any check fails.
+// Needs LexLean (tools/lx.sh); elan's toolchains are put on PATH when they are installed where elan puts them.
+// Exits 1 when any check fails.
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { delimiter, join } from "node:path";
 import { kappa } from "prism-code";
 import { snapshot } from "../model.mjs";
 import { packer } from "../packed.mjs";
@@ -34,6 +39,9 @@ const refuses = (f) => {
   }
 };
 
+// elan's own default home (ELAN_HOME unset): its bin holds the lean and lake that LexLean runs.
+const ELAN_BIN = join(process.env.ELAN_HOME ?? join(homedir(), ".elan"), "bin");
+if (existsSync(ELAN_BIN)) process.env.PATH = `${ELAN_BIN}${delimiter}${process.env.PATH}`;
 const lanes = snapshot("lanes");
 const type = (member, args) => typeOf(lanes, member, args);
 
@@ -88,9 +96,9 @@ const sameList = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]
 const NAT = { kind: "nat" };
 const STRING = { kind: "string" };
 const nat = roundTrip("Nat", type(NAT), [0n, 1n, 255n, 256n, 2n ** 70n]);
-check(bitsOf(nat, "") === 71, "Nat: bits are the largest element's bit length");
+check(bitsOf(nat, "value") === 71, "Nat: bits are the largest element's bit length");
 const zeros = roundTrip("Nat all zero", type(NAT), [0n, 0n, 0n]);
-check(bitsOf(zeros, "") === 0 && zeros[""].content.length === 0, "Nat: all zero takes 0 bits");
+check(bitsOf(zeros, "value") === 0 && zeros.value.content.length === 0, "Nat: all zero takes 0 bits");
 const ints = roundTrip("Int", type({ kind: "int" }), [0n, -1n, 5n, -(2n ** 64n), 2n ** 64n]);
 check(sameList(read(ints, "negative"), [0, 1, 0, 1, 0]) && bitsOf(ints, "magnitude") === 65, "Int: negative and magnitude");
 roundTrip("Bool", type({ kind: "bool" }), [true, false, true]);
@@ -98,7 +106,7 @@ roundTrip("String", type(STRING), ["", "lane", "", "κ"]);
 roundTrip("Bytes", type({ kind: "bytes" }), [new Uint8Array([0, 255]), new Uint8Array(0)]);
 roundTrip("Unit", type({ kind: "unit" }), [null, null]);
 const int8 = roundTrip("Int8", type({ kind: "int8" }), [-128n, 127n, 0n, -1n]);
-check(bitsOf(int8, "") === 8 && sameList(read(int8, ""), [128, 127, 0, 255]), "Int8: two's complement bytes");
+check(Object.keys(int8).join() === "value" && bitsOf(int8, "value") === 8 && sameList(read(int8, "value"), [128, 127, 0, 255]), "Int8: two's complement bytes");
 roundTrip("UInt64", type({ kind: "uint64" }), [2n ** 64n - 1n, 0n]);
 check(refuses(() => shred(type({ kind: "uint8" }), [256n])), "UInt8 refuses 256");
 check(refuses(() => shred(type(NAT), [-1n])), "Nat refuses -1");
@@ -140,14 +148,35 @@ const values = roundTrip("UorXCore.Syntax::Value", type("UorXCore.Syntax::Value"
 // Post-order, left to right, values in order: 0 int; 1 boolean, 2 unit, 3 reference, 4 tuple; 5 text; 6 tuple, 7 adt.
 check(sameList(read(values, "node"), [0, 4, 5, 7]), "recursive: values hold their node's index");
 check(sameList(read(values, "nodes/tag"), [0, 1, 3, 7, 4, 10, 4, 5]), "recursive: nodes in post-order");
-check(sameList(read(values, "nodes/reference.0"), [0, 0, 0, 2, 0, 0, 0, 0]) && sameList(read(values, "nodes/tuple.0/element"), [1, 3]), "recursive: occurrences index the table");
+check(sameList(read(values, "nodes/reference.0"), [2]) && sameList(read(values, "nodes/tuple.0/ends"), [2, 2]) && sameList(read(values, "nodes/tuple.0/element"), [1, 3]), "recursive: nodes' arguments are dense, occurrences index the table");
 const leafCell = (v) => S("Cells.node", v, S("Cells.empty"), S("Cells.empty"));
 roundTrip("UorXCore.Syntax::Cells", type("UorXCore.Syntax::Cells"), [S("Cells.empty"), S("Cells.node", S("Value.unit"), leafCell(S("Value.character", 97n)), S("Cells.empty"))]);
-check(refuses(() => {
-  const bad = shred(type("UorXCore.Syntax::Value"), VALUES);
-  bad["nodes/reference.0"] = column({ bits: 3 }, [0, 0, 0, 4, 0, 0, 0, 0]);
-  unshred(type("UorXCore.Syntax::Value"), bad, VALUES.length);
-}), "recursive: a node that refers to a later node is refused");
+
+// Non-canonical tables are refused: a forward reference, a shared node, a permuted table that would read back the
+// same values.
+const valueType = type("UorXCore.Syntax::Value");
+const altered = (vs, changes) => () => unshred(valueType, { ...shred(valueType, vs), ...changes }, vs.length);
+check(refuses(altered(VALUES, { "nodes/reference.0": column({ bits: 3 }, [4]) })), "recursive: a node that refers to a later node is refused");
+const twoUnits = [S("Value.tuple", list(S("Value.unit"), S("Value.unit")))];
+check(!refuses(altered(twoUnits, {})) && refuses(altered(twoUnits, { "nodes/tuple.0/element": column({ bits: 0 }, [0, 0]) })), "recursive: a shared node is refused");
+const twoInts = [S("Value.int", 8n, false, 1n), S("Value.int", 16n, true, 2n)];
+const ints2 = shred(valueType, twoInts);
+const swapped = Object.fromEntries(["node", "nodes/int.0", "nodes/int.1", "nodes/int.2"].map((name) => [name, column(ints2[name].type, Array.from(elementsOf(ints2[name])).reverse())]));
+check(sameList(read(swapped, "node"), [1, 0]) && refuses(altered(twoInts, swapped)), "recursive: a permuted node table is refused, though it reads back the same values");
+check(refuses(() => unshred(type(STRING), { value: column({ variable: true }, [new Uint8Array([0xff])]) }, 1)), "a String column that is not UTF-8 is refused");
+
+// Depth is not recursion: a Cells spine and a Rule chain a million deep (shred and unshred keep their own stacks).
+const DEPTH = 1_000_000;
+const deep = (what, t, build, below) => {
+  let v = build.leaf;
+  for (let i = 0; i < DEPTH; i++) v = build.wrap(v);
+  const columns = shred(t, [v]);
+  const back = unshred(t, columns, 1)[0];
+  let depth = 0;
+  for (let at = back; below(at); at = below(at)) depth++;
+  check(depth === DEPTH && kappaOf(t, [back]) === manifestOf(columns).kappa, `${what}: ${DEPTH} deep round trip`);
+};
+deep("UorXCore.Syntax::Cells", type("UorXCore.Syntax::Cells"), { leaf: S("Cells.empty"), wrap: (c) => S("Cells.node", S("Value.unit"), c, S("Cells.empty")) }, (c) => (c.a.length ? c.a[1] : null));
 
 // ---- lanes: a channel of cells, session state, and a rule.
 
@@ -185,6 +214,9 @@ const rules = [
 ];
 const rule = roundTrip("Rule::Rule", type("Rule::Rule"), rules);
 check(rule["node"].count === 3 && rule["nodes/tag"].count === 10, "Rule::Rule: one node per rule term");
+check(rule["nodes/start.0/entry"].count === 1 && rule["nodes/foldN.1/entry"].count === 1, "Rule::Rule: a kernel argument costs nothing for other constructors");
+const COMPOSE = "Rule::Rule.compose";
+deep("Rule::Rule", type("Rule::Rule"), { leaf: R("Rule.settle", 0n), wrap: (r) => R("Rule.compose", r, R("Rule.settle", 1n)) }, (r) => (r.c === COMPOSE ? r.a[0] : null));
 roundTrip("List Rule::Cell", type({ kind: "list", element: type("Rule::Cell").type }), [list(...cells), list(), list(cells[0])]);
 
 // ---- Refusals of columns that are not the form.

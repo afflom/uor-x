@@ -1,8 +1,9 @@
 // Structured values as columns (docs/completeness.md B4, B6): a list of n values of one LexLean type is shredded into a
-// tree of columns, struct of arrays, every leaf a content.mjs column; unshred gives the values back exactly. The
-// leaves, named by their path joined with "/", are a channel set, so the values' κ is the channel manifest's κ
-// (content.mjs manifestOf, putChannels), and nothing about lanes, widths or blocks enters it. Checkpoints and session
-// state (lanes' `List Rule::State`, a channel of `Rule::Cell`s) are stored, laid into arenas and moved in this one form.
+// tree of columns, struct of arrays, every leaf a content.mjs column; unshred gives the values back exactly and
+// refuses every column set that is not the canonical form of some values. The leaves, named by their path joined
+// with "/", are a channel set, so the values' κ is the channel manifest's κ (content.mjs manifestOf, putChannels), and
+// nothing about lanes, widths or blocks enters it. Checkpoints and session state (lanes' `List Rule::State`, a
+// channel of `Rule::Cell`s) are stored, laid into arenas and moved in this one form.
 //
 // Types come from LexLean's semantic snapshot (host/model.mjs `snapshot`), never from source text: `typeOf` reads a
 // declaration there and compiles its shape once. Values are as prism-code's reference evaluator holds them
@@ -13,25 +14,37 @@
 // * Nat: a fixed column whose bits are the bit length of its largest element, derived from the data as a variable
 //   column's `ends` are (0 bits when every element is 0). Int: `negative` (one bit) and `magnitude` (a Nat column);
 //   zero is never negative. Bool: one bit. A fixed-width integer: its own bits, a signed one as its two's complement
-//   pattern. String (UTF-8) and Bytes: a variable column (ends and data). Unit: no column.
+//   pattern. String (UTF-8) and Bytes: a variable column (ends and data). Unit: no column. A scalar given as the
+//   values themselves is the one column `value`.
 // * A structure: one subtree per field, keyed by the field's name. A pair: `left` and `right`, LexLean's names.
 // * A choice among constructors (an inductive, Option, Result, Ordering): `tag`, the constructor's position in
 //   declaration order in bitLength(constructors - 1) bits, and one subtree per constructor argument, keyed
-//   `<constructor>.<position>` (a snapshot's constructor fields are positional). Every such subtree holds an entry for
-//   every value: a value of another constructor holds the type's zero there (every leaf zero or empty, every tag 0,
-//   every list empty). This sparse form keeps each value's arguments at its own index, so a rule reads every column
-//   whole with no gather, as lanes' `coproduct` runs each arm masked over its own columns. prism's
-//   partition_coproduct overlay ("max + 1 sites", the arms sharing sites) is not used: a channel is one typed column,
-//   one type per column, and an overlay would put two arms' types in one column.
+//   `<constructor>.<position>` (a snapshot's constructor fields are positional).
 // * A list: `ends`, each value's exclusive end in the concatenation (a Nat column, as a variable column's ends), and
 //   `element`, the subtree of every value's elements in order.
 // * A recursive type (one whose declaration reaches itself, directly or through lists, options or other types): the
-//   values hold `node`, a Nat index into `nodes`, the subtree of every node of that type reached from them, in
-//   post-order (children before parents, left to right, the values in order). Inside `nodes` each recursive occurrence
-//   is a Nat index into the same table. The order is fixed and nothing is shared or deduplicated, so the form is
-//   canonical. A type that recurses inside another recursive type's nodes gets its own table there.
+//   values hold `node`, a Nat index into the table `nodes`, the subtree of that type's nodes. Inside `nodes` each
+//   occurrence of the type is an index into the same table. A type that recurses inside another recursive type's
+//   nodes gets its own table there.
+//
+// The lane axis is sparse, everything else dense. The values themselves, one entry per lane, are what rules read
+// under masks: there a constructor argument's subtree holds an entry for every lane, and a lane of another
+// constructor holds the type's zero (every leaf zero or empty, every tag 0, every list empty), so each lane's
+// arguments stand at its own index, a rule reads every column whole with no gather, and lanes' `coproduct` runs each
+// arm masked over its own columns. prism's partition_coproduct overlay ("max + 1 sites", the arms sharing sites) is
+// not used: a channel is one typed column, one type per column, and an overlay would put two arms' types in one
+// column. Below the lane axis (a list's elements, a table's nodes), which no rule reads per lane, an argument's
+// subtree holds only the entries whose tag is its constructor, in order: an entry's rank among them is the count of
+// its tag before it, so reading the tag column once in order recovers it, and a large arm costs nothing for other tags.
+//
+// Tables are in one canonical order, with nothing shared or deduplicated. Every index position that names a table's
+// root (a lane's `node`, or a position in one table's nodes that names another's) is queued in the order it is
+// written: the lanes in order, then each queued root in turn. A queued root is written at the end of its table as its
+// whole subtree in post-order (children before parents, left to right), and writing it queues the positions in it
+// that name other tables. unshred reads in the same order and checks that every index is exactly the one this gives.
+// Both run with explicit stacks and queues: a value's depth never deepens the JavaScript stack, only its type's does.
 import { canonicalJson } from "prism-code";
-import { bitLength, column, elementsOf, manifestOf, textOf } from "./content.mjs";
+import { bitLength, column, elementsOf, manifestOf } from "./content.mjs";
 
 // A column name is the path to its leaf, joined with this.
 const SEPARATOR = "/";
@@ -56,9 +69,9 @@ const BUILT_IN_CHOICES = {
   result: (t) => [["error", [t.error]], ["ok", [t.ok]]].map(([name, args]) => ({ c: `Result.${name}`, name, args })),
   ordering: () => ["lt", "eq", "gt"].map((name) => ({ c: `Ordering.${name}`, name, args: [] })),
 };
-// Subtree and column keys of the form.
+// Subtree and column keys of the form; `value` names the one column of a scalar given as the values themselves.
 const KEY = {
-  negative: "negative", magnitude: "magnitude", tag: "tag", ends: "ends", element: "element",
+  value: "value", negative: "negative", magnitude: "magnitude", tag: "tag", ends: "ends", element: "element",
   left: "left", right: "right", node: "node", nodes: "nodes",
 };
 // A qualified name's separator, as a snapshot and the evaluator write Module::Type.
@@ -67,6 +80,8 @@ const PAIR = "Prod.mk";
 const CONS = "List.cons";
 const NIL = "List.nil";
 
+// A String column holds UTF-8: bytes that are not are refused, never replaced.
+const utf8 = new TextDecoder("utf-8", { fatal: true });
 const isVariable = (leaf) => leaf.form === "variable";
 
 /** The bits of the non-negative BigInt or number `n`: 0 for 0. */
@@ -137,6 +152,7 @@ function partsOf(snapshot, t) {
   return [];
 }
 
+
 // ---- The shape: a closed type compiled into a tree of nodes over numbered leaves.
 
 function compile(snapshot, root) {
@@ -164,57 +180,63 @@ function compile(snapshot, root) {
     }
     return recursion.get(key);
   };
+  const nameOf = (path) => (path.length ? path.join(SEPARATOR) : KEY.value);
   const leaf = (path, form, bits) => {
-    const name = path.join(SEPARATOR);
+    const name = nameOf(path);
     if (names.has(name)) throw new Error(`two columns are named ${name}`);
     names.add(name);
     const made = { id: leaves.length, name, form, bits };
     leaves.push(made);
     return made;
   };
-  const choice = (path, choices, within) => {
-    const arms = choices.map(({ c, name, args }) => ({ c, args: args.map((a, i) => node(a, [...path, `${name}.${i}`], within)) }));
-    return { kind: "sum", name: path.join(SEPARATOR), tag: leaf([...path, KEY.tag], "fixed", bitLength(arms.length - 1)), arms, byName: new Map(arms.map((arm, i) => [arm.c, i])) };
+  // `dense`: below the lane axis, where an argument's subtree holds only its own constructor's entries.
+  const choice = (path, choices, within, dense) => {
+    const arms = choices.map(({ c, name, args }) => ({ c, args: args.map((a, i) => node(a, [...path, `${name}.${i}`], within, dense)) }));
+    const tag = leaf([...path, KEY.tag], "fixed", bitLength(arms.length - 1));
+    return { kind: "sum", name: nameOf(path), dense, tag, arms, byName: new Map(arms.map((arm, i) => [arm.c, i])) };
   };
   // `within` maps each recursive type whose nodes are being compiled to its table.
-  const node = (t, path, within) => {
-    const name = path.join(SEPARATOR);
+  const node = (t, path, within, dense) => {
+    const name = nameOf(path);
     switch (t.kind) {
       case "nat": return { kind: "nat", name, leaf: leaf(path, "nat") };
       case "int": return { kind: "int", name, negative: leaf([...path, KEY.negative], "fixed", BOOL_BITS), magnitude: leaf([...path, KEY.magnitude], "nat") };
       case "bool": return { kind: "bool", name, leaf: leaf(path, "fixed", BOOL_BITS) };
       case "string": case "bytes": return { kind: t.kind, name, leaf: leaf(path, "variable") };
       case "unit": return { kind: "unit", name };
-      case "list": return { kind: "list", name, id: lists++, ends: leaf([...path, KEY.ends], "nat"), element: node(t.element, [...path, KEY.element], within) };
-      case "product": return { kind: "product", name, left: node(t.left, [...path, KEY.left], within), right: node(t.right, [...path, KEY.right], within) };
+      case "list": return { kind: "list", name, id: lists++, ends: leaf([...path, KEY.ends], "nat"), element: node(t.element, [...path, KEY.element], within, true) };
+      case "product": return { kind: "product", name, left: node(t.left, [...path, KEY.left], within, dense), right: node(t.right, [...path, KEY.right], within, dense) };
       case "named": {
         const key = keyOf(t);
         if (within.has(key)) return { kind: "ref", name, leaf: leaf(path, "nat"), table: within.get(key) };
         if (recursive(t)) {
           const table = { kind: "table", name, id: tables.length, leaf: leaf([...path, KEY.node], "nat") };
+          table.table = table;
           tables.push(table);
-          table.nodes = body(t, [...path, KEY.nodes], new Map(within).set(key, table));
+          table.nodes = body(t, [...path, KEY.nodes], new Map(within).set(key, table), true);
           return table;
         }
-        return body(t, path, within);
+        return body(t, path, within, dense);
       }
     }
     if (FIXED[t.kind]) return { kind: "fixed", name, leaf: leaf(path, "fixed", FIXED[t.kind].bits), signed: FIXED[t.kind].signed };
-    if (BUILT_IN_CHOICES[t.kind]) return choice(path, BUILT_IN_CHOICES[t.kind](t), within);
-    throw new Error(`no column form for a ${t.kind} (at ${name || "the root"})`);
+    if (BUILT_IN_CHOICES[t.kind]) return choice(path, BUILT_IN_CHOICES[t.kind](t), within, dense);
+    throw new Error(`no column form for a ${t.kind} (at ${name})`);
   };
-  const body = (t, path, within) => {
+  const body = (t, path, within, dense) => {
     const { fields, choices } = expand(snapshot, t);
-    if (choices) return choice(path, choices, within);
-    return { kind: "record", name: path.join(SEPARATOR), fields: fields.map((f) => ({ field: f.name, node: node(f.type, [...path, f.name], within) })) };
+    if (choices) return choice(path, choices, within, dense);
+    return { kind: "record", name: nameOf(path), fields: fields.map((f) => ({ field: f.name, node: node(f.type, [...path, f.name], within, dense) })) };
   };
-  const tree = node(root, [], new Map());
-  // Whether a node holds an index into a table, so that its values are walked before they are written.
+  const tree = node(root, [], new Map(), false);
+  // Whether a node holds an occurrence of a type whose nodes it is part of (a ref), so that a node's children are
+  // found by walking it; a table's own nodes are a table apart.
   const mark = (n) => {
-    const below = { record: () => n.fields.map((f) => f.node), product: () => [n.left, n.right], sum: () => n.arms.flatMap((a) => a.args), list: () => [n.element], table: () => [n.nodes] }[n.kind];
+    const below = { record: () => n.fields.map((f) => f.node), product: () => [n.left, n.right], sum: () => n.arms.flatMap((a) => a.args), list: () => [n.element] }[n.kind];
+    if (n.kind === "table") mark(n.nodes);
     const children = below ? below().map(mark) : [];
-    n.indexed = n.kind === "table" || n.kind === "ref" || children.some(Boolean);
-    return n.indexed;
+    n.refs = n.kind === "ref" || children.some(Boolean);
+    return n.refs;
   };
   mark(tree);
   return { tree, leaves, lists, tables };
@@ -252,8 +274,10 @@ export function shred(type, values) {
   const out = leaves.map(() => []);
   const ends = new Array(lists).fill(0);
   const counts = new Array(tables.length).fill(0);
+  // Positions that name a table's root, in the order they are written: { table, leaf, slot, value }.
+  const queued = [];
   const add = (leaf, x) => out[leaf.id].push(x);
-  const refuse = (n, what, v) => { throw new Error(`${n.name || "the root"}: ${what}, not ${describe(v)}`); };
+  const refuse = (n, what, v) => { throw new Error(`${n.name}: ${what}, not ${describe(v)}`); };
   const nat = (n, v) => (typeof v === "bigint" && v >= 0n ? v : refuse(n, "a Nat is a non-negative BigInt", v));
   const items = (n, v) => {
     const all = [];
@@ -273,26 +297,19 @@ export function shred(type, values) {
   };
   const pair = (n, v) => (v?.c === PAIR && v.a.length === 2 ? v.a : refuse(n, "a pair", v));
 
-  // Before a value is written, every table entry it holds is written (children before parents), and its index queued
-  // in the order `write` takes them.
-  const resolve = (n, v, queue) => {
-    if (!n.indexed) return;
+  // The children of a node of `table` in `v`: its occurrences of the table's type, left to right.
+  const children = (table, n, v, into) => {
+    if (!n.refs) return;
     switch (n.kind) {
-      case "record": return fieldsOf(n, v).forEach((x, i) => resolve(n.fields[i].node, x, queue));
-      case "product": { const [l, r] = pair(n, v); resolve(n.left, l, queue); return resolve(n.right, r, queue); }
-      case "sum": { const i = arm(n, v); return v.a.forEach((x, j) => resolve(n.arms[i].args[j], x, queue)); }
-      case "list": return items(n, v).forEach((x) => resolve(n.element, x, queue));
-      case "table": return queue.push(entry(n, v));
-      case "ref": return queue.push(entry(n.table, v));
+      case "record": return fieldsOf(n, v).forEach((x, i) => children(table, n.fields[i].node, x, into));
+      case "product": { const [l, r] = pair(n, v); children(table, n.left, l, into); return children(table, n.right, r, into); }
+      case "sum": { const i = arm(n, v); return v.a.forEach((x, j) => children(table, n.arms[i].args[j], x, into)); }
+      case "list": return items(n, v).forEach((x) => children(table, n.element, x, into));
+      case "ref": if (n.table === table) into.push(v);
     }
   };
-  const entry = (table, v) => {
-    const queue = [];
-    resolve(table.nodes, v, queue);
-    write(table.nodes, v, { queue, at: 0 });
-    return counts[table.id]++;
-  };
-  const write = (n, v, next) => {
+  // `within`: the table whose node is being written and its children's indices, in order; null on the lane axis.
+  const write = (n, v, within) => {
     switch (n.kind) {
       case "nat": return add(n.leaf, nat(n, v));
       case "int":
@@ -308,23 +325,30 @@ export function shred(type, values) {
       case "string": return add(n.leaf, typeof v === "string" ? v : refuse(n, "a String is a string", v));
       case "bytes": return add(n.leaf, v instanceof Uint8Array ? v : refuse(n, "Bytes are a Uint8Array", v));
       case "unit": return v === null ? undefined : refuse(n, "a Unit is null", v);
-      case "record": return fieldsOf(n, v).forEach((x, i) => write(n.fields[i].node, x, next));
-      case "product": { const [l, r] = pair(n, v); write(n.left, l, next); return write(n.right, r, next); }
+      case "record": return fieldsOf(n, v).forEach((x, i) => write(n.fields[i].node, x, within));
+      case "product": { const [l, r] = pair(n, v); write(n.left, l, within); return write(n.right, r, within); }
       case "sum": {
         const i = arm(n, v);
         add(n.tag, i);
-        return n.arms.forEach((a, j) => (j === i ? a.args.forEach((x, k) => write(x, v.a[k], next)) : a.args.forEach(zero)));
+        return n.arms.forEach((a, j) => {
+          if (j === i) a.args.forEach((x, k) => write(x, v.a[k], within));
+          else if (!n.dense) a.args.forEach(zero);
+        });
       }
       case "list": {
         const all = items(n, v);
-        for (const x of all) write(n.element, x, next);
+        for (const x of all) write(n.element, x, within);
         ends[n.id] += all.length;
         return add(n.ends, ends[n.id]);
       }
-      case "table": case "ref": return add(n.leaf, next.queue[next.at++]);
+      case "table": case "ref":
+        if (within && n.table === within.table && n.kind === "ref") return add(n.leaf, within.indices[within.at++]);
+        // A root of its table: its index is known once the roots queued before it are written.
+        queued.push({ table: n.table, leaf: n.leaf, slot: out[n.leaf.id].length, value: v });
+        return add(n.leaf, 0);
     }
   };
-  // The type's zero, where a value of another constructor stands.
+  // The type's zero, where a lane of another constructor stands (the lane axis only).
   const zero = (n) => {
     switch (n.kind) {
       case "nat": case "bool": case "fixed": case "table": case "ref": return add(n.leaf, 0);
@@ -336,11 +360,33 @@ export function shred(type, values) {
       case "list": return add(n.ends, ends[n.id]);
     }
   };
+  // Write `root` at the end of `table` as its subtree in post-order, on a stack of its own: gives its index.
+  const place = (table, root) => {
+    const frame = (value) => {
+      const kids = [];
+      children(table, table.nodes, value, kids);
+      return { value, kids, indices: [] };
+    };
+    const stack = [frame(root)];
+    for (;;) {
+      const top = stack[stack.length - 1];
+      if (top.indices.length < top.kids.length) {
+        stack.push(frame(top.kids[top.indices.length]));
+        continue;
+      }
+      stack.pop();
+      write(table.nodes, top.value, { table, indices: top.indices, at: 0 });
+      const index = counts[table.id]++;
+      if (!stack.length) return index;
+      stack[stack.length - 1].indices.push(index);
+    }
+  };
 
-  for (const v of values) {
-    const queue = [];
-    resolve(tree, v, queue);
-    write(tree, v, { queue, at: 0 });
+  for (const v of values) write(tree, v, null);
+  for (let q = 0; q < queued.length; q++) {
+    const { table, leaf, slot, value } = queued[q];
+    queued[q] = undefined;
+    out[leaf.id][slot] = place(table, value);
   }
   const columns = {};
   for (const leaf of leaves) {
@@ -366,9 +412,10 @@ export function contentBytes(columns) {
 
 /**
  * The `n` values whose columns are `columns` (as shred gives them, or placed in an arena: channel.mjs Arena.lay, or
- * read from a κ store: content.mjs getChannels). Refuses columns that are missing, extra, of other bits than the
- * form gives, holding anything but zero where a value of another constructor stands, or a node that refers to itself
- * or a later node.
+ * read from a κ store: content.mjs getChannels). Refuses every column set that shred would not give for some values:
+ * columns missing or extra, other bits than the form gives, a tag past the constructors, a negative zero, a String
+ * that is not UTF-8, anything but the zero where a lane of another constructor stands, entries no value reads, and a
+ * table whose indices are not exactly the canonical order's (shared, permuted, forward or unreached nodes).
  */
 export function unshred(type, columns, n) {
   const { tree, leaves, lists, tables } = type.shape;
@@ -390,8 +437,8 @@ export function unshred(type, columns, n) {
     if (at[leaf.id] >= elements[leaf.id].length) throw new Error(`column ${leaf.name} ends early`);
     return elements[leaf.id][at[leaf.id]++];
   };
-  const fail = (node, what) => { throw new Error(`${node.name || "the root"}: ${what}`); };
-  // The entries a node has: its first column that is not inside a list.
+  const fail = (node, what) => { throw new Error(`${node.name}: ${what}`); };
+  // The entries a node has: its first column that is not inside a list or an argument.
   const rows = (node) => {
     switch (node.kind) {
       case "unit": return undefined;
@@ -403,67 +450,93 @@ export function unshred(type, columns, n) {
     }
     return elements[node.leaf.id].length;
   };
-  const nodeTables = tables.map((table) => {
+  const placed = tables.map((table) => {
     const count = rows(table.nodes);
     if (count === undefined) fail(table, "a recursive type with no column of its own");
-    return { values: [], count, reading: false };
+    return { next: 0, count, values: new Array(count) };
   });
-  // Nodes are read in table order, on demand: a node's children come before it, so each is read when first named.
-  const get = (table, index) => {
-    const t = nodeTables[table.id];
-    if (index >= t.count) fail(table, `node ${index} of ${t.count}`);
-    while (t.values.length <= index) {
-      if (t.reading) fail(table, `node ${t.values.length} refers to itself or a later node`);
-      t.reading = true;
-      t.values.push(read(table.nodes));
-      t.reading = false;
-    }
-    return t.values[index];
-  };
-  const read = (node) => {
+  // Positions that name a table's root, in the order they are read, which is the order shred wrote them:
+  // { table, index, holder, key }, the value to go to holder[key].
+  const queue = [];
+
+  // Read a value into holder[key]. `within` is the table whose node is being read and the children it names.
+  const read = (node, holder, key, within) => {
     switch (node.kind) {
-      case "nat": return BigInt(take(node.leaf));
+      case "nat": holder[key] = BigInt(take(node.leaf)); return;
       case "int": {
         const negative = take(node.negative) === 1;
         const magnitude = BigInt(take(node.magnitude));
         if (negative && magnitude === 0n) fail(node, "a negative zero");
-        return negative ? -magnitude : magnitude;
+        holder[key] = negative ? -magnitude : magnitude;
+        return;
       }
-      case "bool": return take(node.leaf) === 1;
+      case "bool": holder[key] = take(node.leaf) === 1; return;
       case "fixed": {
         const bits = BigInt(take(node.leaf));
-        return node.signed ? BigInt.asIntN(node.leaf.bits, bits) : bits;
+        holder[key] = node.signed ? BigInt.asIntN(node.leaf.bits, bits) : bits;
+        return;
       }
-      case "string": return textOf(take(node.leaf));
-      case "bytes": return take(node.leaf).slice();
-      case "unit": return null;
-      case "record": return { fields: Object.fromEntries(node.fields.map((f) => [f.field, read(f.node)])) };
-      case "product": return { c: PAIR, a: [read(node.left), read(node.right)] };
+      case "string": {
+        const bytes = take(node.leaf);
+        try {
+          holder[key] = utf8.decode(bytes);
+        } catch {
+          fail(node, "a String that is not UTF-8");
+        }
+        return;
+      }
+      case "bytes": holder[key] = take(node.leaf).slice(); return;
+      case "unit": holder[key] = null; return;
+      case "record": {
+        const fields = Object.fromEntries(node.fields.map((f) => [f.field, undefined]));
+        holder[key] = { fields };
+        node.fields.forEach((f) => read(f.node, fields, f.field, within));
+        return;
+      }
+      case "product": {
+        const a = [undefined, undefined];
+        holder[key] = { c: PAIR, a };
+        read(node.left, a, 0, within);
+        read(node.right, a, 1, within);
+        return;
+      }
       case "sum": {
         const i = Number(take(node.tag));
         if (i >= node.arms.length) fail(node, `tag ${i} of ${node.arms.length} constructors`);
-        let a = [];
-        node.arms.forEach((arm, j) => (j === i ? (a = arm.args.map(read)) : arm.args.forEach(skip)));
-        return { c: node.arms[i].c, a };
+        const a = new Array(node.arms[i].args.length);
+        holder[key] = { c: node.arms[i].c, a };
+        node.arms.forEach((arm, j) => {
+          if (j === i) arm.args.forEach((x, k) => read(x, a, k, within));
+          else if (!node.dense) arm.args.forEach(skip);
+        });
+        return;
       }
       case "list": {
         const end = Number(take(node.ends));
         if (end < ends[node.id]) fail(node, `a list ending at ${end}, before ${ends[node.id]}`);
-        const all = [];
-        for (let i = ends[node.id]; i < end; i++) all.push(read(node.element));
+        let into = holder;
+        let slot = key;
+        for (let i = ends[node.id]; i < end; i++) {
+          const cell = { c: CONS, a: [undefined, undefined] };
+          into[slot] = cell;
+          read(node.element, cell.a, 0, within);
+          [into, slot] = [cell.a, 1];
+        }
+        into[slot] = { c: NIL, a: [] };
         ends[node.id] = end;
-        let list = { c: NIL, a: [] };
-        for (let i = all.length - 1; i >= 0; i--) list = { c: CONS, a: [all[i], list] };
-        return list;
+        return;
       }
-      case "table": return get(node, Number(take(node.leaf)));
-      case "ref": return get(node.table, Number(take(node.leaf)));
+      case "table": case "ref": {
+        const index = Number(take(node.leaf));
+        if (within && node.kind === "ref" && node.table === within.table) within.children.push({ index, holder, key });
+        else queue.push({ table: node.table, index, holder, key });
+      }
     }
   };
+  // A lane of another constructor's place: the type's zero.
   const zeroAt = (node, leaf) => {
     if (BigInt(take(leaf)) !== 0n) fail(node, "not zero where another constructor stands");
   };
-  // A value of another constructor's place: the type's zero.
   const skip = (node) => {
     switch (node.kind) {
       case "nat": case "bool": case "fixed": case "table": case "ref": return zeroAt(node, node.leaf);
@@ -480,15 +553,46 @@ export function unshred(type, columns, n) {
         if (Number(take(node.ends)) !== ends[node.id]) fail(node, "a list that is not empty where another constructor stands");
     }
   };
+  // The root `index` of `table`, read with the nodes before it that its subtree holds: they must be exactly the next
+  // nodes of the table, in post-order, each named once (a stack of the subtrees read so far, no JavaScript recursion).
+  const root = (table, index) => {
+    const t = placed[table.id];
+    if (index < t.next || index >= t.count) fail(table, `node ${index} is not the next root (nodes ${t.next} to ${t.count - 1} are unread)`);
+    const done = [];
+    while (t.next <= index) {
+      const k = t.next++;
+      const within = { table, children: [] };
+      read(table.nodes, t.values, k, within);
+      const kids = within.children;
+      const from = done.length - kids.length;
+      if (from < 0 || kids.some((kid, j) => kid.index !== done[from + j])) fail(table, `node ${k} does not name the subtrees before it in post-order`);
+      done.length = from;
+      for (const kid of kids) {
+        kid.holder[kid.key] = t.values[kid.index];
+        t.values[kid.index] = undefined;
+      }
+      done.push(k);
+    }
+    if (done.length !== 1) fail(table, `root ${index} leaves ${done.length - 1} subtrees no node names`);
+    const value = t.values[index];
+    t.values[index] = undefined;
+    return value;
+  };
 
   const top = rows(tree);
   if (top !== undefined && top !== n) fail(tree, `${top} entries for ${n} values`);
-  const values = Array.from({ length: n }, () => read(tree));
+  const values = new Array(n);
+  for (let i = 0; i < n; i++) read(tree, values, i, null);
+  for (let q = 0; q < queue.length; q++) {
+    const { table, index, holder, key } = queue[q];
+    queue[q] = undefined;
+    holder[key] = root(table, index);
+  }
   leaves.forEach((leaf) => {
     if (at[leaf.id] !== elements[leaf.id].length) throw new Error(`column ${leaf.name} holds ${elements[leaf.id].length - at[leaf.id]} entries no value reads`);
   });
   tables.forEach((table) => {
-    if (nodeTables[table.id].values.length !== nodeTables[table.id].count) fail(table, "nodes no value reaches");
+    if (placed[table.id].next !== placed[table.id].count) fail(table, "nodes no value reaches");
   });
   return values;
 }
