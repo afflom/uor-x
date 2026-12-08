@@ -13,7 +13,8 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ownNodes, preludeArena } from "./prelude.mjs";
+import { ownNodes, preludeArena, preludePath as pathOf } from "./prelude.mjs";
+import { DECLARE_FUNCTION, DECLARE_INTERNAL } from "./front.mjs";
 import { bodyTerm, definition } from "./emit-lex.mjs";
 import { header } from "./frame.mjs";
 
@@ -94,7 +95,6 @@ export function unitOf(arena, i, pathOf, order = ownNodes(arena, i)) {
   return { nodes, functions: [self, ...inner.map(stub)], program: 0 };
 }
 
-const pathOf = (i) => `js/pf${i}`;
 const unitsText = (units) => String.fromCharCode(...units);
 const globalName = (nodes, id) => (nodes[id].k === "read" && nodes[id].ref.k === "global" ? nodes[id].ref.name : null);
 
@@ -123,7 +123,8 @@ export function bindingsOf(arena, owns) {
         if (r.k === "local") bind(slots[f], r.slot, fnOf(n.value));
         else if (r.k === "global") bind(globals, r.name, fnOf(n.value));
       }
-      if (n.k === "call" && globalName(nodes, n.callee) === "__declareFunction" && n.args.length === 2 && text(n.args[0]) !== null)
+      const declare = n.k === "call" ? globalName(nodes, n.callee) : null;
+      if ((declare === DECLARE_FUNCTION || declare === DECLARE_INTERNAL) && n.args.length === 2 && text(n.args[0]) !== null)
         bind(globals, text(n.args[0]), fnOf(n.args[1]));
       if (n.k === "call" && globalName(nodes, n.callee) === "__define" && n.args.length === 3 && globalName(nodes, n.args[0]) !== null && text(n.args[1]) !== null)
         bind(members, `${globalName(nodes, n.args[0])}.${text(n.args[1])}`, fnOf(n.args[2]));
@@ -150,12 +151,13 @@ function callsOf(nodes, ids, callee, member) {
 
 // The prelude functions each one calls by a name or literal the syntax fixes:
 // an immediately called function, a local or captured variable or a global
-// only ever bound to functions (__declareFunction "name" f, or an assignment
-// of function literals), f.call / f.apply of one of those, and G.k (...) of a
-// global G whose k the prelude defines (__define G "k" f). A body lists
-// them as its loads, so the host sends them with it: the closure a run needs
-// arrives in one round, not one round per call. A call through any other
-// value is still answered by uor.load when it is reached.
+// only ever bound to functions (__declareFunction or __declareInternal
+// "name" f, or an assignment of function literals), f.call / f.apply of one
+// of those, and G.k (...) of a global G whose k the prelude defines
+// (__define G "k" f). A body lists them as its loads, so the host sends them
+// with it: the closure a run needs arrives in one round, not one round per
+// call. A call through any other value is still answered by uor.load when it
+// is reached.
 export function staticCallees(arena, owns, { parent, slots, globals, members }) {
   const { nodes, functions } = arena;
   // a slot of function f, or of the function that made it, through captures

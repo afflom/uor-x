@@ -19,7 +19,9 @@ Frame layout of every lowered JS function (arity 3):
              value when an inner function captures it)
   beyond   temporaries
 """
+import json
 import pathlib
+import subprocess
 from lex import *  # noqa
 from gen_constants import VALUE
 
@@ -706,22 +708,33 @@ GLOBAL_CALL = lets([
     callee_tail("s2", "tf", const(UNDEF), ARG_OPERANDS))
 
 
-def stable_call(callee):
-    """the call of the stable global function `callee` (stableFunctions): its
-    body entered by path (Callee.body), with no captures and `this`
-    undefined; the arguments' tuple is made only when the callee reads it (an
-    `arguments`, fewer arguments than parameters, or parameters not in place:
-    see enterParams)"""
-    uses_arguments = match(f"(project {callee} argumentsSlot)", "Option", {"none": ([], "false"), "some": (["slot"], "true")})
+def direct_call(path, params, uses_arguments, closure):
+    """a call that enters the body at `path` (Callee.body) of a function whose
+    parameters' slots are `params` and that reads `arguments` if
+    `uses_arguments`, with the closure `closure` and `this` undefined; the
+    arguments' tuple is made only when the callee reads it (an `arguments`,
+    fewer arguments than parameters, or parameters not in place: see
+    enterParams)"""
     return lets([
         ("s1", LState, ARGS_INTO.format(st="(temps st (k + 1))")),
         ("ta", "Nat", "(project s1 nextTemp)"),
         ("argOps", f"(List {Operand})", ARG_OPERANDS),
-        ("params", "(List Nat)", f"(project {callee} params)"),
+        ("params", "(List Nat)", params),
         ("tupled", "Bool", f"({uses_arguments} || ((not (inPlace params 0)) || (k <? (countNats params))))"),
         ("s2", LState, f"(if tupled then (assign (temps s1 1) (place ta) (ctor {C}Rvalue.aggregate (ctor {C}Agg.tuple) argOps)) else s1)"),
         ("tuple", Operand, f"(if tupled then {local('ta')} else {const(UNDEF)})")],
-        f"(callHere s2 stack (ctor {C}Callee.body (pathOf ns index {callee})) (cons {const(UNDEF)} {call_args(const(UNDEF), 'tuple', 'argOps')}) (place dest))")
+        f"(callHere s2 stack (ctor {C}Callee.body {path}) (cons {closure} {call_args(const(UNDEF), 'tuple', 'argOps')}) (place dest))")
+
+
+def stable_call(callee):
+    """the call of the stable global function `callee` (stableFunctions),
+    which takes no captures"""
+    uses_arguments = match(f"(project {callee} argumentsSlot)", "Option", {"none": ([], "false"), "some": (["slot"], "true")})
+    return direct_call(f"(pathOf ns index {callee})", f"(project {callee} params)", uses_arguments, const(UNDEF))
+
+
+# the call of a realm internal (internalFunction), which takes no captures
+INTERNAL_CALL = direct_call("(project internal path)", "(project internal params)", "(project internal usesArguments)", const(UNDEF))
 
 
 EXPR["call"] = (["callee", "args"], lets([
@@ -729,7 +742,7 @@ EXPR["call"] = (["callee", "args"], lets([
     ("direct", "(List Bool)", "(directOf script fn args)")],
     match("(globalName script callee)", "Option", {
         "some": (["name"], match("(stableFunction (project script stable) name)", "Option", {
-            "none": ([], GLOBAL_CALL),
+            "none": ([], match("(internalFunction name)", "Option", {"none": ([], GLOBAL_CALL), "some": (["internal"], INTERNAL_CALL)})),
             "some": (["index"], match("(treeFunction (project script functions) index)", "Option", {
                 "none": ([], GLOBAL_CALL), "some": (["target"], stable_call("target"))}))})),
         "none": ([], lets([
@@ -1238,6 +1251,22 @@ D(definition("targetLoc", [("script", "Arena"), ("target", J + "Target"), ("st",
                  "unsupported": (["w"], "(ctor Loc.invalid w)")})))
 D(definition("countProps", [("items", f"(List {J}Property)")], "Nat",
              match("items", "List", {"nil": ([], "0"), "cons": (["h", "t"], "((countProps t) + 1)")}), recursive="items"))
+
+
+# ------------------------------------------------------- realm internals --
+# The prelude's internal functions (frontend/prelude.mjs preludeGlobals'
+# `internal`): the realm binds each by its name non-writable and
+# non-configurable (Js.Runtime's __declareInternal) before any code but the
+# prelude's prologue runs, so that the name holds that function in every
+# script, and a call of it by the name enters its body by path: the path of
+# its body, its parameters' slots and whether it reads `arguments`.
+PRELUDE_GLOBALS = json.loads(subprocess.run(["node", str(ROOT / "frontend/prelude.mjs"), "--globals"],
+                                            check=True, capture_output=True, text=True).stdout)
+D(structure("Internal", [("path", "String"), ("params", "(List Nat)"), ("usesArguments", "Bool")]))
+D(definition("internalFunction", [("name", "String")], "(Option Internal)",
+             let("key", "Bytes", "(UorXCore.Bits::bytes name)", name_switch("key", {
+                 f["name"]: some("Internal", f"(record Internal {{path := {string(f['path'])}, params := {nat_list([str(p) for p in f['params']])}, usesArguments := {'true' if f['arguments'] else 'false'}}})")
+                 for f in PRELUDE_GLOBALS["internal"]}, none("Internal")))))
 
 
 # ---------------------------------------------------- stable global calls --

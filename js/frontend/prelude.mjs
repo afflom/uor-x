@@ -7,7 +7,7 @@ import fs from "node:fs";
 import ts from "typescript";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { frontEnd, PROGRAM_NAME } from "./front.mjs";
+import { DECLARE_INTERNAL, frontEnd, PROGRAM_NAME } from "./front.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "..");
@@ -24,8 +24,20 @@ export function preludeText() {
   return preludeFiles().map((f) => fs.readFileSync(f, "utf8")).join("\n");
 }
 
+// The prefix of the prelude's internal names. A top-level function the
+// prelude declares under such a name is one of the realm's internals, not an
+// ECMAScript global (node has none of them): __declareInternal binds it
+// non-writable, non-enumerable and non-configurable, so no program can bind
+// it again, and a call of it by name enters its body by path (Js.Lower's
+// internalFunction, from preludeGlobals' `internal`).
+export const INTERNAL_PREFIX = "__";
+
+// the path of the prelude's function i, the κ object frontend/library.mjs
+// makes of it
+export const preludePath = (i) => `js/pf${i}`;
+
 export function preludeArena() {
-  const arena = frontEnd(preludeText(), "prelude.js", { program: false });
+  const arena = frontEnd(preludeText(), "prelude.js", { program: false, internal: INTERNAL_PREFIX });
   if (arena.errors.length) throw new Error("prelude: " + arena.errors.join("; "));
   // the prelude may refuse a construct on purpose (__unsupported "what"), never by accident
   const refused = arena.nodes.filter((n) => n.k === "unsupported" && !n.declared);
@@ -113,7 +125,9 @@ export function ownNodes(arena, i) {
 // once it has run; `written`, those it assigns by name; `named`, those it
 // reads or assigns by name that it does not declare, but those it reads only
 // where a typeof has found them (the realm answers a typeof without running a
-// getter, see Js.Runtime's js.typeofGlobal).
+// getter, see Js.Runtime's js.typeofGlobal); `internal`, its internal
+// functions (INTERNAL_PREFIX), each with its body's path, its parameters'
+// slots and whether it reads `arguments`.
 // Stable calls rest on these facts of the prelude's structure, checked here
 // (a prelude that breaks one is refused, and the generators with it):
 // 1. it is a script, all of whose code is its own: its top level is a
@@ -127,7 +141,9 @@ export function ownNodes(arena, i) {
 //    globalThis is read only as the first argument of __define, in the body of
 //    a function its top level calls in place (an IIFE), and its top level
 //    reads `this` only to read a property of it or to test it (`this &&
-//    this.k`, TypeScript's helper prologue), never keeping it.
+//    this.k`, TypeScript's helper prologue), never keeping it;
+// 4. each internal function is declared once, takes no captures, and is
+//    neither written by name nor defined on the global object.
 const UNDEFINED_KIND = "undefined";
 const GLOBAL_OBJECT = "globalThis";
 const DEFINE = "__define";
@@ -138,7 +154,8 @@ export function preludeGlobals() {
   const nameOf = (id) => (nodes[id].k === "read" && nodes[id].ref.k === "global" ? nodes[id].ref.name : null);
   const textOf = (id) => (nodes[id].k === "text" ? String.fromCharCode(...nodes[id].units) : null);
   const declared = new Set(functions[program].bindings.map((b) => b.name).filter((n) => !n.startsWith("%")));
-  const written = new Set(), named = new Set();
+  // `defined`: the globals it defines on the global object
+  const written = new Set(), named = new Set(), defined = new Set();
   const writes = (t) => (t.k === "binding" && t.ref.k === "global" ? t.ref.name : null);
   // each node's function and parent (within that function)
   const owner = new Map(), parent = new Map();
@@ -182,8 +199,10 @@ export function preludeGlobals() {
     return false;
   };
   for (const [id, n] of nodes.entries()) {
-    if (n.k === "call" && nameOf(n.callee) === DEFINE && n.args.length === 3 && nameOf(n.args[0]) === GLOBAL_OBJECT && textOf(n.args[1]) !== null)
+    if (n.k === "call" && nameOf(n.callee) === DEFINE && n.args.length === 3 && nameOf(n.args[0]) === GLOBAL_OBJECT && textOf(n.args[1]) !== null) {
       declared.add(textOf(n.args[1]));
+      defined.add(textOf(n.args[1]));
+    }
     const read = nameOf(id);
     if (read === GLOBAL_OBJECT) {
       const call = nodes[parent.get(id)];
@@ -197,8 +216,21 @@ export function preludeGlobals() {
       named.add(read);
     }
   }
+  // the internal functions, from the prologue's __declareInternal calls
+  const internal = new Map();
+  for (const id of ownNodes(arena, program)) {
+    const n = nodes[id];
+    if (!(n.k === "call" && nameOf(n.callee) === DECLARE_INTERNAL)) continue;
+    const name = textOf(n.args[0]), fn = nodes[n.args[1]].fn;
+    if (internal.has(name)) refuse(`it declares its internal function ${name} more than once`, id);
+    if (functions[fn].captures.length || functions[fn].selfSlot !== null) refuse(`its internal function ${name} takes captures`, id);
+    internal.set(name, { name, path: preludePath(fn), params: functions[fn].params, arguments: functions[fn].argumentsSlot !== null });
+  }
+  for (const name of internal.keys())
+    if (written.has(name) || defined.has(name)) throw new Error(`prelude: it binds its internal function ${name} again`);
   const sorted = (set) => [...set].sort();
-  return { declared: sorted(declared), written: sorted(written), named: sorted([...named].filter((n) => !declared.has(n))) };
+  return { declared: sorted(declared), written: sorted(written), named: sorted([...named].filter((n) => !declared.has(n))),
+    internal: sorted(internal.keys()).map((name) => internal.get(name)) };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

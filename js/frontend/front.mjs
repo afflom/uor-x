@@ -124,6 +124,13 @@ export const MODULE_PARAMETERS = ["exports", "require", "module", "__filename", 
 // the names the top level of a script and a module's wrapper function take
 export const PROGRAM_NAME = "%program";
 export const MODULE_NAME = "%module";
+// The realm's natives a script's prologue calls (Js.Runtime): __declareGlobal
+// gives a var its global property, __declareFunction binds a function
+// declaration's, and __declareInternal binds a realm-internal function's
+// (options.internal), non-writable, non-enumerable and non-configurable.
+export const DECLARE_GLOBAL = "__declareGlobal";
+export const DECLARE_FUNCTION = "__declareFunction";
+export const DECLARE_INTERNAL = "__declareInternal";
 
 // A program's emit is made faithful (faithful.mjs); the prelude's is not: it
 // is written against ES5 and defines the helpers faithful.mjs calls.
@@ -259,7 +266,10 @@ const UNARY = new Map([
   [SK.MinusToken, "neg"], [SK.PlusToken, "plus"], [SK.ExclamationToken, "not"], [SK.TildeToken, "bitNot"],
 ]);
 
-// options: { program } (false for the prelude, see toES5), and { module,
+// options: { program } (false for the prelude, see toES5); { internal }, a
+// prefix: a script's top-level function declaration whose name has it is
+// bound by __declareInternal (the prelude's internal helpers,
+// frontend/prelude.mjs INTERNAL_PREFIX); and { module,
 // requireOf } for one file of a program of modules: with `module` the file is
 // a CommonJS module, lowered as one function, node's module wrapper
 // (MODULE_PARAMETERS), its function 0; without it a script whose global
@@ -269,7 +279,7 @@ const UNARY = new Map([
 // the path of its wrapper's body, which `wrapper`, a stub, names. A require
 // of anything but a string literal is an `unsupported` node.
 export function frontEnd(source, fileName = "input.ts", options = {}) {
-  const { module = false, requireOf = null } = options;
+  const { module = false, requireOf = null, internal = null } = options;
   const es5 = toES5(source, fileName, options);
   const sf = ts.createSourceFile(ts.removeFileExtension(fileName) + ".js", es5.text, ts.ScriptTarget.ES5, true, ts.ScriptKind.JS);
   const nodes = [];
@@ -376,14 +386,15 @@ export function frontEnd(source, fileName = "input.ts", options = {}) {
       const fnNames = new Set(hoisted.map((f) => f.name.text));
       for (const b of fs.bindings) {
         if (fnNames.has(b.name) || b.name.startsWith("%")) continue;
-        const callee = push({ k: "read", ref: { k: "global", name: "__declareGlobal" } }, node);
+        const callee = push({ k: "read", ref: { k: "global", name: DECLARE_GLOBAL } }, node);
         const arg = push({ k: "text", units: unitsOf(b.name) }, node);
         prologue.push(push({ k: "expression", expr: push({ k: "call", callee, args: [arg] }, node) }, node));
       }
       for (const h of hoistedDecls) {
         const name = fs.bindings[h.slot].name;
         const value = push({ k: "function", fn: h.fn }, node);
-        const callee = push({ k: "read", ref: { k: "global", name: "__declareFunction" } }, node);
+        const declare = internal !== null && name.startsWith(internal) ? DECLARE_INTERNAL : DECLARE_FUNCTION;
+        const callee = push({ k: "read", ref: { k: "global", name: declare } }, node);
         const arg = push({ k: "text", units: unitsOf(name) }, node);
         prologue.push(push({ k: "expression", expr: push({ k: "call", callee, args: [arg, value] }, node) }, node));
       }

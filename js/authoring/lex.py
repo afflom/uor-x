@@ -112,22 +112,27 @@ def none(typ):
     return f"(ctor Option.none [{typ}])"
 
 
-def name_in(key, names):
-    """whether `key`, a name's UTF-8 (UorXCore.Bits::bytes), is one of `names`:
-    a search of them in the order compare_bytes gives bytes (Python's), one
-    comparison a level"""
-    order = sorted(set(names), key=str.encode)
+def name_switch(key, cases, otherwise):
+    """the term `cases` gives the name whose UTF-8 (UorXCore.Bits::bytes) is
+    `key`, else `otherwise`: a search of the names in the order compare_bytes
+    gives bytes (Python's), one comparison a level"""
+    order = sorted(cases, key=str.encode)
     earlier, later = fresh("earlier"), fresh("later")
 
     def search(lo, hi):
         if lo == hi:
-            return "false"
+            return otherwise
         mid = (lo + hi) // 2
         o = fresh("order")
         return (f"(let {o} : Ordering := (prim compare_bytes {key} (UorXCore.Bits::bytes {string(order[mid])}) : Ordering); "
                 f"(if (prim equal {o} {earlier} : Bool) then {search(lo, mid)} else "
-                f"(if (prim equal {o} {later} : Bool) then {search(mid + 1, hi)} else true)))")
+                f"(if (prim equal {o} {later} : Bool) then {search(mid + 1, hi)} else {cases[order[mid]]})))")
     return lets([(earlier, "Ordering", "(UorXCore.Bits::earlier)"), (later, "Ordering", "(UorXCore.Bits::later)")], search(0, len(order)))
+
+
+def name_in(key, names):
+    """whether `key`, a name's UTF-8 (UorXCore.Bits::bytes), is one of `names`"""
+    return name_switch(key, {n: "true" for n in names}, "false")
 
 
 # the name of a natural's Value.adt (nat_value)

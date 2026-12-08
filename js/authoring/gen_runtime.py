@@ -1140,6 +1140,10 @@ native("js.keyAt", lets([("ks", LV, "(iterCell store a)")], f"(match ks\n      |
 BUILTINS = []  # (name, body) ; body has `call store this args` in scope
 
 
+# the message of a definition the property it would change refuses
+REDEFINE = units("Cannot redefine property: ")
+
+
 def builtin(name, body):
     BUILTINS.append((name, body))
 
@@ -1161,6 +1165,11 @@ D(definition("protoChainHas", [("fuel", "Nat"), ("store", Store), ("v", V), ("ta
              f"(match fuel\n    | Nat.zero => false\n    | Nat.succ r => (if ((kindOf v) =? (Js.Constants::kindObject)) then (let addr : Nat := {addr_of('v')}; (if (addr =? {addr_of('target')}) then true else (protoChainHas r store (project (objAt store addr) proto) target))) else false))",
              recursive="fuel"))
 native("js.instanceOf", f"(if (not (isCallable store b)) then (typeError store {units('Right-hand side of ' + chr(39) + 'instanceof' + chr(39) + ' is not callable')}) else (if (not ((kindOf a) =? (Js.Constants::kindObject))) then {done('(jsBool false)')} else (match (getFrom store b {units('prototype')})\n      | Got.value p => {done(f'(jsBool (protoChainHas {CHAIN_BOUND} store (project (objAt store (addrOf a)) proto) p))')}\n      | Got.getter g r => {done('(jsBool false)')}\n      | Got.missing => {done('(jsBool false)')})))")
+# a data property no definition may change but to itself (ES5 8.12.9), and
+# SameValue (ES5 9.12)
+D(definition("fixedProp", [("p", "JsProp")], "Bool", "((not (project p configurable)) && ((not (project p writable)) && (not (isAccessor p))))"))
+D(definition("sameValue", [("a", V), ("b", V)], "Bool",
+             f"(if (((kindOf a) =? (Js.Constants::kindNumber)) && ((kindOf b) =? (Js.Constants::kindNumber))) then (((bitsOf a) =? (bitsOf b)) || (({N}isNaN (bitsOf a)) && ({N}isNaN (bitsOf b)))) else (strictEquals a b))"))
 builtin("Object.defineProperty", "(if (not ((kindOf %s) =? (Js.Constants::kindObject))) then (typeError store %s) else " % (ARG(0), units("Object.defineProperty called on non-object")) + with_codes(f"(keyCodes store {ARG(1)})", "key", lets([
     ("o", "Obj", f"(objAt store (addrOf {ARG(0)}))"),
     ("existing", "(Option JsProp)", "(ownProp o key)"),
@@ -1178,7 +1187,9 @@ builtin("Object.defineProperty", "(if (not ((kindOf %s) =? (Js.Constants::kindOb
         "some": (["p"], "(project p value)"),
         "none": ([], match("existing", "Option", {"none": ([], UNDEF), "some": (["p"], "(project p value)")}))}))],
     f"(if ((not ((integrity o) =? (Js.Constants::integrityExtensible))) && (match existing\n      | Option.none => true\n      | Option.some p => false)) then (typeError store (join2 {units('Cannot define property ')} (join2 key {units(', object is not extensible')}))) else "
-    f"(if (((isArrayish o) && (isElementKey key)) && (not ((kindOf g) =? (Js.Constants::kindUndefined)))) then (ctor {Native}.stop (ctor {C}Outcome.undefined \"an accessor on an array\")) else (if ((isArrayish o) && (isElementKey key)) then (match (plainPut store (addrOf {ARG(0)}) o key val)\n      | {Native}.done x s2 => {done(ARG(0), 's2')}\n      | {Native}.resume s2 => (ctor {Native}.resume s2)\n      | {Native}.raised x s2 => (ctor {Native}.raised x s2)\n      | {Native}.stop x => (ctor {Native}.stop x)) else {done(ARG(0), '(putObj store (addrOf ' + ARG(0) + ') (withProps o (defineProp (project o props) (record JsProp {key := key, value := val, enumerable := en, getter := g, setter := s, writable := wr, configurable := cf}))))')})))")) + ")")
+    # a non-configurable, non-writable data property keeps its value and attributes (ES5 8.12.9)
+    f"(if (match existing\n      | Option.none => false\n      | Option.some p => ((fixedProp p) && (cf || (wr || ((not ({B}sameBool en (project p enumerable))) || ((not ((kindOf g) =? (Js.Constants::kindUndefined))) || ((not ((kindOf s) =? (Js.Constants::kindUndefined))) || (not (sameValue val (project p value)))))))))) then (typeError store (join2 {REDEFINE} key)) else "
+    f"(if (((isArrayish o) && (isElementKey key)) && (not ((kindOf g) =? (Js.Constants::kindUndefined)))) then (ctor {Native}.stop (ctor {C}Outcome.undefined \"an accessor on an array\")) else (if ((isArrayish o) && (isElementKey key)) then (match (plainPut store (addrOf {ARG(0)}) o key val)\n      | {Native}.done x s2 => {done(ARG(0), 's2')}\n      | {Native}.resume s2 => (ctor {Native}.resume s2)\n      | {Native}.raised x s2 => (ctor {Native}.raised x s2)\n      | {Native}.stop x => (ctor {Native}.stop x)) else {done(ARG(0), '(putObj store (addrOf ' + ARG(0) + ') (withProps o (defineProp (project o props) (record JsProp {key := key, value := val, enumerable := en, getter := g, setter := s, writable := wr, configurable := cf}))))')}))))")) + ")")
 def desc_obj(pairs):
     items = []
     for k, v in pairs:
@@ -1337,7 +1348,13 @@ builtin("isFinite", with_num(f"(toNumberBits store {ARG(0)})", "x", done(f"(jsBo
 D(definition("fromCodes", [("store", Store), ("args", LV)], LN,
              match("args", "List", {"nil": ([], "(nil Nat)"), "cons": (["h", "t"], f"(cons (prim remainder ({N}toUint32 (primNumber h)) (Js.Constants::unitModulus) 0 : Nat) (fromCodes store t))")}), recursive="args"))
 builtin("__declareGlobal", done(UNDEF, f"(declareGlobal store (codesOf {ARG(0)}) {UNDEF} false)"))
-builtin("__declareFunction", done(UNDEF, f"(declareGlobal store (codesOf {ARG(0)}) {ARG(1)} true)"))
+# a function declaration's global is bound unless the global object holds the
+# name non-configurable and not both writable and enumerable (ES2015
+# CanDeclareGlobalFunction), such as a realm internal; __declareInternal
+# binds a realm internal (the prelude's, frontend/front.mjs options.internal)
+# where the global object holds no such name
+builtin("__declareFunction", f"(if (redeclarable store (codesOf {ARG(0)})) then {done(UNDEF, f'(declareGlobal store (codesOf {ARG(0)}) {ARG(1)} true)')} else (typeError store (join2 {REDEFINE} (codesOf {ARG(0)}))))")
+builtin("__declareInternal", f"(if (absentGlobal store (codesOf {ARG(0)})) then {done(UNDEF, f'(declareInternal store (codesOf {ARG(0)}) {ARG(1)})')} else (typeError store (join2 {REDEFINE} (codesOf {ARG(0)}))))")
 builtin("__bitsHi", done(f"(jsNumber ({N}fromNat (prim quotient (primNumber {ARG(0)}) (Js.Constants::twoPow32) 0 : Nat)))"))
 builtin("__bitsLo", done(f"(jsNumber ({N}fromNat (prim remainder (primNumber {ARG(0)}) (Js.Constants::twoPow32) 0 : Nat)))"))
 builtin("__fromBits", done(f"(jsNumber ((prim multiply ({N}toUint32 (primNumber {ARG(0)})) (Js.Constants::twoPow32) : Nat) + ({N}toUint32 (primNumber {ARG(1)}))))"))
@@ -1530,6 +1547,14 @@ D(definition("declareGlobal", [("store", Store), ("key", LN), ("v", V), ("replac
                   match("(findProp (project g props) key)", "Option", {
                       "none": ([], f"(putObj store (globalAddr store) (withProps g (defineProp (project g props) (record JsProp {{key := key, value := v, enumerable := true, getter := {UNDEF}, setter := {UNDEF}, writable := true, configurable := false}}))))"),
                       "some": (["p"], f"(if replace then (putObj store (globalAddr store) (withProps g (defineProp (project g props) (record JsProp {{key := key, value := v, enumerable := true, getter := {UNDEF}, setter := {UNDEF}, writable := true, configurable := (project p configurable)}})))) else store)")}))))
+D(definition("redeclarable", [("store", Store), ("key", LN)], "Bool",
+             match("(findProp (project (objAt store (globalAddr store)) props) key)", "Option", {
+                 "none": ([], "true"), "some": (["p"], "((project p configurable) || ((project p writable) && (project p enumerable)))")})))
+D(definition("absentGlobal", [("store", Store), ("key", LN)], "Bool",
+             match("(findProp (project (objAt store (globalAddr store)) props) key)", "Option", {"none": ([], "true"), "some": (["p"], "false")})))
+D(definition("declareInternal", [("store", Store), ("key", LN), ("v", V)], Store,
+             lets([("g", "Obj", "(objAt store (globalAddr store))")],
+                  f"(putObj store (globalAddr store) (withProps g (defineProp (project g props) (record JsProp {{key := key, value := v, enumerable := false, getter := {UNDEF}, setter := {UNDEF}, writable := false, configurable := false}}))))")))
 builtin("Math.max", with_prim("(extremum store args (Js.Constants::negativeInfinityBits) true)", "r", done("r")))
 builtin("Math.min", with_prim("(extremum store args (Js.Constants::infinityBits) false)", "r", done("r")))
 builtin("Math.pow", f"(nExp call store {ARG(0)} {ARG(1)} {UNDEF})")
