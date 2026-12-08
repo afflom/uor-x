@@ -24,7 +24,8 @@ import { vectorsOf } from "./model.mjs";
 import { referenceAnswer } from "./reference.mjs";
 
 export const CHECKS = new URL("./examples/checks.json", import.meta.url);
-const VECTORS = "text/x-lexlean;facet=vectors";
+/** The vectors facet's media type (Facets.Vectors::mediaType): a unit's tests as acceptance vectors. */
+export const VECTORS = "text/x-lexlean;facet=vectors";
 const PASS = "pass ";
 // An answer is reported by its first line: a refusal or a facet's header.
 const firstLine = (answer) => Buffer.from(answer).toString().split("\n")[0];

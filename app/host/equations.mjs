@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// A workspace member's equation checks, evaluated on uor-x's evaluator guest: node equations.mjs MEMBER STORE_DIR
+// A workspace member's equation checks, evaluated on uor-x's evaluator guest:
+//   node equations.mjs MEMBER SCOPE SOURCE_ROOT STORE_DIR   (tools/equations.sh, from tools/project.py --equations-scope)
 //
 // A fact that only computes (a closed equation, proved by `reflexivity{}` or `decide{}`) is not left to Lean's kernel,
-// whose reduction is not uor-x's runtime: it is a theorem of an equation module, MEMBER/equations/**/*.lex.tex, which
-// MEMBER/equations.lexlean.toml (tools/project.py --equations) reads beside the member's src/. LexLean checks that
+// whose reduction is not uor-x's runtime: it is a theorem of an equation module, under the member's equation source
+// root, which its equation scope SCOPE (tools/project.py --equations) reads beside the member's src/. LexLean checks that
 // scope (types, elaboration, linked IR); nothing kernel-verifies it. This evaluates it on Verdant's runtime instead.
 //
 // The theorems come from LexLean's semantic snapshot of the scope (host/model.mjs), never from source text. A
@@ -23,9 +24,6 @@ import { snapshot } from "./model.mjs";
 import { value } from "./term.mjs";
 import { folderStore } from "./verdant.mjs";
 
-/** A member's equation scope: its source root and scope file, as tools/project.py --equations writes them. */
-export const EQUATIONS = "equations";
-export const SCOPE = `${EQUATIONS}.lexlean.toml`;
 // The proofs that say a statement holds by computing it, which is what the guest does.
 const COMPUTED = new Set(["reflexivity", "decide"]);
 
@@ -96,10 +94,13 @@ function equationsOf(statement) {
   return { refused: statement.kind };
 }
 
-/** Every theorem of the scope's equation modules: [{ module, name, equations }] or [{ module, name, refused }]. */
-export function theoremsOf(model) {
+/**
+ * Every theorem of the scope's equation modules, those read from its source root `root`: [{ module, name, equations }]
+ * or [{ module, name, refused }].
+ */
+export function theoremsOf(model, root) {
   const out = [];
-  for (const m of model.modules.filter((m) => !m.origin && m.source.path.split("/")[0] === EQUATIONS)) {
+  for (const m of model.modules.filter((m) => !m.origin && m.source.path.split("/")[0] === root)) {
     for (const d of m.semantic.declarations) {
       if (d.kind === "definition") continue;
       const at = { module: m.name, name: d.name };
@@ -125,17 +126,17 @@ function sidesModule(m, t) {
 const isApplication = (d) => d.kind === "definition" && d.result?.kind === "named" && d.result.member.name === "TextApplication";
 
 /**
- * Evaluate every theorem of `model` (the equation scope's snapshot) on the guest, with objects and states kept in
+ * Evaluate every theorem of `model` (the equation scope's snapshot), from its source root `root`, on the guest, with objects and states kept in
  * `store`. Returns [{ module, name, refused } | { module, name, trapped } | { module, name, root, results }], `results`
  * one { holds, left, right } per equation, `left` and `right` printed only when it does not hold.
  */
-export async function checkEquations(model, store) {
+export async function checkEquations(model, root, store) {
   // A theorem's module is the one text application of its snapshot: the model's own are left out (a side that names
   // one is refused, as LexLean names it).
   const modules = model.modules.map((m) => ({ ...m, semantic: { ...m.semantic, declarations: m.semantic.declarations.filter((d) => !isApplication(d)) } }));
   const byName = new Map(modules.map((m) => [m.name, m]));
   const out = [];
-  for (const t of theoremsOf(model)) {
+  for (const t of theoremsOf(model, root)) {
     if (t.refused) { out.push(t); continue; }
     const own = sidesModule(byName.get(t.module), t);
     if (byName.has(own.name)) { out.push({ ...t, refused: `the model has a module ${own.name}, the name its check takes` }); continue; }
@@ -171,8 +172,8 @@ export async function checkEquations(model, store) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const [member, storeDir] = process.argv.slice(2);
-  const results = await checkEquations(snapshot(member, SCOPE), folderStore(storeDir));
+  const [member, scope, sourceRoot, storeDir] = process.argv.slice(2);
+  const results = await checkEquations(snapshot(member, scope), sourceRoot, folderStore(storeDir));
   let failed = 0, equations = 0;
   for (const r of results) {
     const at = `${r.module}::${r.name}`;
@@ -187,6 +188,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       console.log(`DIFFERS ${at}${which}\n  left:  ${w.left}\n  right: ${w.right}`);
     }
   }
-  console.log(`${member} ${SCOPE}: ${results.length - failed} of ${results.length} theorems hold on the guest (${equations} equations evaluated)`);
+  console.log(`${member} ${scope}: ${results.length - failed} of ${results.length} theorems hold on the guest (${equations} equations evaluated)`);
   process.exitCode = failed ? 1 : 0;
 }

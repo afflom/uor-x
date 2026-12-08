@@ -28,6 +28,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const host = path.join(here, "../../../app/host");
 const load = (m) => import(pathToFileURL(path.join(host, m)).href);
 const { container } = await load("unit.mjs");
+const { VECTORS } = await load("check.mjs");
 const { folderStore, openCatalog } = await load("verdant.mjs");
 const { vectorsOf } = await load("model.mjs");
 
@@ -69,7 +70,7 @@ for (const file of files) {
   if (fuel === undefined) throw new Error(`${file} has no fuel: run harness/runner/measure-fuel.sh`);
   const arena = arenaOf(file, true);
   const bytes = container({ name: UNIT, language: "javascript", defines: [{ name: "program", text: scriptTerm(arena) }], program: "program", testList: TESTS, fuel });
-  const request = Buffer.concat([Buffer.from("text/x-lexlean;facet=vectors\n"), bytes]);
+  const request = Buffer.concat([Buffer.from(VECTORS + "\n"), bytes]);
   if (process.env.UORX_REQUESTS) fs.writeFileSync(path.join(process.env.UORX_REQUESTS, path.basename(file) + ".request"), request);
   const started = Date.now();
   const answer = await root.answer(request, { preload: unitLoads(arena), round });

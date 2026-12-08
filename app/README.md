@@ -81,7 +81,7 @@ read is refused with `refused: this uor-x holo does not read a <language> progra
 ## Building and running
 
 ```sh
-cd app/host && npm install && cd ../..    # prism-code 0.11.14, the runtime Verdant Engine vendors
+cd app/host && npm install && cd ../..    # prism-code (host/package.json pins it), the runtime Verdant Engine vendors
 sh tools/roots.sh /tmp/uor-x-kappa /tmp/uor-x-roots   # κ objects and a root per App.Language variant
 node app/host/convert.mjs app/host/examples/workspace.plan.json OUT.zip \
   --catalog /tmp/uor-x-roots/catalog.json --store /tmp/uor-x-kappa

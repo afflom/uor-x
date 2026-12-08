@@ -1,5 +1,5 @@
 // The program uor-x's evaluator guest (app/guest) runs: a model's semantic snapshot as the table of nodes the
-// guest reads in place. This is prism-code's `encodeProgram` (model-guest.mjs, 0.11.14) with the one change the
+// guest reads in place. This is prism-code's `encodeProgram` (model-guest.mjs, at the version package.json pins) with the one change the
 // guest makes: an integer constant takes as many bytes as its value needs, so no number is refused for its
 // width, and it names the functions of a session (hologram:guest/core-wasm@3), which the guest keeps a state for.
 // The program says which guest it is for with its magic, "UEV2".

@@ -4,6 +4,7 @@
     python3 tools/project.py MEMBER PREFIX NAME [PACKAGE=PATH ...]
     python3 tools/project.py --beside SCOPE.toml OUT.toml SOURCE_ROOT
     python3 tools/project.py --equations MEMBER
+    python3 tools/project.py --equations-scope MEMBER
 
 The first writes MEMBER/lexlean.toml with every MEMBER/src/**/*.lex.tex as an entrypoint (run from the workspace
 root). `write()` is the same for a scope of chosen entrypoints (rust's model, laws and fixtures scopes). The second
@@ -12,7 +13,8 @@ what app/host/model.mjs reads a module in, one scope per process, so no two read
 MEMBER/equations.lexlean.toml, the member's equation scope: every MEMBER/equations/**/*.lex.tex as an entrypoint, read
 with the member's own src/ (a module there imports what it states facts about). LexLean checks the scope (types,
 elaboration, linked IR) but nothing kernel-verifies it: its theorems are closed equations that the Verdant guest
-evaluates (app/host/equations.mjs, tools/equations.sh), not Lean's kernel.
+evaluates (app/host/equations.mjs, tools/equations.sh), not Lean's kernel. The fourth prints that scope's file and
+source root, or nothing for a member with no equation module.
 
 Nothing in the file is a number or a version of ours. `lexlean init` (the LexLean tools/lexlean.sh gives)
 makes a project, and its file supplies the schema, the Lean toolchain and the names of the [limits] LexLean
@@ -123,21 +125,33 @@ def beside(scope, out, source_root):
           source_roots=[*config["source_roots"], source_root], lake=False)
 
 
-# A member's equation scope: its source root, scope file and lock file (app/host/equations.mjs reads the same names).
+# A member's equation scope: its source root, and the scope file and lock file named after it. tools/equations.sh and
+# tools/verify.sh ask for them (--equations-scope), and pass them on to app/host/equations.mjs.
 EQUATIONS = "equations"
+EQUATION_SCOPE = f"{EQUATIONS}.lexlean.toml"
+
+
+def equation_entries(root):
+    return [str(p.relative_to(root)) for p in (root / EQUATIONS).rglob("*.lex.tex")]
 
 
 def equations(member):
-    """Write MEMBER/equations.lexlean.toml: the member's project, with its equation modules as the entrypoints."""
+    """Write MEMBER's equation scope: the member's project, with its equation modules as the entrypoints."""
     root = pathlib.Path(member)
     config = tomllib.loads((root / "lexlean.toml").read_text())
-    entries = [str(p.relative_to(root)) for p in (root / EQUATIONS).rglob("*.lex.tex")]
+    entries = equation_entries(root)
     if not entries:
         sys.exit(f"{member}/{EQUATIONS} holds no .lex.tex module")
-    write(root / f"{EQUATIONS}.lexlean.toml", f"{config['name']}-{EQUATIONS}", config["module_prefix"], entries,
+    write(root / EQUATION_SCOPE, f"{config['name']}-{EQUATIONS}", config["module_prefix"], entries,
           [(p["package"], p["path"]) for p in config.get("source_package", [])],
           build_root=f"{config['build_root']}-{EQUATIONS}", lockfile=f"{EQUATIONS}.lexlean.lock",
           source_roots=[*config["source_roots"], EQUATIONS], lake=False)
+
+
+def equation_scope(member):
+    """Print MEMBER's equation scope file and its source root, or nothing when MEMBER has no equation module."""
+    if equation_entries(pathlib.Path(member)):
+        print(EQUATION_SCOPE, EQUATIONS)
 
 
 if __name__ == "__main__":
@@ -145,5 +159,7 @@ if __name__ == "__main__":
         beside(*sys.argv[2:])
     elif sys.argv[1:2] == ["--equations"]:
         equations(*sys.argv[2:])
+    elif sys.argv[1:2] == ["--equations-scope"]:
+        equation_scope(*sys.argv[2:])
     else:
         main(*sys.argv[1:])

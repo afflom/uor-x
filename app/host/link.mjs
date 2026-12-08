@@ -1,4 +1,4 @@
-// Linking uor-x's evaluator guest: prism-code's `linkGuest` (model-guest.mjs, 0.11.14), which attaches a program to
+// Linking uor-x's evaluator guest: prism-code's `linkGuest` (model-guest.mjs, at the version package.json pins), which attaches a program to
 // the evaluator as one data segment at `__heap_base`, with one change: it links the guest for a world. app/guest
 // serves two: the stateless world (hologram:guest/core-wasm@1, `holo_run` answers a request on its own) and the
 // checkpoint world (hologram:guest/core-wasm@3: a session keeps the state the model's step function gives, which
