@@ -32,7 +32,7 @@ pushes that function's frame and answers `resume`.
 """
 import pathlib
 from lex import *  # noqa
-from gen_constants import VALUE, HINTS as HINT_NAMES, OBJECT_FIELDS
+from gen_constants import HINTS as HINT_NAMES, OBJECT_FIELDS
 
 generating("Js.Runtime")
 
@@ -66,7 +66,7 @@ NAN = "(Js.Constants::nanBits)"
 
 SLOTS = ["global", "objectProto", "functionProto", "arrayProto", "errorProto", "typeErrorProto",
          "rangeErrorProto", "referenceErrorProto", "stringProto", "numberProto", "booleanProto", "syntaxErrorProto", "mathObject",
-         "convCache", "retryMark", "symbols", "symbolProto"]
+         "conversion", "symbols", "symbolProto"]
 SLOT = {n: i for i, n in enumerate(SLOTS)}
 
 # ------------------------------------------------------------- data types --
@@ -380,35 +380,82 @@ D(definition("ownProp", [("o", "Obj"), ("key", LN)], "(Option JsProp)",
                      "none": ([], "(findProp (project o props) key)"),
                      "some": (["v"], match("v", V, {"uninit": ([], none("JsProp"))}, default=some("JsProp", "(elementProp key v true (integrity o))")))}))})
              + ") else (findProp (project o props) key))"))
-# lookup reads an ordinary object's property store where it is kept: the
-# trie finds the key and only that entry is decoded
 # A prototype chain has no cycle (setPrototypeOf refuses one), so it is no
 # longer than the heap: the walks below take that as their fuel.
 D(definition("chainBound", [("store", Store)], "Nat", f"(({E}heapSize store) + 1)"))
+
+
+# lookup reads an ordinary object's property store where it is kept: the
+# trie finds the key and only that entry is decoded
+def lookup_step(read):
+    """lookup at an ordinary object: its own property (only the entry found is decoded), else its prototype's"""
+    return match(f"(propEntry {read('props')} key)", "Option", {
+        "some": (["e"], some("JsProp", "(decodeEntry e key)")),
+        "none": ([], match(read("proto"), V, {"pointer": (["root", "steps"], match("root", C + "Root", {"heap": (["a"], "(lookup r store a key)")}, default=none("JsProp")))},
+                           default=none("JsProp")))})
+
+
 D(definition("lookup", [("fuel", "Nat"), ("store", Store), ("addr", "Nat"), ("key", LN)], "(Option JsProp)",
              "(match fuel\n    | Nat.zero => (ctor Option.none [JsProp])\n    | Nat.succ r => "
              + match(f"({E}heapGet store addr)", "Option", {"none": ([], none("JsProp")),
                  "some": (["cell"], match("cell", V, {"adt": (["nm", "d", "fs"],
-                     "(if (((project d magnitude) =? (Js.Constants::classArray)) || ((project d magnitude) =? (Js.Constants::classArguments))) then (let o : Obj := (objAt store addr); "
+                     "(let c : Nat := (project d magnitude); (if ((c =? (Js.Constants::classArray)) || (c =? (Js.Constants::classArguments))) then (let o : Obj := (objAt store addr); "
                      + match("(ownProp o key)", "Option", {"some": (["p"], some("JsProp", "p")),
                                                          "none": ([], f"(if ((kindOf (project o proto)) =? (Js.Constants::kindObject)) then (lookup r store (addrOf (project o proto)) key) else {none('JsProp')})")})
-                     + ") else " + match("(findProp (nthOr fs 0) key)", "Option", {
-                         "some": (["pv"], some("JsProp", "pv")),
-                         "none": (["".join([])][:0], f"(let proto : {V} := (nthOr fs 1); (if ((kindOf proto) =? (Js.Constants::kindObject)) then (lookup r store (addrOf proto) key) else {none('JsProp')}))")}) + ")")},
+                     + ") else " + fields("fs", OBJECT_FIELDS[:2], lookup_step(lambda f: f), lookup_step(lambda f: at("fs", OBJECT_FIELDS.index(f)))) + "))")},
                      default=none("JsProp")))})
              + ")", recursive="fuel"))
 D(definition("gotOf", [("p", "(Option JsProp)"), ("receiver", V)], "Got",
              match("p", "Option", {"none": ([], "(ctor Got.missing)"),
                                     "some": (["q"], "(if (isAccessor q) then (ctor Got.getter (project q getter) receiver) else (ctor Got.value (project q value)))")})))
+# a stored entry as a get finds it (gotOf of its decoded property): an
+# accessor's getter with the receiver, or the value, read off the entry
+ENTRY_GOT = ["k", "value", "enumerable", "getter", "setter"]
+
+
+def entry_got(read):
+    """(isAccessor's test, which takes no fresh binder: propGot's digest, the
+    jet's pin, is then the same whatever is generated before it)"""
+    return (f"(if (((kindOf {read('getter')}) =? (Js.Constants::kindUndefined)) && ((kindOf {read('setter')}) =? (Js.Constants::kindUndefined))) "
+            f"then (ctor Got.value {read('value')}) else (ctor Got.getter {read('getter')} receiver))")
+
+
+D(definition("entryGot", [("e", V), ("receiver", V)], "Got",
+             f"(let fs : {LV} := (tupleOf e); " + fields("fs", ENTRY_GOT, entry_got(lambda f: f), entry_got(lambda f: f"(nthOr fs {ENTRY.index(f)})")) + ")"))
+# what a get of key finds in a property store
+D(definition("propGot", [("ps", V), ("key", LN), ("receiver", V)], "Got",
+             match("(propEntry ps key)", "Option", {"none": ([], "(ctor Got.missing)"), "some": (["e"], "(entryGot e receiver)")})))
+# what a get of key finds from the object at addr up its prototype chain
+# (gotOf of lookup's property): an ordinary object's entry is read where its
+# store keeps it, and not decoded
+
+
+def chain_step(read):
+    """getChain at an ordinary object: its own entry, else its prototype's"""
+    return f"(let got : Got := (propGot {read('props')} key receiver); " + match("got", "Got", {
+        "missing": ([], match(read("proto"), V, {"pointer": (["root", "steps"], match("root", C + "Root", {"heap": (["a"], "(getChain r store a key receiver)")}, default="(ctor Got.missing)"))},
+                              default="(ctor Got.missing)"))}, default="got") + ")"
+
+
+D(definition("getChain", [("fuel", "Nat"), ("store", Store), ("addr", "Nat"), ("key", LN), ("receiver", V)], "Got",
+             "(match fuel\n    | Nat.zero => (ctor Got.missing)\n    | Nat.succ r => "
+             + match(f"({E}heapGet store addr)", "Option", {"none": ([], "(ctor Got.missing)"),
+                 "some": (["cell"], match("cell", V, {"adt": (["nm", "d", "fs"],
+                     "(let c : Nat := (project d magnitude); (if ((c =? (Js.Constants::classArray)) || (c =? (Js.Constants::classArguments))) then (let o : Obj := (objAt store addr); "
+                     + match("(ownProp o key)", "Option", {"some": (["p"], f"(gotOf {some('JsProp', 'p')} receiver)"),
+                                                         "none": ([], "(if ((kindOf (project o proto)) =? (Js.Constants::kindObject)) then (getChain r store (addrOf (project o proto)) key receiver) else (ctor Got.missing))")})
+                     + ") else " + fields("fs", OBJECT_FIELDS[:2], chain_step(lambda f: f), chain_step(lambda f: at("fs", OBJECT_FIELDS.index(f)))) + "))")},
+                     default="(ctor Got.missing)"))})
+             + ")", recursive="fuel"))
 D(definition("getFrom", [("store", Store), ("base", V), ("key", LN)], "Got",
-             "(let k : Nat := (kindOf base); (if (k =? (Js.Constants::kindObject)) then (gotOf (lookup (chainBound store) store (addrOf base) key) base) else (if (k =? (Js.Constants::kindString)) then "
+             "(let k : Nat := (kindOf base); (if (k =? (Js.Constants::kindObject)) then (getChain (chainBound store) store (addrOf base) key base) else (if (k =? (Js.Constants::kindString)) then "
              f"(if (Js.Values::codesEq key (lengthKey)) then (ctor Got.value (jsNumber ({N}fromNat (Js.Values::stringLength base)))) else "
              + match("(arrayIndex key)", "Option", {
-                 "none": ([], "(gotOf (lookup (chainBound store) store (addrOf (stringProto store)) key) base)"),
+                 "none": ([], "(getChain (chainBound store) store (addrOf (stringProto store)) key base)"),
                  "some": (["i"], match("(Js.Values::stringUnit base i)", "Option", {
-                     "none": ([], "(gotOf (lookup (chainBound store) store (addrOf (stringProto store)) key) base)"),
+                     "none": ([], "(getChain (chainBound store) store (addrOf (stringProto store)) key base)"),
                      "some": (["u"], "(ctor Got.value (jsString (cons u (nil Nat))))")}))})
-             + ") else (if (k =? (Js.Constants::kindNumber)) then (gotOf (lookup (chainBound store) store (addrOf (numberProto store)) key) base) else (if (k =? (Js.Constants::kindBoolean)) then (gotOf (lookup (chainBound store) store (addrOf (booleanProto store)) key) base) else (if ((k =? (Js.Constants::kindSymbol)) && ((kindOf (symbolProto store)) =? (Js.Constants::kindObject))) then (gotOf (lookup (chainBound store) store (addrOf (symbolProto store)) key) base) else (ctor Got.missing)))))))"))
+             + ") else (if (k =? (Js.Constants::kindNumber)) then (getChain (chainBound store) store (addrOf (numberProto store)) key base) else (if (k =? (Js.Constants::kindBoolean)) then (getChain (chainBound store) store (addrOf (booleanProto store)) key base) else (if ((k =? (Js.Constants::kindSymbol)) && ((kindOf (symbolProto store)) =? (Js.Constants::kindObject))) then (getChain (chainBound store) store (addrOf (symbolProto store)) key base) else (ctor Got.missing)))))))"))
 
 # errors
 D(definition("makeError", [("store", Store), ("proto", V), ("message", LN)], "Alloc",
@@ -440,7 +487,8 @@ D(definition("pushCall", [("call", Call), ("store", Store), ("fnv", V), ("this",
 
 # what calling v calls: an object's closure (undefined, or a closure)
 D(definition("callOf", [("store", Store), ("v", V)], V,
-             f"(if ((kindOf v) =? (Js.Constants::kindObject)) then (project (objAt store (addrOf v)) call) else {UNDEF})"))
+             match("v", V, {"pointer": (["root", "steps"], match("root", C + "Root", {"heap": (["addr"], match(f"({E}heapGet store addr)", "Option", {
+                 "some": (["cell"], match("cell", V, {"adt": (["nm", "d", "fs"], at("fs", "(Js.Constants::objectCallField)"))}, default=UNDEF))}, default=UNDEF))}, default=UNDEF))}, default=UNDEF)))
 D(definition("isClosure", [("c", V)], "Bool", "((kindOf c) =? (Js.Constants::kindOther))"))
 D(definition("isCallable", [("store", Store), ("v", V)], "Bool", "(isClosure (callOf store v))"))
 D(definition("isFunctionClass", [("c", "Nat")], "Bool", "((c =? (Js.Constants::classFunction)) || (c =? (Js.Constants::classArrow)))"))
@@ -496,7 +544,18 @@ D(definition("rawNat", [("n", "Nat")], V, nat_value("n")))
 D(definition("frameDepth", [("store", Store)], "Nat", "(project store height)"))
 D(definition("topBlock", [("store", Store)], "Nat",
              match("(project store frames)", "List", {"nil": ([], "0"), "cons": (["f", "t"], "(project f block)")})))
-D(definition("cacheEntries", [("store", Store)], LV, "(tupleOf (convCache store))"))
+D(definition("setSlot", [("store", Store), ("i", "Nat"), ("v", V)], Store,
+             f"({E}withState store ({E}setValue (project store state) i v))"))
+# The protocol's state is one slot, conversion: unit when no retry is marked
+# and the cache is empty (as on most calls, so a native's bookkeeping reads
+# one slot), else a tuple [mark, cache] of the marked retry's [depth, block]
+# (or none) and the cache's entries.
+D(definition("conversionParts", [("store", Store)], LV, "(tupleOf (conversion store))"))
+D(definition("retryMarkOf", [("store", Store)], LV, "(tupleOf (nthOr (conversionParts store) 0))"))
+D(definition("cacheEntries", [("store", Store)], LV, "(tupleOf (nthOr (conversionParts store) 1))"))
+D(definition("conversionOf", [("mark", LV), ("cache", LV)], V, f"(ctor {V}.tuple (cons (ctor {V}.tuple mark) (cons (ctor {V}.tuple cache) (nil {V}))))"))
+D(definition("withConversion", [("store", Store), ("mark", LV), ("cache", LV)], Store,
+             f"(setSlot store {SLOT['conversion']} " + match("mark", "List", {"nil": ([], match("cache", "List", {"nil": ([], UNDEF)}, default="(conversionOf mark cache)"))}, default="(conversionOf mark cache)") + ")"))
 D(definition("cacheFind", [("es", LV), ("d", "Nat"), ("b", "Nat"), ("addr", "Nat"), ("hint", "Nat")], f"(Option {V})",
              match("es", "List", {"nil": ([], none(V)),
                                    "cons": (["e", "t"], f"(let fs : {LV} := (tupleOf e); (if ((((natOf {at('fs', 0)}) =? d) && ((natOf {at('fs', 1)}) =? b)) && (((natOf {at('fs', 2)}) =? addr) && ((natOf {at('fs', 3)}) =? hint))) then {some(V, at('fs', 4))} else (cacheFind t d b addr hint)))")}),
@@ -507,15 +566,13 @@ D(definition("keepShallower", [("es", LV), ("d", "Nat")], LV,
              match("es", "List", {"nil": ([], f"(nil {V})"),
                                    "cons": (["e", "t"], f"(if ((natOf {at('(tupleOf e)', 0)}) <? d) then (cons e (keepShallower t d)) else (keepShallower t d))")}),
              recursive="es"))
-D(definition("setSlot", [("store", Store), ("i", "Nat"), ("v", V)], Store,
-             f"({E}withState store ({E}setValue (project store state) i v))"))
 D(definition("allShallower", [("es", LV), ("d", "Nat")], "Bool",
              match("es", "List", {"nil": ([], "true"),
                                    "cons": (["e", "t"], f"(if ((natOf {at('(tupleOf e)', 0)}) <? d) then (allShallower t d) else false)")}),
              recursive="es"))
 # most native calls find no entry to drop: the store is then left as it is
 D(definition("dropCache", [("store", Store), ("d", "Nat")], Store,
-             f"(let es : {LV} := (cacheEntries store); (if (allShallower es d) then store else (setSlot store {SLOT['convCache']} (ctor {V}.tuple (keepShallower es d)))))"))
+             f"(let es : {LV} := (cacheEntries store); (if (allShallower es d) then store else (withConversion store (retryMarkOf store) (keepShallower es d))))"))
 D(definition("conversionRequest", [("store", Store), ("v", V), ("hint", "Nat")], Native,
              f"(ctor {Native}.raised (ctor {V}.adt \"convert\" (record {C}Signed {{negative := false, magnitude := 0}}) (cons v (cons (rawNat hint) (nil {V})))) store)"))
 D(definition("userPrim", [("store", Store), ("v", V), ("hint", "Nat")], "Prim",
@@ -675,8 +732,23 @@ native("js.isNullish", done("(jsBool ((kindOf a) <=? (Js.Constants::kindNull)))"
 native("js.typeof", done("(jsString (typeofCodes store a))"))
 
 # property access
+# A number key that is an array index (its text canonical decimal below
+# 2^32 - 1, -0 reading as 0) is that index, read off its bits: a positive x
+# below maxIndexBits is a whole number when it is at least one and its
+# significand's bits below its binary point (integralExponent less its biased
+# exponent of them) are zero.
+D(definition("numberIndex", [("x", "Nat")], "(Option Nat)",
+             f"(if ((x =? 0) || (x =? (Js.Constants::signBit))) then {some('Nat', '0')} else (if (x <? (Js.Constants::maxIndexBits)) then "
+             + lets([("e", "Nat", "(prim quotient x (Js.Constants::twoPow52) 0 : Nat)")],
+                    f"(if (e <? (Js.Constants::exponentBias)) then {none('Nat')} else "
+                    + lets([("m", "Nat", "((Js.Constants::twoPow52) + (prim remainder x (Js.Constants::twoPow52) 0 : Nat))"),
+                            ("unit", "Nat", f"({B}pow2 (prim subtract (Js.Constants::integralExponent) e : Nat))")],
+                           f"(if ((prim remainder m unit 0 : Nat) =? 0) then {some('Nat', '(prim quotient m unit 0 : Nat)')} else {none('Nat')})") + ")")
+             + f" else {none('Nat')}))"))
+# a key's text; a number that is an array index (numberIndex) is its decimal
 D(definition("keyCodes", [("store", Store), ("k", V)], "Codes",
-             "(if ((kindOf k) =? (Js.Constants::kindString)) then (ctor Codes.found (codesOf k)) else (if ((kindOf k) =? (Js.Constants::kindSymbol)) then (ctor Codes.found (symbolKey k)) else (toStringCodes store k)))"))
+             "(if ((kindOf k) =? (Js.Constants::kindString)) then (ctor Codes.found (codesOf k)) else (if ((kindOf k) =? (Js.Constants::kindSymbol)) then (ctor Codes.found (symbolKey k)) else "
+             + match("k", V, {"int": (["w", "sg", "x"], match("(numberIndex x)", "Option", {"some": (["i"], f"(ctor Codes.found ({N}decimalCodes i))"), "none": ([], "(toStringCodes store k)")}))}, default="(toStringCodes store k)") + "))"))
 # V8's wording, e.g. Cannot read properties of null (reading 'x')
 D(definition("readFailure", [("base", V), ("key", LN), ("verb", LN)], LN,
              f"(join2 {units('Cannot ')} (join2 verb (join2 {units(' properties of ')} (join2 (primString base) (join2 {units(' (')} (join2 verb (join2 {units('ing ' + chr(39))} (join2 key {units(chr(39) + ')')}))))))))"))
@@ -686,10 +758,27 @@ D(definition("readFailure", [("base", V), ("key", LN), ("verb", LN)], LN,
 # getter's result is a function object, which goes through js.callTarget.
 D(definition("calleeOf", [("store", Store), ("v", V)], V,
              f"(let target : {V} := (callOf store v); (if (isClosure target) then target else v))"))
+# the element of an array or arguments object at index i, when it holds one
+# there (no hole): what a get or a write of a number key that is i reaches
+# first, found without the key's text
+D(definition("elementAt", [("store", Store), ("a", V), ("i", "Nat")], f"(Option {V})",
+             match("a", V, {"pointer": (["root", "steps"], match("root", C + "Root", {"heap": (["addr"], match(f"({E}heapGet store addr)", "Option", {
+                 "some": (["cell"], match("cell", V, {"adt": (["nm", "d", "fs"],
+                     f"(if (((project d magnitude) =? (Js.Constants::classArray)) || ((project d magnitude) =? (Js.Constants::classArguments))) then "
+                     + match(f"(elemsGet {at('fs', OBJECT_FIELDS.index('elements'))} i)", "Option", {"none": ([], none(V)), "some": (["v"], match("v", V, {"uninit": ([], none(V))}, default=some(V, "v")))})
+                     + f" else {none(V)})")}, default=none(V)))}, default=none(V)))}, default=none(V)))}, default=none(V))))
 
 
 def read_prop(found):
-    """js.getProp's body, the value it finds (not a getter's) given to `found`"""
+    """js.getProp's body, the value it finds (not a getter's) given to `found`:
+    an element at a number key is read without the key's text"""
+    return match("b", V, {"int": (["bw", "bs", "bx"], match("(numberIndex bx)", "Option", {
+        "some": (["i"], match("(elementAt store a i)", "Option", {"some": (["v"], done(found("v"))), "none": ([], read_keyed(found))})),
+        "none": ([], read_keyed(found))}))}, default=read_keyed(found))
+
+
+def read_keyed(found):
+    """js.getProp's body by the key's text"""
     return with_codes("(keyCodes store b)", "key",
                       f"(if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key {units('read')})) else " + match("(getFrom store a key)", "Got", {
                           "value": (["v"], done(found("v"))), "missing": ([], done(UNDEF)),
@@ -719,8 +808,17 @@ D(definition("putValue", [("call", Call), ("store", Store), ("a", V), ("key", LN
                   match("(lookup (chainBound store) store addr key)", "Option", {
                       "some": (["p"], f"(if (isAccessor p) then (if ((kindOf (project p setter)) =? (Js.Constants::kindUndefined)) then (typeError store (join2 {units('Cannot set property ')} (join2 key {units(' which has only a getter')}))) else (pushCall call store (project p setter) a (cons v (nil {V})))) else (if (project p writable) then (plainPut store addr o key v) else (typeError store (join2 {units('Cannot assign to read only property ' + chr(39))} (join2 key (join2 {units(chr(39) + ' of object ' + chr(39))} (join2 (objectLabel store addr) {units(chr(39))})))))))"),
                       "none": ([], "(plainPut store addr o key v)")}))))
-native("js.setProp", with_codes("(keyCodes store b)", "key",
-       f"(if ((kindOf a) =? (Js.Constants::kindObject)) then (putValue call store a key c) else (typeError store (readFailure a key {units('set')})))"))
+SET_KEYED = with_codes("(keyCodes store b)", "key",
+                       f"(if ((kindOf a) =? (Js.Constants::kindObject)) then (putValue call store a key c) else (typeError store (readFailure a key {units('set')})))")
+# a write to an element an array or arguments object holds (elementAt) that
+# is writable (the object not frozen) replaces it, as putValue would, without
+# the key's text
+native("js.setProp", match("b", V, {"int": (["bw", "bs", "bx"], match("(numberIndex bx)", "Option", {
+    "some": (["i"], match("(elementAt store a i)", "Option", {
+        "some": (["old"], lets([("addr", "Nat", "(addrOf a)"), ("o", "Obj", "(objAt store addr)")],
+                               f"(if ((integrity o) <? (Js.Constants::integrityFrozen)) then {done('c', '(putObj store addr (withElems o (elemsSet (project o elements) i c)))')} else {SET_KEYED})")),
+        "none": ([], SET_KEYED)})),
+    "none": ([], SET_KEYED)}))}, default=SET_KEYED))
 native("js.deleteProp", with_codes("(keyCodes store b)", "key",
        "(if ((kindOf a) =? (Js.Constants::kindObject)) then " + lets([("addr", "Nat", "(addrOf a)"), ("o", "Obj", "(objAt store addr)")],
            f"(if ((match (findProp (project o props) key)\n      | Option.none => false\n      | Option.some p => (not (project p configurable))) || (((Js.Constants::integritySealed) <=? (integrity o)) && ((isArrayish o) && (match (ownProp o key)\n      | Option.none => false\n      | Option.some p => true)))) then (typeError store (join2 {units('Cannot delete property ' + chr(39))} (join2 key (join2 {units(chr(39) + ' of ')} (objectLabel store addr))))) else "
@@ -735,9 +833,10 @@ D(definition("globalAddr", [("store", Store)], "Nat", "(addrOf (global store))")
 
 def read_global(found):
     """js.getGlobal's body, the value of a data property given to `found`"""
-    return lets([("key", LN, "(Js.Values::textUnits (textOf a))")], match("(lookup (chainBound store) store (globalAddr store) key)", "Option", {
-        "none": ([], f"(throwError store (referenceErrorProto store) (join2 key {units(' is not defined')}))"),
-        "some": (["p"], f"(if (isAccessor p) then (pushCall call store (project p getter) (global store) (nil {V})) else {done(found('(project p value)'))})")}))
+    return lets([("key", LN, "(Js.Values::textUnits (textOf a))"), ("glob", V, "(global store)")], match("(getChain (chainBound store) store (addrOf glob) key glob)", "Got", {
+        "missing": ([], f"(throwError store (referenceErrorProto store) (join2 key {units(' is not defined')}))"),
+        "getter": (["g", "recv"], f"(pushCall call store g recv (nil {V}))"),
+        "value": (["v"], done(found("v")))}))
 
 
 native("js.getGlobal", read_global(lambda v: v))
@@ -1244,68 +1343,25 @@ D(definition("extremum", [("store", Store), ("args", LV), ("acc", "Nat"), ("max"
              recursive="args"))
 
 
-def name_byte(i):
-    """the byte at i of a name's UTF-8 encoding bs, byteLimit past its end"""
-    return ("(match (prim index bs %s : (Option UInt8))\n    | Option.none => (Js.Constants::byteLimit)\n    | Option.some byte => (prim to_nat byte : Nat))" % i)
+def by_name(kind, rows):
+    """Dispatch on a name: kind is an inductive with a constructor for each
+    row's definition (and `unlinked`); kind's names and constructors are two
+    lists in one order, and the constructor at the name's place (nativeOpOf or
+    builtinOf, the guest's `pick` jet) is matched, so a dispatch costs a pick
+    and one match however many names there are. Returns the dispatch on the
+    variable name, given each row's call (call_of its definition) and the
+    fallback."""
+    fn = kind[:1].lower() + kind[1:]
+    D(inductive(kind, [(d, []) for _, d in rows] + [("unlinked", [])]))
+    D(definition(f"{fn}Names", [], "(List String)", lst("String", [string(nm) for nm, _ in rows])))
+    D(definition(f"{fn}Items", [], f"(List {kind})", lst(kind, [f"(ctor {kind}.{d})" for _, d in rows])))
+    D(definition(f"{fn}Of", [("name", "String"), ("names", "(List String)"), ("items", f"(List {kind})")], kind,
+                 match("names", "List", {"nil": ([], f"(ctor {kind}.unlinked)"),
+                                         "cons": (["n", "ns"], match("items", "List", {"nil": ([], f"(ctor {kind}.unlinked)"),
+                                             "cons": (["it", "rest"], f"(if (prim equal name n : Bool) then it else ({fn}Of name ns rest))")}))}), recursive="names"))
+    return lambda call_of, fallback: match(f"({fn}Of name ({fn}Names) ({fn}Items))", kind, {**{d: ([], call_of(d)) for _, d in rows}, "unlinked": ([], fallback)})
 
 
-def chained(rows, call_of, fallback):
-    """Dispatch on a name: a binary search on its length (a primitive on the
-    name itself), then, among the names of that length, a decision tree over
-    the bytes of its UTF-8 encoding bs (at each node, a binary search on the
-    byte at the position that best separates the remaining names), so a lookup
-    costs a few tests and one string comparison instead of one comparison per
-    name, and encodes the name only when another name has its length. The tree
-    is one expression, so a level costs its read and its tests, and no call."""
-    def byte(nm, i):
-        b = nm.encode("utf-8")
-        return b[i] if i < len(b) else VALUE["byteLimit"]
-
-    def node(group, depth):
-        if len(group) == 1:
-            name, d = group[0]
-            return f"(if (prim equal name {string(name)} : Bool) then {call_of(d)} else {fallback})"
-        width_max = max(len(nm.encode("utf-8")) for nm, _ in group) + 1
-        best = max(range(width_max), key=lambda i: (len({byte(nm, i) for nm, _ in group}), -i))
-        vals = sorted({byte(nm, best) for nm, _ in group})
-        kids = {v: node([r for r in group if byte(r[0], best) == v], depth + 1) for v in vals}
-        x = f"x{depth}"
-
-        def search(vs):
-            if len(vs) == 1:
-                return kids[vs[0]]
-            mid = len(vs) // 2
-            bound = "(Js.Constants::byteLimit)" if vs[mid] == VALUE["byteLimit"] else vs[mid]  # past a name's end
-            return f"(if ({x} <? {bound}) then {search(vs[:mid])} else {search(vs[mid:])})"
-        return f"(let {x} : Nat := {name_byte(best)}; {search(vals)})"
-    # A group of names of one length is told apart by comparing the name with
-    # each in turn, unless the byte tree costs less: its encoding, a byte read
-    # and a test per level, and one comparison (each cost its count of terms).
-    encode = "(let bs : Bytes := (prim utf8_encode name : Bytes); "
-    cost = lambda expr: expr.count("(")
-    equal = cost(f"(if (prim equal name {string('')} : Bool) then  else )")
-    level = cost(f"(let x : Nat := {name_byte(0)}; (if (x <? 0) then  else ))")
-
-    def by_bytes(group):
-        if len(group) * equal <= cost(encode) + level * (len(group) - 1).bit_length() + equal:
-            out = fallback
-            for name, d in reversed(group):
-                out = f"(if (prim equal name {string(name)} : Bool) then {call_of(d)} else {out})"
-            return out
-        return f"{encode}{node(group, 0)})"
-    if not rows:
-        return fallback
-    lengths = {}
-    for r in rows:
-        lengths.setdefault(len(r[0]), []).append(r)
-    ns = sorted(lengths)
-
-    def by_length(vs):
-        if len(vs) == 1:
-            return by_bytes(lengths[vs[0]])
-        mid = len(vs) // 2
-        return f"(if (n <? {vs[mid]}) then {by_length(vs[:mid])} else {by_length(vs[mid:])})"
-    return f"(let n : Nat := (prim length name : Nat); {by_length(ns)})"
 for name, body in BUILTINS:
     if body is None:
         continue
@@ -1313,8 +1369,7 @@ for name, body in BUILTINS:
     D(definition(dn, [("call", Call), ("store", Store), ("this", V), ("args", LV)], Native, body))
     BODY_DEFS.append((name, dn))
 D(definition("invokeBuiltin", [("call", Call), ("store", Store), ("name", "String"), ("this", V), ("args", LV)], Native,
-             chained(BODY_DEFS,
-                     lambda dn: f"({dn} call store this args)",
+             by_name("Builtin", BODY_DEFS)(lambda dn: f"({dn} call store this args)",
                      f"(ctor {Native}.stop (ctor {C}Outcome.undefined (Js.Syntax::textAppend \"built-in \" name)))")))
 
 # ----------------------------------------------------------------- realm --
@@ -1377,7 +1432,7 @@ nxt = f"s{len(realm)}"
 realm.append((nxt, Store, f"(project (newObj {s} (emptyObj (Js.Constants::classOrdinary) (jsObject (h0 + {ADDR['objectProto']})))) store)"))
 s = nxt
 # state now, so functionObject sees functionProto
-state = lst(V, [f"(ctor {V}.tuple (nil {V}))" if n in ("convCache", "retryMark", "symbols") else "(jsNull)" if n == "symbolProto" else f"(jsObject (h0 + {MATH if n == 'mathObject' else ADDR[n]}))" for n in SLOTS])
+state = lst(V, [UNDEF if n == "conversion" else f"(ctor {V}.tuple (nil {V}))" if n == "symbols" else "(jsNull)" if n == "symbolProto" else f"(jsObject (h0 + {MATH if n == 'mathObject' else ADDR[n]}))" for n in SLOTS])
 nxt = f"s{len(realm)}"
 realm.append((nxt, Store, f"({E}withState {s} {state})"))
 s = nxt
@@ -1434,9 +1489,8 @@ D(definition("nRealm", [("call", Call), ("store", Store), ("a", V), ("b", V), ("
 # name alone, as that frame's onReturn
 MEMO = "js.memo"
 native(MEMO, lets([("ctx", LV, match("(project store frames)", "List", {"nil": ([], f"(nil {V})"), "cons": (["f", "t"], "(project (project f activation) context)")})),
-                        ("entry", V, f"(ctor {V}.tuple (cons (nthOr ctx 0) (cons (nthOr ctx 1) (cons (rawNat (addrOf (nthOr ctx 2))) (cons (nthOr ctx 3) (cons a (nil {V})))))))"),
-                        ("s1", Store, f"(setSlot store {SLOT['convCache']} (ctor {V}.tuple (cons entry (cacheEntries store))))")],
-                       done("a", f"(setSlot s1 {SLOT['retryMark']} (ctor {V}.tuple (cons (nthOr ctx 0) (cons (nthOr ctx 1) (nil {V})))))")))
+                        ("entry", V, f"(ctor {V}.tuple (cons (nthOr ctx 0) (cons (nthOr ctx 1) (cons (rawNat (addrOf (nthOr ctx 2))) (cons (nthOr ctx 3) (cons a (nil {V})))))))")],
+                       done("a", f"(withConversion store (cons (nthOr ctx 0) (cons (nthOr ctx 1) (nil {V}))) (cons entry (cacheEntries store)))")))
 # the closure a global names, if it names a function
 D(definition("globalClosure", [("store", Store), ("fname", "String")], f"(Option {V})",
              match("(lookup (chainBound store) store (globalAddr store) (Js.Values::textUnits fname))", "Option", {
@@ -1453,35 +1507,42 @@ HINTS = lst(V, [f"(jsString {units(h)})" for h in HINT_NAMES])
 # a native's answer, the conversion protocol's requests carried out: the call's
 # frame depth and block (of store0, the store it was called with) are read only
 # when the native asks for a conversion
-D(definition("afterNative", [("call", Call), ("store0", Store), ("r", Native)], Native,
-             match("r", Native, {
-                 "raised": (["p", "s"], match("p", V, {"adt": (["tag", "sg", "fs"],
+D(definition("afterRaised", [("call", Call), ("store0", Store), ("p", V), ("s", Store)], Native,
+             match("p", V, {"adt": (["tag", "sg", "fs"],
                      f"(if (prim equal tag \"convert\" : Bool) then (let d : Nat := (frameDepth store0); (let b : Nat := (topBlock store0); (enterJs call s \"__toPrimitive\" {UNDEF} (cons (nthOr fs 0) (cons (nthOr {HINTS} (natOf (nthOr fs 1))) (nil {V}))) (ctor Option.some [Nat] b) (ctor Option.some [String] {string(MEMO)}) (cons (rawNat d) (cons (rawNat b) (cons (nthOr fs 0) (cons (nthOr fs 1) (nil {V})))))))) else "
                      f"(if (prim equal tag \"callJs\" : Bool) then (enterJs call s (textOf (nthOr fs 0)) (nthOr fs 1) (tupleOf (nthOr fs 2)) (project call target) (ctor Option.none [String]) (nil {V})) else (ctor {Native}.raised p s)))")},
-                     default=f"(ctor {Native}.raised p s)"))}, default="r")))
-chain = chained(NATIVES, lambda dn: f"({dn} call store a b c)", f"(ctor {Native}.stop (ctor {C}Outcome.unlinked name))")
-D(definition("dispatchNative", [("call", Call), ("store", Store)], Native, lets([
-    ("name", "String", "(project call name)"),
-    ("args", LV, "(project call args)"), ("a", V, at("args", 0)), ("b", V, at("args", 1)), ("c", V, at("args", 2))], chain)))
+                     default=f"(ctor {Native}.raised p s)")))
+native_on = by_name("NativeOp", NATIVES)
+
+
+def native_with(a, b, c):
+    """the native call's native run on s1 with first arguments a, b, c"""
+    return native_on(lambda dn: f"({dn} call s1 {a} {b} {c})", f"(ctor {Native}.stop (ctor {C}Outcome.unlinked name))")
+
+
 # the conversion protocol's bookkeeping before a native runs, when a retry is
-# marked (mk): the retry of the marked call clears the mark, any other call
-# drops the cache entries of its depth and deeper
-D(definition("retryOrDrop", [("store0", Store), ("mk", LV)], Store, lets([
-    ("d", "Nat", "(frameDepth store0)"), ("b", "Nat", "(topBlock store0)"),
+# marked or the cache holds entries: the retry of the marked call clears the
+# mark, any other call drops the cache entries of its depth and deeper
+D(definition("retryOrDrop", [("store0", Store)], Store, lets([
+    ("mk", LV, "(retryMarkOf store0)"), ("d", "Nat", "(frameDepth store0)"), ("b", "Nat", "(topBlock store0)"),
     ("retry", "Bool", f"(((countVals mk) =? 2) && (((natOf {at('mk', 0)}) =? d) && ((natOf {at('mk', 1)}) =? b)))")],
-    f"(if retry then (setSlot store0 {SLOT['retryMark']} (ctor {V}.tuple (nil {V}))) else (dropCache store0 d))")))
+    f"(if retry then (withConversion store0 (nil {V}) (cacheEntries store0)) else (dropCache store0 d))")))
 # step: the answer to every native call (a first-order function the driver
 # applies; each native runs through the conversion protocol). The native runs
-# on the store with the protocol's bookkeeping done (s1): none when no retry is
-# marked and the cache is empty, as it is on most calls. Its call keeps the
+# on the store with the protocol's bookkeeping done (s1): none when the
+# conversion slot is idle, as it is on most calls. Its call keeps the
 # store it was called with, which a stop hands back to run the call again.
+# A native's first three arguments, undefined past the call's, are read in
+# one walk, and its answer goes through afterRaised only when it raised.
 D(definition("step", [("call", Call)], Native, lets([
     ("store0", Store, "(project call store)"),
-    ("mk", LV, "(tupleOf (retryMark store0))"),
-    ("s1", Store, match("mk", "List", {
-        "nil": ([], match("(cacheEntries store0)", "List", {"nil": ([], "store0"), "cons": (["e", "t"], "(dropCache store0 (frameDepth store0))")})),
-        "cons": (["m", "t"], "(retryOrDrop store0 mk)")}))],
-    "(afterNative call store0 (dispatchNative call s1))")))
+    ("s1", Store, match(f"(prim index (project store0 state) {SLOT['conversion']} : (Option {V}))", "Option", {
+        "none": ([], "store0"), "some": (["slot"], match("slot", V, {"unit": ([], "store0")}, default="(retryOrDrop store0)"))})),
+    ("name", "String", "(project call name)"),
+    ("r", Native, match("(project call args)", "List", {"nil": ([], native_with(UNDEF, UNDEF, UNDEF)), "cons": (["a", "r1"],
+        match("r1", "List", {"nil": ([], native_with("a", UNDEF, UNDEF)), "cons": (["b", "r2"],
+            match("r2", "List", {"nil": ([], native_with("a", "b", UNDEF)), "cons": (["c", "r3"], native_with("a", "b", "c"))}))}))}))],
+    match("r", Native, {"raised": (["p", "s"], "(afterRaised call store0 p s)")}, default="r"))))
 
 for d in decls:
     depth = 0

@@ -34,7 +34,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:15c497fbb26c2542e988f9571b88eacfb925bd988968d7e3952e86d46fcd753c",
+  kappa: "blake3:471149beee597f731ad982aabb66441add29859a09f357b6a35b6e7e621d7824",
 });
 
 let admitted = null;
@@ -188,7 +188,18 @@ const LEXICAL = ["quote", "backslash", "percent", "deleteControl", "controlCount
  * and `bits_xor` are Bits bitsAnd, bitsOr and bitsXor, a bitwise operation over a width's places, which take Bits
  * binaryRadix. `float_lt`, `float_le`, `float_eq`, `float_is_nan`, `float_negative` and `float_key` are Float floatLt,
  * floatLe, floatEq (both ordered, and their keys so), floatIsNan, floatNegative and floatKey, which every comparison of
- * numbers calls.
+ * numbers calls. `pick` is Js.Runtime nativeOpOf and builtinOf, a dispatch's choice of the constructor at a name's place
+ * in a list of names (every native call and built-in's), which takes the tag of the constructor `unlinked` it gives
+ * when no name is the one asked for. `prop_entry` is Js.Runtime propEntry, the entry a property store keeps for a key
+ * (critLeaf's walk of its trie, keyMatches at the leaf, btGet of the leaf's number), which every property read
+ * makes; it takes the tags of a tuple, the unit, `Value.int` and `Value.adt`, and the number of the field `magnitude`.
+ * `bt_list`, `bt_cons` and `values_in` are Js.Values btList (a Braun tree's items, interleaved as it lists them),
+ * btCons (a new item at index 0, every string prepended to) and valuesIn (the items over a range of indices, every
+ * string concatenated or sliced); like `bt_get`, they take the tags of a tuple and of the unit. `prop_got` is
+ * Js.Runtime propGot, what a get finds in a property store (propEntry, then entryGot: a getter with its receiver, or
+ * the value), which takes `prop_entry`'s tags and then those of `Got.value`, `Got.getter` and `Got.missing`.
+ * `text_units` is Js.Values textUnits, a text's UTF-16 code units (every global's name, at each use), which takes the
+ * constants `utf8_units` takes.
  */
 export const JETS = Object.freeze({
   ...Object.fromEntries(Object.entries(PRISM_JETS).map(([digest, op]) => [digest, { op, order: [0] }])),
@@ -243,6 +254,14 @@ export const JETS = Object.freeze({
   "blake3:364179d89d1f4a6e05b5754e6ad04a190060d0d94493d4cd70d5edb40a0aaa35": { op: "float_is_nan", order: [0, 1, 2], name: "UorXCore.Float::floatIsNan" },
   "blake3:77778d519407ffe48886ac6bd0294c87e314173dbd17ebefa6d77b42ea05bc79": { op: "float_negative", order: [0, 1, 2], name: "UorXCore.Float::floatNegative" },
   "blake3:3e9c76b571e56ab24d618d5a15460b9599c69c33a8c3ea432c0ecf20d4daa4bc": { op: "float_key", order: [0, 1, 2], name: "UorXCore.Float::floatKey" },
+  "blake3:85c3dc4a1d6c79d1fe33d934678d9ed2512814d7ce93b63251931d06f4c57a8b": { op: "pick", order: [0, 1, 2], extra: [{ module: "UorXJs.Js.Runtime", name: "NativeOp.unlinked" }], name: "UorXJs.Js.Runtime::nativeOpOf" },
+  "blake3:cf3fec427456d6852b7907e3ff29ce0702e2ee480dad0e8b15fddba1063f42ac": { op: "pick", order: [0, 1, 2], extra: [{ module: "UorXJs.Js.Runtime", name: "Builtin.unlinked" }], name: "UorXJs.Js.Runtime::builtinOf" },
+  "blake3:05a62b7ca6e5951cced25f64d42c577559c88307e82d61ca07242b92cb81369d": { op: "prop_entry", order: [0, 1], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }, { module: "UorXCore.Syntax", name: "Value.int" }, { module: "UorXCore.Syntax", name: "Value.adt" }, { field: "magnitude" }], name: "UorXJs.Js.Runtime::propEntry" },
+  "blake3:2557b51c49bf4807a68e328b5d936d9be715bf4204dd68b38ed79cf1f1d19cdf": { op: "prop_got", order: [0, 1, 2], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }, { module: "UorXCore.Syntax", name: "Value.int" }, { module: "UorXCore.Syntax", name: "Value.adt" }, { field: "magnitude" }, { module: "UorXJs.Js.Runtime", name: "Got.value" }, { module: "UorXJs.Js.Runtime", name: "Got.getter" }, { module: "UorXJs.Js.Runtime", name: "Got.missing" }], name: "UorXJs.Js.Runtime::propGot" },
+  "blake3:684fbc4374c84c0bb15aeefe6285f69942375f1a5a8d75d9db34b514a5b97ee9": { op: "text_units", order: [0], extra: UTF8, name: "UorXJs.Js.Values::textUnits" },
+  "blake3:dee83599ce621a4ead5b9944345fd0978aa6a84e3cd560870f789150535b1e8a": { op: "bt_list", order: [0, 1], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::btList" },
+  "blake3:38571bf7c8d568c71b7e5ca3cc55242b91d1247b142cd317f79acd92516d363a": { op: "bt_cons", order: [0, 1, 2], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::btCons" },
+  "blake3:0c2d3c2102c52d39dad8ccf071480b7190ef4dec6f86d4b1943a6eb5a1f33a39": { op: "values_in", order: [0, 1, 2, 3], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::valuesIn" },
 });
 // The definitions uor-x's own jets name: a program that calls one whose closure no longer has its pinned digest is
 // refused, so a change to one is seen, held to `power`, and pinned again, never run slowly unnoticed.

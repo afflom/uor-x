@@ -170,7 +170,6 @@ CONSTANTS = [
     ("utf8ThreeLead", UTF8_LEAD[3], "UTF-8: lead byte of a three-byte sequence"),
     ("utf8FourLead", UTF8_LEAD[4], "UTF-8: lead byte of a four-byte sequence"),
     ("utf8TwoLimit", UTF8_TWO_LIMIT, "code points below this take two UTF-8 bytes"),
-    ("byteLimit", BYTE_LIMIT, "one past the last byte value"),
     ("caselessHighFirst", high_surrogate(CASELESS_FIRST), "the first high surrogate of U+1F000..U+1FFFF (no case mapping)"),
     ("caselessHighLast", high_surrogate(CASELESS_LAST), "the last high surrogate of U+1F000..U+1FFFF (no case mapping)"),
     ("lowSurrogateLast", SURROGATE_END - 1, "the last low surrogate"),

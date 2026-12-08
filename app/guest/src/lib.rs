@@ -538,6 +538,69 @@ fn cells_put(cells: &V, index: &V, value: &V) -> V {
     option(put(cells, index, value))
 }
 
+/// `pick` (uor-x's jet of Js.Runtime nativeOpOf and builtinOf, a dispatch's choice by a name): the item of `items` at
+/// the place of the first of `names` equal to `name`, or the constructor `missing` (no fields) when no name is, or
+/// `items` ends first.
+fn pick(name: &V, names: &V, items: &V, missing: u32) -> V {
+    let (mut names, mut items) = (names.clone(), items.clone());
+    loop {
+        let (n, i) = match (&names, &items) {
+            (V::Ctor(LIST_CONS, n), V::Ctor(LIST_CONS, i)) => (n.clone(), i.clone()),
+            (V::Ctor(LIST_NIL | LIST_CONS, _), V::Ctor(LIST_NIL | LIST_CONS, _)) => return ctor(missing, []),
+            _ => trap(),
+        };
+        if equal(&n[0], name) {
+            return i[0].clone();
+        }
+        names = n[1].clone();
+        items = i[1].clone();
+    }
+}
+
+/// Where a property's entry (Js.Runtime encodeProp) keeps what a get reads: its value, getter and setter.
+const ENTRY_VALUE: usize = 1;
+const ENTRY_GETTER: usize = 3;
+const ENTRY_SETTER: usize = 4;
+
+/// `prop_got` (uor-x's jet of Js.Runtime propGot): what a get of `key` finds in the property store `ps` (`prop_entry`,
+/// whose tags it takes first), as a `Got` (entryGot): missing when the store keeps no entry for it, a getter with
+/// `receiver` when the entry's getter or setter is not the unit, else the entry's value; an entry's missing field
+/// reads as unit. Then come the tags of `Got.value`, `Got.getter` and `Got.missing`.
+fn prop_got(ps: &V, key: &V, receiver: &V, given: &[V]) -> V {
+    const ENTRY_SHAPES: usize = 5;
+    let (shapes, got) = match given {
+        [tuple, unit, _, _, _, value, getter, missing, ..] => (Shapes { tuple: tag(tuple), unit: tag(unit) }, [tag(value), tag(getter), tag(missing)]),
+        _ => trap(),
+    };
+    let [value, getter, missing] = got;
+    let entry = match prop_entry(ps, key, &given[..ENTRY_SHAPES]) {
+        V::Ctor(OPTION_SOME, found) => found[0].clone(),
+        _ => return ctor(missing, []),
+    };
+    let fields = match shapes.fields(&entry) {
+        Some(fields) => fields.clone(),
+        None => list(&[]),
+    };
+    let read = |at| shapes.field(&fields, at);
+    let is_unit = |v: &V| matches!(v, V::Ctor(tag, _) if *tag == shapes.unit);
+    let (get, set) = (read(ENTRY_GETTER), read(ENTRY_SETTER));
+    if is_unit(&get) && is_unit(&set) {
+        ctor(value, [read(ENTRY_VALUE)])
+    } else {
+        ctor(getter, [get, receiver.clone()])
+    }
+}
+
+/// `text_units` (uor-x's jet of Js.Values textUnits): the UTF-16 code units of a text, its UTF-8 bytes read by
+/// `utf8_units` from the first, with as much fuel as it has bytes.
+fn text_units(text: &V, u: &Utf8) -> V {
+    let bytes = match text {
+        V::Str(bytes) => bytes,
+        _ => trap(),
+    };
+    utf8_units(&int(bytes.len() as i128), bytes, &V::Num(0), u)
+}
+
 /// A constructor tag the program passes as a natural: a program word.
 fn tag(v: &V) -> u32 {
     match small(v).and_then(|n| u32::try_from(n).ok()) {
@@ -682,6 +745,83 @@ fn bt_set(fuel: &V, t: &V, index: &V, value: &V, shapes: &Shapes) -> V {
     };
     while let Some((here, other, odd)) = path.pop() {
         built = if odd { shapes.node(here, built, other) } else { shapes.node(here, other, built) };
+    }
+    built
+}
+
+/// `bt_list` (uor-x's jet of Js.Values btList): the items of the tree `t` as btList lists them, one unit of fuel a
+/// level: a node's value, then its odd and its even subtree's lists interleaved (interleave: one of each in turn, then
+/// what is left of the longer); a leaf, or a level the fuel does not reach, lists nothing. The walk keeps its own
+/// stack: each node's subtrees are listed before the node joins them.
+fn bt_list(fuel: &V, t: &V, shapes: &Shapes) -> V {
+    enum Task {
+        Visit(V, V),
+        Join(V),
+    }
+    let mut tasks = Vec::from([Task::Visit(t.clone(), fuel.clone())]);
+    let mut listed: Vec<Vec<V>> = Vec::new();
+    while let Some(task) = tasks.pop() {
+        match task {
+            Task::Visit(t, fuel) => match (spend(&fuel), shapes.fields(&t)) {
+                (Some(rest), Some(fields)) => {
+                    tasks.push(Task::Join(shapes.field(fields, BT_VALUE)));
+                    tasks.push(Task::Visit(shapes.field(fields, BT_EVEN), rest.clone()));
+                    tasks.push(Task::Visit(shapes.field(fields, BT_ODD), rest));
+                }
+                _ => listed.push(Vec::new()),
+            },
+            Task::Join(here) => {
+                let even = listed.pop().unwrap_or_else(|| trap());
+                let odd = listed.pop().unwrap_or_else(|| trap());
+                let mut joined = Vec::with_capacity(1 + odd.len() + even.len());
+                joined.push(here);
+                let (mut odd, mut even) = (odd.into_iter(), even.into_iter());
+                loop {
+                    match (odd.next(), even.next()) {
+                        (Some(a), Some(b)) => joined.extend([a, b]),
+                        (Some(a), None) => {
+                            joined.push(a);
+                            joined.extend(odd);
+                            break;
+                        }
+                        (None, Some(b)) => {
+                            joined.push(b);
+                            joined.extend(even);
+                            break;
+                        }
+                        (None, None) => break,
+                    }
+                }
+                listed.push(joined);
+            }
+        }
+    }
+    list(&listed.pop().unwrap_or_else(|| trap()))
+}
+
+/// `bt_cons` (uor-x's jet of Js.Values btCons): the tree `t` with `value` at index 0 and every item one index up, one
+/// unit of fuel a level: a node takes the new value, its old value goes in front of its old even subtree, which becomes
+/// the odd one, and its old odd subtree becomes the even one; a leaf becomes a node of the value alone, and a level the
+/// fuel does not reach stays as it is.
+fn bt_cons(fuel: &V, value: &V, t: &V, shapes: &Shapes) -> V {
+    let (mut fuel, mut value, mut t) = (fuel.clone(), value.clone(), t.clone());
+    // The values put at the nodes walked through, each with the subtree that becomes its even one.
+    let mut path: Vec<(V, V)> = Vec::new();
+    let mut built = loop {
+        fuel = match spend(&fuel) {
+            Some(rest) => rest,
+            None => break t,
+        };
+        let fields = match shapes.fields(&t) {
+            Some(fields) => fields.clone(),
+            None => break shapes.node(value, ctor(shapes.unit, []), ctor(shapes.unit, [])),
+        };
+        path.push((value, shapes.field(&fields, BT_ODD)));
+        value = shapes.field(&fields, BT_VALUE);
+        t = shapes.field(&fields, BT_EVEN);
+    };
+    while let Some((here, even)) = path.pop() {
+        built = shapes.node(here, built, even);
     }
     built
 }
@@ -1138,6 +1278,45 @@ fn crit_insert(fuel: &V, t: &V, key: &V, place: &V, mask: &V, threshold: &V, mas
     built
 }
 
+/// A property store's fields (Js.Runtime mkProps), each where `prop_entry` reads it: the next insertion number, the
+/// entries' Braun tree and the index's crit-bit trie.
+const PROPS_NEXT: usize = 0;
+const PROPS_ENTRIES: usize = 2;
+const PROPS_INDEX: usize = 3;
+/// A leaf of the trie (Js.Runtime critLeafOf): `Value.adt "leaf"` whose discriminant is the insertion number and
+/// whose fields are the key's units.
+const LEAF_NUMBER: usize = 1;
+const LEAF_UNITS: usize = 2;
+
+/// `prop_entry` (uor-x's jet of Js.Runtime propEntry): the entry a property store `ps` keeps for `key`, an option. The
+/// trie is walked to the leaf the key leads to (critLeaf, one unit of fuel a level from the store's next number plus
+/// one), the leaf's units compared with the key (keyMatches) and the entry of its insertion number read from the
+/// entries' tree (btGet). A store's missing field reads as unit, as nthOr reads it. `shapes` are the tags of
+/// `Value.tuple` and the unit (`Shapes`), then `Value.int` and `Value.adt` (`CritShapes`' order) and the number of
+/// the field `magnitude`.
+fn prop_entry(ps: &V, key: &V, given: &[V]) -> V {
+    let (shapes, crit) = match given {
+        [tuple, unit, int, adt, magnitude, ..] => (
+            Shapes { tuple: tag(tuple), unit: tag(unit) },
+            CritShapes { tuple: tag(tuple), int: tag(int), adt: tag(adt), magnitude: tag(magnitude) },
+        ),
+        _ => trap(),
+    };
+    let fields = match shapes.fields(ps) {
+        Some(fields) => fields.clone(),
+        None => list(&[]),
+    };
+    let next = crit.nat_of(item(&fields, PROPS_NEXT));
+    let leaf = crit_leaf(&plus(&next, &V::Num(1)), &shapes.field(&fields, PROPS_INDEX), key, crit.tuple, crit.int);
+    match &leaf {
+        V::Ctor(tag, parts) if *tag == crit.adt && truth(&key_matches(&parts[LEAF_UNITS], key, crit.int)) => {
+            let number = field(&parts[LEAF_NUMBER], crit.magnitude);
+            bt_get(&plus(&number, &V::Num(1)), &shapes.field(&fields, PROPS_ENTRIES), &number, &shapes)
+        }
+        _ => option(None),
+    }
+}
+
 /// Js.Runtime critSplit: the inner node of the bit of `place` and `threshold` that holds `t` and `leaf`, the leaf on
 /// the side of `key`'s own bit there, then `mask_value`.
 fn crit_split(t: V, key: &V, place: &V, threshold: &V, mask_value: &V, leaf: &V, shapes: &CritShapes) -> V {
@@ -1523,13 +1702,12 @@ fn unreached(t: &V, shapes: &Shapes) -> V {
     minus(&power(&V::Num(2), &levels, &plus(&levels, &V::Num(1))), &V::Num(1))
 }
 
-/// `units_in` (uor-x's jet of Js.Values unitsIn): the magnitudes of the `Value.int`s at indices `lo` ..
-/// `lo + count - 1` of the tree `t`, in order, in front of `acc`; an index unitAt finds no `Value.int` at gives none.
-/// Each index is walked as unitAt walks it (btGet with one more unit of fuel than the index); once one is missing the
-/// walk stops at the first index none reaches, which every later index is past, so a count past the tree costs no
-/// more than it.
-fn units_in(count: &V, t: &V, lo: &V, acc: &V, shapes: &Shapes, int_tag: u32) -> V {
-    let mut units = Vec::new();
+/// The items at indices `lo` .. `lo + count - 1` of the tree `t` that `keep` keeps, in order, each as `keep` gives it.
+/// Each index is walked as btGet walks it (with one more unit of fuel than the index); once one is missing the walk
+/// stops at the first index none reaches, which every later index is past, so a count past the tree costs no more
+/// than it.
+fn tree_items(count: &V, t: &V, lo: &V, shapes: &Shapes, keep: impl Fn(&V) -> Option<V>) -> Vec<V> {
+    let mut kept = Vec::new();
     let (mut rest, mut i) = (count.clone(), lo.clone());
     let mut reach: Option<V> = None;
     loop {
@@ -1541,13 +1719,7 @@ fn units_in(count: &V, t: &V, lo: &V, acc: &V, shapes: &Shapes, int_tag: u32) ->
             break;
         }
         match bt_get(&plus(&i, &V::Num(1)), t, &i, shapes) {
-            V::Ctor(OPTION_SOME, found) => {
-                if let V::Ctor(tag, fields) = &found[0] {
-                    if *tag == int_tag {
-                        units.push(fields[INT_MAGNITUDE].clone());
-                    }
-                }
-            }
+            V::Ctor(OPTION_SOME, found) => kept.extend(keep(&found[0])),
             _ => {
                 if reach.is_none() {
                     reach = Some(unreached(t, shapes));
@@ -1556,7 +1728,24 @@ fn units_in(count: &V, t: &V, lo: &V, acc: &V, shapes: &Shapes, int_tag: u32) ->
         }
         i = plus(&i, &V::Num(1));
     }
+    kept
+}
+
+/// `units_in` (uor-x's jet of Js.Values unitsIn): the magnitudes of the `Value.int`s at indices `lo` ..
+/// `lo + count - 1` of the tree `t`, in order, in front of `acc`; an index unitAt finds no `Value.int` at gives none
+/// (`tree_items`).
+fn units_in(count: &V, t: &V, lo: &V, acc: &V, shapes: &Shapes, int_tag: u32) -> V {
+    let units = tree_items(count, t, lo, shapes, |found| match found {
+        V::Ctor(tag, fields) if *tag == int_tag => Some(fields[INT_MAGNITUDE].clone()),
+        _ => None,
+    });
     before(&units, acc.clone())
+}
+
+/// `values_in` (uor-x's jet of Js.Values valuesIn): the values at indices `lo` .. `lo + count - 1` of the tree `t`, in
+/// order, in front of `acc`; an index btGet finds nothing at gives none (`tree_items`).
+fn values_in(count: &V, t: &V, lo: &V, acc: &V, shapes: &Shapes) -> V {
+    before(&tree_items(count, t, lo, shapes, |found| Some(found.clone())), acc.clone())
 }
 
 fn is_zero(v: &V) -> bool {
@@ -1982,6 +2171,13 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         operation::CELLS_GET => cells_get(&v[0], &v[1]),
         operation::CELLS_SET => cells_set(&v[0], &v[1], &v[2], tag(&v[3])),
         operation::CELLS_PUT => cells_put(&v[0], &v[1], &v[2]),
+        operation::PROP_ENTRY => prop_entry(&v[0], &v[1], &v[2..]),
+        operation::BT_LIST => bt_list(&v[0], &v[1], &Shapes::of(&v[2..])),
+        operation::BT_CONS => bt_cons(&v[0], &v[1], &v[2], &Shapes::of(&v[3..])),
+        operation::VALUES_IN => values_in(&v[0], &v[1], &v[2], &v[3], &Shapes::of(&v[4..])),
+        operation::PROP_GOT => prop_got(&v[0], &v[1], &v[2], &v[3..]),
+        operation::TEXT_UNITS => text_units(&v[0], &Utf8::of(&v[1..])),
+        operation::PICK => pick(&v[0], &v[1], &v[2], tag(&given(v, 3))),
         operation::BT_GET => bt_get(&v[0], &v[1], &v[2], &Shapes::of(&v[3..])),
         operation::BT_SET => bt_set(&v[0], &v[1], &v[2], &v[3], &Shapes::of(&v[4..])),
         operation::BT_OF => bt_of(&v[0], &v[1], &Shapes::of(&v[2..])),
