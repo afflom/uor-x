@@ -251,6 +251,7 @@ definition{
   body: (match op
     | Syntax::Operand.copy p => (placeSites path p)
     | Syntax::Operand.move p => (placeSites path p)
+    | Syntax::Operand.local n => (nil Site)
     | Syntax::Operand.constant c => (match c
       | Syntax::Const.other text => (siteOf path "Operand::Constant of a constant the embedding does not read")
       | Syntax::Const.int a b d => (nil Site)
@@ -387,6 +388,7 @@ definition{
       | Syntax::Const.value a => (nil Call))
     | Syntax::Operand.copy p => (nil Call)
     | Syntax::Operand.move p => (nil Call)
+    | Syntax::Operand.local n => (nil Call)
     | Syntax::Operand.context n => (nil Call))
 }
 

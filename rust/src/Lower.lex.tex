@@ -191,8 +191,12 @@ definition{
   parameters: [program : Mir::Program, op : Mir::Operand],
   result: UorXCore.Syntax::Operand,
   body: (match op
-    | Mir::Operand.copy source => (ctor UorXCore.Syntax::Operand.copy (placeTo source))
-    | Mir::Operand.move source => (ctor UorXCore.Syntax::Operand.move (placeTo source))
+    | Mir::Operand.copy source => (match (project source projection)
+      | List.nil => (ctor UorXCore.Syntax::Operand.local (project source base))
+      | List.cons step rest => (ctor UorXCore.Syntax::Operand.copy (placeTo source)))
+    | Mir::Operand.move source => (match (project source projection)
+      | List.nil => (ctor UorXCore.Syntax::Operand.local (project source base))
+      | List.cons step rest => (ctor UorXCore.Syntax::Operand.move (placeTo source)))
     | Mir::Operand.constant value => (ctor UorXCore.Syntax::Operand.constant (constTo value))
     | Mir::Operand.check kind => (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.boolean (match kind
       | Mir::RuntimeChecks.ubChecks => (project program ubChecks)

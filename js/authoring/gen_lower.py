@@ -58,6 +58,9 @@ D(inductive("Frame", [("target", ["(List String)", "Nat", "(Option Nat)", "Bool"
 D(structure("JumpTo", [("block", "Nat"), ("depth", "Nat")]))
 
 D(definition("place", [("n", "Nat")], Place, f"(record {Place} {{base := n, projection := (nil {C}Proj)}})"))
+D(definition("readOf", [("p", Place)], Operand,
+             match("(project p projection)", "List", {"nil": ([], f"(ctor {C}Operand.local (project p base))"),
+                                                      "cons": (["step", "rest"], f"(ctor {C}Operand.copy p)")})))
 D(inductive("Loc", [("place", [Place]), ("global", ["String"]), ("property", ["Nat", Operand]),
                     ("invalid", ["String"])]))
 
@@ -73,6 +76,15 @@ def place(n):
 
 def copy(p):
     return ctor(C + "Operand.copy", p)
+
+
+def local(n):
+    return ctor(C + "Operand.local", n)
+
+
+def read(p):
+    """the operand that reads the place `p`, a term: a local when `p` has no projection"""
+    return f"(readOf {p})"
 
 
 def const(v):
@@ -147,7 +159,7 @@ D(definition("jumpOpen", [("st", LState), ("target", "Nat"), ("b", "Nat")], LSta
 D(definition("sealNext", [("st", LState), ("term", Term)], LState,
              f"(record LState {{{SEALED}, cur := (project st nextBlock), stmts := (nil {Statement}), catchAt := (ctor Option.none [{Place}]), nextBlock := ((project st nextBlock) + 1), nextTemp := (project st nextTemp), maxTemp := (project st maxTemp)}})"))
 D(definition("branch", [("st", LState), ("test", "Nat"), ("yes", "Nat"), ("no", "Nat")], LState,
-             f"(seal st (ctor {C}Terminator.switch {copy(place('test'))} (cons (record {C}Arm {{value := 1, target := yes}}) (nil {C}Arm)) no))"))
+             f"(seal st (ctor {C}Terminator.switch {local('test')} (cons (record {C}Arm {{value := 1, target := yes}}) (nil {C}Arm)) no))"))
 # Indexed collections as Braun trees, as core's heap (Eval's Cells) is: index
 # 0 at the root, an odd index i in the left subtree at (i-1)/2, an even one in
 # the right at i/2-1. `<get>` and `<set>` read and write as core's cellsGet and
@@ -249,7 +261,8 @@ D(definition("callProjs", [], f"(List {C}Proj)",
              f"(cons (ctor {C}Proj.deref) (cons (ctor {C}Proj.field (Js.Constants::objectCallField)) (nil {C}Proj)))"))
 D(definition("callField", [("op", Operand)], Operand,
              match("op", C + "Operand", {
-                 "copy": (["p"], copy(f"(record {Place} {{base := (project p base), projection := (appendProjs (project p projection) (callProjs))}})"))},
+                 "copy": (["p"], copy(f"(record {Place} {{base := (project p base), projection := (appendProjs (project p projection) (callProjs))}})")),
+                 "local": (["n"], copy(f"(record {Place} {{base := n, projection := (callProjs)}})"))},
                  default="op")))
 D(definition("handlerOf", [("stack", "(List Frame)")], "(Option Nat)",
              "(match stack\n    | List.nil => (ctor Option.none [Nat])\n    | List.cons f rest => (match f\n      | Frame.target a b c d => (handlerOf rest)\n      | Frame.finalizer a => (handlerOf rest)\n      | Frame.handler b e => (ctor Option.some [Nat] b)))",
@@ -314,11 +327,11 @@ def nat_const(n):
 # reading and writing a location
 D(definition("readLoc", [("st", LState), ("stack", "(List Frame)"), ("loc", "Loc"), ("dest", "Nat")], LState,
              "(match loc\n    | Loc.place p => (assign st (place dest) %s)\n    | Loc.global name => (quietNative st stack \"js.getGlobal\" (cons %s (nil %s)) dest)\n    | Loc.property o key => (quietNative st stack \"js.getProp\" (cons %s (cons key (nil %s))) dest)\n    | Loc.invalid what => (other st what))"
-             % (rv_value(copy("p")), const(ctor(C + "Value.text", "name")), Operand, copy(place("o")), Operand)))
+             % (rv_value(read("p")), const(ctor(C + "Value.text", "name")), Operand, local("o"), Operand)))
 D(definition("writeLoc", [("st", LState), ("stack", "(List Frame)"), ("loc", "Loc"), ("value", "Nat")], LState,
              "(match loc\n    | Loc.place p => (assign st p %s)\n    | Loc.global name => (quietNative (temps st 1) stack \"js.setGlobal\" (cons %s (cons %s (nil %s))) (project st nextTemp))\n    | Loc.property o key => (quietNative (temps st 1) stack \"js.setProp\" (cons %s (cons key (cons %s (nil %s)))) (project st nextTemp))\n    | Loc.invalid what => (other st what))"
-             % (rv_value(copy(place("value"))), const(ctor(C + "Value.text", "name")), copy(place("value")), Operand,
-                copy(place("o")), copy(place("value")), Operand)))
+             % (rv_value(local("value")), const(ctor(C + "Value.text", "name")), local("value"), Operand,
+                local("o"), local("value"), Operand)))
 
 # binding initialisation: a captured binding lives in a heap cell
 D(definition("bindAs", [("st", LState), ("captured", "Bool"), ("slot", "Nat"), ("value", Operand)], LState,
@@ -339,8 +352,8 @@ D(definition("bindParams", [("st", LState), ("script", "Arena"), ("params", "(Li
              match("params", "List", {"nil": ([], "st"),
                                        "cons": (["slot", "t"], lets([
                                            ("tmp", "Nat", "(project st nextTemp)"),
-                                           ("argument", f"(List {Operand})", f"(cons {copy(place(3))} (cons {nat_const('i')} (nil {Operand})))"),
-                                           ("s1", LState, f"(if (isCaptured script slot) then (bindValue (nativeHere (temps st 1) \"js.argument\" argument (place tmp)) script slot {copy(place('tmp'))}) else (nativeHere st \"js.argument\" argument (place ({BASE} + slot))))")],
+                                           ("argument", f"(List {Operand})", f"(cons {local(3)} (cons {nat_const('i')} (nil {Operand})))"),
+                                           ("s1", LState, f"(if (isCaptured script slot) then (bindValue (nativeHere (temps st 1) \"js.argument\" argument (place tmp)) script slot {local('tmp')}) else (nativeHere st \"js.argument\" argument (place ({BASE} + slot))))")],
                                            "(bindParams s1 script t (i + 1))"))}),
              recursive="params"))
 
@@ -356,23 +369,23 @@ D(definition("inPlace", [("params", "(List Nat)"), ("i", "Nat")], "Bool",
              recursive="params"))
 D(definition("cellParams", [("st", LState), ("script", "Arena"), ("params", "(List Nat)")], LState,
              match("params", "List", {"nil": ([], "st"),
-                                       "cons": (["slot", "t"], f"(cellParams (if (isCaptured script slot) then (assign st (place ({BASE} + slot)) (ctor {C}Rvalue.allocate {copy(place(f'({BASE} + slot)'))})) else st) script t)")}),
+                                       "cons": (["slot", "t"], f"(cellParams (if (isCaptured script slot) then (assign st (place ({BASE} + slot)) (ctor {C}Rvalue.allocate {local(f'({BASE} + slot)')})) else st) script t)")}),
              recursive="params"))
 D(definition("tupleParams", [("st", LState), ("params", "(List Nat)"), ("i", "Nat")], LState,
              match("params", "List", {"nil": ([], "st"),
-                                       "cons": (["slot", "t"], f"(tupleParams (nativeHere st \"js.argument\" (cons {copy(place(3))} (cons {nat_const('i')} (nil {Operand}))) (place ({BASE} + slot))) t (i + 1))")}),
+                                       "cons": (["slot", "t"], f"(tupleParams (nativeHere st \"js.argument\" (cons {local(3)} (cons {nat_const('i')} (nil {Operand}))) (place ({BASE} + slot))) t (i + 1))")}),
              recursive="params"))
 D(definition("enterParams", [("st", LState), ("script", "Arena"), ("fn", J + "Function")], LState,
              lets([("params", "(List Nat)", "(project fn params)"), ("k", "Nat", "(countNats params)"),
                    ("bTuple", "Nat", "(project st nextBlock)"), ("bIn", "Nat", "((project st nextBlock) + 1)")],
                   f"(if ((k =? 0) || (not (inPlace params 0))) then (bindParams st script params 0) else "
-                  f"(cellParams (jumpOpen (tupleParams (sealOpen (blocks st 2) (ctor {C}Terminator.whenKind (cons {copy(place(f'({BASE} + (prim subtract k 1 : Nat))'))} (nil {Operand})) ({C}uninitKind) bTuple bIn) bTuple) params 0) bIn bIn) script params))")))
+                  f"(cellParams (jumpOpen (tupleParams (sealOpen (blocks st 2) (ctor {C}Terminator.whenKind (cons {local(f'({BASE} + (prim subtract k 1 : Nat))')} (nil {Operand})) ({C}uninitKind) bTuple bIn) bTuple) params 0) bIn bIn) script params))")))
 
 # closures
 D(definition("captureOperands", [("caps", f"(List {J}Capture)")], f"(List {Operand})",
              match("caps", "List", {"nil": ([], f"(nil {Operand})"),
                                      "cons": (["c", "t"], match("c", J + "Capture", {
-                                         "fromSlot": (["s"], f"(cons {copy(place(f'({BASE} + s)'))} (captureOperands t))"),
+                                         "fromSlot": (["s"], f"(cons {local(f'({BASE} + s)')} (captureOperands t))"),
                                          "fromCapture": (["i"], f"(cons {copy('(captureCell i)')} (captureOperands t))")}))}),
              recursive="caps"))
 D(definition("appendOperands", [("front", f"(List {Operand})"), ("back", f"(List {Operand})")], f"(List {Operand})",
@@ -395,16 +408,16 @@ D(definition("makeClosure", [("st", LState), ("script", "Arena"), ("ns", "String
                      ("s0", LState, "(temps st 2)"),
                      ("self", "Bool", match("(project inner selfSlot)", "Option", {"none": ([], "false"), "some": (["x"], "true")})),
                      ("s1", LState, f"(if self then (assign s0 (place cell) (ctor {C}Rvalue.allocate {const(UNDEF)})) else s0)"),
-                     ("caps", f"(List {Operand})", f"(appendOperands (captureOperands (project inner captures)) (if self then (cons {copy(place('cell'))} (nil {Operand})) else (nil {Operand})))"),
+                     ("caps", f"(List {Operand})", f"(appendOperands (captureOperands (project inner captures)) (if self then (cons {local('cell')} (nil {Operand})) else (nil {Operand})))"),
                      ("s2", LState, f"(assign s1 (place clo) (ctor {C}Rvalue.aggregate (ctor {C}Agg.closure (pathOf script ns index)) caps))"),
-                     ("s3", LState, f"(nativeHere s2 \"js.makeFunction\" (cons {copy(place('clo'))} (cons {const('(functionName inner)')} (cons {nat_const('(countNats (project inner params))')} (nil {Operand})))) (place dest))")],
-                     f"(if self then (assign s3 (derefPlace cell) {rv_value(copy(place('dest')))}) else s3)"))})))
+                     ("s3", LState, f"(nativeHere s2 \"js.makeFunction\" (cons {local('clo')} (cons {const('(functionName inner)')} (cons {nat_const('(countNats (project inner params))')} (nil {Operand})))) (place dest))")],
+                     f"(if self then (assign s3 (derefPlace cell) {rv_value(local('dest'))}) else s3)"))})))
 D(definition("hoistFunctions", [("st", LState), ("script", "Arena"), ("ns", "String"), ("fn", J + "Function"), ("hs", f"(List {J}Hoisted)")], LState,
              match("hs", "List", {"nil": ([], "st"),
                                    "cons": (["h", "t"], lets([
                                        ("tmp", "Nat", "(project st nextTemp)"),
                                        ("s1", LState, "(makeClosure (temps st 1) script ns (project h function) tmp)")],
-                                       f"(hoistFunctions (assign s1 (slotPlace script (project h slot)) {rv_value(copy(place('tmp')))}) script ns fn t)"))}),
+                                       f"(hoistFunctions (assign s1 (slotPlace script (project h slot)) {rv_value(local('tmp'))}) script ns fn t)"))}),
              recursive="hs"))
 
 # jumps
@@ -489,7 +502,7 @@ EXPR["textLit"] = (["units"], f"(assign st (place dest) {rv_value(const('(textVa
 EXPR["stringLit"] = (["text"], f"(assign st (place dest) {rv_value(const('(textValue (Js.Values::textUnits text))'))})")
 EXPR["boolLit"] = (["b"], f"(assign st (place dest) {rv_value(const(ctor(C + 'Value.boolean', 'b')))})")
 EXPR["nullLit"] = ([], f"(assign st (place dest) {rv_value(const('(nullValue)'))})")
-EXPR["thisLit"] = ([], f"(assign st (place dest) {rv_value(copy(place(2)))})")
+EXPR["thisLit"] = ([], f"(assign st (place dest) {rv_value(local(2))})")
 EXPR["read"] = (["rf"], "(readLoc st stack (refLoc script rf) dest)")
 EXPR["typeofGlobal"] = (["name"], f"(nativeHere st \"js.typeofGlobal\" {ops(const(ctor(C + 'Value.text', 'name')))} (place dest))")
 EXPR["arrayLit"] = (["ids"], lets([
@@ -516,14 +529,14 @@ EXPR["binary"] = (["op", "a", "b"], lets([("ta", "Nat", "(project st nextTemp)")
                                           ("aDirect", "Bool", "((isQuiet script fn a) && (writesNoLocal script (cons b (nil Nat))))"),
                                           ("s1", LState, f"(if aDirect then (temps st 2) else {G(T('expr', 'a', 'ta'), '(temps st 2)')})"),
                                           ("s2", LState, quiet_into("b", "tb", "s1"))],
-                                         f"(binaryInto s2 stack op (if aDirect then (operandOr script fn a ta) else {copy(place('ta'))}) (operandOr script fn b tb) (isNumberNode script a) (isNumberNode script b) dest)"))
+                                         f"(binaryInto s2 stack op (if aDirect then (operandOr script fn a ta) else {local('ta')}) (operandOr script fn b tb) (isNumberNode script a) (isNumberNode script b) dest)"))
 EXPR["logical"] = (["op", "a", "b"], lets([
     ("tt", "Nat", "(project st nextTemp)"),
     ("s1", LState, G(T("expr", "a", "dest"), "(temps st 1)")),
     ("bRight", "Nat", "(project s1 nextBlock)"), ("bJoin", "Nat", "((project s1 nextBlock) + 1)"),
-    ("s3", LState, match("op", J + "LogicalOp", {"conjunction": ([], f"(branchTruthy (blocks s1 2) script a {copy(place('dest'))} tt bRight bJoin)"),
-                                                  "disjunction": ([], f"(branchTruthy (blocks s1 2) script a {copy(place('dest'))} tt bJoin bRight)"),
-                                                  "coalesce": ([], f"(branch (nativeHere (blocks s1 2) \"js.isNullish\" {ops(copy(place('dest')))} (place tt)) tt bRight bJoin)")})),
+    ("s3", LState, match("op", J + "LogicalOp", {"conjunction": ([], f"(branchTruthy (blocks s1 2) script a {local('dest')} tt bRight bJoin)"),
+                                                  "disjunction": ([], f"(branchTruthy (blocks s1 2) script a {local('dest')} tt bJoin bRight)"),
+                                                  "coalesce": ([], f"(branch (nativeHere (blocks s1 2) \"js.isNullish\" {ops(local('dest'))} (place tt)) tt bRight bJoin)")})),
     ("s4", LState, G(T("expr", "b", "dest"), "(open s3 bRight)"))],
     "(jumpOpen s4 bJoin bJoin)"))
 EXPR["conditional"] = (["c", "a", "b"], lets([
@@ -556,7 +569,7 @@ def assign_arm(used):
             "some": (["o"], lets([("told", "Nat", f"(project {sp} nextTemp)"), ("tv", "Nat", f"((project {sp} nextTemp) + 1)"),
                                   ("s1", LState, f"(readLoc (temps {sp} 2) stack {loc} told)"),
                                   ("s2", LState, quiet_into("v", "tv", "s1")),
-                                  ("s3", LState, f"(binaryInto s2 stack o {copy(place('told'))} (operandOr script fn v tv) false (isNumberNode script v) dest)")],
+                                  ("s3", LState, f"(binaryInto s2 stack o {local('told')} (operandOr script fn v tv) false (isNumberNode script v) dest)")],
                                  f"(writeLoc s3 stack {loc} dest)"))}
         # a binding of the function's own frame (targetOwn) is written by the
         # operation itself: v (when it writes its destination last, and the
@@ -566,10 +579,10 @@ def assign_arm(used):
                      f"(if (writesLast script v) then {G(T('expr', 'v', 'n'), sp)} else {general['none'][1]})"),
             "some": (["o"], lets([("told", "Nat", f"(project {sp} nextTemp)"), ("tv", "Nat", f"((project {sp} nextTemp) + 1)"),
                                   ("nDirect", "Bool", "(writesNoLocal script (cons v (nil Nat)))"),
-                                  ("s0", LState, f"(assign (temps {sp} 2) (place told) {rv_value(copy(place('n')))})"),
+                                  ("s0", LState, f"(assign (temps {sp} 2) (place told) {rv_value(local('n'))})"),
                                   ("s1", LState, f"(if nDirect then {quiet_into('v', 'tv', f'(temps {sp} 2)')} else {G(T('expr', 'v', 'tv'), 's0')})"),
-                                  ("s3", LState, f"(binaryInto s1 stack o (if nDirect then {copy(place('n'))} else {copy(place('told'))}) (operandOr script fn v tv) false (isNumberNode script v) n)")],
-                                 f"(assign s3 (place dest) {rv_value(copy(place('n')))})" if used else "s3"))}
+                                  ("s3", LState, f"(binaryInto s1 stack o (if nDirect then {local('n')} else {local('told')}) (operandOr script fn v tv) false (isNumberNode script v) n)")],
+                                 f"(assign s3 (place dest) {rv_value(local('n'))})" if used else "s3"))}
         return match("(targetOwn script target)", "Option", {
             "none": ([], match("op", "Option", general)),
             "some": (["n"], match("op", "Option", own))})
@@ -585,18 +598,18 @@ def update_arm(used):
             # told := ToNumeric(told) (a number is kept as it is), then the new value told +/- 1 in core
             ("s2", LState, "(numbersIn s1 stack (cons told (nil Nat)))")],
             match(loc, "Loc", {
-                "place": (["p"], lets([("s3", LState, f"(assign s2 p {FLOAT_BINARY} {UPDATE_OP} {copy(place('told'))} {ONE}))")],
-                                      f"(assign s3 (place dest) {rv_value(copy('(if prefix then p else (place told))'))})" if used else "s3"))},
-                  default=lets([("s3", LState, f"(assign s2 (place tnew) {FLOAT_BINARY} {UPDATE_OP} {copy(place('told'))} {ONE}))"),
+                "place": (["p"], lets([("s3", LState, f"(assign s2 p {FLOAT_BINARY} {UPDATE_OP} {local('told')} {ONE}))")],
+                                      f"(assign s3 (place dest) {rv_value(read('(if prefix then p else (place told))'))})" if used else "s3"))},
+                  default=lets([("s3", LState, f"(assign s2 (place tnew) {FLOAT_BINARY} {UPDATE_OP} {local('told')} {ONE}))"),
                                 ("s4", LState, f"(writeLoc s3 stack {loc} tnew)")],
-                               f"(assign s4 (place dest) {rv_value(copy(place('(if prefix then tnew else told)')))})" if used else "s4")))
+                               f"(assign s4 (place dest) {rv_value(local('(if prefix then tnew else told)'))})" if used else "s4")))
         if used:
             return general
         # unused, on a binding of the function's own frame: ToNumeric of it in
         # place (no user code can see it), then the new value
         return match("(targetOwn script target)", "Option", {
             "none": ([], general),
-            "some": (["n"], f"(assign (numbersIn {sp} stack (cons n (nil Nat))) (place n) {FLOAT_BINARY} {UPDATE_OP} {copy(place('n'))} {ONE}))")})
+            "some": (["n"], f"(assign (numbersIn {sp} stack (cons n (nil Nat))) (place n) {FLOAT_BINARY} {UPDATE_OP} {local('n')} {ONE}))")})
     return (["op", "prefix", "target"], with_target("target", body))
 
 
@@ -606,7 +619,7 @@ EFFECT = {"assign": assign_arm(False), "update": update_arm(False),
           "sequence": (["ids"], G(T("each", "ids", "dest", "false"), "st"))}
 EXPR["deleteProp"] = (["target"], with_target("target", lambda loc, sp:
     "(match %s\n    | Loc.place p => (other %s \"delete of a binding\")\n    | Loc.global n => (other %s \"delete of a binding\")\n    | Loc.property o key => %s\n    | Loc.invalid w => (other %s w))"
-    % (loc, sp, sp, nat(sp, "js.deleteProp", f"(cons {copy(place('o'))} (cons key (nil {Operand})))", "dest"), sp)))
+    % (loc, sp, sp, nat(sp, "js.deleteProp", f"(cons {local('o')} (cons key (nil {Operand})))", "dest"), sp)))
 EXPR["member"] = (["o", "key"], lets([("to", "Nat", "(project st nextTemp)"),
                                       ("s1", LState, quiet_into("o", "to", "(temps st 1)"))],
                                      f"(quietNative s1 stack \"js.getProp\" (cons (operandOr script fn o to) (cons {const('(textValue key)')} (nil {Operand}))) dest)"))
@@ -614,7 +627,7 @@ EXPR["index"] = (["o", "k"], lets([("to", "Nat", "(project st nextTemp)"), ("tk"
                                    ("oDirect", "Bool", "((isQuiet script fn o) && (writesNoLocal script (cons k (nil Nat))))"),
                                    ("s1", LState, f"(if oDirect then (temps st 2) else {G(T('expr', 'o', 'to'), '(temps st 2)')})"),
                                    ("s2", LState, quiet_into("k", "tk", "s1")),
-                                  ("args", f"(List {Operand})", f"(cons (if oDirect then (operandOr script fn o to) else {copy(place('to'))}) (cons (operandOr script fn k tk) (nil {Operand})))")],
+                                  ("args", f"(List {Operand})", f"(cons (if oDirect then (operandOr script fn o to) else {local('to')}) (cons (operandOr script fn k tk) (nil {Operand})))")],
                                   # a number key asks for no conversion (see quietNative)
                                   "(if (isNumberNode script k) then (quietNative s2 stack \"js.getProp\" args dest) else (native s2 stack \"js.getProp\" args dest))"))
 
@@ -635,9 +648,9 @@ def call_tail(st, fval, this_op, args):
         ("c1", LState, f"(assign (temps {st} 2) (place ta) (ctor {C}Rvalue.aggregate (ctor {C}Agg.tuple) argOps))"),
         ("bObject", "Nat", "(project c1 nextBlock)"), ("bCall", "Nat", "((project c1 nextBlock) + 1)"), ("bOther", "Nat", "((project c1 nextBlock) + 2)"),
         ("c2", LState, f"(sealOpen (blocks c1 3) (ctor {C}Terminator.whenKind {ops('fOp')} ({C}pointerKind) bObject bOther) bObject)"),
-        ("c3", LState, f"(sealOpen (assign c2 (place tc) (ctor {C}Rvalue.value (callField fOp))) (ctor {C}Terminator.whenKind {ops(copy(place('tc')))} ({C}closureKind) bCall bOther) bOther)"),
+        ("c3", LState, f"(sealOpen (assign c2 (place tc) (ctor {C}Rvalue.value (callField fOp))) (ctor {C}Terminator.whenKind {ops(local('tc'))} ({C}closureKind) bCall bOther) bOther)"),
         ("c4", LState, f"(jumpOpen (nativeOrRaise c3 stack \"js.callTarget\" {ops('fOp')} (place tc)) bCall bCall)")],
-        f"(callHere c4 stack (ctor {C}Callee.value {copy(place('tc'))}) {call_args(this_op, copy(place('ta')), 'argOps')} (place dest))")
+        f"(callHere c4 stack (ctor {C}Callee.value {local('tc')}) {call_args(this_op, local('ta'), 'argOps')} (place dest))")
 
 
 def callee_tail(st, tc, this_op, args):
@@ -650,9 +663,9 @@ def callee_tail(st, tc, this_op, args):
         ("argOps", f"(List {Operand})", args),
         ("c1", LState, f"(assign (temps {st} 1) (place ta) (ctor {C}Rvalue.aggregate (ctor {C}Agg.tuple) argOps))"),
         ("bCall", "Nat", "(project c1 nextBlock)"), ("bOther", "Nat", "((project c1 nextBlock) + 1)"),
-        ("c2", LState, f"(sealOpen (blocks c1 2) (ctor {C}Terminator.whenKind {ops(copy(place(tc)))} ({C}closureKind) bCall bOther) bOther)"),
-        ("c3", LState, f"(jumpOpen (nativeOrRaise c2 stack \"js.callTarget\" {ops(copy(place(tc)))} (place {tc})) bCall bCall)")],
-        f"(callHere c3 stack (ctor {C}Callee.value {copy(place(tc))}) {call_args(this_op, copy(place('ta')), 'argOps')} (place dest))")
+        ("c2", LState, f"(sealOpen (blocks c1 2) (ctor {C}Terminator.whenKind {ops(local(tc))} ({C}closureKind) bCall bOther) bOther)"),
+        ("c3", LState, f"(jumpOpen (nativeOrRaise c2 stack \"js.callTarget\" {ops(local(tc))} (place {tc})) bCall bCall)")],
+        f"(callHere c3 stack (ctor {C}Callee.value {local(tc)}) {call_args(this_op, local('ta'), 'argOps')} (place dest))")
 
 
 # A quiet argument that no later one can write goes into the call's tuple
@@ -675,7 +688,7 @@ EXPR["call"] = (["callee", "args"], lets([
             ("fDirect", "Bool", "((isQuiet script fn callee) && (writesNoLocal script args))"),
             ("s1", LState, f"(if fDirect then (temps st (k + 1)) else {G(T('expr', 'callee', 'tf'), '(temps st (k + 1))')})"),
             ("s2", LState, ARGS_INTO.format(st="s1"))],
-            call_tail("s2", f"(if fDirect then (operandOr script fn callee tf) else {copy(place('tf'))})", const(UNDEF), ARG_OPERANDS)))})))
+            call_tail("s2", f"(if fDirect then (operandOr script fn callee tf) else {local('tf')})", const(UNDEF), ARG_OPERANDS)))})))
 EXPR["callMember"] = (["o", "key", "args"], lets([
     ("to", "Nat", "(project st nextTemp)"), ("tk", "Nat", "((project st nextTemp) + 1)"), ("tf", "Nat", "((project st nextTemp) + 2)"),
     ("k", "Nat", "(countNats args)"), ("start", "Nat", "((project st nextTemp) + 3)"),
@@ -683,11 +696,11 @@ EXPR["callMember"] = (["o", "key", "args"], lets([
     ("keyClean", "Bool", match("key", J + "Key", {"static": (["units"], "true"), "computed": (["kn"], "(writesNoLocal script (cons kn (nil Nat)))")})),
     ("oDirect", "Bool", "((isQuiet script fn o) && (keyClean && (writesNoLocal script args)))"),
     ("s1", LState, f"(if oDirect then (temps st (k + 3)) else {G(T('expr', 'o', 'to'), '(temps st (k + 3))')})"),
-    ("oOp", Operand, f"(if oDirect then (operandOr script fn o to) else {copy(place('to'))})"),
+    ("oOp", Operand, f"(if oDirect then (operandOr script fn o to) else {local('to')})"),
     ("s2", LState, match("key", J + "Key", {
         "static": (["units"], "s1"),
-        "computed": (["kn"], nat(G(T("expr", "kn", "tk"), "s1"), "js.toPropertyKey", ops(copy(place("tk"))), "tk"))})),
-    ("keyOp", Operand, match("key", J + "Key", {"static": (["units"], const("(textValue units)")), "computed": (["kn"], copy(place("tk")))})),
+        "computed": (["kn"], nat(G(T("expr", "kn", "tk"), "s1"), "js.toPropertyKey", ops(local("tk")), "tk"))})),
+    ("keyOp", Operand, match("key", J + "Key", {"static": (["units"], const("(textValue units)")), "computed": (["kn"], local("tk"))})),
     ("s3", LState, f"(quietNative s2 stack \"js.getMethod\" {ops('oOp', 'keyOp')} tf)"),
     ("s4", LState, ARGS_INTO.format(st="s3"))],
     callee_tail("s4", "tf", "oOp", ARG_OPERANDS)))
@@ -697,13 +710,13 @@ EXPR["construct"] = (["callee", "args"], lets([
     ("s1", LState, G(T("expr", "callee", "tf"), "(temps st (k + 3))")),
     ("direct", "(List Bool)", "(directOf script fn args)"),
     ("s2", LState, G(T("exprs", "args", "start", "direct"), "s1")),
-    ("s3", LState, f"(nativeOrRaise s2 stack \"js.constructThis\" {ops(copy(place('tf')))} (place tobj))"),
+    ("s3", LState, f"(nativeOrRaise s2 stack \"js.constructThis\" {ops(local('tf'))} (place tobj))"),
     ("ta", "Nat", "(project s3 nextTemp)"),
     ("argOps", f"(List {Operand})", ARG_OPERANDS),
     ("s5", LState, f"(assign (temps s3 1) (place ta) (ctor {C}Rvalue.aggregate (ctor {C}Agg.tuple) argOps))"),
     # js.constructThis found the callee callable: its closure is read in place
-    ("s6", LState, f"(callHere s5 stack (ctor {C}Callee.value (callField {copy(place('tf'))})) {call_args(copy(place('tobj')), copy(place('ta')), 'argOps')} (place tr))")],
-    f"(nativeHere s6 \"js.constructResult\" {ops(copy(place('tr')), copy(place('tobj')))} (place dest))"))
+    ("s6", LState, f"(callHere s5 stack (ctor {C}Callee.value (callField {local('tf')})) {call_args(local('tobj'), local('ta'), 'argOps')} (place tr))")],
+    f"(nativeHere s6 \"js.constructResult\" {ops(local('tr'), local('tobj'))} (place dest))"))
 EXPR["sequence"] = (["ids"], G(T("each", "ids", "dest", "true"), "st"))
 
 STMT = {}
@@ -754,10 +767,10 @@ STMT["forInStmt"] = (["target", "o", "body"], lets([
     ("tobj", "Nat", "(project st nextTemp)"), ("tkeys", "Nat", "((project st nextTemp) + 1)"),
     ("tc", "Nat", "((project st nextTemp) + 2)"), ("tkey", "Nat", "((project st nextTemp) + 3)"),
     ("s1", LState, G(T("expr", "o", "tobj"), "(temps st 4)")),
-    ("s2", LState, nat("s1", "js.forInKeys", ops(copy(place("tobj"))), "tkeys")),
+    ("s2", LState, nat("s1", "js.forInKeys", ops(local("tobj")), "tkeys")),
     ("bHead", "Nat", "(project s2 nextBlock)"), ("bBody", "Nat", "((project s2 nextBlock) + 1)"), ("bExit", "Nat", "((project s2 nextBlock) + 2)"),
-    ("s3", LState, nat("(jumpOpen (blocks s2 3) bHead bHead)", "js.keysHas", ops(copy(place("tkeys"))), "tc")),
-    ("s4", LState, nat("(open (branch s3 tc bBody bExit) bBody)", "js.keyAt", ops(copy(place("tkeys"))), "tkey")),
+    ("s3", LState, nat("(jumpOpen (blocks s2 3) bHead bHead)", "js.keysHas", ops(local("tkeys")), "tc")),
+    ("s4", LState, nat("(open (branch s3 tc bBody bExit) bBody)", "js.keyAt", ops(local("tkeys")), "tkey")),
     ("s5", LState, f"(writeLoc {G(T('prepare', 'target'), 's4')} stack (targetLoc script target s4) tkey)"),
     ("s6", LState, G(T("stmt", "body", "(nil String)"), "s5", stack=loop_frame("bExit", "bHead")))],
     "(jumpOpen s6 bHead bExit)"))
@@ -780,7 +793,7 @@ STMT["breakStmt"] = jump_stmt("false")
 STMT["continueStmt"] = jump_stmt("true")
 STMT["throwStmt"] = (["v"], lets([("tv", "Nat", "(project st nextTemp)"),
                                   ("s1", LState, G(T("expr", "v", "tv"), "(temps st 1)"))],
-                                 f"(throwValue s1 stack {copy(place('tv'))})"))
+                                 f"(throwValue s1 stack {local('tv')})"))
 # try: see the module comment
 STMT["tryStmt"] = (["body", "param", "handler", "fin"], lets([
     ("bAfter", "Nat", "(project st nextBlock)"), ("bAll", "Nat", "((project st nextBlock) + 1)"), ("bCatch", "Nat", "((project st nextBlock) + 2)"),
@@ -800,11 +813,11 @@ STMT["tryStmt"] = (["body", "param", "handler", "fin"], lets([
         "some": (["h"], lets([
             ("c0", LState, f"(openAt s2 bCatch (ctor Option.some [{Place}] (place eCatch)))"),
             ("c1", LState, match("param", "Option", {"none": ([], "c0"),
-                                                     "some": (["slot"], f"(bindValue c0 script slot {copy(place('eCatch'))})")})),
+                                                     "some": (["slot"], f"(bindValue c0 script slot {local('eCatch')})")})),
             ("c2", LState, G(T("stmts", "h"), "c1", stack="stackF"))],
             f"(jump {G(T('stmts', 'finNodes'), 'c2')} bAfter)"))})),
     # the finalizer on a raise: run it, then raise again
-    ("s4", LState, f"(if hasFin then (throwValue {G(T('stmts', 'finNodes'), f'(openAt s3 bAll (ctor Option.some [{Place}] (place eAll)))')} stack {copy(place('eAll'))}) else s3)")],
+    ("s4", LState, f"(if hasFin then (throwValue {G(T('stmts', 'finNodes'), f'(openAt s3 bAll (ctor Option.some [{Place}] (place eAll)))')} stack {local('eAll')}) else s3)")],
     # without a finalizer the catch clause has already jumped to bAfter
     "(open (if hasFin then (seal s4 (ctor %sTerminator.jump bAfter)) else s4) bAfter)" % C))
 STMT["switchStmt"] = (["d", "cases"], lets([
@@ -877,7 +890,7 @@ task_arms = {
             "some": (["e"], lets([
                 ("tt", "Nat", "(project st nextTemp)"),
                 ("s1", LState, G(T("expr", "e", "tt"), "(temps st 1)")),
-                ("s2", LState, f"(nativeHere s1 \"js.strictEq\" {ops(copy(place('td')), copy(place('tt')))} (place tt))"),
+                ("s2", LState, f"(nativeHere s1 \"js.strictEq\" {ops(local('td'), local('tt'))} (place tt))"),
                 ("bNext", "Nat", "(project s2 nextBlock)")],
                 G(T("switchTests", "t", "(i + 1)", "td", "bFirst"), "(open (branch (blocks s2 1) tt (bFirst + i) bNext) bNext)")))}))})),
     "switchBodies": (["cases", "b", "left", "bExit", "labels"], match("cases", "List", {
@@ -943,13 +956,13 @@ D(definition("isBooleanNode", [("script", "Arena"), ("index", "Nat")], "Bool",
                  default="false"))})))
 # the operands of temporaries ts, in order
 D(definition("copies", [("ts", "(List Nat)")], f"(List {Operand})",
-             match("ts", "List", {"nil": ([], f"(nil {Operand})"), "cons": (["t", "rest"], f"(cons {copy(place('t'))} (copies rest))")}),
+             match("ts", "List", {"nil": ([], f"(nil {Operand})"), "cons": (["t", "rest"], f"(cons {local('t')} (copies rest))")}),
              recursive="ts"))
 # each local t of ts := ToNumeric(t), in order, then on to block `target`
 D(definition("toNumericsTo", [("st", LState), ("stack", "(List Frame)"), ("ts", "(List Nat)"), ("target", "Nat")], LState,
              match("ts", "List", {"nil": ([], "(jump st target)"),
                                    "cons": (["t", "rest"], lets([("next", "Nat", "(project st nextBlock)")],
-                                       "(toNumericsTo (open (nativeTo (blocks st 1) stack \"js.toNumeric\" %s t next) next) stack rest target)" % ops(copy(place("t")))))}),
+                                       "(toNumericsTo (open (nativeTo (blocks st 1) stack \"js.toNumeric\" %s t next) next) stack rest target)" % ops(local("t"))))}),
              recursive="ts"))
 # every local t of ts := ToNumeric(t), a number kept as it is: one whenKind on
 # them all, and js.toNumeric of each in order when any is another value
@@ -963,7 +976,7 @@ D(definition("numbersIn", [("st", LState), ("stack", "(List Frame)"), ("ts", "(L
 # code (see quietNative)
 D(definition("propertyKeyIn", [("st", LState), ("stack", "(List Frame)"), ("t", "Nat")], LState,
              lets([("bReady", "Nat", "(project st nextBlock)"), ("bConvert", "Nat", "((project st nextBlock) + 1)")],
-                  f"(open (nativeTo (sealOpen (blocks st 2) (ctor {C}Terminator.whenKind {ops(copy(place('t')))} ({C}intKind) bReady bConvert) bConvert) stack \"js.toPropertyKey\" {ops(copy(place('t')))} t bReady) bReady)")))
+                  f"(open (nativeTo (sealOpen (blocks st 2) (ctor {C}Terminator.whenKind {ops(local('t'))} ({C}intKind) bReady bConvert) bConvert) stack \"js.toPropertyKey\" {ops(local('t'))} t bReady) bReady)")))
 # t := ToNumeric(value), a call that ends the open block
 D(definition("toNumericInto", [("st", LState), ("stack", "(List Frame)"), ("value", Operand), ("t", "Nat")], LState,
              lets([("next", "Nat", "(project st nextBlock)")],
@@ -999,7 +1012,7 @@ D(definition("binaryInto", [("st", LState), ("stack", "(List Frame)"), ("op", J 
                              ("c1", LState, "(if aNumber then s1 else (toNumericInto s1 stack a ta))"),
                              ("c2", LState, "(if bNumber then c1 else (toNumericInto c1 stack b tb))")],
                              "(open (if (isArithmetic op) then (jump (floatInto c2 fop (if aNumber then a else %s) (if bNumber then b else %s) dest) bJoin) else (nativeTo s1 stack (binaryName op) %s dest bJoin)) bJoin)"
-                             % (copy(place("ta")), copy(place("tb")), ops("a", "b"))))})))})))
+                             % (local("ta"), local("tb"), ops("a", "b"))))})))})))
 D(definition("switchOn", [("st", LState), ("test", Operand), ("yes", "Nat"), ("no", "Nat")], LState,
              f"(seal st (ctor {C}Terminator.switch test (cons (record {C}Arm {{value := 1, target := yes}}) (nil {C}Arm)) no))"))
 # end the open block with a branch on ToBoolean(value), node `index`'s value:
@@ -1009,7 +1022,7 @@ D(definition("branchTruthy", [("st", LState), ("script", "Arena"), ("index", "Na
                               ("yes", "Nat"), ("no", "Nat")], LState,
              lets([("bBoolean", "Nat", "(project st nextBlock)"), ("bConvert", "Nat", "((project st nextBlock) + 1)")],
                   "(if (isBooleanNode script index) then (switchOn st value yes no) else "
-                  f"(switchOn (nativeHere (open (switchOn (sealOpen (blocks st 2) (ctor {C}Terminator.whenKind (cons value (nil {Operand})) ({C}booleanKind) bBoolean bConvert) bBoolean) value yes no) bConvert) \"js.truthy\" %s (place t)) {copy(place('t'))} yes no))"
+                  f"(switchOn (nativeHere (open (switchOn (sealOpen (blocks st 2) (ctor {C}Terminator.whenKind (cons value (nil {Operand})) ({C}booleanKind) bBoolean bConvert) bBoolean) value yes no) bConvert) \"js.truthy\" %s (place t)) {local('t')} yes no))"
                   % ops("value"))))
 # The operand of node `index` when reading it evaluates nothing and no user
 # code can change it: a literal, `this`, or a binding in the function's own
@@ -1029,11 +1042,11 @@ D(definition("constantOperand", [("node", J + "Node")], f"(Option {Operand})",
                  "stringLit": (["text"], some(Operand, const("(textValue (Js.Values::textUnits text))"))),
                  "boolLit": (["b"], some(Operand, const(ctor(C + "Value.boolean", "b")))),
                  "nullLit": ([], some(Operand, const("(nullValue)"))),
-                 "thisLit": ([], some(Operand, copy(place(2))))},
+                 "thisLit": ([], some(Operand, local(2)))},
                  default=none(Operand))))
 D(definition("nodeOperand", [("script", "Arena"), ("fn", J + "Function"), ("index", "Nat")], f"(Option {Operand})",
              match("(treeNode (project script nodes) index)", "Option", {"none": ([], none(Operand)), "some": (["node"], match("node", J + "Node", {
-                 "read": (["rf"], match("(ownLocal script rf)", "Option", {"none": ([], none(Operand)), "some": (["n"], some(Operand, copy(place("n"))))}))},
+                 "read": (["rf"], match("(ownLocal script rf)", "Option", {"none": ([], none(Operand)), "some": (["n"], some(Operand, local("n")))}))},
                  default="(constantOperand node)"))})))
 # the name node `index` reads when it reads a global
 D(definition("globalName", [("script", "Arena"), ("index", "Nat")], "(Option String)",
@@ -1096,13 +1109,13 @@ D(definition("directOf", [("script", "Arena"), ("fn", J + "Function"), ("ids", "
              "(directFlags script fn (reverseNats ids (nil Nat)) true (nil Bool))"))
 # node `index`'s operand, or local t's (where the node was evaluated)
 D(definition("operandOr", [("script", "Arena"), ("fn", J + "Function"), ("index", "Nat"), ("t", "Nat")], Operand,
-             match("(nodeOperand script fn index)", "Option", {"none": ([], copy(place("t"))), "some": (["o"], "o")})))
+             match("(nodeOperand script fn index)", "Option", {"none": ([], local("t")), "some": (["o"], "o")})))
 D(definition("headOr", [("bs", "(List Bool)")], "Bool", match("bs", "List", {"nil": ([], "false"), "cons": (["h", "t"], "h")})))
 D(definition("tailOf", [("bs", "(List Bool)")], "(List Bool)", match("bs", "List", {"nil": ([], "(nil Bool)"), "cons": (["h", "t"], "t")})))
 # the operands of nodes ids, from consecutive temporaries from start where not direct
 D(definition("listOperands", [("script", "Arena"), ("fn", J + "Function"), ("ids", "(List Nat)"), ("start", "Nat"), ("direct", "(List Bool)")], f"(List {Operand})",
              match("ids", "List", {"nil": ([], f"(nil {Operand})"),
-                                    "cons": (["h", "t"], f"(cons (if (headOr direct) then (operandOr script fn h start) else {copy(place('start'))}) (listOperands script fn t (start + 1) (tailOf direct)))")}),
+                                    "cons": (["h", "t"], f"(cons (if (headOr direct) then (operandOr script fn h start) else {local('start')}) (listOperands script fn t (start + 1) (tailOf direct)))")}),
              recursive="ids"))
 # whether node `index` writes its destination once, as its last act, having
 # read nothing from it: such a node can be evaluated straight into the local
@@ -1122,7 +1135,7 @@ D(definition("targetLoc", [("script", "Arena"), ("target", J + "Target"), ("st",
              match("target", J + "Target", {
                  "binding": (["rf"], "(refLoc script rf)"),
                  "member": (["o", "key"], f"(ctor Loc.property (project st nextTemp) {const('(textValue key)')})"),
-                 "index": (["o", "k"], f"(ctor Loc.property (project st nextTemp) {copy(place('((project st nextTemp) + 1)'))})"),
+                 "index": (["o", "k"], f"(ctor Loc.property (project st nextTemp) {local('((project st nextTemp) + 1)')})"),
                  "unsupported": (["w"], "(ctor Loc.invalid w)")})))
 D(definition("countProps", [("items", f"(List {J}Property)")], "Nat",
              match("items", "List", {"nil": ([], "0"), "cons": (["h", "t"], "((countProps t) + 1)")}), recursive="items"))
@@ -1136,7 +1149,7 @@ def body_of(path, arity, locals_, blocks):
 
 D(definition("propOperands", [("props", f"(List {J}Property)"), ("start", "Nat")], f"(List {Operand})",
              match("props", "List", {"nil": ([], f"(nil {Operand})"),
-                                      "cons": (["h", "t"], f"(cons {const('(textValue (project h key))')} (cons {copy(place('start'))} (propOperands t (start + 1))))")}),
+                                      "cons": (["h", "t"], f"(cons {const('(textValue (project h key))')} (cons {local('start')} (propOperands t (start + 1))))")}),
              recursive="props"))
 D(definition("go", GO_PARAMS, LState, GO_BODY, recursive="fuel"))
 # a function's blocks by index: a Braun tree of the right size, every item an
@@ -1224,8 +1237,8 @@ D(definition("lowerFunction", [("arena", "Arena"), ("ns", "String"), ("index", "
     ("s2", LState, "(enterParams s1 script fn)"),
     ("s3", LState, match("(project fn argumentsSlot)", "Option", {"none": ([], "s2"), "some": (["slot"], lets([
         ("ta", "Nat", "(project s2 nextTemp)"),
-        ("a1", LState, f"(nativeHere (temps s2 1) \"js.makeArguments\" (cons {copy(place(3))} (nil {Operand})) (place ta))")],
-        f"(assign a1 (slotPlace script slot) {rv_value(copy(place('ta')))})"))})),
+        ("a1", LState, f"(nativeHere (temps s2 1) \"js.makeArguments\" (cons {local(3)} (nil {Operand})) (place ta))")],
+        f"(assign a1 (slotPlace script slot) {rv_value(local('ta'))})"))})),
     ("s4", LState, match("(project fn selfSlot)", "Option", {"none": ([], "s3"), "some": (["slot"],
         f"(assign s3 (slotPlace script slot) {rv_value(copy('(capturePlace (countCaptures (project fn captures)))'))})")})),
     ("s5", LState, "(hoistFunctions s4 script ns fn (project fn hoisted))"),
@@ -1235,7 +1248,7 @@ D(definition("lowerFunction", [("arena", "Arena"), ("ns", "String"), ("index", "
     ("isEntry", "Bool", "(index =? (project script entry))"),
     ("result", Operand, match("(project script resultSlot)", "Option", {
         "none": ([], const(UNDEF)),
-        "some": (["slot"], f"(if isEntry then {copy('(slotPlace script slot)')} else {const(UNDEF)})")})),
+        "some": (["slot"], f"(if isEntry then {read('(slotPlace script slot)')} else {const(UNDEF)})")})),
     ("s7", LState, f"(seal (assign s6 (place 0) (ctor {C}Rvalue.value result)) (ctor {C}Terminator.exit))")],
     body_of("(pathOf script ns index)", 3, "(localTypes (tempsUsed s7))",
                 "(assembleBlocks (project s7 nextBlock) (project s7 done))"))))
@@ -1248,7 +1261,7 @@ D(definition("lowerFunctions", [("script", "Arena"), ("ns", "String"), ("fns", f
 D(definition("nativeBody", [], C + "Body", body_of(
     '"js/native"', 3, "(localTypes 4)", lst(Block, [
         block([], call_term(place(0), f'(ctor {C}Callee.native "js.invokeBuiltin")',
-                            [copy(place(1)), copy(place(2)), copy(place(3))], 1)),
+                            [local(1), local(2), local(3)], 1)),
         block([], EXIT)]))))
 D(definition("arenaOf", [("script", J + "Script")], "Arena",
              "(record Arena {nodes := (fillNodes (ctor NodeTree.leaf) (project script nodes) 0), functions := (fillFunctions (ctor FunctionTree.leaf) (project script functions) 0), entry := (project script entry), resultSlot := (project script resultSlot), size := (countNodes (project script nodes)), paths := (nil Nat), captured := 0})"))
@@ -1258,7 +1271,7 @@ D(definition("arenaOf", [("script", J + "Script")], "Arena",
 # run with its answer (UorXCore.Eval::resumeEffect), which __host returns.
 D(definition("hostBody", [], C + "Body", body_of(
     '"js/host"', 3, "(localTypes 4)", lst(Block, [
-        block([], call_term(place(0), f'(ctor {C}Callee.host "js")', [copy(place(3))], 1)),
+        block([], call_term(place(0), f'(ctor {C}Callee.host "js")', [local(3)], 1)),
         block([], EXIT)]))))
 # js/main: set up the realm (js.realm) and run the prelude's top level, then
 # the program's, both with the global object as `this` and no arguments; the
@@ -1271,9 +1284,9 @@ D(definition("linkedMain", [("prelude", "String"), ("program", "String")], C + "
     '"js/main"', 0, "(localTypes 4)", lst(Block, [
         block([], call_term(place(1), f'(ctor {C}Callee.native "js.realm")', [], 1)),
         block([f"(ctor {C}Statement.assign {place(2)} (ctor {C}Rvalue.aggregate (ctor {C}Agg.tuple) (nil {Operand})))"],
-              call_term(place(3), f"(ctor {C}Callee.body prelude)", [copy(place(2)), copy(place(1)), copy(place(2))], 2)),
+              call_term(place(3), f"(ctor {C}Callee.body prelude)", [local(2), local(1), local(2)], 2)),
         block([], call_term(place(3), f'(ctor {C}Callee.host (preludeCheckpoint))', [], 3)),
-        block([], call_term(place(0), f"(ctor {C}Callee.body program)", [copy(place(2)), copy(place(1)), copy(place(2))], 4)),
+        block([], call_term(place(0), f"(ctor {C}Callee.body program)", [local(2), local(1), local(2)], 4)),
         block([], EXIT)]))))
 # JS has no pointer values: no pointer width (core reads none for a JS program)
 D(definition("programOf", [("main", C + "Body"), ("bodies", f"(List {C}Body)")], C + "Program",

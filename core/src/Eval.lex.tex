@@ -1352,16 +1352,11 @@ definition{
   parameters: [store : Syntax::Store, frame : Syntax::Frame, op : Syntax::Operand],
   result: Evaluated,
   body: (match op
-    | Syntax::Operand.copy source => (match (project source projection)
-      | List.nil => (match (cellsGet (project frame locals) (project source base))
-        | Option.none => (readNothing)
-        | Option.some whole => (ctor Evaluated.found whole))
-      | List.cons step rest => (readHere store frame source))
-    | Syntax::Operand.move source => (match (project source projection)
-      | List.nil => (match (cellsGet (project frame locals) (project source base))
-        | Option.none => (readNothing)
-        | Option.some whole => (ctor Evaluated.found whole))
-      | List.cons step rest => (readHere store frame source))
+    | Syntax::Operand.copy source => (readHere store frame source)
+    | Syntax::Operand.move source => (readHere store frame source)
+    | Syntax::Operand.local index => (match (cellsGet (project frame locals) index)
+      | Option.none => (readNothing)
+      | Option.some whole => (ctor Evaluated.found whole))
     | Syntax::Operand.constant value => (evalConstant value)
     | Syntax::Operand.context index => (ctor Evaluated.found (fieldAt (project (project frame activation) context) index)))
 }

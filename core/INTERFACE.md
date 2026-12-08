@@ -57,8 +57,11 @@ sh tools/verify.sh core          # the kernel scope, then the equation scope on 
 * `Root`: `local frame base` (a frame's local) or `heap address`.
 * `Place {base, projection}`; `Proj`: `deref`, `field`, `index local`,
   `constantIndex`, `downcast variant`, `subslice`, `other kind text`.
-* `Operand`: `copy`, `move`, `constant Const`, `context n` (the n-th value of
-  the current frame's call context: Rust's generic layouts; free for others).
+* `Operand`: `copy place`, `move place`, `local n` (the value of the
+  current frame's local `n`, a place with no projection: the form a lowering
+  emits for one, read without a place's walk), `constant Const`, `context n`
+  (the n-th value of the current frame's call context: Rust's generic
+  layouts; free for others).
 * `Rvalue`: `value`, `address place` (a pointer to a place), `binary`,
   `unary`, `discriminant`, `kind operand ty` (the operand value's
   `valueKind`, an integer of `ty`; any value, `uninit` included, has one),

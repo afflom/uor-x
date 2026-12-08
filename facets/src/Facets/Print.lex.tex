@@ -139,6 +139,7 @@ definition{
   body: (match value
     | UorXCore.Syntax::Operand.copy a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Operand.copy") (cons (UorXCore.Bits::bytes " ") (piecesPlace a0 (cons (UorXCore.Bits::bytes ")") after))))
     | UorXCore.Syntax::Operand.move a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Operand.move") (cons (UorXCore.Bits::bytes " ") (piecesPlace a0 (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Operand.local a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Operand.local") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a0) (cons (UorXCore.Bits::bytes ")") after))))
     | UorXCore.Syntax::Operand.constant a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Operand.constant") (cons (UorXCore.Bits::bytes " ") (piecesConst a0 (cons (UorXCore.Bits::bytes ")") after))))
     | UorXCore.Syntax::Operand.context a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Operand.context") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a0) (cons (UorXCore.Bits::bytes ")") after))))),
   axioms: [Quot.sound, propext]
