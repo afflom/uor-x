@@ -1323,14 +1323,32 @@ definition{
 }
 
 definition{
+  name: topLocal,
+  parameters: [frames : (List Frame), base : Nat],
+  result: (Option Value),
+  body: (match frames
+    | List.nil => (ctor Option.none [Value])
+    | List.cons top rest => (nthValue (project top locals) base))
+}
+
+definition{
+  name: heldValue,
+  parameters: [read : (Option Value)],
+  result: Evaluated,
+  body: (match read
+    | Option.some value => (ctor Evaluated.found value)
+    | Option.none => (ctor Evaluated.stop (ctor Outcome.ub "a read of a place that holds no value")))
+}
+
+definition{
   name: readPlace,
   parameters: [frames : (List Frame), target : Place],
   result: Evaluated,
-  body: (match (placeOf frames target)
-    | Located.stop outcome => (ctor Evaluated.stop outcome)
-    | Located.found loc => (match (readAt frames loc)
-      | Option.some value => (ctor Evaluated.found value)
-      | Option.none => (ctor Evaluated.stop (ctor Outcome.ub "a read of a place that holds no value"))))
+  body: (match (project target projection)
+    | List.nil => (heldValue (topLocal frames (project target base)))
+    | List.cons step more => (match (placeOf frames target)
+      | Located.stop outcome => (ctor Evaluated.stop outcome)
+      | Located.found loc => (heldValue (readAt frames loc))))
 }
 
 definition{
@@ -1658,18 +1676,42 @@ definition{
 }
 
 definition{
+  name: movedFrame,
+  parameters: [frame : Frame, locals : (List Value), target : (Option Nat)],
+  result: Frame,
+  body: (record Frame {body := (project frame body), block := (match target
+    | Option.none => (project frame block)
+    | Option.some block => block), statement := (match target
+    | Option.none => ((project frame statement) + 1)
+    | Option.some block => 0), locals := locals, destination := (project frame destination), target := (project frame target), pinned := (project frame pinned), generics := (project frame generics), exposed := (project frame exposed), caller := (project frame caller)})
+}
+
+definition{
   name: writeMoving,
   parameters: [frames : (List Frame), loc : Location, updated : Value, target : (Option Nat)],
   result: (List Frame),
   body: (match frames
     | List.nil => (nil Frame)
-    | List.cons top rest => (if ((countFrames rest) =? (project loc frame)) then (cons (record Frame {body := (project top body), block := (match target
-        | Option.none => (project top block)
-        | Option.some block => block), statement := (match target
-        | Option.none => ((project top statement) + 1)
-        | Option.some block => 0), locals := (setValue (project top locals) (project loc base) updated), destination := (project top destination), target := (project top target), pinned := (project top pinned), generics := (project top generics), exposed := (project top exposed), caller := (project top caller)}) rest) else (cons (match target
+    | List.cons top rest => (if ((countFrames rest) =? (project loc frame)) then (cons (movedFrame top (setValue (project top locals) (project loc base) updated) target) rest) else (cons (match target
         | Option.none => (advanceFrame top)
         | Option.some block => (moveTo top block)) (setFrame rest (project loc frame) (project loc base) updated))))
+}
+
+definition{
+  name: storeMoving,
+  parameters: [frames : (List Frame), target : Place, value : Value, moving : (Option Nat), refusal : String],
+  result: Outcome,
+  body: (match (project target projection)
+    | List.nil => (match frames
+      | List.nil => (ctor Outcome.ub refusal)
+      | List.cons top rest => (match (nthValue (project top locals) (project target base))
+        | Option.none => (ctor Outcome.ub refusal)
+        | Option.some held => (ctor Outcome.running (cons (movedFrame top (setValue (project top locals) (project target base) value) moving) rest))))
+    | List.cons step more => (match (placeOf frames target)
+      | Located.stop outcome => outcome
+      | Located.found loc => (match (writtenLocal frames loc value)
+        | Option.none => (ctor Outcome.ub refusal)
+        | Option.some updated => (ctor Outcome.running (writeMoving frames loc updated moving)))))
 }
 
 definition{
@@ -1754,11 +1796,7 @@ definition{
   name: assignValue,
   parameters: [frames : (List Frame), target : Place, result : Value],
   result: Outcome,
-  body: (match (placeOf frames target)
-    | Located.stop outcome => outcome
-    | Located.found loc => (match (writtenLocal frames loc result)
-      | Option.none => (ctor Outcome.ub "a write to a place that holds no value")
-      | Option.some updated => (ctor Outcome.running (writeMoving frames loc updated (ctor Option.none [Nat])))))
+  body: (storeMoving frames target result (ctor Option.none [Nat]) "a write to a place that holds no value")
 }
 
 definition{
@@ -1899,11 +1937,7 @@ definition{
   result: Outcome,
   body: (match target
     | Option.none => (ctor Outcome.ub "a return from a call that does not return")
-    | Option.some block => (match (placeOf frames destination)
-      | Located.stop outcome => outcome
-      | Located.found loc => (match (writtenLocal frames loc value)
-        | Option.none => (ctor Outcome.ub "a write to a place that holds no value")
-        | Option.some updated => (ctor Outcome.running (writeMoving frames loc updated (ctor Option.some [Nat] block))))))
+    | Option.some block => (storeMoving frames destination value (ctor Option.some [Nat] block) "a write to a place that holds no value"))
 }
 
 definition{
@@ -3639,11 +3673,7 @@ definition{
         | List.nil => (ctor Outcome.returned result)
         | List.cons caller below => (if (prim equal (project (project caller body) path) "" : Bool) then (ctor Outcome.returned result) else (match (project top target)
           | Option.none => (ctor Outcome.ub "a return from a call that does not return")
-          | Option.some block => (match (placeOf rest (project top destination))
-            | Located.stop outcome => outcome
-            | Located.found loc => (match (writtenLocal rest loc result)
-              | Option.none => (ctor Outcome.ub "a return into a place that holds no value")
-              | Option.some updated => (ctor Outcome.running (writeMoving rest loc updated (ctor Option.some [Nat] block)))))))))))
+          | Option.some block => (storeMoving rest (project top destination) result (ctor Option.some [Nat] block) "a return into a place that holds no value")))))))
 }
 
 definition{
