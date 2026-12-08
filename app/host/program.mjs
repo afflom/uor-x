@@ -149,8 +149,9 @@ const LEXICAL = ["quote", "backslash", "percent", "deleteControl", "controlCount
  * cellsSet do, so the guest runs them with the same primitives.
  * `bt_get` and `bt_set` walk JavaScript's arrays and strings, Braun trees of `Value.tuple [value, odd, even]` nodes,
  * as Js.Values btGet and btSet do, one unit of fuel a level; they take the tags of a tuple and of the unit.
- * `find_body` walks a program's bodies for the first with a path, as core's findBody does; it takes the number the
- * program gives the field `path` (an `extra` entry `{ field }`).
+ * `find_body` walks a program's bodies for the first with a path, as core's findBody does, and Rust's Mir findBody
+ * of a MIR program's bodies (named Mir in the rust project's own scopes, UorXRust.Mir where the app imports it); it
+ * takes the number the program gives the field `path` (an `extra` entry `{ field }`).
  * `float_add`, `float_sub`, `float_mul`, `float_div` and `float_round` are core's IEEE binary arithmetic on bit
  * patterns (Float floatAdd, floatSub, floatMul, floatDiv, floatRound), in the format their `e` and `m` arguments
  * name, read term for term (app/guest/src/float.rs). `pow2` is Bits pow2 (and Float floatUnit, which is it), and
@@ -199,6 +200,8 @@ export const JETS = Object.freeze({
   "blake3:e82cd0edbe6b3461f0ff54cf4be561bdd1f3aa8e871a85cf3486c77a9f10adc0": { op: "bt_get", order: [0, 1, 2], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::btGet" },
   "blake3:263025126dc173b57fc95e7d975f71b4d64d70716b51f445d95142fad03391fe": { op: "bt_set", order: [0, 1, 2, 3], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::btSet" },
   "blake3:2046a9546be5b6fd2572b724c5ef1bea17b65575236ec5c80c52b3044a52071b": { op: "find_body", order: [0, 1], extra: [{ field: "path" }], name: "UorXCore.Eval::findBody" },
+  "blake3:fc766d5b9eec139cefc3de98040b0412b3ede8e77bea7ad91b823888ee5201e1": { op: "find_body", order: [0, 1], extra: [{ field: "path" }], name: "Mir::findBody" },
+  "blake3:fe1733584c20fcb64b8cacb3f956d8c8cbb924fccf0807dea7691a324f1f2a03": { op: "find_body", order: [0, 1], extra: [{ field: "path" }], name: "UorXRust.Mir::findBody" },
   "blake3:088aa8fc72d98f9a2c0e9e878c5b07e7990ee881f94927378e3fd90dce4b1d9a": { op: "float_add", order: [0, 1, 2, 3], extra: FLOAT_WIDTHS, name: "UorXCore.Float::floatAdd" },
   "blake3:b56aedf2b99ff0980f6077faff6f1baf1ecb9d97d3532fe7d8b025b9883143f9": { op: "float_sub", order: [0, 1, 2, 3], extra: FLOAT_WIDTHS, name: "UorXCore.Float::floatSub" },
   "blake3:7c5e60dec7733f4b27b3364971fde3f253017805ad9e823fa657d18e865499b6": { op: "float_mul", order: [0, 1, 2, 3], extra: FLOAT_WIDTHS, name: "UorXCore.Float::floatMul" },
