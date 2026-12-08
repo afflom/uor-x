@@ -89,7 +89,7 @@ pub struct Written {
 }
 
 /// The module of body `name` (`b<hex>`) under `namespace`: `<namespace>.B<hex>`.
-fn body_module(namespace: &str, name: &str) -> String {
+pub(crate) fn body_module(namespace: &str, name: &str) -> String {
     let mut chars = name.chars();
     let first: String = chars
         .next()
@@ -99,13 +99,13 @@ fn body_module(namespace: &str, name: &str) -> String {
 }
 
 /// The module of library body `name` (`b<hex>`): `RustLibrary.B<hex>`.
-fn library_module(name: &str) -> String {
+pub(crate) fn library_module(name: &str) -> String {
     body_module(LIBRARY, name)
 }
 
 /// The file of a module under `src/`: its dotted name's segments as
 /// directories.
-fn module_file(module: &str) -> String {
+pub(crate) fn module_file(module: &str) -> String {
     format!(
         "{}.lex.tex",
         module.split('.').collect::<Vec<_>>().join("/")

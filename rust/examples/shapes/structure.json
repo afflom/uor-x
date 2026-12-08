@@ -1,0 +1,164 @@
+{
+  "name": "app",
+  "version": "0.1.0",
+  "namespace": "cargo",
+  "created": "1970-01-01T00:00:00Z",
+  "root": 0,
+  "packages": [
+    {
+      "name": "app",
+      "version": "0.1.0",
+      "ecosystem": "cargo",
+      "source": "path+.",
+      "checksum": {
+        "kind": "none",
+        "hex": ""
+      },
+      "license": "",
+      "dependencies": [
+        1,
+        2
+      ],
+      "local": true
+    },
+    {
+      "name": "measure",
+      "version": "0.1.0",
+      "ecosystem": "cargo",
+      "source": "path+.",
+      "checksum": {
+        "kind": "none",
+        "hex": ""
+      },
+      "license": "",
+      "dependencies": [],
+      "local": true
+    },
+    {
+      "name": "shapes",
+      "version": "0.1.0",
+      "ecosystem": "cargo",
+      "source": "path+.",
+      "checksum": {
+        "kind": "none",
+        "hex": ""
+      },
+      "license": "",
+      "dependencies": [
+        1
+      ],
+      "local": true
+    }
+  ],
+  "targets": [
+    {
+      "name": "app",
+      "kind": "lib",
+      "roots": [
+        "src/lib.rs"
+      ],
+      "settings": [
+        {
+          "key": "edition",
+          "value": "2021"
+        },
+        {
+          "key": "crate-type",
+          "value": "lib"
+        }
+      ]
+    }
+  ],
+  "modules": [
+    {
+      "path": "measure",
+      "package": 1,
+      "target": 0,
+      "bodies": [
+        "measure::<impl at measure/src/lib.rs:20:1: 20:16>::swap",
+        "measure::pick",
+        "measure::share"
+      ]
+    },
+    {
+      "path": "shapes",
+      "package": 2,
+      "target": 0,
+      "bodies": [
+        "shapes::<impl at shapes/src/lib.rs:18:1: 18:22>::measure",
+        "shapes::<impl at shapes/src/lib.rs:25:1: 25:24>::measure",
+        "shapes::<impl at shapes/src/lib.rs:31:1: 31:23>::measure",
+        "shapes::larger_rect",
+        "shapes::tile"
+      ]
+    },
+    {
+      "path": "app",
+      "package": 0,
+      "target": 0,
+      "bodies": [
+        "app::<impl at app/src/lib.rs:12:1: 12:22>::measure",
+        "app::floor",
+        "app::longest",
+        "app::picked",
+        "app::swapped",
+        "app::tests::floor_overflows",
+        "app::tests::floors_add",
+        "app::tests::larger_rect_wins",
+        "app::tests::longest_wins",
+        "app::tests::pairs_swap",
+        "app::tests::picks_rects",
+        "app::tests::rect_overflows",
+        "app::tests::tiles_by_zero",
+        "app::tests::tiles_share"
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "tests::floor_overflows",
+      "body": "app::tests::floor_overflows",
+      "expectsPanic": true
+    },
+    {
+      "name": "tests::floors_add",
+      "body": "app::tests::floors_add",
+      "expectsPanic": false
+    },
+    {
+      "name": "tests::larger_rect_wins",
+      "body": "app::tests::larger_rect_wins",
+      "expectsPanic": false
+    },
+    {
+      "name": "tests::longest_wins",
+      "body": "app::tests::longest_wins",
+      "expectsPanic": false
+    },
+    {
+      "name": "tests::pairs_swap",
+      "body": "app::tests::pairs_swap",
+      "expectsPanic": false
+    },
+    {
+      "name": "tests::picks_rects",
+      "body": "app::tests::picks_rects",
+      "expectsPanic": false
+    },
+    {
+      "name": "tests::rect_overflows",
+      "body": "app::tests::rect_overflows",
+      "expectsPanic": true
+    },
+    {
+      "name": "tests::tiles_by_zero",
+      "body": "app::tests::tiles_by_zero",
+      "expectsPanic": true
+    },
+    {
+      "name": "tests::tiles_share",
+      "body": "app::tests::tiles_share",
+      "expectsPanic": false
+    }
+  ]
+}

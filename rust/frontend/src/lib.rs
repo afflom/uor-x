@@ -13,6 +13,7 @@ pub mod embed;
 mod error;
 mod expand;
 pub mod fixture;
+pub mod graph;
 mod layouts;
 mod lex;
 mod lift;

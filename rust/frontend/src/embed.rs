@@ -4020,7 +4020,7 @@ pub fn embedding(
     // A library that does not link is named and left out: the crate's
     // calls into it stay its dictionary's, as they are unlinked.
     for (lib, dir) in link {
-        match link_library(lib, root, dir, &linked) {
+        match link_library(lib, &[], root, dir, &linked) {
             Ok(l) => linked.push(l),
             Err(e) => eprintln!("embed: {lib} is not linked: {e}"),
         }
@@ -4694,25 +4694,31 @@ type Modules = Vec<(String, Vec<(String, Embedded)>)>;
 /// naming each other under the library's name (`core::num::<impl
 /// usize>::wrapping_sub`), as the crate's calls print them.
 pub(crate) struct Linked {
-    krate: String,
+    pub(crate) krate: String,
     link: crate::mir::link::CoreLink,
-    every: BTreeMap<String, (String, Embedded)>,
+    pub(crate) every: BTreeMap<String, (String, Embedded)>,
+    /// The build its dumps record.
+    pub(crate) target: DumpTarget,
+    /// How many statics its own dumps hold as globals.
+    pub(crate) globals: usize,
 }
 
-/// The program of the library crate `krate` (core, alloc), dumped under
-/// `dumps`, to link into a crate's ([`Linked`]), with the libraries it
-/// builds on (`earlier`: alloc's core) linked into it: every body of its
-/// own embedded, its key and every key of its own its terms name prefixed
-/// with the crate's name.
+/// The program of the library crate `krate` (core, alloc, or a crate of a
+/// workspace), dumped under `dumps`, to link into a crate's ([`Linked`]),
+/// with the libraries it builds on (`earlier`: alloc's core) linked into
+/// it: every body of its own embedded, its key and every key of its own its
+/// terms name prefixed with the crate's name. `builds_on` names the crates
+/// of `earlier` whose types its bodies make, as [`embedding`]'s does.
 pub(crate) fn link_library(
     krate: &str,
+    builds_on: &[String],
     root: &Path,
     dumps: &Path,
     earlier: &[Linked],
 ) -> Result<Linked, UorustError> {
     // No module of it is the census's: its bodies are the program's alone.
     let none = ["\u{0}".to_string()];
-    let (_, _, program, link) = embed_linked(krate, &[], root, dumps, &none, earlier)?;
+    let (_, _, program, link) = embed_linked(krate, builds_on, root, dumps, &none, earlier)?;
     let theirs = |k: &str| earlier.iter().any(|l| l.every.contains_key(k));
     let own: Vec<(String, (String, Embedded))> = program
         .every
@@ -4750,6 +4756,8 @@ pub(crate) fn link_library(
         krate: krate.to_string(),
         link,
         every,
+        target: program.target,
+        globals: program.globals,
     })
 }
 

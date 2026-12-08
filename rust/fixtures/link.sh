@@ -6,10 +6,10 @@
 # RustLibrary/, <Fixture>Identity, <Fixture>Unit), the JSON to <fixture>/. core's MIR is dumped from rust-src with
 # the pinned toolchain (about 30 s, 28k bodies), into a temporary directory.
 #
-#   ./link.sh            # every fixture of inputs/
+#   ./link.sh            # every fixture of inputs/, then every module graph of ../examples/
 # A fixture is a directory of inputs/: a crate (src/, mir/, perhaps Cargo.toml), embedded beside rust-src's core,
 # alloc and std with core linked; or library/ and mir/, a crate of Rust's own library (library/<crate>/) embedded on
-# its own, as it is the library.
+# its own, as it is the library. A module graph is a cargo workspace of ../examples/ (../examples/graph.mjs).
 # Needs rustup's toolchain that ../frontend/rust-toolchain.toml pins, with rust-src.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -46,4 +46,9 @@ for in in "$here"/inputs/*/; do
   else
     embed "$name" "$in"
   fi
+done
+# Each module graph, a cargo workspace of several crates under ../examples/: every crate its own body modules
+# (<Crate>Mir/), and the library bodies they reach, with core's dump above (../examples/graph.mjs embed).
+for ws in "$here"/../examples/*/; do
+  if [ -f "$ws/Cargo.toml" ]; then node "$here/../examples/graph.mjs" embed "$ws" "$work/core-mir"; fi
 done

@@ -25,7 +25,15 @@ const USAGE: &str = "usage:
   uorx-mir embed <crate> <library-dir> <dumps-dir> <out-dir> --uorust [--only <module>]... [--link <crate>=<dumps>]...
       Write what UORust's `uorust embed` writes, byte for byte, in <out-dir>:
       every body module (<Crate>Mir/), census.toml and bodies.json, with
-      vectors.json and the dumps' tests.json and structure.json.";
+      vectors.json and the dumps' tests.json and structure.json.
+  uorx-mir modules <library-dir> <out-dir> --src <src-dir> [--link <crate>=<dumps>]... --crate <crate>=<dumps>...
+      Embed a program of several crates as a module graph: each --crate (in
+      dependency order, the entry last) as its own body modules
+      (<Crate>Mir/B<hex>) with every path qualified by its crate's name,
+      linked with the --link libraries and the crates before it; the library
+      bodies they reach as RustLibrary/B<hex>; and in <out-dir> modules.json
+      (each crate's bodies, imports and library bodies, the program's
+      parameters, the entry's tests) and structure.json (the entry's).";
 
 /// The stack the embedding runs on: rustc's own (rustc_interface's
 /// `DEFAULT_STACK_SIZE`, the stack rustc compiles on). syn parses the
@@ -132,6 +140,45 @@ fn run(args: &[String]) -> Result<(), String> {
                 }
                 _ => return Err(USAGE.into()),
             }
+            Ok(())
+        }
+        Some("modules") => {
+            let [library, out, rest @ ..] = &args[1..] else {
+                return Err(USAGE.into());
+            };
+            let mut src: Option<PathBuf> = None;
+            let (mut link, mut crates) = (Vec::new(), Vec::new());
+            let mut rest = rest.iter();
+            while let Some(flag) = rest.next() {
+                let value = rest.next().ok_or(USAGE)?;
+                let pair = || {
+                    value
+                        .split_once('=')
+                        .map(|(k, d)| (k.to_string(), PathBuf::from(d)))
+                        .ok_or_else(|| format!("{flag} {value}: not <crate>=<dumps>"))
+                };
+                match flag.as_str() {
+                    "--src" => src = Some(PathBuf::from(value)),
+                    "--link" => link.push(pair()?),
+                    "--crate" => crates.push(pair()?),
+                    _ => return Err(USAGE.into()),
+                }
+            }
+            let src = src.ok_or(USAGE)?;
+            let link: Vec<(&str, &std::path::Path)> = link.iter().map(|(k, d)| (k.as_str(), d.as_path())).collect();
+            let crates: Vec<(&str, &std::path::Path)> = crates.iter().map(|(k, d)| (k.as_str(), d.as_path())).collect();
+            let graph = uorx_mir::graph::write(&PathBuf::from(library), &link, &crates, &src, &PathBuf::from(out))
+                .map_err(|e| e.to_string())?;
+            for c in &graph.crates {
+                println!(
+                    "modules: {} ({} bodies, {} library bodies, imports [{}])",
+                    c.name,
+                    c.bodies.len(),
+                    c.library.len(),
+                    c.imports.join(", ")
+                );
+            }
+            println!("modules: entry {}, {} tests; in {} and {}", graph.entry, graph.tests.len(), src.display(), out);
             Ok(())
         }
         _ => Err(USAGE.into()),

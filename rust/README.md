@@ -9,6 +9,7 @@ Rust enters as MIR (rustc's typed, lowered IR) and is lowered into `core`.
 | `UorXRust.Natives` | `natives mir call : Native`, Rust's answer to a core `Outcome.native` stop (first-order, and reading no fuel); `turnAfter`, what follows one step of Rust on core's held top frame (`Eval::stepFrame`), with a native stop answered at once (`Eval::nativeMoved`) and a call of a body the lowered program lacks but the MIR program has lowered then and stepped again; it gives the next `Turn` (`step`: the program, grown, the store, the held frame and its block; `spend`: what the next unit of fuel gives; `stop`: the outcome), so the store is folded only where core folds it; `runAfter` (the run on from a step's `Moved`: one that advanced in its block steps again at once, any other becomes its turn), `runTurn` (the run from a turn) and `runRust`, the run over those turns, from the entry body alone, so a run lowers only the bodies it calls (`runFrom`: the run from a lowered program and its entry body); `observe` (core outcome back to a MIR outcome; a `uor.load` effect reads as `unlinked path`) and `evaluate`, the MIR evaluator through core; `continueWith fuel mir program store`, the run going on from a store that waited on `uor.load [text path]` once the `Mir.Body` from the store has joined both programs (`withMirBody`, `Eval::withBody`). A Mir step inside a native that misses a body stops with `uor.load` too. |
 | `UorXRust.Testing` | `runOne`: a unit's `#[test]` (`Structure.Test`) run through `runRust`, read by `UorXCore.Census.passes`; the tally's session (`start`, `measure`), which lowers each fixture's program once (`Lower::lower`) and runs every trial of it from that lowering (`runLowered`, and `lowerOnce` for the bodies a run loads on demand); the records `Case` (name, body, arguments) and `Fixture` (name, program, cases, tests) that list the fixtures. |
 | `UorXRust.Smoke` | Three identity theorems on a small program, `Natives::evaluate f p path args = Mir::evaluate f p path args`, proved by `reflexivity{}` (kernel evaluation). |
+| examples | Programs of several crates as κ module graphs (`<Crate>Mir/` per crate); see "Module graphs" below. |
 | fixtures | Per fixture, `<Mod>Mir/` (the crate's bodies), `<Mod>Identity` (its programs and cases), `<Mod>Unit` (a unit's tests and structure) and `<Mod>Theorems` (the identity theorems and the tests that pass); `RustLibrary/` (the library bodies they reach); `RustFixtures` (every fixture, as the tally reads them). See below. |
 
 ## What lowers to core, and what stays Rust's
@@ -163,6 +164,48 @@ unit traps. A unit's own tests (`fixtures/<fx>/structure.json`) run with
 them, each expecting a panic or not, and each must pass exactly when the
 tally's does. All 208 identity cases and accept's 6 unit tests give the
 tally's outcome.
+
+## Module graphs
+
+A program of several crates runs from a graph of κ modules, one per crate,
+linked by κ (`../app/host/modules.mjs`). `examples/` holds cargo workspaces
+of such programs; `examples/shapes` is three no_std crates: `measure` (a
+trait, a generic function and a generic struct with a method), `shapes`
+(measure's trait implemented for its types, measure's generic called from
+it) and `app` (its own implementation of the trait, measure's generics at
+shapes' types, and `#[test]`s whose panics are raised in measure or shapes).
+
+* `node examples/graph.mjs embed WORKSPACE [CORE_DUMPS]` reads the workspace
+  through `cargo metadata` (its entry: the one member no other member
+  depends on; its crates: those the entry reaches, each after the crates it
+  depends on), dumps each crate's MIR (the entry's with its tests) and
+  embeds them together, `uorx-mir modules` (`frontend/src/graph.rs`): each
+  crate is linked as a library (as core is) with core and the crates before
+  it, so every body path is qualified by its crate's name
+  (`measure::pick`, `app::tests::floors_add`) and a call into another crate
+  names the path that crate's module defines. It writes each crate's bodies
+  to `src/<Crate>Mir/B<hex>.lex.tex`, the core bodies they reach to
+  `src/RustLibrary/`, and `modules.json` (per crate: its bodies, its imports
+  from cargo's resolve, the library bodies it reaches; the program's
+  parameters from the entry's `target.toml`; the entry's tests, qualified)
+  and `structure.json` beside the workspace. `fixtures/link.sh` runs it for
+  every workspace after the fixtures, so RustLibrary holds what both reach;
+  `authoring/fixtures.py` keeps those modules out of the model scope.
+* `node examples/graph.mjs run CATALOG STORE [WORKSPACE...]` stores each
+  crate as a `uor-x/kappa-module/1` (its bodies packed from LexLean's
+  snapshot of the fixtures project, each body's `loads` the paths its MIR's
+  `Callee.body`, `Callee.instance`, `Callee.constant` and `Const.function`
+  name in the IR), links the modules from the entry against the catalog's
+  rust library (RustLibrary's index is the base), and runs the entry's
+  tests on the guest as one unit whose program holds no body: each test's
+  body and all it reaches load from the graph. Each test's verdict is
+  compared with `cargo test`'s on the same workspace (libtest's JSON
+  events). `tools/roots.sh` runs it after `fixtures/guest.mjs`.
+
+Not yet: a trait method called at a generic type (`<T as Trait>::m` in a
+generic body) is left to the program's dictionary, which binds one name to
+one body for the whole program, so it runs `unlinked`; statics are one
+crate's (the front end refuses a graph where two crates hold statics).
 
 ## Fuel
 

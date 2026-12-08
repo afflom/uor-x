@@ -42,6 +42,26 @@ With `--uorust` it writes what `uorust embed` writes in `<out-dir>`
 (`<Crate>Mir/`, `census.toml`, `bodies.json`) with `vectors.json` and the
 dumps' `tests.json` and `structure.json`.
 
-`../fixtures/link.sh` writes the package's fixtures; `../fixtures/check.sh`
+    uorx-mir modules <library-dir> <out-dir> --src <src-dir> [--link <crate>=<dumps>]... --crate <crate>=<dumps>...
+
+`modules` (`src/graph.rs`, uor-x's own) embeds a program of several crates
+as uor-x's module graph: the `--crate`s in dependency order, the entry
+last, each linked as a library (as `--link` links core) with the `--link`
+libraries and the crates before it, so every body path is qualified by its
+crate's name and a call into another crate names that crate's body. What
+a crate depends on is read from its dumps' `structure.json` (cargo
+metadata); a crate must come after those it depends on. It writes each
+crate's bodies as `<src-dir>/<Crate>Mir/B<hex>.lex.tex`, the `--link`
+bodies they reach as `<src-dir>/RustLibrary/B<hex>.lex.tex`, and in
+`<out-dir>` (whose name is the graph's) `modules.json` (the graph's name
+and unit prefix, the entry, the program's parameters from the entry's
+`target.toml`, per crate its bodies, imports and library bodies, and the
+entry's tests with qualified bodies) and `structure.json` (the entry's,
+one module per crate). `<library-dir>` is laid out as for `embed`, with
+each crate beside core, and each crate also where its dumps' spans name
+it from `<library-dir>`'s parent (a workspace member's path from the
+workspace root): `../examples/graph.mjs embed` makes that layout.
+
+`../fixtures/link.sh` writes the package's fixtures and module graphs; `../fixtures/check.sh`
 embeds core-bool and walk with `--uorust` and compares them with UORust's
 own output by `cmp`.

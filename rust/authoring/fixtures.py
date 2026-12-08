@@ -19,12 +19,15 @@ alone, never from module text, this writes:
   (fixtures/tally.mjs) runs. Units never carry it: a unit ships its Identity module, not this.
 - lexlean.toml (the model), laws.lexlean.toml (the model and RustLaws) and
   fixtures.lexlean.toml (every module but the laws), by tools/project.py. The
-  model is every module of src/ that no fixture's data names as written for it.
+  model is every module of src/ that no fixture's data names as written for it,
+  nor any module graph's (examples/<workspace>/modules.json, which
+  examples/graph.mjs embed writes: each crate's body modules and the library
+  bodies they reach).
 """
 import json, pathlib, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SRC, FIX = ROOT / 'src', ROOT / 'fixtures'
+SRC, FIX, EXAMPLES = ROOT / 'src', ROOT / 'fixtures', ROOT / 'examples'
 sys.path.insert(0, str(ROOT.parent / 'tools'))
 from project import GLOSSARIES, TITLE, string_literal, write  # noqa: E402
 
@@ -68,6 +71,17 @@ def written(fixture):
     files = {str(pathlib.Path(SRC.name) / b['file']) for b in json.loads((FIX / fixture['name'] / 'bodies.json').read_text())}
     unit = ['Unit'] if (FIX / fixture['name'] / 'structure.json').exists() else []
     return files | {entry(fixture['module'] + kind) for kind in ['Identity', 'Theorems'] + unit}
+
+
+def graphs():
+    """Every module graph examples/graph.mjs embedded: each workspace's modules.json."""
+    return [json.loads(p.read_text()) for p in sorted(EXAMPLES.glob('*/modules.json'))]
+
+
+def graph_written(graph):
+    """The modules the front end wrote for a module graph: each crate's bodies and the library bodies they reach."""
+    return {str(pathlib.Path(SRC.name) / b['file']) for c in graph['crates'] for b in c['bodies']} | {
+        entry(l['module']) for c in graph['crates'] for l in c['library']}
 
 
 def cons(items, ty):
@@ -130,7 +144,7 @@ def main():
     (SRC / (INDEX + '.lex.tex')).write_text(module(INDEX, ['Testing', 'UorXCore.Structure'] + [f['module'] + 'Identity' for f in found], [
         'definition{\n  name: fixtures,\n  parameters: [],\n  result: (List Testing::Fixture),\n  body: %s\n}' % listed]))
     every = sorted(str(p.relative_to(ROOT)) for p in SRC.rglob('*.lex.tex'))
-    generated = set().union({entry(INDEX)}, *map(written, found))
+    generated = set().union({entry(INDEX)}, *map(written, found), *map(graph_written, graphs()))
     model = [e for e in every if e not in generated and e != entry(LAWS)]
     write(ROOT / 'lexlean.toml', 'uor-x-rust', 'UorXRust', model, CORE)
     write(ROOT / 'laws.lexlean.toml', 'uor-x-rust-laws', 'UorXRust', model + [entry(LAWS)], CORE, '.lexlean-laws', 'laws.lexlean.lock')

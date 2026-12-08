@@ -1,0 +1,5 @@
+# A program of three crates, each compiled to its own κ module and linked by κ (../graph.mjs): app uses shapes and
+# measure, shapes uses measure. Every crate is no_std and has no dependency outside the workspace.
+[workspace]
+members = ["measure", "shapes", "app"]
+resolver = "2"
