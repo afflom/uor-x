@@ -1267,10 +1267,10 @@ impl CoreLink {
 mod link_tests {
     use super::*;
 
-    /// The link of core's `bool` dumps in `tests/fixtures/core`, read at
+    /// The link of core's `bool` dumps in `rust/fixtures/inputs/core-bool`, read at
     /// run time, with the declarations of its `library/core/src`.
     fn bool_link() -> CoreLink {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/core");
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/inputs/core-bool");
         let dir = root.join("mir/bool");
         let mut texts: Vec<(String, String)> = std::fs::read_dir(&dir)
             .expect("reads the dumps")

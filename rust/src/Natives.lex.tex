@@ -20,7 +20,7 @@ definition{
   name: coreBodyOf,
   parameters: [program : UorXCore.Syntax::Program, path : String],
   result: UorXCore.Syntax::Body,
-  body: (if (prim equal path "" : Bool) then (project (UorXCore.Eval::globalsFrame 0) body) else (match (UorXCore.Eval::findBody (project program bodies) path)
+  body: (if (prim equal path "" : Bool) then (project (UorXCore.Eval::globalsFrame (project program globals)) body) else (match (UorXCore.Eval::findBody (project program bodies) path)
     | Option.some found => found
     | Option.none => (record UorXCore.Syntax::Body {path := path, arity := 0, locals := (nil UorXCore.Syntax::Ty), blocks := (nil UorXCore.Syntax::Block), entry := 0, tracked := (ctor Option.none [Bool])})))
 }

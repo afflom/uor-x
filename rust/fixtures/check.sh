@@ -4,7 +4,7 @@
 # body module and the census with UORust's own `uorust embed` output, byte
 # for byte.
 #
-#   UORUST=/root/src/UORust/target/release/uorust ./check.sh
+#   UORUST=<UORust>/target/release/uorust ./check.sh
 #
 # Needs rustup's 1.97.1 toolchain with rust-src (walk's library is rust-src's
 # core, alloc and std beside the crate). Set REDUMP=1 to dump walk's MIR again.
@@ -12,7 +12,7 @@ set -euo pipefail
 # The fixtures themselves, with core linked, are written by link.sh.
 here=$(cd "$(dirname "$0")" && pwd)
 frontend="$here/../frontend"
-uorust=${UORUST:-/root/src/UORust/target/release/uorust}
+uorust=${UORUST:?"set UORUST to the uorust binary of UORust f4332bf (frontend/NOTICE)"}
 port="$frontend/target/release/uorx-mir"
 (cd "$frontend" && cargo +1.97.1 build --release -q)
 work=$(mktemp -d)

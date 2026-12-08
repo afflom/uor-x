@@ -1,5 +1,5 @@
 //! The port's embedding of UORust's `tests/fixtures/core` (core's `bool`
-//! bodies) against the committed fixture `rust/fixtures/core-bool`, which
+//! bodies, `rust/fixtures/inputs/core-bool`) against the committed fixture `rust/fixtures/core-bool`, which
 //! `rust/fixtures/check.sh` compares with UORust's own output, and as the
 //! rust package's fixture (`src/CoreMir`, `src/CoreBoolIdentity`).
 
@@ -8,34 +8,23 @@ use std::path::PathBuf;
 #[test]
 fn the_core_bool_fixture_is_reproduced_byte_for_byte() {
     let here = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let fixture = here.join("tests/fixtures/core");
+    let fixture = here.join("../fixtures/inputs/core-bool");
     let work = std::env::temp_dir().join(format!("uorx-mir-embed-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&work);
-    // No target.toml beside the dumps: refused, as UORust refuses it.
-    let refused = uorx_mir::embed::embed(
-        "core",
-        &fixture.join("library"),
-        &fixture.join("mir"),
-        &work.join("out"),
-        &[],
-    );
-    assert!(
-        matches!(refused, Err(uorx_mir::UorustError::Malformed { .. })),
-        "{refused:?}"
-    );
     let dumps = work.join("mir");
     std::fs::create_dir_all(dumps.join("bool")).unwrap();
     for entry in std::fs::read_dir(fixture.join("mir/bool")).unwrap() {
         let entry = entry.unwrap();
         std::fs::copy(entry.path(), dumps.join("bool").join(entry.file_name())).unwrap();
     }
-    // The target and checks UORust dumped these bodies with
-    // (rust/fixtures/inputs/core-bool/mir/target.toml).
-    std::fs::copy(
-        here.join("../fixtures/inputs/core-bool/mir/target.toml"),
-        dumps.join("target.toml"),
-    )
-    .unwrap();
+    // No target.toml beside the dumps: refused, as UORust refuses it.
+    let refused = uorx_mir::embed::embed("core", &fixture.join("library"), &dumps, &work.join("out"), &[]);
+    assert!(
+        matches!(refused, Err(uorx_mir::UorustError::Malformed { .. })),
+        "{refused:?}"
+    );
+    // The target and checks UORust dumped these bodies with.
+    std::fs::copy(fixture.join("mir/target.toml"), dumps.join("target.toml")).unwrap();
     let out = work.join("out");
     let embedding =
         uorx_mir::embed::embed("core", &fixture.join("library"), &dumps, &out, &[]).unwrap();

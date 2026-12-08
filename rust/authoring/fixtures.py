@@ -26,7 +26,7 @@ import json, pathlib, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC, FIX = ROOT / 'src', ROOT / 'fixtures'
 sys.path.insert(0, str(ROOT.parent / 'tools'))
-from project import GLOSSARIES, TITLE, write  # noqa: E402
+from project import GLOSSARIES, TITLE, string_literal, write  # noqa: E402
 
 HEAD = '\\begin{lexlean}{%s}\n' + GLOSSARIES + '%s\\title{' + TITLE + '}\n\\begin{semanticmodule}\n'
 TAIL = '\\end{semanticmodule}\n\\end{lexlean}\n'
@@ -79,7 +79,7 @@ def tests_of(fixture):
     structure = FIX / fixture['name'] / 'structure.json'
     tests = json.loads(structure.read_text())['tests'] if structure.exists() else []
     return ['(record %sTest {name := %s, body := %s, expectsPanic := %s})' % (
-        STRUCTURE, json.dumps(t['name']), json.dumps(t['body']), boolean(t['expectsPanic'])) for t in tests]
+        STRUCTURE, string_literal(t['name']), string_literal(t['body']), boolean(t['expectsPanic'])) for t in tests]
 
 
 def cases_of(fixture):
@@ -97,7 +97,7 @@ def theorems(fixture, fuels, unmeasured):
         if fuel is None:
             unmeasured.append('%s %s' % (fx, case['theorem']))
             continue
-        path, args = json.dumps(case['body']), '(%s::%s)' % (identity, case['arguments'])
+        path, args = string_literal(case['body']), '(%s::%s)' % (identity, case['arguments'])
         declarations.append(theorem(case['theorem'], '((Natives::evaluate %d %s %s %s) = (Mir::evaluate %d %s %s %s))' % (
             fuel, program, path, args, fuel, program, path, args)))
     tests = tests_of(fixture)
@@ -116,9 +116,9 @@ def record(fixture):
     """The fixture as a Testing::Fixture: its program, one Case per identity case, its unit tests."""
     identity = fixture['module'] + 'Identity'
     runs = ['(record Testing::Case {name := %s, body := %s, arguments := (%s::%s)})' % (
-        json.dumps(c['theorem']), json.dumps(c['body']), identity, c['arguments']) for c in cases_of(fixture)]
+        string_literal(c['theorem']), string_literal(c['body']), identity, c['arguments']) for c in cases_of(fixture)]
     return '(record Testing::Fixture {name := %s, program := (%s::program), runs := %s, tests := %s})' % (
-        json.dumps(fixture['name']), identity, cons(runs, 'Testing::Case'), cons(tests_of(fixture), STRUCTURE + 'Test'))
+        string_literal(fixture['name']), identity, cons(runs, 'Testing::Case'), cons(tests_of(fixture), STRUCTURE + 'Test'))
 
 
 def main():

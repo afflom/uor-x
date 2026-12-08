@@ -12,24 +12,52 @@ definition{
   body: (record Mir::Program {bodies := (cons (record Mir::Body {path := "f", arity := 2, locals := (cons (ctor Mir::Ty.int 8 false) (cons (ctor Mir::Ty.int 8 false) (cons (ctor Mir::Ty.int 8 false) (cons (ctor Mir::Ty.other "(u8, bool)") (nil Mir::Ty))))), blocks := (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.assign (record Mir::Place {base := 3, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.binary (ctor Mir::BinOp.addWithOverflow) (ctor Mir::Operand.copy (record Mir::Place {base := 1, projection := (nil Mir::Proj)})) (ctor Mir::Operand.copy (record Mir::Place {base := 2, projection := (nil Mir::Proj)})))) (nil Mir::Statement)), terminator := (ctor Mir::Terminator.assert (ctor Mir::Operand.move (record Mir::Place {base := 3, projection := (cons (ctor Mir::Proj.field 1) (nil Mir::Proj))})) false (ctor Mir::AssertKind.overflow) 1)}) (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.assign (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.value (ctor Mir::Operand.move (record Mir::Place {base := 3, projection := (cons (ctor Mir::Proj.field 0) (nil Mir::Proj))})))) (nil Mir::Statement)), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])}) (nil Mir::Body)), dictionary := (nil Mir::Binding), ubChecks := false, contractChecks := false, overflowChecks := true, pointerWidth := 64, bigEndian := false, globals := 0})
 }
 
+definition{
+  name: addSteps,
+  parameters: [],
+  result: Nat,
+  body: 4
+}
+
 theorem{
   name: addAgrees,
   parameters: [],
-  statement: ((Natives::evaluate 50 (add8) "f" (cons (ctor Mir::Value.int 8 false 20) (cons (ctor Mir::Value.int 8 false 22) (nil Mir::Value)))) = (Mir::evaluate 50 (add8) "f" (cons (ctor Mir::Value.int 8 false 20) (cons (ctor Mir::Value.int 8 false 22) (nil Mir::Value))))),
+  statement: ((Natives::evaluate (addSteps) (add8) "f" (cons (ctor Mir::Value.int 8 false 20) (cons (ctor Mir::Value.int 8 false 22) (nil Mir::Value)))) = (Mir::evaluate (addSteps) (add8) "f" (cons (ctor Mir::Value.int 8 false 20) (cons (ctor Mir::Value.int 8 false 22) (nil Mir::Value))))),
   proof: reflexivity{}
 }
 
 theorem{
   name: addReturns,
   parameters: [],
-  statement: ((Natives::evaluate 50 (add8) "f" (cons (ctor Mir::Value.int 8 false 20) (cons (ctor Mir::Value.int 8 false 22) (nil Mir::Value)))) = (ctor Mir::Outcome.returned (ctor Mir::Value.int 8 false 42))),
+  statement: ((Natives::evaluate (addSteps) (add8) "f" (cons (ctor Mir::Value.int 8 false 20) (cons (ctor Mir::Value.int 8 false 22) (nil Mir::Value)))) = (ctor Mir::Outcome.returned (ctor Mir::Value.int 8 false 42))),
   proof: reflexivity{}
+}
+
+theorem{
+  name: addFuelRunsOut,
+  parameters: [],
+  statement: ((Natives::evaluate (prim subtract (addSteps) 1 : Nat) (add8) "f" (cons (ctor Mir::Value.int 8 false 20) (cons (ctor Mir::Value.int 8 false 22) (nil Mir::Value)))) = (ctor Mir::Outcome.exhausted)),
+  proof: reflexivity{}
+}
+
+definition{
+  name: overflowSteps,
+  parameters: [],
+  result: Nat,
+  body: 2
 }
 
 theorem{
   name: overflowAgrees,
   parameters: [],
-  statement: ((Natives::evaluate 50 (add8) "f" (cons (ctor Mir::Value.int 8 false 200) (cons (ctor Mir::Value.int 8 false 100) (nil Mir::Value)))) = (ctor Mir::Outcome.panicked (ctor Mir::AssertKind.overflow))),
+  statement: ((Natives::evaluate (overflowSteps) (add8) "f" (cons (ctor Mir::Value.int 8 false 200) (cons (ctor Mir::Value.int 8 false 100) (nil Mir::Value)))) = (ctor Mir::Outcome.panicked (ctor Mir::AssertKind.overflow))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: overflowFuelRunsOut,
+  parameters: [],
+  statement: ((Natives::evaluate (prim subtract (overflowSteps) 1 : Nat) (add8) "f" (cons (ctor Mir::Value.int 8 false 200) (cons (ctor Mir::Value.int 8 false 100) (nil Mir::Value)))) = (ctor Mir::Outcome.exhausted)),
   proof: reflexivity{}
 }
 \end{semanticmodule}
