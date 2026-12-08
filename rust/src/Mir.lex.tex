@@ -747,35 +747,35 @@ definition{
 
 definition{
   name: evalArithmetic,
-  parameters: [op : BinOp, bits : Nat, signed : Bool, a : Nat, b : Nat, amount : Signed],
+  parameters: [op : BinOp, bits : Nat, signed : Bool, a : Nat, b : Nat, shiftBits : Nat, shiftSigned : Bool, shift : Nat],
   result: Evaluated,
-  body: (let x : Signed := (signedOf bits signed a); (let y : Signed := (signedOf bits signed b); (match op
-    | BinOp.add => (ctor Evaluated.found (intValue bits signed (signedAdd x y)))
-    | BinOp.addUnchecked => (exactValue bits signed (signedAdd x y))
-    | BinOp.addWithOverflow => (flaggedValue bits signed (signedAdd x y))
-    | BinOp.sub => (ctor Evaluated.found (intValue bits signed (signedAdd x (signedNegate y))))
-    | BinOp.subUnchecked => (exactValue bits signed (signedAdd x (signedNegate y)))
-    | BinOp.subWithOverflow => (flaggedValue bits signed (signedAdd x (signedNegate y)))
-    | BinOp.mul => (ctor Evaluated.found (intValue bits signed (signedMultiply x y)))
-    | BinOp.mulUnchecked => (exactValue bits signed (signedMultiply x y))
-    | BinOp.mulWithOverflow => (flaggedValue bits signed (signedMultiply x y))
-    | BinOp.div => (evalDivide bits signed x y false)
-    | BinOp.rem => (evalDivide bits signed x y true)
+  body: (match op
+    | BinOp.add => (ctor Evaluated.found (intValue bits signed (signedAdd (signedOf bits signed a) (signedOf bits signed b))))
+    | BinOp.addUnchecked => (exactValue bits signed (signedAdd (signedOf bits signed a) (signedOf bits signed b)))
+    | BinOp.addWithOverflow => (flaggedValue bits signed (signedAdd (signedOf bits signed a) (signedOf bits signed b)))
+    | BinOp.sub => (ctor Evaluated.found (intValue bits signed (signedAdd (signedOf bits signed a) (signedNegate (signedOf bits signed b)))))
+    | BinOp.subUnchecked => (exactValue bits signed (signedAdd (signedOf bits signed a) (signedNegate (signedOf bits signed b))))
+    | BinOp.subWithOverflow => (flaggedValue bits signed (signedAdd (signedOf bits signed a) (signedNegate (signedOf bits signed b))))
+    | BinOp.mul => (ctor Evaluated.found (intValue bits signed (signedMultiply (signedOf bits signed a) (signedOf bits signed b))))
+    | BinOp.mulUnchecked => (exactValue bits signed (signedMultiply (signedOf bits signed a) (signedOf bits signed b)))
+    | BinOp.mulWithOverflow => (flaggedValue bits signed (signedMultiply (signedOf bits signed a) (signedOf bits signed b)))
+    | BinOp.div => (evalDivide bits signed (signedOf bits signed a) (signedOf bits signed b) false)
+    | BinOp.rem => (evalDivide bits signed (signedOf bits signed a) (signedOf bits signed b) true)
     | BinOp.bitXor => (ctor Evaluated.found (ctor Value.int bits signed (UorXCore.Bits::bitsXor bits a b)))
     | BinOp.bitAnd => (ctor Evaluated.found (ctor Value.int bits signed (UorXCore.Bits::bitsAnd bits a b)))
     | BinOp.bitOr => (ctor Evaluated.found (ctor Value.int bits signed (UorXCore.Bits::bitsOr bits a b)))
-    | BinOp.shl => (ctor Evaluated.found (ctor Value.int bits signed (UorXCore.Bits::wrapBits bits (prim multiply a (UorXCore.Bits::pow2 (prim remainder (reprOf bits amount) bits 0 : Nat)) : Nat))))
-    | BinOp.shlUnchecked => (if ((not (project amount negative)) && (((project amount magnitude) + 1) <=? bits)) then (ctor Evaluated.found (ctor Value.int bits signed (UorXCore.Bits::wrapBits bits (prim multiply a (UorXCore.Bits::pow2 (project amount magnitude)) : Nat)))) else (ctor Evaluated.stop (ctor Outcome.ub "an unchecked shift by the width or more")))
-    | BinOp.shr => (ctor Evaluated.found (ctor Value.int bits signed (UorXCore.Bits::shiftRight bits signed a (prim remainder (reprOf bits amount) bits 0 : Nat))))
-    | BinOp.shrUnchecked => (if ((not (project amount negative)) && (((project amount magnitude) + 1) <=? bits)) then (ctor Evaluated.found (ctor Value.int bits signed (UorXCore.Bits::shiftRight bits signed a (project amount magnitude)))) else (ctor Evaluated.stop (ctor Outcome.ub "an unchecked shift by the width or more")))
+    | BinOp.shl => (ctor Evaluated.found (ctor Value.int bits signed (UorXCore.Bits::wrapBits bits (prim multiply a (UorXCore.Bits::pow2 (prim remainder (reprOf bits (signedOf shiftBits shiftSigned shift)) bits 0 : Nat)) : Nat))))
+    | BinOp.shlUnchecked => (let amount : Signed := (signedOf shiftBits shiftSigned shift); (if ((not (project amount negative)) && (((project amount magnitude) + 1) <=? bits)) then (ctor Evaluated.found (ctor Value.int bits signed (UorXCore.Bits::wrapBits bits (prim multiply a (UorXCore.Bits::pow2 (project amount magnitude)) : Nat)))) else (ctor Evaluated.stop (ctor Outcome.ub "an unchecked shift by the width or more"))))
+    | BinOp.shr => (ctor Evaluated.found (ctor Value.int bits signed (UorXCore.Bits::shiftRight bits signed a (prim remainder (reprOf bits (signedOf shiftBits shiftSigned shift)) bits 0 : Nat))))
+    | BinOp.shrUnchecked => (let amount : Signed := (signedOf shiftBits shiftSigned shift); (if ((not (project amount negative)) && (((project amount magnitude) + 1) <=? bits)) then (ctor Evaluated.found (ctor Value.int bits signed (UorXCore.Bits::shiftRight bits signed a (project amount magnitude)))) else (ctor Evaluated.stop (ctor Outcome.ub "an unchecked shift by the width or more"))))
     | BinOp.eq => (compareRepr op bits signed a b)
     | BinOp.lt => (compareRepr op bits signed a b)
     | BinOp.le => (compareRepr op bits signed a b)
     | BinOp.ne => (compareRepr op bits signed a b)
     | BinOp.ge => (compareRepr op bits signed a b)
     | BinOp.gt => (compareRepr op bits signed a b)
-    | BinOp.cmp => (evalCompare op x y)
-    | BinOp.offset => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp::Offset")))))
+    | BinOp.cmp => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
+    | BinOp.offset => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp::Offset")))
 }
 
 definition{
@@ -817,7 +817,7 @@ definition{
   result: Evaluated,
   body: (match a
     | Value.int bits signed x => (match b
-      | Value.int bitsB signedB y => (evalArithmetic op bits signed x (if (bits =? bitsB) then y else (UorXCore.Bits::wrapBits bits y)) (signedOf bitsB signedB y))
+      | Value.int bitsB signedB y => (evalArithmetic op bits signed x (if (bits =? bitsB) then y else (UorXCore.Bits::wrapBits bits y)) bitsB signedB y)
       | Value.boolean q => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
       | Value.character q => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
       | Value.unit => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
