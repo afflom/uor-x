@@ -1091,9 +1091,21 @@ fn signed(n: i128) -> String {
     )
 }
 
-/// A LexLean string literal of `text`, every character kept: a quote and a
-/// backslash escaped, and a control character and `%` (which LexLean's TeX
-/// surface reserves) written as their `\\u` escape.
+/// The line and paragraph separators (U+2028, U+2029, as ECMA-262's
+/// LineTerminator names them), which LexLean refuses raw in a string.
+const LINE_SEPARATORS: [char; 2] = ['\u{2028}', '\u{2029}'];
+
+/// The radix of a `\\u` escape's digits (the `x` format's).
+const HEX_RADIX: u16 = 16;
+
+/// The digits of a `\\u` escape: one UTF-16 code unit, the largest spelled.
+const ESCAPE_DIGITS: usize = (u16::MAX.ilog(HEX_RADIX) + 1) as usize;
+
+/// A LexLean string literal of `text`, every character kept (LexLean
+/// SPEC.md, the surface lexer's quoted string; tools/project.py
+/// `string_literal` writes the same): a quote and a backslash escaped, and
+/// `%` (which LexLean's TeX surface reserves), a control character (C0, C1
+/// and DEL) and a line or paragraph separator written as their `\\u` escape.
 pub(crate) fn mir_string(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);
     out.push('"');
@@ -1101,10 +1113,10 @@ pub(crate) fn mir_string(text: &str) -> String {
         match c {
             '"' => out.push_str("\\\""),
             '\\' => out.push_str("\\\\"),
-            c if c == '%' || c.is_control() => {
+            c if c == '%' || c.is_control() || LINE_SEPARATORS.contains(&c) => {
                 let mut units = [0u16; 2];
                 for u in c.encode_utf16(&mut units) {
-                    let _ = write!(out, "\\u{u:04x}");
+                    let _ = write!(out, "\\u{u:0ESCAPE_DIGITS$x}");
                 }
             }
             c => out.push(c),
