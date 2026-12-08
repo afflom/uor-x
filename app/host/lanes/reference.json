@@ -1,0 +1,1776 @@
+{
+ "schema": "uor-x/packed-layout/1",
+ "bool": [
+  "false",
+  "true"
+ ],
+ "option": [
+  "none",
+  "some"
+ ],
+ "types": {
+  "Rule::Ty": {
+   "constructors": [
+    [
+     "integer",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "bool"
+      }
+     ]
+    ],
+    [
+     "float",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "boolean",
+     []
+    ],
+    [
+     "address",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ]
+   ]
+  },
+  "Rule::Value": {
+   "constructors": [
+    [
+     "word",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "pointer",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "loose",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ]
+   ]
+  },
+  "Rule::Fault": {
+   "constructors": [
+    [
+     "unreachable",
+     []
+    ],
+    [
+     "noBlock",
+     []
+    ],
+    [
+     "noRegister",
+     []
+    ],
+    [
+     "noChannel",
+     []
+    ],
+    [
+     "noCandidate",
+     []
+    ],
+    [
+     "noAllocation",
+     []
+    ],
+    [
+     "outOfBounds",
+     []
+    ],
+    [
+     "notAWord",
+     []
+    ],
+    [
+     "notAPointer",
+     []
+    ],
+    [
+     "exposedAddress",
+     []
+    ],
+    [
+     "uninitialized",
+     []
+    ],
+    [
+     "readOnly",
+     []
+    ],
+    [
+     "freed",
+     []
+    ],
+    [
+     "terminated",
+     []
+    ],
+    [
+     "notUnwinding",
+     []
+    ]
+   ]
+  },
+  "Rule::Outcome": {
+   "constructors": [
+    [
+     "ok",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Value"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "raised",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Value"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "faulted",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Fault"
+       },
+       "arguments": []
+      }
+     ]
+    ]
+   ]
+  },
+  "Rule::Op1": {
+   "constructors": [
+    [
+     "not",
+     []
+    ],
+    [
+     "neg",
+     []
+    ],
+    [
+     "abs",
+     []
+    ],
+    [
+     "popcount",
+     []
+    ],
+    [
+     "leadingZeros",
+     []
+    ],
+    [
+     "trailingZeros",
+     []
+    ],
+    [
+     "swapBytes",
+     []
+    ],
+    [
+     "reverseBits",
+     []
+    ],
+    [
+     "sqrt",
+     []
+    ],
+    [
+     "ceil",
+     []
+    ],
+    [
+     "floor",
+     []
+    ],
+    [
+     "trunc",
+     []
+    ],
+    [
+     "nearest",
+     []
+    ],
+    [
+     "convert",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Ty"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "bitcast",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Ty"
+       },
+       "arguments": []
+      }
+     ]
+    ]
+   ]
+  },
+  "Rule::Op2": {
+   "constructors": [
+    [
+     "add",
+     []
+    ],
+    [
+     "sub",
+     []
+    ],
+    [
+     "mul",
+     []
+    ],
+    [
+     "div",
+     []
+    ],
+    [
+     "rem",
+     []
+    ],
+    [
+     "min",
+     []
+    ],
+    [
+     "max",
+     []
+    ],
+    [
+     "and",
+     []
+    ],
+    [
+     "or",
+     []
+    ],
+    [
+     "xor",
+     []
+    ],
+    [
+     "shl",
+     []
+    ],
+    [
+     "shr",
+     []
+    ],
+    [
+     "rotl",
+     []
+    ],
+    [
+     "rotr",
+     []
+    ],
+    [
+     "copySign",
+     []
+    ],
+    [
+     "eq",
+     []
+    ],
+    [
+     "ne",
+     []
+    ],
+    [
+     "lt",
+     []
+    ],
+    [
+     "le",
+     []
+    ],
+    [
+     "gt",
+     []
+    ],
+    [
+     "ge",
+     []
+    ],
+    [
+     "cmp",
+     []
+    ],
+    [
+     "addOverflows",
+     []
+    ],
+    [
+     "subOverflows",
+     []
+    ],
+    [
+     "mulOverflows",
+     []
+    ]
+   ]
+  },
+  "Rule::Op3": {
+   "constructors": [
+    [
+     "fma",
+     []
+    ],
+    [
+     "select",
+     []
+    ]
+   ]
+  },
+  "Rule::Operand": {
+   "constructors": [
+    [
+     "register",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "constant",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Value"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "lane",
+     []
+    ]
+   ]
+  },
+  "Rule::Stmt": {
+   "constructors": [
+    [
+     "unary",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Op1"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Ty"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "binary",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Op2"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Ty"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "ternary",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Op3"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Ty"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "pick",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "lookup",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "Rule",
+         "name": "Value"
+        },
+        "arguments": []
+       }
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "allocate",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "free",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "advance",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Ty"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "address",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "withAddress",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "fromAddress",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "load",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Ty"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "store",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Ty"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "copy",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "fill",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "compare",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Ty"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "caught",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ]
+   ]
+  },
+  "Rule::Arm": {
+   "fields": [
+    [
+     "value",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "target",
+     {
+      "kind": "nat"
+     }
+    ]
+   ]
+  },
+  "Rule::Unwind": {
+   "constructors": [
+    [
+     "continue",
+     []
+    ],
+    [
+     "cleanup",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "terminate",
+     []
+    ],
+    [
+     "unreachable",
+     []
+    ]
+   ]
+  },
+  "Rule::Term": {
+   "constructors": [
+    [
+     "goto",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "branch",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "switch",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "Rule",
+         "name": "Arm"
+        },
+        "arguments": []
+       }
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "call",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "Rule",
+         "name": "Operand"
+        },
+        "arguments": []
+       }
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Unwind"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "dispatch",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "nat"
+       }
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "Rule",
+         "name": "Operand"
+        },
+        "arguments": []
+       }
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Unwind"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "effect",
+     [
+      {
+       "kind": "string"
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "Rule",
+         "name": "Operand"
+        },
+        "arguments": []
+       }
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "return",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "raise",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "resumeUnwind",
+     []
+    ],
+    [
+     "unreachable",
+     []
+    ]
+   ]
+  },
+  "Rule::Block": {
+   "fields": [
+    [
+     "statements",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Stmt"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "terminator",
+     {
+      "kind": "named",
+      "member": {
+       "module": "Rule",
+       "name": "Term"
+      },
+      "arguments": []
+     }
+    ]
+   ]
+  },
+  "Rule::Byte": {
+   "constructors": [
+    [
+     "plain",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "piece",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "uninit",
+     []
+    ]
+   ]
+  },
+  "Rule::Static": {
+   "fields": [
+    [
+     "align",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "bytes",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Byte"
+       },
+       "arguments": []
+      }
+     }
+    ]
+   ]
+  },
+  "Rule::Allocation": {
+   "fields": [
+    [
+     "base",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "bytes",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Byte"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "live",
+     {
+      "kind": "bool"
+     }
+    ]
+   ]
+  },
+  "Rule::Kernel": {
+   "fields": [
+    [
+     "blocks",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Block"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "entry",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "statics",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Static"
+       },
+       "arguments": []
+      }
+     }
+    ]
+   ]
+  },
+  "Rule::Frame": {
+   "fields": [
+    [
+     "registers",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Value"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "result",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "next",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "unwind",
+     {
+      "kind": "named",
+      "member": {
+       "module": "Rule",
+       "name": "Unwind"
+      },
+      "arguments": []
+     }
+    ]
+   ]
+  },
+  "Rule::Status": {
+   "constructors": [
+    [
+     "running",
+     []
+    ],
+    [
+     "waiting",
+     [
+      {
+       "kind": "string"
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "Rule",
+         "name": "Value"
+        },
+        "arguments": []
+       }
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "done",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Outcome"
+       },
+       "arguments": []
+      }
+     ]
+    ]
+   ]
+  },
+  "Rule::State": {
+   "fields": [
+    [
+     "index",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "block",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "registers",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Value"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "stack",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Frame"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "memory",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Allocation"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "top",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "raising",
+     {
+      "kind": "option",
+      "value": {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Value"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "status",
+     {
+      "kind": "named",
+      "member": {
+       "module": "Rule",
+       "name": "Status"
+      },
+      "arguments": []
+     }
+    ]
+   ]
+  },
+  "Rule::Cell": {
+   "constructors": [
+    [
+     "outcome",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Outcome"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "lane",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "State"
+       },
+       "arguments": []
+      }
+     ]
+    ]
+   ]
+  },
+  "Rule::IndexMap": {
+   "constructors": [
+    [
+     "affine",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "gather",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ]
+   ]
+  },
+  "Rule::Rule": {
+   "constructors": [
+    [
+     "columns",
+     [
+      {
+       "kind": "list",
+       "element": {
+        "kind": "nat"
+       }
+      }
+     ]
+    ],
+    [
+     "start",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Kernel"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "nat"
+       }
+      }
+     ]
+    ],
+    [
+     "foldN",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Kernel"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "settle",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "resume",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "permute",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "IndexMap"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "scan",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Op2"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Ty"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "treeFold",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Op2"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Ty"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "firstAdmit",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Rule"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "compose",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Rule"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Rule"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "parallel",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Rule"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Rule"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "product",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Rule"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Rule"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "coproduct",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Rule"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Rule"
+       },
+       "arguments": []
+      }
+     ]
+    ]
+   ]
+  },
+  "Reference.Request::Request": {
+   "fields": [
+    [
+     "rule",
+     {
+      "kind": "named",
+      "member": {
+       "module": "Rule",
+       "name": "Rule"
+      },
+      "arguments": []
+     }
+    ],
+    [
+     "channels",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "Rule",
+         "name": "Cell"
+        },
+        "arguments": []
+       }
+      }
+     }
+    ]
+   ]
+  },
+  "Reference.Request::Answer": {
+   "fields": [
+    [
+     "channels",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "Rule",
+         "name": "Cell"
+        },
+        "arguments": []
+       }
+      }
+     }
+    ]
+   ]
+  }
+ }
+}

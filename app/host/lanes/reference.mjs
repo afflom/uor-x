@@ -1,0 +1,260 @@
+// The width-1 reference runner of the lane rule language: `Run::run 0 rule channels`, the model's own meaning of a
+// rule, which every SIMD backend is checked against.
+//
+// The model is lanes' reference application (lanes/reference: Reference.Holo, a scope of the lanes member that reads
+// UorXLanes with facets' text application). Its dispatch takes a packed Reference.Request::Request (a rule and its
+// channels) and answers a packed Reference.Request::Answer (the channels the rule gives), or no bytes for a request it
+// cannot read. Its decoders and encoders, and the layout this file packs and unpacks by (reference.json), are generated
+// from LexLean's snapshot by tools/gen_codecs.py (tools/codecs.sh lanes).
+//
+// It answers on prism-code's reference evaluator (model-eval.mjs, always available) and, unless told not to, on Verdant:
+// the scope's model stored as κ objects with its κ-root (host/kappa.mjs storeModel) and run by uor-x's evaluator guest
+// (host/verdant.mjs openKappa). Both must answer the same bytes; a difference is an error, never a choice.
+//
+// Values are as host/lanes/value.mjs fixes them: prism-code model-eval values, constructors named as the lanes
+// snapshot names them (`Rule::Cell.outcome`, `Rule::Value.word`, ...).
+import { join } from "node:path";
+import { readFileSync } from "node:fs";
+import { kappa } from "prism-code";
+import { storeModel } from "../kappa.mjs";
+import { snapshot, WORKSPACE } from "../model.mjs";
+import { journey } from "../prism.mjs";
+import { folderStore, openKappa } from "../verdant.mjs";
+import { ctor, items, list, nat } from "./value.mjs";
+
+const { modelProgram } = await journey("model-eval.mjs");
+
+// The reference application's scope of the lanes member (tools/project.py --scope lanes reference).
+const MEMBER = "lanes";
+const SCOPE = "reference.lexlean.toml";
+// The name its κ-root records.
+const ROOT_NAME = "uor-x-lanes-reference";
+// The store a Verdant run keeps its objects and answers in, unless given another: the workspace's (gitignored), as
+// tools/equations.sh uses.
+const STORE = join(WORKSPACE, "store");
+
+// The packed layout of the rule language's types and the request's (tools/gen_codecs.py layout).
+const LAYOUT_SCHEMA = "uor-x/packed-layout/1";
+const layout = JSON.parse(readFileSync(new URL("./reference.json", import.meta.url), "utf8"));
+if (layout.schema !== LAYOUT_SCHEMA) throw new Error(`reference.json is not a ${LAYOUT_SCHEMA}`);
+// The types a request and an answer are, as the layout names them.
+const REQUEST = { kind: "named", member: { module: "Reference.Request", name: "Request" }, arguments: [] };
+const ANSWER = { kind: "named", member: { module: "Reference.Request", name: "Answer" }, arguments: [] };
+
+// A byte's values; LEB128 keeps a byte's high bit to say that another byte follows, so a byte holds a digit of half as
+// many values (Reference.Packed digitBase, as host/packed.mjs derives it).
+const BYTE_VALUES = BigInt(new Uint8Array([-1])[0]) + 1n;
+const DIGIT_BASE = BYTE_VALUES >> 1n;
+// The builtin choice types, as model-eval names their constructors.
+const OPTION = "Option";
+
+const typeName = (t) => `${t.member.module}::${t.member.name}`;
+const declaredOf = (t) => {
+  const declared = layout.types[typeName(t)];
+  if (!declared) throw new Error(`the packed layout has no type ${typeName(t)}`);
+  return declared;
+};
+const describe = (v) => (typeof v === "bigint" ? `${v}n` : JSON.stringify(v, (k, x) => (typeof x === "bigint" ? `${x}n` : x)));
+
+/** The packed bytes of the model-eval value `value` of the layout's type `type`. */
+export function packValue(value, type) {
+  const out = [];
+  const nat = (n) => {
+    if (typeof n !== "bigint" || n < 0n) throw new TypeError(`not a natural number: ${describe(n)}`);
+    for (; n >= DIGIT_BASE; n /= DIGIT_BASE) out.push(Number((n % DIGIT_BASE) + DIGIT_BASE));
+    out.push(Number(n));
+  };
+  const bytes = (b) => {
+    nat(BigInt(b.length));
+    for (const x of b) out.push(x);
+  };
+  const position = (names, name, v) => {
+    const at = names.indexOf(name);
+    if (at < 0) throw new TypeError(`${describe(v)} is not one of ${names.join(", ")}`);
+    nat(BigInt(at));
+  };
+  const write = (v, t) => {
+    switch (t.kind) {
+      case "nat": return nat(v);
+      case "bool":
+        if (typeof v !== "boolean") throw new TypeError(`not a truth value: ${describe(v)}`);
+        return position(layout.bool, String(v), v);
+      case "string":
+        if (typeof v !== "string") throw new TypeError(`not a string: ${describe(v)}`);
+        return bytes(new TextEncoder().encode(v));
+      case "bytes":
+        if (!(v instanceof Uint8Array)) throw new TypeError(`not bytes: ${describe(v)}`);
+        return bytes(v);
+      case "list": {
+        const all = items(v);
+        nat(BigInt(all.length));
+        for (const item of all) write(item, t.element);
+        return;
+      }
+      case "option":
+        position(layout.option.map((c) => `${OPTION}.${c}`), v?.c, v);
+        for (const a of v.a) write(a, t.value);
+        return;
+      case "named": {
+        const declared = declaredOf(t);
+        if (declared.fields) {
+          if (!v?.fields) throw new TypeError(`not a ${typeName(t)} record: ${describe(v)}`);
+          for (const [field, fieldType] of declared.fields) {
+            if (!(field in v.fields)) throw new TypeError(`a ${typeName(t)} record without ${field}`);
+            write(v.fields[field], fieldType);
+          }
+          return;
+        }
+        const names = declared.constructors.map(([c]) => `${typeName(t)}.${c}`);
+        position(names, v?.c, v);
+        const [, fields] = declared.constructors[names.indexOf(v.c)];
+        if (fields.length !== v.a.length) throw new TypeError(`${v.c} takes ${fields.length} fields, given ${v.a.length}`);
+        fields.forEach((f, i) => write(v.a[i], f));
+        return;
+      }
+    }
+    throw new TypeError(`no packing of the type ${JSON.stringify(t)}`);
+  };
+  write(value, type);
+  return Uint8Array.from(out);
+}
+
+/** The model-eval value of the layout's type `type` packed in all of `bytes`. */
+export function unpackValue(bytes, type) {
+  let at = 0;
+  const nat = () => {
+    let value = 0n;
+    for (let scale = 1n; ; scale *= DIGIT_BASE) {
+      if (at >= bytes.length) throw new RangeError("the packed bytes end inside a number");
+      const digit = BigInt(bytes[at++]);
+      if (digit < DIGIT_BASE) return value + digit * scale;
+      value += (digit - DIGIT_BASE) * scale;
+    }
+  };
+  const raw = () => {
+    const count = Number(nat());
+    if (at + count > bytes.length) throw new RangeError("the packed bytes end inside a byte string");
+    const part = bytes.slice(at, at + count);
+    at += count;
+    return part;
+  };
+  const choose = (names) => {
+    const index = nat();
+    if (index >= BigInt(names.length)) throw new RangeError(`constructor position ${index} of ${names.length}`);
+    return names[Number(index)];
+  };
+  const read = (t) => {
+    switch (t.kind) {
+      case "nat": return nat();
+      case "bool": return choose(layout.bool) === "true";
+      case "string": return new TextDecoder("utf-8", { fatal: true }).decode(raw());
+      case "bytes": return raw();
+      case "list": {
+        const count = nat();
+        const out = [];
+        for (let i = 0n; i < count; i += 1n) out.push(read(t.element));
+        return list(out);
+      }
+      case "option": {
+        const c = choose(layout.option);
+        return ctor(`${OPTION}.${c}`, ...(c === layout.option[0] ? [] : [read(t.value)]));
+      }
+      case "named": {
+        const declared = declaredOf(t);
+        if (declared.fields) return { fields: Object.fromEntries(declared.fields.map(([field, fieldType]) => [field, read(fieldType)])) };
+        const c = choose(declared.constructors.map(([name]) => name));
+        const [, fields] = declared.constructors.find(([name]) => name === c);
+        return ctor(`${typeName(t)}.${c}`, ...fields.map(read));
+      }
+    }
+    throw new TypeError(`no unpacking of the type ${JSON.stringify(t)}`);
+  };
+  const value = read(type);
+  if (at !== bytes.length) throw new RangeError(`${bytes.length - at} bytes follow the packed value`);
+  return value;
+}
+
+/** The packed request to run `rule` on `channels` (model-eval values: a Rule::Rule, a list of lists of Rule::Cell). */
+export const packRequest = (rule, channels) => packValue({ fields: { rule, channels } }, REQUEST);
+
+/** The channels a packed answer holds, as a model-eval value. No bytes is the model's refusal of a request it cannot read. */
+export function unpackChannels(bytes) {
+  if (bytes.length === 0) throw new Error("the reference refused the request: it is not a packed Reference.Request::Request");
+  return unpackValue(bytes, ANSWER).fields.channels;
+}
+
+const sameBytes = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+/**
+ * Open the reference runner: `{ name: "reference", run(rule, channels) }`, `run` giving (a promise of) the channels
+ * `Run::run 0 rule channels` gives. It answers on model-eval and, with `verdant`, on the Verdant evaluator guest through
+ * the scope's κ-root, kept in `store` (a folder), and refuses when the two answer different bytes.
+ */
+export async function openReference({ verdant = true, store = STORE } = {}) {
+  const model = snapshot(MEMBER, SCOPE);
+  // A comparison runs to the end: the evaluator's default step limit is a number of its own (host/reference.mjs).
+  const evaluator = modelProgram(model, { stepLimit: Infinity });
+  let guest = null;
+  if (verdant) {
+    const kept = folderStore(store);
+    guest = await openKappa(storeModel(model, kept, { name: ROOT_NAME }).root, kept);
+  }
+  return {
+    name: "reference",
+    async run(rule, channels) {
+      const request = packRequest(rule, channels);
+      const answer = evaluator.dispatch(request);
+      if (guest) {
+        const onGuest = await guest.dispatch(request);
+        if (!sameBytes(answer, onGuest)) {
+          throw new Error(`the Verdant guest and model-eval answer request ${kappa(request)} differently: ${kappa(onGuest)} and ${kappa(answer)}`);
+        }
+      }
+      return unpackChannels(answer);
+    },
+  };
+}
+
+// Constructors the drive reads and builds, as the lanes snapshot names them.
+const RULE = (name, ...a) => ctor(`Rule::Rule.${name}`, ...a);
+const LANE = "Rule::Cell.lane";
+const WAITING = "Rule::Status.waiting";
+const okCell = (value) => ctor("Rule::Cell.outcome", ctor("Rule::Outcome.ok", value));
+// The reply a lane that is not waiting is given: resume leaves such a lane as it is whatever its reply, so it is the
+// pad Run itself fills an empty cell with (Run::pad).
+const IGNORED = okCell(ctor("Rule::Value.word", 0n));
+
+let shared = null;
+/**
+ * The host's drive (lanes/INTERFACE.md, "Hosts and effects"), run by the reference: start a lane per element of
+ * `argChannels` (a list of channels, each lane's registers read from them in order), then repeatedly apply `count`
+ * sweeps of `kernel` (Rule::Rule.foldN), answer each waiting lane with `answer(operation, args)` (a Rule::Value, `args`
+ * an array of Rule::Value) through Rule::Rule.resume, until Rule::Rule.settle leaves no lane unfinished. Gives the
+ * settled channels (one channel of outcomes). `count` is the host's slice and changes no bit of the result.
+ * `reference` is an opened runner (openReference), by default one opened once for every drive.
+ */
+export async function drive(kernel, argChannels, { count, answer, reference = null } = {}) {
+  if (typeof count !== "bigint" && !Number.isInteger(count)) throw new TypeError("a drive needs its slice: count, the sweeps per round");
+  reference ??= await (shared ??= openReference());
+  const lanesOf = (channels) => items(channels)[0];
+  const sources = items(argChannels).map((_, i) => nat(i));
+  let lanes = lanesOf(await reference.run(RULE("start", kernel, list(sources)), argChannels));
+  const SOURCE = nat(0);
+  const REPLIES = nat(1);
+  for (;;) {
+    lanes = lanesOf(await reference.run(RULE("foldN", nat(count), kernel, SOURCE), list([lanes])));
+    const cells = items(lanes);
+    const waiting = cells.map((cell) => cell.c === LANE && cell.a[0].fields.status.c === WAITING);
+    if (waiting.some(Boolean)) {
+      const replies = cells.map((cell, i) => {
+        if (!waiting[i]) return IGNORED;
+        const [operation, args] = cell.a[0].fields.status.a;
+        return okCell(answer(operation, items(args)));
+      });
+      lanes = lanesOf(await reference.run(RULE("resume", SOURCE, REPLIES), list([lanes, list(replies)])));
+      continue;
+    }
+    const settled = await reference.run(RULE("settle", SOURCE), list([lanes]));
+    if (items(lanesOf(settled)).every((cell) => cell.c !== LANE)) return settled;
+  }
+}

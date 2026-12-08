@@ -1,0 +1,160 @@
+\begin{lexlean}{Reference.Codec.Request}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Reference.Request}
+\importmodule{Reference.Packed}
+\importmodule{Reference.Codec.Rule}
+\importmodule{Rule}
+\title{-}
+\begin{semanticmodule}
+definition{
+  name: decodeItemsListCell,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat, count : Nat],
+  result: (Option ((List Rule::Cell) * Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [((List Rule::Cell) * Nat)])
+    | Nat.succ more => (match count
+      | Nat.zero => (ctor Option.some [((List Rule::Cell) * Nat)] ((nil Rule::Cell), offset))
+      | Nat.succ fewer => (match (Reference.Codec.Rule::decodeAtCell source more offset)
+      | Option.none => (ctor Option.none [((List Rule::Cell) * Nat)])
+      | Option.some head => (match (decodeItemsListCell source more (second head) fewer)
+        | Option.none => (ctor Option.none [((List Rule::Cell) * Nat)])
+        | Option.some tail => (ctor Option.some [((List Rule::Cell) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: decodeAtListCell,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option ((List Rule::Cell) * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List Rule::Cell) * Nat)])
+      | Option.some count => (decodeItemsListCell source fuel (second count) (first count)))
+}
+
+definition{
+  name: decodeItemsListListCell,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat, count : Nat],
+  result: (Option ((List (List Rule::Cell)) * Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [((List (List Rule::Cell)) * Nat)])
+    | Nat.succ more => (match count
+      | Nat.zero => (ctor Option.some [((List (List Rule::Cell)) * Nat)] ((nil (List Rule::Cell)), offset))
+      | Nat.succ fewer => (match (decodeAtListCell source more offset)
+      | Option.none => (ctor Option.none [((List (List Rule::Cell)) * Nat)])
+      | Option.some head => (match (decodeItemsListListCell source more (second head) fewer)
+        | Option.none => (ctor Option.none [((List (List Rule::Cell)) * Nat)])
+        | Option.some tail => (ctor Option.some [((List (List Rule::Cell)) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: decodeAtListListCell,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option ((List (List Rule::Cell)) * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List (List Rule::Cell)) * Nat)])
+      | Option.some count => (decodeItemsListListCell source fuel (second count) (first count)))
+}
+
+definition{
+  name: decodeAtRequest,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Reference.Request::Request * Nat)),
+  body: (match (Reference.Codec.Rule::decodeAtRule source fuel offset)
+      | Option.none => (ctor Option.none [(Reference.Request::Request * Nat)])
+      | Option.some r0 => (match (decodeAtListListCell source fuel (second r0))
+      | Option.none => (ctor Option.none [(Reference.Request::Request * Nat)])
+      | Option.some r1 => (ctor Option.some [(Reference.Request::Request * Nat)] ((record Reference.Request::Request {rule := (first r0), channels := (first r1)}), (second r1)))))
+}
+
+definition{
+  name: decodeAtAnswer,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Reference.Request::Answer * Nat)),
+  body: (match (decodeAtListListCell source fuel offset)
+      | Option.none => (ctor Option.none [(Reference.Request::Answer * Nat)])
+      | Option.some r0 => (ctor Option.some [(Reference.Request::Answer * Nat)] ((record Reference.Request::Answer {channels := (first r0)}), (second r0))))
+}
+
+definition{
+  name: decodeRequest,
+  parameters: [source : Bytes],
+  result: (Option Reference.Request::Request),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtRequest source (size + 1) 0)
+    | Option.none => (ctor Option.none [Reference.Request::Request])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Reference.Request::Request] (first read)) else (ctor Option.none [Reference.Request::Request]))))
+}
+
+definition{
+  name: decodeAnswer,
+  parameters: [source : Bytes],
+  result: (Option Reference.Request::Answer),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtAnswer source (size + 1) 0)
+    | Option.none => (ctor Option.none [Reference.Request::Answer])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Reference.Request::Answer] (first read)) else (ctor Option.none [Reference.Request::Answer]))))
+}
+
+definition{
+  name: countedListCell,
+  parameters: [items : (List Rule::Cell), after : (List Bytes)],
+  result: (Nat * (List Bytes)),
+  body: (match items
+    | List.nil => (0, after)
+    | List.cons head tail => (let written : (Nat * (List Bytes)) := (countedListCell tail after); (((first written) + 1), (Reference.Codec.Rule::piecesCell head (second written))))),
+  recursive_argument: items
+}
+
+definition{
+  name: piecesListCell,
+  parameters: [items : (List Rule::Cell), after : (List Bytes)],
+  result: (List Bytes),
+  body: (let written : (Nat * (List Bytes)) := (countedListCell items after); (Reference.Packed::natPieces (first written) (second written)))
+}
+
+definition{
+  name: countedListListCell,
+  parameters: [items : (List (List Rule::Cell)), after : (List Bytes)],
+  result: (Nat * (List Bytes)),
+  body: (match items
+    | List.nil => (0, after)
+    | List.cons head tail => (let written : (Nat * (List Bytes)) := (countedListListCell tail after); (((first written) + 1), (piecesListCell head (second written))))),
+  recursive_argument: items
+}
+
+definition{
+  name: piecesListListCell,
+  parameters: [items : (List (List Rule::Cell)), after : (List Bytes)],
+  result: (List Bytes),
+  body: (let written : (Nat * (List Bytes)) := (countedListListCell items after); (Reference.Packed::natPieces (first written) (second written)))
+}
+
+definition{
+  name: piecesRequest,
+  parameters: [value : Reference.Request::Request, after : (List Bytes)],
+  result: (List Bytes),
+  body: (Reference.Codec.Rule::piecesRule (project value rule) (piecesListListCell (project value channels) after))
+}
+
+definition{
+  name: piecesAnswer,
+  parameters: [value : Reference.Request::Answer, after : (List Bytes)],
+  result: (List Bytes),
+  body: (piecesListListCell (project value channels) after)
+}
+
+definition{
+  name: encodeRequest,
+  parameters: [value : Reference.Request::Request],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesRequest value (nil Bytes)))
+}
+
+definition{
+  name: encodeAnswer,
+  parameters: [value : Reference.Request::Answer],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesAnswer value (nil Bytes)))
+}
+\end{semanticmodule}
+\end{lexlean}

@@ -5,6 +5,7 @@
     python3 tools/project.py --beside SCOPE.toml OUT.toml SOURCE_ROOT
     python3 tools/project.py --equations MEMBER
     python3 tools/project.py --equations-scope MEMBER
+    python3 tools/project.py --scope MEMBER ROOT [PACKAGE=PATH ...]
     python3 tools/project.py --frame
     python3 tools/project.py --prefix SCOPE.toml
 
@@ -16,8 +17,11 @@ MEMBER/equations.lexlean.toml, the member's equation scope: every MEMBER/equatio
 with the member's own src/ (a module there imports what it states facts about). LexLean checks the scope (types,
 elaboration, linked IR) but nothing kernel-verifies it: its theorems are closed equations that the Verdant guest
 evaluates (app/host/equations.mjs, tools/equations.sh), not Lean's kernel. The fourth prints that scope's file and
-source root, or nothing for a member with no equation module. The fifth prints the module frame (tools/module.toml:
-its title and glossaries) as JSON, for the JavaScript front end (js/frontend/frame.mjs). The sixth prints a project's
+source root, or nothing for a member with no equation module. The fifth writes MEMBER/ROOT.lexlean.toml, a scope of
+the member that reads MEMBER/ROOT beside its src/, with every MEMBER/ROOT/**/*.lex.tex as an entrypoint and the
+source packages PACKAGE=PATH as well as the member's own: an application of the member that needs what its kernel scope
+does not import (lanes' reference runner, lanes/reference). The sixth prints the module frame (tools/module.toml:
+its title and glossaries) as JSON, for the JavaScript front end (js/frontend/frame.mjs). The seventh prints a project's
 module prefix, which LexLean puts before the name of each of the project's own modules to make its Lean module
 (app/host/model.mjs leanModuleOf).
 
@@ -137,17 +141,25 @@ def equation_entries(root):
     return [str(p.relative_to(root)) for p in (root / EQUATIONS).rglob("*.lex.tex")]
 
 
-def equations(member):
-    """Write MEMBER's equation scope: the member's project, with its equation modules as the entrypoints."""
+def scope(member, source_root, *packages):
+    """Write MEMBER/SOURCE_ROOT.lexlean.toml: the member's project, with SOURCE_ROOT read too and its modules as the
+    entrypoints, the source packages `packages` (PACKAGE=PATH) beside the member's own, and a lock file and build root
+    named after it."""
     root = pathlib.Path(member)
     config = tomllib.loads((root / "lexlean.toml").read_text())
-    entries = equation_entries(root)
+    entries = [str(p.relative_to(root)) for p in (root / source_root).rglob("*.lex.tex")]
     if not entries:
-        sys.exit(f"{member}/{EQUATIONS} holds no .lex.tex module")
-    write(root / EQUATION_SCOPE, f"{config['name']}-{EQUATIONS}", config["module_prefix"], entries,
-          [(p["package"], p["path"]) for p in config.get("source_package", [])],
-          build_root=f"{config['build_root']}-{EQUATIONS}", lockfile=f"{EQUATIONS}.lexlean.lock",
-          source_roots=[*config["source_roots"], EQUATIONS], lake=False)
+        sys.exit(f"{member}/{source_root} holds no .lex.tex module")
+    own = [(p["package"], p["path"]) for p in config.get("source_package", [])]
+    write(root / f"{source_root}.lexlean.toml", f"{config['name']}-{source_root}", config["module_prefix"], entries,
+          own + [tuple(p.split("=", 1)) for p in packages],
+          build_root=f"{config['build_root']}-{source_root}", lockfile=f"{source_root}.lexlean.lock",
+          source_roots=[*config["source_roots"], source_root], lake=False)
+
+
+def equations(member):
+    """Write MEMBER's equation scope: the member's project, with its equation modules as the entrypoints."""
+    scope(member, EQUATIONS)
 
 
 def equation_scope(member):
@@ -167,5 +179,7 @@ if __name__ == "__main__":
         equations(*sys.argv[2:])
     elif sys.argv[1:2] == ["--equations-scope"]:
         equation_scope(*sys.argv[2:])
+    elif sys.argv[1:2] == ["--scope"]:
+        scope(*sys.argv[2:])
     else:
         main(*sys.argv[1:])
