@@ -862,10 +862,10 @@ definition{
 }
 
 definition{
-  name: blankArray,
+  name: blankCells,
   parameters: [size : Nat],
-  result: Syntax::Heap,
-  body: (record Syntax::Heap {cells := (project (blankTwin size size) smaller), size := size})
+  result: Syntax::Cells,
+  body: (project (blankTwin size size) smaller)
 }
 
 definition{
@@ -905,6 +905,32 @@ definition{
 }
 
 definition{
+  name: cellsCount,
+  parameters: [cells : Syntax::Cells],
+  result: Nat,
+  body: (match cells
+    | Syntax::Cells.empty => 0
+    | Syntax::Cells.node value left right => (let below : Nat := (cellsCount right); ((below + below) + (match (cellsGet left below)
+      | Option.none => 1
+      | Option.some held => 2)))),
+  recursive_argument: cells
+}
+
+definition{
+  name: cellsOf,
+  parameters: [values : (List Syntax::Value)],
+  result: Syntax::Cells,
+  body: (project (arrayOf values) cells)
+}
+
+definition{
+  name: cellsList,
+  parameters: [cells : Syntax::Cells],
+  result: (List Syntax::Value),
+  body: (arrayList (record Syntax::Heap {cells := cells, size := (cellsCount cells)}))
+}
+
+definition{
   name: frameAt,
   parameters: [frames : (List Syntax::Frame), height : Nat, depth : Nat],
   result: (Option Syntax::Frame),
@@ -913,7 +939,7 @@ definition{
 
 definition{
   name: withLocals,
-  parameters: [frame : Syntax::Frame, locals : Syntax::Heap],
+  parameters: [frame : Syntax::Frame, locals : Syntax::Cells],
   result: Syntax::Frame,
   body: (record Syntax::Frame {block := (project frame block), statement := (project frame statement), locals := locals, activation := (project frame activation)})
 }
@@ -922,7 +948,9 @@ definition{
   name: withLocal,
   parameters: [frame : Syntax::Frame, base : Nat, value : Syntax::Value],
   result: Syntax::Frame,
-  body: (withLocals frame (arraySet (project frame locals) base value))
+  body: (let locals : Syntax::Cells := (project frame locals); (match (cellsGet locals base)
+    | Option.none => frame
+    | Option.some old => (withLocals frame (cellsSet locals base value))))
 }
 
 definition{
@@ -1036,7 +1064,7 @@ definition{
   body: (match root
     | Syntax::Root.local depth base => (match (frameAt (project store frames) (project store height) depth)
       | Option.none => (ctor Option.none [Syntax::Value])
-      | Option.some frame => (arrayGet (project frame locals) base))
+      | Option.some frame => (cellsGet (project frame locals) base))
     | Syntax::Root.heap address => (heapGet store address))
 }
 
@@ -1153,7 +1181,7 @@ definition{
 
 definition{
   name: stepsHere,
-  parameters: [projection : (List Syntax::Proj), locals : Syntax::Heap],
+  parameters: [projection : (List Syntax::Proj), locals : Syntax::Cells],
   result: (Option (List Nat)),
   body: (match projection
     | List.nil => (ctor Option.some [(List Nat)] (nil Nat))
@@ -1162,7 +1190,7 @@ definition{
         | Option.none => (ctor Option.none [(List Nat)])
         | Option.some steps => (ctor Option.some [(List Nat)] (cons index steps)))
       | Syntax::Proj.downcast variant => (stepsHere rest locals)
-      | Syntax::Proj.index base => (match (arrayGet locals base)
+      | Syntax::Proj.index base => (match (cellsGet locals base)
         | Option.none => (ctor Option.none [(List Nat)])
         | Option.some value => (match (scalarOf value)
           | Option.none => (ctor Option.none [(List Nat)])
@@ -1191,9 +1219,9 @@ definition{
   result: (Option Location),
   body: (match (project store frames)
     | List.nil => (ctor Option.none [Location])
-    | List.cons top below => (let locals : Syntax::Heap := (project top locals); (match (stepsHere rest locals)
+    | List.cons top below => (let locals : Syntax::Cells := (project top locals); (match (stepsHere rest locals)
       | Option.none => (ctor Option.none [Location])
-      | Option.some tail => (match (cellsGet (project locals cells) base)
+      | Option.some tail => (match (cellsGet locals base)
         | Option.none => (ctor Option.none [Location])
         | Option.some held => (match held
           | Syntax::Value.pointer root steps => (ctor Option.some [Location] (locationOf root (prim append steps tail : (List Nat))))
@@ -1250,13 +1278,13 @@ definition{
   name: readHere,
   parameters: [store : Syntax::Store, frame : Syntax::Frame, target : Syntax::Place],
   result: Evaluated,
-  body: (let locals : Syntax::Heap := (project frame locals); (match (project target projection)
-    | List.nil => (match (cellsGet (project locals cells) (project target base))
+  body: (let locals : Syntax::Cells := (project frame locals); (match (project target projection)
+    | List.nil => (match (cellsGet locals (project target base))
       | Option.none => (readNothing)
       | Option.some whole => (ctor Evaluated.found whole))
     | List.cons step rest => (match (stepsHere (project target projection) locals)
       | Option.none => (readPlace store target)
-      | Option.some steps => (match (cellsGet (project locals cells) (project target base))
+      | Option.some steps => (match (cellsGet locals (project target base))
         | Option.none => (readNothing)
         | Option.some whole => (match (readSteps steps whole)
           | Option.none => (readNothing)
@@ -1437,7 +1465,7 @@ definition{
 
 definition{
   name: frameFor,
-  parameters: [callee : Syntax::Body, locals : Syntax::Heap, destination : Syntax::Place, target : (Option Nat), unwind : (Option Nat), onReturn : (Option String), context : (List Syntax::Value), caller : (Option Syntax::Span)],
+  parameters: [callee : Syntax::Body, locals : Syntax::Cells, destination : Syntax::Place, target : (Option Nat), unwind : (Option Nat), onReturn : (Option String), context : (List Syntax::Value), caller : (Option Syntax::Span)],
   result: Syntax::Frame,
   body: (record Syntax::Frame {block := (project callee entry), statement := 0, locals := locals, activation := (record Syntax::Activation {body := callee, destination := destination, target := target, unwind := unwind, onReturn := onReturn, context := context, caller := caller})})
 }
@@ -1446,7 +1474,7 @@ definition{
   name: enterFrame,
   parameters: [callee : Syntax::Body, args : (List Syntax::Value), destination : Syntax::Place, target : (Option Nat), unwind : (Option Nat), onReturn : (Option String), context : (List Syntax::Value), caller : (Option Syntax::Span)],
   result: Syntax::Frame,
-  body: (let blank : Syntax::Heap := (blankArray (localsSize callee (countValues args))); (frameFor callee (record Syntax::Heap {cells := (placeValues (project blank cells) args 1), size := (project blank size)}) destination target unwind onReturn context caller))
+  body: (frameFor callee (placeValues (blankCells (localsSize callee (countValues args))) args 1) destination target unwind onReturn context caller)
 }
 
 inductive{
@@ -1484,14 +1512,14 @@ definition{
 
 definition{
   name: advanceWith,
-  parameters: [frame : Syntax::Frame, locals : Syntax::Heap],
+  parameters: [frame : Syntax::Frame, locals : Syntax::Cells],
   result: Syntax::Frame,
   body: (record Syntax::Frame {block := (project frame block), statement := ((project frame statement) + 1), locals := locals, activation := (project frame activation)})
 }
 
 definition{
   name: landWith,
-  parameters: [frame : Syntax::Frame, block : Nat, locals : Syntax::Heap],
+  parameters: [frame : Syntax::Frame, block : Nat, locals : Syntax::Cells],
   result: Syntax::Frame,
   body: (record Syntax::Frame {block := block, statement := 0, locals := locals, activation := (project frame activation)})
 }
@@ -1521,22 +1549,22 @@ inductive{
   name: Landing,
   type_parameters: [],
   parameters: [],
-  constructors: [{name: written, fields: [Syntax::Heap]}, {name: missing, fields: []}, {name: elsewhere, fields: []}]
+  constructors: [{name: written, fields: [Syntax::Cells]}, {name: missing, fields: []}, {name: elsewhere, fields: []}]
 }
 
 definition{
   name: writeThrough,
-  parameters: [locals : Syntax::Heap, depth : Nat, pointer : Syntax::Value, rest : (List Syntax::Proj), value : Syntax::Value],
+  parameters: [locals : Syntax::Cells, depth : Nat, pointer : Syntax::Value, rest : (List Syntax::Proj), value : Syntax::Value],
   result: Landing,
   body: (match pointer
     | Syntax::Value.pointer root steps => (match root
       | Syntax::Root.local owner base => (if (owner =? depth) then (match (stepsHere rest locals)
         | Option.none => (ctor Landing.elsewhere)
-        | Option.some tail => (match (cellsGet (project locals cells) base)
+        | Option.some tail => (match (cellsGet locals base)
           | Option.none => (ctor Landing.elsewhere)
           | Option.some whole => (match (writeSteps (prim append steps tail : (List Nat)) whole value)
             | Option.none => (ctor Landing.elsewhere)
-            | Option.some updated => (ctor Landing.written (arraySet locals base updated))))) else (ctor Landing.elsewhere))
+            | Option.some updated => (ctor Landing.written (cellsSet locals base updated))))) else (ctor Landing.elsewhere))
       | Syntax::Root.heap address => (ctor Landing.elsewhere))
     | Syntax::Value.int p q r => (ctor Landing.elsewhere)
     | Syntax::Value.boolean p => (ctor Landing.elsewhere)
@@ -1553,25 +1581,25 @@ definition{
 
 definition{
   name: writeProjected,
-  parameters: [locals : Syntax::Heap, target : Syntax::Place, value : Syntax::Value],
+  parameters: [locals : Syntax::Cells, target : Syntax::Place, value : Syntax::Value],
   result: Landing,
   body: (match (stepsHere (project target projection) locals)
     | Option.none => (ctor Landing.elsewhere)
-    | Option.some steps => (match (cellsGet (project locals cells) (project target base))
+    | Option.some steps => (match (cellsGet locals (project target base))
       | Option.none => (ctor Landing.missing)
       | Option.some whole => (match (writeSteps steps whole value)
         | Option.none => (ctor Landing.missing)
-        | Option.some updated => (ctor Landing.written (arraySet locals (project target base) updated)))))
+        | Option.some updated => (ctor Landing.written (cellsSet locals (project target base) updated)))))
 }
 
 definition{
   name: writeLocals,
   parameters: [frame : Syntax::Frame, target : Syntax::Place, value : Syntax::Value],
   result: Landing,
-  body: (let locals : Syntax::Heap := (project frame locals); (match (project target projection)
-    | List.nil => (match (cellsGet (project locals cells) (project target base))
+  body: (let locals : Syntax::Cells := (project frame locals); (match (project target projection)
+    | List.nil => (match (cellsGet locals (project target base))
       | Option.none => (ctor Landing.missing)
-      | Option.some whole => (ctor Landing.written (arraySet locals (project target base) value)))
+      | Option.some whole => (ctor Landing.written (cellsSet locals (project target base) value)))
     | List.cons step rest => (writeProjected locals target value)))
 }
 
@@ -1582,7 +1610,7 @@ definition{
   body: (match (project target projection)
     | List.nil => (ctor Landing.elsewhere)
     | List.cons step rest => (match step
-      | Syntax::Proj.deref => (let locals : Syntax::Heap := (project frame locals); (match (cellsGet (project locals cells) (project target base))
+      | Syntax::Proj.deref => (let locals : Syntax::Cells := (project frame locals); (match (cellsGet locals (project target base))
         | Option.none => (ctor Landing.elsewhere)
         | Option.some pointer => (writeThrough locals depth pointer rest value)))
       | Syntax::Proj.field index => (ctor Landing.elsewhere)
@@ -1594,6 +1622,27 @@ definition{
 }
 
 definition{
+  name: returnNoFrame,
+  parameters: [],
+  result: Syntax::Outcome,
+  body: (ctor Syntax::Outcome.ub "a return with no frame")
+}
+
+definition{
+  name: writeNoFrame,
+  parameters: [],
+  result: Syntax::Outcome,
+  body: (ctor Syntax::Outcome.ub "a write with no frame")
+}
+
+definition{
+  name: callNeverReturns,
+  parameters: [],
+  result: Syntax::Outcome,
+  body: (ctor Syntax::Outcome.ub "a return from a call that does not return")
+}
+
+definition{
   name: assignPlace,
   parameters: [store : Syntax::Store, target : Syntax::Place, result : Syntax::Value],
   result: Syntax::Outcome,
@@ -1602,7 +1651,7 @@ definition{
     | Located.found loc => (match (writeAt store loc result)
       | Option.none => (writeNothing)
       | Option.some written => (match (project written frames)
-        | List.nil => (ctor Syntax::Outcome.ub "a write with no frame")
+        | List.nil => (writeNoFrame)
         | List.cons top rest => (running written (cons (advanceFrame top) rest)))))
 }
 
@@ -1646,7 +1695,7 @@ definition{
     | Located.found loc => (match (writeAt store loc value)
       | Option.none => (writeNothing)
       | Option.some written => (match (project written frames)
-        | List.nil => (ctor Syntax::Outcome.ub "a write with no frame")
+        | List.nil => (writeNoFrame)
         | List.cons top rest => (running written (cons (moveTo top block) rest)))))
 }
 
@@ -1655,7 +1704,7 @@ definition{
   parameters: [store : Syntax::Store, destination : Syntax::Place, target : (Option Nat), value : Syntax::Value],
   result: Syntax::Outcome,
   body: (match target
-    | Option.none => (ctor Syntax::Outcome.ub "a return from a call that does not return")
+    | Option.none => (callNeverReturns)
     | Option.some block => (match (project store frames)
       | List.nil => (finishPlace store destination block value)
       | List.cons top rest => (match (writeLocals top destination value)
@@ -1734,9 +1783,9 @@ definition{
   name: enterBody,
   parameters: [store : Syntax::Store, frame : Syntax::Frame, callee : Syntax::Body, front : (List Syntax::Value), context : (List Syntax::Value), call : Syntax::Call, caller : (Option Syntax::Span)],
   result: Syntax::Outcome,
-  body: (let given : Nat := (countValues front); (let blank : Syntax::Heap := (blankArray (localsSize callee (given + (prim length (project call args) : Nat)))); (match (fillOperands store frame (project call args) (placeValues (project blank cells) front 1) (given + 1))
+  body: (let given : Nat := (countValues front); (match (fillOperands store frame (project call args) (placeValues (blankCells (localsSize callee (given + (prim length (project call args) : Nat)))) front 1) (given + 1))
     | Filled.stop outcome => outcome
-    | Filled.found cells => (ctor Syntax::Outcome.running (pushFrame store (frameFor callee (record Syntax::Heap {cells := cells, size := (project blank size)}) (project call destination) (project call target) (project call unwind) (project call onReturn) context caller))))))
+    | Filled.found cells => (ctor Syntax::Outcome.running (pushFrame store (frameFor callee cells (project call destination) (project call target) (project call unwind) (project call onReturn) context caller)))))
 }
 
 definition{
@@ -1825,7 +1874,7 @@ definition{
     | Located.found loc => (match (writeAt back loc result)
       | Option.none => (returnNothing)
       | Option.some written => (match (project written frames)
-        | List.nil => (ctor Syntax::Outcome.ub "a return with no frame")
+        | List.nil => (returnNoFrame)
         | List.cons again others => (running written (cons (moveTo again block) others)))))
 }
 
@@ -1835,15 +1884,15 @@ definition{
   result: Syntax::Outcome,
   body: (match rest
     | List.nil => (ctor Syntax::Outcome.returned result)
-    | List.cons caller below => (if (prim equal (project (project (project caller activation) body) path) "" : Bool) then (ctor Syntax::Outcome.returned result) else (match (project (project top activation) target)
-      | Option.none => (ctor Syntax::Outcome.ub "a return from a call that does not return")
-      | Option.some block => (let callerHeight : Nat := (prim subtract (project store height) 1 : Nat); (match (writeLocals caller (project (project top activation) destination) result)
+    | List.cons caller below => (if (prim equal (project (project (project caller activation) body) path) "" : Bool) then (ctor Syntax::Outcome.returned result) else (let entered : Syntax::Activation := (project top activation); (match (project entered target)
+      | Option.none => (callNeverReturns)
+      | Option.some block => (let callerHeight : Nat := (prim subtract (project store height) 1 : Nat); (match (writeLocals caller (project entered destination) result)
         | Landing.written locals => (ctor Syntax::Outcome.running (withStack store (cons (landWith caller block locals) below) callerHeight))
         | Landing.missing => (returnNothing)
-        | Landing.elsewhere => (match (writeDeref caller (prim subtract callerHeight 1 : Nat) (project (project top activation) destination) result)
+        | Landing.elsewhere => (match (writeDeref caller (prim subtract callerHeight 1 : Nat) (project entered destination) result)
           | Landing.written locals => (ctor Syntax::Outcome.running (withStack store (cons (landWith caller block locals) below) callerHeight))
           | Landing.missing => (returnNothing)
-          | Landing.elsewhere => (returnPlace (withStack store rest callerHeight) (project (project top activation) destination) block result)))))))
+          | Landing.elsewhere => (returnPlace (withStack store rest callerHeight) (project entered destination) block result))))))))
 }
 
 definition{
@@ -1851,12 +1900,12 @@ definition{
   parameters: [program : Syntax::Program, store : Syntax::Store],
   result: Syntax::Outcome,
   body: (match (project store frames)
-    | List.nil => (ctor Syntax::Outcome.ub "a return with no frame")
-    | List.cons top rest => (match (arrayGet (project top locals) 0)
+    | List.nil => (returnNoFrame)
+    | List.cons top rest => (match (cellsGet (project top locals) 0)
       | Option.none => (ctor Syntax::Outcome.ub "a return with no return place")
-      | Option.some returned => (match (project (project top activation) onReturn)
+      | Option.some returned => (let entered : Syntax::Activation := (project top activation); (match (project entered onReturn)
         | Option.none => (returnInto store top rest returned)
-        | Option.some name => (ctor Syntax::Outcome.native (ctor Syntax::Resumption.atReturn) (nativeCall program name (cons returned (nil Syntax::Value)) (project (project top activation) destination) (project (project top activation) target) (project (project top activation) unwind) (project (project top activation) caller) 0 store)))))
+        | Option.some name => (ctor Syntax::Outcome.native (ctor Syntax::Resumption.atReturn) (nativeCall program name (cons returned (nil Syntax::Value)) (project entered destination) (project entered target) (project entered unwind) (project entered caller) 0 store))))))
 }
 
 definition{
@@ -2040,7 +2089,7 @@ definition{
       | Syntax::Resumption.atCall => (finishCall after (project call destination) (project call target) result)
       | Syntax::Resumption.atAssign => (assignValue after (project call destination) result)
       | Syntax::Resumption.atReturn => (match (project after frames)
-        | List.nil => (ctor Syntax::Outcome.ub "a return with no frame")
+        | List.nil => (returnNoFrame)
         | List.cons again below => (returnInto after again below result)))
     | Syntax::Native.resume after => (ctor Syntax::Outcome.running after)
     | Syntax::Native.raised payload after => (match resumption
@@ -2085,7 +2134,7 @@ definition{
   name: globalsFrame,
   parameters: [count : Nat],
   result: Syntax::Frame,
-  body: (record Syntax::Frame {block := 0, statement := 0, locals := (blankArray count), activation := (record Syntax::Activation {body := (globalsBody), destination := (record Syntax::Place {base := 0, projection := (nil Syntax::Proj)}), target := (ctor Option.none [Nat]), unwind := (ctor Option.none [Nat]), onReturn := (ctor Option.none [String]), context := (nil Syntax::Value), caller := (ctor Option.none [Syntax::Span])})})
+  body: (record Syntax::Frame {block := 0, statement := 0, locals := (blankCells count), activation := (record Syntax::Activation {body := (globalsBody), destination := (record Syntax::Place {base := 0, projection := (nil Syntax::Proj)}), target := (ctor Option.none [Nat]), unwind := (ctor Option.none [Nat]), onReturn := (ctor Option.none [String]), context := (nil Syntax::Value), caller := (ctor Option.none [Syntax::Span])})})
 }
 
 definition{

@@ -471,7 +471,7 @@ definition{
   name: piecesFrame,
   parameters: [value : UorXCore.Syntax::Frame, after : (List Bytes)],
   result: (List Bytes),
-  body: (cons (UorXCore.Bits::bytes "(record UorXCore.Syntax::Frame {") (cons (UorXCore.Bits::bytes "block := ") (cons (Facets.Text::decimal (project value block)) (cons (UorXCore.Bits::bytes ", statement := ") (cons (Facets.Text::decimal (project value statement)) (cons (UorXCore.Bits::bytes ", locals := ") (piecesHeap (project value locals) (cons (UorXCore.Bits::bytes ", activation := ") (piecesActivation (project value activation) (cons (UorXCore.Bits::bytes "})") after)))))))))),
+  body: (cons (UorXCore.Bits::bytes "(record UorXCore.Syntax::Frame {") (cons (UorXCore.Bits::bytes "block := ") (cons (Facets.Text::decimal (project value block)) (cons (UorXCore.Bits::bytes ", statement := ") (cons (Facets.Text::decimal (project value statement)) (cons (UorXCore.Bits::bytes ", locals := ") (piecesCells (project value locals) (cons (UorXCore.Bits::bytes ", activation := ") (piecesActivation (project value activation) (cons (UorXCore.Bits::bytes "})") after)))))))))),
   axioms: [Quot.sound, propext]
 }
 

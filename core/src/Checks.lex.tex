@@ -422,16 +422,30 @@ theorem{
   proof: reflexivity{}
 }
 theorem{
-  name: blankArrayEvenIsPushed,
+  name: cellsCountIsTheSize,
   parameters: [],
-  statement: ((Eval::blankArray 12) = (Eval::arrayOf (Eval::uninits 12))),
+  statement: ((Eval::cellsCount (Eval::blankCells 13)) = 13),
   proof: reflexivity{}
 }
 
 theorem{
-  name: blankArrayOddIsPushed,
+  name: cellsRoundTrip,
   parameters: [],
-  statement: ((Eval::blankArray 13) = (Eval::arrayOf (Eval::uninits 13))),
+  statement: ((Eval::cellsList (Eval::cellsOf (Eval::uninits 12))) = (Eval::uninits 12)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: blankCellsEvenIsPushed,
+  parameters: [],
+  statement: ((Eval::blankCells 12) = (Eval::cellsOf (Eval::uninits 12))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: blankCellsOddIsPushed,
+  parameters: [],
+  statement: ((Eval::blankCells 13) = (Eval::cellsOf (Eval::uninits 13))),
   proof: reflexivity{}
 }
 

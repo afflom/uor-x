@@ -1115,7 +1115,7 @@ definition{
       | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])
       | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "statement")))
       | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])
-      | Option.some v1 => (match (decodeHeap env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "locals")))
+      | Option.some v1 => (match (decodeCells env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "locals")))
       | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])
       | Option.some v2 => (match (decodeActivation env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "activation")))
       | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])

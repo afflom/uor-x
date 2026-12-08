@@ -97,15 +97,17 @@ Value`, `heapSet store addr v : Store` (no-op past the end), `heapAlloc store
 v : Allocated {address, store}` (the address is the old size), `heapSize
 store`, `emptyHeap`. `Root.heap n` addresses are unchanged.
 
-A frame's locals are the same indexed array: `Frame.locals : Heap`. The
-array helpers work on any `Heap`: `arrayGet a i : Option Value`, `arraySet a
-i v` (no-op past the end), `arrayPush a v`, `arrayOf (List Value)` and
-`arrayList a : List Value` (in index order). A language that builds frames
-from a list wraps it in `arrayOf`. Locals are read and written in O(log n).
-A called body's locals are laid out uninit at once (`blankArray n`: the tree
-of `n` uninits shares its equal subtrees, so it takes O(log n) nodes) and the
-arguments are evaluated straight into their slots (`fillOperands`); the
-result equals `arrayOf` of the same list (checks `blankArray*IsPushed`).
+A frame's locals are the same tree without the size, `Frame.locals : Cells`:
+a frame never grows, so a local write is `cellsSet` once `cellsGet` found the
+slot, and no size is rebuilt with it. `cellsOf (List Value)` lays a list out,
+`cellsList cells` reads it back in index order and `cellsCount cells` is its
+size (from the tree's shape, O(log² n)); the `Heap` helpers (`arrayGet`,
+`arraySet` (no-op past the end), `arrayPush`, `arrayOf`, `arrayList`) work on
+any `Heap`. Locals are read and written in O(log n). A called body's locals
+are laid out uninit at once (`blankCells n`: the tree of `n` uninits shares
+its equal subtrees, so it takes O(log n) nodes) and the arguments are
+evaluated straight into their slots (`fillOperands`); the result equals
+`cellsOf` of the same list (checks `blankCells*IsPushed`).
 `Store.height` is the number of frames, kept by core as frames are pushed
 and popped, so the frame at depth `d` (`Root.local d b`, 0 the bottom) is
 `height - 1 - d` frames from the top: the current frame is reached at once
