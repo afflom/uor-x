@@ -1,6 +1,7 @@
 \begin{lexlean}{Mir}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Bits}
 \importmodule{UorXCore.Float}
 \title{Natural number addition}
 \begin{semanticmodule}
@@ -461,21 +462,6 @@ inductive{
 }
 
 definition{
-  name: sameBool,
-  parameters: [a : Bool, b : Bool],
-  result: Bool,
-  body: ((a && b) || ((not a) && (not b)))
-}
-
-definition{
-  name: pow2,
-  parameters: [bits : Nat],
-  result: Nat,
-  body: (match bits | Nat.zero => 1 | Nat.succ rest => (prim multiply 2 (pow2 rest) : Nat)),
-  recursive_argument: bits
-}
-
-definition{
   name: byteBits,
   parameters: [],
   result: Nat,
@@ -486,7 +472,7 @@ definition{
   name: byteValues,
   parameters: [],
   result: Nat,
-  body: (pow2 (byteBits))
+  body: (UorXCore.Bits::pow2 (byteBits))
 }
 
 definition{
@@ -532,38 +518,24 @@ definition{
 }
 
 definition{
-  name: signBit,
-  parameters: [bits : Nat],
-  result: Nat,
-  body: (match bits | Nat.zero => 1 | Nat.succ rest => (pow2 rest))
-}
-
-definition{
-  name: wrapBits,
-  parameters: [bits : Nat, value : Nat],
-  result: Nat,
-  body: (prim remainder value (pow2 bits) 0 : Nat)
-}
-
-definition{
   name: signedOf,
   parameters: [bits : Nat, signed : Bool, repr : Nat],
   result: Signed,
-  body: (record Signed {negative := (match signed | Bool.true => ((signBit bits) <=? repr) | Bool.false => false), magnitude := (match signed | Bool.true => (if ((signBit bits) <=? repr) then (prim subtract (pow2 bits) repr : Nat) else repr) | Bool.false => repr)})
+  body: (record Signed {negative := (match signed | Bool.true => ((UorXCore.Bits::signBit bits) <=? repr) | Bool.false => false), magnitude := (match signed | Bool.true => (if ((UorXCore.Bits::signBit bits) <=? repr) then (prim subtract (UorXCore.Bits::pow2 bits) repr : Nat) else repr) | Bool.false => repr)})
 }
 
 definition{
   name: reprOf,
   parameters: [bits : Nat, value : Signed],
   result: Nat,
-  body: (if ((project value negative) && (not ((wrapBits bits (project value magnitude)) =? 0))) then (prim subtract (pow2 bits) (wrapBits bits (project value magnitude)) : Nat) else (wrapBits bits (project value magnitude)))
+  body: (if ((project value negative) && (not ((UorXCore.Bits::wrapBits bits (project value magnitude)) =? 0))) then (prim subtract (UorXCore.Bits::pow2 bits) (UorXCore.Bits::wrapBits bits (project value magnitude)) : Nat) else (UorXCore.Bits::wrapBits bits (project value magnitude)))
 }
 
 definition{
   name: fitsIn,
   parameters: [bits : Nat, signed : Bool, value : Signed],
   result: Bool,
-  body: (if signed then (if (project value negative) then ((project value magnitude) <=? (signBit bits)) else (((project value magnitude) + 1) <=? (signBit bits))) else (((not (project value negative)) || ((project value magnitude) =? 0)) && (((project value magnitude) + 1) <=? (pow2 bits))))
+  body: (if signed then (if (project value negative) then ((project value magnitude) <=? (UorXCore.Bits::signBit bits)) else (((project value magnitude) + 1) <=? (UorXCore.Bits::signBit bits))) else (((not (project value negative)) || ((project value magnitude) =? 0)) && (((project value magnitude) + 1) <=? (UorXCore.Bits::pow2 bits))))
 }
 
 definition{
@@ -577,7 +549,7 @@ definition{
   name: signedEqual,
   parameters: [a : Signed, b : Signed],
   result: Bool,
-  body: (((sameBool (project a negative) (project b negative)) || ((project a magnitude) =? 0)) && ((project a magnitude) =? (project b magnitude)))
+  body: (((UorXCore.Bits::sameBool (project a negative) (project b negative)) || ((project a magnitude) =? 0)) && ((project a magnitude) =? (project b magnitude)))
 }
 
 definition{
@@ -591,7 +563,7 @@ definition{
   name: signedAdd,
   parameters: [a : Signed, b : Signed],
   result: Signed,
-  body: (if (sameBool (project a negative) (project b negative)) then (record Signed {negative := (project a negative), magnitude := ((project a magnitude) + (project b magnitude))}) else (if ((project b magnitude) <=? (project a magnitude)) then (record Signed {negative := (project a negative), magnitude := (prim subtract (project a magnitude) (project b magnitude) : Nat)}) else (record Signed {negative := (project b negative), magnitude := (prim subtract (project b magnitude) (project a magnitude) : Nat)})))
+  body: (if (UorXCore.Bits::sameBool (project a negative) (project b negative)) then (record Signed {negative := (project a negative), magnitude := ((project a magnitude) + (project b magnitude))}) else (if ((project b magnitude) <=? (project a magnitude)) then (record Signed {negative := (project a negative), magnitude := (prim subtract (project a magnitude) (project b magnitude) : Nat)}) else (record Signed {negative := (project b negative), magnitude := (prim subtract (project b magnitude) (project a magnitude) : Nat)})))
 }
 
 definition{
@@ -605,14 +577,14 @@ definition{
   name: signedMultiply,
   parameters: [a : Signed, b : Signed],
   result: Signed,
-  body: (record Signed {negative := (not (sameBool (project a negative) (project b negative))), magnitude := (prim multiply (project a magnitude) (project b magnitude) : Nat)})
+  body: (record Signed {negative := (not (UorXCore.Bits::sameBool (project a negative) (project b negative))), magnitude := (prim multiply (project a magnitude) (project b magnitude) : Nat)})
 }
 
 definition{
   name: signedQuotient,
   parameters: [a : Signed, b : Signed],
   result: Signed,
-  body: (record Signed {negative := (not (sameBool (project a negative) (project b negative))), magnitude := (prim quotient (project a magnitude) (project b magnitude) 0 : Nat)})
+  body: (record Signed {negative := (not (UorXCore.Bits::sameBool (project a negative) (project b negative))), magnitude := (prim quotient (project a magnitude) (project b magnitude) 0 : Nat)})
 }
 
 definition{
@@ -620,43 +592,6 @@ definition{
   parameters: [a : Signed, b : Signed],
   result: Signed,
   body: (record Signed {negative := (project a negative), magnitude := (prim remainder (project a magnitude) (project b magnitude) 0 : Nat)})
-}
-
-definition{
-  name: bitsAnd,
-  parameters: [width : Nat, a : Nat, b : Nat],
-  result: Nat,
-  body: (match width
-    | Nat.zero => 0
-    | Nat.succ rest => ((if (((prim remainder a 2 0 : Nat) =? 1) && ((prim remainder b 2 0 : Nat) =? 1)) then 1 else 0) + (prim multiply 2 (bitsAnd rest (prim quotient a 2 0 : Nat) (prim quotient b 2 0 : Nat)) : Nat))),
-  recursive_argument: width
-}
-
-definition{
-  name: bitsOr,
-  parameters: [width : Nat, a : Nat, b : Nat],
-  result: Nat,
-  body: (match width
-    | Nat.zero => 0
-    | Nat.succ rest => ((if (((prim remainder a 2 0 : Nat) =? 1) || ((prim remainder b 2 0 : Nat) =? 1)) then 1 else 0) + (prim multiply 2 (bitsOr rest (prim quotient a 2 0 : Nat) (prim quotient b 2 0 : Nat)) : Nat))),
-  recursive_argument: width
-}
-
-definition{
-  name: bitsXor,
-  parameters: [width : Nat, a : Nat, b : Nat],
-  result: Nat,
-  body: (match width
-    | Nat.zero => 0
-    | Nat.succ rest => ((if ((prim remainder a 2 0 : Nat) =? (prim remainder b 2 0 : Nat)) then 0 else 1) + (prim multiply 2 (bitsXor rest (prim quotient a 2 0 : Nat) (prim quotient b 2 0 : Nat)) : Nat))),
-  recursive_argument: width
-}
-
-definition{
-  name: shiftRight,
-  parameters: [bits : Nat, signed : Bool, repr : Nat, amount : Nat],
-  result: Nat,
-  body: (let value : Signed := (signedOf bits signed repr); (if (project value negative) then (reprOf bits (record Signed {negative := true, magnitude := (prim quotient ((project value magnitude) + (prim subtract (pow2 amount) 1 : Nat)) (pow2 amount) 0 : Nat)})) else (prim quotient repr (pow2 amount) 0 : Nat)))
 }
 
 definition{
@@ -725,30 +660,16 @@ definition{
 }
 
 definition{
-  name: reprLess,
-  parameters: [bits : Nat, signed : Bool, a : Nat, b : Nat],
-  result: Bool,
-  body: (match signed | Bool.true => ((((not ((signBit bits) <=? a)) && (b <? (signBit bits))) && (a <? b)) || (((signBit bits) <=? a) && ((b <? (signBit bits)) || (a <? b)))) | Bool.false => (a <? b))
-}
-
-definition{
-  name: reprAtMost,
-  parameters: [bits : Nat, signed : Bool, a : Nat, b : Nat],
-  result: Bool,
-  body: (match signed | Bool.true => (not (reprLess bits true b a)) | Bool.false => (a <=? b))
-}
-
-definition{
   name: compareRepr,
   parameters: [op : BinOp, bits : Nat, signed : Bool, a : Nat, b : Nat],
   result: Evaluated,
   body: (match op
     | BinOp.eq => (boolValue (a =? b))
     | BinOp.ne => (boolValue (not (a =? b)))
-    | BinOp.lt => (boolValue (reprLess bits signed a b))
-    | BinOp.le => (boolValue (reprAtMost bits signed a b))
-    | BinOp.gt => (boolValue (reprLess bits signed b a))
-    | BinOp.ge => (boolValue (reprAtMost bits signed b a))
+    | BinOp.lt => (boolValue (UorXCore.Bits::reprLess bits signed a b))
+    | BinOp.le => (boolValue (UorXCore.Bits::reprAtMost bits signed a b))
+    | BinOp.gt => (boolValue (UorXCore.Bits::reprLess bits signed b a))
+    | BinOp.ge => (boolValue (UorXCore.Bits::reprAtMost bits signed b a))
     | BinOp.add => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
     | BinOp.addUnchecked => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
     | BinOp.addWithOverflow => (evalCompare op (signedOf bits signed a) (signedOf bits signed b))
@@ -815,13 +736,13 @@ definition{
     | BinOp.mulWithOverflow => (flaggedValue bits signed (signedMultiply x y))
     | BinOp.div => (evalDivide bits signed x y false)
     | BinOp.rem => (evalDivide bits signed x y true)
-    | BinOp.bitXor => (ctor Evaluated.found (ctor Value.int bits signed (bitsXor bits a b)))
-    | BinOp.bitAnd => (ctor Evaluated.found (ctor Value.int bits signed (bitsAnd bits a b)))
-    | BinOp.bitOr => (ctor Evaluated.found (ctor Value.int bits signed (bitsOr bits a b)))
-    | BinOp.shl => (ctor Evaluated.found (ctor Value.int bits signed (wrapBits bits (prim multiply a (pow2 (prim remainder (reprOf bits amount) bits 0 : Nat)) : Nat))))
-    | BinOp.shlUnchecked => (if ((not (project amount negative)) && (((project amount magnitude) + 1) <=? bits)) then (ctor Evaluated.found (ctor Value.int bits signed (wrapBits bits (prim multiply a (pow2 (project amount magnitude)) : Nat)))) else (ctor Evaluated.stop (ctor Outcome.ub "an unchecked shift by the width or more")))
-    | BinOp.shr => (ctor Evaluated.found (ctor Value.int bits signed (shiftRight bits signed a (prim remainder (reprOf bits amount) bits 0 : Nat))))
-    | BinOp.shrUnchecked => (if ((not (project amount negative)) && (((project amount magnitude) + 1) <=? bits)) then (ctor Evaluated.found (ctor Value.int bits signed (shiftRight bits signed a (project amount magnitude)))) else (ctor Evaluated.stop (ctor Outcome.ub "an unchecked shift by the width or more")))
+    | BinOp.bitXor => (ctor Evaluated.found (ctor Value.int bits signed (UorXCore.Bits::bitsXor bits a b)))
+    | BinOp.bitAnd => (ctor Evaluated.found (ctor Value.int bits signed (UorXCore.Bits::bitsAnd bits a b)))
+    | BinOp.bitOr => (ctor Evaluated.found (ctor Value.int bits signed (UorXCore.Bits::bitsOr bits a b)))
+    | BinOp.shl => (ctor Evaluated.found (ctor Value.int bits signed (UorXCore.Bits::wrapBits bits (prim multiply a (UorXCore.Bits::pow2 (prim remainder (reprOf bits amount) bits 0 : Nat)) : Nat))))
+    | BinOp.shlUnchecked => (if ((not (project amount negative)) && (((project amount magnitude) + 1) <=? bits)) then (ctor Evaluated.found (ctor Value.int bits signed (UorXCore.Bits::wrapBits bits (prim multiply a (UorXCore.Bits::pow2 (project amount magnitude)) : Nat)))) else (ctor Evaluated.stop (ctor Outcome.ub "an unchecked shift by the width or more")))
+    | BinOp.shr => (ctor Evaluated.found (ctor Value.int bits signed (UorXCore.Bits::shiftRight bits signed a (prim remainder (reprOf bits amount) bits 0 : Nat))))
+    | BinOp.shrUnchecked => (if ((not (project amount negative)) && (((project amount magnitude) + 1) <=? bits)) then (ctor Evaluated.found (ctor Value.int bits signed (UorXCore.Bits::shiftRight bits signed a (project amount magnitude)))) else (ctor Evaluated.stop (ctor Outcome.ub "an unchecked shift by the width or more")))
     | BinOp.eq => (compareRepr op bits signed a b)
     | BinOp.lt => (compareRepr op bits signed a b)
     | BinOp.le => (compareRepr op bits signed a b)
@@ -837,7 +758,7 @@ definition{
   parameters: [op : BinOp, a : Bool, b : Bool],
   result: Evaluated,
   body: (match op
-    | BinOp.bitXor => (boolValue (not (sameBool a b)))
+    | BinOp.bitXor => (boolValue (not (UorXCore.Bits::sameBool a b)))
     | BinOp.bitAnd => (boolValue (a && b))
     | BinOp.bitOr => (boolValue (a || b))
     | BinOp.add => (evalCompare op (record Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Signed {negative := false, magnitude := (if b then 1 else 0)}))
@@ -855,10 +776,10 @@ definition{
     | BinOp.shlUnchecked => (evalCompare op (record Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Signed {negative := false, magnitude := (if b then 1 else 0)}))
     | BinOp.shr => (evalCompare op (record Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Signed {negative := false, magnitude := (if b then 1 else 0)}))
     | BinOp.shrUnchecked => (evalCompare op (record Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Signed {negative := false, magnitude := (if b then 1 else 0)}))
-    | BinOp.eq => (boolValue (sameBool a b))
+    | BinOp.eq => (boolValue (UorXCore.Bits::sameBool a b))
     | BinOp.lt => (boolValue ((not a) && b))
     | BinOp.le => (boolValue ((not a) || b))
-    | BinOp.ne => (boolValue (not (sameBool a b)))
+    | BinOp.ne => (boolValue (not (UorXCore.Bits::sameBool a b)))
     | BinOp.ge => (boolValue (a || (not b)))
     | BinOp.gt => (boolValue (a && (not b)))
     | BinOp.cmp => (evalCompare op (record Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Signed {negative := false, magnitude := (if b then 1 else 0)}))
@@ -871,7 +792,7 @@ definition{
   result: Evaluated,
   body: (match a
     | Value.int bits signed x => (match b
-      | Value.int bitsB signedB y => (evalArithmetic op bits signed x (if (bits =? bitsB) then y else (wrapBits bits y)) (signedOf bitsB signedB y))
+      | Value.int bitsB signedB y => (evalArithmetic op bits signed x (if (bits =? bitsB) then y else (UorXCore.Bits::wrapBits bits y)) (signedOf bitsB signedB y))
       | Value.boolean q => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
       | Value.character q => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
       | Value.unit => (ctor Evaluated.stop (ctor Outcome.ub "a binary operator on values of two types"))
@@ -922,7 +843,7 @@ definition{
   result: Evaluated,
   body: (match op
     | UnOp.not => (match a
-      | Value.int bits signed x => (ctor Evaluated.found (ctor Value.int bits signed (prim subtract (prim subtract (pow2 bits) 1 : Nat) x : Nat)))
+      | Value.int bits signed x => (ctor Evaluated.found (ctor Value.int bits signed (prim subtract (prim subtract (UorXCore.Bits::pow2 bits) 1 : Nat) x : Nat)))
       | Value.boolean p => (boolValue (not p))
       | Value.character p => (ctor Evaluated.stop (ctor Outcome.ub "a unary operator on a value it does not apply to"))
       | Value.unit => (ctor Evaluated.stop (ctor Outcome.ub "a unary operator on a value it does not apply to"))
@@ -1054,7 +975,7 @@ definition{
   name: floatUnchecked,
   parameters: [e : Nat, m : Nat, bits : Nat, signed : Bool, x : Nat],
   result: Evaluated,
-  body: (if (UorXCore.Float::floatIsFinite e m x) then (let mag : Nat := (UorXCore.Float::floatToNat e m (bits + 1) (UorXCore.Float::floatAbs e m x)); (let half : Nat := (pow2 (prim subtract bits 1 : Nat)); (let fits : Bool := (if (UorXCore.Float::floatNegative e m x) then (if signed then (mag <=? half) else (mag =? 0)) else (if signed then (mag <? half) else (mag <? (pow2 bits)))); (if fits then (ctor Evaluated.found (ctor Value.int bits signed (if signed then (UorXCore.Float::floatToInt e m bits x) else (UorXCore.Float::floatToNat e m bits x)))) else (ctor Evaluated.stop (ctor Outcome.ub "a float_to_int_unchecked of a value out of its integer's range")))))) else (ctor Evaluated.stop (ctor Outcome.ub "a float_to_int_unchecked of a value that is not finite")))
+  body: (if (UorXCore.Float::floatIsFinite e m x) then (let mag : Nat := (UorXCore.Float::floatToNat e m (bits + 1) (UorXCore.Float::floatAbs e m x)); (let half : Nat := (UorXCore.Bits::pow2 (prim subtract bits 1 : Nat)); (let fits : Bool := (if (UorXCore.Float::floatNegative e m x) then (if signed then (mag <=? half) else (mag =? 0)) else (if signed then (mag <? half) else (mag <? (UorXCore.Bits::pow2 bits)))); (if fits then (ctor Evaluated.found (ctor Value.int bits signed (if signed then (UorXCore.Float::floatToInt e m bits x) else (UorXCore.Float::floatToNat e m bits x)))) else (ctor Evaluated.stop (ctor Outcome.ub "a float_to_int_unchecked of a value out of its integer's range")))))) else (ctor Evaluated.stop (ctor Outcome.ub "a float_to_int_unchecked of a value that is not finite")))
 }
 
 definition{
@@ -2029,7 +1950,7 @@ definition{
   result: Nat,
   body: (match width
     | Nat.zero => 0
-    | Nat.succ rest => (if ((pow2 rest) <=? n) then 0 else (1 + (leadingZeros rest n)))),
+    | Nat.succ rest => (if ((UorXCore.Bits::pow2 rest) <=? n) then 0 else (1 + (leadingZeros rest n)))),
   recursive_argument: width
 }
 
@@ -2049,7 +1970,7 @@ definition{
   result: Nat,
   body: (match width
     | Nat.zero => 0
-    | Nat.succ rest => ((prim multiply (prim remainder n 2 0 : Nat) (pow2 rest) : Nat) + (bitReverse rest (prim quotient n 2 0 : Nat)))),
+    | Nat.succ rest => ((prim multiply (prim remainder n 2 0 : Nat) (UorXCore.Bits::pow2 rest) : Nat) + (bitReverse rest (prim quotient n 2 0 : Nat)))),
   recursive_argument: width
 }
 
@@ -2059,7 +1980,7 @@ definition{
   result: Nat,
   body: (match bytes
     | Nat.zero => 0
-    | Nat.succ rest => ((prim multiply (prim remainder n (byteValues) 0 : Nat) (pow2 (prim multiply (byteBits) rest : Nat)) : Nat) + (byteSwap rest (prim quotient n (byteValues) 0 : Nat)))),
+    | Nat.succ rest => ((prim multiply (prim remainder n (byteValues) 0 : Nat) (UorXCore.Bits::pow2 (prim multiply (byteBits) rest : Nat)) : Nat) + (byteSwap rest (prim quotient n (byteValues) 0 : Nat)))),
   recursive_argument: bytes
 }
 
@@ -2067,7 +1988,7 @@ definition{
   name: saturatedValue,
   parameters: [bits : Nat, signed : Bool, value : Signed],
   result: Value,
-  body: (if (fitsIn bits signed value) then (intValue bits signed value) else (if (project value negative) then (intValue bits signed (record Signed {negative := signed, magnitude := (if signed then (signBit bits) else 0)})) else (intValue bits signed (record Signed {negative := false, magnitude := (prim subtract (if signed then (signBit bits) else (pow2 bits)) 1 : Nat)}))))
+  body: (if (fitsIn bits signed value) then (intValue bits signed value) else (if (project value negative) then (intValue bits signed (record Signed {negative := signed, magnitude := (if signed then (UorXCore.Bits::signBit bits) else 0)})) else (intValue bits signed (record Signed {negative := false, magnitude := (prim subtract (if signed then (UorXCore.Bits::signBit bits) else (UorXCore.Bits::pow2 bits)) 1 : Nat)}))))
 }
 
 definition{
@@ -2174,8 +2095,8 @@ definition{
   result: Evaluated,
   body: (match mask
     | Value.int width signed bits => (match pointer
-      | Value.int p q address => (ctor Evaluated.found (ctor Value.int p q (bitsAnd p address bits)))
-      | Value.pointer frame base steps => (if (bits =? (prim subtract (pow2 width) 1 : Nat)) then (ctor Evaluated.found pointer) else (ctor Evaluated.stop (ctor Outcome.undefined "intrinsic ptr_mask: an address bit of a pointer the memory model places by its place")))
+      | Value.int p q address => (ctor Evaluated.found (ctor Value.int p q (UorXCore.Bits::bitsAnd p address bits)))
+      | Value.pointer frame base steps => (if (bits =? (prim subtract (UorXCore.Bits::pow2 width) 1 : Nat)) then (ctor Evaluated.found pointer) else (ctor Evaluated.stop (ctor Outcome.undefined "intrinsic ptr_mask: an address bit of a pointer the memory model places by its place")))
       | Value.boolean p => (ctor Evaluated.stop (ctor Outcome.ub "a ptr_mask of a value that is not a pointer"))
       | Value.character p => (ctor Evaluated.stop (ctor Outcome.ub "a ptr_mask of a value that is not a pointer"))
       | Value.unit => (ctor Evaluated.stop (ctor Outcome.ub "a ptr_mask of a value that is not a pointer"))
@@ -2315,7 +2236,7 @@ definition{
     | Value.int p q r => false
     | Value.boolean x => (match b
       | Value.int p q r => false
-      | Value.boolean y => (sameBool x y)
+      | Value.boolean y => (UorXCore.Bits::sameBool x y)
       | Value.character p => false
       | Value.unit => false
       | Value.tuple p => false
@@ -2923,14 +2844,14 @@ definition{
   name: variantTag,
   parameters: [tagBytes : Nat, niche : Bool, untagged : Nat, lowest : Nat, start : Nat, index : Nat, discriminant : Signed],
   result: (Option Nat),
-  body: (if niche then (if (index =? untagged) then (ctor Option.none [Nat]) else (ctor Option.some [Nat] (wrapBits (prim multiply (byteBits) tagBytes : Nat) (start + (prim subtract index lowest : Nat))))) else (ctor Option.some [Nat] (reprOf (prim multiply (byteBits) tagBytes : Nat) discriminant)))
+  body: (if niche then (if (index =? untagged) then (ctor Option.none [Nat]) else (ctor Option.some [Nat] (UorXCore.Bits::wrapBits (prim multiply (byteBits) tagBytes : Nat) (start + (prim subtract index lowest : Nat))))) else (ctor Option.some [Nat] (reprOf (prim multiply (byteBits) tagBytes : Nat) discriminant)))
 }
 
 definition{
   name: tagVariant,
   parameters: [tagBytes : Nat, tagSigned : Bool, niche : Bool, untagged : Nat, lowest : Nat, highest : Nat, start : Nat, discriminants : (List Signed), tag : Nat],
   result: (Option Nat),
-  body: (if niche then (let relative : Nat := (wrapBits (prim multiply (byteBits) tagBytes : Nat) (prim subtract (tag + (pow2 (prim multiply (byteBits) tagBytes : Nat))) start : Nat)); (if (relative <=? (prim subtract highest lowest : Nat)) then (ctor Option.some [Nat] (lowest + relative)) else (ctor Option.some [Nat] untagged))) else (discriminantIndex discriminants (signedOf (prim multiply (byteBits) tagBytes : Nat) tagSigned tag)))
+  body: (if niche then (let relative : Nat := (UorXCore.Bits::wrapBits (prim multiply (byteBits) tagBytes : Nat) (prim subtract (tag + (UorXCore.Bits::pow2 (prim multiply (byteBits) tagBytes : Nat))) start : Nat)); (if (relative <=? (prim subtract highest lowest : Nat)) then (ctor Option.some [Nat] (lowest + relative)) else (ctor Option.some [Nat] untagged))) else (discriminantIndex discriminants (signedOf (prim multiply (byteBits) tagBytes : Nat) tagSigned tag)))
 }
 
 definition{
@@ -3565,7 +3486,7 @@ definition{
   parameters: [layout : Layout, n : Nat],
   result: (Option Value),
   body: (match layout
-    | Layout.int size signed => (let bits : Nat := (prim multiply (byteBits) size : Nat); (if ((n + 1) <=? (if signed then (signBit bits) else (pow2 bits))) then (ctor Option.some [Value] (ctor Value.int bits signed n)) else (ctor Option.none [Value])))
+    | Layout.int size signed => (let bits : Nat := (prim multiply (byteBits) size : Nat); (if ((n + 1) <=? (if signed then (UorXCore.Bits::signBit bits) else (UorXCore.Bits::pow2 bits))) then (ctor Option.some [Value] (ctor Value.int bits signed n)) else (ctor Option.none [Value])))
     | Layout.boolean => (ctor Option.none [Value])
     | Layout.character => (ctor Option.none [Value])
     | Layout.pointer size => (ctor Option.none [Value])
@@ -3749,7 +3670,7 @@ definition{
     | Terminator.assert condition expected kind block => (match (evalOperand program frames condition)
       | Evaluated.stop outcome => outcome
       | Evaluated.found value => (match value
-        | Value.boolean b => (if (sameBool b expected) then (ctor Outcome.running (replaceTop frames (moveTo frame block))) else (ctor Outcome.panicked kind))
+        | Value.boolean b => (if (UorXCore.Bits::sameBool b expected) then (ctor Outcome.running (replaceTop frames (moveTo frame block))) else (ctor Outcome.panicked kind))
         | Value.int p q r => (ctor Outcome.ub "an assert on a value that is not a bool")
         | Value.character p => (ctor Outcome.ub "an assert on a value that is not a bool")
         | Value.unit => (ctor Outcome.ub "an assert on a value that is not a bool")
