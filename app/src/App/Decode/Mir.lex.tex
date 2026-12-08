@@ -9,9 +9,9 @@ definition{
   name: decodeAtBinOp,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::BinOp * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::BinOp * Nat)])
-      | Option.some tag => (if ((first tag) <? 13) then (if ((first tag) <? 6) then (if ((first tag) <? 3) then (if ((first tag) <? 1) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.add), (second tag))) else (if ((first tag) <? 2) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.addUnchecked), (second tag))) else (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.addWithOverflow), (second tag))))) else (if ((first tag) <? 4) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.sub), (second tag))) else (if ((first tag) <? 5) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.subUnchecked), (second tag))) else (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.subWithOverflow), (second tag)))))) else (if ((first tag) <? 9) then (if ((first tag) <? 7) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.mul), (second tag))) else (if ((first tag) <? 8) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.mulUnchecked), (second tag))) else (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.mulWithOverflow), (second tag))))) else (if ((first tag) <? 11) then (if ((first tag) <? 10) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.div), (second tag))) else (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.rem), (second tag)))) else (if ((first tag) <? 12) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.bitXor), (second tag))) else (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.bitAnd), (second tag))))))) else (if ((first tag) <? 19) then (if ((first tag) <? 16) then (if ((first tag) <? 14) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.bitOr), (second tag))) else (if ((first tag) <? 15) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.shl), (second tag))) else (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.shlUnchecked), (second tag))))) else (if ((first tag) <? 17) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.shr), (second tag))) else (if ((first tag) <? 18) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.shrUnchecked), (second tag))) else (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.eq), (second tag)))))) else (if ((first tag) <? 22) then (if ((first tag) <? 20) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.lt), (second tag))) else (if ((first tag) <? 21) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.le), (second tag))) else (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.ne), (second tag))))) else (if ((first tag) <? 24) then (if ((first tag) <? 23) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.ge), (second tag))) else (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.gt), (second tag)))) else (if ((first tag) <? 25) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.cmp), (second tag))) else (if ((first tag) =? 25) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.offset), (second tag))) else (ctor Option.none [(UorXRust.Mir::BinOp * Nat)])))))))),
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 13) then (if (position <? 6) then (if (position <? 3) then (if (position <? 1) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.add), (offset + 1))) else (if (position <? 2) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.addUnchecked), (offset + 1))) else (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.addWithOverflow), (offset + 1))))) else (if (position <? 4) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.sub), (offset + 1))) else (if (position <? 5) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.subUnchecked), (offset + 1))) else (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.subWithOverflow), (offset + 1)))))) else (if (position <? 9) then (if (position <? 7) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.mul), (offset + 1))) else (if (position <? 8) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.mulUnchecked), (offset + 1))) else (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.mulWithOverflow), (offset + 1))))) else (if (position <? 11) then (if (position <? 10) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.div), (offset + 1))) else (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.rem), (offset + 1)))) else (if (position <? 12) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.bitXor), (offset + 1))) else (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.bitAnd), (offset + 1))))))) else (if (position <? 19) then (if (position <? 16) then (if (position <? 14) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.bitOr), (offset + 1))) else (if (position <? 15) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.shl), (offset + 1))) else (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.shlUnchecked), (offset + 1))))) else (if (position <? 17) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.shr), (offset + 1))) else (if (position <? 18) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.shrUnchecked), (offset + 1))) else (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.eq), (offset + 1)))))) else (if (position <? 22) then (if (position <? 20) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.lt), (offset + 1))) else (if (position <? 21) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.le), (offset + 1))) else (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.ne), (offset + 1))))) else (if (position <? 24) then (if (position <? 23) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.ge), (offset + 1))) else (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.gt), (offset + 1)))) else (if (position <? 25) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.cmp), (offset + 1))) else (if (position =? 25) then (ctor Option.some [(UorXRust.Mir::BinOp * Nat)] ((ctor UorXRust.Mir::BinOp.offset), (offset + 1))) else (ctor Option.none [(UorXRust.Mir::BinOp * Nat)]))))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -19,9 +19,9 @@ definition{
   name: decodeAtUnOp,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::UnOp * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::UnOp * Nat)])
-      | Option.some tag => (if ((first tag) <? 1) then (ctor Option.some [(UorXRust.Mir::UnOp * Nat)] ((ctor UorXRust.Mir::UnOp.not), (second tag))) else (if ((first tag) <? 2) then (ctor Option.some [(UorXRust.Mir::UnOp * Nat)] ((ctor UorXRust.Mir::UnOp.neg), (second tag))) else (if ((first tag) =? 2) then (ctor Option.some [(UorXRust.Mir::UnOp * Nat)] ((ctor UorXRust.Mir::UnOp.ptrMetadata), (second tag))) else (ctor Option.none [(UorXRust.Mir::UnOp * Nat)]))))),
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 1) then (ctor Option.some [(UorXRust.Mir::UnOp * Nat)] ((ctor UorXRust.Mir::UnOp.not), (offset + 1))) else (if (position <? 2) then (ctor Option.some [(UorXRust.Mir::UnOp * Nat)] ((ctor UorXRust.Mir::UnOp.neg), (offset + 1))) else (if (position =? 2) then (ctor Option.some [(UorXRust.Mir::UnOp * Nat)] ((ctor UorXRust.Mir::UnOp.ptrMetadata), (offset + 1))) else (ctor Option.none [(UorXRust.Mir::UnOp * Nat)])))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -29,9 +29,9 @@ definition{
   name: decodeAtCastKind,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::CastKind * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::CastKind * Nat)])
-      | Option.some tag => (if ((first tag) <? 5) then (if ((first tag) <? 2) then (if ((first tag) <? 1) then (ctor Option.some [(UorXRust.Mir::CastKind * Nat)] ((ctor UorXRust.Mir::CastKind.pointerExposeProvenance), (second tag))) else (ctor Option.some [(UorXRust.Mir::CastKind * Nat)] ((ctor UorXRust.Mir::CastKind.pointerWithExposedProvenance), (second tag)))) else (if ((first tag) <? 3) then (ctor Option.some [(UorXRust.Mir::CastKind * Nat)] ((ctor UorXRust.Mir::CastKind.pointerCoercion), (second tag))) else (if ((first tag) <? 4) then (ctor Option.some [(UorXRust.Mir::CastKind * Nat)] ((ctor UorXRust.Mir::CastKind.intToInt), (second tag))) else (ctor Option.some [(UorXRust.Mir::CastKind * Nat)] ((ctor UorXRust.Mir::CastKind.floatToInt), (second tag)))))) else (if ((first tag) <? 8) then (if ((first tag) <? 6) then (ctor Option.some [(UorXRust.Mir::CastKind * Nat)] ((ctor UorXRust.Mir::CastKind.floatToFloat), (second tag))) else (if ((first tag) <? 7) then (ctor Option.some [(UorXRust.Mir::CastKind * Nat)] ((ctor UorXRust.Mir::CastKind.intToFloat), (second tag))) else (ctor Option.some [(UorXRust.Mir::CastKind * Nat)] ((ctor UorXRust.Mir::CastKind.ptrToPtr), (second tag))))) else (if ((first tag) <? 9) then (ctor Option.some [(UorXRust.Mir::CastKind * Nat)] ((ctor UorXRust.Mir::CastKind.fnPtrToPtr), (second tag))) else (if ((first tag) <? 10) then (ctor Option.some [(UorXRust.Mir::CastKind * Nat)] ((ctor UorXRust.Mir::CastKind.transmute), (second tag))) else (if ((first tag) =? 10) then (ctor Option.some [(UorXRust.Mir::CastKind * Nat)] ((ctor UorXRust.Mir::CastKind.subtype), (second tag))) else (ctor Option.none [(UorXRust.Mir::CastKind * Nat)]))))))),
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 5) then (if (position <? 2) then (if (position <? 1) then (ctor Option.some [(UorXRust.Mir::CastKind * Nat)] ((ctor UorXRust.Mir::CastKind.pointerExposeProvenance), (offset + 1))) else (ctor Option.some [(UorXRust.Mir::CastKind * Nat)] ((ctor UorXRust.Mir::CastKind.pointerWithExposedProvenance), (offset + 1)))) else (if (position <? 3) then (ctor Option.some [(UorXRust.Mir::CastKind * Nat)] ((ctor UorXRust.Mir::CastKind.pointerCoercion), (offset + 1))) else (if (position <? 4) then (ctor Option.some [(UorXRust.Mir::CastKind * Nat)] ((ctor UorXRust.Mir::CastKind.intToInt), (offset + 1))) else (ctor Option.some [(UorXRust.Mir::CastKind * Nat)] ((ctor UorXRust.Mir::CastKind.floatToInt), (offset + 1)))))) else (if (position <? 8) then (if (position <? 6) then (ctor Option.some [(UorXRust.Mir::CastKind * Nat)] ((ctor UorXRust.Mir::CastKind.floatToFloat), (offset + 1))) else (if (position <? 7) then (ctor Option.some [(UorXRust.Mir::CastKind * Nat)] ((ctor UorXRust.Mir::CastKind.intToFloat), (offset + 1))) else (ctor Option.some [(UorXRust.Mir::CastKind * Nat)] ((ctor UorXRust.Mir::CastKind.ptrToPtr), (offset + 1))))) else (if (position <? 9) then (ctor Option.some [(UorXRust.Mir::CastKind * Nat)] ((ctor UorXRust.Mir::CastKind.fnPtrToPtr), (offset + 1))) else (if (position <? 10) then (ctor Option.some [(UorXRust.Mir::CastKind * Nat)] ((ctor UorXRust.Mir::CastKind.transmute), (offset + 1))) else (if (position =? 10) then (ctor Option.some [(UorXRust.Mir::CastKind * Nat)] ((ctor UorXRust.Mir::CastKind.subtype), (offset + 1))) else (ctor Option.none [(UorXRust.Mir::CastKind * Nat)])))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -39,9 +39,9 @@ definition{
   name: decodeAtBorrowKind,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::BorrowKind * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::BorrowKind * Nat)])
-      | Option.some tag => (if ((first tag) <? 1) then (ctor Option.some [(UorXRust.Mir::BorrowKind * Nat)] ((ctor UorXRust.Mir::BorrowKind.shared), (second tag))) else (if ((first tag) <? 2) then (ctor Option.some [(UorXRust.Mir::BorrowKind * Nat)] ((ctor UorXRust.Mir::BorrowKind.fake), (second tag))) else (if ((first tag) =? 2) then (ctor Option.some [(UorXRust.Mir::BorrowKind * Nat)] ((ctor UorXRust.Mir::BorrowKind.mutable), (second tag))) else (ctor Option.none [(UorXRust.Mir::BorrowKind * Nat)]))))),
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 1) then (ctor Option.some [(UorXRust.Mir::BorrowKind * Nat)] ((ctor UorXRust.Mir::BorrowKind.shared), (offset + 1))) else (if (position <? 2) then (ctor Option.some [(UorXRust.Mir::BorrowKind * Nat)] ((ctor UorXRust.Mir::BorrowKind.fake), (offset + 1))) else (if (position =? 2) then (ctor Option.some [(UorXRust.Mir::BorrowKind * Nat)] ((ctor UorXRust.Mir::BorrowKind.mutable), (offset + 1))) else (ctor Option.none [(UorXRust.Mir::BorrowKind * Nat)])))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -49,9 +49,9 @@ definition{
   name: decodeAtRuntimeChecks,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::RuntimeChecks * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::RuntimeChecks * Nat)])
-      | Option.some tag => (if ((first tag) <? 1) then (ctor Option.some [(UorXRust.Mir::RuntimeChecks * Nat)] ((ctor UorXRust.Mir::RuntimeChecks.ubChecks), (second tag))) else (if ((first tag) <? 2) then (ctor Option.some [(UorXRust.Mir::RuntimeChecks * Nat)] ((ctor UorXRust.Mir::RuntimeChecks.contractChecks), (second tag))) else (if ((first tag) =? 2) then (ctor Option.some [(UorXRust.Mir::RuntimeChecks * Nat)] ((ctor UorXRust.Mir::RuntimeChecks.overflowChecks), (second tag))) else (ctor Option.none [(UorXRust.Mir::RuntimeChecks * Nat)]))))),
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 1) then (ctor Option.some [(UorXRust.Mir::RuntimeChecks * Nat)] ((ctor UorXRust.Mir::RuntimeChecks.ubChecks), (offset + 1))) else (if (position <? 2) then (ctor Option.some [(UorXRust.Mir::RuntimeChecks * Nat)] ((ctor UorXRust.Mir::RuntimeChecks.contractChecks), (offset + 1))) else (if (position =? 2) then (ctor Option.some [(UorXRust.Mir::RuntimeChecks * Nat)] ((ctor UorXRust.Mir::RuntimeChecks.overflowChecks), (offset + 1))) else (ctor Option.none [(UorXRust.Mir::RuntimeChecks * Nat)])))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -59,9 +59,9 @@ definition{
   name: decodeAtAssertKind,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::AssertKind * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::AssertKind * Nat)])
-      | Option.some tag => (if ((first tag) <? 5) then (if ((first tag) <? 2) then (if ((first tag) <? 1) then (ctor Option.some [(UorXRust.Mir::AssertKind * Nat)] ((ctor UorXRust.Mir::AssertKind.boundsCheck), (second tag))) else (ctor Option.some [(UorXRust.Mir::AssertKind * Nat)] ((ctor UorXRust.Mir::AssertKind.overflow), (second tag)))) else (if ((first tag) <? 3) then (ctor Option.some [(UorXRust.Mir::AssertKind * Nat)] ((ctor UorXRust.Mir::AssertKind.overflowNeg), (second tag))) else (if ((first tag) <? 4) then (ctor Option.some [(UorXRust.Mir::AssertKind * Nat)] ((ctor UorXRust.Mir::AssertKind.divisionByZero), (second tag))) else (ctor Option.some [(UorXRust.Mir::AssertKind * Nat)] ((ctor UorXRust.Mir::AssertKind.remainderByZero), (second tag)))))) else (if ((first tag) <? 8) then (if ((first tag) <? 6) then (ctor Option.some [(UorXRust.Mir::AssertKind * Nat)] ((ctor UorXRust.Mir::AssertKind.resumedAfterReturn), (second tag))) else (if ((first tag) <? 7) then (ctor Option.some [(UorXRust.Mir::AssertKind * Nat)] ((ctor UorXRust.Mir::AssertKind.resumedAfterPanic), (second tag))) else (ctor Option.some [(UorXRust.Mir::AssertKind * Nat)] ((ctor UorXRust.Mir::AssertKind.resumedAfterDrop), (second tag))))) else (if ((first tag) <? 9) then (ctor Option.some [(UorXRust.Mir::AssertKind * Nat)] ((ctor UorXRust.Mir::AssertKind.misalignedPointerDereference), (second tag))) else (if ((first tag) <? 10) then (ctor Option.some [(UorXRust.Mir::AssertKind * Nat)] ((ctor UorXRust.Mir::AssertKind.nullPointerDereference), (second tag))) else (if ((first tag) =? 10) then (ctor Option.some [(UorXRust.Mir::AssertKind * Nat)] ((ctor UorXRust.Mir::AssertKind.invalidEnumConstruction), (second tag))) else (ctor Option.none [(UorXRust.Mir::AssertKind * Nat)]))))))),
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 5) then (if (position <? 2) then (if (position <? 1) then (ctor Option.some [(UorXRust.Mir::AssertKind * Nat)] ((ctor UorXRust.Mir::AssertKind.boundsCheck), (offset + 1))) else (ctor Option.some [(UorXRust.Mir::AssertKind * Nat)] ((ctor UorXRust.Mir::AssertKind.overflow), (offset + 1)))) else (if (position <? 3) then (ctor Option.some [(UorXRust.Mir::AssertKind * Nat)] ((ctor UorXRust.Mir::AssertKind.overflowNeg), (offset + 1))) else (if (position <? 4) then (ctor Option.some [(UorXRust.Mir::AssertKind * Nat)] ((ctor UorXRust.Mir::AssertKind.divisionByZero), (offset + 1))) else (ctor Option.some [(UorXRust.Mir::AssertKind * Nat)] ((ctor UorXRust.Mir::AssertKind.remainderByZero), (offset + 1)))))) else (if (position <? 8) then (if (position <? 6) then (ctor Option.some [(UorXRust.Mir::AssertKind * Nat)] ((ctor UorXRust.Mir::AssertKind.resumedAfterReturn), (offset + 1))) else (if (position <? 7) then (ctor Option.some [(UorXRust.Mir::AssertKind * Nat)] ((ctor UorXRust.Mir::AssertKind.resumedAfterPanic), (offset + 1))) else (ctor Option.some [(UorXRust.Mir::AssertKind * Nat)] ((ctor UorXRust.Mir::AssertKind.resumedAfterDrop), (offset + 1))))) else (if (position <? 9) then (ctor Option.some [(UorXRust.Mir::AssertKind * Nat)] ((ctor UorXRust.Mir::AssertKind.misalignedPointerDereference), (offset + 1))) else (if (position <? 10) then (ctor Option.some [(UorXRust.Mir::AssertKind * Nat)] ((ctor UorXRust.Mir::AssertKind.nullPointerDereference), (offset + 1))) else (if (position =? 10) then (ctor Option.some [(UorXRust.Mir::AssertKind * Nat)] ((ctor UorXRust.Mir::AssertKind.invalidEnumConstruction), (offset + 1))) else (ctor Option.none [(UorXRust.Mir::AssertKind * Nat)])))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -69,9 +69,9 @@ definition{
   name: decodeAtBool,
   parameters: [source : Bytes, offset : Nat],
   result: (Option (Bool * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(Bool * Nat)])
-      | Option.some tag => (if ((first tag) <? 1) then (ctor Option.some [(Bool * Nat)] (false, (second tag))) else (if ((first tag) =? 1) then (ctor Option.some [(Bool * Nat)] (true, (second tag))) else (ctor Option.none [(Bool * Nat)])))),
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 1) then (ctor Option.some [(Bool * Nat)] (false, (offset + 1))) else (if (position =? 1) then (ctor Option.some [(Bool * Nat)] (true, (offset + 1))) else (ctor Option.none [(Bool * Nat)]))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -91,19 +91,19 @@ definition{
   name: decodeAtTy,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::Ty * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Ty * Nat)])
-      | Option.some tag => (if ((first tag) <? 3) then (if ((first tag) <? 1) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 3) then (if (position <? 1) then (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Ty * Nat)])
       | Option.some r0 => (match (decodeAtBool source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Ty * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Ty * Nat)] ((ctor UorXRust.Mir::Ty.int (first r0) (first r1)), (second r1))))) else (if ((first tag) <? 2) then (ctor Option.some [(UorXRust.Mir::Ty * Nat)] ((ctor UorXRust.Mir::Ty.boolean), (second tag))) else (ctor Option.some [(UorXRust.Mir::Ty * Nat)] ((ctor UorXRust.Mir::Ty.character), (second tag))))) else (if ((first tag) <? 4) then (ctor Option.some [(UorXRust.Mir::Ty * Nat)] ((ctor UorXRust.Mir::Ty.unit), (second tag))) else (if ((first tag) <? 5) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Ty * Nat)] ((ctor UorXRust.Mir::Ty.int (first r0) (first r1)), (second r1))))) else (if (position <? 2) then (ctor Option.some [(UorXRust.Mir::Ty * Nat)] ((ctor UorXRust.Mir::Ty.boolean), (offset + 1))) else (ctor Option.some [(UorXRust.Mir::Ty * Nat)] ((ctor UorXRust.Mir::Ty.character), (offset + 1))))) else (if (position <? 4) then (ctor Option.some [(UorXRust.Mir::Ty * Nat)] ((ctor UorXRust.Mir::Ty.unit), (offset + 1))) else (if (position <? 5) then (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Ty * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::natAt source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Ty * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Ty * Nat)] ((ctor UorXRust.Mir::Ty.float (first r0) (first r1)), (second r1))))) else (if ((first tag) =? 5) then (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Ty * Nat)] ((ctor UorXRust.Mir::Ty.float (first r0) (first r1)), (second r1))))) else (if (position =? 5) then (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Ty * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Ty * Nat)] ((ctor UorXRust.Mir::Ty.other (first r0)), (second r0)))) else (ctor Option.none [(UorXRust.Mir::Ty * Nat)])))))),
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Ty * Nat)] ((ctor UorXRust.Mir::Ty.other (first r0)), (second r0)))) else (ctor Option.none [(UorXRust.Mir::Ty * Nat)]))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -128,9 +128,11 @@ definition{
   name: decodeAtListNat,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((List Nat) * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [((List Nat) * Nat)])
-      | Option.some count => (decodeItemsListNat source fuel (second count) (first count))),
+      | Option.some byte => (let count : Nat := (prim to_nat byte : Nat); (if (count <? (App.Decode.Packed::digitBase)) then (decodeItemsListNat source fuel (offset + 1) count) else (match (App.Decode.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List Nat) * Nat)])
+      | Option.some long => (decodeItemsListNat source fuel (second long) (first long)))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -140,39 +142,39 @@ definition{
   result: (Option (UorXRust.Mir::Value * Nat)),
   body: (match fuel
     | Nat.zero => (ctor Option.none [(UorXRust.Mir::Value * Nat)])
-    | Nat.succ more => (match (App.Decode.Packed::natAt source offset)
+    | Nat.succ more => (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Value * Nat)])
-      | Option.some tag => (if ((first tag) <? 5) then (if ((first tag) <? 2) then (if ((first tag) <? 1) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 5) then (if (position <? 2) then (if (position <? 1) then (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Value * Nat)])
       | Option.some r0 => (match (decodeAtBool source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Value * Nat)])
       | Option.some r1 => (match (App.Decode.Packed::natAt source (second r1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Value * Nat)])
-      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Value * Nat)] ((ctor UorXRust.Mir::Value.int (first r0) (first r1) (first r2)), (second r2)))))) else (match (decodeAtBool source (second tag))
+      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Value * Nat)] ((ctor UorXRust.Mir::Value.int (first r0) (first r1) (first r2)), (second r2)))))) else (match (decodeAtBool source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Value * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Value * Nat)] ((ctor UorXRust.Mir::Value.boolean (first r0)), (second r0))))) else (if ((first tag) <? 3) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Value * Nat)] ((ctor UorXRust.Mir::Value.boolean (first r0)), (second r0))))) else (if (position <? 3) then (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Value * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Value * Nat)] ((ctor UorXRust.Mir::Value.character (first r0)), (second r0)))) else (if ((first tag) <? 4) then (ctor Option.some [(UorXRust.Mir::Value * Nat)] ((ctor UorXRust.Mir::Value.unit), (second tag))) else (match (decodeAtListValue source more (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Value * Nat)] ((ctor UorXRust.Mir::Value.character (first r0)), (second r0)))) else (if (position <? 4) then (ctor Option.some [(UorXRust.Mir::Value * Nat)] ((ctor UorXRust.Mir::Value.unit), (offset + 1))) else (match (decodeAtListValue source more (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Value * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Value * Nat)] ((ctor UorXRust.Mir::Value.tuple (first r0)), (second r0))))))) else (if ((first tag) <? 8) then (if ((first tag) <? 6) then (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Value * Nat)] ((ctor UorXRust.Mir::Value.tuple (first r0)), (second r0))))))) else (if (position <? 8) then (if (position <? 6) then (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Value * Nat)])
       | Option.some r0 => (match (decodeAtSigned source more (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Value * Nat)])
       | Option.some r1 => (match (decodeAtListValue source more (second r1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Value * Nat)])
-      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Value * Nat)] ((ctor UorXRust.Mir::Value.adt (first r0) (first r1) (first r2)), (second r2)))))) else (if ((first tag) <? 7) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Value * Nat)] ((ctor UorXRust.Mir::Value.adt (first r0) (first r1) (first r2)), (second r2)))))) else (if (position <? 7) then (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Value * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::natAt source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Value * Nat)])
       | Option.some r1 => (match (decodeAtListNat source more (second r1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Value * Nat)])
-      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Value * Nat)] ((ctor UorXRust.Mir::Value.pointer (first r0) (first r1) (first r2)), (second r2)))))) else (match (decodeAtValue source more (second tag))
+      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Value * Nat)] ((ctor UorXRust.Mir::Value.pointer (first r0) (first r1) (first r2)), (second r2)))))) else (match (decodeAtValue source more (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Value * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Value * Nat)] ((ctor UorXRust.Mir::Value.reference (first r0)), (second r0)))))) else (if ((first tag) <? 9) then (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Value * Nat)] ((ctor UorXRust.Mir::Value.reference (first r0)), (second r0)))))) else (if (position <? 9) then (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Value * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Value * Nat)] ((ctor UorXRust.Mir::Value.function (first r0)), (second r0)))) else (if ((first tag) <? 10) then (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Value * Nat)] ((ctor UorXRust.Mir::Value.function (first r0)), (second r0)))) else (if (position <? 10) then (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Value * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Value * Nat)] ((ctor UorXRust.Mir::Value.text (first r0)), (second r0)))) else (if ((first tag) =? 10) then (ctor Option.some [(UorXRust.Mir::Value * Nat)] ((ctor UorXRust.Mir::Value.uninit), (second tag))) else (ctor Option.none [(UorXRust.Mir::Value * Nat)])))))))),
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Value * Nat)] ((ctor UorXRust.Mir::Value.text (first r0)), (second r0)))) else (if (position =? 10) then (ctor Option.some [(UorXRust.Mir::Value * Nat)] ((ctor UorXRust.Mir::Value.uninit), (offset + 1))) else (ctor Option.none [(UorXRust.Mir::Value * Nat)]))))))))),
   mutual: DecodeValue,
   recursive_argument: fuel,
   axioms: [Classical.choice, Quot.sound, propext]
@@ -202,9 +204,11 @@ definition{
   result: (Option ((List UorXRust.Mir::Value) * Nat)),
   body: (match fuel
     | Nat.zero => (ctor Option.none [((List UorXRust.Mir::Value) * Nat)])
-    | Nat.succ more => (match (App.Decode.Packed::natAt source offset)
+    | Nat.succ more => (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [((List UorXRust.Mir::Value) * Nat)])
-      | Option.some count => (decodeItemsListValue source more (second count) (first count)))),
+      | Option.some byte => (let count : Nat := (prim to_nat byte : Nat); (if (count <? (App.Decode.Packed::digitBase)) then (decodeItemsListValue source more (offset + 1) count) else (match (App.Decode.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List UorXRust.Mir::Value) * Nat)])
+      | Option.some long => (decodeItemsListValue source more (second long) (first long))))))),
   mutual: DecodeValue,
   recursive_argument: fuel,
   axioms: [Classical.choice, Quot.sound, propext]
@@ -214,31 +218,31 @@ definition{
   name: decodeAtConst,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::Const * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Const * Nat)])
-      | Option.some tag => (if ((first tag) <? 4) then (if ((first tag) <? 2) then (if ((first tag) <? 1) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 4) then (if (position <? 2) then (if (position <? 1) then (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Const * Nat)])
       | Option.some r0 => (match (decodeAtBool source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Const * Nat)])
       | Option.some r1 => (match (App.Decode.Packed::natAt source (second r1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Const * Nat)])
-      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Const * Nat)] ((ctor UorXRust.Mir::Const.int (first r0) (first r1) (first r2)), (second r2)))))) else (match (decodeAtBool source (second tag))
+      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Const * Nat)] ((ctor UorXRust.Mir::Const.int (first r0) (first r1) (first r2)), (second r2)))))) else (match (decodeAtBool source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Const * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Const * Nat)] ((ctor UorXRust.Mir::Const.boolean (first r0)), (second r0))))) else (if ((first tag) <? 3) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Const * Nat)] ((ctor UorXRust.Mir::Const.boolean (first r0)), (second r0))))) else (if (position <? 3) then (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Const * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Const * Nat)] ((ctor UorXRust.Mir::Const.character (first r0)), (second r0)))) else (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Const * Nat)] ((ctor UorXRust.Mir::Const.character (first r0)), (second r0)))) else (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Const * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Const * Nat)] ((ctor UorXRust.Mir::Const.text (first r0)), (second r0)))))) else (if ((first tag) <? 6) then (if ((first tag) <? 5) then (ctor Option.some [(UorXRust.Mir::Const * Nat)] ((ctor UorXRust.Mir::Const.unit), (second tag))) else (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Const * Nat)] ((ctor UorXRust.Mir::Const.text (first r0)), (second r0)))))) else (if (position <? 6) then (if (position <? 5) then (ctor Option.some [(UorXRust.Mir::Const * Nat)] ((ctor UorXRust.Mir::Const.unit), (offset + 1))) else (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Const * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Const * Nat)] ((ctor UorXRust.Mir::Const.function (first r0)), (second r0))))) else (if ((first tag) <? 7) then (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Const * Nat)] ((ctor UorXRust.Mir::Const.function (first r0)), (second r0))))) else (if (position <? 7) then (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Const * Nat)])
       | Option.some r0 => (match (decodeAtSigned source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Const * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Const * Nat)] ((ctor UorXRust.Mir::Const.variant (first r0) (first r1)), (second r1))))) else (if ((first tag) <? 8) then (match (decodeAtValue source fuel (second tag))
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Const * Nat)] ((ctor UorXRust.Mir::Const.variant (first r0) (first r1)), (second r1))))) else (if (position <? 8) then (match (decodeAtValue source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Const * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Const * Nat)] ((ctor UorXRust.Mir::Const.reference (first r0)), (second r0)))) else (if ((first tag) =? 8) then (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Const * Nat)] ((ctor UorXRust.Mir::Const.reference (first r0)), (second r0)))) else (if (position =? 8) then (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Const * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Const * Nat)] ((ctor UorXRust.Mir::Const.other (first r0)), (second r0)))) else (ctor Option.none [(UorXRust.Mir::Const * Nat)]))))))),
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Const * Nat)] ((ctor UorXRust.Mir::Const.other (first r0)), (second r0)))) else (ctor Option.none [(UorXRust.Mir::Const * Nat)])))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -246,29 +250,29 @@ definition{
   name: decodeAtProj,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::Proj * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Proj * Nat)])
-      | Option.some tag => (if ((first tag) <? 3) then (if ((first tag) <? 1) then (ctor Option.some [(UorXRust.Mir::Proj * Nat)] ((ctor UorXRust.Mir::Proj.deref), (second tag))) else (if ((first tag) <? 2) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 3) then (if (position <? 1) then (ctor Option.some [(UorXRust.Mir::Proj * Nat)] ((ctor UorXRust.Mir::Proj.deref), (offset + 1))) else (if (position <? 2) then (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Proj * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Proj * Nat)] ((ctor UorXRust.Mir::Proj.field (first r0)), (second r0)))) else (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Proj * Nat)] ((ctor UorXRust.Mir::Proj.field (first r0)), (second r0)))) else (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Proj * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Proj * Nat)] ((ctor UorXRust.Mir::Proj.index (first r0)), (second r0)))))) else (if ((first tag) <? 5) then (if ((first tag) <? 4) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Proj * Nat)] ((ctor UorXRust.Mir::Proj.index (first r0)), (second r0)))))) else (if (position <? 5) then (if (position <? 4) then (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Proj * Nat)])
       | Option.some r0 => (match (decodeAtBool source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Proj * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Proj * Nat)] ((ctor UorXRust.Mir::Proj.constantIndex (first r0) (first r1)), (second r1))))) else (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Proj * Nat)] ((ctor UorXRust.Mir::Proj.constantIndex (first r0) (first r1)), (second r1))))) else (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Proj * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Proj * Nat)] ((ctor UorXRust.Mir::Proj.downcast (first r0)), (second r0))))) else (if ((first tag) <? 6) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Proj * Nat)] ((ctor UorXRust.Mir::Proj.downcast (first r0)), (second r0))))) else (if (position <? 6) then (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Proj * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::natAt source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Proj * Nat)])
       | Option.some r1 => (match (decodeAtBool source (second r1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Proj * Nat)])
-      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Proj * Nat)] ((ctor UorXRust.Mir::Proj.subslice (first r0) (first r1) (first r2)), (second r2)))))) else (if ((first tag) =? 6) then (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Proj * Nat)] ((ctor UorXRust.Mir::Proj.subslice (first r0) (first r1) (first r2)), (second r2)))))) else (if (position =? 6) then (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Proj * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::stringAt source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Proj * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Proj * Nat)] ((ctor UorXRust.Mir::Proj.other (first r0) (first r1)), (second r1))))) else (ctor Option.none [(UorXRust.Mir::Proj * Nat)])))))),
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Proj * Nat)] ((ctor UorXRust.Mir::Proj.other (first r0) (first r1)), (second r1))))) else (ctor Option.none [(UorXRust.Mir::Proj * Nat)]))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -293,9 +297,11 @@ definition{
   name: decodeAtListProj,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((List UorXRust.Mir::Proj) * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [((List UorXRust.Mir::Proj) * Nat)])
-      | Option.some count => (decodeItemsListProj source fuel (second count) (first count))),
+      | Option.some byte => (let count : Nat := (prim to_nat byte : Nat); (if (count <? (App.Decode.Packed::digitBase)) then (decodeItemsListProj source fuel (offset + 1) count) else (match (App.Decode.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List UorXRust.Mir::Proj) * Nat)])
+      | Option.some long => (decodeItemsListProj source fuel (second long) (first long)))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -315,17 +321,17 @@ definition{
   name: decodeAtOperand,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::Operand * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Operand * Nat)])
-      | Option.some tag => (if ((first tag) <? 2) then (if ((first tag) <? 1) then (match (decodeAtPlace source fuel (second tag))
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 2) then (if (position <? 1) then (match (decodeAtPlace source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Operand * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Operand * Nat)] ((ctor UorXRust.Mir::Operand.copy (first r0)), (second r0)))) else (match (decodeAtPlace source fuel (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Operand * Nat)] ((ctor UorXRust.Mir::Operand.copy (first r0)), (second r0)))) else (match (decodeAtPlace source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Operand * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Operand * Nat)] ((ctor UorXRust.Mir::Operand.move (first r0)), (second r0))))) else (if ((first tag) <? 3) then (match (decodeAtConst source fuel (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Operand * Nat)] ((ctor UorXRust.Mir::Operand.move (first r0)), (second r0))))) else (if (position <? 3) then (match (decodeAtConst source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Operand * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Operand * Nat)] ((ctor UorXRust.Mir::Operand.constant (first r0)), (second r0)))) else (if ((first tag) =? 3) then (match (decodeAtRuntimeChecks source fuel (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Operand * Nat)] ((ctor UorXRust.Mir::Operand.constant (first r0)), (second r0)))) else (if (position =? 3) then (match (decodeAtRuntimeChecks source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Operand * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Operand * Nat)] ((ctor UorXRust.Mir::Operand.check (first r0)), (second r0)))) else (ctor Option.none [(UorXRust.Mir::Operand * Nat)]))))),
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Operand * Nat)] ((ctor UorXRust.Mir::Operand.check (first r0)), (second r0)))) else (ctor Option.none [(UorXRust.Mir::Operand * Nat)])))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -333,19 +339,19 @@ definition{
   name: decodeAtAgg,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::Agg * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Agg * Nat)])
-      | Option.some tag => (if ((first tag) <? 3) then (if ((first tag) <? 1) then (ctor Option.some [(UorXRust.Mir::Agg * Nat)] ((ctor UorXRust.Mir::Agg.tuple), (second tag))) else (if ((first tag) <? 2) then (ctor Option.some [(UorXRust.Mir::Agg * Nat)] ((ctor UorXRust.Mir::Agg.array), (second tag))) else (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 3) then (if (position <? 1) then (ctor Option.some [(UorXRust.Mir::Agg * Nat)] ((ctor UorXRust.Mir::Agg.tuple), (offset + 1))) else (if (position <? 2) then (ctor Option.some [(UorXRust.Mir::Agg * Nat)] ((ctor UorXRust.Mir::Agg.array), (offset + 1))) else (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Agg * Nat)])
       | Option.some r0 => (match (decodeAtSigned source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Agg * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Agg * Nat)] ((ctor UorXRust.Mir::Agg.adt (first r0) (first r1)), (second r1))))))) else (if ((first tag) <? 4) then (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Agg * Nat)] ((ctor UorXRust.Mir::Agg.adt (first r0) (first r1)), (second r1))))))) else (if (position <? 4) then (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Agg * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Agg * Nat)] ((ctor UorXRust.Mir::Agg.closure (first r0)), (second r0)))) else (if ((first tag) <? 5) then (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Agg * Nat)] ((ctor UorXRust.Mir::Agg.closure (first r0)), (second r0)))) else (if (position <? 5) then (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Agg * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Agg * Nat)] ((ctor UorXRust.Mir::Agg.coroutine (first r0)), (second r0)))) else (if ((first tag) =? 5) then (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Agg * Nat)] ((ctor UorXRust.Mir::Agg.coroutine (first r0)), (second r0)))) else (if (position =? 5) then (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Agg * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Agg * Nat)] ((ctor UorXRust.Mir::Agg.other (first r0)), (second r0)))) else (ctor Option.none [(UorXRust.Mir::Agg * Nat)])))))),
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Agg * Nat)] ((ctor UorXRust.Mir::Agg.other (first r0)), (second r0)))) else (ctor Option.none [(UorXRust.Mir::Agg * Nat)]))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -370,9 +376,11 @@ definition{
   name: decodeAtListString,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((List String) * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [((List String) * Nat)])
-      | Option.some count => (decodeItemsListString source fuel (second count) (first count))),
+      | Option.some byte => (let count : Nat := (prim to_nat byte : Nat); (if (count <? (App.Decode.Packed::digitBase)) then (decodeItemsListString source fuel (offset + 1) count) else (match (App.Decode.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List String) * Nat)])
+      | Option.some long => (decodeItemsListString source fuel (second long) (first long)))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -397,9 +405,11 @@ definition{
   name: decodeAtListSigned,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((List UorXRust.Mir::Signed) * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [((List UorXRust.Mir::Signed) * Nat)])
-      | Option.some count => (decodeItemsListSigned source fuel (second count) (first count))),
+      | Option.some byte => (let count : Nat := (prim to_nat byte : Nat); (if (count <? (App.Decode.Packed::digitBase)) then (decodeItemsListSigned source fuel (offset + 1) count) else (match (App.Decode.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List UorXRust.Mir::Signed) * Nat)])
+      | Option.some long => (decodeItemsListSigned source fuel (second long) (first long)))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -409,15 +419,15 @@ definition{
   result: (Option (UorXRust.Mir::Layout * Nat)),
   body: (match fuel
     | Nat.zero => (ctor Option.none [(UorXRust.Mir::Layout * Nat)])
-    | Nat.succ more => (match (App.Decode.Packed::natAt source offset)
+    | Nat.succ more => (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Layout * Nat)])
-      | Option.some tag => (if ((first tag) <? 4) then (if ((first tag) <? 2) then (if ((first tag) <? 1) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 4) then (if (position <? 2) then (if (position <? 1) then (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Layout * Nat)])
       | Option.some r0 => (match (decodeAtBool source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Layout * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Layout * Nat)] ((ctor UorXRust.Mir::Layout.int (first r0) (first r1)), (second r1))))) else (ctor Option.some [(UorXRust.Mir::Layout * Nat)] ((ctor UorXRust.Mir::Layout.boolean), (second tag)))) else (if ((first tag) <? 3) then (ctor Option.some [(UorXRust.Mir::Layout * Nat)] ((ctor UorXRust.Mir::Layout.character), (second tag))) else (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Layout * Nat)] ((ctor UorXRust.Mir::Layout.int (first r0) (first r1)), (second r1))))) else (ctor Option.some [(UorXRust.Mir::Layout * Nat)] ((ctor UorXRust.Mir::Layout.boolean), (offset + 1)))) else (if (position <? 3) then (ctor Option.some [(UorXRust.Mir::Layout * Nat)] ((ctor UorXRust.Mir::Layout.character), (offset + 1))) else (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Layout * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Layout * Nat)] ((ctor UorXRust.Mir::Layout.pointer (first r0)), (second r0)))))) else (if ((first tag) <? 6) then (if ((first tag) <? 5) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Layout * Nat)] ((ctor UorXRust.Mir::Layout.pointer (first r0)), (second r0)))))) else (if (position <? 6) then (if (position <? 5) then (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Layout * Nat)])
       | Option.some r0 => (match (decodeAtBool source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Layout * Nat)])
@@ -425,13 +435,13 @@ definition{
       | Option.none => (ctor Option.none [(UorXRust.Mir::Layout * Nat)])
       | Option.some r2 => (match (decodeAtListLayout source more (second r2))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Layout * Nat)])
-      | Option.some r3 => (ctor Option.some [(UorXRust.Mir::Layout * Nat)] ((ctor UorXRust.Mir::Layout.record (first r0) (first r1) (first r2) (first r3)), (second r3))))))) else (match (decodeAtLayout source more (second tag))
+      | Option.some r3 => (ctor Option.some [(UorXRust.Mir::Layout * Nat)] ((ctor UorXRust.Mir::Layout.record (first r0) (first r1) (first r2) (first r3)), (second r3))))))) else (match (decodeAtLayout source more (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Layout * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::natAt source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Layout * Nat)])
       | Option.some r1 => (match (App.Decode.Packed::natAt source (second r1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Layout * Nat)])
-      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Layout * Nat)] ((ctor UorXRust.Mir::Layout.array (first r0) (first r1) (first r2)), (second r2))))))) else (if ((first tag) <? 7) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Layout * Nat)] ((ctor UorXRust.Mir::Layout.array (first r0) (first r1) (first r2)), (second r2))))))) else (if (position <? 7) then (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Layout * Nat)])
       | Option.some r0 => (match (decodeAtBool source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Layout * Nat)])
@@ -439,13 +449,13 @@ definition{
       | Option.none => (ctor Option.none [(UorXRust.Mir::Layout * Nat)])
       | Option.some r2 => (match (decodeAtListSigned source more (second r2))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Layout * Nat)])
-      | Option.some r3 => (ctor Option.some [(UorXRust.Mir::Layout * Nat)] ((ctor UorXRust.Mir::Layout.enumeration (first r0) (first r1) (first r2) (first r3)), (second r3))))))) else (if ((first tag) <? 8) then (match (decodeAtLayout source more (second tag))
+      | Option.some r3 => (ctor Option.some [(UorXRust.Mir::Layout * Nat)] ((ctor UorXRust.Mir::Layout.enumeration (first r0) (first r1) (first r2) (first r3)), (second r3))))))) else (if (position <? 8) then (match (decodeAtLayout source more (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Layout * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::natAt source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Layout * Nat)])
       | Option.some r1 => (match (App.Decode.Packed::natAt source (second r1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Layout * Nat)])
-      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Layout * Nat)] ((ctor UorXRust.Mir::Layout.ranged (first r0) (first r1) (first r2)), (second r2)))))) else (if ((first tag) =? 8) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Layout * Nat)] ((ctor UorXRust.Mir::Layout.ranged (first r0) (first r1) (first r2)), (second r2)))))) else (if (position =? 8) then (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Layout * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::natAt source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Layout * Nat)])
@@ -469,7 +479,7 @@ definition{
       | Option.none => (ctor Option.none [(UorXRust.Mir::Layout * Nat)])
       | Option.some r10 => (match (decodeAtListLayout source more (second r10))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Layout * Nat)])
-      | Option.some r11 => (ctor Option.some [(UorXRust.Mir::Layout * Nat)] ((ctor UorXRust.Mir::Layout.tagged (first r0) (first r1) (first r2) (first r3) (first r4) (first r5) (first r6) (first r7) (first r8) (first r9) (first r10) (first r11)), (second r11))))))))))))))) else (ctor Option.none [(UorXRust.Mir::Layout * Nat)])))))))),
+      | Option.some r11 => (ctor Option.some [(UorXRust.Mir::Layout * Nat)] ((ctor UorXRust.Mir::Layout.tagged (first r0) (first r1) (first r2) (first r3) (first r4) (first r5) (first r6) (first r7) (first r8) (first r9) (first r10) (first r11)), (second r11))))))))))))))) else (ctor Option.none [(UorXRust.Mir::Layout * Nat)]))))))))),
   mutual: DecodeLayout,
   recursive_argument: fuel,
   axioms: [Classical.choice, Quot.sound, propext]
@@ -499,9 +509,11 @@ definition{
   result: (Option ((List UorXRust.Mir::Layout) * Nat)),
   body: (match fuel
     | Nat.zero => (ctor Option.none [((List UorXRust.Mir::Layout) * Nat)])
-    | Nat.succ more => (match (App.Decode.Packed::natAt source offset)
+    | Nat.succ more => (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [((List UorXRust.Mir::Layout) * Nat)])
-      | Option.some count => (decodeItemsListLayout source more (second count) (first count)))),
+      | Option.some byte => (let count : Nat := (prim to_nat byte : Nat); (if (count <? (App.Decode.Packed::digitBase)) then (decodeItemsListLayout source more (offset + 1) count) else (match (App.Decode.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List UorXRust.Mir::Layout) * Nat)])
+      | Option.some long => (decodeItemsListLayout source more (second long) (first long))))))),
   mutual: DecodeLayout,
   recursive_argument: fuel,
   axioms: [Classical.choice, Quot.sound, propext]
@@ -511,21 +523,21 @@ definition{
   name: decodeAtGeneric,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::Generic * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Generic * Nat)])
-      | Option.some tag => (if ((first tag) <? 2) then (if ((first tag) <? 1) then (match (decodeAtLayout source fuel (second tag))
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 2) then (if (position <? 1) then (match (decodeAtLayout source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Generic * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Generic * Nat)] ((ctor UorXRust.Mir::Generic.layout (first r0)), (second r0)))) else (match (decodeAtLayout source fuel (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Generic * Nat)] ((ctor UorXRust.Mir::Generic.layout (first r0)), (second r0)))) else (match (decodeAtLayout source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Generic * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::natAt source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Generic * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Generic * Nat)] ((ctor UorXRust.Mir::Generic.aligned (first r0) (first r1)), (second r1)))))) else (if ((first tag) <? 3) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Generic * Nat)] ((ctor UorXRust.Mir::Generic.aligned (first r0) (first r1)), (second r1)))))) else (if (position <? 3) then (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Generic * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Generic * Nat)] ((ctor UorXRust.Mir::Generic.count (first r0)), (second r0)))) else (if ((first tag) <? 4) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Generic * Nat)] ((ctor UorXRust.Mir::Generic.count (first r0)), (second r0)))) else (if (position <? 4) then (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Generic * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Generic * Nat)] ((ctor UorXRust.Mir::Generic.slot (first r0)), (second r0)))) else (if ((first tag) =? 4) then (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Generic * Nat)] ((ctor UorXRust.Mir::Generic.slot (first r0)), (second r0)))) else (if (position =? 4) then (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Generic * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Generic * Nat)] ((ctor UorXRust.Mir::Generic.unknown (first r0)), (second r0)))) else (ctor Option.none [(UorXRust.Mir::Generic * Nat)])))))),
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Generic * Nat)] ((ctor UorXRust.Mir::Generic.unknown (first r0)), (second r0)))) else (ctor Option.none [(UorXRust.Mir::Generic * Nat)]))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -550,9 +562,11 @@ definition{
   name: decodeAtListOperand,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((List UorXRust.Mir::Operand) * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [((List UorXRust.Mir::Operand) * Nat)])
-      | Option.some count => (decodeItemsListOperand source fuel (second count) (first count))),
+      | Option.some byte => (let count : Nat := (prim to_nat byte : Nat); (if (count <? (App.Decode.Packed::digitBase)) then (decodeItemsListOperand source fuel (offset + 1) count) else (match (App.Decode.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List UorXRust.Mir::Operand) * Nat)])
+      | Option.some long => (decodeItemsListOperand source fuel (second long) (first long)))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -560,47 +574,47 @@ definition{
   name: decodeAtRvalue,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::Rvalue * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
-      | Option.some tag => (if ((first tag) <? 7) then (if ((first tag) <? 3) then (if ((first tag) <? 1) then (match (decodeAtOperand source fuel (second tag))
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 7) then (if (position <? 3) then (if (position <? 1) then (match (decodeAtOperand source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.value (first r0)), (second r0)))) else (if ((first tag) <? 2) then (match (decodeAtBorrowKind source fuel (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.value (first r0)), (second r0)))) else (if (position <? 2) then (match (decodeAtBorrowKind source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
       | Option.some r0 => (match (decodeAtPlace source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.borrow (first r0) (first r1)), (second r1))))) else (match (decodeAtPlace source fuel (second tag))
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.borrow (first r0) (first r1)), (second r1))))) else (match (decodeAtPlace source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.copyForDeref (first r0)), (second r0)))))) else (if ((first tag) <? 5) then (if ((first tag) <? 4) then (match (decodeAtBinOp source fuel (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.copyForDeref (first r0)), (second r0)))))) else (if (position <? 5) then (if (position <? 4) then (match (decodeAtBinOp source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
       | Option.some r0 => (match (decodeAtOperand source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
       | Option.some r1 => (match (decodeAtOperand source fuel (second r1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
-      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.binary (first r0) (first r1) (first r2)), (second r2)))))) else (match (decodeAtUnOp source fuel (second tag))
+      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.binary (first r0) (first r1) (first r2)), (second r2)))))) else (match (decodeAtUnOp source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
       | Option.some r0 => (match (decodeAtOperand source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.unary (first r0) (first r1)), (second r1)))))) else (if ((first tag) <? 6) then (match (decodeAtPlace source fuel (second tag))
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.unary (first r0) (first r1)), (second r1)))))) else (if (position <? 6) then (match (decodeAtPlace source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
       | Option.some r0 => (match (decodeAtTy source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.discriminant (first r0) (first r1)), (second r1))))) else (match (decodeAtAgg source fuel (second tag))
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.discriminant (first r0) (first r1)), (second r1))))) else (match (decodeAtAgg source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
       | Option.some r0 => (match (decodeAtListOperand source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.aggregate (first r0) (first r1)), (second r1)))))))) else (if ((first tag) <? 11) then (if ((first tag) <? 9) then (if ((first tag) <? 8) then (match (decodeAtCastKind source fuel (second tag))
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.aggregate (first r0) (first r1)), (second r1)))))))) else (if (position <? 11) then (if (position <? 9) then (if (position <? 8) then (match (decodeAtCastKind source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
       | Option.some r0 => (match (decodeAtOperand source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
       | Option.some r1 => (match (decodeAtTy source fuel (second r1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
-      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.cast (first r0) (first r1) (first r2)), (second r2)))))) else (match (decodeAtPlace source fuel (second tag))
+      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.cast (first r0) (first r1) (first r2)), (second r2)))))) else (match (decodeAtPlace source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.rawPtr (first r0)), (second r0))))) else (if ((first tag) <? 10) then (match (decodeAtOperand source fuel (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.rawPtr (first r0)), (second r0))))) else (if (position <? 10) then (match (decodeAtOperand source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
       | Option.some r0 => (match (decodeAtGeneric source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.repeat (first r0) (first r1)), (second r1))))) else (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.repeat (first r0) (first r1)), (second r1))))) else (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::natAt source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
@@ -610,29 +624,29 @@ definition{
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
       | Option.some r3 => (match (decodeAtOperand source fuel (second r3))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
-      | Option.some r4 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.floatBinary (first r0) (first r1) (first r2) (first r3) (first r4)), (second r4)))))))))) else (if ((first tag) <? 13) then (if ((first tag) <? 12) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some r4 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.floatBinary (first r0) (first r1) (first r2) (first r3) (first r4)), (second r4)))))))))) else (if (position <? 13) then (if (position <? 12) then (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::natAt source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
       | Option.some r1 => (match (decodeAtOperand source fuel (second r1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
-      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.floatNeg (first r0) (first r1) (first r2)), (second r2)))))) else (match (decodeAtTy source fuel (second tag))
+      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.floatNeg (first r0) (first r1) (first r2)), (second r2)))))) else (match (decodeAtTy source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
       | Option.some r0 => (match (decodeAtTy source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
       | Option.some r1 => (match (decodeAtOperand source fuel (second r1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
-      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.numeric (first r0) (first r1) (first r2)), (second r2))))))) else (if ((first tag) <? 14) then (match (decodeAtGeneric source fuel (second tag))
+      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.numeric (first r0) (first r1) (first r2)), (second r2))))))) else (if (position <? 14) then (match (decodeAtGeneric source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
       | Option.some r0 => (match (decodeAtGeneric source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
       | Option.some r1 => (match (decodeAtOperand source fuel (second r1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
-      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.transmute (first r0) (first r1) (first r2)), (second r2)))))) else (if ((first tag) =? 14) then (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.transmute (first r0) (first r1) (first r2)), (second r2)))))) else (if (position =? 14) then (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::stringAt source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.other (first r0) (first r1)), (second r1))))) else (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)]))))))),
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Rvalue * Nat)] ((ctor UorXRust.Mir::Rvalue.other (first r0) (first r1)), (second r1))))) else (ctor Option.none [(UorXRust.Mir::Rvalue * Nat)])))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -640,27 +654,27 @@ definition{
   name: decodeAtStatement,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::Statement * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Statement * Nat)])
-      | Option.some tag => (if ((first tag) <? 2) then (if ((first tag) <? 1) then (match (decodeAtPlace source fuel (second tag))
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 2) then (if (position <? 1) then (match (decodeAtPlace source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Statement * Nat)])
       | Option.some r0 => (match (decodeAtRvalue source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Statement * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Statement * Nat)] ((ctor UorXRust.Mir::Statement.assign (first r0) (first r1)), (second r1))))) else (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Statement * Nat)] ((ctor UorXRust.Mir::Statement.assign (first r0) (first r1)), (second r1))))) else (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Statement * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Statement * Nat)] ((ctor UorXRust.Mir::Statement.marker (first r0)), (second r0))))) else (if ((first tag) <? 3) then (match (decodeAtOperand source fuel (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Statement * Nat)] ((ctor UorXRust.Mir::Statement.marker (first r0)), (second r0))))) else (if (position <? 3) then (match (decodeAtOperand source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Statement * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Statement * Nat)] ((ctor UorXRust.Mir::Statement.assume (first r0)), (second r0)))) else (if ((first tag) <? 4) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Statement * Nat)] ((ctor UorXRust.Mir::Statement.assume (first r0)), (second r0)))) else (if (position <? 4) then (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Statement * Nat)])
       | Option.some r0 => (match (decodeAtPlace source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Statement * Nat)])
       | Option.some r1 => (match (decodeAtPlace source fuel (second r1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Statement * Nat)])
-      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Statement * Nat)] ((ctor UorXRust.Mir::Statement.global (first r0) (first r1) (first r2)), (second r2)))))) else (if ((first tag) =? 4) then (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Statement * Nat)] ((ctor UorXRust.Mir::Statement.global (first r0) (first r1) (first r2)), (second r2)))))) else (if (position =? 4) then (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Statement * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::stringAt source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Statement * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Statement * Nat)] ((ctor UorXRust.Mir::Statement.other (first r0) (first r1)), (second r1))))) else (ctor Option.none [(UorXRust.Mir::Statement * Nat)])))))),
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Statement * Nat)] ((ctor UorXRust.Mir::Statement.other (first r0) (first r1)), (second r1))))) else (ctor Option.none [(UorXRust.Mir::Statement * Nat)]))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -668,15 +682,15 @@ definition{
   name: decodeAtByte,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::Byte * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Byte * Nat)])
-      | Option.some tag => (if ((first tag) <? 1) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 1) then (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Byte * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Byte * Nat)] ((ctor UorXRust.Mir::Byte.init (first r0)), (second r0)))) else (if ((first tag) <? 2) then (match (decodeAtValue source fuel (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Byte * Nat)] ((ctor UorXRust.Mir::Byte.init (first r0)), (second r0)))) else (if (position <? 2) then (match (decodeAtValue source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Byte * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::natAt source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Byte * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Byte * Nat)] ((ctor UorXRust.Mir::Byte.fragment (first r0) (first r1)), (second r1))))) else (if ((first tag) =? 2) then (ctor Option.some [(UorXRust.Mir::Byte * Nat)] ((ctor UorXRust.Mir::Byte.uninit), (second tag))) else (ctor Option.none [(UorXRust.Mir::Byte * Nat)]))))),
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Byte * Nat)] ((ctor UorXRust.Mir::Byte.fragment (first r0) (first r1)), (second r1))))) else (if (position =? 2) then (ctor Option.some [(UorXRust.Mir::Byte * Nat)] ((ctor UorXRust.Mir::Byte.uninit), (offset + 1))) else (ctor Option.none [(UorXRust.Mir::Byte * Nat)])))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -698,25 +712,25 @@ definition{
   name: decodeAtTask,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::Task * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Task * Nat)])
-      | Option.some tag => (if ((first tag) <? 2) then (if ((first tag) <? 1) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 2) then (if (position <? 1) then (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Task * Nat)])
       | Option.some r0 => (match (decodeAtLayout source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Task * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Task * Nat)] ((ctor UorXRust.Mir::Task.piece (first r0) (first r1)), (second r1))))) else (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Task * Nat)] ((ctor UorXRust.Mir::Task.piece (first r0) (first r1)), (second r1))))) else (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Task * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Task * Nat)] ((ctor UorXRust.Mir::Task.tuple (first r0)), (second r0))))) else (if ((first tag) <? 3) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Task * Nat)] ((ctor UorXRust.Mir::Task.tuple (first r0)), (second r0))))) else (if (position <? 3) then (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Task * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Task * Nat)] ((ctor UorXRust.Mir::Task.adt (first r0)), (second r0)))) else (if ((first tag) <? 4) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Task * Nat)] ((ctor UorXRust.Mir::Task.adt (first r0)), (second r0)))) else (if (position <? 4) then (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Task * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::natAt source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Task * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Task * Nat)] ((ctor UorXRust.Mir::Task.check (first r0) (first r1)), (second r1))))) else (if ((first tag) =? 4) then (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Task * Nat)] ((ctor UorXRust.Mir::Task.check (first r0) (first r1)), (second r1))))) else (if (position =? 4) then (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Task * Nat)])
       | Option.some r0 => (match (decodeAtSigned source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Task * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Task * Nat)] ((ctor UorXRust.Mir::Task.variant (first r0) (first r1)), (second r1))))) else (ctor Option.none [(UorXRust.Mir::Task * Nat)])))))),
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Task * Nat)] ((ctor UorXRust.Mir::Task.variant (first r0) (first r1)), (second r1))))) else (ctor Option.none [(UorXRust.Mir::Task * Nat)]))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -724,19 +738,19 @@ definition{
   name: decodeAtPin,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::Pin * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Pin * Nat)])
-      | Option.some tag => (if ((first tag) <? 2) then (if ((first tag) <? 1) then (match (decodeAtValue source fuel (second tag))
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 2) then (if (position <? 1) then (match (decodeAtValue source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Pin * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Pin * Nat)] ((ctor UorXRust.Mir::Pin.visit (first r0)), (second r0)))) else (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Pin * Nat)] ((ctor UorXRust.Mir::Pin.visit (first r0)), (second r0)))) else (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Pin * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Pin * Nat)] ((ctor UorXRust.Mir::Pin.tuple (first r0)), (second r0))))) else (if ((first tag) <? 3) then (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Pin * Nat)] ((ctor UorXRust.Mir::Pin.tuple (first r0)), (second r0))))) else (if (position <? 3) then (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Pin * Nat)])
       | Option.some r0 => (match (decodeAtSigned source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Pin * Nat)])
       | Option.some r1 => (match (App.Decode.Packed::natAt source (second r1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Pin * Nat)])
-      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Pin * Nat)] ((ctor UorXRust.Mir::Pin.adt (first r0) (first r1) (first r2)), (second r2)))))) else (if ((first tag) =? 3) then (ctor Option.some [(UorXRust.Mir::Pin * Nat)] ((ctor UorXRust.Mir::Pin.pin), (second tag))) else (ctor Option.none [(UorXRust.Mir::Pin * Nat)]))))),
+      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Pin * Nat)] ((ctor UorXRust.Mir::Pin.adt (first r0) (first r1) (first r2)), (second r2)))))) else (if (position =? 3) then (ctor Option.some [(UorXRust.Mir::Pin * Nat)] ((ctor UorXRust.Mir::Pin.pin), (offset + 1))) else (ctor Option.none [(UorXRust.Mir::Pin * Nat)])))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -761,9 +775,11 @@ definition{
   name: decodeAtListGeneric,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((List UorXRust.Mir::Generic) * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [((List UorXRust.Mir::Generic) * Nat)])
-      | Option.some count => (decodeItemsListGeneric source fuel (second count) (first count))),
+      | Option.some byte => (let count : Nat := (prim to_nat byte : Nat); (if (count <? (App.Decode.Packed::digitBase)) then (decodeItemsListGeneric source fuel (offset + 1) count) else (match (App.Decode.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List UorXRust.Mir::Generic) * Nat)])
+      | Option.some long => (decodeItemsListGeneric source fuel (second long) (first long)))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -771,51 +787,51 @@ definition{
   name: decodeAtCallee,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::Callee * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
-      | Option.some tag => (if ((first tag) <? 7) then (if ((first tag) <? 3) then (if ((first tag) <? 1) then (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 7) then (if (position <? 3) then (if (position <? 1) then (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.body (first r0)), (second r0)))) else (if ((first tag) <? 2) then (match (decodeAtOperand source fuel (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.body (first r0)), (second r0)))) else (if (position <? 2) then (match (decodeAtOperand source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.operand (first r0)), (second r0)))) else (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.operand (first r0)), (second r0)))) else (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.bound (first r0)), (second r0)))))) else (if ((first tag) <? 5) then (if ((first tag) <? 4) then (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.bound (first r0)), (second r0)))))) else (if (position <? 5) then (if (position <? 4) then (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.intrinsic (first r0)), (second r0)))) else (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.intrinsic (first r0)), (second r0)))) else (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
       | Option.some r0 => (match (decodeAtListGeneric source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.constant (first r0) (first r1)), (second r1)))))) else (if ((first tag) <? 6) then (match (decodeAtGeneric source fuel (second tag))
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.constant (first r0) (first r1)), (second r1)))))) else (if (position <? 6) then (match (decodeAtGeneric source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
       | Option.some r0 => (match (decodeAtGeneric source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.transmute (first r0) (first r1)), (second r1))))) else (match (decodeAtGeneric source fuel (second tag))
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.transmute (first r0) (first r1)), (second r1))))) else (match (decodeAtGeneric source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.writeBytes (first r0)), (second r0))))))) else (if ((first tag) <? 11) then (if ((first tag) <? 9) then (if ((first tag) <? 8) then (match (decodeAtGeneric source fuel (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.writeBytes (first r0)), (second r0))))))) else (if (position <? 11) then (if (position <? 9) then (if (position <? 8) then (match (decodeAtGeneric source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.rawEq (first r0)), (second r0)))) else (match (decodeAtGeneric source fuel (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.rawEq (first r0)), (second r0)))) else (match (decodeAtGeneric source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.metadata (first r0)), (second r0))))) else (if ((first tag) <? 10) then (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.metadata (first r0)), (second r0))))) else (if (position <? 10) then (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
       | Option.some r0 => (match (decodeAtListGeneric source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.instance (first r0) (first r1)), (second r1))))) else (match (decodeAtGeneric source fuel (second tag))
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.instance (first r0) (first r1)), (second r1))))) else (match (decodeAtGeneric source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.sizeOf (first r0)), (second r0)))))) else (if ((first tag) <? 13) then (if ((first tag) <? 12) then (match (decodeAtTy source fuel (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.sizeOf (first r0)), (second r0)))))) else (if (position <? 13) then (if (position <? 12) then (match (decodeAtTy source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
       | Option.some r0 => (match (decodeAtTy source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.convert (first r0) (first r1)), (second r1))))) else (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.convert (first r0) (first r1)), (second r1))))) else (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::natAt source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
       | Option.some r1 => (match (App.Decode.Packed::stringAt source (second r1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
-      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.float (first r0) (first r1) (first r2)), (second r2))))))) else (if ((first tag) <? 14) then (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.float (first r0) (first r1) (first r2)), (second r2))))))) else (if (position <? 14) then (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
       | Option.some r0 => (match (decodeAtGeneric source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.layoutQuery (first r0) (first r1)), (second r1))))) else (if ((first tag) =? 14) then (match (decodeAtLayout source fuel (second tag))
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.layoutQuery (first r0) (first r1)), (second r1))))) else (if (position =? 14) then (match (decodeAtLayout source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::natAt source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
@@ -823,7 +839,7 @@ definition{
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
       | Option.some r2 => (match (App.Decode.Packed::natAt source (second r2))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Callee * Nat)])
-      | Option.some r3 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.callerLocation (first r0) (first r1) (first r2) (first r3)), (second r3))))))) else (ctor Option.none [(UorXRust.Mir::Callee * Nat)]))))))),
+      | Option.some r3 => (ctor Option.some [(UorXRust.Mir::Callee * Nat)] ((ctor UorXRust.Mir::Callee.callerLocation (first r0) (first r1) (first r2) (first r3)), (second r3))))))) else (ctor Option.none [(UorXRust.Mir::Callee * Nat)])))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -874,9 +890,11 @@ definition{
   name: decodeAtListArm,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((List UorXRust.Mir::Arm) * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [((List UorXRust.Mir::Arm) * Nat)])
-      | Option.some count => (decodeItemsListArm source fuel (second count) (first count))),
+      | Option.some byte => (let count : Nat := (prim to_nat byte : Nat); (if (count <? (App.Decode.Packed::digitBase)) then (decodeItemsListArm source fuel (offset + 1) count) else (match (App.Decode.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List UorXRust.Mir::Arm) * Nat)])
+      | Option.some long => (decodeItemsListArm source fuel (second long) (first long)))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -884,11 +902,11 @@ definition{
   name: decodeAtOptionNat,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((Option Nat) * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [((Option Nat) * Nat)])
-      | Option.some tag => (if ((first tag) <? 1) then (ctor Option.some [((Option Nat) * Nat)] ((ctor Option.none [Nat]), (second tag))) else (if ((first tag) =? 1) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 1) then (ctor Option.some [((Option Nat) * Nat)] ((ctor Option.none [Nat]), (offset + 1))) else (if (position =? 1) then (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [((Option Nat) * Nat)])
-      | Option.some r0 => (ctor Option.some [((Option Nat) * Nat)] ((ctor Option.some [Nat] (first r0)), (second r0)))) else (ctor Option.none [((Option Nat) * Nat)])))),
+      | Option.some r0 => (ctor Option.some [((Option Nat) * Nat)] ((ctor Option.some [Nat] (first r0)), (second r0)))) else (ctor Option.none [((Option Nat) * Nat)]))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -896,11 +914,11 @@ definition{
   name: decodeAtOptionSpan,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((Option UorXRust.Mir::Span) * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [((Option UorXRust.Mir::Span) * Nat)])
-      | Option.some tag => (if ((first tag) <? 1) then (ctor Option.some [((Option UorXRust.Mir::Span) * Nat)] ((ctor Option.none [UorXRust.Mir::Span]), (second tag))) else (if ((first tag) =? 1) then (match (decodeAtSpan source fuel (second tag))
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 1) then (ctor Option.some [((Option UorXRust.Mir::Span) * Nat)] ((ctor Option.none [UorXRust.Mir::Span]), (offset + 1))) else (if (position =? 1) then (match (decodeAtSpan source fuel (offset + 1))
       | Option.none => (ctor Option.none [((Option UorXRust.Mir::Span) * Nat)])
-      | Option.some r0 => (ctor Option.some [((Option UorXRust.Mir::Span) * Nat)] ((ctor Option.some [UorXRust.Mir::Span] (first r0)), (second r0)))) else (ctor Option.none [((Option UorXRust.Mir::Span) * Nat)])))),
+      | Option.some r0 => (ctor Option.some [((Option UorXRust.Mir::Span) * Nat)] ((ctor Option.some [UorXRust.Mir::Span] (first r0)), (second r0)))) else (ctor Option.none [((Option UorXRust.Mir::Span) * Nat)]))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -908,19 +926,19 @@ definition{
   name: decodeAtTerminator,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::Terminator * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Terminator * Nat)])
-      | Option.some tag => (if ((first tag) <? 4) then (if ((first tag) <? 2) then (if ((first tag) <? 1) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 4) then (if (position <? 2) then (if (position <? 1) then (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Terminator * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Terminator * Nat)] ((ctor UorXRust.Mir::Terminator.jump (first r0)), (second r0)))) else (match (decodeAtOperand source fuel (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Terminator * Nat)] ((ctor UorXRust.Mir::Terminator.jump (first r0)), (second r0)))) else (match (decodeAtOperand source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Terminator * Nat)])
       | Option.some r0 => (match (decodeAtListArm source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Terminator * Nat)])
       | Option.some r1 => (match (App.Decode.Packed::natAt source (second r1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Terminator * Nat)])
-      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Terminator * Nat)] ((ctor UorXRust.Mir::Terminator.switch (first r0) (first r1) (first r2)), (second r2))))))) else (if ((first tag) <? 3) then (ctor Option.some [(UorXRust.Mir::Terminator * Nat)] ((ctor UorXRust.Mir::Terminator.exit), (second tag))) else (ctor Option.some [(UorXRust.Mir::Terminator * Nat)] ((ctor UorXRust.Mir::Terminator.unreachable), (second tag))))) else (if ((first tag) <? 6) then (if ((first tag) <? 5) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Terminator * Nat)] ((ctor UorXRust.Mir::Terminator.switch (first r0) (first r1) (first r2)), (second r2))))))) else (if (position <? 3) then (ctor Option.some [(UorXRust.Mir::Terminator * Nat)] ((ctor UorXRust.Mir::Terminator.exit), (offset + 1))) else (ctor Option.some [(UorXRust.Mir::Terminator * Nat)] ((ctor UorXRust.Mir::Terminator.unreachable), (offset + 1))))) else (if (position <? 6) then (if (position <? 5) then (match (App.Decode.Packed::natAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Terminator * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Terminator * Nat)] ((ctor UorXRust.Mir::Terminator.drop (first r0)), (second r0)))) else (match (decodeAtPlace source fuel (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Terminator * Nat)] ((ctor UorXRust.Mir::Terminator.drop (first r0)), (second r0)))) else (match (decodeAtPlace source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Terminator * Nat)])
       | Option.some r0 => (match (decodeAtCallee source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Terminator * Nat)])
@@ -930,7 +948,7 @@ definition{
       | Option.none => (ctor Option.none [(UorXRust.Mir::Terminator * Nat)])
       | Option.some r3 => (match (decodeAtOptionSpan source fuel (second r3))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Terminator * Nat)])
-      | Option.some r4 => (ctor Option.some [(UorXRust.Mir::Terminator * Nat)] ((ctor UorXRust.Mir::Terminator.call (first r0) (first r1) (first r2) (first r3) (first r4)), (second r4))))))))) else (if ((first tag) <? 7) then (match (decodeAtOperand source fuel (second tag))
+      | Option.some r4 => (ctor Option.some [(UorXRust.Mir::Terminator * Nat)] ((ctor UorXRust.Mir::Terminator.call (first r0) (first r1) (first r2) (first r3) (first r4)), (second r4))))))))) else (if (position <? 7) then (match (decodeAtOperand source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Terminator * Nat)])
       | Option.some r0 => (match (decodeAtBool source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Terminator * Nat)])
@@ -938,11 +956,11 @@ definition{
       | Option.none => (ctor Option.none [(UorXRust.Mir::Terminator * Nat)])
       | Option.some r2 => (match (App.Decode.Packed::natAt source (second r2))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Terminator * Nat)])
-      | Option.some r3 => (ctor Option.some [(UorXRust.Mir::Terminator * Nat)] ((ctor UorXRust.Mir::Terminator.assert (first r0) (first r1) (first r2) (first r3)), (second r3))))))) else (if ((first tag) =? 7) then (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r3 => (ctor Option.some [(UorXRust.Mir::Terminator * Nat)] ((ctor UorXRust.Mir::Terminator.assert (first r0) (first r1) (first r2) (first r3)), (second r3))))))) else (if (position =? 7) then (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Terminator * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::stringAt source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Terminator * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Terminator * Nat)] ((ctor UorXRust.Mir::Terminator.other (first r0) (first r1)), (second r1))))) else (ctor Option.none [(UorXRust.Mir::Terminator * Nat)])))))),
+      | Option.some r1 => (ctor Option.some [(UorXRust.Mir::Terminator * Nat)] ((ctor UorXRust.Mir::Terminator.other (first r0) (first r1)), (second r1))))) else (ctor Option.none [(UorXRust.Mir::Terminator * Nat)]))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -967,9 +985,11 @@ definition{
   name: decodeAtListStatement,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((List UorXRust.Mir::Statement) * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [((List UorXRust.Mir::Statement) * Nat)])
-      | Option.some count => (decodeItemsListStatement source fuel (second count) (first count))),
+      | Option.some byte => (let count : Nat := (prim to_nat byte : Nat); (if (count <? (App.Decode.Packed::digitBase)) then (decodeItemsListStatement source fuel (offset + 1) count) else (match (App.Decode.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List UorXRust.Mir::Statement) * Nat)])
+      | Option.some long => (decodeItemsListStatement source fuel (second long) (first long)))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -1006,9 +1026,11 @@ definition{
   name: decodeAtListTy,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((List UorXRust.Mir::Ty) * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [((List UorXRust.Mir::Ty) * Nat)])
-      | Option.some count => (decodeItemsListTy source fuel (second count) (first count))),
+      | Option.some byte => (let count : Nat := (prim to_nat byte : Nat); (if (count <? (App.Decode.Packed::digitBase)) then (decodeItemsListTy source fuel (offset + 1) count) else (match (App.Decode.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List UorXRust.Mir::Ty) * Nat)])
+      | Option.some long => (decodeItemsListTy source fuel (second long) (first long)))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -1033,9 +1055,11 @@ definition{
   name: decodeAtListBlock,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((List UorXRust.Mir::Block) * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [((List UorXRust.Mir::Block) * Nat)])
-      | Option.some count => (decodeItemsListBlock source fuel (second count) (first count))),
+      | Option.some byte => (let count : Nat := (prim to_nat byte : Nat); (if (count <? (App.Decode.Packed::digitBase)) then (decodeItemsListBlock source fuel (offset + 1) count) else (match (App.Decode.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List UorXRust.Mir::Block) * Nat)])
+      | Option.some long => (decodeItemsListBlock source fuel (second long) (first long)))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -1043,11 +1067,11 @@ definition{
   name: decodeAtOptionBool,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((Option Bool) * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [((Option Bool) * Nat)])
-      | Option.some tag => (if ((first tag) <? 1) then (ctor Option.some [((Option Bool) * Nat)] ((ctor Option.none [Bool]), (second tag))) else (if ((first tag) =? 1) then (match (decodeAtBool source (second tag))
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 1) then (ctor Option.some [((Option Bool) * Nat)] ((ctor Option.none [Bool]), (offset + 1))) else (if (position =? 1) then (match (decodeAtBool source (offset + 1))
       | Option.none => (ctor Option.none [((Option Bool) * Nat)])
-      | Option.some r0 => (ctor Option.some [((Option Bool) * Nat)] ((ctor Option.some [Bool] (first r0)), (second r0)))) else (ctor Option.none [((Option Bool) * Nat)])))),
+      | Option.some r0 => (ctor Option.some [((Option Bool) * Nat)] ((ctor Option.some [Bool] (first r0)), (second r0)))) else (ctor Option.none [((Option Bool) * Nat)]))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -1104,9 +1128,11 @@ definition{
   name: decodeAtListBody,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((List UorXRust.Mir::Body) * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [((List UorXRust.Mir::Body) * Nat)])
-      | Option.some count => (decodeItemsListBody source fuel (second count) (first count))),
+      | Option.some byte => (let count : Nat := (prim to_nat byte : Nat); (if (count <? (App.Decode.Packed::digitBase)) then (decodeItemsListBody source fuel (offset + 1) count) else (match (App.Decode.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List UorXRust.Mir::Body) * Nat)])
+      | Option.some long => (decodeItemsListBody source fuel (second long) (first long)))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -1131,9 +1157,11 @@ definition{
   name: decodeAtListBinding,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((List UorXRust.Mir::Binding) * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [((List UorXRust.Mir::Binding) * Nat)])
-      | Option.some count => (decodeItemsListBinding source fuel (second count) (first count))),
+      | Option.some byte => (let count : Nat := (prim to_nat byte : Nat); (if (count <? (App.Decode.Packed::digitBase)) then (decodeItemsListBinding source fuel (offset + 1) count) else (match (App.Decode.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List UorXRust.Mir::Binding) * Nat)])
+      | Option.some long => (decodeItemsListBinding source fuel (second long) (first long)))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -1210,9 +1238,11 @@ definition{
   name: decodeAtListFrame,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((List UorXRust.Mir::Frame) * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [((List UorXRust.Mir::Frame) * Nat)])
-      | Option.some count => (decodeItemsListFrame source fuel (second count) (first count))),
+      | Option.some byte => (let count : Nat := (prim to_nat byte : Nat); (if (count <? (App.Decode.Packed::digitBase)) then (decodeItemsListFrame source fuel (offset + 1) count) else (match (App.Decode.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List UorXRust.Mir::Frame) * Nat)])
+      | Option.some long => (decodeItemsListFrame source fuel (second long) (first long)))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -1220,21 +1250,21 @@ definition{
   name: decodeAtOutcome,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::Outcome * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Outcome * Nat)])
-      | Option.some tag => (if ((first tag) <? 4) then (if ((first tag) <? 2) then (if ((first tag) <? 1) then (match (decodeAtListFrame source fuel (second tag))
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 4) then (if (position <? 2) then (if (position <? 1) then (match (decodeAtListFrame source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Outcome * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Outcome * Nat)] ((ctor UorXRust.Mir::Outcome.running (first r0)), (second r0)))) else (match (decodeAtValue source fuel (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Outcome * Nat)] ((ctor UorXRust.Mir::Outcome.running (first r0)), (second r0)))) else (match (decodeAtValue source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Outcome * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Outcome * Nat)] ((ctor UorXRust.Mir::Outcome.returned (first r0)), (second r0))))) else (if ((first tag) <? 3) then (match (decodeAtAssertKind source fuel (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Outcome * Nat)] ((ctor UorXRust.Mir::Outcome.returned (first r0)), (second r0))))) else (if (position <? 3) then (match (decodeAtAssertKind source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Outcome * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Outcome * Nat)] ((ctor UorXRust.Mir::Outcome.panicked (first r0)), (second r0)))) else (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Outcome * Nat)] ((ctor UorXRust.Mir::Outcome.panicked (first r0)), (second r0)))) else (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Outcome * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Outcome * Nat)] ((ctor UorXRust.Mir::Outcome.ub (first r0)), (second r0)))))) else (if ((first tag) <? 6) then (if ((first tag) <? 5) then (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Outcome * Nat)] ((ctor UorXRust.Mir::Outcome.ub (first r0)), (second r0)))))) else (if (position <? 6) then (if (position <? 5) then (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Outcome * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Outcome * Nat)] ((ctor UorXRust.Mir::Outcome.undefined (first r0)), (second r0)))) else (match (App.Decode.Packed::stringAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Outcome * Nat)] ((ctor UorXRust.Mir::Outcome.undefined (first r0)), (second r0)))) else (match (App.Decode.Packed::stringAt source (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Outcome * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Outcome * Nat)] ((ctor UorXRust.Mir::Outcome.unlinked (first r0)), (second r0))))) else (if ((first tag) <? 7) then (ctor Option.some [(UorXRust.Mir::Outcome * Nat)] ((ctor UorXRust.Mir::Outcome.aborted), (second tag))) else (if ((first tag) =? 7) then (ctor Option.some [(UorXRust.Mir::Outcome * Nat)] ((ctor UorXRust.Mir::Outcome.exhausted), (second tag))) else (ctor Option.none [(UorXRust.Mir::Outcome * Nat)])))))),
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Outcome * Nat)] ((ctor UorXRust.Mir::Outcome.unlinked (first r0)), (second r0))))) else (if (position <? 7) then (ctor Option.some [(UorXRust.Mir::Outcome * Nat)] ((ctor UorXRust.Mir::Outcome.aborted), (offset + 1))) else (if (position =? 7) then (ctor Option.some [(UorXRust.Mir::Outcome * Nat)] ((ctor UorXRust.Mir::Outcome.exhausted), (offset + 1))) else (ctor Option.none [(UorXRust.Mir::Outcome * Nat)]))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -1242,11 +1272,11 @@ definition{
   name: decodeAtOptionValue,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((Option UorXRust.Mir::Value) * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [((Option UorXRust.Mir::Value) * Nat)])
-      | Option.some tag => (if ((first tag) <? 1) then (ctor Option.some [((Option UorXRust.Mir::Value) * Nat)] ((ctor Option.none [UorXRust.Mir::Value]), (second tag))) else (if ((first tag) =? 1) then (match (decodeAtValue source fuel (second tag))
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 1) then (ctor Option.some [((Option UorXRust.Mir::Value) * Nat)] ((ctor Option.none [UorXRust.Mir::Value]), (offset + 1))) else (if (position =? 1) then (match (decodeAtValue source fuel (offset + 1))
       | Option.none => (ctor Option.none [((Option UorXRust.Mir::Value) * Nat)])
-      | Option.some r0 => (ctor Option.some [((Option UorXRust.Mir::Value) * Nat)] ((ctor Option.some [UorXRust.Mir::Value] (first r0)), (second r0)))) else (ctor Option.none [((Option UorXRust.Mir::Value) * Nat)])))),
+      | Option.some r0 => (ctor Option.some [((Option UorXRust.Mir::Value) * Nat)] ((ctor Option.some [UorXRust.Mir::Value] (first r0)), (second r0)))) else (ctor Option.none [((Option UorXRust.Mir::Value) * Nat)]))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -1270,13 +1300,13 @@ definition{
   name: decodeAtLocated,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::Located * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Located * Nat)])
-      | Option.some tag => (if ((first tag) <? 1) then (match (decodeAtLocation source fuel (second tag))
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 1) then (match (decodeAtLocation source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Located * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Located * Nat)] ((ctor UorXRust.Mir::Located.found (first r0)), (second r0)))) else (if ((first tag) =? 1) then (match (decodeAtOutcome source fuel (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Located * Nat)] ((ctor UorXRust.Mir::Located.found (first r0)), (second r0)))) else (if (position =? 1) then (match (decodeAtOutcome source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Located * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Located * Nat)] ((ctor UorXRust.Mir::Located.stop (first r0)), (second r0)))) else (ctor Option.none [(UorXRust.Mir::Located * Nat)])))),
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Located * Nat)] ((ctor UorXRust.Mir::Located.stop (first r0)), (second r0)))) else (ctor Option.none [(UorXRust.Mir::Located * Nat)]))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -1284,13 +1314,13 @@ definition{
   name: decodeAtEvaluated,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::Evaluated * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Evaluated * Nat)])
-      | Option.some tag => (if ((first tag) <? 1) then (match (decodeAtValue source fuel (second tag))
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 1) then (match (decodeAtValue source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Evaluated * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Evaluated * Nat)] ((ctor UorXRust.Mir::Evaluated.found (first r0)), (second r0)))) else (if ((first tag) =? 1) then (match (decodeAtOutcome source fuel (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Evaluated * Nat)] ((ctor UorXRust.Mir::Evaluated.found (first r0)), (second r0)))) else (if (position =? 1) then (match (decodeAtOutcome source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Evaluated * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Evaluated * Nat)] ((ctor UorXRust.Mir::Evaluated.stop (first r0)), (second r0)))) else (ctor Option.none [(UorXRust.Mir::Evaluated * Nat)])))),
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Evaluated * Nat)] ((ctor UorXRust.Mir::Evaluated.stop (first r0)), (second r0)))) else (ctor Option.none [(UorXRust.Mir::Evaluated * Nat)]))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -1298,13 +1328,13 @@ definition{
   name: decodeAtEvaluatedList,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::EvaluatedList * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::EvaluatedList * Nat)])
-      | Option.some tag => (if ((first tag) <? 1) then (match (decodeAtListValue source fuel (second tag))
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 1) then (match (decodeAtListValue source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::EvaluatedList * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::EvaluatedList * Nat)] ((ctor UorXRust.Mir::EvaluatedList.found (first r0)), (second r0)))) else (if ((first tag) =? 1) then (match (decodeAtOutcome source fuel (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::EvaluatedList * Nat)] ((ctor UorXRust.Mir::EvaluatedList.found (first r0)), (second r0)))) else (if (position =? 1) then (match (decodeAtOutcome source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::EvaluatedList * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::EvaluatedList * Nat)] ((ctor UorXRust.Mir::EvaluatedList.stop (first r0)), (second r0)))) else (ctor Option.none [(UorXRust.Mir::EvaluatedList * Nat)])))),
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::EvaluatedList * Nat)] ((ctor UorXRust.Mir::EvaluatedList.stop (first r0)), (second r0)))) else (ctor Option.none [(UorXRust.Mir::EvaluatedList * Nat)]))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -1329,9 +1359,11 @@ definition{
   name: decodeAtListByte,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((List UorXRust.Mir::Byte) * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [((List UorXRust.Mir::Byte) * Nat)])
-      | Option.some count => (decodeItemsListByte source fuel (second count) (first count))),
+      | Option.some byte => (let count : Nat := (prim to_nat byte : Nat); (if (count <? (App.Decode.Packed::digitBase)) then (decodeItemsListByte source fuel (offset + 1) count) else (match (App.Decode.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List UorXRust.Mir::Byte) * Nat)])
+      | Option.some long => (decodeItemsListByte source fuel (second long) (first long)))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -1339,13 +1371,13 @@ definition{
   name: decodeAtEncoded,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::Encoded * Nat)),
-  body: (match (App.Decode.Packed::natAt source offset)
+  body: (match (prim index source offset : (Option UInt8))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Encoded * Nat)])
-      | Option.some tag => (if ((first tag) <? 1) then (match (decodeAtListByte source fuel (second tag))
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 1) then (match (decodeAtListByte source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Encoded * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Encoded * Nat)] ((ctor UorXRust.Mir::Encoded.found (first r0)), (second r0)))) else (if ((first tag) =? 1) then (match (decodeAtOutcome source fuel (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Encoded * Nat)] ((ctor UorXRust.Mir::Encoded.found (first r0)), (second r0)))) else (if (position =? 1) then (match (decodeAtOutcome source fuel (offset + 1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Encoded * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Encoded * Nat)] ((ctor UorXRust.Mir::Encoded.stop (first r0)), (second r0)))) else (ctor Option.none [(UorXRust.Mir::Encoded * Nat)])))),
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Encoded * Nat)] ((ctor UorXRust.Mir::Encoded.stop (first r0)), (second r0)))) else (ctor Option.none [(UorXRust.Mir::Encoded * Nat)]))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
