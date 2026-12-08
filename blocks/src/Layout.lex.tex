@@ -112,5 +112,28 @@ theorem{
   proof: reflexivity{},
   axioms: []
 }
+theorem{
+  name: udpIpv6Frame,
+  parameters: [],
+  statement: ((frameBytes (ctor Option.some [Nat] 1232) 4194304) = 1024),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: ipnsRecordFrame,
+  parameters: [],
+  statement: ((frameBytes (ctor Option.some [Nat] 10240) 4194304) = 8192),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: bitswapFrame,
+  parameters: [],
+  statement: ((frameBytes (ctor Option.some [Nat] 2097152) 4194304) = 2097152),
+  proof: reflexivity{},
+  axioms: []
+}
 \end{semanticmodule}
 \end{lexlean}
