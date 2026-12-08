@@ -45,7 +45,7 @@ function integerCase(t) {
     name: `integer ${t.integer.signed ? "i" : "u"}${t.integer.bits}`,
     rule: {
       inputs: [{ column: "a", type: t }, { column: "b", type: t }],
-      outputs: ["mix", "q", "r", "lo", "hi", "shifted", "rot", "bits", "sum", "prefix", "order", "flags", "fused"],
+      outputs: ["mix", "q", "r", "lo", "hi", "shifted", "rot", "bits", "sum", "prefix", "order", "flags", "fused", "stepped"],
       body: [
         assign("mix", t, "a", bin("xor", bin("add", bin("mul", read("a"), read("b")), read("a")), bin("sub", read("b"), { lane: { type: t } }))),
         assign("q", t, "a", bin("div", read("a"), read("b"))),
@@ -60,6 +60,7 @@ function integerCase(t) {
         assign("order", BOOLEAN, "a", bool("and", bin("lt", read("a"), read("b")), bool("ne", bin("le", read("b"), read("a")), bin("ge", read("a"), read("b"))))),
         assign("flags", t, "a", bin("add", bin("cmp", read("a"), read("b")), select(bin("addOverflows", read("a"), read("b")), bin("subOverflows", read("a"), read("b")), bin("mulOverflows", read("a"), read("b"))))),
         assign("fused", t, "a", fma(read("a"), read("b"), read("mix"))),
+        assign("stepped", t, "a", bin("pow", un("succ", read("a")), un("pred", read("b")))),
       ],
     },
     lengths: LENGTHS,
@@ -73,7 +74,7 @@ function floatCase(t) {
     name: `float e${t.float.exponent} f${t.float.fraction}`,
     rule: {
       inputs: [{ column: "a", type: t }, { column: "b", type: t }],
-      outputs: ["sum", "product", "quotient", "remainder", "root", "rounded", "lo", "hi", "picked", "fused", "signed", "order", "total", "running", "biggest", "less"],
+      outputs: ["sum", "product", "quotient", "remainder", "root", "rounded", "lo", "hi", "picked", "fused", "signed", "order", "bitwise", "total", "running", "biggest", "less"],
       body: [
         assign("sum", t, "a", bin("add", read("a"), read("b"))),
         assign("product", t, "a", bin("mul", read("a"), un("neg", read("b")))),
@@ -87,6 +88,7 @@ function floatCase(t) {
         assign("fused", t, "a", fma(read("a"), read("b"), read("sum"))),
         assign("signed", t, "a", bin("xor", bin("copySign", read("a"), read("b")), bin("shr", read("b"), read("a")))),
         assign("order", t, "a", bin("cmp", read("a"), read("b"))),
+        assign("bitwise", t, "a", bin("pow", un("succ", read("a")), un("pred", read("b")))),
         reduce("total", "add", t, "a", read("sum")),
         scan("running", "add", t, "a", read("product")),
         reduce("biggest", "max", t, "a", read("a")),
