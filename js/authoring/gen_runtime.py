@@ -24,7 +24,7 @@ An object is one heap cell, Value.adt "object" cls [props, proto, call, elements
             whose tree is a Braun tree (unit, or a tuple [element, odd, even])
             indexed in O(log n); a hole is Value.uninit
 A natural the runtime keeps (a count, an insertion number, an address, a
-hint) is Value.adt "nat" with the natural as its discriminant (lex.nat_value):
+hint) is Value.adt "nat" with the natural as its discriminant (nat, lex.nat_value):
 no width.
 The realm's intrinsic objects are reached through Store.state (see SLOTS).
 A native that must run JS code (a getter, a setter, Function.prototype.call)
@@ -63,6 +63,13 @@ def units(s):
 
 
 S0 = f"(record {C}Signed {{negative := false, magnitude := 0}})"
+
+
+def nat(n):
+    """the natural n kept in a core value (lex.nat_value), named by Js.Values natName"""
+    return nat_value(n, "(Js.Values::natName)")
+
+
 UNDEF = f"(ctor {V}.unit)"
 NAN = "(Js.Constants::nanBits)"
 
@@ -85,14 +92,23 @@ D(inductive("Codes", [("found", [LN]), ("failed", [Native])]))
 
 D(definition("jsString", [("codes", LN)], V, "(Js.Values::stringOf codes)"))
 D(definition("jsNumber", [("bits", "Nat")], V, f"(ctor {V}.int (Js.Constants::numberBits) false bits)"))
-D(definition("jsBool", [("b", "Bool")], V, f"(ctor {V}.boolean b)"))
+
+
+def js_bool(b):
+    """jsBool b, made in place"""
+    return f"(ctor {V}.boolean {b})"
+
+
+D(definition("jsBool", [("b", "Bool")], V, js_bool("b")))
 D(definition("jsNull", [], V, f"(ctor {V}.adt \"null\" {S0} (nil {V}))"))
 D(definition("jsObject", [("addr", "Nat")], V, f"(ctor {V}.pointer (ctor {C}Root.heap addr) (nil Nat))"))
 D(definition("kindOf", [("v", V)], "Nat", match("v", V, {
     "unit": ([], "(Js.Constants::kindUndefined)"), "boolean": (["b"], "(Js.Constants::kindBoolean)"), "int": (["w", "s", "bits"], "(Js.Constants::kindNumber)"),
     "adt": (["name", "d", "fs"], '(if (prim equal name (Js.Values::stringName) : Bool) then (Js.Constants::kindString) else (if (prim equal name "null" : Bool) then (Js.Constants::kindNull) else (if (prim equal name "symbol" : Bool) then (Js.Constants::kindSymbol) else (Js.Constants::kindOther))))'),
     "pointer": (["root", "steps"], match("root", C + "Root", {"heap": (["a"], "(Js.Constants::kindObject)"), "local": (["x", "y"], "(Js.Constants::kindOther)")}))}, default="(Js.Constants::kindOther)")))
-D(definition("codesOf", [("v", V)], LN, "(if ((kindOf v) =? (Js.Constants::kindString)) then (Js.Values::stringUnits v) else (nil Nat))"))
+# (a string is the Value.adt named stringName: kindOf's test, made in place)
+D(definition("codesOf", [("v", V)], LN,
+             match("v", V, {"adt": (["name", "d", "fs"], "(if (prim equal name (Js.Values::stringName) : Bool) then (Js.Values::stringUnits v) else (nil Nat))")}, default="(nil Nat)")))
 D(definition("stringOrEmpty", [("v", V)], V, "(if ((kindOf v) =? (Js.Constants::kindString)) then v else (jsString (nil Nat)))"))
 D(definition("bitsOf", [("v", V)], "Nat", match("v", V, {"int": (["w", "s", "bits"], "bits"), "boolean": (["b"], "(if b then 1 else 0)")}, default=NAN)))
 D(definition("addrOf", [("v", V)], "Nat", match("v", V, {"pointer": (["root", "steps"], match("root", C + "Root", {"heap": (["a"], "a"), "local": (["x", "y"], "0")}))}, default="0")))
@@ -101,8 +117,7 @@ D(definition("natOf", [("v", V)], "Nat", match("v", V, {"adt": (["tag", "d", "fs
 D(definition("tupleOf", [("v", V)], LV, match("v", V, {"tuple": (["vs"], "vs")}, default=f"(nil {V})")))
 D(definition("textOf", [("v", V)], "String", match("v", V, {"text": (["t"], "t")}, default='""')))
 
-D(definition("join2", [("a", LN), ("b", LN)], LN,
-             match("a", "List", {"nil": ([], "b"), "cons": (["h", "t"], "(cons h (join2 t b))")}), recursive="a"))
+D(definition("join2", [("a", LN), ("b", LN)], LN, f"(prim append a b : {LN})"))
 D(definition("dropCodes", [("a", LN), ("n", "Nat")], LN,
              match("a", "List", {"nil": ([], "(nil Nat)"), "cons": (["h", "t"], "(if (n =? 0) then (cons h t) else (dropCodes t (prim subtract n 1 : Nat)))")}), recursive="a"))
 D(definition("takeCodes", [("a", LN), ("n", "Nat")], LN,
@@ -118,22 +133,15 @@ D(definition("indexFrom", [("a", LN), ("p", LN), ("i", "Nat")], "(Option Nat)",
 
 # --------------------------------------------------------------- objects --
 
+# (its flags made in place: every property defined is encoded)
 D(definition("encodeProp", [("p", "JsProp")], V,
-             f"(ctor {V}.tuple (cons (jsString (project p key)) (cons (project p value) (cons (jsBool (project p enumerable)) (cons (project p getter) (cons (project p setter) (cons (jsBool (project p writable)) (cons (jsBool (project p configurable)) (nil {V})))))))))"))
+             f"(ctor {V}.tuple (cons (Js.Values::stringOf (project p key)) (cons (project p value) (cons {js_bool('(project p enumerable)')} (cons (project p getter) (cons (project p setter) (cons {js_bool('(project p writable)')} (cons {js_bool('(project p configurable)')} (nil {V})))))))))"))
 
 
 def at(vs, i):
     """the field at position i of a tuple's fields vs (undefined past its end), read in place: a hot read
     pays for no call (its binders are fixed names, so it leaves fresh's count, and every digest after, as it was)"""
     return match(f"(prim index {vs} {i} : (Option {V}))", "Option", {"none": ([], UNDEF), "some": (["field"], "field")})
-
-
-def fields(vs, names, body, default):
-    """body with names bound to the first fields of the list vs, read in one walk (default when vs is shorter)"""
-    tails = [vs] + [f"{name}Rest" for name in names]
-    for name, here, tail in reversed(list(zip(names, tails, tails[1:]))):
-        body = match(here, "List", {"cons": ([name, tail], body)}, default=default)
-    return body
 
 
 D(definition("nthOr", [("vs", LV), ("i", "Nat")], V, at("vs", "i")))
@@ -143,7 +151,9 @@ ENTRY_FLAGS = ["enumerable", "writable", "configurable"]
 
 
 def entry_record(read):
-    return "(record JsProp {key := key, %s})" % ", ".join(f"{f} := " + (f"(boolOf {read(f)})" if f in ENTRY_FLAGS else read(f)) for f in ENTRY[1:])
+    """the property an entry's fields (each read by read) decode to, its flags read in place (boolOf)"""
+    flag = lambda v: match(v, V, {"boolean": (["b"], "b")}, default="false")
+    return "(record JsProp {key := key, %s})" % ", ".join(f"{f} := " + (flag(read(f)) if f in ENTRY_FLAGS else read(f)) for f in ENTRY[1:])
 
 
 D(definition("decodeEntry", [("v", V), ("key", LN)], "JsProp",
@@ -153,12 +163,31 @@ D(definition("entryKey", [("e", V)], LN, "(codesOf (nthOr (tupleOf e) 0))"))
 D(definition("decodeProp", [("v", V)], "JsProp", "(decodeEntry v (entryKey v))"))
 # ------------------------------------------------------------- elements --
 # An array's elements: [count, tree], the tree a Braun tree (Js.Values).
-D(definition("mkElems", [("n", "Nat"), ("t", V)], V, f"(ctor {V}.tuple (cons {nat_value('n')} (cons t (nil {V}))))"))
+D(definition("mkElems", [("n", "Nat"), ("t", V)], V, f"(ctor {V}.tuple (cons {nat('n')} (cons t (nil {V}))))"))
 D(definition("emptyElems", [], V, f"(mkElems 0 (ctor {V}.unit))"))
-D(definition("elemsCount", [("es", V)], "Nat", f"(natOf {at('(tupleOf es)', 0)})"))
-D(definition("elemsTree", [("es", V)], V, at("(tupleOf es)", 1)))
+
+
+def nat_in(v):
+    """natOf v, read in place"""
+    return match(v, V, {"adt": (["nn", "nd", "nf"], "(project nd magnitude)")}, default="0")
+
+
+def nat_at(vs, i):
+    """natOf (nthOr vs i), read in place"""
+    return match(f"(prim index {vs} {i} : (Option {V}))", "Option", {"none": ([], "0"), "some": (["field"], nat_in("field"))})
+
+
+def tuple_in(v, body, default):
+    """body with vs bound to the fields of v, a tuple (tupleOf, read in place); default for any other value"""
+    return match(v, V, {"tuple": (["vs"], body)}, default=default)
+
+
+# (each read in place, with no call: elements are read at every index)
+D(definition("elemsCount", [("es", V)], "Nat", tuple_in("es", nat_at("vs", 0), "0")))
+D(definition("elemsTree", [("es", V)], V, tuple_in("es", at("vs", 1), UNDEF)))
+# (both fields read in one walk: with fewer, the tree is undefined and holds no index)
 D(definition("elemsGet", [("es", V), ("i", "Nat")], f"(Option {V})",
-             f"(if (i <? (elemsCount es)) then (Js.Values::btGet (i + 1) (elemsTree es) i) else {none(V)})"))
+             tuple_in("es", fields("vs", ["count", "tree"], f"(if (i <? {nat_in('count')}) then (Js.Values::btGet (i + 1) tree i) else {none(V)})", none(V)), none(V))))
 D(definition("elemsList", [("es", V)], LV, "(Js.Values::btList ((elemsCount es) + 1) (elemsTree es))"))
 D(definition("elemsOf", [("vs", LV)], V, f"(let n : Nat := ({E}countValues vs); (mkElems n (Js.Values::btOf (n + 1) vs)))"))
 D(definition("elemsPush", [("es", V), ("v", V)], V,
@@ -207,7 +236,7 @@ def crit_fields(head, z, o, rest):
 
 def crit_node(j, th, z, o, m):
     """the inner node branching on bit mask m of unit j, at threshold th"""
-    return crit_fields(f"(ctor {V}.int {j} false {th})", z, o, f"(cons {nat_value(m)} (nil {V}))")
+    return crit_fields(f"(ctor {V}.int {j} false {th})", z, o, f"(cons {nat(m)} (nil {V}))")
 
 
 def crit_inner(t, body, default):
@@ -222,8 +251,10 @@ def crit_side(key, j, th):
 
 
 D(definition("critUnit", [("key", LN), ("i", "Nat")], "Nat", match("(prim index key i : (Option Nat))", "Option", {"none": ([], "0"), "some": (["cu"], "(cu + 1)")})))
+# the name of a leaf's Value.adt
+D(definition("leafName", [], "String", string("leaf")))
 D(definition("critLeafOf", [("key", LN), ("n", "Nat")], V,
-             f"(ctor {V}.adt \"leaf\" (record {C}Signed {{negative := false, magnitude := n}}) (Js.Values::unitValues key))"))
+             f"(ctor {V}.adt (leafName) (record {C}Signed {{negative := false, magnitude := n}}) (Js.Values::unitValues key))"))
 # the leaf a key's bits lead to
 D(definition("critLeaf", [("fuel", "Nat"), ("t", V), ("key", LN)], V,
              "(match fuel\n    | Nat.zero => t\n    | Nat.succ r => "
@@ -256,7 +287,7 @@ D(definition("critInsert", [("fuel", "Nat"), ("t", V), ("key", LN), ("place", "N
              + ")", recursive="fuel"))
 # the new key's leaf in t at bit c
 D(definition("critAdd", [("fuel", "Nat"), ("t", V), ("key", LN), ("c", "Crit"), ("leaf", V)], V,
-             f"(critInsert fuel t key (project c place) (project c mask) (project c threshold) {nat_value('(project c mask)')} leaf)"))
+             f"(critInsert fuel t key (project c place) (project c mask) (project c threshold) {nat('(project c mask)')} leaf)"))
 # drop a key that is in t: its leaf's parent gives way to the sibling
 D(definition("trieDrop", [("fuel", "Nat"), ("t", V), ("key", LN)], V,
              "(match fuel\n    | Nat.zero => t\n    | Nat.succ r => "
@@ -266,7 +297,7 @@ D(definition("trieDrop", [("fuel", "Nat"), ("t", V), ("key", LN)], V,
                           f"(ctor {V}.unit)")
              + ")", recursive="fuel"))
 D(definition("mkProps", [("next", "Nat"), ("live", "Nat"), ("entries", V), ("index", V)], V,
-             f"(ctor {V}.tuple (cons {nat_value('next')} (cons {nat_value('live')} (cons entries (cons index (nil {V}))))))"))
+             f"(ctor {V}.tuple (cons {nat('next')} (cons {nat('live')} (cons entries (cons index (nil {V}))))))"))
 D(definition("emptyProps", [], V, f"(mkProps 0 0 (ctor {V}.unit) (ctor {V}.unit))"))
 D(definition("propsNext", [("ps", V)], "Nat", "(natOf (nthOr (tupleOf ps) 0))"))
 D(definition("propsLive", [("ps", V)], "Nat", "(natOf (nthOr (tupleOf ps) 1))"))
@@ -335,8 +366,9 @@ D(definition("withElems", [("o", "Obj"), ("es", V)], "Obj",
 D(definition("withElements", [("o", "Obj"), ("es", LV)], "Obj", "(withElems o (elemsOf es))"))
 D(definition("dataProp", [("key", LN), ("value", V), ("enumerable", "Bool")], "JsProp",
              f"(record JsProp {{key := key, value := value, enumerable := enumerable, getter := {UNDEF}, setter := {UNDEF}, writable := true, configurable := true}})"))
+# (undefined, of kindUndefined, is the unit alone: kindOf's test, made in place)
 D(definition("isAccessor", [("p", "JsProp")], "Bool",
-             "((not ((kindOf (project p getter)) =? (Js.Constants::kindUndefined))) || (not ((kindOf (project p setter)) =? (Js.Constants::kindUndefined))))"))
+             match("(project p getter)", V, {"unit": ([], match("(project p setter)", V, {"unit": ([], "false")}, default="true"))}, default="true")))
 D(definition("findProp", [("ps", V), ("key", LN)], "(Option JsProp)",
              match("(propEntry ps key)", "Option", {"none": ([], none("JsProp")), "some": (["e"], some("JsProp", "(decodeEntry e key)"))})))
 D(definition("defineProp", [("ps", V), ("p", "JsProp")], V, "(propsPut ps (project p key) (encodeProp p))"))
@@ -591,9 +623,13 @@ D(definition("numberIndex", [("x", "Nat")], "(Option Nat)",
 # without numberToString's general conversion
 D(definition("numberText", [("x", "Nat")], LN,
              match("(numberIndex x)", "Option", {"some": (["i"], f"({N}decimalCodes i)"), "none": ([], f"({N}numberToString x)")})))
-D(definition("primString", [("v", V)], LN,
-             "(let k : Nat := (kindOf v); (if (k =? (Js.Constants::kindUndefined)) then %s else (if (k =? (Js.Constants::kindNull)) then %s else (if (k =? (Js.Constants::kindBoolean)) then (if (boolOf v) then %s else %s) else (if (k =? (Js.Constants::kindNumber)) then (numberText (bitsOf v)) else (if (k =? (Js.Constants::kindSymbol)) then (symbolText v) else (codesOf v)))))))"
-             % (units("undefined"), units("null"), units("true"), units("false"))))
+# (by the value's constructor, as kindOf reads it: only a Value.adt has its kind found by kindOf)
+D(definition("primString", [("v", V)], LN, match("v", V, {
+    "unit": ([], units("undefined")),
+    "boolean": (["b"], f"(if b then {units('true')} else {units('false')})"),
+    "int": (["w", "sg", "bits"], "(numberText bits)"),
+    "adt": (["name", "d", "fs"], f"(let k : Nat := (kindOf v); (if (k =? (Js.Constants::kindString)) then (Js.Values::stringUnits v) else (if (k =? (Js.Constants::kindNull)) then {units('null')} else (if (k =? (Js.Constants::kindSymbol)) then (symbolText v) else (nil Nat)))))")},
+    default="(nil Nat)")))
 # a primitive as a JS string value: a string is kept as it is (its tree)
 D(definition("primStringValue", [("v", V)], V,
              "(if ((kindOf v) =? (Js.Constants::kindString)) then v else (jsString (primString v)))"))
@@ -622,7 +658,7 @@ D(definition("userConversion", [("store", Store), ("v", V)], "Bool",
 # primitive. A native run that is not a retry first drops the cache entries
 # of its depth and deeper, so a cached primitive never outlives the call that
 # asked for it. Hints are Js.Constants' hint codes.
-D(definition("rawNat", [("n", "Nat")], V, nat_value("n")))
+D(definition("rawNat", [("n", "Nat")], V, nat("n")))
 D(definition("frameDepth", [("store", Store)], "Nat", "(project store height)"))
 D(definition("topBlock", [("store", Store)], "Nat",
              match("(project store frames)", "List", {"nil": ([], "0"), "cons": (["f", "t"], "(project f block)")})))

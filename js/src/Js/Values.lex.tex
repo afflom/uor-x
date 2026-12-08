@@ -204,6 +204,13 @@ definition{
 }
 
 definition{
+  name: natName,
+  parameters: [],
+  result: String,
+  body: "nat"
+}
+
+definition{
   name: stringNode,
   parameters: [n : Nat, tree : UorXCore.Syntax::Value],
   result: UorXCore.Syntax::Value,
@@ -246,7 +253,9 @@ definition{
     | UorXCore.Syntax::Value.character u93 => (ctor UorXCore.Syntax::Value.unit)
     | UorXCore.Syntax::Value.unit => (ctor UorXCore.Syntax::Value.unit)
     | UorXCore.Syntax::Value.tuple u94 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.adt name d fs => (field fs 0)
+    | UorXCore.Syntax::Value.adt name d fs => (match fs
+    | List.nil => (ctor UorXCore.Syntax::Value.unit)
+    | List.cons tree rest => tree)
     | UorXCore.Syntax::Value.pointer u95 u96 => (ctor UorXCore.Syntax::Value.unit)
     | UorXCore.Syntax::Value.reference u97 => (ctor UorXCore.Syntax::Value.unit)
     | UorXCore.Syntax::Value.function u98 => (ctor UorXCore.Syntax::Value.unit)
@@ -379,7 +388,59 @@ definition{
   name: stringConcat,
   parameters: [a : UorXCore.Syntax::Value, b : UorXCore.Syntax::Value],
   result: UorXCore.Syntax::Value,
-  body: (let na : Nat := (stringLength a); (let nb : Nat := (stringLength b); (stringNode (na + nb) (if (nb <=? na) then (btAppend (stringTree a) na (stringValues b)) else (btPrepend ((na + nb) + 1) (stringTree b) (stringValues a))))))
+  body: (let na : Nat := (match a
+    | UorXCore.Syntax::Value.int u128 u129 u130 => 0
+    | UorXCore.Syntax::Value.boolean u131 => 0
+    | UorXCore.Syntax::Value.character u132 => 0
+    | UorXCore.Syntax::Value.unit => 0
+    | UorXCore.Syntax::Value.tuple u133 => 0
+    | UorXCore.Syntax::Value.adt name d fs => (project d magnitude)
+    | UorXCore.Syntax::Value.pointer u134 u135 => 0
+    | UorXCore.Syntax::Value.reference u136 => 0
+    | UorXCore.Syntax::Value.function u137 => 0
+    | UorXCore.Syntax::Value.closure u138 u139 => 0
+    | UorXCore.Syntax::Value.text u140 => 0
+    | UorXCore.Syntax::Value.uninit => 0); (let ta : UorXCore.Syntax::Value := (match a
+    | UorXCore.Syntax::Value.int u141 u142 u143 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.boolean u144 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.character u145 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.unit => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.tuple u146 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.adt name d fs => (match fs
+    | List.nil => (ctor UorXCore.Syntax::Value.unit)
+    | List.cons tree rest => tree)
+    | UorXCore.Syntax::Value.pointer u147 u148 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.reference u149 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.function u150 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.closure u151 u152 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.text u153 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.uninit => (ctor UorXCore.Syntax::Value.unit)); (let nb : Nat := (match b
+    | UorXCore.Syntax::Value.int u154 u155 u156 => 0
+    | UorXCore.Syntax::Value.boolean u157 => 0
+    | UorXCore.Syntax::Value.character u158 => 0
+    | UorXCore.Syntax::Value.unit => 0
+    | UorXCore.Syntax::Value.tuple u159 => 0
+    | UorXCore.Syntax::Value.adt name d fs => (project d magnitude)
+    | UorXCore.Syntax::Value.pointer u160 u161 => 0
+    | UorXCore.Syntax::Value.reference u162 => 0
+    | UorXCore.Syntax::Value.function u163 => 0
+    | UorXCore.Syntax::Value.closure u164 u165 => 0
+    | UorXCore.Syntax::Value.text u166 => 0
+    | UorXCore.Syntax::Value.uninit => 0); (let tb : UorXCore.Syntax::Value := (match b
+    | UorXCore.Syntax::Value.int u167 u168 u169 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.boolean u170 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.character u171 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.unit => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.tuple u172 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.adt name d fs => (match fs
+    | List.nil => (ctor UorXCore.Syntax::Value.unit)
+    | List.cons tree rest => tree)
+    | UorXCore.Syntax::Value.pointer u173 u174 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.reference u175 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.function u176 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.closure u177 u178 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.text u179 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.uninit => (ctor UorXCore.Syntax::Value.unit)); (stringNode (na + nb) (if (nb <=? na) then (btAppend ta na (valuesIn nb tb 0 (nil UorXCore.Syntax::Value))) else (btPrepend ((na + nb) + 1) tb (valuesIn na ta 0 (nil UorXCore.Syntax::Value)))))))))
 }
 
 definition{
@@ -400,24 +461,53 @@ definition{
 }
 
 definition{
+  name: utf8Table,
+  parameters: [],
+  result: (List Nat),
+  body: (cons (Js.Constants::asciiLimit) (cons (Js.Constants::utf8TwoLead) (cons (Js.Constants::utf8ThreeLead) (cons (Js.Constants::utf8FourLead) (cons (Js.Constants::utf8TwoBytes) (cons (Js.Constants::utf8ThreeBytes) (cons (Js.Constants::utf8FourBytes) (cons (Js.Constants::supplementary) (cons (Js.Constants::highSurrogate) (cons (Js.Constants::lowSurrogate) (cons (Js.Constants::surrogateSpan) (nil Nat))))))))))))
+}
+
+definition{
   name: utf8Byte,
-  parameters: [bytes : Bytes, i : Nat],
+  parameters: [bytes : Bytes, i : Nat, past : Nat],
   result: Nat,
   body: (match (prim index bytes i : (Option UInt8))
-    | Option.none => (Js.Constants::asciiLimit)
+    | Option.none => past
     | Option.some b => (prim to_nat b : Nat)),
   axioms: [Quot.sound, propext]
 }
 
 definition{
   name: utf8Units,
-  parameters: [fuel : Nat, bytes : Bytes, i : Nat],
+  parameters: [fuel : Nat, table : (List Nat), bytes : Bytes, i : Nat],
   result: (List Nat),
   body: (match fuel
     | Nat.zero => (nil Nat)
-    | Nat.succ r => (match (prim index bytes i : (Option UInt8))
-      | Option.none => (nil Nat)
-      | Option.some b0 => (let c0 : Nat := (prim to_nat b0 : Nat); (let byteAt : Nat := 0; (if (c0 <? (Js.Constants::asciiLimit)) then (cons c0 (utf8Units r bytes (i + 1))) else (let c1 : Nat := (utf8Byte bytes (i + 1)); (let c2 : Nat := (utf8Byte bytes (i + 2)); (let c3 : Nat := (utf8Byte bytes (i + 3)); (if (c0 <? (Js.Constants::utf8ThreeLead)) then (cons ((prim multiply (prim subtract c0 (Js.Constants::utf8TwoLead) : Nat) (Js.Constants::utf8TwoBytes) : Nat) + (prim subtract c1 (Js.Constants::asciiLimit) : Nat)) (utf8Units r bytes (i + 2))) else (if (c0 <? (Js.Constants::utf8FourLead)) then (cons (((prim multiply (prim subtract c0 (Js.Constants::utf8ThreeLead) : Nat) (Js.Constants::utf8ThreeBytes) : Nat) + (prim multiply (prim subtract c1 (Js.Constants::asciiLimit) : Nat) (Js.Constants::utf8TwoBytes) : Nat)) + (prim subtract c2 (Js.Constants::asciiLimit) : Nat)) (utf8Units r bytes (i + 3))) else (let cp : Nat := ((((prim multiply (prim subtract c0 (Js.Constants::utf8FourLead) : Nat) (Js.Constants::utf8FourBytes) : Nat) + (prim multiply (prim subtract c1 (Js.Constants::asciiLimit) : Nat) (Js.Constants::utf8ThreeBytes) : Nat)) + (prim multiply (prim subtract c2 (Js.Constants::asciiLimit) : Nat) (Js.Constants::utf8TwoBytes) : Nat)) + (prim subtract c3 (Js.Constants::asciiLimit) : Nat)); (let off : Nat := (prim subtract cp (Js.Constants::supplementary) : Nat); (cons ((Js.Constants::highSurrogate) + (prim quotient off (Js.Constants::surrogateSpan) 0 : Nat)) (cons ((Js.Constants::lowSurrogate) + (prim remainder off (Js.Constants::surrogateSpan) 0 : Nat)) (utf8Units r bytes (i + 4)))))))))))))))),
+    | Nat.succ r => (match table
+    | List.nil => (nil Nat)
+    | List.cons asciiLimit asciiLimitRest => (match asciiLimitRest
+    | List.nil => (nil Nat)
+    | List.cons utf8TwoLead utf8TwoLeadRest => (match utf8TwoLeadRest
+    | List.nil => (nil Nat)
+    | List.cons utf8ThreeLead utf8ThreeLeadRest => (match utf8ThreeLeadRest
+    | List.nil => (nil Nat)
+    | List.cons utf8FourLead utf8FourLeadRest => (match utf8FourLeadRest
+    | List.nil => (nil Nat)
+    | List.cons utf8TwoBytes utf8TwoBytesRest => (match utf8TwoBytesRest
+    | List.nil => (nil Nat)
+    | List.cons utf8ThreeBytes utf8ThreeBytesRest => (match utf8ThreeBytesRest
+    | List.nil => (nil Nat)
+    | List.cons utf8FourBytes utf8FourBytesRest => (match utf8FourBytesRest
+    | List.nil => (nil Nat)
+    | List.cons supplementary supplementaryRest => (match supplementaryRest
+    | List.nil => (nil Nat)
+    | List.cons highSurrogate highSurrogateRest => (match highSurrogateRest
+    | List.nil => (nil Nat)
+    | List.cons lowSurrogate lowSurrogateRest => (match lowSurrogateRest
+    | List.nil => (nil Nat)
+    | List.cons surrogateSpan surrogateSpanRest => (match (prim index bytes i : (Option UInt8))
+    | Option.none => (nil Nat)
+    | Option.some b0 => (let c0 : Nat := (prim to_nat b0 : Nat); (if (c0 <? asciiLimit) then (cons c0 (utf8Units r table bytes (i + 1))) else (let c1 : Nat := (utf8Byte bytes (i + 1) asciiLimit); (let c2 : Nat := (utf8Byte bytes (i + 2) asciiLimit); (let c3 : Nat := (utf8Byte bytes (i + 3) asciiLimit); (if (c0 <? utf8ThreeLead) then (cons ((prim multiply (prim subtract c0 utf8TwoLead : Nat) utf8TwoBytes : Nat) + (prim subtract c1 asciiLimit : Nat)) (utf8Units r table bytes (i + 2))) else (if (c0 <? utf8FourLead) then (cons (((prim multiply (prim subtract c0 utf8ThreeLead : Nat) utf8ThreeBytes : Nat) + (prim multiply (prim subtract c1 asciiLimit : Nat) utf8TwoBytes : Nat)) + (prim subtract c2 asciiLimit : Nat)) (utf8Units r table bytes (i + 3))) else (let cp : Nat := ((((prim multiply (prim subtract c0 utf8FourLead : Nat) utf8FourBytes : Nat) + (prim multiply (prim subtract c1 asciiLimit : Nat) utf8ThreeBytes : Nat)) + (prim multiply (prim subtract c2 asciiLimit : Nat) utf8TwoBytes : Nat)) + (prim subtract c3 asciiLimit : Nat)); (let off : Nat := (prim subtract cp supplementary : Nat); (cons (highSurrogate + (prim quotient off surrogateSpan 0 : Nat)) (cons (lowSurrogate + (prim remainder off surrogateSpan 0 : Nat)) (utf8Units r table bytes (i + 4)))))))))))))))))))))))))),
   recursive_argument: fuel,
   axioms: [Quot.sound, propext]
 }
@@ -426,7 +516,7 @@ definition{
   name: textUnits,
   parameters: [t : String],
   result: (List Nat),
-  body: (let bytes : Bytes := (prim utf8_encode t : Bytes); (utf8Units (prim length bytes : Nat) bytes 0)),
+  body: (let bytes : Bytes := (prim utf8_encode t : Bytes); (utf8Units (prim length bytes : Nat) (utf8Table) bytes 0)),
   axioms: [Quot.sound, propext]
 }
 

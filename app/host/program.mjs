@@ -41,7 +41,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:4e950b2a84678fcd99133a9e6e69b744293bd16ed56cc9b76ce3768988733233",
+  kappa: "blake3:4136ce66329a92ea1bdf411ad5fe8bd71107fee023afc1a959c44244c6a7311c",
 });
 
 let admitted = null;
@@ -160,8 +160,8 @@ const DIGITS = jsConstants("codeZero", "codeNine");
 const FOUND = ["Found.entry", "Found.missing", "Found.arrayish"].map((name) => ({ module: "UorXJs.Js.Runtime", name }));
 /** The tags of a tuple, of the unit and of `Value.int`, as a property store's walk reads them (`prop_entry`). */
 const TUPLE_UNIT_INT = ["Value.tuple", "Value.unit", "Value.int"].map((name) => ({ module: "UorXCore.Syntax", name }));
-/** The Js.Constants utf8Units reads, in the order the guest's `utf8_units` takes them. */
-const UTF8 = jsConstants("asciiLimit", "utf8TwoLead", "utf8ThreeLead", "utf8FourLead", "utf8TwoBytes", "utf8ThreeBytes", "utf8FourBytes", "supplementary", "highSurrogate", "lowSurrogate", "surrogateSpan");
+/** What `prop_entry` reads a property store with: TUPLE_UNIT_INT's tags, then that of `Value.adt` and the number of the field `magnitude`. */
+const PROP_ENTRY = [...TUPLE_UNIT_INT, { module: "UorXCore.Syntax", name: "Value.adt" }, { field: "magnitude" }];
 /** The Js.Constants shortestGo reads, in the order the guest's `shortest_go` takes them: its own, then roundRatio's. */
 const DECIMAL = [...jsConstants("decimalOffset", "decimalBase"), ...BINARY64];
 /** The Facets.Text constants lexString reads, in the order the guest's `lex_string` takes them. */
@@ -195,7 +195,8 @@ const LEXICAL = ["quote", "backslash", "percent", "deleteControl", "controlCount
  * `round_ratio`, `utf8_units` and `key_matches` are JavaScript's pure leaves Js.Number roundRatio (the binary64
  * nearest a ratio), Js.Values utf8Units (UTF-8 bytes as UTF-16 units) and Js.Runtime keyMatches (a property key's
  * comparison with a tuple). The constants their definitions read are passed after the arguments as `extra` entries
- * `{ constant }`, each the model's own value, so the guest holds none of them.
+ * `{ constant }`, each the model's own value, so the guest holds none of them; utf8Units is given its constants as
+ * an argument, its table (Js.Values utf8Table), which the guest's `utf8_units` takes last.
  * `shortest_go` is Js.Number shortestGo, the fewest decimal digits of a ratio that read back as a binary64, with
  * the whole of what it calls (roundHalfEven, decimalRoundTrips, normalizeDigits, pow10, roundRatio), and
  * `decimal_codes` Js.Number decimalCodes (with decimalGo), a natural's decimal digits as code units (every index key
@@ -231,7 +232,8 @@ const LEXICAL = ["quote", "backslash", "percent", "deleteControl", "controlCount
  * Js.Runtime propGot, what a get finds in a property store (propEntry, then entryGot: a getter with its receiver, or
  * the value), which takes `prop_entry`'s tags and then those of `Got.value`, `Got.getter` and `Got.missing`.
  * `text_units` is Js.Values textUnits, a text's UTF-16 code units (every global's name, at each use), which takes the
- * constants `utf8_units` takes. `string_of` is Js.Values stringOf, the string of a list of code units (unitValues,
+ * table utf8Units is given, Js.Values utf8Table called (a definition with no parameters, whose value the guest keeps
+ * once a request has it, so the table costs a call's one step, not a step for each constant). `string_of` is Js.Values stringOf, the string of a list of code units (unitValues,
  * btOf, stringNode), which takes the tag of `Value.int` and Js.Constants unitBits, the tags of a tuple, of the unit and
  * of `Value.adt`, Js.Values stringName, and the numbers of the fields `negative` and `magnitude`. `codes_eq` is
  * Js.Values codesEq, whether two lists of code units (a key's, a string's) are the same. `walk_chain` and `walk_entry`
@@ -243,7 +245,12 @@ const LEXICAL = ["quote", "backslash", "percent", "deleteControl", "controlCount
  * there; it takes CHAIN, those tags and that of `Value.uninit`, then those of what it gives. `callee_of` is Js.Runtime calleeOf, the closure an
  * object keeps to be called (every call of a global or a method), which takes HEAP, Js.Constants objectCallField and
  * the tag of `Value.closure`. `number_index` is Js.Runtime numberIndex, the array index a number's bits are, if any
- * (every element read or write), which takes the Js.Constants it reads.
+ * (every element read or write), which takes the Js.Constants it reads. `props_put` is Js.Runtime propsPut, a property
+ * store with an entry stored under a key (every property defined or written): in place at the key's leaf
+ * (`prop_entry`'s walk, then `bt_set`), or at the next insertion number with the key's leaf hung off the trie
+ * (critOf, critAdd, as `crit_of` and `crit_insert`); it takes PROP_ENTRY, the number of the field `negative`, the tag
+ * of `Value.boolean` and Js.Constants nanBits (critOf's bitsOf), then the names of the Value.adts it builds, Js.Values
+ * natName and Js.Runtime leafName, and Js.Constants unitBits (`unit_values`).
  */
 export const JETS = Object.freeze({
   ...Object.fromEntries(Object.entries(PRISM_JETS).map(([digest, op]) => [digest, { op, order: [0] }])),
@@ -278,16 +285,16 @@ export const JETS = Object.freeze({
   "blake3:1c7b004ed3032bf35390ddfd357af1801772b532886e64af420ca3f4d719c555": { op: "float_mag", order: [0, 1, 2], name: "UorXCore.Float::floatMag" },
   "blake3:b7c4bc5212451d75e7e50404318597d67e233561713aaacdf388b5d9f5bf21db": { op: "float_field", order: [0, 1, 2], name: "UorXCore.Float::floatField" },
   "blake3:d52c0a103cd4d50cd55a56864d71de4d854a1a7324d886cf5fb9c4f0a19bd0fe": { op: "round_ratio", order: [0, 1, 2], extra: BINARY64, name: "UorXJs.Js.Number::roundRatio" },
-  "blake3:6e33923291cbfa593384e0cc6a1b7aefa46f0010c928a62797b6e944958ad814": { op: "utf8_units", order: [0, 1, 2], extra: UTF8, name: "UorXJs.Js.Values::utf8Units" },
-  "blake3:ff4bf7eed838501cfdfc17351196d7ce16386f72a14fdca5d5fc82834cf26312": { op: "key_matches", order: [0, 1], extra: [{ module: "UorXCore.Syntax", name: "Value.int" }], name: "UorXJs.Js.Runtime::keyMatches" },
+  "blake3:fe69d8682577b1721e89557037ebc233b51d21137e044f4cc2d17d0f92a913ba": { op: "utf8_units", order: [0, 2, 3, 1], name: "UorXJs.Js.Values::utf8Units" },
+  "blake3:5a69461d77a64d14d90d169383f7b8b94a92ad1fc480e2bbc099c4140e727f64": { op: "key_matches", order: [0, 1], extra: [{ module: "UorXCore.Syntax", name: "Value.int" }], name: "UorXJs.Js.Runtime::keyMatches" },
   "blake3:b2b3be786123ce8e342191aba887f470eb34999e5bd36c55e8af0bf66cd71fb3": { op: "shortest_go", order: [0, 1, 2, 3, 4, 5], extra: DECIMAL, name: "UorXJs.Js.Number::shortestGo" },
   "blake3:e13601887da83b02c75736649047a09f7e44caeeba81081fba9bcf278fdc747f": { op: "decimal_codes", order: [0], extra: jsConstants("codeZero", "decimalBase"), name: "UorXJs.Js.Number::decimalCodes" },
   "blake3:f342c0941420e52ef7789e3551cebe6f8e983598dd93dae8f60f1444a835a973": { op: "units_in", order: [0, 1, 2, 3], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }, { module: "UorXCore.Syntax", name: "Value.int" }], name: "UorXJs.Js.Values::unitsIn" },
-  "blake3:eae4cdfae0b6329c0245f95b3dd1a4b65892173877dc9dbc7a96c6c222808021": { op: "crit_leaf", order: [0, 1, 2], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.int" }], name: "UorXJs.Js.Runtime::critLeaf" },
+  "blake3:d75c903ca7ea443950b3a1cc504f0723edad48b7424f98b5de36943f001a6b09": { op: "crit_leaf", order: [0, 1, 2], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.int" }], name: "UorXJs.Js.Runtime::critLeaf" },
   "blake3:c8b526e06b9f3c727ea54f582320c0fec8f4052282b6ed44a8b0293f462cd4a0": { op: "bt_of", order: [0, 1], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::btOf" },
   "blake3:6b5fd44c0122affbd06918ddc8a38646cf359830c968a0fed43d0efa0ab26b9f": { op: "lex_string", order: [0], extra: LEXICAL, name: "UorXFacets.Facets.Text::lexString" },
-  "blake3:1be450410fb6bce31c2a78de07b84467d1d9b160203b1220e2f9331b65389dfc": { op: "crit_insert", order: [0, 1, 2, 3, 4, 5, 6, 7], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.int" }, { module: "UorXCore.Syntax", name: "Value.adt" }, { field: "magnitude" }], name: "UorXJs.Js.Runtime::critInsert" },
-  "blake3:8b2bb96a4c6e68738c04543a4409ea8a04d354d2515ecace85f029a7bab0afb0": { op: "crit_of", order: [0, 1, 2], extra: [{ module: "UorXCore.Syntax", name: "Value.int" }, { module: "UorXCore.Syntax", name: "Value.boolean" }, ...jsConstants("nanBits"), { field: "place" }, { field: "mask" }, { field: "threshold" }], name: "UorXJs.Js.Runtime::critOf" },
+  "blake3:e57f508b9105d1d667bc345e631c261a0675b194ebc384a441f3d2bb23ee9bd7": { op: "crit_insert", order: [0, 1, 2, 3, 4, 5, 6, 7], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.int" }, { module: "UorXCore.Syntax", name: "Value.adt" }, { field: "magnitude" }], name: "UorXJs.Js.Runtime::critInsert" },
+  "blake3:14b93b07b3d8b3120672ad3c4ac06efb0d328d9398d4c260ff61b017e46ca330": { op: "crit_of", order: [0, 1, 2], extra: [{ module: "UorXCore.Syntax", name: "Value.int" }, { module: "UorXCore.Syntax", name: "Value.boolean" }, ...jsConstants("nanBits"), { field: "place" }, { field: "mask" }, { field: "threshold" }], name: "UorXJs.Js.Runtime::critOf" },
   "blake3:2d15af9d14b6366a6d51374bc2e96304779633cc051c134ba068fe2448133ec6": { op: "unit_values", order: [0], extra: [{ module: "UorXCore.Syntax", name: "Value.int" }, ...jsConstants("unitBits")], name: "UorXJs.Js.Values::unitValues" },
   "blake3:68187fecc491b662b2a4bfa9a611f160ee951af842d91dd8cc3858b22b6aaf45": { op: "nat_at", order: [0, 1], extra: [{ constant: { module: "App.Decode.Packed", name: "digitBase" } }], name: "App.Decode.Packed::natAt" },
   "blake3:4b61aa34ba3a177f74888aaa9d5550b16ad1f7587526f5ad488b93115206e890": { op: "glue", order: [0], name: "UorXCore.Census::glue" },
@@ -303,19 +310,20 @@ export const JETS = Object.freeze({
   "blake3:3e9c76b571e56ab24d618d5a15460b9599c69c33a8c3ea432c0ecf20d4daa4bc": { op: "float_key", order: [0, 1, 2], name: "UorXCore.Float::floatKey" },
   "blake3:85c3dc4a1d6c79d1fe33d934678d9ed2512814d7ce93b63251931d06f4c57a8b": { op: "pick", order: [0, 1, 2], extra: [{ module: "UorXJs.Js.Runtime", name: "NativeOp.unlinked" }], name: "UorXJs.Js.Runtime::nativeOpOf" },
   "blake3:cf3fec427456d6852b7907e3ff29ce0702e2ee480dad0e8b15fddba1063f42ac": { op: "pick", order: [0, 1, 2], extra: [{ module: "UorXJs.Js.Runtime", name: "Builtin.unlinked" }], name: "UorXJs.Js.Runtime::builtinOf" },
-  "blake3:05a62b7ca6e5951cced25f64d42c577559c88307e82d61ca07242b92cb81369d": { op: "prop_entry", order: [0, 1], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }, { module: "UorXCore.Syntax", name: "Value.int" }, { module: "UorXCore.Syntax", name: "Value.adt" }, { field: "magnitude" }], name: "UorXJs.Js.Runtime::propEntry" },
-  "blake3:e0fc0bfd59a0dc54824107a43337813e9f9077c9c163d28d7cb16547f0abffe3": { op: "prop_got", order: [0, 1, 2], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }, { module: "UorXCore.Syntax", name: "Value.int" }, { module: "UorXCore.Syntax", name: "Value.adt" }, { field: "magnitude" }, { module: "UorXJs.Js.Runtime", name: "Got.value" }, { module: "UorXJs.Js.Runtime", name: "Got.getter" }, { module: "UorXJs.Js.Runtime", name: "Got.missing" }], name: "UorXJs.Js.Runtime::propGot" },
-  "blake3:684fbc4374c84c0bb15aeefe6285f69942375f1a5a8d75d9db34b514a5b97ee9": { op: "text_units", order: [0], extra: UTF8, name: "UorXJs.Js.Values::textUnits" },
+  "blake3:652e9eedc201ce29e006a539628436b0cd74090921eb277f05a3de8850988523": { op: "prop_entry", order: [0, 1], extra: PROP_ENTRY, name: "UorXJs.Js.Runtime::propEntry" },
+  "blake3:fae976078a83b7e2ee525a78c798b0be9cc237b31084af40ef4508799ea71bab": { op: "prop_got", order: [0, 1, 2], extra: [...PROP_ENTRY, { module: "UorXJs.Js.Runtime", name: "Got.value" }, { module: "UorXJs.Js.Runtime", name: "Got.getter" }, { module: "UorXJs.Js.Runtime", name: "Got.missing" }], name: "UorXJs.Js.Runtime::propGot" },
+  "blake3:de44f14aec1174ae309cca079f7d769dc7bf07b0ff7be21f1c41efc7e0f98e13": { op: "text_units", order: [0], extra: [{ apply: { module: "UorXJs.Js.Values", name: "utf8Table" }, to: [] }], name: "UorXJs.Js.Values::textUnits" },
   "blake3:8550fdd4b853c3dd4ede607666c6879ce84254bd86057c9232d3d06b38e5001c": { op: "string_of", order: [0], extra: [{ module: "UorXCore.Syntax", name: "Value.int" }, ...jsConstants("unitBits"), { module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }, { module: "UorXCore.Syntax", name: "Value.adt" }, { constant: { module: "UorXJs.Js.Values", name: "stringName" } }, { field: "negative" }, { field: "magnitude" }], name: "UorXJs.Js.Values::stringOf" },
   "blake3:dee83599ce621a4ead5b9944345fd0978aa6a84e3cd560870f789150535b1e8a": { op: "bt_list", order: [0, 1], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::btList" },
   "blake3:38571bf7c8d568c71b7e5ca3cc55242b91d1247b142cd317f79acd92516d363a": { op: "bt_cons", order: [0, 1, 2], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::btCons" },
   "blake3:0c2d3c2102c52d39dad8ccf071480b7190ef4dec6f86d4b1943a6eb5a1f33a39": { op: "values_in", order: [0, 1, 2, 3], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::valuesIn" },
   "blake3:3e54e42dc9363943c2d4d65600ced150313851bc97fe6ac99d0276736703d433": { op: "codes_eq", order: [0, 1], name: "UorXJs.Js.Values::codesEq" },
-  "blake3:0f8002e39314a219af0d381136881e20c05f5dedcd590ebabff01694f599f3d5": { op: "walk_chain", order: [0, 1, 2, 3, 4], extra: [...CHAIN, ...DIGITS, ...TUPLE_UNIT_INT, ...["Got.value", "Got.getter", "Got.missing", "Walk.got", "Walk.arrayish"].map((name) => ({ module: "UorXJs.Js.Runtime", name }))], name: "UorXJs.Js.Runtime::walkChain" },
-  "blake3:1c806bc738b4394e89a4edbfa34f751fd070d29e1080b59ca76a98c50961c7c5": { op: "walk_entry", order: [0, 1, 2, 3], extra: [...CHAIN, ...DIGITS, ...TUPLE_UNIT_INT, ...FOUND], name: "UorXJs.Js.Runtime::walkEntry" },
-  "blake3:ae3d1fbcb9973562dae5043913b098bcad41980a963467d5ce45201897545985": { op: "walk_entry_at", order: [0, 1, 2, 3, 4], extra: [...CHAIN, ...TUPLE_UNIT_INT, { module: "UorXCore.Syntax", name: "Value.uninit" }, ...FOUND], name: "UorXJs.Js.Runtime::walkEntryAt" },
-  "blake3:0f85af1fb615d521410a3ab4a8e77d23a9df4b5f29fd1c71ba5bb0b3a6681e26": { op: "callee_of", order: [0, 1], extra: [...HEAP, ...jsConstants("objectCallField"), { module: "UorXCore.Syntax", name: "Value.closure" }], name: "UorXJs.Js.Runtime::calleeOf" },
+  "blake3:dfbea94aef83679c97ab53abf8b02a5d75c0986f1a85798a0250e6840a2637ce": { op: "walk_chain", order: [0, 1, 2, 3, 4], extra: [...CHAIN, ...DIGITS, ...TUPLE_UNIT_INT, ...["Got.value", "Got.getter", "Got.missing", "Walk.got", "Walk.arrayish"].map((name) => ({ module: "UorXJs.Js.Runtime", name }))], name: "UorXJs.Js.Runtime::walkChain" },
+  "blake3:d0de40762635e849d2ce7b9e97c2264819d3da336c0bd45c19f4121c21825482": { op: "walk_entry", order: [0, 1, 2, 3], extra: [...CHAIN, ...DIGITS, ...TUPLE_UNIT_INT, ...FOUND], name: "UorXJs.Js.Runtime::walkEntry" },
+  "blake3:cbe9e41041ef992f95572a066635a58c80dce02763708452adfc18b83fe429f4": { op: "walk_entry_at", order: [0, 1, 2, 3, 4], extra: [...CHAIN, ...TUPLE_UNIT_INT, { module: "UorXCore.Syntax", name: "Value.uninit" }, ...FOUND], name: "UorXJs.Js.Runtime::walkEntryAt" },
+  "blake3:9568831b4a2b9f0c5f8e1dc7ce179de0740c413323f35cdae84842c3e22b3d7b": { op: "callee_of", order: [0, 1], extra: [...HEAP, ...jsConstants("objectCallField"), { module: "UorXCore.Syntax", name: "Value.closure" }], name: "UorXJs.Js.Runtime::calleeOf" },
   "blake3:d4576c3c18d49b4270516de5b4f46d1eb495edcbfebb9d333fcbf5a7e8770d0b": { op: "number_index", order: [0], extra: jsConstants("signBit", "maxIndexBits", "twoPow52", "exponentBias", "integralExponent"), name: "UorXJs.Js.Runtime::numberIndex" },
+  "blake3:93dadd6e8ef1d5d854fb527966e7c2cfbe167d35bbeaa6e00b8ae2376f69ea6d": { op: "props_put", order: [0, 1, 2], extra: [...PROP_ENTRY, { field: "negative" }, { module: "UorXCore.Syntax", name: "Value.boolean" }, ...jsConstants("nanBits"), { constant: { module: "UorXJs.Js.Values", name: "natName" } }, { constant: { module: "UorXJs.Js.Runtime", name: "leafName" } }, ...jsConstants("unitBits")], name: "UorXJs.Js.Runtime::propsPut" },
 });
 // The definitions uor-x's own jets name: a program that calls one whose closure no longer has its pinned digest is
 // refused, so a change to one is seen, held to `power`, and pinned again, never run slowly unnoticed.

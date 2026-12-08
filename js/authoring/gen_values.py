@@ -80,12 +80,26 @@ D(definition("unitValues", [("units", LN)], LV,
              recursive="units"))
 # the name of a string's Value.adt
 D(definition("stringName", [], "String", string("string")))
+# the name of a natural's Value.adt (lex.nat_value)
+D(definition("natName", [], "String", string(NAT_NAME)))
 D(definition("stringNode", [("n", "Nat"), ("tree", V)], V,
              f"(ctor {V}.adt (stringName) (record {C}Signed {{negative := false, magnitude := n}}) (cons tree (nil {V})))"))
 D(definition("stringOf", [("units", LN)], V,
              f"(let vs : {LV} := (unitValues units); (let n : Nat := ({E}countValues vs); (stringNode n (btOf (n + 1) vs))))"))
-D(definition("stringLength", [("v", V)], "Nat", match("v", V, {"adt": (["name", "d", "fs"], "(project d magnitude)")}, default="0")))
-D(definition("stringTree", [("v", V)], V, match("v", V, {"adt": (["name", "d", "fs"], "(field fs 0)")}, default=f"(ctor {V}.unit)")))
+
+
+def string_length(v):
+    """stringLength v, read in place"""
+    return match(v, V, {"adt": (["name", "d", "fs"], "(project d magnitude)")}, default="0")
+
+
+def string_tree(v):
+    """stringTree v, read in place: the first of its fields"""
+    return match(v, V, {"adt": (["name", "d", "fs"], match("fs", "List", {"cons": (["tree", "rest"], "tree")}, default=f"(ctor {V}.unit)"))}, default=f"(ctor {V}.unit)")
+
+
+D(definition("stringLength", [("v", V)], "Nat", string_length("v")))
+D(definition("stringTree", [("v", V)], V, string_tree("v")))
 # A string is read where its units are, one btGet (a guest primitive) per
 # index: whole-string natives walk the tree instead of flattening it.
 D(definition("unitAt", [("t", V), ("i", "Nat")], "(Option Nat)",
@@ -127,30 +141,52 @@ D(definition("codesBefore", [("a", LN), ("b", LN)], "Bool",
 D(definition("stringLess", [("a", V), ("b", V)], "Bool", "(codesBefore (stringUnits a) (stringUnits b))"))
 # a + b on the trees: the shorter one's units are added to the longer one's
 # tree, so neither is flattened and rebuilt: O(min(|a|, |b|) log (|a| + |b|))
+# (each string's length and tree read once, in place)
 D(definition("stringConcat", [("a", V), ("b", V)], V,
-             "(let na : Nat := (stringLength a); (let nb : Nat := (stringLength b); (stringNode (na + nb) "
-             "(if (nb <=? na) then (btAppend (stringTree a) na (stringValues b)) else (btPrepend ((na + nb) + 1) (stringTree b) (stringValues a))))))"))
+             lets([("na", "Nat", string_length("a")), ("ta", V, string_tree("a")), ("nb", "Nat", string_length("b")), ("tb", V, string_tree("b"))],
+                  f"(stringNode (na + nb) (if (nb <=? na) then (btAppend ta na (valuesIn nb tb 0 (nil {V}))) else (btPrepend ((na + nb) + 1) tb (valuesIn na ta 0 (nil {V})))))")))
 D(definition("stringUnit", [("v", V), ("i", "Nat")], "(Option Nat)",
              f"(if (i <? (stringLength v)) then (unitAt (stringTree v) i) else {none('Nat')})"))
 
 # UTF-16 code units: counted, compared, and to and from a LexLean String (UTF-8)
 D(definition("countCodes", [("a", LN)], "Nat", match("a", "List", {"nil": ([], "0"), "cons": (["h", "t"], "((countCodes t) + 1)")}), recursive="a"))
-D(definition("utf8Byte", [("bytes", "Bytes"), ("i", "Nat")], "Nat",
-             "(match (prim index bytes i : (Option UInt8))\n    | Option.none => (Js.Constants::asciiLimit)\n    | Option.some b => (prim to_nat b : Nat))"))
-# a LexLean String (UTF-8) as UTF-16 code units
-D(definition("utf8Units", [("fuel", "Nat"), ("bytes", "Bytes"), ("i", "Nat")], LN,
-             "(match fuel\n    | Nat.zero => (nil Nat)\n    | Nat.succ r => (match (prim index bytes i : (Option UInt8))\n"
-             "      | Option.none => (nil Nat)\n"
-             "      | Option.some b0 => (let c0 : Nat := (prim to_nat b0 : Nat); (let byteAt : Nat := 0; (if (c0 <? (Js.Constants::asciiLimit)) then (cons c0 (utf8Units r bytes (i + 1))) else "
-             "(let c1 : Nat := (utf8Byte bytes (i + 1)); (let c2 : Nat := (utf8Byte bytes (i + 2)); (let c3 : Nat := (utf8Byte bytes (i + 3)); "
-             "(if (c0 <? (Js.Constants::utf8ThreeLead)) then (cons ((prim multiply (prim subtract c0 (Js.Constants::utf8TwoLead) : Nat) (Js.Constants::utf8TwoBytes) : Nat) + (prim subtract c1 (Js.Constants::asciiLimit) : Nat)) (utf8Units r bytes (i + 2))) else "
-             "(if (c0 <? (Js.Constants::utf8FourLead)) then (cons (((prim multiply (prim subtract c0 (Js.Constants::utf8ThreeLead) : Nat) (Js.Constants::utf8ThreeBytes) : Nat) + (prim multiply (prim subtract c1 (Js.Constants::asciiLimit) : Nat) (Js.Constants::utf8TwoBytes) : Nat)) + (prim subtract c2 (Js.Constants::asciiLimit) : Nat)) (utf8Units r bytes (i + 3))) else "
-             "(let cp : Nat := ((((prim multiply (prim subtract c0 (Js.Constants::utf8FourLead) : Nat) (Js.Constants::utf8FourBytes) : Nat) + (prim multiply (prim subtract c1 (Js.Constants::asciiLimit) : Nat) (Js.Constants::utf8ThreeBytes) : Nat)) + (prim multiply (prim subtract c2 (Js.Constants::asciiLimit) : Nat) (Js.Constants::utf8TwoBytes) : Nat)) + (prim subtract c3 (Js.Constants::asciiLimit) : Nat)); "
-             "(let off : Nat := (prim subtract cp (Js.Constants::supplementary) : Nat); (cons ((Js.Constants::highSurrogate) + (prim quotient off (Js.Constants::surrogateSpan) 0 : Nat)) (cons ((Js.Constants::lowSurrogate) + (prim remainder off (Js.Constants::surrogateSpan) 0 : Nat)) (utf8Units r bytes (i + 4))))))))))))))))",
+# The Js.Constants a decoding of UTF-8 reads, in the order its table lists them
+# (utf8Table): a decoding is given them as one value, read once a request
+UTF8 = ["asciiLimit", "utf8TwoLead", "utf8ThreeLead", "utf8FourLead", "utf8TwoBytes", "utf8ThreeBytes", "utf8FourBytes",
+        "supplementary", "highSurrogate", "lowSurrogate", "surrogateSpan"]
+D(definition("utf8Table", [], LN, lst("Nat", [f"(Js.Constants::{n})" for n in UTF8])))
+# the byte at i, or past (the ASCII limit, a continuation's floor) past the end
+D(definition("utf8Byte", [("bytes", "Bytes"), ("i", "Nat"), ("past", "Nat")], "Nat",
+             "(match (prim index bytes i : (Option UInt8))\n    | Option.none => past\n    | Option.some b => (prim to_nat b : Nat))"))
+
+
+def utf8_decode():
+    """utf8Units' step at byte i, with UTF8's constants bound by their names: a lead byte reads the three bytes after
+    it, each continuation's payload a natural difference, and a supplementary code point gives its two surrogates"""
+    again = lambda k: f"(utf8Units r table bytes (i + {k}))"
+    times = lambda a, b: f"(prim multiply {a} {b} : Nat)"
+    less = lambda a, b: f"(prim subtract {a} {b} : Nat)"
+    payload = lambda c: less(c, "asciiLimit")
+    reads = [(f"c{k}", "Nat", f"(utf8Byte bytes (i + {k}) asciiLimit)") for k in (1, 2, 3)]
+    two = f"(cons ({times(less('c0', 'utf8TwoLead'), 'utf8TwoBytes')} + {payload('c1')}) {again(2)})"
+    three = f"(cons (({times(less('c0', 'utf8ThreeLead'), 'utf8ThreeBytes')} + {times(payload('c1'), 'utf8TwoBytes')}) + {payload('c2')}) {again(3)})"
+    four = lets([("cp", "Nat", f"((({times(less('c0', 'utf8FourLead'), 'utf8FourBytes')} + {times(payload('c1'), 'utf8ThreeBytes')}) + {times(payload('c2'), 'utf8TwoBytes')}) + {payload('c3')})"),
+                 ("off", "Nat", less("cp", "supplementary"))],
+                f"(cons (highSurrogate + (prim quotient off surrogateSpan 0 : Nat)) (cons (lowSurrogate + (prim remainder off surrogateSpan 0 : Nat)) {again(4)}))")
+    return match("(prim index bytes i : (Option UInt8))", "Option", {
+        "none": ([], "(nil Nat)"),
+        "some": (["b0"], let("c0", "Nat", "(prim to_nat b0 : Nat)",
+                              f"(if (c0 <? asciiLimit) then (cons c0 {again(1)}) else "
+                              + lets(reads, f"(if (c0 <? utf8ThreeLead) then {two} else (if (c0 <? utf8FourLead) then {three} else {four}))") + ")"))})
+
+
+# a LexLean String (UTF-8) as UTF-16 code units, at most fuel characters of
+# it from byte i, with the constants of table (utf8Table)
+D(definition("utf8Units", [("fuel", "Nat"), ("table", LN), ("bytes", "Bytes"), ("i", "Nat")], LN,
+             "(match fuel\n    | Nat.zero => (nil Nat)\n    | Nat.succ r => " + fields("table", UTF8, utf8_decode(), "(nil Nat)") + ")",
              recursive="fuel"))
-# utf8Byte is used by utf8Units: declare it first
 D(definition("textUnits", [("t", "String")], LN,
-             "(let bytes : Bytes := (prim utf8_encode t : Bytes); (utf8Units (prim length bytes : Nat) bytes 0))"))
+             "(let bytes : Bytes := (prim utf8_encode t : Bytes); (utf8Units (prim length bytes : Nat) (utf8Table) bytes 0))"))
 D(definition("byteOf", [("n", "Nat")], "Bytes",
              "(match (prim slice 0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff n 1 : (Option Bytes))\n    | Option.none => 0x\n    | Option.some b => b)"))
 D(definition("pointBytes", [("cp", "Nat")], "Bytes",

@@ -1036,13 +1036,17 @@ fn string_of(units: &V, given: &[V]) -> Result<V, Wanted> {
 }
 
 /// `text_units` (uor-x's jet of Js.Values textUnits): the UTF-16 code units of a text, its UTF-8 bytes read by
-/// `utf8_units` from the first, with as much fuel as it has bytes.
-fn text_units(text: &V, u: &Utf8) -> V {
-    let bytes = match text {
+/// `utf8_units` from the first, with as much fuel as it has bytes, with the constants of `table` (Js.Values utf8Table,
+/// read once a request).
+fn text_units(text: &V, table: &V) -> Result<V, Wanted> {
+    let bytes = match look(text)? {
         V::Str(bytes) => bytes,
         _ => trap(),
     };
-    utf8_units(&int(bytes.len() as i128), bytes, &V::Num(0), u)
+    Ok(match Utf8::table(table)? {
+        Some(u) => utf8_units(&int(bytes.len() as i128), bytes, &V::Num(0), &u),
+        None => list(&[]),
+    })
 }
 
 /// `list_put` (uor-x's jet of Rust's Mir putValue, app/host/program.mjs JETS): the list with the item at `index`
@@ -1465,7 +1469,8 @@ fn nat_at(source: &V, offset: &V, base: &V) -> V {
 // ---- uor-x's jets of JavaScript's pure leaves (app/host/program.mjs JETS): Js.Number roundRatio, Js.Runtime
 // keyMatches and critLeaf, and Js.Values utf8Units. Each follows its definition term by term on the guest's integers,
 // so it gives the model's value for every input. The constants each definition reads (Js.Constants) are not this
-// file's: the program passes them after the call's own arguments (JETS `extra`), in the order the jet names them.
+// file's: the program passes them after the call's own arguments (JETS `extra`), in the order the jet names them, or,
+// for utf8Units, the model gives them as an argument (its table, Js.Values utf8Table).
 
 /// A constant the program passes, read where a jet takes it; a jet called with fewer traps.
 fn given(constants: &[V], at: usize) -> V {
@@ -1788,6 +1793,69 @@ fn prop_entry(ps: &V, key: &V, given: &[V]) -> Result<V, Wanted> {
     }
 }
 
+/// Where a property store keeps its count of live keys (Js.Runtime mkProps), after `PROPS_NEXT`.
+const PROPS_LIVE: usize = 1;
+
+/// `props_put` (uor-x's jet of Js.Runtime propsPut): the property store `ps` with the entry `e` stored under `key`. The
+/// trie is walked to the leaf the key leads to (critLeaf, as `prop_entry` walks it); a leaf of the key (keyMatches)
+/// has its entry replaced (btSet at its insertion number), and otherwise the key takes the next number (propsAdd):
+/// its entry is set there, the live count goes up one, and its leaf (critLeafOf: `Value.adt` named Js.Runtime
+/// leafName, the number its discriminant and the key's units as values its fields) is hung off the trie (critAdd, as
+/// `crit_insert` hangs it) at the first bit where the key leaves the leaf's key (critOf), or, where the walk ends at
+/// no leaf, is the whole trie. The store is built again as mkProps builds it: its next number and live count each
+/// `Value.adt` named Js.Values natName (nat_value), then the entries and the index; a missing field reads as natOf
+/// and nthOr read it. `given` is `prop_entry`'s (the tags of `Value.tuple`, the unit, `Value.int` and `Value.adt`,
+/// and the number of the field `magnitude`), then the number of the field `negative`, the tag of `Value.boolean` and
+/// Js.Constants nanBits (critOf's bitsOf), Js.Values natName, Js.Runtime leafName and Js.Constants unitBits.
+fn props_put(ps: &V, key: &V, e: &V, given: &[V]) -> Result<V, Wanted> {
+    let (shapes, crit, negative, boolean, nan_bits, nat_name, leaf_name, unit_bits) = match given {
+        [tuple, unit, int, adt, magnitude, negative, boolean, nan_bits, nat_name, leaf_name, unit_bits, ..] => (
+            Shapes { tuple: tag(tuple), unit: tag(unit) },
+            CritShapes { tuple: tag(tuple), int: tag(int), adt: tag(adt), magnitude: tag(magnitude) },
+            tag(negative),
+            tag(boolean),
+            nan_bits,
+            nat_name,
+            leaf_name,
+            unit_bits,
+        ),
+        _ => trap(),
+    };
+    let signed = |n: V| V::Rec(Fields::of(Rc::from([(negative, V::Bool(false)), (crit.magnitude, n)])));
+    let nat = |n: V| ctor(crit.adt, [nat_name.clone(), signed(n), list(&[])]);
+    let fields = match shapes.fields(ps)? {
+        Some(fields) => fields.clone(),
+        None => list(&[]),
+    };
+    let next = crit.nat_of(item(&fields, PROPS_NEXT)?)?;
+    let live = crit.nat_of(item(&fields, PROPS_LIVE)?)?;
+    let (entries, index) = (shapes.field(&fields, PROPS_ENTRIES)?, shapes.field(&fields, PROPS_INDEX)?);
+    let props = |next: V, live: V, entries: V, index: V| ctor(shapes.tuple, [list(&[nat(next), nat(live), entries, index])]);
+    let fuel = plus(&next, &V::Num(1));
+    let leaf = || -> Result<V, Wanted> { Ok(ctor(crit.adt, [leaf_name.clone(), signed(next.clone()), unit_values(key, crit.int, unit_bits)?])) };
+    let index = match look(&crit_leaf(&fuel, &index, key, crit.tuple, crit.int)?)? {
+        V::Ctor(tag, parts) if *tag == crit.adt => {
+            if truth(&key_matches(&parts[LEAF_UNITS], key, crit.int)?) {
+                let number = field(&parts[LEAF_NUMBER], crit.magnitude)?;
+                let entries = bt_set(&plus(&number, &V::Num(1)), &entries, &number, e, &shapes)?;
+                return Ok(props(next.clone(), live, entries, index));
+            }
+            let bits_of = |v: &V| -> Result<V, Wanted> {
+                Ok(match look(v)? {
+                    V::Ctor(tag, parts) if *tag == crit.int => parts[INT_MAGNITUDE].clone(),
+                    V::Ctor(tag, parts) if *tag == boolean => V::Num(if truth(&parts[0]) { 1 } else { 0 }),
+                    _ => nan_bits.clone(),
+                })
+            };
+            let (place, mask, threshold) = crit_bit(&parts[LEAF_UNITS], key, &V::Num(0), bits_of)?;
+            crit_insert(&fuel, &index, key, &place, &mask, &threshold, &nat(mask.clone()), &leaf()?, &crit)?
+        }
+        _ => leaf()?,
+    };
+    let entries = bt_set(&fuel, &entries, &next, e, &shapes)?;
+    Ok(props(fuel, plus(&live, &V::Num(1)), entries, index))
+}
+
 /// Js.Runtime critSplit: the inner node of the bit of `place` and `threshold` that holds `t` and `leaf`, the leaf on
 /// the side of `key`'s own bit there, then `mask_value`.
 fn crit_split(t: V, key: &V, place: &V, threshold: &V, mask_value: &V, leaf: &V, shapes: &CritShapes) -> Result<V, Wanted> {
@@ -1839,13 +1907,19 @@ impl CritOfShapes {
 /// is half the span critSpan finds, the doubling that brings both units to one value, and the threshold is the
 /// larger unit's multiple of the span plus the mask (critAt).
 fn crit_of(vs: &V, key: &V, i: &V, shapes: &CritOfShapes) -> Result<V, Wanted> {
+    let (place, mask, threshold) = crit_bit(vs, key, i, |v| shapes.bits_of(v))?;
+    Ok(V::Rec(Fields::of(Rc::from([(shapes.place, place), (shapes.mask, mask), (shapes.threshold, threshold)]))))
+}
+
+/// Js.Runtime critOf's bit, as its place, mask and threshold: `bits_of` reads a leaf's value as bitsOf does.
+fn crit_bit(vs: &V, key: &V, i: &V, bits_of: impl Fn(&V) -> Result<V, Wanted>) -> Result<(V, V, V), Wanted> {
     let (mut vs, mut i) = (vs.clone(), i.clone());
     let (a, span) = loop {
         let b = crit_unit(key, &i)?;
         let next = match look(&vs)? {
             V::Ctor(LIST_NIL, _) => break (b.clone(), crit_span(&b, &V::Num(0), &b)),
             V::Ctor(LIST_CONS, parts) => {
-                let a = plus(&shapes.bits_of(&parts[0])?, &V::Num(1));
+                let a = plus(&bits_of(&parts[0])?, &V::Num(1));
                 if !same(&a, &b) {
                     break (a.clone(), crit_span(&plus(&a, &b), &a, &b));
                 }
@@ -1859,7 +1933,7 @@ fn crit_of(vs: &V, key: &V, i: &V, shapes: &CritOfShapes) -> Result<V, Wanted> {
     let two = V::Num(2);
     let mask = over(&span, &two, false);
     let threshold = plus(&times(&over(&a, &span, false), &span), &mask);
-    Ok(V::Rec(Fields::of(Rc::from([(shapes.place, i), (shapes.mask, mask), (shapes.threshold, threshold)]))))
+    Ok((i, mask, threshold))
 }
 
 /// Js.Runtime critSpan from a span of one: the span doubled, and `a` and `b` halved, until they are equal or the
@@ -1993,7 +2067,7 @@ fn bitwise(op: BitOp, width: &V, a: &V, b: &V, radix: &V) -> V {
     out
 }
 
-/// The UTF-8 constants Js.Values utf8Units reads, in the order JETS `extra` passes them.
+/// The UTF-8 constants Js.Values utf8Units reads, in the order its table (Js.Values utf8Table) lists them.
 struct Utf8 {
     ascii_limit: V,
     two_lead: V,
@@ -2009,20 +2083,24 @@ struct Utf8 {
 }
 
 impl Utf8 {
-    fn of(constants: &[V]) -> Utf8 {
-        Utf8 {
-            ascii_limit: given(constants, 0),
-            two_lead: given(constants, 1),
-            three_lead: given(constants, 2),
-            four_lead: given(constants, 3),
-            two_bytes: given(constants, 4),
-            three_bytes: given(constants, 5),
-            four_bytes: given(constants, 6),
-            supplementary: given(constants, 7),
-            high_surrogate: given(constants, 8),
-            low_surrogate: given(constants, 9),
-            surrogate_span: given(constants, 10),
-        }
+    /// The constants a table lists, its first items; none when it is shorter, where utf8Units gives no units.
+    fn table(table: &V) -> Result<Option<Utf8>, Wanted> {
+        Ok(match items(table)?.as_slice() {
+            [ascii_limit, two_lead, three_lead, four_lead, two_bytes, three_bytes, four_bytes, supplementary, high_surrogate, low_surrogate, surrogate_span, ..] => Some(Utf8 {
+                ascii_limit: ascii_limit.clone(),
+                two_lead: two_lead.clone(),
+                three_lead: three_lead.clone(),
+                four_lead: four_lead.clone(),
+                two_bytes: two_bytes.clone(),
+                three_bytes: three_bytes.clone(),
+                four_bytes: four_bytes.clone(),
+                supplementary: supplementary.clone(),
+                high_surrogate: high_surrogate.clone(),
+                low_surrogate: low_surrogate.clone(),
+                surrogate_span: surrogate_span.clone(),
+            }),
+            _ => None,
+        })
     }
 
     /// Js.Values utf8Byte: the byte at `i`, or the ASCII limit, a continuation's floor, past the end.
@@ -2925,7 +3003,8 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> Result<V, Wanted> {
         operation::BT_CONS => bt_cons(&v[0], &v[1], &v[2], &Shapes::of(&v[3..]))?,
         operation::VALUES_IN => values_in(&v[0], &v[1], &v[2], &v[3], &Shapes::of(&v[4..]))?,
         operation::PROP_GOT => prop_got(&v[0], &v[1], &v[2], &v[3..])?,
-        operation::TEXT_UNITS => text_units(&v[0], &Utf8::of(&v[1..])),
+        operation::PROPS_PUT => props_put(&v[0], &v[1], &v[2], &v[3..])?,
+        operation::TEXT_UNITS => text_units(&v[0], &v[1])?,
         operation::STRING_OF => string_of(&v[0], &v[1..])?,
         operation::CODES_EQ => codes_eq(&v[0], &v[1])?,
         operation::WALK_CHAIN => walk_chain(&v[0], &v[1], &v[2], &v[3], &v[4], &v[5..])?,
@@ -2951,7 +3030,10 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> Result<V, Wanted> {
         operation::FLOAT_MAG => float::mag(&v[0], &v[1], &v[2]),
         operation::FLOAT_FIELD => float::field(&v[0], &v[1], &v[2]),
         operation::ROUND_RATIO => round_ratio(&v[0], &v[1], &v[2], &Binary64::of(&v[3..])),
-        operation::UTF8_UNITS => utf8_units(&v[0], bytes(&v[1]), &v[2], &Utf8::of(&v[3..])),
+        operation::UTF8_UNITS => match Utf8::table(&v[3])? {
+            Some(u) => utf8_units(&v[0], bytes(&v[1]), &v[2], &u),
+            None => list(&[]),
+        },
         operation::KEY_MATCHES => key_matches(&v[0], &v[1], tag(&given(v, 2)))?,
         operation::SHORTEST_GO => shortest_go(&v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &Decimal::of(&v[6..])),
         operation::CRIT_LEAF => crit_leaf(&v[0], &v[1], &v[2], tag(&given(v, 3)), tag(&given(v, 4)))?,

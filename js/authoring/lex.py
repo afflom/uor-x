@@ -130,11 +130,24 @@ def name_in(key, names):
     return lets([(earlier, "Ordering", "(UorXCore.Bits::earlier)"), (later, "Ordering", "(UorXCore.Bits::later)")], search(0, len(order)))
 
 
-def nat_value(n):
+# the name of a natural's Value.adt (nat_value)
+NAT_NAME = "nat"
+
+
+def nat_value(n, name=None):
     """a natural the runtime keeps in a core value (a count, an index, an
-    address, a code): Value.adt "nat" with the natural as its unbounded
-    discriminant, so it carries no width"""
-    return f'(ctor {CORE}Value.adt "nat" (record {CORE}Signed {{negative := false, magnitude := {n}}}) (nil {CORE}Value))'
+    address, a code): Value.adt NAT_NAME with the natural as its unbounded
+    discriminant, so it carries no width; name, when given, is a term giving
+    NAT_NAME (a module's constant of it), else it is written as a literal"""
+    return f'(ctor {CORE}Value.adt {name or string(NAT_NAME)} (record {CORE}Signed {{negative := false, magnitude := {n}}}) (nil {CORE}Value))'
+
+
+def fields(vs, names, body, default):
+    """body with names bound to the first items of the list vs, read in one walk (default when vs is shorter)"""
+    tails = [vs] + [f"{name}Rest" for name in names]
+    for name, here, tail in reversed(list(zip(names, tails, tails[1:]))):
+        body = match(here, "List", {"cons": ([name, tail], body)}, default=default)
+    return body
 
 
 # The js scope whose axiom policies a regenerated module keeps (lexlean.toml:
