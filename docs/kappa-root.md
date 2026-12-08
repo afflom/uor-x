@@ -74,7 +74,8 @@ These are the project's settled choices, and what prism-code and Verdant Engine 
   binding the digests into the skeleton is the smaller read, and nothing is read twice. `stockGuest` makes a guest with every function linked, from the same code objects, for a stock Verdant
   runtime (`hologram:guest/core-wasm@1` or `@3`).
 * **Checkpoint**: the state a session of a root holds after its warm-up units (`app/host/check.mjs`
-  warmState), as the guest writes it (`app/guest/src/state.rs`), stored by κ.
+  warmState), as the guest writes it (`app/guest/src/state.rs`), stored by κ: the library bodies the warm-up
+  reached and the realm its language's prelude leaves, never the whole library.
 * **Catalog** (`uor-x/kappa-catalog/1`): language to root κ, library language to its index κ, and session
   root's language to its checkpoint κ.
 * `tools/roots.sh STORE OUT`: LexLean takes the semantic snapshot of app/ (every member it imports
@@ -133,14 +134,37 @@ principles:
   holds (see above).
 * **Reach.** The index records, for each body, the other index paths it names (`reaches`): a Mir body's
   string literals as LexLean's IR holds them (a call names its callee's path), and a JavaScript body's
-  `loads`. When a run asks for a path, the host sends everything the path reaches. The first round
+  `loads` (not the paths its functions' stubs name: a run reaches one of those only when it calls a closure
+  of it, and loads it then). When a run asks for a path, the host sends everything the path reaches. The first round
   already carries the reach of the paths the caller says the unit names (`withLibrary`'s preload: the
   string literals of a unit's LexLean definitions, or a JavaScript unit's static prelude calls). A run takes one
   round per path it reaches only dynamically, not one per call depth: a JavaScript unit now takes 2
   rounds where it took 20.
-* **Cost.** A round reruns the tests from the start. Resuming from a κ checkpoint (Verdant Engine's
-  `core-wasm@3`) would remove that. It needs a guest that can stop and continue, which the guest's
-  explicit stack makes possible.
+* **Rounds continue.** A run stopped at a load is a state of the drive (`App.Session::Stop`: the rounds
+  left, the program with the bodies loaded so far, the outcome it stopped on), and the drive is a function
+  of that state, the language and the session's bodies (`App.Drive::driveOn`). So a session keeps each run
+  of a request that answered `load:` (`App.Session::Waiting`, with the JavaScript prelude's own stopped run
+  when the prelude stopped first), keyed by what it is a function of: the request it answered. The next request that is that request followed by `body` and `absent` records only
+  (`App.Export::resumed`, as withLibrary's rounds are) continues each kept run where it stopped
+  (`App.Drive::continued`), with the bodies the request adds, as a run's own load does when the session
+  already holds the body: a finished run is kept as it is, and nothing runs twice. A load's body comes from
+  the language (`App.Language::library`): JavaScript's from the session's decoded bodies, Rust's from the
+  MIR the request carries, lowered as it is loaded. A run that is begun again from the start passes through
+  the same state, since the bodies it found before are found again, so a continued run ends where a rerun
+  ends (the equation `a_kept_stop_continues_as_a_rerun`, app/equations/App/Drive). The stateless entry
+  (`App.Export::run`) keeps nothing, so its rounds still run from the start, and its answers are unchanged.
+  A Rust run that stops inside a native step (a MIR body the step needs) is continued at that step, where a
+  rerun with the body would not have stopped: the outcome is the same, and only the fuel spent around the
+  load differs (core's fuel law).
+* **Checkpoint.** A session's checkpoint holds what its warm-up reached, not the whole library: the realm the
+  prelude leaves and the bodies the warm-up's runs loaded. Every later unit fetches the bodies it reaches
+  through withLibrary, from the store. Measured on 8 Dec against the whole-library checkpoint: the
+  JavaScript checkpoint went from 3,037,962 to 940,760 bytes (its warm-up fetches 40 of the prelude's 549
+  bodies, 95 KB of 458 KB); a corpus program fetches 9.7 bodies on average (at most 108), 7.3 KB of the
+  458 KB, in 2.7 rounds where it took 1, and its session answer takes 106 ms where it took 139. Its core
+  evaluation is the same as in one round (`unicode/04-normalize`: 6.26 million steps in 9 rounds, 6.25
+  million in 1); what a load adds is decoding and lowering the bodies fetched, once per session (1.4 of its
+  10.8 million steps). Every answer is byte-identical.
 * **Measured** (7 Dec, `app/host/profile.mjs`, which counts each function's own steps on a profiling build
   of the guest, `tools/guest.sh profile`). The js-true unit went from 20 rounds and 20.0 billion steps
   (18 min) to 2 rounds and 0.39 billion steps (22 s). Two changes did this: reach, and folding constant

@@ -52,6 +52,16 @@ definition{
 }
 
 definition{
+  name: library,
+  parameters: [language : Language, cache : App.Session::Cache, path : String],
+  result: (Option UorXCore.Syntax::Body),
+  body: (match language
+    | Language.bare => (App.Session::library cache path)
+    | Language.javascript => (App.Session::library cache path)),
+  axioms: [propext]
+}
+
+definition{
   name: realm,
   parameters: [language : Language],
   result: (Option UorXCore.Syntax::Body),

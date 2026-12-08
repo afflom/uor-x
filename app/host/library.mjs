@@ -26,13 +26,17 @@ export const INDEX_SCHEMA = "uor-x/library-index/1";
 /**
  * The bodies of `modules` in the snapshot of `member`'s project `scope`, as { path, bytes, names }: their data
  * definitions that are records (a module may also define what its bodies lower to, as Js.Library's pf<i> are).
+ * `names` are the paths a body reaches: the string literals of its `loads` field when it has one (a JavaScript body's
+ * static callees; a path its functions' stubs name is reached only when a closure of one is called, and is loaded
+ * then), and otherwise every string literal it holds (a Mir call names its callee's path).
  */
 export function bodiesOfModules(member, scope, modules) {
   const { pack } = packer();
   return definitionsOf(snapshot(member, scope), modules).filter(({ body }) => body.kind === "record").map(({ module, name, body, type }) => {
-    const path = body.fields.find((f) => f.field === "path")?.value;
+    const field = (named) => body.fields.find((f) => f.field === named)?.value;
+    const path = field("path");
     if (path?.kind !== "string") throw new Error(`${module}::${name} is not a body record with a path`);
-    return { path: path.value, bytes: pack(body, type, module), names: strings(body) };
+    return { path: path.value, bytes: pack(body, type, module), names: strings(field("loads") ?? body) };
   });
 }
 
@@ -101,8 +105,9 @@ const concat = (parts) => {
  * asked for after it was given is refused, because its body did not satisfy the run.
  *
  * Every round sends the whole container, the bodies of earlier rounds included, so a session's step (which keeps
- * the bodies it decoded, App.Session) answers what the stateless entry answers: a unit's default fuel is its
- * container's length.
+ * the bodies it decoded, App.Session) answers what the stateless entry answers: a unit's default fuel is the length
+ * of its own records. A round's request is the previous round's followed by body and absent records only, so a
+ * session continues the runs the previous round stopped (App.Export resumed) instead of running them again.
  */
 export async function withLibrary(dispatch, library, request, preload = []) {
   const given = new Set();

@@ -43,55 +43,63 @@ definition{
 }
 
 definition{
-  name: drive,
+  name: driveOn,
   parameters: [rounds : Nat, language : App.Language::Language, cache : App.Session::Cache, program : UorXCore.Syntax::Program, outcome : UorXCore.Syntax::Outcome],
-  result: UorXCore.Syntax::Outcome,
+  result: App.Session::Stop,
   body: (match rounds
-    | Nat.zero => outcome
+    | Nat.zero => (record App.Session::Stop {rounds := 0, program := program, outcome := outcome})
     | Nat.succ more => (match outcome
-      | UorXCore.Syntax::Outcome.native resumption call => (drive more language cache program (UorXCore.Eval::runMoved (project call fuel) program (UorXCore.Eval::nativeMoved resumption call (App.Language::answer language call))))
-      | UorXCore.Syntax::Outcome.running store => outcome
-      | UorXCore.Syntax::Outcome.returned value => outcome
-      | UorXCore.Syntax::Outcome.raised value => outcome
+      | UorXCore.Syntax::Outcome.native resumption call => (driveOn more language cache program (UorXCore.Eval::runMoved (project call fuel) program (UorXCore.Eval::nativeMoved resumption call (App.Language::answer language call))))
+      | UorXCore.Syntax::Outcome.running store => (record App.Session::Stop {rounds := (more + 1), program := program, outcome := outcome})
+      | UorXCore.Syntax::Outcome.returned value => (record App.Session::Stop {rounds := (more + 1), program := program, outcome := outcome})
+      | UorXCore.Syntax::Outcome.raised value => (record App.Session::Stop {rounds := (more + 1), program := program, outcome := outcome})
       | UorXCore.Syntax::Outcome.effect operation args store => (match (loadOf outcome)
-        | Option.some path => (match (App.Session::library cache path)
-          | Option.none => outcome
-          | Option.some body => (drive more language cache (UorXCore.Eval::withBody program body) (UorXCore.Eval::continueWith more (UorXCore.Eval::withBody program body) store)))
+        | Option.some path => (match (App.Language::library language cache path)
+          | Option.none => (record App.Session::Stop {rounds := (more + 1), program := program, outcome := outcome})
+          | Option.some body => (driveOn more language cache (UorXCore.Eval::withBody program body) (UorXCore.Eval::continueWith more (UorXCore.Eval::withBody program body) store)))
         | Option.none => (match (App.Language::host language operation)
-          | Option.none => outcome
-          | Option.some value => (drive more language cache program (UorXCore.Eval::resumeEffect more program store value))))
-      | UorXCore.Syntax::Outcome.ub reason => outcome
-      | UorXCore.Syntax::Outcome.undefined reason => outcome
-      | UorXCore.Syntax::Outcome.unlinked path => outcome
-      | UorXCore.Syntax::Outcome.aborted => outcome
-      | UorXCore.Syntax::Outcome.exhausted => outcome)),
+          | Option.none => (record App.Session::Stop {rounds := (more + 1), program := program, outcome := outcome})
+          | Option.some value => (driveOn more language cache program (UorXCore.Eval::resumeEffect more program store value))))
+      | UorXCore.Syntax::Outcome.ub reason => (record App.Session::Stop {rounds := (more + 1), program := program, outcome := outcome})
+      | UorXCore.Syntax::Outcome.undefined reason => (record App.Session::Stop {rounds := (more + 1), program := program, outcome := outcome})
+      | UorXCore.Syntax::Outcome.unlinked path => (record App.Session::Stop {rounds := (more + 1), program := program, outcome := outcome})
+      | UorXCore.Syntax::Outcome.aborted => (record App.Session::Stop {rounds := (more + 1), program := program, outcome := outcome})
+      | UorXCore.Syntax::Outcome.exhausted => (record App.Session::Stop {rounds := (more + 1), program := program, outcome := outcome}))),
   recursive_argument: rounds,
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
-  name: realmTo,
+  name: continued,
+  parameters: [language : App.Language::Language, cache : App.Session::Cache, kept : App.Session::Stop],
+  result: App.Session::Stop,
+  body: (driveOn (project kept rounds) language cache (project kept program) (project kept outcome)),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: realmOn,
   parameters: [rounds : Nat, language : App.Language::Language, cache : App.Session::Cache, program : UorXCore.Syntax::Program, loaded : (List UorXCore.Syntax::Body), outcome : UorXCore.Syntax::Outcome],
-  result: (UorXCore.Syntax::Outcome * (List UorXCore.Syntax::Body)),
+  result: App.Session::Prelude,
   body: (match rounds
-    | Nat.zero => (outcome, loaded)
+    | Nat.zero => (record App.Session::Prelude {rounds := 0, program := program, loaded := loaded, outcome := outcome})
     | Nat.succ more => (match outcome
-      | UorXCore.Syntax::Outcome.running store => (outcome, loaded)
-      | UorXCore.Syntax::Outcome.returned value => (outcome, loaded)
-      | UorXCore.Syntax::Outcome.raised value => (outcome, loaded)
-      | UorXCore.Syntax::Outcome.effect operation args store => (if (App.Language::checkpoint language operation) then (outcome, loaded) else (match (loadOf outcome)
-        | Option.some path => (match (App.Session::library cache path)
-          | Option.none => (outcome, loaded)
-          | Option.some body => (realmTo more language cache (UorXCore.Eval::withBody program body) (cons body loaded) (UorXCore.Eval::continueWith more (UorXCore.Eval::withBody program body) store)))
+      | UorXCore.Syntax::Outcome.running store => (record App.Session::Prelude {rounds := (more + 1), program := program, loaded := loaded, outcome := outcome})
+      | UorXCore.Syntax::Outcome.returned value => (record App.Session::Prelude {rounds := (more + 1), program := program, loaded := loaded, outcome := outcome})
+      | UorXCore.Syntax::Outcome.raised value => (record App.Session::Prelude {rounds := (more + 1), program := program, loaded := loaded, outcome := outcome})
+      | UorXCore.Syntax::Outcome.effect operation args store => (if (App.Language::checkpoint language operation) then (record App.Session::Prelude {rounds := (more + 1), program := program, loaded := loaded, outcome := outcome}) else (match (loadOf outcome)
+        | Option.some path => (match (App.Language::library language cache path)
+          | Option.none => (record App.Session::Prelude {rounds := (more + 1), program := program, loaded := loaded, outcome := outcome})
+          | Option.some body => (realmOn more language cache (UorXCore.Eval::withBody program body) (cons body loaded) (UorXCore.Eval::continueWith more (UorXCore.Eval::withBody program body) store)))
         | Option.none => (match (App.Language::host language operation)
-          | Option.none => (outcome, loaded)
-          | Option.some value => (realmTo more language cache program loaded (UorXCore.Eval::resumeEffect more program store value)))))
-      | UorXCore.Syntax::Outcome.native resumption call => (realmTo more language cache program loaded (UorXCore.Eval::runMoved (project call fuel) program (UorXCore.Eval::nativeMoved resumption call (App.Language::answer language call))))
-      | UorXCore.Syntax::Outcome.ub reason => (outcome, loaded)
-      | UorXCore.Syntax::Outcome.undefined reason => (outcome, loaded)
-      | UorXCore.Syntax::Outcome.unlinked path => (outcome, loaded)
-      | UorXCore.Syntax::Outcome.aborted => (outcome, loaded)
-      | UorXCore.Syntax::Outcome.exhausted => (outcome, loaded))),
+          | Option.none => (record App.Session::Prelude {rounds := (more + 1), program := program, loaded := loaded, outcome := outcome})
+          | Option.some value => (realmOn more language cache program loaded (UorXCore.Eval::resumeEffect more program store value)))))
+      | UorXCore.Syntax::Outcome.native resumption call => (realmOn more language cache program loaded (UorXCore.Eval::runMoved (project call fuel) program (UorXCore.Eval::nativeMoved resumption call (App.Language::answer language call))))
+      | UorXCore.Syntax::Outcome.ub reason => (record App.Session::Prelude {rounds := (more + 1), program := program, loaded := loaded, outcome := outcome})
+      | UorXCore.Syntax::Outcome.undefined reason => (record App.Session::Prelude {rounds := (more + 1), program := program, loaded := loaded, outcome := outcome})
+      | UorXCore.Syntax::Outcome.unlinked path => (record App.Session::Prelude {rounds := (more + 1), program := program, loaded := loaded, outcome := outcome})
+      | UorXCore.Syntax::Outcome.aborted => (record App.Session::Prelude {rounds := (more + 1), program := program, loaded := loaded, outcome := outcome})
+      | UorXCore.Syntax::Outcome.exhausted => (record App.Session::Prelude {rounds := (more + 1), program := program, loaded := loaded, outcome := outcome}))),
   recursive_argument: rounds,
   axioms: [Classical.choice, Quot.sound, propext]
 }
@@ -102,36 +110,47 @@ inductive{
   parameters: [],
   constructors: [
     {name: ready, fields: [App.Session::Realm]},
-    {name: stopped, fields: [UorXCore.Syntax::Outcome]}
+    {name: stopped, fields: [App.Session::Prelude]},
+    {name: unneeded, fields: []}
   ]
 }
 
 definition{
   name: phase,
-  parameters: [language : App.Language::Language, fuel : Nat, reached : (UorXCore.Syntax::Outcome * (List UorXCore.Syntax::Body))],
+  parameters: [language : App.Language::Language, fuel : Nat, reached : App.Session::Prelude],
   result: Phase,
-  body: (match (first reached)
-      | UorXCore.Syntax::Outcome.running store => (ctor Phase.stopped (first reached))
-      | UorXCore.Syntax::Outcome.returned value => (ctor Phase.stopped (first reached))
-      | UorXCore.Syntax::Outcome.raised value => (ctor Phase.stopped (first reached))
+  body: (match (project reached outcome)
+      | UorXCore.Syntax::Outcome.running store => (ctor Phase.stopped reached)
+      | UorXCore.Syntax::Outcome.returned value => (ctor Phase.stopped reached)
+      | UorXCore.Syntax::Outcome.raised value => (ctor Phase.stopped reached)
       | UorXCore.Syntax::Outcome.effect operation args store => (if (App.Language::checkpoint language operation) then (match (App.Language::host language operation)
-        | Option.none => (ctor Phase.stopped (first reached))
-        | Option.some answer => (ctor Phase.ready (record App.Session::Realm {fuel := fuel, store := store, answer := answer, loaded := (second reached)}))) else (ctor Phase.stopped (first reached)))
-      | UorXCore.Syntax::Outcome.native resumption call => (ctor Phase.stopped (first reached))
-      | UorXCore.Syntax::Outcome.ub reason => (ctor Phase.stopped (first reached))
-      | UorXCore.Syntax::Outcome.undefined reason => (ctor Phase.stopped (first reached))
-      | UorXCore.Syntax::Outcome.unlinked path => (ctor Phase.stopped (first reached))
-      | UorXCore.Syntax::Outcome.aborted => (ctor Phase.stopped (first reached))
-      | UorXCore.Syntax::Outcome.exhausted => (ctor Phase.stopped (first reached)))
+        | Option.none => (ctor Phase.stopped reached)
+        | Option.some answer => (ctor Phase.ready (record App.Session::Realm {fuel := fuel, store := store, answer := answer, loaded := (project reached loaded)}))) else (ctor Phase.stopped reached))
+      | UorXCore.Syntax::Outcome.native resumption call => (ctor Phase.stopped reached)
+      | UorXCore.Syntax::Outcome.ub reason => (ctor Phase.stopped reached)
+      | UorXCore.Syntax::Outcome.undefined reason => (ctor Phase.stopped reached)
+      | UorXCore.Syntax::Outcome.unlinked path => (ctor Phase.stopped reached)
+      | UorXCore.Syntax::Outcome.aborted => (ctor Phase.stopped reached)
+      | UorXCore.Syntax::Outcome.exhausted => (ctor Phase.stopped reached))
+}
+
+definition{
+  name: preludeFrom,
+  parameters: [language : App.Language::Language, cache : App.Session::Cache, fuel : Nat, program : UorXCore.Syntax::Program, main : UorXCore.Syntax::Body, kept : (Option App.Session::Prelude)],
+  result: App.Session::Prelude,
+  body: (match kept
+    | Option.none => (realmOn fuel language cache (UorXCore.Eval::withBody program main) (nil UorXCore.Syntax::Body) (UorXCore.Eval::run fuel (UorXCore.Eval::withBody program main) (project main path) (nil UorXCore.Syntax::Value)))
+    | Option.some reached => (realmOn (project reached rounds) language cache (project reached program) (project reached loaded) (project reached outcome))),
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
   name: realmFor,
-  parameters: [language : App.Language::Language, cache : App.Session::Cache, fuel : Nat, program : UorXCore.Syntax::Program, main : UorXCore.Syntax::Body],
+  parameters: [language : App.Language::Language, cache : App.Session::Cache, fuel : Nat, program : UorXCore.Syntax::Program, main : UorXCore.Syntax::Body, kept : (Option App.Session::Prelude)],
   result: Phase,
   body: (match (project cache realm)
-    | Option.some held => (if ((project held fuel) <=? fuel) then (ctor Phase.ready held) else (phase language fuel (realmTo fuel language cache (UorXCore.Eval::withBody program main) (nil UorXCore.Syntax::Body) (UorXCore.Eval::run fuel (UorXCore.Eval::withBody program main) (project main path) (nil UorXCore.Syntax::Value)))))
-    | Option.none => (phase language fuel (realmTo fuel language cache (UorXCore.Eval::withBody program main) (nil UorXCore.Syntax::Body) (UorXCore.Eval::run fuel (UorXCore.Eval::withBody program main) (project main path) (nil UorXCore.Syntax::Value))))),
+    | Option.some held => (if ((project held fuel) <=? fuel) then (ctor Phase.ready held) else (phase language fuel (preludeFrom language cache fuel program main kept)))
+    | Option.none => (phase language fuel (preludeFrom language cache fuel program main kept))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -148,46 +167,128 @@ definition{
 definition{
   name: resumeRealm,
   parameters: [language : App.Language::Language, cache : App.Session::Cache, fuel : Nat, program : UorXCore.Syntax::Program, body : UorXCore.Syntax::Body, held : App.Session::Realm],
-  result: UorXCore.Syntax::Outcome,
-  body: (let grown : UorXCore.Syntax::Program := (withBodies program (project held loaded)); (drive fuel language cache grown (UorXCore.Eval::resumeEffect fuel grown (UorXCore.Eval::withTopBody (project held store) body) (project held answer)))),
+  result: App.Session::Stop,
+  body: (let grown : UorXCore.Syntax::Program := (withBodies program (project held loaded)); (driveOn fuel language cache grown (UorXCore.Eval::resumeEffect fuel grown (UorXCore.Eval::withTopBody (project held store) body) (project held answer)))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: fresh,
+  parameters: [language : App.Language::Language, cache : App.Session::Cache, fuel : Nat, program : UorXCore.Syntax::Program, path : String],
+  result: App.Session::Stop,
+  body: (driveOn fuel language cache program (UorXCore.Eval::run fuel program path (nil UorXCore.Syntax::Value))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: ran,
+  parameters: [stop : App.Session::Stop],
+  result: (UorXCore.Syntax::Outcome * (Option App.Session::Stop)),
+  body: ((project stop outcome), (ctor Option.some [App.Session::Stop] stop))
+}
+
+definition{
+  name: entered,
+  parameters: [language : App.Language::Language, cache : App.Session::Cache, fuel : Nat, program : UorXCore.Syntax::Program, body : UorXCore.Syntax::Body, reached : Phase],
+  result: (UorXCore.Syntax::Outcome * (Option App.Session::Stop)),
+  body: (match reached
+    | Phase.ready held => (ran (resumeRealm language cache fuel program body held))
+    | Phase.stopped prelude => ((project prelude outcome), (ctor Option.none [App.Session::Stop]))
+    | Phase.unneeded => (ran (fresh language cache fuel program (project body path)))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
   name: run,
-  parameters: [language : App.Language::Language, cache : App.Session::Cache, fuel : Nat, program : UorXCore.Syntax::Program, path : String, args : (List UorXCore.Syntax::Value)],
-  result: UorXCore.Syntax::Outcome,
-  body: (match (App.Language::realm language)
-    | Option.none => (drive fuel language cache program (UorXCore.Eval::run fuel program path args))
-    | Option.some main => (if (prim equal path (project main path) : Bool) then (match (UorXCore.Eval::findBody (project program bodies) path)
-      | Option.none => (drive fuel language cache program (UorXCore.Eval::run fuel program path args))
-      | Option.some body => (match (realmFor language cache fuel program main)
-        | Phase.stopped outcome => outcome
-        | Phase.ready held => (resumeRealm language cache fuel program body held))) else (drive fuel language cache program (UorXCore.Eval::run fuel program path args)))),
+  parameters: [language : App.Language::Language, cache : App.Session::Cache, fuel : Nat, program : UorXCore.Syntax::Program, reached : Phase, path : String, kept : (Option App.Session::Stop)],
+  result: (UorXCore.Syntax::Outcome * (Option App.Session::Stop)),
+  body: (match kept
+    | Option.some stop => (ran (continued language cache stop))
+    | Option.none => (match (App.Language::realm language)
+      | Option.none => (ran (fresh language cache fuel program path))
+      | Option.some main => (if (prim equal path (project main path) : Bool) then (match (UorXCore.Eval::findBody (project program bodies) path)
+        | Option.none => (ran (fresh language cache fuel program path))
+        | Option.some body => (entered language cache fuel program body reached)) else (ran (fresh language cache fuel program path))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
   name: warm,
-  parameters: [language : App.Language::Language, cache : App.Session::Cache, fuel : Nat, program : UorXCore.Syntax::Program],
-  result: App.Session::Cache,
+  parameters: [language : App.Language::Language, cache : App.Session::Cache, fuel : Nat, program : UorXCore.Syntax::Program, kept : (Option App.Session::Prelude)],
+  result: (App.Session::Cache * Phase),
   body: (match (App.Language::realm language)
-    | Option.none => cache
-    | Option.some main => (match (realmFor language cache fuel program main)
-      | Phase.ready held => (App.Session::withRealm cache held)
-      | Phase.stopped outcome => cache)),
+    | Option.none => (cache, (ctor Phase.unneeded))
+    | Option.some main => (let reached : Phase := (realmFor language cache fuel program main kept); (match reached
+      | Phase.ready held => ((App.Session::withRealm cache held), reached)
+      | Phase.stopped prelude => (cache, reached)
+      | Phase.unneeded => (cache, reached)))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
+  name: waitingPrelude,
+  parameters: [reached : Phase],
+  result: (Option App.Session::Prelude),
+  body: (match reached
+    | Phase.ready held => (ctor Option.none [App.Session::Prelude])
+    | Phase.stopped prelude => (ctor Option.some [App.Session::Prelude] prelude)
+    | Phase.unneeded => (ctor Option.none [App.Session::Prelude]))
+}
+
+structure{
+  name: Ran,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: taken, type: UorXCore.Census::TestRun}, {name: kept, type: (Option App.Session::Stop)}]
+}
+
+definition{
+  name: keptFirst,
+  parameters: [kept : (List (Option App.Session::Stop))],
+  result: (Option App.Session::Stop),
+  body: (match kept
+    | List.nil => (ctor Option.none [App.Session::Stop])
+    | List.cons head rest => head)
+}
+
+definition{
+  name: keptRest,
+  parameters: [kept : (List (Option App.Session::Stop))],
+  result: (List (Option App.Session::Stop)),
+  body: (match kept
+    | List.nil => (nil (Option App.Session::Stop))
+    | List.cons head rest => rest)
+}
+
+definition{
   name: runTests,
-  parameters: [language : App.Language::Language, cache : App.Session::Cache, fuel : Nat, program : UorXCore.Syntax::Program, tests : (List UorXCore.Structure::Test)],
-  result: (List UorXCore.Census::TestRun),
+  parameters: [language : App.Language::Language, cache : App.Session::Cache, fuel : Nat, program : UorXCore.Syntax::Program, reached : Phase, tests : (List UorXCore.Structure::Test), kept : (List (Option App.Session::Stop))],
+  result: (List Ran),
   body: (match tests
-    | List.nil => (nil UorXCore.Census::TestRun)
-    | List.cons head rest => (cons (record UorXCore.Census::TestRun {test := head, outcome := (run language cache fuel program (project head body) (nil UorXCore.Syntax::Value))}) (runTests language cache fuel program rest))),
+    | List.nil => (nil Ran)
+    | List.cons head rest => (let got : (UorXCore.Syntax::Outcome * (Option App.Session::Stop)) := (run language cache fuel program reached (project head body) (keptFirst kept)); (cons (record Ran {taken := (record UorXCore.Census::TestRun {test := head, outcome := (first got)}), kept := (second got)}) (runTests language cache fuel program reached rest (keptRest kept))))),
   recursive_argument: tests,
   axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: runsOf,
+  parameters: [done : (List Ran)],
+  result: (List UorXCore.Census::TestRun),
+  body: (match done
+    | List.nil => (nil UorXCore.Census::TestRun)
+    | List.cons head rest => (cons (project head taken) (runsOf rest))),
+  recursive_argument: done
+}
+
+definition{
+  name: keptOf,
+  parameters: [done : (List Ran)],
+  result: (List (Option App.Session::Stop)),
+  body: (match done
+    | List.nil => (nil (Option App.Session::Stop))
+    | List.cons head rest => (cons (project head kept) (keptOf rest))),
+  recursive_argument: done
 }
 
 definition{
@@ -249,13 +350,13 @@ definition{
 }
 
 theorem{
-  name: a_finished_outcome_is_kept,
+  name: a_finished_run_is_kept,
   parameters: [rounds : Nat, language : App.Language::Language, cache : App.Session::Cache, program : UorXCore.Syntax::Program, value : UorXCore.Syntax::Value],
-  statement: ((drive rounds language cache program (ctor UorXCore.Syntax::Outcome.returned value)) = (ctor UorXCore.Syntax::Outcome.returned value)),
-  proof: induction{
+  statement: ((driveOn rounds language cache program (ctor UorXCore.Syntax::Outcome.returned value)) = (record App.Session::Stop {rounds := rounds, program := program, outcome := (ctor UorXCore.Syntax::Outcome.returned value)})),
+  proof: cases{
     branches: [
-      {proof: simplify{definitions: [drive]}, binders: [], constructor: zero},
-      {proof: simplify{definitions: [drive]}, binders: [more, hypothesis], constructor: succ}
+      {proof: simplify{definitions: [driveOn]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [driveOn]}, binders: [more], constructor: succ}
     ],
     scrutinee: rounds
   },

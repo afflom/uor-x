@@ -9,9 +9,11 @@
 //
 // A root whose model offers a session (hologram:guest/core-wasm@3: App.Holo's step and initial state) answers a
 // unit in a session that starts from the language's checkpoint: the state roots.mjs leaves after a warm-up unit,
-// named by κ in the catalog. The state is the model's App.Session cache (the library bodies it decoded and the
-// realm the language's prelude leaves), so a unit neither decodes those bodies nor runs the prelude again. The
-// answer is the one the stateless entry gives (App.Export::run is the step from the empty cache).
+// named by κ in the catalog. The state is the model's App.Session cache (the library bodies the warm-up reached,
+// decoded, and the realm the language's prelude leaves), so a unit neither decodes those bodies nor runs the prelude
+// again; the bodies it reaches beyond them come from the store as its runs ask, and each round continues the runs
+// the last one stopped. The answer is the one the stateless entry gives (App.Export::run is the step from the empty
+// cache).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkpointBytes, kappa } from "prism-code";

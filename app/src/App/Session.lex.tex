@@ -24,17 +24,38 @@ structure{
 }
 
 structure{
+  name: Stop,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: rounds, type: Nat}, {name: program, type: UorXCore.Syntax::Program}, {name: outcome, type: UorXCore.Syntax::Outcome}]
+}
+
+structure{
+  name: Prelude,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: rounds, type: Nat}, {name: program, type: UorXCore.Syntax::Program}, {name: loaded, type: (List UorXCore.Syntax::Body)}, {name: outcome, type: UorXCore.Syntax::Outcome}]
+}
+
+structure{
+  name: Waiting,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: asked, type: Bytes}, {name: entries, type: Nat}, {name: prelude, type: (Option Prelude)}, {name: runs, type: (List (Option Stop))}]
+}
+
+structure{
   name: Cache,
   type_parameters: [],
   parameters: [],
-  fields: [{name: decoded, type: Shelf}, {name: bodies, type: Shelf}, {name: realm, type: (Option Realm)}]
+  fields: [{name: decoded, type: Shelf}, {name: bodies, type: Shelf}, {name: realm, type: (Option Realm)}, {name: waiting, type: (Option Waiting)}]
 }
 
 definition{
   name: empty,
   parameters: [],
   result: Cache,
-  body: (record Cache {decoded := (ctor Shelf.empty), bodies := (ctor Shelf.empty), realm := (ctor Option.none [Realm])})
+  body: (record Cache {decoded := (ctor Shelf.empty), bodies := (ctor Shelf.empty), realm := (ctor Option.none [Realm]), waiting := (ctor Option.none [Waiting])})
 }
 
 definition{
@@ -81,7 +102,7 @@ definition{
   name: keep,
   parameters: [cache : Cache, payload : Bytes, body : UorXCore.Syntax::Body],
   result: Cache,
-  body: (record Cache {decoded := (shelve (project cache decoded) payload body), bodies := (shelve (project cache bodies) (prim utf8_encode (project body path) : Bytes) body), realm := (project cache realm)}),
+  body: (record Cache {decoded := (shelve (project cache decoded) payload body), bodies := (shelve (project cache bodies) (prim utf8_encode (project body path) : Bytes) body), realm := (project cache realm), waiting := (project cache waiting)}),
   axioms: [propext]
 }
 
@@ -89,7 +110,14 @@ definition{
   name: withRealm,
   parameters: [cache : Cache, realm : Realm],
   result: Cache,
-  body: (record Cache {decoded := (project cache decoded), bodies := (project cache bodies), realm := (ctor Option.some [Realm] realm)})
+  body: (record Cache {decoded := (project cache decoded), bodies := (project cache bodies), realm := (ctor Option.some [Realm] realm), waiting := (project cache waiting)})
+}
+
+definition{
+  name: withWaiting,
+  parameters: [cache : Cache, waiting : (Option Waiting)],
+  result: Cache,
+  body: (record Cache {decoded := (project cache decoded), bodies := (project cache bodies), realm := (project cache realm), waiting := waiting})
 }
 
 theorem{

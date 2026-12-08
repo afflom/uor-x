@@ -2,13 +2,52 @@
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{App.Drive}
+\importmodule{App.Language}
+\importmodule{App.Session}
 \importmodule{UorXCore.Bits}
+\importmodule{UorXCore.Syntax}
+\importmodule{UorXCore.Checks}
 \title{-}
 \begin{semanticmodule}
 theorem{
   name: asks_for_each_missing_body_on_its_own_line,
   parameters: [],
   statement: ((App.Drive::loadAnswer (cons (UorXCore.Bits::bytes "f") (cons (UorXCore.Bits::bytes "g") (nil Bytes)))) = (UorXCore.Bits::bytes "load: f\ng\n")),
+  proof: reflexivity{}
+}
+
+definition{
+  name: lent,
+  parameters: [],
+  result: App.Session::Cache,
+  body: (App.Session::keep (App.Session::empty) (UorXCore.Bits::bytes "elsewhere") (UorXCore.Checks::elsewhere))
+}
+
+definition{
+  name: begun,
+  parameters: [cache : App.Session::Cache],
+  result: App.Session::Stop,
+  body: (App.Drive::fresh (ctor App.Language::Language.bare) cache ((UorXCore.Checks::loadedSteps) + 1) (UorXCore.Checks::callsElsewhere) "outer")
+}
+
+theorem{
+  name: a_run_stops_where_the_session_lacks_a_body,
+  parameters: [],
+  statement: ((App.Drive::loadOf (project (begun (App.Session::empty)) outcome)) = (ctor Option.some [String] "elsewhere")),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: a_kept_stop_continues_as_a_rerun,
+  parameters: [],
+  statement: ((App.Drive::continued (ctor App.Language::Language.bare) (lent) (begun (App.Session::empty))) = (begun (lent))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: a_continued_run_returns_what_the_loaded_body_gives,
+  parameters: [],
+  statement: ((project (App.Drive::continued (ctor App.Language::Language.bare) (lent) (begun (App.Session::empty))) outcome) = (ctor UorXCore.Syntax::Outcome.returned (ctor UorXCore.Syntax::Value.int 32 false 9))),
   proof: reflexivity{}
 }
 \end{semanticmodule}

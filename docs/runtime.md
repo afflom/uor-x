@@ -35,17 +35,20 @@ any other path.
      fetched, not repeated.
    * A library body (Rust core and std, the ECMAScript built-ins) is stored once by κ. A program
      that calls one stops with the resumable effect `uor.load`. `App.Drive` continues it in place with the
-     body (`Eval::continueWith`) when the session holds it decoded, and otherwise answers `load: <path>`, and
-     the host sends the body from the store. No program carries a copy, and a load never re-runs a program
-     (Rust's loader still re-runs a unit with the bodies it asked for).
+     body (`Eval::continueWith`) when the language holds it (the session's decoded JavaScript bodies, the MIR
+     a Rust request carries), and otherwise answers `load: <path>`, and the host sends the body from the
+     store. No program carries a copy, and in a session a load never re-runs a program: the next round
+     continues the runs the last one stopped.
    * **Sessions and checkpoints.** A root whose model offers a session (`App.Holo` step and initial) is
      also linked for Verdant's checkpoint world (`hologram:guest/core-wasm@3`, `app/host/link.mjs`). The
-     session state is `App.Session`'s cache: every library body decoded, keyed by payload and by path, and
-     the realm the language's prelude leaves (JavaScript's, up to its `js.prelude` checkpoint). The guest
+     session state is `App.Session`'s cache: the library bodies its runs reached, decoded, keyed by payload
+     and by path; the realm the language's prelude leaves (JavaScript's, up to its `js.prelude` checkpoint);
+     and, while a request waits on library bodies, each of its runs where it stopped. The guest
      writes the state canonically (`app/guest/src/state.rs`), so a state has one κ. `app/host/roots.mjs`
-     warms one session per root on its checks with the whole library, and the catalog names that
-     checkpoint; every unit starts from it. A session's answer is the stateless entry's
-     (`App.Export::run` is the step from the empty cache).
+     warms one session per root on its checks, and the catalog names that checkpoint; every unit starts
+     from it and fetches the bodies it reaches beyond it from the store. A load round continues the runs it
+     stopped (`App.Export` resumed): a session's answer is still the stateless entry's (`App.Export::run` is
+     the step from the empty cache, whose rounds run again from the start).
    * **Jets.** The root's code is compiled with a jet table (`app/host/program.mjs` JETS): definitions whose closure has
      a pinned digest run as one guest primitive. prism-code's are sha256 and sha512. uor-x's are core's
      powers and bit lengths, its heap (a Braun tree of cells) and its lookup of a body by path; core's IEEE
