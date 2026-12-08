@@ -240,11 +240,11 @@ definition{
 
 definition{
   name: containing,
-  parameters: [memory : (List Rule::Allocation), index : Nat, address : Nat],
+  parameters: [memory : (List Rule::Allocation), index : Nat, address : Nat, inside : Bool],
   result: Rule::Value,
   body: (match memory
     | List.nil => (ctor Rule::Value.loose address)
-    | List.cons head rest => (if (((project head live) && ((project head base) <=? address)) && (address <=? ((project head base) + (byteCount (project head bytes))))) then (ctor Rule::Value.pointer index (prim subtract address (project head base) : Nat)) else (containing rest (index + 1) address))),
+    | List.cons head rest => (if (((project head live) && ((project head base) <=? address)) && (if inside then (address <? ((project head base) + (byteCount (project head bytes)))) else (address =? ((project head base) + (byteCount (project head bytes)))))) then (ctor Rule::Value.pointer index (prim subtract address (project head base) : Nat)) else (containing rest (index + 1) address inside))),
   recursive_argument: memory
 }
 
@@ -252,10 +252,16 @@ definition{
   name: resolve,
   parameters: [statics : (List Rule::Allocation), lane : Rule::State, address : Nat],
   result: Rule::Value,
-  body: (match (containing statics 0 address)
-    | Rule::Value.loose other => (containing (project lane memory) (allocationCount statics) address)
+  body: (match (containing statics 0 address true)
+    | Rule::Value.pointer allocation offset => (ctor Rule::Value.pointer allocation offset)
     | Rule::Value.word word => (ctor Rule::Value.loose address)
-    | Rule::Value.pointer allocation offset => (ctor Rule::Value.pointer allocation offset))
+    | Rule::Value.loose other => (match (containing (project lane memory) (allocationCount statics) address true)
+      | Rule::Value.pointer allocation offset => (ctor Rule::Value.pointer allocation offset)
+      | Rule::Value.word word => (ctor Rule::Value.loose address)
+      | Rule::Value.loose inner => (match (containing statics 0 address false)
+        | Rule::Value.pointer allocation offset => (ctor Rule::Value.pointer allocation offset)
+        | Rule::Value.word word => (ctor Rule::Value.loose address)
+        | Rule::Value.loose end => (containing (project lane memory) (allocationCount statics) address false))))
 }
 
 definition{
@@ -889,7 +895,7 @@ definition{
   result: Rule::State,
   body: (match (project lane raising)
     | Option.none => (fault lane (ctor Rule::Fault.notUnwinding))
-    | Option.some value => (withRaising (assign lane at value) (ctor Option.none [Rule::Value])))
+    | Option.some value => (assign lane at value))
 }
 
 definition{
@@ -1028,6 +1034,25 @@ definition{
     | Rule::Status.running => lane
     | Rule::Status.done outcome => lane
     | Rule::Status.waiting operation args result next => (record Rule::State {index := (project lane index), block := next, registers := (setAt result (project lane registers) value), stack := (project lane stack), memory := (project lane memory), top := (project lane top), raising := (project lane raising), status := (ctor Rule::Status.running)}))
+}
+definition{
+  name: answerRaised,
+  parameters: [lane : Rule::State, value : Rule::Value],
+  result: Rule::State,
+  body: (match (project lane status)
+    | Rule::Status.running => lane
+    | Rule::Status.done outcome => lane
+    | Rule::Status.waiting operation args result next => (unwindFrames (withStatus lane (ctor Rule::Status.running)) value (project lane stack)))
+}
+
+definition{
+  name: answerFaulted,
+  parameters: [lane : Rule::State, reason : Rule::Fault],
+  result: Rule::State,
+  body: (match (project lane status)
+    | Rule::Status.running => lane
+    | Rule::Status.done outcome => lane
+    | Rule::Status.waiting operation args result next => (fault lane reason))
 }
 \end{semanticmodule}
 \end{lexlean}

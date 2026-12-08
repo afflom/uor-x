@@ -35,10 +35,12 @@ computes, and that is proved once for the whole language (`Run::widthFree`, veri
     index, mod its length), `lookup dst table index` (out of range gives 0), `allocate dst size align` (bytes
     start `uninit`), `free pointer` (the allocation is dead: later use is the fault `freed`), `advance` (pointer
     plus a signed offset), `address dst pointer` (`ptr.addr()`, no exposure needed), `withAddress dst pointer
-    address` (`ptr.with_addr`), `fromAddress dst address` (exposed provenance: the live allocation containing the
-    address, else a `loose` value), `load ty pointer`, `store ty pointer value`, `copy target source count`
+    address` (`ptr.with_addr`), `fromAddress dst address` (exposed provenance: the live allocation whose bytes
+    hold the address, else one the address is one past the end of, else a `loose` value; so an address where one
+    allocation ends and the next begins names the next), `load ty pointer`, `store ty pointer value`, `copy target source count`
     (memmove semantics), `fill target byte count`, `compare dst ty a b count` (unsigned bytewise, −1/0/1 in
-    `ty`), `caught dst` (the value being unwound, in a cleanup or catch block). Converting a pointer to an
+    `ty`), `caught dst` (the value being unwound, in a cleanup or catch block; reading it does not end the unwinding,
+    so a cleanup block may read it and still `resumeUnwind`). Converting a pointer to an
     integer gives its address; an integer to a pointer resolves it like `fromAddress`.
   * `Term`: `goto`, `branch`, `switch`, `call entry args result next unwind`, `dispatch selector candidates args
     result next unwind` (dyn and fn pointers: a per-lane index into a candidate table; out of range is the fault
@@ -67,7 +69,7 @@ is the fault `exposedAddress`.
 | Constructor | Operator | Meaning over lanes |
 |---|---|---|
 | `compose inner outer` | compose | `outer` after `inner`; the mask carries over while the lane count is kept |
-| `parallel split left right` | parallel_compose | `left` on the first `split` channels and `right` on the rest, outputs side by side |
+| `parallel split left right` | parallel_compose | `left` on the first `split` channels and `right` on the rest, outputs side by side; each side keeps the mask when its lane count is the mask's, else runs every lane |
 | `product left right` | partition_product | both on the same channels, `left`'s columns then `right`'s |
 | `coproduct tag left right` | partition_coproduct | tag column; `left` runs masked to lanes whose tag is 0, `right` to the rest, outputs merged lane by lane, the shorter arm padded |
 | `foldN count kernel source` | fold_n | `count` masked sweeps of a kernel over a channel of lane states |
@@ -75,7 +77,9 @@ is the fault `exposedAddress`.
 | `firstAdmit test` | first_admit | `test`'s first column decides each lane; the earliest admitted index, or the lane count when none is |
 
 Leaves: `columns at` (route channels), `start kernel args` (a lane per element, registers from the argument
-channels), `settle source` (finished lanes to their outcomes), `resume source replies` (answer waiting lanes),
+channels), `settle source` (finished lanes to their outcomes), `resume source replies` (answer waiting lanes only: an
+`ok` reply is the effect's result, a `raised` reply raises at the effect, unwinding through the lane's frames like
+`raise`, a `faulted` reply faults the lane; a lane that is not waiting keeps its state whatever its reply),
 `permute source map` (`affine scale shift` or `gather channel`, indices mod n), `scan op ty source` (element i
 is the left-balanced tree over 0..i: the binary digits of i + 1 as aligned perfect runs, largest first, folded
 from the right).

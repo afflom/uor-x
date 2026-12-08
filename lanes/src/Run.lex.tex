@@ -619,8 +619,8 @@ definition{
       | Rule::Cell.lane other => given
       | Rule::Cell.outcome outcome => (match outcome
         | Rule::Outcome.ok value => (ctor Rule::Cell.lane (Lane::answer state value))
-        | Rule::Outcome.raised value => (ctor Rule::Cell.lane (Lane::withStatus state (ctor Rule::Status.done outcome)))
-        | Rule::Outcome.faulted reason => (ctor Rule::Cell.lane (Lane::withStatus state (ctor Rule::Status.done outcome)))))) else (pad))
+        | Rule::Outcome.raised value => (ctor Rule::Cell.lane (Lane::answerRaised state value))
+        | Rule::Outcome.faulted reason => (ctor Rule::Cell.lane (Lane::answerFaulted state reason))))) else (pad))
 }
 
 definition{
@@ -819,7 +819,7 @@ definition{
     | Rule::Rule.treeFold op ty source => (cons (treeColumn channels extra (ctor Combine.by op ty) (activeCells mask (column channels source))) (nil (List Rule::Cell)))
     | Rule::Rule.firstAdmit test => (let verdicts : (List (List Rule::Cell)) := (eval extra test mask channels); (let count : Nat := (maskCount mask); (cons (firstOf count (treeColumn channels extra (ctor Combine.earliest count) (admits mask (column verdicts 0) 0 count))) (nil (List Rule::Cell)))))
     | Rule::Rule.compose inner outer => (let middle : (List (List Rule::Cell)) := (eval extra inner mask channels); (eval extra outer (maskFor mask middle) middle))
-    | Rule::Rule.parallel split left right => (joinChannels (eval extra left mask (leading split channels)) (eval extra right mask (trailing split channels)))
+    | Rule::Rule.parallel split left right => (joinChannels (eval extra left (maskFor mask (leading split channels)) (leading split channels)) (eval extra right (maskFor mask (trailing split channels)) (trailing split channels)))
     | Rule::Rule.product left right => (joinChannels (eval extra left mask channels) (eval extra right mask channels))
     | Rule::Rule.coproduct tag left right => (let tags : (List Rule::Cell) := (column channels tag); (chooseChannels tags (eval extra left (tagged mask tags true) channels) (eval extra right (tagged mask tags false) channels)))),
   recursive_argument: rule
