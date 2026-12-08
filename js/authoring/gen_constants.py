@@ -209,7 +209,11 @@ CONSTANTS.append(("unitModulus", 2 ** UNIT_BITS, "2^unitBits: String.fromCharCod
 KINDS = ["undefined", "null", "boolean", "number", "string", "object", "other", "symbol"]
 for i, k in enumerate(KINDS):
     CONSTANTS.append(("kind" + k[0].upper() + k[1:], i, f"Js.Runtime::kindOf of a {k}"))
-CLASSES = ["ordinary", "array", "function", "error", "arguments", "arrow"]
+# the arrayish classes (whose objects keep elements) come last, so a class is
+# arrayish exactly when it is at least classArray: one comparison
+CLASSES = ["ordinary", "function", "error", "arrow", "array", "arguments"]
+ARRAYISH = ["array", "arguments"]
+assert CLASSES[-len(ARRAYISH):] == ARRAYISH
 for i, c in enumerate(CLASSES):
     CONSTANTS.append(("class" + c[0].upper() + c[1:], i, f"an object's cls: {c}"))
 # an object's heap cell: an adt of these fields, in this order (Js.Runtime's

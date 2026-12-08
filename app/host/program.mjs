@@ -144,6 +144,19 @@ const jsConstants = (...names) => names.map((name) => ({ constant: { module: "Uo
 const bitsConstants = (...names) => names.map((name) => ({ constant: { module: "UorXCore.Bits", name } }));
 /** The Js.Constants roundRatio reads, in the order the guest's `round_ratio` takes them. */
 const BINARY64 = jsConstants("signBit", "infinityBits", "integralExponent", "fractionBits", "integerBits", "twoPow52", "twoPow53", "maxBiasedExponent");
+/**
+ * Where a jet finds a heap object (Js.Runtime walkChain, walkEntry and calleeOf): a store's heap and a heap's cells
+ * (core's heapGet), an object's cell and a pointer to one.
+ */
+const HEAP = [{ field: "heap" }, { field: "cells" }, ...["Value.adt", "Value.pointer", "Root.heap"].map((name) => ({ module: "UorXCore.Syntax", name }))];
+/**
+ * What a walk up a prototype chain reads after HEAP's, in the order the guest's `Chain` takes it: where an object keeps
+ * its class, and whereby it knows an arrayish object that may answer a key from its elements or length (Js.Runtime
+ * elementish).
+ */
+const CHAIN = [...HEAP, { field: "magnitude" }, ...jsConstants("classArray", "codeZero", "codeNine"), { apply: { module: "UorXJs.Js.Runtime", name: "lengthKey" }, to: [] }];
+/** The tags of a tuple, of the unit and of `Value.int`, as a property store's walk reads them (`prop_entry`). */
+const TUPLE_UNIT_INT = ["Value.tuple", "Value.unit", "Value.int"].map((name) => ({ module: "UorXCore.Syntax", name }));
 /** The Js.Constants utf8Units reads, in the order the guest's `utf8_units` takes them. */
 const UTF8 = jsConstants("asciiLimit", "utf8TwoLead", "utf8ThreeLead", "utf8FourLead", "utf8TwoBytes", "utf8ThreeBytes", "utf8FourBytes", "supplementary", "highSurrogate", "lowSurrogate", "surrogateSpan");
 /** The Js.Constants shortestGo reads, in the order the guest's `shortest_go` takes them: its own, then roundRatio's. */
@@ -218,7 +231,14 @@ const LEXICAL = ["quote", "backslash", "percent", "deleteControl", "controlCount
  * constants `utf8_units` takes. `string_of` is Js.Values stringOf, the string of a list of code units (unitValues,
  * btOf, stringNode), which takes the tag of `Value.int` and Js.Constants unitBits, the tags of a tuple, of the unit and
  * of `Value.adt`, Js.Values stringName, and the numbers of the fields `negative` and `magnitude`. `codes_eq` is
- * Js.Values codesEq, whether two lists of code units (a key's, a string's) are the same.
+ * Js.Values codesEq, whether two lists of code units (a key's, a string's) are the same. `walk_chain` and `walk_entry`
+ * are Js.Runtime walkChain and walkEntry, a walk up a prototype chain (every property read's and write's, every
+ * global's) to what the first property store that holds the key gives (`prop_got`'s Got, `prop_entry`'s entry), which
+ * stops at an arrayish object that may answer the key from its elements or length; they take CHAIN, the tags of a
+ * tuple, the unit and `Value.int`, then those of what they give. `callee_of` is Js.Runtime calleeOf, the closure an
+ * object keeps to be called (every call of a global or a method), which takes HEAP, Js.Constants objectCallField and
+ * the tag of `Value.closure`. `number_index` is Js.Runtime numberIndex, the array index a number's bits are, if any
+ * (every element read or write), which takes the Js.Constants it reads.
  */
 export const JETS = Object.freeze({
   ...Object.fromEntries(Object.entries(PRISM_JETS).map(([digest, op]) => [digest, { op, order: [0] }])),
@@ -286,6 +306,10 @@ export const JETS = Object.freeze({
   "blake3:38571bf7c8d568c71b7e5ca3cc55242b91d1247b142cd317f79acd92516d363a": { op: "bt_cons", order: [0, 1, 2], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::btCons" },
   "blake3:0c2d3c2102c52d39dad8ccf071480b7190ef4dec6f86d4b1943a6eb5a1f33a39": { op: "values_in", order: [0, 1, 2, 3], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::valuesIn" },
   "blake3:3e54e42dc9363943c2d4d65600ced150313851bc97fe6ac99d0276736703d433": { op: "codes_eq", order: [0, 1], name: "UorXJs.Js.Values::codesEq" },
+  "blake3:71abb51fe5767a9f16d20229e8434bb4a95161bd3d0afe43851f9e264480752d": { op: "walk_chain", order: [0, 1, 2, 3, 4], extra: [...CHAIN, ...TUPLE_UNIT_INT, ...["Got.value", "Got.getter", "Got.missing", "Walk.got", "Walk.arrayish"].map((name) => ({ module: "UorXJs.Js.Runtime", name }))], name: "UorXJs.Js.Runtime::walkChain" },
+  "blake3:1c806bc738b4394e89a4edbfa34f751fd070d29e1080b59ca76a98c50961c7c5": { op: "walk_entry", order: [0, 1, 2, 3], extra: [...CHAIN, ...TUPLE_UNIT_INT, ...["Found.entry", "Found.missing", "Found.arrayish"].map((name) => ({ module: "UorXJs.Js.Runtime", name }))], name: "UorXJs.Js.Runtime::walkEntry" },
+  "blake3:72036f6f33336ae140295604b0655c572031103d52ceafe4e45ea4bba4a01ff8": { op: "callee_of", order: [0, 1], extra: [...HEAP, ...jsConstants("objectCallField"), { module: "UorXCore.Syntax", name: "Value.closure" }], name: "UorXJs.Js.Runtime::calleeOf" },
+  "blake3:d4576c3c18d49b4270516de5b4f46d1eb495edcbfebb9d333fcbf5a7e8770d0b": { op: "number_index", order: [0], extra: jsConstants("signBit", "maxIndexBits", "twoPow52", "exponentBias", "integralExponent"), name: "UorXJs.Js.Runtime::numberIndex" },
 });
 // The definitions uor-x's own jets name: a program that calls one whose closure no longer has its pinned digest is
 // refused, so a change to one is seen, held to `power`, and pinned again, never run slowly unnoticed.
