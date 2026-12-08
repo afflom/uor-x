@@ -5,228 +5,12 @@
 \title{Natural number addition}
 \begin{semanticmodule}
 theorem{
-  name: toStringTenth,
-  parameters: [],
-  statement: ((Js.Number::numberToString 4591870180066957722) = (cons 48 (cons 46 (cons 49 (nil Nat))))),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: toStringThird,
-  parameters: [],
-  statement: ((Js.Number::numberToString 4599676419421066581) = (cons 48 (cons 46 (cons 51 (cons 51 (cons 51 (cons 51 (cons 51 (cons 51 (cons 51 (cons 51 (cons 51 (cons 51 (cons 51 (cons 51 (cons 51 (cons 51 (cons 51 (cons 51 (nil Nat)))))))))))))))))))),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: toStringInteger,
-  parameters: [],
-  statement: ((Js.Number::numberToString 4638355772470722560) = (cons 49 (cons 50 (cons 51 (nil Nat))))),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: toStringNegativeZero,
-  parameters: [],
-  statement: ((Js.Number::numberToString 9223372036854775808) = (cons 48 (nil Nat))),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: toStringBigExponent,
-  parameters: [],
-  statement: ((Js.Number::numberToString 4921056587992461136) = (cons 49 (cons 101 (cons 43 (cons 50 (cons 49 (nil Nat))))))),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: toStringSmallExponent,
-  parameters: [],
-  statement: ((Js.Number::numberToString 4502148214488346440) = (cons 49 (cons 101 (cons 45 (cons 55 (nil Nat)))))),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: toStringMantissaExponent,
-  parameters: [],
-  statement: ((Js.Number::numberToString 4338849366666414990) = (cons 49 (cons 46 (cons 50 (cons 51 (cons 101 (cons 45 (cons 49 (cons 56 (nil Nat)))))))))),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: toStringMinSubnormal,
-  parameters: [],
-  statement: ((Js.Number::numberToString 1) = (cons 53 (cons 101 (cons 45 (cons 51 (cons 50 (cons 52 (nil Nat)))))))),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: toStringMaxValue,
-  parameters: [],
-  statement: ((Js.Number::numberToString 9218868437227405311) = (cons 49 (cons 46 (cons 55 (cons 57 (cons 55 (cons 54 (cons 57 (cons 51 (cons 49 (cons 51 (cons 52 (cons 56 (cons 54 (cons 50 (cons 51 (cons 49 (cons 53 (cons 55 (cons 101 (cons 43 (cons 51 (cons 48 (cons 56 (nil Nat))))))))))))))))))))))))),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: toStringNegative,
-  parameters: [],
-  statement: ((Js.Number::numberToString 13832806255468478464) = (cons 45 (cons 49 (cons 46 (cons 53 (nil Nat)))))),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: toStringMicro,
-  parameters: [],
-  statement: ((Js.Number::numberToString 4517329193108106637) = (cons 48 (cons 46 (cons 48 (cons 48 (cons 48 (cons 48 (cons 48 (cons 49 (nil Nat)))))))))),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: toStringLargeInteger,
-  parameters: [],
-  statement: ((Js.Number::numberToString 4906019910204099648) = (cons 49 (cons 48 (cons 48 (cons 48 (cons 48 (cons 48 (cons 48 (cons 48 (cons 48 (cons 48 (cons 48 (cons 48 (cons 48 (cons 48 (cons 48 (cons 48 (cons 48 (cons 48 (cons 48 (cons 48 (cons 48 (nil Nat))))))))))))))))))))))),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: toStringNaN,
-  parameters: [],
-  statement: ((Js.Number::numberToString 9221120237041090560) = (cons 78 (cons 97 (cons 78 (nil Nat))))),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: toStringNegInfinity,
-  parameters: [],
-  statement: ((Js.Number::numberToString 18442240474082181120) = (cons 45 (cons 73 (cons 110 (cons 102 (cons 105 (cons 110 (cons 105 (cons 116 (cons 121 (nil Nat))))))))))),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: parseRoundsToEven,
-  parameters: [],
-  statement: ((Js.Number::stringToNumber (cons 57 (cons 48 (cons 48 (cons 55 (cons 49 (cons 57 (cons 57 (cons 50 (cons 53 (cons 52 (cons 55 (cons 52 (cons 48 (cons 57 (cons 57 (cons 51 (nil Nat)))))))))))))))))) = 4845873199050653696),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: parseTrimmed,
-  parameters: [],
-  statement: ((Js.Number::stringToNumber (cons 32 (cons 32 (cons 52 (cons 50 (cons 32 (cons 32 (nil Nat)))))))) = 4631107791820423168),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: parseHex,
-  parameters: [],
-  statement: ((Js.Number::stringToNumber (cons 48 (cons 120 (cons 49 (cons 70 (nil Nat)))))) = 4629418941960159232),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: parseOverflow,
-  parameters: [],
-  statement: ((Js.Number::stringToNumber (cons 49 (cons 101 (cons 52 (cons 48 (cons 48 (nil Nat))))))) = 9218868437227405312),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: parseLeadingPoint,
-  parameters: [],
-  statement: ((Js.Number::stringToNumber (cons 46 (cons 53 (nil Nat)))) = 4602678819172646912),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: parseInvalid,
-  parameters: [],
-  statement: ((Js.Number::stringToNumber (cons 97 (cons 98 (cons 99 (nil Nat))))) = 9221120237041090560),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: parseTenth,
-  parameters: [],
-  statement: ((Js.Number::stringToNumber (cons 48 (cons 46 (cons 49 (nil Nat))))) = 4591870180066957722),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: parseEmpty,
-  parameters: [],
-  statement: ((Js.Number::stringToNumber (nil Nat)) = 0),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: parseNegInfinity,
-  parameters: [],
-  statement: ((Js.Number::stringToNumber (cons 45 (cons 73 (cons 110 (cons 102 (cons 105 (cons 110 (cons 105 (cons 116 (cons 121 (nil Nat))))))))))) = 18442240474082181120),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: parseTrailingPoint,
-  parameters: [],
-  statement: ((Js.Number::stringToNumber (cons 53 (cons 46 (nil Nat)))) = 4617315517961601024),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: parseLonePoint,
-  parameters: [],
-  statement: ((Js.Number::stringToNumber (cons 46 (nil Nat))) = 9221120237041090560),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: parseSignedHex,
-  parameters: [],
-  statement: ((Js.Number::stringToNumber (cons 45 (cons 48 (cons 120 (cons 49 (cons 48 (nil Nat))))))) = 9221120237041090560),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: parseUnderflow,
-  parameters: [],
-  statement: ((Js.Number::stringToNumber (cons 49 (cons 101 (cons 45 (cons 52 (cons 48 (cons 48 (nil Nat)))))))) = 0),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: parseMinSubnormal,
-  parameters: [],
-  statement: ((Js.Number::stringToNumber (cons 53 (cons 101 (cons 45 (cons 51 (cons 50 (cons 52 (nil Nat)))))))) = 1),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: parseMaxValue,
-  parameters: [],
-  statement: ((Js.Number::stringToNumber (cons 49 (cons 46 (cons 55 (cons 57 (cons 55 (cons 54 (cons 57 (cons 51 (cons 49 (cons 51 (cons 52 (cons 56 (cons 54 (cons 50 (cons 51 (cons 49 (cons 53 (cons 55 (cons 101 (cons 51 (cons 48 (cons 56 (nil Nat)))))))))))))))))))))))) = 9218868437227405311),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: parseNegativeExponent,
-  parameters: [],
-  statement: ((Js.Number::stringToNumber (cons 49 (cons 50 (cons 51 (cons 101 (cons 45 (cons 50 (cons 48 (nil Nat))))))))) = 4338849366666414990),
-  proof: reflexivity{}
-}
-
-theorem{
-  name: parseBinary,
-  parameters: [],
-  statement: ((Js.Number::stringToNumber (cons 48 (cons 98 (cons 49 (cons 48 (cons 49 (nil Nat))))))) = 4617315517961601024),
-  proof: reflexivity{}
-}
-
-theorem{
   name: toInt32TwoPow31,
   parameters: [],
   statement: ((Js.Number::toInt32 4746794007248502784) = 2147483648),
   proof: reflexivity{}
 }
+
 
 theorem{
   name: toInt32MinusOne,
@@ -235,12 +19,14 @@ theorem{
   proof: reflexivity{}
 }
 
+
 theorem{
   name: toInt32Fraction,
   parameters: [],
   statement: ((Js.Number::toInt32 13970166044106948608) = 2147483647),
   proof: reflexivity{}
 }
+
 
 theorem{
   name: toInt32Huge,
@@ -249,12 +35,14 @@ theorem{
   proof: reflexivity{}
 }
 
+
 theorem{
   name: int32ValueMinusOne,
   parameters: [],
   statement: ((Js.Number::int32Value 4294967295) = 13830554455654793216),
   proof: reflexivity{}
 }
+
 
 theorem{
   name: uint32ValueMax,
@@ -263,12 +51,14 @@ theorem{
   proof: reflexivity{}
 }
 
+
 theorem{
   name: fromNatRounds,
   parameters: [],
   statement: ((Js.Number::fromNat 9007199254740993) = 4845873199050653696),
   proof: reflexivity{}
 }
+
 
 theorem{
   name: lessNaN,
@@ -277,12 +67,14 @@ theorem{
   proof: reflexivity{}
 }
 
+
 theorem{
   name: lessNegative,
   parameters: [],
   statement: ((Js.Number::numberLess 13830554455654793216 9223372036854775808) = (ctor Option.some [Bool] true)),
   proof: reflexivity{}
 }
+
 
 theorem{
   name: equalZeros,
@@ -291,6 +83,7 @@ theorem{
   proof: reflexivity{}
 }
 
+
 theorem{
   name: equalNaN,
   parameters: [],
@@ -298,12 +91,14 @@ theorem{
   proof: reflexivity{}
 }
 
+
 theorem{
   name: negativeZeroDetected,
   parameters: [],
   statement: ((Js.Number::isNegativeZero 9223372036854775808) = true),
   proof: reflexivity{}
 }
+
 
 theorem{
   name: infinityNotFinite,

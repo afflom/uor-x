@@ -339,12 +339,73 @@ definition{
   body: (let up : Nat := (if eneg then 0 else ev); (let down : Nat := (eN + (if eneg then ev else 0)); (if (mant =? 0) then (roundRatio neg 0 1) else (if (down <=? up) then (let e : Nat := (prim subtract up down : Nat); (if ((Js.Constants::decimalOffset) <? (e + sig)) then (roundRatio neg 1 0) else (roundRatio neg (prim multiply mant (pow10 e) : Nat) 1))) else (let e : Nat := (prim subtract down up : Nat); (if ((sig + (Js.Constants::decimalOffset)) <? e) then (roundRatio neg 0 1) else (roundRatio neg mant (pow10 e))))))))
 }
 
+inductive{
+  name: Phase,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: whole, fields: []},
+    {name: fraction, fields: []},
+    {name: mark, fields: []},
+    {name: sign, fields: []},
+    {name: exponent, fields: []}
+  ]
+}
+
+definition{
+  name: inMantissa,
+  parameters: [phase : Phase],
+  result: Bool,
+  body: (match phase
+    | Phase.whole => true
+    | Phase.fraction => true
+    | Phase.mark => false
+    | Phase.sign => false
+    | Phase.exponent => false)
+}
+
+definition{
+  name: endsNumber,
+  parameters: [phase : Phase],
+  result: Bool,
+  body: (match phase
+    | Phase.whole => true
+    | Phase.fraction => true
+    | Phase.mark => false
+    | Phase.sign => false
+    | Phase.exponent => true)
+}
+
+definition{
+  name: takesDot,
+  parameters: [phase : Phase],
+  result: Bool,
+  body: (match phase
+    | Phase.whole => true
+    | Phase.fraction => false
+    | Phase.mark => false
+    | Phase.sign => false
+    | Phase.exponent => false)
+}
+
+definition{
+  name: takesSign,
+  parameters: [phase : Phase],
+  result: Bool,
+  body: (match phase
+    | Phase.whole => false
+    | Phase.fraction => false
+    | Phase.mark => true
+    | Phase.sign => false
+    | Phase.exponent => false)
+}
+
 definition{
   name: decimalGoParse,
   parameters: [
     xs : (List Nat),
     neg : Bool,
-    phase : Nat,
+    phase : Phase,
     saw : Bool,
     mant : Nat,
     sig : Nat,
@@ -354,8 +415,13 @@ definition{
   ],
   result: Nat,
   body: (match xs
-    | List.nil => (if (saw && ((phase <=? 1) || (phase =? 4))) then (let ended : Nat := (decimalFinish neg mant sig eN eneg ev); ended) else (Js.Constants::nanBits))
-    | List.cons h rest => (if (((Js.Constants::codeZero) <=? h) && (h <=? (Js.Constants::codeNine))) then (let d : Nat := (prim subtract h (Js.Constants::codeZero) : Nat); (if (phase =? 0) then (if ((mant =? 0) && (d =? 0)) then (decimalGoParse rest neg 0 true mant sig eN eneg ev) else (decimalGoParse rest neg 0 true ((prim multiply mant (Js.Constants::decimalBase) : Nat) + d) (sig + 1) eN eneg ev)) else (if (phase =? 1) then (if ((mant =? 0) && (d =? 0)) then (decimalGoParse rest neg 1 true mant sig (eN + 1) eneg ev) else (decimalGoParse rest neg 1 true ((prim multiply mant (Js.Constants::decimalBase) : Nat) + d) (sig + 1) (eN + 1) eneg ev)) else (let bound : Nat := ((eN + sig) + ((Js.Constants::decimalOffset) + (Js.Constants::decimalOffset))); (let ev2 : Nat := ((prim multiply ev (Js.Constants::decimalBase) : Nat) + d); (decimalGoParse rest neg 4 saw mant sig eN eneg (if (bound <? ev2) then bound else ev2))))))) else (if ((h =? (Js.Constants::codeDot)) && (phase =? 0)) then (decimalGoParse rest neg 1 saw mant sig eN eneg ev) else (if (((h =? (Js.Constants::codeLowerE)) || (h =? (Js.Constants::codeUpperE))) && (saw && (phase <=? 1))) then (decimalGoParse rest neg 2 saw mant sig eN eneg ev) else (if (((h =? (Js.Constants::codePlus)) || (h =? (Js.Constants::codeMinus))) && (phase =? 2)) then (decimalGoParse rest neg 3 saw mant sig eN (h =? (Js.Constants::codeMinus)) ev) else (Js.Constants::nanBits)))))),
+    | List.nil => (if (saw && (endsNumber phase)) then (let ended : Nat := (decimalFinish neg mant sig eN eneg ev); ended) else (Js.Constants::nanBits))
+    | List.cons h rest => (if (((Js.Constants::codeZero) <=? h) && (h <=? (Js.Constants::codeNine))) then (let d : Nat := (prim subtract h (Js.Constants::codeZero) : Nat); (match phase
+      | Phase.whole => (if ((mant =? 0) && (d =? 0)) then (decimalGoParse rest neg (ctor Phase.whole) true mant sig eN eneg ev) else (decimalGoParse rest neg (ctor Phase.whole) true ((prim multiply mant (Js.Constants::decimalBase) : Nat) + d) (sig + 1) eN eneg ev))
+      | Phase.fraction => (if ((mant =? 0) && (d =? 0)) then (decimalGoParse rest neg (ctor Phase.fraction) true mant sig (eN + 1) eneg ev) else (decimalGoParse rest neg (ctor Phase.fraction) true ((prim multiply mant (Js.Constants::decimalBase) : Nat) + d) (sig + 1) (eN + 1) eneg ev))
+      | Phase.mark => (let bound : Nat := ((eN + sig) + ((Js.Constants::decimalOffset) + (Js.Constants::decimalOffset))); (let ev2 : Nat := ((prim multiply ev (Js.Constants::decimalBase) : Nat) + d); (decimalGoParse rest neg (ctor Phase.exponent) saw mant sig eN eneg (if (bound <? ev2) then bound else ev2))))
+      | Phase.sign => (let bound : Nat := ((eN + sig) + ((Js.Constants::decimalOffset) + (Js.Constants::decimalOffset))); (let ev2 : Nat := ((prim multiply ev (Js.Constants::decimalBase) : Nat) + d); (decimalGoParse rest neg (ctor Phase.exponent) saw mant sig eN eneg (if (bound <? ev2) then bound else ev2))))
+      | Phase.exponent => (let bound : Nat := ((eN + sig) + ((Js.Constants::decimalOffset) + (Js.Constants::decimalOffset))); (let ev2 : Nat := ((prim multiply ev (Js.Constants::decimalBase) : Nat) + d); (decimalGoParse rest neg (ctor Phase.exponent) saw mant sig eN eneg (if (bound <? ev2) then bound else ev2)))))) else (if ((h =? (Js.Constants::codeDot)) && (takesDot phase)) then (decimalGoParse rest neg (ctor Phase.fraction) saw mant sig eN eneg ev) else (if (((h =? (Js.Constants::codeLowerE)) || (h =? (Js.Constants::codeUpperE))) && (saw && (inMantissa phase))) then (decimalGoParse rest neg (ctor Phase.mark) saw mant sig eN eneg ev) else (if (((h =? (Js.Constants::codePlus)) || (h =? (Js.Constants::codeMinus))) && (takesSign phase)) then (decimalGoParse rest neg (ctor Phase.sign) saw mant sig eN (h =? (Js.Constants::codeMinus)) ev) else (Js.Constants::nanBits)))))),
   recursive_argument: xs
 }
 
@@ -364,7 +430,7 @@ definition{
   name: signedDecimal,
   parameters: [neg : Bool, xs : (List Nat)],
   result: Nat,
-  body: (if (codesEqual xs (infinityCodes)) then (roundRatio neg 1 0) else (decimalGoParse xs neg 0 false 0 0 0 false 0))
+  body: (if (codesEqual xs (infinityCodes)) then (roundRatio neg 1 0) else (decimalGoParse xs neg (ctor Phase.whole) false 0 0 0 false 0))
 }
 
 definition{

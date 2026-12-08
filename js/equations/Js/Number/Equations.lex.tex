@@ -1,0 +1,290 @@
+\begin{lexlean}{Js.Number.Equations}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Js.Number}
+\importmodule{Js.Values}
+\title{Natural number addition}
+\begin{semanticmodule}
+theorem{
+  name: toStringTenth,
+  parameters: [],
+  statement: ((Js.Number::numberToString 4591870180066957722) = (Js.Values::textUnits "0.1")),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: toStringThird,
+  parameters: [],
+  statement: ((Js.Number::numberToString 4599676419421066581) = (Js.Values::textUnits "0.3333333333333333")),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: toStringInteger,
+  parameters: [],
+  statement: ((Js.Number::numberToString 4638355772470722560) = (Js.Values::textUnits "123")),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: toStringNegativeZero,
+  parameters: [],
+  statement: ((Js.Number::numberToString 9223372036854775808) = (Js.Values::textUnits "0")),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: toStringBigExponent,
+  parameters: [],
+  statement: ((Js.Number::numberToString 4921056587992461136) = (Js.Values::textUnits "1e+21")),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: toStringSmallExponent,
+  parameters: [],
+  statement: ((Js.Number::numberToString 4502148214488346440) = (Js.Values::textUnits "1e-7")),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: toStringMantissaExponent,
+  parameters: [],
+  statement: ((Js.Number::numberToString 4338849366666414990) = (Js.Values::textUnits "1.23e-18")),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: toStringMinSubnormal,
+  parameters: [],
+  statement: ((Js.Number::numberToString 1) = (Js.Values::textUnits "5e-324")),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: toStringMaxValue,
+  parameters: [],
+  statement: ((Js.Number::numberToString 9218868437227405311) = (Js.Values::textUnits "1.7976931348623157e+308")),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: toStringNegative,
+  parameters: [],
+  statement: ((Js.Number::numberToString 13832806255468478464) = (Js.Values::textUnits "-1.5")),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: toStringMicro,
+  parameters: [],
+  statement: ((Js.Number::numberToString 4517329193108106637) = (Js.Values::textUnits "0.000001")),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: toStringLargeInteger,
+  parameters: [],
+  statement: ((Js.Number::numberToString 4906019910204099648) = (Js.Values::textUnits "100000000000000000000")),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: toStringNaN,
+  parameters: [],
+  statement: ((Js.Number::numberToString 9221120237041090560) = (Js.Values::textUnits "NaN")),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: toStringNegInfinity,
+  parameters: [],
+  statement: ((Js.Number::numberToString 18442240474082181120) = (Js.Values::textUnits "-Infinity")),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: parseRoundsToEven,
+  parameters: [],
+  statement: ((Js.Number::stringToNumber (Js.Values::textUnits "9007199254740993")) = 4845873199050653696),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: parseTrimmed,
+  parameters: [],
+  statement: ((Js.Number::stringToNumber (Js.Values::textUnits "  42  ")) = 4631107791820423168),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: parseHex,
+  parameters: [],
+  statement: ((Js.Number::stringToNumber (Js.Values::textUnits "0x1F")) = 4629418941960159232),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: parseOverflow,
+  parameters: [],
+  statement: ((Js.Number::stringToNumber (Js.Values::textUnits "1e400")) = 9218868437227405312),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: parseLeadingPoint,
+  parameters: [],
+  statement: ((Js.Number::stringToNumber (Js.Values::textUnits ".5")) = 4602678819172646912),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: parseInvalid,
+  parameters: [],
+  statement: ((Js.Number::stringToNumber (Js.Values::textUnits "abc")) = 9221120237041090560),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: parseTenth,
+  parameters: [],
+  statement: ((Js.Number::stringToNumber (Js.Values::textUnits "0.1")) = 4591870180066957722),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: parseEmpty,
+  parameters: [],
+  statement: ((Js.Number::stringToNumber (Js.Values::textUnits "")) = 0),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: parseNegInfinity,
+  parameters: [],
+  statement: ((Js.Number::stringToNumber (Js.Values::textUnits "-Infinity")) = 18442240474082181120),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: parseTrailingPoint,
+  parameters: [],
+  statement: ((Js.Number::stringToNumber (Js.Values::textUnits "5.")) = 4617315517961601024),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: parseLonePoint,
+  parameters: [],
+  statement: ((Js.Number::stringToNumber (Js.Values::textUnits ".")) = 9221120237041090560),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: parseSignedHex,
+  parameters: [],
+  statement: ((Js.Number::stringToNumber (Js.Values::textUnits "-0x10")) = 9221120237041090560),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: parseUnderflow,
+  parameters: [],
+  statement: ((Js.Number::stringToNumber (Js.Values::textUnits "1e-400")) = 0),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: parseMinSubnormal,
+  parameters: [],
+  statement: ((Js.Number::stringToNumber (Js.Values::textUnits "5e-324")) = 1),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: parseMaxValue,
+  parameters: [],
+  statement: ((Js.Number::stringToNumber (Js.Values::textUnits "1.7976931348623157e308")) = 9218868437227405311),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: parseNegativeExponent,
+  parameters: [],
+  statement: ((Js.Number::stringToNumber (Js.Values::textUnits "123e-20")) = 4338849366666414990),
+  proof: reflexivity{}
+}
+
+
+theorem{
+  name: parseBinary,
+  parameters: [],
+  statement: ((Js.Number::stringToNumber (Js.Values::textUnits "0b101")) = 4617315517961601024),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: fromStringExponentSign,
+  parameters: [],
+  statement: ((Js.Number::stringToNumber (Js.Values::textUnits "1e+2")) = 4636737291354636288),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: fromStringFractionExponent,
+  parameters: [],
+  statement: ((Js.Number::stringToNumber (Js.Values::textUnits "1.5e2")) = 4639481672377565184),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: fromStringBareMark,
+  parameters: [],
+  statement: ((Js.Number::stringToNumber (Js.Values::textUnits "1e")) = 9221120237041090560),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: fromStringBareSign,
+  parameters: [],
+  statement: ((Js.Number::stringToNumber (Js.Values::textUnits "1e+")) = 9221120237041090560),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: fromStringMarkFirst,
+  parameters: [],
+  statement: ((Js.Number::stringToNumber (Js.Values::textUnits "e5")) = 9221120237041090560),
+  proof: reflexivity{}
+}
+\end{semanticmodule}
+\end{lexlean}

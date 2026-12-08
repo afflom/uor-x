@@ -259,7 +259,9 @@ not transformed.
 
 ## Layout
 
-- `src/Js/Syntax.lex.tex`, `Number.lex.tex` (+ `NumberTests`): hand-written.
+- `src/Js/Syntax.lex.tex`, `Number.lex.tex` (+ `NumberTests`, kernel-verified): hand-written.
+  `equations/Js/Number/Equations.lex.tex` holds Js.Number's text tests, written as
+  text and evaluated on the guest (`tools/verify.sh js` runs both).
 - `authoring/gen_constants.py`, `gen_values.py`, `gen_lower.py`,
   `gen_runtime.py`, `gen_driver.py` (helpers in `lex.py`) generate
   `Constants`, `Values`, `Lower`, `Runtime` and `Driver`; `frontend/library.mjs`
