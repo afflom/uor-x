@@ -16,6 +16,9 @@
 //   zero is never negative. Bool: one bit. A fixed-width integer: its own bits, a signed one as its two's complement
 //   pattern. String (UTF-8) and Bytes: a variable column (ends and data). Unit: no column. A scalar given as the
 //   values themselves is the one column `value`.
+// * A column with no content (no entries, or entries of no bytes: all zero in 0 bits, all empty) is left out of the
+//   set, so out of its manifest and the κ store: the type says what it holds, so absence is its one canonical form, and
+//   unshred refuses it given.
 // * A structure: one subtree per field, keyed by the field's name. A pair: `left` and `right`, LexLean's names.
 // * A choice among constructors (an inductive, Option, Result, Ordering): `tag`, the constructor's position in
 //   declaration order in bitLength(constructors - 1) bits, and one subtree per constructor argument, keyed
@@ -83,6 +86,7 @@ const NIL = "List.nil";
 // A String column holds UTF-8: bytes that are not are refused, never replaced.
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 const isVariable = (leaf) => leaf.form === "variable";
+const NOTHING = new Uint8Array(0);
 
 /** The bits of the non-negative BigInt or number `n`: 0 for 0. */
 function natBits(n) {
@@ -268,7 +272,16 @@ function describe(v) {
   return v.c ?? (v.fields ? "a structure" : `a ${v.constructor.name}`);
 }
 
-/** The values' columns by name: each leaf of the type's shape a content.mjs column (fixed or variable). */
+/**
+ * Whether a column has no content: no elements, or elements of no bytes (a 0-bit fixed column, a variable column of
+ * empty elements). Such a column is left out of the set, so out of the manifest and the κ store: the type says what
+ * it holds (nothing, or as many zeros or empty elements as the values read), so its absence is its canonical form.
+ */
+function holdsNothing(col) {
+  return col.type.variable ? col.ends.content.length === 0 && col.data.content.length === 0 : col.content.length === 0;
+}
+
+/** The values' columns by name (columns with no content left out, holdsNothing): each leaf of the type's shape a content.mjs column (fixed or variable). */
 export function shred(type, values) {
   const { tree, leaves, lists, tables } = type.shape;
   const out = leaves.map(() => []);
@@ -391,9 +404,11 @@ export function shred(type, values) {
   const columns = {};
   for (const leaf of leaves) {
     const elements = out[leaf.id];
-    if (isVariable(leaf)) columns[leaf.name] = column({ variable: true }, elements);
-    else if (leaf.form === "fixed") columns[leaf.name] = column({ bits: leaf.bits }, elements);
-    else columns[leaf.name] = column({ bits: natBits(largestOf(elements)) }, elements);
+    let made;
+    if (isVariable(leaf)) made = column({ variable: true }, elements);
+    else if (leaf.form === "fixed") made = column({ bits: leaf.bits }, elements);
+    else made = column({ bits: natBits(largestOf(elements)) }, elements);
+    if (!holdsNothing(made)) columns[leaf.name] = made;
   }
   return columns;
 }
@@ -413,17 +428,22 @@ export function contentBytes(columns) {
 /**
  * The `n` values whose columns are `columns` (as shred gives them, or placed in an arena: channel.mjs Arena.lay, or
  * read from a κ store: content.mjs getChannels). Refuses every column set that shred would not give for some values:
- * columns missing or extra, other bits than the form gives, a tag past the constructors, a negative zero, a String
- * that is not UTF-8, anything but the zero where a lane of another constructor stands, entries no value reads, and a
- * table whose indices are not exactly the canonical order's (shared, permuted, forward or unreached nodes).
+ * a column given with no content (it is left out) or one the type has no place for, other bits than the form gives,
+ * a tag past the constructors, a negative zero, a String that is not UTF-8, anything but the zero where a lane of
+ * another constructor stands, entries no value reads or too few (a left-out column of bits holds none), and a table
+ * whose indices are not exactly the canonical order's (shared, permuted, forward or unreached nodes).
  */
 export function unshred(type, columns, n) {
   const { tree, leaves, lists, tables } = type.shape;
   const extra = new Set(Object.keys(columns));
+  // A column left out holds nothing: none of a fixed type of bits (`[]`), or as many zeros or empty elements as the
+  // values read where an element takes no bytes when it is zero or empty (null: a Nat column, a 0-bit one, a
+  // variable one).
   const elements = leaves.map((leaf) => {
     const col = columns[leaf.name];
-    if (!col) throw new Error(`no column ${leaf.name}`);
+    if (!col) return leaf.form === "fixed" && leaf.bits > 0 ? [] : null;
     extra.delete(leaf.name);
+    if (holdsNothing(col)) throw new Error(`column ${leaf.name} has no content, so it is left out, not given`);
     if (isVariable(leaf) !== (col.type.variable === true)) throw new Error(`column ${leaf.name} is ${isVariable(leaf) ? "" : "not "}a variable column`);
     const all = elementsOf(col);
     if (leaf.form === "fixed" && col.type.bits !== leaf.bits) throw new Error(`column ${leaf.name} has ${col.type.bits} bits, not ${leaf.bits}`);
@@ -434,27 +454,28 @@ export function unshred(type, columns, n) {
   const at = new Array(leaves.length).fill(0);
   const ends = new Array(lists).fill(0);
   const take = (leaf) => {
-    if (at[leaf.id] >= elements[leaf.id].length) throw new Error(`column ${leaf.name} ends early`);
-    return elements[leaf.id][at[leaf.id]++];
+    const all = elements[leaf.id];
+    if (all === null) return isVariable(leaf) ? NOTHING : 0;
+    if (at[leaf.id] >= all.length) throw new Error(`column ${leaf.name} ends early`);
+    return all[at[leaf.id]++];
   };
+  // The entries a leaf has, or undefined when it is left out and its elements take no bytes.
+  const countOf = (leaf) => elements[leaf.id]?.length;
   const fail = (node, what) => { throw new Error(`${node.name}: ${what}`); };
   // The entries a node has: its first column that is not inside a list or an argument.
   const rows = (node) => {
     switch (node.kind) {
       case "unit": return undefined;
-      case "int": return elements[node.negative.id].length;
-      case "sum": return elements[node.tag.id].length;
-      case "list": return elements[node.ends.id].length;
+      case "int": return countOf(node.negative);
+      case "sum": return countOf(node.tag);
+      case "list": return countOf(node.ends);
       case "record": return node.fields.map((f) => rows(f.node)).find((r) => r !== undefined);
       case "product": return rows(node.left) ?? rows(node.right);
     }
-    return elements[node.leaf.id].length;
+    return countOf(node.leaf);
   };
-  const placed = tables.map((table) => {
-    const count = rows(table.nodes);
-    if (count === undefined) fail(table, "a recursive type with no column of its own");
-    return { next: 0, count, values: new Array(count) };
-  });
+  // A table whose node columns are all left out has as many nodes as the values place.
+  const placed = tables.map((table) => ({ next: 0, count: rows(table.nodes) ?? Infinity, values: [] }));
   // Positions that name a table's root, in the order they are read, which is the order shred wrote them:
   // { table, index, holder, key }, the value to go to holder[key].
   const queue = [];
@@ -589,10 +610,11 @@ export function unshred(type, columns, n) {
     holder[key] = root(table, index);
   }
   leaves.forEach((leaf) => {
-    if (at[leaf.id] !== elements[leaf.id].length) throw new Error(`column ${leaf.name} holds ${elements[leaf.id].length - at[leaf.id]} entries no value reads`);
+    if (elements[leaf.id] !== null && at[leaf.id] !== elements[leaf.id].length) throw new Error(`column ${leaf.name} holds ${elements[leaf.id].length - at[leaf.id]} entries no value reads`);
   });
   tables.forEach((table) => {
-    if (placed[table.id].next !== placed[table.id].count) fail(table, "nodes no value reaches");
+    const t = placed[table.id];
+    if (t.count !== Infinity && t.next !== t.count) fail(table, "nodes no value reaches");
   });
   return values;
 }

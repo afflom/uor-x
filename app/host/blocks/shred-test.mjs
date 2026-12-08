@@ -84,7 +84,9 @@ function roundTrip(what, t, values) {
   check(label === k && same(unshred(t, getChannels(store, label), values.length)), `${what}: round trip through a κ store`);
   // No values: every column empty.
   const empty = shred(t, []);
-  check(Object.values(empty).every((c) => c.count === 0) && unshred(t, empty, 0).length === 0, `${what}: no values`);
+  check(Object.keys(empty).length === 0 && unshred(t, empty, 0).length === 0, `${what}: no values, no columns`);
+  // Every column it gives has content; one with none is left out, and given is refused.
+  check(Object.values(columns).every((c) => contentBytes({ c }) > 0), `${what}: no column without content`);
   return columns;
 }
 const bitsOf = (columns, name) => columns[name].type.bits;
@@ -98,7 +100,8 @@ const STRING = { kind: "string" };
 const nat = roundTrip("Nat", type(NAT), [0n, 1n, 255n, 256n, 2n ** 70n]);
 check(bitsOf(nat, "value") === 71, "Nat: bits are the largest element's bit length");
 const zeros = roundTrip("Nat all zero", type(NAT), [0n, 0n, 0n]);
-check(bitsOf(zeros, "value") === 0 && zeros.value.content.length === 0, "Nat: all zero takes 0 bits");
+check(Object.keys(zeros).length === 0, "Nat: all zero takes 0 bits, so its column is left out");
+check(refuses(() => unshred(type(NAT), { value: column({ bits: 0 }, [0n, 0n, 0n]) }, 3)), "a column with no content is refused when given");
 const ints = roundTrip("Int", type({ kind: "int" }), [0n, -1n, 5n, -(2n ** 64n), 2n ** 64n]);
 check(sameList(read(ints, "negative"), [0, 1, 0, 1, 0]) && bitsOf(ints, "magnitude") === 65, "Int: negative and magnitude");
 roundTrip("Bool", type({ kind: "bool" }), [true, false, true]);
@@ -158,7 +161,7 @@ const valueType = type("UorXCore.Syntax::Value");
 const altered = (vs, changes) => () => unshred(valueType, { ...shred(valueType, vs), ...changes }, vs.length);
 check(refuses(altered(VALUES, { "nodes/reference.0": column({ bits: 3 }, [4]) })), "recursive: a node that refers to a later node is refused");
 const twoUnits = [S("Value.tuple", list(S("Value.unit"), S("Value.unit")))];
-check(!refuses(altered(twoUnits, {})) && refuses(altered(twoUnits, { "nodes/tuple.0/element": column({ bits: 0 }, [0, 0]) })), "recursive: a shared node is refused");
+check(!refuses(altered(twoUnits, {})) && refuses(altered(twoUnits, { "nodes/tuple.0/element": column({ bits: 1 }, [1, 1]) })), "recursive: a shared node is refused");
 const twoInts = [S("Value.int", 8n, false, 1n), S("Value.int", 16n, true, 2n)];
 const ints2 = shred(valueType, twoInts);
 const swapped = Object.fromEntries(["node", "nodes/int.0", "nodes/int.1", "nodes/int.2"].map((name) => [name, column(ints2[name].type, Array.from(elementsOf(ints2[name])).reverse())]));
@@ -214,7 +217,8 @@ const rules = [
 ];
 const rule = roundTrip("Rule::Rule", type("Rule::Rule"), rules);
 check(rule["node"].count === 3 && rule["nodes/tag"].count === 10, "Rule::Rule: one node per rule term");
-check(rule["nodes/start.0/entry"].count === 1 && rule["nodes/foldN.1/entry"].count === 1, "Rule::Rule: a kernel argument costs nothing for other constructors");
+check(rule["nodes/start.0/blocks/ends"].count === 1 && rule["nodes/foldN.1/blocks/ends"].count === 1, "Rule::Rule: a kernel argument costs nothing for other constructors");
+check(!("nodes/start.0/entry" in rule), "Rule::Rule: a kernel entry of 0 has no column");
 const COMPOSE = "Rule::Rule.compose";
 deep("Rule::Rule", type("Rule::Rule"), { leaf: R("Rule.settle", 0n), wrap: (r) => R("Rule.compose", r, R("Rule.settle", 1n)) }, (r) => (r.c === COMPOSE ? r.a[0] : null));
 roundTrip("List Rule::Cell", type({ kind: "list", element: type("Rule::Cell").type }), [list(...cells), list(), list(cells[0])]);
@@ -223,7 +227,7 @@ roundTrip("List Rule::Cell", type({ kind: "list", element: type("Rule::Cell").ty
 
 const cellType = type("Rule::Cell");
 const cellColumns = () => shred(cellType, cells);
-check(refuses(() => { const c = cellColumns(); delete c["lane.0/index"]; unshred(cellType, c, cells.length); }), "refuses a missing column");
+check(refuses(() => { const c = cellColumns(); delete c.tag; unshred(cellType, c, cells.length); }), "refuses a missing column of bits (it holds no entries)");
 check(refuses(() => unshred(cellType, { ...cellColumns(), more: column({ bits: 1 }, []) }, cells.length)), "refuses an extra column");
 check(refuses(() => unshred(cellType, { ...cellColumns(), "lane.0/index": column({ bits: 8 }, [0, 0, 1, 2, 0]) }, cells.length)), "refuses a Nat column wider than its largest element");
 check(refuses(() => unshred(cellType, { ...cellColumns(), "lane.0/index": column({ bits: 2 }, [3, 0, 1, 2, 0]) }, cells.length)), "refuses a non-zero entry where another constructor stands");
