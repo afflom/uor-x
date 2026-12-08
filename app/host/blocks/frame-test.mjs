@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Frames on every transport in the table: content of lengths around chunk and frame boundaries goes through the
 // sender and the receiver and arrives whole, at an offset in a larger destination; every frame fits its transport;
-// a flipped byte in any frame is refused, naming that frame; unordered frames arrive shuffled and repeated; and a
-// content of several MiB shows the work is linear.
+// a flipped byte in any frame is refused, naming that frame; unordered and addressed frames arrive shuffled and
+// repeated, addressed ones carrying no index and told their place by the caller; and a content of several MiB shows
+// the work is linear.
 //
 //   node app/host/blocks/frame-test.mjs
 import { blake3 } from "prism-code";
@@ -31,18 +32,23 @@ const TEST_CAP = 64 * CHUNK_LEN * CHUNK_LEN;
 // alignment would lay it.
 const OFFSET = OUT_LEN + 1;
 
+/** The frames of a sender with their indices, as a fetch by address knows them. */
+const indexedFrames = (send) => [...send].map((bytes, index) => ({ bytes, index }));
+/** Hands one frame to a receiver: with its index on an addressed transport, where the address says it. */
+const hand = (receive, transport, { bytes, index }) => (transport.addressed ? receive.accept(bytes, index) : receive.accept(bytes));
+
 /** Sends `content` over `transport` and receives it; returns the receiver's destination slice. */
 function roundTrip(content, transport, { shuffle = false, repeat = false } = {}) {
   const send = sender(content, transport);
-  let frames = [...send];
-  for (const frame of frames) {
-    check(frame.length <= transport.limit, `${transport.name}: a frame of ${frame.length} bytes fits ${transport.limit}`);
+  let frames = indexedFrames(send);
+  for (const { bytes } of frames) {
+    check(bytes.length <= transport.limit, `${transport.name}: a frame of ${bytes.length} bytes fits ${transport.limit}`);
   }
   if (repeat) frames = frames.concat(frames.slice(0, Math.ceil(frames.length / 2)));
   if (shuffle) frames = shuffled(frames, content.length + 1);
   const destination = new Uint8Array(OFFSET + content.length + OFFSET);
   const receive = receiver(send.kappa, content.length, transport, destination, OFFSET);
-  for (const frame of frames) receive.accept(frame);
+  for (const frame of frames) hand(receive, transport, frame);
   check(receive.done, `${transport.name}: ${content.length} bytes all received`);
   check(receive.missing().length === 0, `${transport.name}: nothing missing`);
   check(same(send.kappa, blake3(content)), `${transport.name}: the sender's κ is BLAKE3 of the content`);
@@ -52,22 +58,22 @@ function roundTrip(content, transport, { shuffle = false, repeat = false } = {})
 /** Flips one byte in each frame in turn and checks the receiver refuses that frame by name. */
 function tamper(content, transport) {
   const send = sender(content, transport);
-  const frames = [...send];
+  const frames = indexedFrames(send);
   const plan = send.plan;
   for (let victim = 0; victim < frames.length; victim++) {
-    if (frames[victim].length === plan.indexBytes) continue; // an empty content frame has no byte to flip
+    if (frames[victim].bytes.length === plan.indexBytes) continue; // an empty content frame has no byte to flip
     // Flip a byte of the payload: the middle one, so both halves of a node and of a chunk get hit across frames.
     const forged = frames.map((f) => f);
-    forged[victim] = Uint8Array.from(frames[victim]);
-    const at = plan.indexBytes + Math.floor((forged[victim].length - plan.indexBytes) / 2);
-    forged[victim][at] ^= 1;
+    const bytes = Uint8Array.from(frames[victim].bytes);
+    bytes[plan.indexBytes + Math.floor((bytes.length - plan.indexBytes) / 2)] ^= 1;
+    forged[victim] = { bytes, index: victim };
     const order = transport.ordered ? forged : shuffled(forged, victim + 1);
     const destination = new Uint8Array(content.length);
     const receive = receiver(send.kappa, content.length, transport, destination);
     let error = null;
     for (const frame of order) {
       try {
-        receive.accept(frame);
+        hand(receive, transport, frame);
       } catch (e) {
         error = e;
         break;
@@ -80,8 +86,8 @@ function tamper(content, transport) {
     }
     // The real frame is still accepted in its place.
     if (error && transport.ordered) {
-      receive.accept(frames[victim]);
-      for (let i = victim + 1; i < frames.length; i++) receive.accept(frames[i]);
+      receive.accept(frames[victim].bytes);
+      for (let i = victim + 1; i < frames.length; i++) receive.accept(frames[i].bytes);
       check(receive.done && same(destination, content), `${transport.name}: the stream resumes with the real frame ${victim}`);
     }
   }
@@ -91,7 +97,7 @@ function tamper(content, transport) {
 for (const transport of TRANSPORTS) {
   const plan = layout(CHUNK_LEN * CHUNK_LEN, transport);
   console.log(
-    `${transport.name}: limit ${transport.limit}, ${transport.ordered ? "ordered" : "unordered"}; for 1 MiB: frame ${plan.frameSize} bytes, ` +
+    `${transport.name}: limit ${transport.limit}, ${transport.ordered ? "ordered" : transport.addressed ? "addressed" : "unordered"}; for 1 MiB: frame ${plan.frameSize} bytes, ` +
       `${plan.contentFrames} content frames, ${plan.parentFrames} parent frames of up to ${plan.nodesPerFrame} nodes, index ${plan.indexBytes} bytes`,
   );
 }
@@ -104,7 +110,7 @@ for (const transport of TRANSPORTS) {
   check(plan.nodesPerFrame * NODE_LEN === plan.frameSize, "WebRTC parent frames are whole nodes filling the limit");
 }
 // The unordered index is the least that numbers every frame.
-for (const transport of TRANSPORTS.filter((t) => !t.ordered)) {
+for (const transport of TRANSPORTS.filter((t) => !t.ordered && !t.addressed)) {
   for (const length of [0, CHUNK_LEN, 300 * CHUNK_LEN, 70_000 * CHUNK_LEN]) {
     const plan = layout(length, transport);
     check(plan.count <= BYTE_VALUES ** plan.indexBytes, `${transport.name}: ${plan.count} frames are numbered by ${plan.indexBytes} bytes`);
@@ -114,6 +120,38 @@ for (const transport of TRANSPORTS.filter((t) => !t.ordered)) {
     }
   }
 }
+// An addressed transport's frames carry no index, and a frame is the largest whole subtree within the limit: Bitswap's
+// 2 MiB is itself a power of two of chunks, so its frames are the whole 2 MiB, content and nodes alike.
+for (const transport of TRANSPORTS.filter((t) => t.addressed)) {
+  const plan = layout(Number.MAX_SAFE_INTEGER, transport);
+  check(plan.indexBytes === 0, `${transport.name}: addressed frames carry no index`);
+  check(plan.frameSize <= transport.limit && 2 * plan.frameSize > transport.limit, `${transport.name}: a ${plan.frameSize}-byte frame is the largest whole subtree within ${transport.limit}`);
+}
+{
+  const bitswap = transportNamed("bitswap-block");
+  const plan = layout(Number.MAX_SAFE_INTEGER, bitswap);
+  check(plan.frameSize === bitswap.limit, "Bitswap frames are the whole 2 MiB");
+  check(plan.nodesPerFrame * NODE_LEN === bitswap.limit, "Bitswap parent frames are whole nodes filling 2 MiB");
+}
+// An addressed frame handed in under another frame's address is refused, naming that address; one handed in with no
+// address is refused; the right frames under their addresses complete the content.
+{
+  const transport = transportNamed("ipns-record");
+  const content = pattern(9 * layout(Number.MAX_SAFE_INTEGER, transport).frameSize + 5);
+  const send = sender(content, transport);
+  const receive = receiver(send.kappa, content.length, transport, new Uint8Array(content.length));
+  const last = send.plan.count - 1;
+  for (let i = 0; i < send.plan.parentFrames; i++) receive.accept(send.frame(i), i);
+  let error = null;
+  try { receive.accept(send.frame(last - 1).subarray(0, send.frame(last).length), last); } catch (e) { error = e; }
+  check(error && error.message.startsWith(`frame ${last} (`), `a frame under another's address is refused: ${error?.message}`);
+  error = null;
+  try { receive.accept(send.frame(last)); } catch (e) { error = e; }
+  check(error !== null, "an addressed frame with no address is refused");
+  for (let i = send.plan.parentFrames; i <= last; i++) receive.accept(send.frame(i), i);
+  check(receive.done, "the right frames under their addresses complete the content");
+}
+
 // Frame descriptions cover the content exactly, in order.
 {
   const plan = layout(5 * CHUNK_LEN * CHUNK_LEN + 7, transportNamed("udp-ipv6-unfragmented"));

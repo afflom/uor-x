@@ -10,6 +10,10 @@
 //   2. the content frames in index order; each is hashed as it arrives and must give the chaining value its parent
 //      node holds, and only then is it copied to its place in the receiver's destination.
 //
+// On an unordered transport each frame leads with the least index that numbers it. On an addressed one (content
+// addressing, where a block is asked for by its CID, or a record by a name listed in order) the address a frame is
+// fetched by already says which frame it is, so it carries no index and the whole limit is content.
+//
 // Every size is derived: a chunk and a node are fixed by the BLAKE3 spec (tree.mjs), a frame is the largest whole
 // subtree that fits the transport's limit, and the limit is the transport's own spec value, cited in the table.
 
@@ -17,6 +21,7 @@ import {
   CHUNK_LEN, CV_WORDS, NODE_LEN, OUT_LEN, chunkCount, frameCVs, leftSize, loadWords, nodeOutput, nodesOver, rootOf,
   rootWords, sameCV, subtreeCV, wordsOf,
 } from "./tree.mjs";
+import { IPNS_INLINE_ROOM } from "./ipns.mjs";
 
 // Units the limits are stated in.
 const KIB = 1024;
@@ -31,8 +36,9 @@ const UDP_HEADER = 8; // RFC 768: source port, destination port, length and chec
 
 /**
  * The transports, each with the largest message its own spec lets every implementation carry (`limit`, in bytes;
- * Infinity where the spec sets no bound below any content we could hold) and whether it delivers messages in order.
- * An ordered transport here is also reliable: it neither loses nor repeats a message.
+ * Infinity where the spec sets no bound below any content we could hold), whether it delivers messages in order, and
+ * whether a message is fetched by an address that names its place (`addressed`). An ordered transport here is also
+ * reliable: it neither loses nor repeats a message.
  */
 export const TRANSPORTS = Object.freeze([
   Object.freeze({
@@ -42,12 +48,14 @@ export const TRANSPORTS = Object.freeze([
     // reliable and ordered by default (RFC 8831 §6.1).
     limit: 16 * KIB,
     ordered: true,
+    addressed: false,
   }),
   Object.freeze({
     name: "webrtc-data-channel-unordered",
     // The same limit (RFC 8831 §6.6), on a channel opened with unordered delivery (RFC 8831 §6.1, RFC 8832 §5.1).
     limit: 16 * KIB,
     ordered: false,
+    addressed: false,
   }),
   Object.freeze({
     name: "websocket",
@@ -55,32 +63,41 @@ export const TRANSPORTS = Object.freeze([
     // protocol sets no message limit; the whole content goes as one frame.
     limit: Infinity,
     ordered: true,
+    addressed: false,
   }),
   Object.freeze({
     name: "udp-ipv6-unfragmented",
     // A UDP datagram that every IPv6 path carries whole: the minimum link MTU less the IPv6 and UDP headers.
     limit: IPV6_MIN_MTU - IPV6_HEADER - UDP_HEADER,
     ordered: false,
+    addressed: false,
   }),
   Object.freeze({
     name: "bitswap-block",
     // Bitswap spec (specs.ipfs.tech/bitswap-protocol) §3 Block Sizes: implementations "MUST support sending and
     // receiving individual blocks of sizes less than or equal to 2MiB". Blocks are asked for and answered one by
-    // one, in no order.
+    // one, in no order, each by its CID (a raw block whose CID's digest is BLAKE3 of the frame, host/blocks/
+    // publish.mjs), and the publish manifest lists the CIDs in frame order, so the CID says which frame it is.
     limit: 2 * MIB,
     ordered: false,
+    addressed: true,
   }),
   Object.freeze({
     name: "ipns-record",
     // IPNS Record spec (specs.ipfs.tech/ipns/ipns-record) §4.2.1 Record Size Limit: implementations "MUST support
-    // sending and receiving a serialized IpnsEntry less than or equal to 10 KiB". Each record sits under its own
-    // name, so records are read in no order. The limit is the whole serialized entry, and the spec states no fixed
-    // size for the entry's own fields and signature, so nothing is subtracted for them here: a frame of 8 KiB leaves
-    // the rest of the 10 KiB for them, which a publisher must check when it seals each record.
-    limit: 10 * KIB,
+    // sending and receiving a serialized IpnsEntry less than or equal to 10 KiB". That is the whole entry; a frame
+    // rides in the record's value as verdant-x carries bytes there, an identity CID in base32, so the limit is the
+    // payload a record holds with every other field at its largest encoding (host/blocks/ipns.mjs IPNS_INLINE_ROOM,
+    // derived from the record spec). Each record sits under its own name and is read in no order, and a reference
+    // lists the names in frame order, so the name says which frame it is.
+    limit: IPNS_INLINE_ROOM,
     ordered: false,
+    addressed: true,
   }),
 ]);
+
+/** Whether frames on `transport` lead with an index: only where neither the order nor the address says which they are. */
+const indexed = (transport) => !transport.ordered && !transport.addressed;
 
 /** The transport named `name` in the table. */
 export function transportNamed(name) {
@@ -97,7 +114,8 @@ export function transportNamed(name) {
  * blocks are chained, not a tree, §2.4) and an aligned power of two of chunks is always a whole subtree (§2.1).
  * A parent frame holds as many whole nodes as fit.
  *
- * An ordered transport needs no index: a frame's place in the stream says which it is. An unordered one needs the
+ * An ordered transport needs no index: a frame's place in the stream says which it is, and an addressed one needs
+ * none either: the address it is fetched by does. An unordered one needs the
  * least that identifies a frame. Because the receiver knows the length, it knows the whole layout, so the frame's
  * position in the stream above (parent frames, then content frames) is enough: no offset, no chaining value and no
  * length need travel. The index takes the fewest whole bytes that can number every frame; its width shrinks the room
@@ -122,10 +140,10 @@ export function layout(length, transport) {
     const nodesPerFrame = room === Infinity ? Math.max(1, nodeCount) : Math.floor(room / NODE_LEN);
     const parentFrames = Math.ceil(nodeCount / nodesPerFrame);
     const count = parentFrames + contentFrames;
-    if (transport.ordered || count <= BYTE_VALUES ** indexBytes) {
+    if (!indexed(transport) || count <= BYTE_VALUES ** indexBytes) {
       return Object.freeze({
         transport, length, chunks, frameSize, frameChunks, contentFrames, nodeCount, nodesPerFrame, parentFrames,
-        count, indexBytes: transport.ordered ? 0 : indexBytes,
+        count, indexBytes: indexed(transport) ? indexBytes : 0,
       });
     }
   }
@@ -195,7 +213,8 @@ export function sender(content, transport) {
  *
  * On an unordered transport a frame can come before the node that names it. It is then held, as the message it came
  * in, and checked the moment that node is checked; until then nothing of it is written. Repeats are ignored, and
- * `missing()` lists the frames not yet received, for asking again.
+ * `missing()` lists the frames not yet received, for asking again. On an addressed transport the caller, who fetched
+ * the frame by its address, says which frame it is: `accept(message, index)`.
  */
 export function receiver(kappa, length, transport, destination, at = 0) {
   const plan = layout(length, transport);
@@ -289,13 +308,18 @@ export function receiver(kappa, length, transport, destination, at = 0) {
     return true;
   };
 
-  const accept = (input) => {
+  const accept = (input, addressedIndex) => {
     const message = input instanceof Uint8Array ? input : new Uint8Array(input);
     let index;
     if (transport.ordered) {
       // On an ordered transport a frame's place in the stream is its index.
       if (arrivals >= plan.count) throw new Error(`frame ${arrivals} is past the last of ${plan.count}`);
       index = arrivals;
+    } else if (transport.addressed) {
+      // On an addressed one the address it was fetched by is its index.
+      index = addressedIndex;
+      if (!Number.isInteger(index) || index < 0 || index >= plan.count) throw new Error(`frame ${index} is not one of ${plan.count}`);
+      if (received[index]) return null;
     } else {
       // On an unordered one the index leads the frame; a content that is one frame needs none, and its index is 0.
       if (message.length < plan.indexBytes) throw new Error(`a frame of ${message.length} bytes has no ${plan.indexBytes}-byte index`);
