@@ -1097,6 +1097,13 @@ definition{
 }
 
 definition{
+  name: propertyKeyIn,
+  parameters: [st : LState, stack : (List Frame), t : Nat],
+  result: LState,
+  body: (let bReady : Nat := (project st nextBlock); (let bConvert : Nat := ((project st nextBlock) + 1); (open (nativeTo (open (seal (blocks st 2) (ctor UorXCore.Syntax::Terminator.whenKind (cons (ctor UorXCore.Syntax::Operand.copy (place t)) (nil UorXCore.Syntax::Operand)) (UorXCore.Syntax::intKind) bReady bConvert)) bConvert) stack "js.toPropertyKey" (cons (ctor UorXCore.Syntax::Operand.copy (place t)) (nil UorXCore.Syntax::Operand)) t bReady) bReady)))
+}
+
+definition{
   name: toNumericInto,
   parameters: [st : LState, stack : (List Frame), value : UorXCore.Syntax::Operand, t : Nat],
   result: LState,
@@ -1558,7 +1565,7 @@ definition{
     | Loc.property o key => (native sp stack "js.deleteProp" (cons (ctor UorXCore.Syntax::Operand.copy (place o)) (cons key (nil UorXCore.Syntax::Operand))) dest)
     | Loc.invalid w => (other sp w))))
     | Js.Syntax::Node.member o key => (let to : Nat := (project st nextTemp); (let s1 : LState := (if (isQuiet script fn o) then (temps st 1) else (go r script ns fn stack (ctor Task.expr o to) (temps st 1))); (quietNative s1 stack "js.getProp" (cons (operandOr script fn o to) (cons (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.value (textValue key))) (nil UorXCore.Syntax::Operand))) dest)))
-    | Js.Syntax::Node.index o k => (let to : Nat := (project st nextTemp); (let tk : Nat := ((project st nextTemp) + 1); (let oDirect : Bool := ((isQuiet script fn o) && (writesNoLocal script (cons k (nil Nat)))); (let s1 : LState := (if oDirect then (temps st 2) else (go r script ns fn stack (ctor Task.expr o to) (temps st 2))); (let s2 : LState := (if (isQuiet script fn k) then s1 else (go r script ns fn stack (ctor Task.expr k tk) s1)); (native s2 stack "js.getProp" (cons (if oDirect then (operandOr script fn o to) else (ctor UorXCore.Syntax::Operand.copy (place to))) (cons (operandOr script fn k tk) (nil UorXCore.Syntax::Operand))) dest))))))
+    | Js.Syntax::Node.index o k => (let to : Nat := (project st nextTemp); (let tk : Nat := ((project st nextTemp) + 1); (let oDirect : Bool := ((isQuiet script fn o) && (writesNoLocal script (cons k (nil Nat)))); (let s1 : LState := (if oDirect then (temps st 2) else (go r script ns fn stack (ctor Task.expr o to) (temps st 2))); (let s2 : LState := (if (isQuiet script fn k) then s1 else (go r script ns fn stack (ctor Task.expr k tk) s1)); (let args : (List UorXCore.Syntax::Operand) := (cons (if oDirect then (operandOr script fn o to) else (ctor UorXCore.Syntax::Operand.copy (place to))) (cons (operandOr script fn k tk) (nil UorXCore.Syntax::Operand))); (if (isNumberNode script k) then (quietNative s2 stack "js.getProp" args dest) else (native s2 stack "js.getProp" args dest))))))))
     | Js.Syntax::Node.call callee args => (let tf : Nat := (project st nextTemp); (let k : Nat := (countNats args); (let start : Nat := ((project st nextTemp) + 1); (let direct : (List Bool) := (directOf script fn args); (let fDirect : Bool := ((isQuiet script fn callee) && (writesNoLocal script args)); (let s1 : LState := (if fDirect then (temps st (k + 1)) else (go r script ns fn stack (ctor Task.expr callee tf) (temps st (k + 1)))); (let s2 : LState := (go r script ns fn stack (ctor Task.exprs args start direct) s1); (let tc : Nat := (project s2 nextTemp); (let ta : Nat := ((project s2 nextTemp) + 1); (let c1 : LState := (nativeOrRaise (temps s2 2) stack "js.callTarget" (cons (if fDirect then (operandOr script fn callee tf) else (ctor UorXCore.Syntax::Operand.copy (place tf))) (nil UorXCore.Syntax::Operand)) (place tc)); (let c2 : LState := (assign c1 (place ta) (ctor UorXCore.Syntax::Rvalue.aggregate (ctor UorXCore.Syntax::Agg.tuple) (listOperands script fn args start direct))); (callHere c2 stack (ctor UorXCore.Syntax::Callee.value (ctor UorXCore.Syntax::Operand.copy (place tc))) (cons (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.value (ctor UorXCore.Syntax::Value.unit))) (cons (ctor UorXCore.Syntax::Operand.copy (place ta)) (nil UorXCore.Syntax::Operand))) (place dest)))))))))))))
     | Js.Syntax::Node.callMember o key args => (let to : Nat := (project st nextTemp); (let tk : Nat := ((project st nextTemp) + 1); (let tf : Nat := ((project st nextTemp) + 2); (let k : Nat := (countNats args); (let start : Nat := ((project st nextTemp) + 3); (let direct : (List Bool) := (directOf script fn args); (let keyClean : Bool := (match key
     | Js.Syntax::Key.static units => true
@@ -1749,7 +1756,7 @@ definition{
     | Task.prepare target => (let to : Nat := (project st nextTemp); (let tk : Nat := ((project st nextTemp) + 1); (let s0 : LState := (temps st 2); (match target
     | Js.Syntax::Target.binding rf => s0
     | Js.Syntax::Target.member o key => (go r script ns fn stack (ctor Task.expr o to) s0)
-    | Js.Syntax::Target.index o k => (native (go r script ns fn stack (ctor Task.expr k tk) (go r script ns fn stack (ctor Task.expr o to) s0)) stack "js.toPropertyKey" (cons (ctor UorXCore.Syntax::Operand.copy (place tk)) (nil UorXCore.Syntax::Operand)) tk)
+    | Js.Syntax::Target.index o k => (propertyKeyIn (go r script ns fn stack (ctor Task.expr k tk) (go r script ns fn stack (ctor Task.expr o to) s0)) stack tk)
     | Js.Syntax::Target.unsupported w => s0))))
     | Task.props props start => (match props
     | List.nil => st

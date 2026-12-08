@@ -230,7 +230,8 @@ D(definition("native", [("st", LState), ("stack", "(List Frame)"), ("name", "Str
 # a native that never asks for a conversion (it may call a getter or setter,
 # or raise): a call where it stands. Js.Runtime's js.getGlobal and js.setGlobal
 # (a key that is a name), and js.getProp and js.setProp on a key that is a
-# string or a symbol already (a static key, or one through js.toPropertyKey).
+# number, or a string or a symbol already (a static key, or one through
+# js.toPropertyKey).
 D(definition("quietNative", [("st", LState), ("stack", "(List Frame)"), ("name", "String"), ("args", f"(List {Operand})"), ("dest", "Nat")], LState,
              f"(callHere st stack (ctor {C}Callee.native name) args (place dest))"))
 # dest := a native that never calls back into JS (nor asks for a conversion)
@@ -540,8 +541,10 @@ EXPR["member"] = (["o", "key"], lets([("to", "Nat", "(project st nextTemp)"),
 EXPR["index"] = (["o", "k"], lets([("to", "Nat", "(project st nextTemp)"), ("tk", "Nat", "((project st nextTemp) + 1)"),
                                    ("oDirect", "Bool", "((isQuiet script fn o) && (writesNoLocal script (cons k (nil Nat))))"),
                                    ("s1", LState, f"(if oDirect then (temps st 2) else {G(T('expr', 'o', 'to'), '(temps st 2)')})"),
-                                   ("s2", LState, quiet_into("k", "tk", "s1"))],
-                                  nat("s2", "js.getProp", f"(cons (if oDirect then (operandOr script fn o to) else {copy(place('to'))}) (cons (operandOr script fn k tk) (nil {Operand})))", "dest")))
+                                   ("s2", LState, quiet_into("k", "tk", "s1")),
+                                  ("args", f"(List {Operand})", f"(cons (if oDirect then (operandOr script fn o to) else {copy(place('to'))}) (cons (operandOr script fn k tk) (nil {Operand})))")],
+                                  # a number key asks for no conversion (see quietNative)
+                                  "(if (isNumberNode script k) then (quietNative s2 stack \"js.getProp\" args dest) else (native s2 stack \"js.getProp\" args dest))"))
 
 
 def call_tail(st, fval, this_op, args):
@@ -733,7 +736,7 @@ task_arms = {
                                  match("target", J + "Target", {
                                      "binding": (["rf"], "s0"),
                                      "member": (["o", "key"], G(T("expr", "o", "to"), "s0")),
-                                     "index": (["o", "k"], nat(G(T("expr", "k", "tk"), G(T("expr", "o", "to"), "s0")), "js.toPropertyKey", ops(copy(place("tk"))), "tk")),
+                                     "index": (["o", "k"], f"(propertyKeyIn {G(T('expr', 'k', 'tk'), G(T('expr', 'o', 'to'), 's0'))} stack tk)"),
                                      "unsupported": (["w"], "s0")}))),
     "props": (["props", "start"], match("props", "List", {"nil": ([], "st"),
                                                           "cons": (["h", "t"], G(T("props", "t", "(start + 1)"), G(T("expr", "(project h value)", "start"), "st")))})),
@@ -846,6 +849,12 @@ D(definition("numbersIn", [("st", LState), ("stack", "(List Frame)"), ("ts", "(L
                    ("s1", LState, f"(seal (blocks st 2) (ctor {C}Terminator.whenKind (copies ts) ({C}intKind) bNumber bConvert))"),
                    ("s2", LState, "(toNumericsTo (open s1 bConvert) stack ts bNumber)")],
                   "(open s2 bNumber)")))
+# local t := ToPropertyKey(t) for a target's key, a number kept as it is:
+# js.getProp and js.setProp make a number's key themselves, running no user
+# code (see quietNative)
+D(definition("propertyKeyIn", [("st", LState), ("stack", "(List Frame)"), ("t", "Nat")], LState,
+             lets([("bReady", "Nat", "(project st nextBlock)"), ("bConvert", "Nat", "((project st nextBlock) + 1)")],
+                  f"(open (nativeTo (open (seal (blocks st 2) (ctor {C}Terminator.whenKind {ops(copy(place('t')))} ({C}intKind) bReady bConvert)) bConvert) stack \"js.toPropertyKey\" {ops(copy(place('t')))} t bReady) bReady)")))
 # t := ToNumeric(value), a call that ends the open block
 D(definition("toNumericInto", [("st", LState), ("stack", "(List Frame)"), ("value", Operand), ("t", "Nat")], LState,
              lets([("next", "Nat", "(project st nextBlock)")],
