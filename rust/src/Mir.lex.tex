@@ -3874,15 +3874,6 @@ definition{
 }
 
 definition{
-  name: stepFrame,
-  parameters: [program : Program, frame : Frame, block : Block, below : (List Frame)],
-  result: Moved,
-  body: (match (nthStatement (project block statements) (project frame statement))
-    | Option.some statement => (stepStatement program (cons frame below) frame statement)
-    | Option.none => (evalTerminator program (cons frame below) frame (project block terminator)))
-}
-
-definition{
   name: blockOf,
   parameters: [frame : Frame],
   result: (Option Block),
@@ -3922,7 +3913,9 @@ definition{
   result: Outcome,
   body: (match fuel
     | Nat.zero => (ctor Outcome.exhausted)
-    | Nat.succ rest => (match (stepFrame program frame block below)
+    | Nat.succ rest => (match (match (nthStatement (project block statements) (project frame statement))
+        | Option.some statement => (stepStatement program (cons frame below) frame statement)
+        | Option.none => (evalTerminator program (cons frame below) frame (project block terminator)))
       | Moved.advanced next => (runFrame rest program next block below)
       | Moved.jumped next => (match (blockOf next)
         | Option.none => (spend rest (missingBlock))
