@@ -1,6 +1,6 @@
 # What complete means for uor-x, and the work left
 
-Audited 8 December 2026 against main `0f92e21`. This is a read-only audit: no code was changed for it.
+Audited 8 December 2026 against main `0f92e21`, and restructured the same day around core Wasm 3.0 as the machine domain. This is a read-only audit: no code was changed for it.
 
 ## The definition
 
@@ -9,7 +9,7 @@ any other domain (LCNF, a file format, a model) is mapped. In UOR's own terms (A
 morphism namespace and uor-addr's conformance rules), mapping a domain onto the Atlas means:
 
 1. **A grounding map** from the domain onto UOR data, total over the domain's own established standard,
-   which is the authority. For uor-x the authorities are rustc's MIR and ECMA-262 (groups R and J).
+   which is the authority. For uor-x the authorities are the WebAssembly 3.0 spec (group W), rustc's MIR and ECMA-262 (groups R and J).
 2. **One canonical form and one κ-derivation.** κ is the hash of a canonical form a declared model produces,
    not of raw bytes. At tier T2 two forms with one meaning share one κ, because the model's rules normalise
    them to one form. The Atlas, inside E8, is the codomain that κ is read in.
@@ -19,11 +19,39 @@ morphism namespace and uor-addr's conformance rules), mapping a domain onto the 
    criterion.
 5. **Conformance is pass or fail:** the same κ on every conforming substrate.
 
-Groups R, J and M below are the grounding map's coverage and its closure. Group U is the rest of the
-mapping: the canonical form, κ, projection, trace and the register that proves coverage mechanically.
-uor-x's core is the model for one domain, programs, the one Rust and JS share. Like LCNF or GGML it is a
-domain on the Atlas, not the centre.
+### The domains and how they join
 
+* **Core Wasm 3.0 is the machine domain** (group W). It is the floor under everything uor-x touches: rustc
+  compiles Rust to it, LexLean production reaches it through Rust (as uor-x's own evaluator guest and every
+  prism-code guest do, built for wasm32-unknown-unknown with zero imports), and JS reaches it as an engine
+  guest. Its spec is closed and machine-readable: 499 instructions, written in SpecTec, which also emits an
+  AST, a Rocq model and the official test suite (62,765 assertions). It has no undefined behaviour and a
+  deterministic profile. The register for it (U1, U2) comes from SpecTec's AST, not from hand-written lists.
+* **A computation is an object** (straight-wasm's `linkRequest`): a `core-wasm@1` guest with its request
+  linked in is one file with zero imports, and opening it computes the answer. Its identity is the guest's
+  κ, the request and the response; the file is a derived, reproducible artifact. Zero imports is the
+  closure condition, checked mechanically.
+* **Rust's MIR and ECMA-262 are source domains** (groups R and J), each with its own meaning, joined to the
+  wasm domain by compile edges (group E). A program's source meaning lives in R or J; its executable
+  meaning lives in W; the edge says how they relate.
+* **The machine** (group M) is the evaluator, loading and proofs that run all of it on Verdant. **The UOR
+  mapping** (group U) is the register, canonical forms, κ, projection, trace and substrate independence.
+
+### What the wasm floor costs, stated plainly
+
+* **Trust.** A compile edge from MIR to wasm is rustc with LLVM, and nothing proves it. Until an edge is
+  checked per program (translation validation against R's model) or proved, a program's executable
+  meaning rests on the compiler's correctness, and its source meaning on R's model alone. JS has no
+  compiler to wasm that covers the language: its edge is an engine (QuickJS or another) running as a wasm
+  guest, so its executable meaning is that engine's, measured by test262, until J's model checks it.
+* **Tier T1.** The κ of compiled wasm depends on the toolchain version, flags and link order. It is a form
+  κ. Meaning κ (tier T2) needs a proved canonical form of wasm (W9) and equivalence edges back to the
+  source domain (E5).
+* **Source-level UB is gone below the edge.** MIR's UB and ECMA-262's abstract operations have been
+  compiled away by the time a program is wasm. Questions about them are answered in R and J, not W.
+
+The source domains are complete when each language uor-x reads is modelled whole, by construction, in
+LexLean:
 The grounding map is complete when each language uor-x reads is modelled whole, by construction, in
 LexLean:
 
@@ -86,11 +114,13 @@ What follows for this definition:
 
 | Group | Open items |
 |---|---|
-| R Rust | 58 |
-| J JavaScript / TypeScript | 69 |
+| W Core Wasm 3.0, the machine domain | 12 |
+| E Compile edges from the source domains to wasm | 7 |
+| R Rust MIR, a source domain | 58 |
+| J ECMA-262 and TypeScript, a source domain | 69 |
 | M The machine (core, linker, loading, app, proofs, tools) | 33 |
 | U The UOR mapping: canonical form, κ, projection, trace, register | 9 |
-| **Total** | **169** |
+| **Total** | **188** |
 
 Where the audit stands now, by row of each spec (n/a rows are MIR variants that cannot occur in the
 phase uor-x reads, or that rustc has removed):
@@ -102,12 +132,41 @@ phase uor-x reads, or that rustc has removed):
 | ECMA-262 + TS | 183 | 80 | 40 | 63 | 0 |
 | Machine paths | 129 | 74 | 29 | 26 | 0 |
 
-Of the 169 items below, the 160 in R, J and M are those partial and missing rows merged by the work that closes them; the 9 in U come from UOR's mapping requirements. Each group
+Of the 188 items below, the 160 in R, J and M are those partial and missing rows merged by the work that closes them; the 9 in U come from UOR's mapping requirements, and the 19 in W and E from the wasm floor. Each group
 can go to its own thread. The dependencies between groups are noted where they exist.
 
 ---
 
-## R. Rust
+## W. Core Wasm 3.0, the machine domain
+
+- [ ] W1 Pin the authority: the WebAssembly spec repository at a commit, with SpecTec's sources and the core test suite, and a drift check against it.
+- [ ] W2 Generate the register (U1) from SpecTec's AST: every syntax form, instruction, validation rule and execution rule as a unit with one status.
+- [ ] W3 A LexLean model of the abstract syntax and binary format (decoding and encoding), total, generated from or checked against SpecTec.
+- [ ] W4 Validation: the type system, as a LexLean decision procedure, for every rule in the register.
+- [ ] W5 Execution: every instruction (numeric, vector/SIMD, reference, GC structs and arrays, tables, memory incl. memory64 and multi-memory, control incl. tail calls and exception handling), as one total evaluator.
+- [ ] W6 Instantiation and linking: imports, exports, start, element and data segments; linking named modules as wasm-merge does, so uor-x's own linker (M3) is this model.
+- [ ] W7 The deterministic profile: NaN canonicalisation and relaxed-SIMD choice 0, so every run has one answer.
+- [ ] W8 The official test suite run against the model as a check (all 62,765 assertions), with every failure a defect in the model.
+- [ ] W9 A canonical form of wasm modules for meaning κ: rewrites (dead code, local renaming, block normalisation and others) each proved to keep the module's meaning in W5.
+- [ ] W10 The computation object: (guest κ, request) linked into a zero-import module, its κ, and its response, as κ objects; the linked file as a derived artifact.
+- [ ] W11 Imports as the host boundary: every import a guest may have (WASI or Prism worlds) mapped to an effect op with an answerer or a typed refusal (with M2.1).
+- [ ] W12 The model runs on Verdant beside native execution, and agreement between the two is checked per run, as jets are checked against their definitions.
+
+Threads and shared memory are not part of Wasm 3.0 and are out of this domain until the spec includes them.
+
+## E. Compile edges from the source domains to wasm
+
+- [ ] E1 The Rust edge: rustc's wasm targets pinned (wasm32-unknown-unknown for import-free guests, a WASI target where std's system layer is needed), with toolchain version and flags recorded in the κ of everything compiled.
+- [ ] E2 std's system layer through the edge: every WASI import std makes is an effect in W11 (replaces R7.2 for the executable meaning).
+- [ ] E3 The JS edge: a JS engine compiled to wasm as a pinned guest, with the program as its request. Executable JS meaning is that engine's until E5 checks it against J.
+- [ ] E4 The LexLean edge: LexLean production to Rust to wasm, recorded as a chain of certified steps (certificates A, B, E, then E1).
+- [ ] E5 Checking an edge per program: the source model (R or J) and the wasm model (W) agree on the program's result and effects, run on Verdant. A program is in tier T2 only through a checked edge.
+- [ ] E6 Equivalence edges between a source-domain κ and a wasm κ, as κ objects (with U5).
+- [ ] E7 Projection back across an edge: from a wasm κ to the source κ it was compiled from (with U6).
+
+## R. Rust MIR, a source domain
+
+These items give Rust its source meaning. With the wasm floor, a Rust program runs through E1 without them; they remain what E5 checks the compiled program against.
 
 ### R1. Memory: allocations, bytes and provenance (blocks R2, R3, R7)
 
@@ -205,7 +264,9 @@ Today about 80 are modelled and an unknown one is `unlinked` (`Mir:2722`). Gener
 
 ---
 
-## J. JavaScript and TypeScript
+## J. ECMA-262 and TypeScript, a source domain
+
+These items give JS its source meaning. Through E3 a JS program runs on an engine guest without them; they remain what E5 checks that engine's results against.
 
 ### J1. Lower ES2025 directly, not TypeScript's ES5 emit
 
@@ -363,7 +424,7 @@ What makes the grounding map (R, J, M) a mapping onto the Atlas in UOR's sense.
 
 - [ ] U1 A register over every unit of each authority: every MIR variant, intrinsic, lang item and std system call, and every ECMA-262 clause, each with one status (live, n/a with its reason, retracted). Generated from the authority itself (as `spec.rs` is from rustc), not written by hand, with a drift check. This turns this document into an audit.
 - [ ] U2 A two-way audit, as LexLean's audit of its UOR Atlas example does: every live unit has exactly one declaration in the model, every declaration answers to a unit, and the build fails otherwise. Completeness is then the audit passing, not a reading of this list.
-- [ ] U3 The canonical form of the program domain: core's normal form, by rewriting with the laws in `UorXCore.Laws`, alpha-normal (no binder names or fresh ids), with the rule set named in the form. Each rewrite proved to keep meaning.
+- [ ] U3 The canonical form of the source domains: core's normal form (the wasm domain's is W9), by rewriting with the laws in `UorXCore.Laws`, alpha-normal (no binder names or fresh ids), with the rule set named in the form. Each rewrite proved to keep meaning.
 - [ ] U4 κ at tier T2: the κ of a program is the hash of its canonical form, so programs equal under the laws share one κ. Today's κ (BLAKE3 over a definition's closure, docs/kappa-root.md) is tier T1, the form. Keep both, as form κ and meaning κ, with the hash and the model named in the κ, in uor-addr's prefixed form.
 - [ ] U5 Proven equivalence edges as κ objects: a proof that two canonical forms mean the same, addressed by κ, for meanings the normal form does not join (including edges to other domains' forms, such as LCNF).
 - [ ] U6 A projection back from the canonical form, with round-trip coherence proved: from a κ object to the source domain (MIR, JS) and back to the same κ.
@@ -381,4 +442,6 @@ through uor-foundation's operations when that lands.
 * M1 and M2 come first for the machine. J7.1, R7.2 and M4.8 rest on them.
 * J1 is the largest JS item and is independent of the rest. J5 (RegExp) and J6 (BigInt, binary data) are independent and can start at once.
 * M4 can run beside everything else, except M4.8 after M1.3.
-* U1 and U2 come first of all: they make the R and J lists mechanical. U3 needs M4.1 to M4.3, U4 needs U3, U5 and U6 need U4, and U7 needs M2.1.
+* W1 to W3 and U1, U2 come first of all: the pinned spec, the register from SpecTec's AST and the audit. W4 to W8 follow; W9 and W10 need W5.
+* E1 and E3 can run now on what exists; E5 needs W5 and the matching source model.
+* U1 and U2 also make the R and J lists mechanical. U3 needs M4.1 to M4.3, U4 needs U3, U5 and U6 need U4, and U7 needs M2.1.
