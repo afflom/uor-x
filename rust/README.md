@@ -6,7 +6,7 @@ Rust enters as MIR (rustc's typed, lowered IR) and is lowered into `core`.
 | --- | --- |
 | `UorXRust.Mir` | UORust's `Mir.lex.tex` (f4332bf), adapted to uor-x (fuel only in the run, worklists bounded by their data, widths from the program, floats from `UorXCore.Float`): the MIR syntax datatype and UORust's own fuelled evaluator, kept as the reference the lowering is checked against, and as the home of Rust's own semantics (layouts, byte encodings, transmutes, intrinsics, exposed provenance, constant pinning). |
 | `UorXRust.Lower` | `lower : Mir.Program -> UorXCore.Syntax.Program`, total by structural recursion. Language-neutral MIR forms become core constructs; the Rust-specific ones become `native "rust.step"`. |
-| `UorXRust.Natives` | `natives mir call : Native`, Rust's answer to a core `Outcome.native` stop (first-order, and reading no fuel); `rustStep`, one step of Rust: core's `stepStore`, with a native stop answered at once and a call of a body the lowered program lacks but the MIR program has lowered then and stepped again (`Stepped`: the program, grown, and the outcome); `runWith` and `runRust`, the run over that step, from the entry body alone, so a run lowers only the bodies it calls; `observe` (core outcome back to a MIR outcome; a `uor.load` effect reads as `unlinked path`) and `evaluate`, the MIR evaluator through core; `continueLoad fuel mir program body store`, the answer to `uor.load [text path]`: the `Mir.Body` from the store joins both programs and the run goes on. A Mir step inside a native that misses a body stops with `uor.load` too. |
+| `UorXRust.Natives` | `natives mir call : Native`, Rust's answer to a core `Outcome.native` stop (first-order, and reading no fuel); `rustTurn`, one step of Rust on core's held top frame (`Eval::stepFrame`), with a native stop answered at once (`Eval::nativeMoved`) and a call of a body the lowered program lacks but the MIR program has lowered then and stepped again; it gives the next `Turn` (`step`: the program, grown, the store, the held frame and its block; `spend`: what the next unit of fuel gives; `stop`: the outcome), so the store is folded only where core folds it; `runTurn` and `runRust`, the run over those turns, from the entry body alone, so a run lowers only the bodies it calls; `observe` (core outcome back to a MIR outcome; a `uor.load` effect reads as `unlinked path`) and `evaluate`, the MIR evaluator through core; `continueLoad fuel mir program body store`, the answer to `uor.load [text path]`: the `Mir.Body` from the store joins both programs and the run goes on. A Mir step inside a native that misses a body stops with `uor.load` too. |
 | `UorXRust.Testing` | `runOne`, `runTests` and `failing`: a unit's `#[test]`s (`Structure.Test`) run through `runRust`, read by `UorXCore.Census.passes`; the records `Case` (name, body, arguments) and `Fixture` (name, program, cases, tests) that list the fixtures. |
 | `UorXRust.Smoke` | Three identity theorems on a small program, `Natives::evaluate f p path args = Mir::evaluate f p path args`, proved by `reflexivity{}` (kernel evaluation). |
 | fixtures | Per fixture, `<Mod>Mir/` (the crate's bodies), `<Mod>Identity` (its programs and cases), `<Mod>Unit` (a unit's tests and structure) and `<Mod>Theorems` (the identity theorems and the tests that pass); `RustLibrary/` (the library bodies they reach); `RustFixtures` (every fixture, as the tally reads them). See below. |
@@ -104,8 +104,8 @@ projects over the same `src/`:
 * `lexlean.toml`, the model: `Mir`, `Lower`, `Natives`, `Testing`,
   `Smoke` (every module no fixture's data names as written for it). Its only theorems are `Smoke`'s; `lexlean verify`
   takes under a minute.
-* `laws.lexlean.toml`, the model and `RustLaws`: `runWithRunning` (a unit of
-  fuel is one `rustStep`) and `moreFuelKeepsRustsOutcome` (more fuel keeps
+* `laws.lexlean.toml`, the model and `RustLaws`: `runTurnStep` (a unit of
+  fuel is one `rustTurn`) and `moreFuelKeepsRustsOutcome` (more fuel keeps
   Rust's outcome, by induction on fuel as core's `moreFuelKeepsTheOutcome`).
   Its build root is `.lexlean-laws`.
 * `fixtures.lexlean.toml`, every module but `RustLaws`: the model and the
@@ -164,7 +164,7 @@ tally's outcome.
 
 ## Fuel
 
-Only the run reads fuel: one unit per step of `rustStep`. Mir's own worklists
+Only the run reads fuel: one unit per `rustTurn`, as one per step of core's `stepStore`. Mir's own worklists
 (transmute's encode and decode, pinning a constant, a Location's text) are
 bounded by their data: a layout's weight (`Mir.layoutWeight`, arrays counted
 by their length) and a value's size (`Mir.valueNodes`); a constant that

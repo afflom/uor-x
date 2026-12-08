@@ -465,76 +465,126 @@ definition{
       | UorXCore.Syntax::Value.uninit => (ctor Option.none [Mir::Body]))) else (ctor Option.none [Mir::Body]))
 }
 
-structure{
-  name: Stepped,
+definition{
+  name: unreadFuel,
+  parameters: [],
+  result: Nat,
+  body: 0
+}
+
+inductive{
+  name: Turn,
   type_parameters: [],
   parameters: [],
-  fields: [{name: program, type: UorXCore.Syntax::Program}, {name: outcome, type: UorXCore.Syntax::Outcome}]
+  constructors: [
+    {name: step, fields: [UorXCore.Syntax::Program, UorXCore.Syntax::Store, UorXCore.Syntax::Frame, UorXCore.Syntax::Block]},
+    {name: spend, fields: [UorXCore.Syntax::Outcome]},
+    {name: stop, fields: [UorXCore.Syntax::Outcome]}
+  ]
 }
 
 definition{
-  name: answered,
-  parameters: [mir : Mir::Program, outcome : UorXCore.Syntax::Outcome],
-  result: UorXCore.Syntax::Outcome,
-  body: (match outcome
-    | UorXCore.Syntax::Outcome.running s => outcome
-    | UorXCore.Syntax::Outcome.returned v => outcome
-    | UorXCore.Syntax::Outcome.raised v => outcome
-    | UorXCore.Syntax::Outcome.effect o a w => outcome
-    | UorXCore.Syntax::Outcome.native r c => (UorXCore.Eval::nativeAnswer r c (natives mir c))
-    | UorXCore.Syntax::Outcome.ub r => outcome
-    | UorXCore.Syntax::Outcome.undefined k => outcome
-    | UorXCore.Syntax::Outcome.unlinked p => outcome
-    | UorXCore.Syntax::Outcome.aborted => outcome
-    | UorXCore.Syntax::Outcome.exhausted => outcome)
+  name: turnAt,
+  parameters: [program : UorXCore.Syntax::Program, store : UorXCore.Syntax::Store, frame : UorXCore.Syntax::Frame],
+  result: Turn,
+  body: (match (UorXCore.Eval::blockOf frame)
+    | Option.none => (ctor Turn.spend (UorXCore.Eval::missingBlock))
+    | Option.some block => (ctor Turn.step program store frame block))
 }
 
 definition{
-  name: rustStep,
-  parameters: [mir : Mir::Program, program : UorXCore.Syntax::Program, store : UorXCore.Syntax::Store],
-  result: Stepped,
-  body: (let outcome : UorXCore.Syntax::Outcome := (UorXCore.Eval::stepStore program store); (match outcome
-    | UorXCore.Syntax::Outcome.running s => (record Stepped {program := program, outcome := outcome})
-    | UorXCore.Syntax::Outcome.returned v => (record Stepped {program := program, outcome := outcome})
-    | UorXCore.Syntax::Outcome.raised v => (record Stepped {program := program, outcome := outcome})
-    | UorXCore.Syntax::Outcome.effect o a w => (match (loadable mir o a)
-      | Option.none => (record Stepped {program := program, outcome := outcome})
-      | Option.some found => (let grown : UorXCore.Syntax::Program := (UorXCore.Eval::withBody program (Lower::bodyTo mir found)); (record Stepped {program := grown, outcome := (answered mir (UorXCore.Eval::stepStore grown w))})))
-    | UorXCore.Syntax::Outcome.native r c => (record Stepped {program := program, outcome := (answered mir outcome)})
-    | UorXCore.Syntax::Outcome.ub r => (record Stepped {program := program, outcome := outcome})
-    | UorXCore.Syntax::Outcome.undefined k => (record Stepped {program := program, outcome := outcome})
-    | UorXCore.Syntax::Outcome.unlinked p => (record Stepped {program := program, outcome := outcome})
-    | UorXCore.Syntax::Outcome.aborted => (record Stepped {program := program, outcome := outcome})
-    | UorXCore.Syntax::Outcome.exhausted => (record Stepped {program := program, outcome := outcome})))
+  name: turnOf,
+  parameters: [program : UorXCore.Syntax::Program, store : UorXCore.Syntax::Store],
+  result: Turn,
+  body: (match (UorXCore.Eval::loadTop store)
+    | UorXCore.Eval::Loaded.stop outcome => (ctor Turn.spend outcome)
+    | UorXCore.Eval::Loaded.found frame block => (ctor Turn.step program store frame block))
 }
 
 definition{
-  name: runWith,
-  parameters: [fuel : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program, outcome : UorXCore.Syntax::Outcome],
+  name: answeredTurn,
+  parameters: [program : UorXCore.Syntax::Program, moved : UorXCore.Eval::Moved],
+  result: Turn,
+  body: (match moved
+    | UorXCore.Eval::Moved.advanced store frame => (turnAt program store frame)
+    | UorXCore.Eval::Moved.jumped store frame => (turnAt program store frame)
+    | UorXCore.Eval::Moved.stop outcome => (match outcome
+      | UorXCore.Syntax::Outcome.running next => (turnOf program next)
+      | UorXCore.Syntax::Outcome.returned v => (ctor Turn.stop outcome)
+      | UorXCore.Syntax::Outcome.raised v => (ctor Turn.stop outcome)
+      | UorXCore.Syntax::Outcome.effect o a w => (ctor Turn.stop outcome)
+      | UorXCore.Syntax::Outcome.native r c => (ctor Turn.stop outcome)
+      | UorXCore.Syntax::Outcome.ub r => (ctor Turn.stop outcome)
+      | UorXCore.Syntax::Outcome.undefined k => (ctor Turn.stop outcome)
+      | UorXCore.Syntax::Outcome.unlinked p => (ctor Turn.stop outcome)
+      | UorXCore.Syntax::Outcome.aborted => (ctor Turn.stop outcome)
+      | UorXCore.Syntax::Outcome.exhausted => (ctor Turn.stop outcome)))
+}
+
+definition{
+  name: steppedTurn,
+  parameters: [mir : Mir::Program, program : UorXCore.Syntax::Program, block : UorXCore.Syntax::Block, moved : UorXCore.Eval::Moved],
+  result: Turn,
+  body: (match moved
+    | UorXCore.Eval::Moved.advanced store frame => (ctor Turn.step program store frame block)
+    | UorXCore.Eval::Moved.jumped store frame => (turnAt program store frame)
+    | UorXCore.Eval::Moved.stop outcome => (match outcome
+      | UorXCore.Syntax::Outcome.running next => (turnOf program next)
+      | UorXCore.Syntax::Outcome.returned v => (ctor Turn.stop outcome)
+      | UorXCore.Syntax::Outcome.raised v => (ctor Turn.stop outcome)
+      | UorXCore.Syntax::Outcome.effect o a w => (ctor Turn.stop outcome)
+      | UorXCore.Syntax::Outcome.native r c => (answeredTurn program (UorXCore.Eval::nativeMoved r c (natives mir c)))
+      | UorXCore.Syntax::Outcome.ub r => (ctor Turn.stop outcome)
+      | UorXCore.Syntax::Outcome.undefined k => (ctor Turn.stop outcome)
+      | UorXCore.Syntax::Outcome.unlinked p => (ctor Turn.stop outcome)
+      | UorXCore.Syntax::Outcome.aborted => (ctor Turn.stop outcome)
+      | UorXCore.Syntax::Outcome.exhausted => (ctor Turn.stop outcome)))
+}
+
+definition{
+  name: loadedTurn,
+  parameters: [mir : Mir::Program, program : UorXCore.Syntax::Program, waiting : UorXCore.Syntax::Store],
+  result: Turn,
+  body: (match (UorXCore.Eval::loadTop waiting)
+    | UorXCore.Eval::Loaded.stop outcome => (ctor Turn.stop outcome)
+    | UorXCore.Eval::Loaded.found frame block => (steppedTurn mir program block (UorXCore.Eval::stepFrame (unreadFuel) program waiting frame block)))
+}
+
+definition{
+  name: rustTurn,
+  parameters: [mir : Mir::Program, program : UorXCore.Syntax::Program, store : UorXCore.Syntax::Store, frame : UorXCore.Syntax::Frame, block : UorXCore.Syntax::Block],
+  result: Turn,
+  body: (match (UorXCore.Eval::stepFrame (unreadFuel) program store frame block)
+    | UorXCore.Eval::Moved.advanced after next => (ctor Turn.step program after next block)
+    | UorXCore.Eval::Moved.jumped after next => (turnAt program after next)
+    | UorXCore.Eval::Moved.stop outcome => (match outcome
+      | UorXCore.Syntax::Outcome.effect o a w => (match (loadable mir o a)
+        | Option.none => (ctor Turn.stop outcome)
+        | Option.some found => (loadedTurn mir (UorXCore.Eval::withBody program (Lower::bodyTo mir found)) w))
+      | UorXCore.Syntax::Outcome.running next => (turnOf program next)
+      | UorXCore.Syntax::Outcome.returned v => (ctor Turn.stop outcome)
+      | UorXCore.Syntax::Outcome.raised v => (ctor Turn.stop outcome)
+      | UorXCore.Syntax::Outcome.native r c => (answeredTurn program (UorXCore.Eval::nativeMoved r c (natives mir c)))
+      | UorXCore.Syntax::Outcome.ub r => (ctor Turn.stop outcome)
+      | UorXCore.Syntax::Outcome.undefined k => (ctor Turn.stop outcome)
+      | UorXCore.Syntax::Outcome.unlinked p => (ctor Turn.stop outcome)
+      | UorXCore.Syntax::Outcome.aborted => (ctor Turn.stop outcome)
+      | UorXCore.Syntax::Outcome.exhausted => (ctor Turn.stop outcome)))
+}
+
+definition{
+  name: runTurn,
+  parameters: [fuel : Nat, mir : Mir::Program, turn : Turn],
   result: UorXCore.Syntax::Outcome,
   body: (match fuel
-    | Nat.zero => (match outcome
-      | UorXCore.Syntax::Outcome.running s => (ctor UorXCore.Syntax::Outcome.exhausted)
-      | UorXCore.Syntax::Outcome.returned v => outcome
-      | UorXCore.Syntax::Outcome.raised v => outcome
-      | UorXCore.Syntax::Outcome.effect o a w => outcome
-      | UorXCore.Syntax::Outcome.native r c => outcome
-      | UorXCore.Syntax::Outcome.ub r => outcome
-      | UorXCore.Syntax::Outcome.undefined k => outcome
-      | UorXCore.Syntax::Outcome.unlinked p => outcome
-      | UorXCore.Syntax::Outcome.aborted => outcome
-      | UorXCore.Syntax::Outcome.exhausted => outcome)
-    | Nat.succ rest => (match outcome
-      | UorXCore.Syntax::Outcome.running s => (let next : Stepped := (rustStep mir program s); (runWith rest mir (project next program) (project next outcome)))
-      | UorXCore.Syntax::Outcome.returned v => outcome
-      | UorXCore.Syntax::Outcome.raised v => outcome
-      | UorXCore.Syntax::Outcome.effect o a w => outcome
-      | UorXCore.Syntax::Outcome.native r c => outcome
-      | UorXCore.Syntax::Outcome.ub r => outcome
-      | UorXCore.Syntax::Outcome.undefined k => outcome
-      | UorXCore.Syntax::Outcome.unlinked p => outcome
-      | UorXCore.Syntax::Outcome.aborted => outcome
-      | UorXCore.Syntax::Outcome.exhausted => outcome)),
+    | Nat.zero => (match turn
+      | Turn.step program store frame block => (ctor UorXCore.Syntax::Outcome.exhausted)
+      | Turn.spend outcome => (ctor UorXCore.Syntax::Outcome.exhausted)
+      | Turn.stop outcome => outcome)
+    | Nat.succ rest => (match turn
+      | Turn.step program store frame block => (runTurn rest mir (rustTurn mir program store frame block))
+      | Turn.spend outcome => outcome
+      | Turn.stop outcome => outcome)),
   recursive_argument: fuel
 }
 
@@ -544,7 +594,7 @@ definition{
   result: UorXCore.Syntax::Outcome,
   body: (match (Mir::findBody (project mir bodies) path)
     | Option.none => (ctor UorXCore.Syntax::Outcome.unlinked path)
-    | Option.some found => (let callee : UorXCore.Syntax::Body := (Lower::bodyTo mir found); (let program : UorXCore.Syntax::Program := (Lower::programWith mir (cons callee (nil UorXCore.Syntax::Body))); (runWith fuel mir program (ctor UorXCore.Syntax::Outcome.running (UorXCore.Eval::initialStore program callee args))))))
+    | Option.some found => (let callee : UorXCore.Syntax::Body := (Lower::bodyTo mir found); (let program : UorXCore.Syntax::Program := (Lower::programWith mir (cons callee (nil UorXCore.Syntax::Body))); (runTurn fuel mir (turnOf program (UorXCore.Eval::initialStore program callee args))))))
 }
 
 definition{
@@ -558,7 +608,7 @@ definition{
   name: continueLoad,
   parameters: [fuel : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program, found : Mir::Body, store : UorXCore.Syntax::Store],
   result: UorXCore.Syntax::Outcome,
-  body: (let grown : Mir::Program := (withMirBody mir found); (let lowered : UorXCore.Syntax::Program := (UorXCore.Eval::withBody program (Lower::bodyTo grown found)); (runWith fuel grown lowered (ctor UorXCore.Syntax::Outcome.running store))))
+  body: (let grown : Mir::Program := (withMirBody mir found); (runTurn fuel grown (turnOf (UorXCore.Eval::withBody program (Lower::bodyTo grown found)) store)))
 }
 
 definition{

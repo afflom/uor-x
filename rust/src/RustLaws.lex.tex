@@ -8,133 +8,43 @@
 \title{-}
 \begin{semanticmodule}
 theorem{
-  name: runWithRunning,
-  parameters: [rest : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program, store : UorXCore.Syntax::Store],
-  statement: ((Natives::runWith (rest + 1) mir program (ctor UorXCore.Syntax::Outcome.running store)) = (Natives::runWith rest mir (project (Natives::rustStep mir program store) program) (project (Natives::rustStep mir program store) outcome))),
-  proof: simplify{definitions: [Natives::runWith]},
-  axioms: [propext]
-}
-
-theorem{
-  name: runWithReturned,
-  parameters: [fuel : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program, value : UorXCore.Syntax::Value],
-  statement: ((Natives::runWith fuel mir program (ctor UorXCore.Syntax::Outcome.returned value)) = (ctor UorXCore.Syntax::Outcome.returned value)),
+  name: settleSame,
+  parameters: [outcome : UorXCore.Syntax::Outcome],
+  statement: ((UorXCore.Laws::settle outcome outcome) = outcome),
   proof: cases{
     branches: [
-      {proof: simplify{definitions: [Natives::runWith]}, binders: [], constructor: zero},
-      {proof: simplify{definitions: [Natives::runWith]}, binders: [rest], constructor: succ}
+      {proof: simplify{definitions: [UorXCore.Laws::settle]}, binders: [store], constructor: running},
+      {proof: simplify{definitions: [UorXCore.Laws::settle]}, binders: [value], constructor: returned},
+      {proof: simplify{definitions: [UorXCore.Laws::settle]}, binders: [value], constructor: raised},
+      {proof: simplify{definitions: [UorXCore.Laws::settle]}, binders: [operation, args, waiting], constructor: effect},
+      {proof: simplify{definitions: [UorXCore.Laws::settle]}, binders: [resumption, call], constructor: native},
+      {proof: simplify{definitions: [UorXCore.Laws::settle]}, binders: [reason], constructor: ub},
+      {proof: simplify{definitions: [UorXCore.Laws::settle]}, binders: [kind], constructor: undefined},
+      {proof: simplify{definitions: [UorXCore.Laws::settle]}, binders: [path], constructor: unlinked},
+      {proof: simplify{definitions: [UorXCore.Laws::settle]}, binders: [], constructor: aborted},
+      {proof: simplify{definitions: [UorXCore.Laws::settle]}, binders: [], constructor: exhausted}
     ],
-    scrutinee: fuel
+    scrutinee: outcome
   },
   axioms: [propext]
 }
 
 theorem{
-  name: runWithRaised,
-  parameters: [fuel : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program, value : UorXCore.Syntax::Value],
-  statement: ((Natives::runWith fuel mir program (ctor UorXCore.Syntax::Outcome.raised value)) = (ctor UorXCore.Syntax::Outcome.raised value)),
-  proof: cases{
-    branches: [
-      {proof: simplify{definitions: [Natives::runWith]}, binders: [], constructor: zero},
-      {proof: simplify{definitions: [Natives::runWith]}, binders: [rest], constructor: succ}
-    ],
-    scrutinee: fuel
-  },
+  name: runTurnStep,
+  parameters: [rest : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program, store : UorXCore.Syntax::Store, frame : UorXCore.Syntax::Frame, block : UorXCore.Syntax::Block],
+  statement: ((Natives::runTurn (rest + 1) mir (ctor Natives::Turn.step program store frame block)) = (Natives::runTurn rest mir (Natives::rustTurn mir program store frame block))),
+  proof: simplify{definitions: [Natives::runTurn]},
   axioms: [propext]
 }
 
 theorem{
-  name: runWithEffect,
-  parameters: [fuel : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program, operation : String, args : (List UorXCore.Syntax::Value), waiting : UorXCore.Syntax::Store],
-  statement: ((Natives::runWith fuel mir program (ctor UorXCore.Syntax::Outcome.effect operation args waiting)) = (ctor UorXCore.Syntax::Outcome.effect operation args waiting)),
+  name: runTurnStop,
+  parameters: [fuel : Nat, mir : Mir::Program, outcome : UorXCore.Syntax::Outcome],
+  statement: ((Natives::runTurn fuel mir (ctor Natives::Turn.stop outcome)) = outcome),
   proof: cases{
     branches: [
-      {proof: simplify{definitions: [Natives::runWith]}, binders: [], constructor: zero},
-      {proof: simplify{definitions: [Natives::runWith]}, binders: [rest], constructor: succ}
-    ],
-    scrutinee: fuel
-  },
-  axioms: [propext]
-}
-
-theorem{
-  name: runWithNative,
-  parameters: [fuel : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program, resumption : UorXCore.Syntax::Resumption, call : UorXCore.Syntax::NativeCall],
-  statement: ((Natives::runWith fuel mir program (ctor UorXCore.Syntax::Outcome.native resumption call)) = (ctor UorXCore.Syntax::Outcome.native resumption call)),
-  proof: cases{
-    branches: [
-      {proof: simplify{definitions: [Natives::runWith]}, binders: [], constructor: zero},
-      {proof: simplify{definitions: [Natives::runWith]}, binders: [rest], constructor: succ}
-    ],
-    scrutinee: fuel
-  },
-  axioms: [propext]
-}
-
-theorem{
-  name: runWithUb,
-  parameters: [fuel : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program, reason : String],
-  statement: ((Natives::runWith fuel mir program (ctor UorXCore.Syntax::Outcome.ub reason)) = (ctor UorXCore.Syntax::Outcome.ub reason)),
-  proof: cases{
-    branches: [
-      {proof: simplify{definitions: [Natives::runWith]}, binders: [], constructor: zero},
-      {proof: simplify{definitions: [Natives::runWith]}, binders: [rest], constructor: succ}
-    ],
-    scrutinee: fuel
-  },
-  axioms: [propext]
-}
-
-theorem{
-  name: runWithUndefined,
-  parameters: [fuel : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program, kind : String],
-  statement: ((Natives::runWith fuel mir program (ctor UorXCore.Syntax::Outcome.undefined kind)) = (ctor UorXCore.Syntax::Outcome.undefined kind)),
-  proof: cases{
-    branches: [
-      {proof: simplify{definitions: [Natives::runWith]}, binders: [], constructor: zero},
-      {proof: simplify{definitions: [Natives::runWith]}, binders: [rest], constructor: succ}
-    ],
-    scrutinee: fuel
-  },
-  axioms: [propext]
-}
-
-theorem{
-  name: runWithUnlinked,
-  parameters: [fuel : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program, path : String],
-  statement: ((Natives::runWith fuel mir program (ctor UorXCore.Syntax::Outcome.unlinked path)) = (ctor UorXCore.Syntax::Outcome.unlinked path)),
-  proof: cases{
-    branches: [
-      {proof: simplify{definitions: [Natives::runWith]}, binders: [], constructor: zero},
-      {proof: simplify{definitions: [Natives::runWith]}, binders: [rest], constructor: succ}
-    ],
-    scrutinee: fuel
-  },
-  axioms: [propext]
-}
-
-theorem{
-  name: runWithAborted,
-  parameters: [fuel : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program],
-  statement: ((Natives::runWith fuel mir program (ctor UorXCore.Syntax::Outcome.aborted)) = (ctor UorXCore.Syntax::Outcome.aborted)),
-  proof: cases{
-    branches: [
-      {proof: simplify{definitions: [Natives::runWith]}, binders: [], constructor: zero},
-      {proof: simplify{definitions: [Natives::runWith]}, binders: [rest], constructor: succ}
-    ],
-    scrutinee: fuel
-  },
-  axioms: [propext]
-}
-
-theorem{
-  name: runWithExhausted,
-  parameters: [fuel : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program],
-  statement: ((Natives::runWith fuel mir program (ctor UorXCore.Syntax::Outcome.exhausted)) = (ctor UorXCore.Syntax::Outcome.exhausted)),
-  proof: cases{
-    branches: [
-      {proof: simplify{definitions: [Natives::runWith]}, binders: [], constructor: zero},
-      {proof: simplify{definitions: [Natives::runWith]}, binders: [rest], constructor: succ}
+      {proof: simplify{definitions: [Natives::runTurn]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [Natives::runTurn]}, binders: [rest], constructor: succ}
     ],
     scrutinee: fuel
   },
@@ -143,25 +53,18 @@ theorem{
 
 theorem{
   name: moreFuelKeepsRustsOutcome,
-  parameters: [extra : Nat, fuel : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program, outcome : UorXCore.Syntax::Outcome],
-  statement: ((UorXCore.Laws::settle (Natives::runWith fuel mir program outcome) (Natives::runWith (UorXCore.Laws::plus extra fuel) mir program outcome)) = (Natives::runWith (UorXCore.Laws::plus extra fuel) mir program outcome)),
+  parameters: [extra : Nat, fuel : Nat, mir : Mir::Program, turn : Natives::Turn],
+  statement: ((UorXCore.Laws::settle (Natives::runTurn fuel mir turn) (Natives::runTurn (UorXCore.Laws::plus extra fuel) mir turn)) = (Natives::runTurn (UorXCore.Laws::plus extra fuel) mir turn)),
   proof: induction{
     branches: [
       {
         proof: cases{
           branches: [
-            {proof: simplify{definitions: [Natives::runWith, UorXCore.Laws::plus, UorXCore.Laws::settle]}, binders: [store], constructor: running},
-            {proof: simplify{definitions: [runWithReturned, Natives::runWith, UorXCore.Laws::plus, UorXCore.Laws::settle]}, binders: [value], constructor: returned},
-            {proof: simplify{definitions: [runWithRaised, Natives::runWith, UorXCore.Laws::plus, UorXCore.Laws::settle]}, binders: [value], constructor: raised},
-            {proof: simplify{definitions: [runWithEffect, Natives::runWith, UorXCore.Laws::plus, UorXCore.Laws::settle]}, binders: [operation, args, waiting], constructor: effect},
-            {proof: simplify{definitions: [runWithNative, Natives::runWith, UorXCore.Laws::plus, UorXCore.Laws::settle]}, binders: [resumption, call], constructor: native},
-            {proof: simplify{definitions: [runWithUb, Natives::runWith, UorXCore.Laws::plus, UorXCore.Laws::settle]}, binders: [reason], constructor: ub},
-            {proof: simplify{definitions: [runWithUndefined, Natives::runWith, UorXCore.Laws::plus, UorXCore.Laws::settle]}, binders: [kind], constructor: undefined},
-            {proof: simplify{definitions: [runWithUnlinked, Natives::runWith, UorXCore.Laws::plus, UorXCore.Laws::settle]}, binders: [path], constructor: unlinked},
-            {proof: simplify{definitions: [runWithAborted, Natives::runWith, UorXCore.Laws::plus, UorXCore.Laws::settle]}, binders: [], constructor: aborted},
-            {proof: simplify{definitions: [runWithExhausted, Natives::runWith, UorXCore.Laws::plus, UorXCore.Laws::settle]}, binders: [], constructor: exhausted}
+            {proof: simplify{definitions: [Natives::runTurn, UorXCore.Laws::plus, UorXCore.Laws::settle]}, binders: [program, store, frame, block], constructor: step},
+            {proof: simplify{definitions: [Natives::runTurn, UorXCore.Laws::plus, UorXCore.Laws::settle]}, binders: [outcome], constructor: spend},
+            {proof: simplify{definitions: [runTurnStop, settleSame, Natives::runTurn, UorXCore.Laws::plus]}, binders: [outcome], constructor: stop}
           ],
-          scrutinee: outcome
+          scrutinee: turn
         },
         binders: [],
         constructor: zero
@@ -169,24 +72,17 @@ theorem{
       {
         proof: cases{
           branches: [
-            {proof: simplify{definitions: [hypothesis, Natives::runWith, UorXCore.Laws::plus]}, binders: [store], constructor: running},
-            {proof: simplify{definitions: [runWithReturned, Natives::runWith, UorXCore.Laws::plus, UorXCore.Laws::settle]}, binders: [value], constructor: returned},
-            {proof: simplify{definitions: [runWithRaised, Natives::runWith, UorXCore.Laws::plus, UorXCore.Laws::settle]}, binders: [value], constructor: raised},
-            {proof: simplify{definitions: [runWithEffect, Natives::runWith, UorXCore.Laws::plus, UorXCore.Laws::settle]}, binders: [operation, args, waiting], constructor: effect},
-            {proof: simplify{definitions: [runWithNative, Natives::runWith, UorXCore.Laws::plus, UorXCore.Laws::settle]}, binders: [resumption, call], constructor: native},
-            {proof: simplify{definitions: [runWithUb, Natives::runWith, UorXCore.Laws::plus, UorXCore.Laws::settle]}, binders: [reason], constructor: ub},
-            {proof: simplify{definitions: [runWithUndefined, Natives::runWith, UorXCore.Laws::plus, UorXCore.Laws::settle]}, binders: [kind], constructor: undefined},
-            {proof: simplify{definitions: [runWithUnlinked, Natives::runWith, UorXCore.Laws::plus, UorXCore.Laws::settle]}, binders: [path], constructor: unlinked},
-            {proof: simplify{definitions: [runWithAborted, Natives::runWith, UorXCore.Laws::plus, UorXCore.Laws::settle]}, binders: [], constructor: aborted},
-            {proof: simplify{definitions: [runWithExhausted, Natives::runWith, UorXCore.Laws::plus, UorXCore.Laws::settle]}, binders: [], constructor: exhausted}
+            {proof: simplify{definitions: [hypothesis, Natives::runTurn, UorXCore.Laws::plus]}, binders: [program, store, frame, block], constructor: step},
+            {proof: simplify{definitions: [settleSame, Natives::runTurn, UorXCore.Laws::plus]}, binders: [outcome], constructor: spend},
+            {proof: simplify{definitions: [runTurnStop, settleSame, Natives::runTurn, UorXCore.Laws::plus]}, binders: [outcome], constructor: stop}
           ],
-          scrutinee: outcome
+          scrutinee: turn
         },
         binders: [rest, hypothesis],
         constructor: succ
       }
     ],
-    generalizing: [outcome, program],
+    generalizing: [turn],
     scrutinee: fuel
   },
   axioms: [propext]
