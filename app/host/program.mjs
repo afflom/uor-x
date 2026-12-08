@@ -8,14 +8,17 @@
 // The layout, word by word: the header (the magic, the number of functions, the entry, function 0, where the
 // functions start, where the nodes start, where the auxiliary words start, where the byte pool starts, the total, and
 // the session's step and initial state functions, each its index plus one, 0 when the model offers no session
-// (`sessionOf`)); then each function's words (parameters, slots, body node, and `linked`, 1: its code is here), the
-// auxiliary words, each node's words (kind, x, y, z), and the pool. A node names a node by its index, an auxiliary
-// word (a list of parts, a record's fields, a match's branches) by its position among the auxiliary words, and pool
-// bytes by their offset in the pool: positions in each table, so code a link patch appends at the tables' ends
-// (format.json `program.link`, which the guest's holo_link applies) is named as the program's own. A constant is a NUM node whose x is its magnitude's offset in the pool, y its length
-// in bytes (least significant first) and z 1 when it is negative. A VAR node's x is its slot, and its y `last` when it
-// is the slot's last read on every path from it (`markLastReads`), so the guest moves the value out rather than
-// sharing it.
+// (`sessionOf`)); then each function's words (parameters, slots, body node, and whether its code is linked), the
+// auxiliary words, each node's words (kind, x, y, z), and the pool. A node is named by its position among the nodes,
+// an auxiliary word by its position among the auxiliary words. A constant is a NUM node whose x is its magnitude's
+// offset in the pool, y its length in bytes (least significant first) and z 1 when it is negative. A VAR node's x is
+// its slot, and its y `last` when it is the slot's last read on every path from it (`markLastReads`), so the guest
+// moves the value out rather than sharing it.
+//
+// Code on demand: each function compiles to a code object of its own (`compileProgram`), position independent, and a
+// root's guests run a skeleton program (`skeletonProgram`) that links none of it; a run links a function's code when
+// it first calls it, by a link patch (`linkPatch`) that places the code at the ends of the guest's tables. A program
+// with every function linked (`encodeProgram`) is the same code objects placed one after another.
 //
 // A call whose arguments are all constants, to a definition whose result is a number, bytes, a string or a
 // truth value, is replaced by its value (`constantOf`): the language is pure and total, so the value is what
@@ -86,9 +89,11 @@ const entryOf = (table, parts) => FORMAT.program.words[table].map((part) => {
 // The program's magic, its first word, read as app/guest reads it.
 const MAGIC = new DataView(magicOf(FORMAT.program).buffer).getUint32(0, true);
 const KIND = numbered(FORMAT.program.numbers.kind);
-// A function's `linked` word (format.json `program.words.function`) when its code is in the program, as every
-// function's is in a program encodeProgram writes; 0 says a link patch gives it on demand (format.json `program.link`).
-export const LINKED = 1;
+// A function's `linked` word (format.json `program.words.function`): LINKED when its code is in the program, as every
+// function's is in a program encodeProgram writes; UNLINKED when a link patch gives it on demand (format.json
+// `program.link`), as in a skeleton program.
+const LINKED = 1;
+const UNLINKED = 0;
 const TAG = numbered(FORMAT.program.numbers.tag);
 // A model's own constructors are numbered after the ones the guest knows.
 const FIRST_OWN_TAG = Object.keys(TAG).length;
@@ -286,12 +291,17 @@ export const JETS = Object.freeze({
 const JETTED = new Set(Object.values(JETS).map((j) => j.name).filter(Boolean));
 
 /**
- * The program of a model, as uor-x's guest reads it. Returns `{ bytes, functions, nodes, names, constructors, fields }`,
- * `names` the functions' in table order, `constructors` each constructor's qualified name by its tag and `fields` each
- * record field's name by its number: what a value the guest gives back (a session's state) names. `fold: false` folds
- * no call (`constantOf`), so every call runs on the guest: an equation's sides are evaluated there (host/equations.mjs).
+ * A model's functions compiled for uor-x's guest, each to a code object of its own (`codeObject`), with the numbering
+ * the whole program shares fixed: the functions' order, the constructors' tags and the record fields' numbers. Each
+ * function is compiled in its own node, auxiliary and pool spaces, each counted from 0, with every reference into them
+ * listed by kind, so a code object is position independent: `relocate` places it at the ends of a guest's tables.
+ * Returns `{ functions, entry, session, constructors, fields }`: `functions` each function's `{ name, parameters,
+ * slots, code }` in table order, `entry` the entry's index, `session` the session's `{ step, initial }` indices or
+ * null, `constructors` each constructor's qualified name by its tag and `fields` each record field's name by its
+ * number: what a value the guest gives back (a session's state) names. `fold: false` folds no call (`constantOf`), so
+ * every call runs on the guest: an equation's sides are evaluated there (host/equations.mjs).
  */
-export function encodeProgram(snapshot, { jets = JETS, fold = true } = {}) {
+export function compileProgram(snapshot, { jets = JETS, fold = true } = {}) {
   const program = modelProgram(snapshot);
   if (program.uncovered.length) refuse("guest.uncovered", `the model uses ${program.uncovered.join(", ")}, which is not run yet`);
   const { declared, resolve, constructorName } = program.reach;
@@ -343,14 +353,7 @@ export function encodeProgram(snapshot, { jets = JETS, fold = true } = {}) {
   for (let i = 0; i < order.length; i += 1) { const at = declared.get(order[i]); visit(at.d.body, at.module); }
   if (uncovered.size) refuse("guest.uncovered", `the model uses ${[...uncovered].sort().join(", ")}, which the evaluator guest does not run yet`);
 
-  // The header's words: the magic, the number of functions, the entry, where each table starts, the total, and the
-  // session's step and initial state.
-  const HEADER = wordsOf("header");
-  const auxBase = HEADER + wordsOf("function") * order.length;
-  const aux = [];
-  const nodes = [];
-  const pool = [];
-  const pooled = new Map();
+  // The numbering every function shares: a model's constructor tags and field numbers, each given when first used.
   const fields = new Map();
   const tags = new Map();
   const fieldId = (name) => { if (!fields.has(name)) fields.set(name, fields.size); return fields.get(name); };
@@ -359,37 +362,54 @@ export function encodeProgram(snapshot, { jets = JETS, fold = true } = {}) {
     if (!tags.has(name)) tags.set(name, FIRST_OWN_TAG + tags.size);
     return tags.get(name);
   };
-  const keep = (bytes) => {
-    const key = bytes.join(",");
-    if (!pooled.has(key)) { pooled.set(key, pool.length); pool.push(...bytes); }
-    return pooled.get(key);
-  };
-  const list = (words) => { const at = aux.length; aux.push(...words); return at; };
-  const emit = (kind, x = 0, y = 0, z = 0) => { nodes.push({ kind, x, y, z }); return nodes.length - 1; };
-  // A constant's magnitude, least significant byte first, as many bytes as it has.
-  const number = (text) => {
-    const value = BigInt(text);
-    const bytes = [];
-    for (let m = value < 0n ? -value : value; m > 0n; m >>= BYTE) bytes.push(Number(m & BYTE_MASK));
-    return emit(KIND.num, keep(bytes), bytes.length, value < 0n ? 1 : 0);
-  };
-
-  const constant = (value) => {
-    if (typeof value === "bigint") return number(value.toString());
-    if (typeof value === "boolean") return emit(KIND.bool, value ? 1 : 0);
-    if (typeof value === "string") { const bytes = [...new TextEncoder().encode(value)]; return emit(KIND.string, keep(bytes), bytes.length); }
-    const bytes = [...value];
-    return emit(KIND.bytes, keep(bytes), bytes.length);
-  };
-
-  // A constant definition a jet's `extra` names, `{ module, name }`, as its value: the model's, folded here.
-  const constantNamed = (definition, here) => {
-    const value = valueOf({ kind: "call", function: definition, arguments: [] }, here);
-    return value === undefined ? refuse("guest.program", `${definition.module}::${definition.name}, which a jet takes, is not a constant`) : constant(value);
-  };
 
   const functions = order.map((name) => {
     const { d, module: here } = declared.get(name);
+    // The function's own spaces: its auxiliary words, each with the kind of reference it is (`REFERENCE`), its
+    // nodes, and its pool, each byte string kept once.
+    const aux = [];
+    const auxRefers = [];
+    const nodes = [];
+    const pool = [];
+    const pooled = new Map();
+    const keep = (bytes) => {
+      const key = bytes.join(",");
+      if (!pooled.has(key)) { pooled.set(key, pool.length); pool.push(...bytes); }
+      return pooled.get(key);
+    };
+    // Auxiliary words, each the kind of reference `refers` names: one for all of them, or one per word.
+    const list = (words, refers = "node") => {
+      const at = aux.length;
+      aux.push(...words);
+      auxRefers.push(...words.map((_, i) => (Array.isArray(refers) ? refers[i] : refers)));
+      return at;
+    };
+    // Table entries as auxiliary words, each part the kind of reference `ENTRY_REFERS` gives it.
+    const entries = (table, items) => {
+      const words = items.flatMap((parts) => entryOf(table, parts));
+      return list(words, words.map((_, i) => ENTRY_REFERS[table][i % wordsOf(table)]));
+    };
+    const emit = (kind, x = 0, y = 0, z = 0) => { nodes.push({ kind, x, y, z }); return nodes.length - 1; };
+    // A constant's magnitude, least significant byte first, as many bytes as it has.
+    const number = (text) => {
+      const value = BigInt(text);
+      const bytes = [];
+      for (let m = value < 0n ? -value : value; m > 0n; m >>= BYTE) bytes.push(Number(m & BYTE_MASK));
+      return emit(KIND.num, keep(bytes), bytes.length, value < 0n ? 1 : 0);
+    };
+    const constant = (value) => {
+      if (typeof value === "bigint") return number(value.toString());
+      if (typeof value === "boolean") return emit(KIND.bool, value ? 1 : 0);
+      if (typeof value === "string") { const bytes = [...new TextEncoder().encode(value)]; return emit(KIND.string, keep(bytes), bytes.length); }
+      const bytes = [...value];
+      return emit(KIND.bytes, keep(bytes), bytes.length);
+    };
+    // A constant definition a jet's `extra` names, `{ module, name }`, as its value: the model's, folded here.
+    const constantNamed = (definition, at) => {
+      const value = valueOf({ kind: "call", function: definition, arguments: [] }, at);
+      return value === undefined ? refuse("guest.program", `${definition.module}::${definition.name}, which a jet takes, is not a constant`) : constant(value);
+    };
+
     // A binder's slot is the first not held by a binder in scope, so a let's body or a branch frees its slots when it
     // ends and the branches of a match share theirs; `slots` is the most any point of the body holds.
     let next = d.parameters.length, slots = next;
@@ -410,7 +430,7 @@ export function encodeProgram(snapshot, { jets = JETS, fold = true } = {}) {
         case "first": return emit(KIND.first, go(t.value));
         case "second": return emit(KIND.second, go(t.value));
         case "constructor": { const parts = t.arguments.map(go); return emit(KIND.constructor, tagOf(constructorName(here, t.constructor)), list(parts), parts.length); }
-        case "record": { const pairs = t.fields.flatMap((f) => entryOf("field", { name: fieldId(f.field), value: go(f.value) })); return emit(KIND.record, list(pairs), t.fields.length); }
+        case "record": return emit(KIND.record, entries("field", t.fields.map((f) => ({ name: fieldId(f.field), value: go(f.value) }))), t.fields.length);
         case "project": return emit(KIND.project, fieldId(t.field), go(t.value));
         case "call": {
           const folded = constantOf(t, here);
@@ -443,8 +463,8 @@ export function encodeProgram(snapshot, { jets = JETS, fold = true } = {}) {
             const taken = b.binders.map((binder) => { const slot = bind(); scope.set(binder, slot); return slot; });
             return { tag: tagOf(constructorName(here, b.constructor)), taken, body: compile(b.body, scope) };
           }));
-          const slotLists = branches.map((b) => list(b.taken));
-          return emit(KIND.match, scrutinee, list(branches.flatMap((b, i) => entryOf("branch", { tag: b.tag, body: b.body, binders: b.taken.length, slots: slotLists[i] }))), branches.length);
+          const slotLists = branches.map((b) => list(b.taken, "none"));
+          return emit(KIND.match, scrutinee, entries("branch", branches.map((b, i) => ({ tag: b.tag, body: b.body, binders: b.taken.length, slots: slotLists[i] }))), branches.length);
         }
         case "primitive": { const parts = t.arguments.map(go); return emit(KIND.primitive, primitiveX(t.operation, resultKind(t)), list(parts), parts.length); }
         default: return refuse("guest.uncovered", `term ${t.kind} is not run by the evaluator guest`);
@@ -452,29 +472,207 @@ export function encodeProgram(snapshot, { jets = JETS, fold = true } = {}) {
     };
     const body = compile(d.body, new Map(d.parameters.map((p, i) => [p.name, i])));
     markLastReads(nodes, (at) => aux[at], body);
-    return entryOf("function", { parameters: d.parameters.length, slots, body, linked: LINKED });
+    return { name, parameters: d.parameters.length, slots, code: codeObject({ parameters: d.parameters.length, slots, body }, { aux, auxRefers, nodes, pool }) };
   });
 
   for (const [name, jet] of jetOf) {
     if (jet === undefined && JETTED.has(name)) refuse("guest.jet", `${name} is called, but its closure is not the one its jet pins (${closureDigest(program.reach, name)}): hold it to the guest's primitive and pin its digest in JETS`);
   }
-  const nodesAt = auxBase + aux.length;
-  const poolAt = WORD * (nodesAt + wordsOf("node") * nodes.length);
+  return {
+    functions,
+    entry: indexOf.get(program.entry),
+    session: session ? { step: indexOf.get(session.step), initial: indexOf.get(session.initial) } : null,
+    constructors: Object.fromEntries([...Object.entries(TAG), ...tags].map(([n, tag]) => [tag, n])),
+    fields: Object.fromEntries([...fields].map(([n, id]) => [id, n])),
+  };
+}
+
+// Which of a table entry's words refer into a table (format.json `code.numbers.reference`), by the entry's parts:
+// a node's operands by its kind (the rest are slots, tags, field numbers, functions, counts or flags), a match
+// branch's body and slot list, and a record field's value.
+const NODE_REFERS = Object.freeze({
+  num: { x: "pool" }, bytes: { x: "pool" }, string: { x: "pool" },
+  constructor: { y: "aux" }, record: { x: "aux" }, project: { y: "node" }, call: { y: "aux" }, primitive: { y: "aux" },
+  if: { x: "node", y: "node", z: "node" }, let: { y: "node", z: "node" }, match: { x: "node", y: "aux" },
+  and: { x: "node", y: "node" }, or: { x: "node", y: "node" }, add: { x: "node", y: "node" },
+  beq: { x: "node", y: "node" }, ble: { x: "node", y: "node" }, blt: { x: "node", y: "node" },
+  not: { x: "node" }, first: { x: "node" }, second: { x: "node" },
+});
+const KIND_NAME = Object.freeze(Object.fromEntries(Object.entries(KIND).map(([name, n]) => [n, name])));
+const refersOf = (table, parts) => FORMAT.program.words[table].map((part) => parts[part] ?? "none");
+const ENTRY_REFERS = Object.freeze({ branch: refersOf("branch", { body: "node", slots: "aux" }), field: refersOf("field", { value: "node" }) });
+for (const kind of Object.keys(NODE_REFERS)) if (KIND[kind] === undefined) throw new Error(`app/guest/format.json has no node kind ${kind}`);
+
+// A code object (format.json `code`): its header's words (the magic, the function's parameters, slots and body node,
+// and how many auxiliary words, nodes and pool bytes it has), its auxiliary words, its nodes' words, the reference
+// map, then its pool. The map gives each word before it the kind of reference it is (`REFERENCE`, `none` for a word
+// that refers to nothing), in as few bits as tell the kinds apart, packed into words from the least significant bit.
+const CODE = Object.freeze({ magic: new DataView(magicOf(FORMAT.code).buffer).getUint32(0, true), header: numbered(FORMAT.code.words.header) });
+const CODE_HEADER = FORMAT.code.words.header.length;
+const REFERENCE = numbered(FORMAT.code.numbers.reference);
+const REFERENCE_BITS = Math.ceil(Math.log2(Object.keys(REFERENCE).length));
+const REFERENCES_PER_WORD = (BYTE_BITS * WORD) / REFERENCE_BITS;
+const REFERENCE_MASK = (1 << REFERENCE_BITS) - 1;
+const mapWords = (words) => Math.ceil(words / REFERENCES_PER_WORD);
+
+/** A function's code object, from its entry's parts and its own spaces (`compileProgram`). */
+function codeObject({ parameters, slots, body }, { aux, auxRefers, nodes, pool }) {
+  const header = FORMAT.code.words.header.map((part) => ({
+    magic: CODE.magic, parameters, slots, body, aux: aux.length, nodes: nodes.length, pool: pool.length,
+  })[part]);
+  const headerRefers = FORMAT.code.words.header.map((part) => (part === "body" ? "node" : "none"));
+  const nodeWords = nodes.flatMap((n) => entryOf("node", n));
+  const nodeRefers = nodes.flatMap((n) => refersOf("node", NODE_REFERS[KIND_NAME[n.kind]] ?? {}));
+  const words = [...header, ...aux, ...nodeWords];
+  const refers = [...headerRefers, ...auxRefers, ...nodeRefers];
+  const map = new Uint32Array(mapWords(words.length));
+  refers.forEach((r, i) => { map[Math.floor(i / REFERENCES_PER_WORD)] |= REFERENCE[r] << (REFERENCE_BITS * (i % REFERENCES_PER_WORD)); });
+  const bytes = new Uint8Array(WORD * (words.length + map.length) + pool.length);
+  const view = new DataView(bytes.buffer);
+  [...words, ...map].forEach((w, i) => view.setUint32(WORD * i, w >>> 0, true));
+  bytes.set(pool, WORD * (words.length + map.length));
+  return bytes;
+}
+
+/**
+ * A code object placed in a guest's tables: its words with every reference made absolute, the node references counted
+ * from `at.nodes` (the node the code's first node becomes), the auxiliary ones from `at.aux` and the pool ones from
+ * `at.pool`. Returns `{ parameters, slots, body, aux, nodes, pool }`: `aux` its auxiliary words, `nodes` its nodes'
+ * words (Uint32Arrays) and `pool` its bytes. A code object that is not one is refused.
+ */
+export function relocate(code, at) {
+  const view = new DataView(code.buffer, code.byteOffset, code.byteLength);
+  const read = (i) => view.getUint32(WORD * i, true);
+  const part = (name) => read(CODE.header[name]);
+  if (code.byteLength < WORD * CODE_HEADER || part("magic") !== CODE.magic) refuse("guest.program", "a function's code is not a uor-x code object");
+  const counts = { aux: part("aux"), nodes: part("nodes"), pool: part("pool") };
+  const words = CODE_HEADER + counts.aux + wordsOf("node") * counts.nodes;
+  if (code.byteLength !== WORD * (words + mapWords(words)) + counts.pool) refuse("guest.program", "a function's code object is not as long as its header says");
+  const base = { [REFERENCE.none]: 0, [REFERENCE.node]: at.nodes, [REFERENCE.aux]: at.aux, [REFERENCE.pool]: at.pool };
+  const out = new Uint32Array(words);
+  for (let i = 0; i < words; i += 1) {
+    const refers = (read(words + Math.floor(i / REFERENCES_PER_WORD)) >>> (REFERENCE_BITS * (i % REFERENCES_PER_WORD))) & REFERENCE_MASK;
+    out[i] = read(i) + base[refers];
+  }
+  const auxAt = CODE_HEADER;
+  const nodesAt = auxAt + counts.aux;
+  return {
+    parameters: out[CODE.header.parameters], slots: out[CODE.header.slots], body: out[CODE.header.body],
+    aux: out.subarray(auxAt, nodesAt), nodes: out.subarray(nodesAt, words),
+    pool: code.subarray(WORD * (words + mapWords(words))),
+  };
+}
+
+/** The sizes of a code object's spaces: `{ aux, nodes, pool }`, its auxiliary words, nodes and pool bytes. */
+function codeSizes(code) {
+  const view = new DataView(code.buffer, code.byteOffset, code.byteLength);
+  const part = (name) => view.getUint32(WORD * CODE.header[name], true);
+  return { aux: part("aux"), nodes: part("nodes"), pool: part("pool") };
+}
+
+// The header's words: the magic, the number of functions, the entry, where each table starts, the total, and the
+// session's step and initial state.
+const HEADER = wordsOf("header");
+
+/**
+ * A program's bytes: `functions` its function entries' parts (`{ parameters, slots, body, linked }`), `entry` and
+ * `session` (`compileProgram`'s), `aux` its auxiliary words, `nodes` its nodes' words and `pool` its bytes.
+ */
+function programBytes({ functions, entry, session, aux, nodes, pool }) {
+  const auxAt = HEADER + wordsOf("function") * functions.length;
+  const nodesAt = auxAt + aux.length;
+  const poolAt = WORD * (nodesAt + nodes.length);
   const total = poolAt + pool.length;
   // A session's functions, each its index plus one; 0 when the model offers none.
-  const sessionWord = (name) => (session ? indexOf.get(session[name]) + 1 : 0);
+  const sessionWord = (name) => (session ? session[name] + 1 : 0);
   const header = entryOf("header", {
-    magic: MAGIC, functions: order.length, entry: indexOf.get(program.entry), functions_at: HEADER, nodes_at: nodesAt,
-    aux_at: auxBase, pool_at: poolAt, total, step: sessionWord("step"), initial: sessionWord("initial"),
+    magic: MAGIC, functions: functions.length, entry, functions_at: HEADER, nodes_at: nodesAt,
+    aux_at: auxAt, pool_at: poolAt, total, step: sessionWord("step"), initial: sessionWord("initial"),
   });
-  const words = [...header, ...functions.flat(), ...aux, ...nodes.flatMap((n) => entryOf("node", n))];
   const bytes = new Uint8Array(total);
   const view = new DataView(bytes.buffer);
-  words.forEach((w, i) => view.setUint32(WORD * i, w >>> 0, true));
+  [...header, ...functions.flatMap((f) => entryOf("function", f)), ...aux, ...nodes].forEach((w, i) => view.setUint32(WORD * i, w >>> 0, true));
   bytes.set(pool, poolAt);
-  const constructors = Object.fromEntries([...Object.entries(TAG), ...tags].map(([name, tag]) => [tag, name]));
-  const fieldNames = Object.fromEntries([...fields].map(([name, id]) => [id, name]));
-  return { bytes, functions: order.length, nodes: nodes.length, names: order, session, constructors, fields: fieldNames };
+  return bytes;
+}
+
+/**
+ * The ends of the tables of the program `bytes`, where a guest that runs it puts the next code it links: `{ aux,
+ * nodes, pool }`, how many auxiliary words, nodes and pool bytes it holds. The guest names an auxiliary word by its
+ * position in the auxiliary table, a node by its position in the node table and a constant's bytes by their offset
+ * in the pool, as this program's code does, so a reference into a table is a count of what precedes it there.
+ */
+export function endsOf(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const part = (name) => view.getUint32(WORD * LAYOUT.header[name], true);
+  return { aux: part("nodes_at") - part("aux_at"), nodes: (part("pool_at") / WORD - part("nodes_at")) / wordsOf("node"), pool: part("total") - part("pool_at") };
+}
+
+/** The ends `at` (`endsOf`) after a code object of `sizes` (`codeSizes`) is placed there. */
+const after = (at, sizes) => ({ aux: at.aux + sizes.aux, nodes: at.nodes + sizes.nodes, pool: at.pool + sizes.pool });
+
+/** `codes` placed one after another from the ends `at` (`relocate`): `{ placed, at }`, `at` the ends after them. */
+function placeAll(codes, at) {
+  const placed = codes.map((code) => { const p = relocate(code, at); at = after(at, codeSizes(code)); return p; });
+  return { placed, at };
+}
+const concat = (parts) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out; };
+
+/**
+ * A program with every function linked: `compiled`'s code objects (`compileProgram`) placed one after another, as a
+ * stock world's guest runs it (every function's `linked` 1). Returns its bytes.
+ */
+export function encodeProgram(compiled) {
+  const { functions, entry, session } = compiled;
+  const empty = programBytes({ functions: functions.map((f) => ({ ...f, body: 0, linked: LINKED })), entry, session, aux: [], nodes: [], pool: [] });
+  const { placed } = placeAll(functions.map((f) => f.code), endsOf(empty));
+  return programBytes({
+    functions: placed.map((p) => ({ parameters: p.parameters, slots: p.slots, body: p.body, linked: LINKED })), entry, session,
+    aux: placed.flatMap((p) => [...p.aux]), nodes: placed.flatMap((p) => [...p.nodes]), pool: concat(placed.map((p) => p.pool)),
+  });
+}
+
+/**
+ * The skeleton program of `compiled` (`compileProgram`), the one an on-demand guest is linked with: every function's
+ * parameters and slots, none of its code (`linked` 0), no auxiliary words or nodes, and as its pool the bytes of
+ * `manifest`, the κ label of the root's code manifest, so the program, and the digest the guest's state binds to,
+ * names the code.
+ */
+export function skeletonProgram(compiled, manifest) {
+  const { functions, entry, session } = compiled;
+  return programBytes({
+    functions: functions.map((f) => ({ parameters: f.parameters, slots: f.slots, body: 0, linked: UNLINKED })), entry, session,
+    aux: [], nodes: [], pool: new TextEncoder().encode(manifest),
+  });
+}
+
+// A link patch (format.json `program.link`): its header, its functions' entries, then its auxiliary words, nodes and pool.
+const LINK = Object.freeze({ magic: new DataView(magicOf(FORMAT.program.link).buffer).getUint32(0, true), words: FORMAT.program.link.words });
+const linkEntry = (table, parts) => LINK.words[table].map((part) => {
+  if (parts[part] === undefined) throw new Error(`a link patch's ${table} has no ${part}`);
+  return parts[part];
+});
+
+/**
+ * The link patch that links `functions` (`{ index, code }`, each code object `compileProgram` made) into a guest whose
+ * tables end at `at` (`endsOf`): each placed there one after another (`relocate`). Returns `{ bytes, at }`, `at` the
+ * ends after it.
+ */
+export function linkPatch(functions, at) {
+  const { placed, at: ends } = placeAll(functions.map((f) => f.code), at);
+  const aux = placed.flatMap((p) => [...p.aux]);
+  const nodes = placed.flatMap((p) => [...p.nodes]);
+  const pool = concat(placed.map((p) => p.pool));
+  const words = [
+    ...linkEntry("header", { magic: LINK.magic, functions: functions.length, aux: aux.length, nodes: nodes.length / wordsOf("node"), pool: pool.length }),
+    ...placed.flatMap((p, i) => linkEntry("function", { index: functions[i].index, parameters: p.parameters, slots: p.slots, body: p.body })),
+    ...aux, ...nodes,
+  ];
+  const bytes = new Uint8Array(WORD * words.length + pool.length);
+  const view = new DataView(bytes.buffer);
+  words.forEach((w, i) => view.setUint32(WORD * i, w >>> 0, true));
+  bytes.set(pool, WORD * words.length);
+  return { bytes, at: ends };
 }
 
 /**

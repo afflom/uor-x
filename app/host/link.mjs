@@ -1,10 +1,12 @@
 // Linking uor-x's evaluator guest: prism-code's `linkGuest` (model-guest.mjs, at the version package.json pins), which attaches a program to
 // the evaluator as one data segment at `__heap_base`, with one change: it links the guest for a world. app/guest
-// serves two: the stateless world (hologram:guest/core-wasm@1, `holo_run` answers a request on its own) and the
+// serves the stateless world (hologram:guest/core-wasm@1, `holo_run` answers a request on its own) and the
 // checkpoint world (hologram:guest/core-wasm@3: a session keeps the state the model's step function gives, which
-// the host can read as bytes and name by κ, and restore). A linked guest exports exactly its world's functions, so
-// prism-code's runtime (compileGuest, runGuest, runStep, readState, restoreState) runs it as it runs any guest.
-import { CHECKPOINT_CONTRACT } from "prism-code";
+// the host can read as bytes and name by κ, and restore), and uor-x's on-demand world of each (`ON_DEMAND`), whose
+// guest is linked with a root's skeleton program and links each function's code when a call first needs it. A linked
+// guest exports exactly its world's functions, so prism-code's runtime (compileGuest, runGuest, runStep, readState,
+// restoreState) runs a stock world's guest as it runs any guest.
+import { CHECKPOINT_CONTRACT, compileGuest, grantOf } from "prism-code";
 import { journey } from "./prism.mjs";
 
 const { ModelEvalRefused } = await journey("model-eval.mjs");
@@ -45,11 +47,39 @@ function reader(bytes, at = 0) {
 const sleb = (n) => { const out = []; let v = n | 0; for (;;) { const b = v & LEB_LOW; v >>= LEB_BITS; if ((v === 0 && !(b & LEB_SIGN)) || (v === -1 && (b & LEB_SIGN))) { out.push(b); return out; } out.push(b | LEB_MORE); } };
 /** The stateless world, the guest contract prism-code's compileGuest takes by default. */
 export const STATELESS_CONTRACT = "hologram:guest/core-wasm@1";
-/** Each world's exports, as prism-code's runtime requires them (core.mjs, session.mjs CHECKPOINT_EXPORTS). */
-export const WORLD_EXPORTS = Object.freeze({
+/**
+ * uor-x's own worlds, each a stock world whose guest is linked with a skeleton program and links its code on demand
+ * (host/kappa.mjs openRoot): the stock world's exports, and `holo_link` (apply a link patch the host wrote),
+ * `holo_wants` (the function a stopped call waits for, plus one, or 0) and `holo_resume` (continue the stopped call).
+ */
+export const ON_DEMAND = Object.freeze({ [STATELESS_CONTRACT]: "uor-x:guest/on-demand@1", [CHECKPOINT_CONTRACT]: "uor-x:guest/on-demand@3" });
+const LINKING = Object.freeze(["holo_link", "holo_wants", "holo_resume"]);
+/** Each stock world's exports, as prism-code's runtime requires them (core.mjs, session.mjs CHECKPOINT_EXPORTS). */
+const STOCK_EXPORTS = Object.freeze({
   [STATELESS_CONTRACT]: Object.freeze(["memory", "holo_alloc", "holo_run"]),
   [CHECKPOINT_CONTRACT]: Object.freeze(["memory", "holo_alloc", "holo_restore", "holo_state", "holo_step"]),
 });
+/** Each world's exports: the stock worlds' and uor-x's on-demand ones (`ON_DEMAND`). */
+export const WORLD_EXPORTS = Object.freeze({
+  ...STOCK_EXPORTS,
+  ...Object.fromEntries(Object.entries(ON_DEMAND).map(([stock, world]) => [world, Object.freeze([...STOCK_EXPORTS[stock], ...LINKING])])),
+});
+
+/**
+ * A linked guest compiled for the world `contract`: a stock world's by prism-code's runtime (`compileGuest`, which
+ * checks its exports), an on-demand world's (`ON_DEMAND`) by the same steps here, since prism-code's runtime knows
+ * only its own worlds: it compiles, imports nothing, and exports exactly the world's functions.
+ */
+export async function compileWorld(guest, contract) {
+  if (Object.hasOwn(STOCK_EXPORTS, contract)) return compileGuest(guest, grantOf(null), contract);
+  if (!Object.hasOwn(WORLD_EXPORTS, contract)) refuse("guest.evaluator", `no world ${contract}`);
+  const module = await WebAssembly.compile(guest);
+  if (WebAssembly.Module.imports(module).length) refuse("guest.evaluator", "the guest imports something, and a guest imports nothing");
+  const exported = WebAssembly.Module.exports(module).map((e) => e.name).sort();
+  const expected = [...WORLD_EXPORTS[contract]].sort();
+  if (exported.length !== expected.length || exported.some((n, i) => n !== expected[i])) refuse("guest.evaluator", `the guest exports ${exported.join(", ")}, not ${contract}'s ${expected.join(", ")}`);
+  return module;
+}
 /**
  * The app's guest: `evaluator` with `program` attached, exporting the functions of the world `contract`. Throws
  * `guest.evaluator` for a module that is not the evaluator guest's shape: no `__heap_base`, an import, or a memory

@@ -7,20 +7,20 @@
 // guest built to count each node's evaluations and append the counts to its answer. UNIT names an entry of
 // examples/checks.json; otherwise LANGUAGE's root answers REQUEST_FILE's bytes. Library loads are answered as
 // convert.mjs answers them (host/library.mjs): in a session from the catalog's checkpoint for the root, when it
-// names one (host/verdant.mjs), and the steps of every round are summed. Prints each function's
+// names one (host/verdant.mjs), and the steps of every round are summed. The profiling guest is linked with the root's
+// skeleton and links code on demand, as the pinned one does (host/kappa.mjs openRoot). Prints each function's
 // own steps (the nodes of its body), most first, with its share of the whole, for every function that took a
 // step; and the steps and time of each round.
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { CHECKPOINT_CONTRACT, checkpointBytes, compileGuest, grantOf, restoreState, runStep } from "prism-code";
-import { CATALOG_SCHEMA, programOf } from "./kappa.mjs";
-import { LAYOUT, WORD as PROGRAM_WORD, wordsOf } from "./program.mjs";
-import { linkGuest } from "./link.mjs";
+import { checkpointBytes } from "prism-code";
+import { CATALOG_SCHEMA, openRoot } from "./kappa.mjs";
 import { openLibrary, withLibrary } from "./library.mjs";
 import { folderStore, rootOf } from "./verdant.mjs";
 import { CHECKS, requestOf } from "./check.mjs";
 
-const WORD = 8; // the profiling guest writes each count, and the answer's length, as a little-endian u64
+// The profiling guest writes each count, and the answer's length, as a little-endian u64.
+const WORD = BigUint64Array.BYTES_PER_ELEMENT;
 
 const [catalogPath, storeDir, guestPath, ...rest] = process.argv.slice(2);
 const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
@@ -40,72 +40,57 @@ if (rest.length === 1) {
 const index = catalog.libraries?.[language];
 const library = index ? openLibrary(index, store) : null;
 const name = catalog.roots[rootOf(language)] ? rootOf(language) : "all";
-const { encoded: program } = programOf(catalog.roots[name], store);
 const checkpoint = catalog.checkpoints?.[name];
-const evaluator = readFileSync(guestPath);
 
-// Each function's nodes: its body is the last node it emitted, so function i owns the nodes after i-1's body.
-const view = new DataView(program.bytes.buffer);
-const word = (i) => view.getUint32(PROGRAM_WORD * i, true);
-const functionsAt = word(LAYOUT.header.functions_at);
-const ownerOf = new Uint32Array(program.nodes);
-for (let f = 0, from = 0; f < program.functions; f += 1) {
-  const body = word(functionsAt + wordsOf("function") * f + LAYOUT.function.body);
-  ownerOf.fill(f, from, body + 1);
-  from = body + 1;
-}
+// Each node's function: a run links a function's code when it first calls it (host/kappa.mjs openRoot), so which
+// nodes are whose is told as each is linked.
+const ownerOf = [];
+const told = ({ linked }) => { for (const { name: f, nodes: [from, to] } of linked) for (let n = from; n < to; n += 1) ownerOf[n] = f; };
+const opened = await openRoot(catalog.roots[name], store, { evaluator: readFileSync(guestPath), told });
 
-const steps = new Float64Array(program.functions);
+const steps = new Map();
 const rounds = [];
-// The answer and its counts: a stateless guest counts one round; a session's counts are its whole, so far.
+// The answer and its counts, one for each node the instance has linked: a stateless guest counts one round; a
+// session's counts are its whole, so far.
 const counted = (out, before) => {
   const view = new DataView(out.buffer, out.byteOffset, out.byteLength);
   const answerLength = Number(view.getBigUint64(out.byteLength - WORD, true));
-  const counts = new Float64Array(program.nodes);
+  const counts = new Float64Array((out.byteLength - WORD - answerLength) / WORD);
   let total = 0;
-  for (let n = 0; n < program.nodes; n += 1) {
+  for (let n = 0; n < counts.length; n += 1) {
     counts[n] = Number(view.getBigUint64(answerLength + WORD * n, true));
     const c = counts[n] - (before?.[n] ?? 0);
-    steps[ownerOf[n]] += c;
+    steps.set(ownerOf[n], (steps.get(ownerOf[n]) ?? 0) + c);
     total += c;
   }
   return { answer: out.slice(0, answerLength), counts, total };
 };
+const timed = async (run, before) => {
+  const started = performance.now();
+  const out = await run();
+  const ms = performance.now() - started;
+  const got = counted(out, before);
+  rounds.push({ ms, total: got.total });
+  return got;
+};
 let dispatch;
 if (checkpoint) {
-  const module = await compileGuest(linkGuest(evaluator, program.bytes, CHECKPOINT_CONTRACT), grantOf(null), CHECKPOINT_CONTRACT);
-  const instance = restoreState(new WebAssembly.Instance(module, {}), await checkpointBytes(checkpoint, store));
+  const session = await opened.open(await checkpointBytes(checkpoint, store));
   let before = null;
   dispatch = async (r) => {
-    const started = performance.now();
-    const [out] = runStep(instance, r);
-    const ms = performance.now() - started;
-    const got = counted(out, before);
+    const got = await timed(() => session.step(r), before);
     before = got.counts;
-    rounds.push({ ms, total: got.total });
     return got.answer;
   };
 } else {
-  const module = await compileGuest(linkGuest(evaluator, program.bytes));
-  dispatch = async (r) => {
-    const instance = new WebAssembly.Instance(module, {});
-    const { memory, holo_alloc, holo_run } = instance.exports;
-    const at = holo_alloc(r.length) >>> 0;
-    new Uint8Array(memory.buffer, at, r.length).set(r);
-    const started = performance.now();
-    const packed = BigInt.asUintN(64, holo_run(at, r.length));
-    const ms = performance.now() - started;
-    const got = counted(new Uint8Array(memory.buffer.slice(Number(packed >> 32n), Number(packed >> 32n) + Number(packed & 0xffffffffn))), null);
-    rounds.push({ ms, total: got.total });
-    return got.answer;
-  };
+  dispatch = async (r) => (await timed(() => opened.dispatch(r), null)).answer;
 }
 const answer = await withLibrary(dispatch, library, request, preload);
 
-const whole = steps.reduce((a, b) => a + b, 0);
+const whole = [...steps.values()].reduce((a, b) => a + b, 0);
 console.log(`answer: ${Buffer.from(answer).toString().split("\n")[0]}`);
 rounds.forEach((r, i) => console.log(`round ${i + 1}: ${r.total} steps, ${Math.round(r.ms)} ms`));
-console.log(`${whole} steps in ${program.functions} functions:`);
-for (const f of [...steps.keys()].sort((a, b) => steps[b] - steps[a]).filter((f) => steps[f] > 0)) {
-  console.log(`  ${(steps[f] / whole * 100).toFixed(1).padStart(5)}%  ${steps[f]}  ${program.names[f]}`);
+console.log(`${whole} steps in ${steps.size} functions:`);
+for (const [f, n] of [...steps].sort((a, b) => b[1] - a[1]).filter(([, n]) => n > 0)) {
+  console.log(`  ${(n / whole * 100).toFixed(1).padStart(5)}%  ${n}  ${f}`);
 }

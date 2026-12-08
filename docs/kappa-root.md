@@ -26,9 +26,9 @@ These are the project's settled choices, and what prism-code and Verdant Engine 
   BLAKE3 over a definition and everything it calls; jets are keyed by it, and `check` caches proof
   verdicts by declaration κ. So a uor-x object is a definition, as prism-code already sees it.
 * **Linking is prism-code's.** `encodeProgram` writes the definitions an entry reaches, and `linkGuest`
-  attaches them to the pinned evaluator guest. The guest itself loads nothing, so linking happens
-  when a root is made, and the root names what it made. It reads the objects back from the κ store, the
-  same steps `prism-code build` takes.
+  attaches a program to the pinned evaluator guest. uor-x compiles each definition to code of its own when a root is
+  made, reading the objects back from the κ store as `prism-code build` does, and the guest links a function's code
+  when a run first calls it: a run reads only what it reaches.
 * **Verdant names its pieces by κ** (capsules, catalog pins, `core-wasm@3` checkpoints) and memoizes
   transitions by κ. A root is a catalog entry, and an answer is a transition kept under the κ of the guest
   the root names, of the request and of everything else the run reads (`app/host/kappa.mjs` keyOf).
@@ -40,13 +40,28 @@ These are the project's settled choices, and what prism-code and Verdant Engine 
   semantic snapshot, usually a single definition. Every name in it is written with its module. A
   `calls` map names, by κ, each object it calls. Groups make cycles impossible, so the objects form a
   Merkle DAG: a change re-addresses only the objects that rest on it.
-* **Root** (`uor-x/kappa-root/3`): the application and entry (name and object κ), the session's step and
+* **Code object** (`app/guest/format.json` `code`): one function of the program, compiled with the root's numbering
+  fixed (function order, constructor tags, field numbers) but in its own node, auxiliary and pool spaces
+  (`app/host/program.mjs` compileProgram, with its folding and jets: definitions the guest runs as one primitive, by
+  closure digest). A reference map gives each word's kind (none, node, auxiliary, pool) in two bits, so the host
+  places the code at any table ends (`relocate`, a link patch, format.json `program.link`).
+* **Manifest** (`uor-x/kappa-manifest/1`): per function index its name, parameters, slots and code κ; the entry;
+  the session's step and initial state; the constructors' and fields' names (what a value the guest gives back
+  reads by).
+* **Skeleton**: the program a root's guests are linked with: every function's parameters and slots, no code, and
+  as its pool the manifest's κ, so the guest, and the state digest it binds a checkpoint to, names all the code.
+* **Root** (`uor-x/kappa-root/4`): the application and entry (name and object κ), the session's step and
   initial state when the model offers one, the snapshot's identity (`semantic_id`, compiler semantics), every
-  source file by κ, and what linking them made: the evaluator guest's κ, the program's κ (`app/host/program.mjs`
-  encodeProgram, with its jets: definitions the guest runs as one primitive, by closure digest) and its tables'
-  (the names a value the guest gives back reads by), and the κ of the linked guest for each world the root
-  serves. The root is made after the link, so whatever code encodes or links, a change to what it makes is a
-  new root, and nothing kept under the root or its guest is read for it.
+  source file by κ, and what linking them made: the evaluator guest's κ, the manifest's, the skeleton's, and the
+  κ of the evaluator linked with the skeleton for each on-demand world the root serves (`uor-x:guest/on-demand@1`
+  and `@3`: the stock worlds' exports and `holo_link`, `holo_wants`, `holo_resume`, `app/host/link.mjs`). The
+  root is made after the link, so whatever code encodes or links, a change to what it makes is a new root, and
+  nothing kept under the root or its guest is read for it.
+* **On demand** (`app/host/kappa.mjs` openRoot): a run calls its guest; when the guest stops at a function whose
+  code is not linked (`holo_wants`), the host reads that function's code object, checks it against its κ, places
+  it at the ends of the instance's tables, links it and resumes. A caller can be told what each run linked and
+  read. `stockGuest` makes a guest with every function linked, from the same code objects, for a stock Verdant
+  runtime (`hologram:guest/core-wasm@1` or `@3`).
 * **Checkpoint**: the state a session of a root holds after its warm-up units (`app/host/check.mjs`
   warmState), as the guest writes it (`app/guest/src/state.rs`), stored by κ.
 * **Catalog** (`uor-x/kappa-catalog/1`): language to root κ, library language to its index κ, and session
@@ -58,7 +73,7 @@ These are the project's settled choices, and what prism-code and Verdant Engine 
   (`app/host/check.mjs`) before the catalog names it.
 * `app/host/verdant.mjs`: `openCatalog(path, store).rootFor(language)` opens a root. Each object is
   checked against its κ as it is read. The guest the root names is read from the store, checked against
-  its κ, and run by prism-code's runtime. Every answer, least fuel and reading is kept under the κ of its
+  its κ, and run as prism-code's runtime runs a guest, linking code on demand. Every answer, least fuel and reading is kept under the κ of its
   inputs by name (`app/host/kappa.mjs` keyOf): no key is versioned by hand.
 
 Roots share most of their objects, since each object is named by its κ. Before the catalog names a

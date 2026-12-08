@@ -1,9 +1,10 @@
-// uor-x's one runtime on the host: a κ-root, linked from the κ store and run by prism-code's runtime,
-// the runtime Verdant Engine vendors for its locked worker (verdant-engine site/worker-runtime). Nothing
-// here evaluates a program: every answer is the linked guest answering App.Holo.dispatch.
+// uor-x's one runtime on the host: a κ-root, its guest run as prism-code's runtime runs a guest (the runtime Verdant
+// Engine vendors for its locked worker, verdant-engine site/worker-runtime), with each function's code linked from the
+// κ store when a run first calls it (host/kappa.mjs openRoot). Nothing here evaluates a program: every answer is the
+// guest answering App.Holo.dispatch.
 //
-// Answers are kept by κ. A request's answer is a pure function of the guest the root names and the request, so it
-// is stored under the κ of both (host/kappa.mjs keyOf) and a repeated request is read back, as Verdant Engine's
+// Answers are kept by κ. A request's answer is a pure function of the guest the root names (whose skeleton program
+// names the code manifest by κ, and so every function's code) and the request, so it is stored under the κ of both (host/kappa.mjs keyOf) and a repeated request is read back, as Verdant Engine's
 // KappaTransitionCache does. A store is a folder of files named by the hex of their κ.
 //
 // A root whose model offers a session (hologram:guest/core-wasm@3: App.Holo's step and initial state) answers a
@@ -13,9 +14,8 @@
 // answer is the one the stateless entry gives (App.Export::run is the step from the empty cache).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { CHECKPOINT_CONTRACT, checkpointBytes, kappa } from "prism-code";
-import { CATALOG_SCHEMA, openRoot, recall, remember, runOf } from "./kappa.mjs";
-import { STATELESS_CONTRACT } from "./link.mjs";
+import { checkpointBytes, kappa } from "prism-code";
+import { CATALOG_SCHEMA, CHECKPOINT, openRoot, recall, remember, runOf, STATELESS } from "./kappa.mjs";
 import { openLibrary, withLibrary } from "./library.mjs";
 
 const hexOf = (label) => label.slice("blake3:".length);
@@ -43,12 +43,13 @@ export function folderStore(dir) {
  * store when the same request was answered; `answer` answers a unit's request with the bodies of `library` it asks
  * for (host/library.mjs withLibrary), in a session from the state the checkpoint κ `checkpoint` names when the root
  * has sessions, and keeps the answer by κ; `runFor` is what that answer is a function of (host/kappa.mjs runOf).
- * Every object is checked against its κ as it is read; an altered one is refused.
+ * Every object is checked against its κ as it is read; an altered one is refused. `told` is told what each call of a
+ * guest linked and read (host/kappa.mjs openRoot); an answer kept by κ runs nothing.
  */
-export async function openKappa(label, store, { library = null, checkpoint = null } = {}) {
-  const app = await openRoot(label, store);
+export async function openKappa(label, store, { library = null, checkpoint = null, told = null } = {}) {
+  const app = await openRoot(label, store, { told });
   const dispatch = async (request) => {
-    const inputs = { of: "dispatch", guest: app.guests[STATELESS_CONTRACT], request: kappa(request) };
+    const inputs = { of: "dispatch", guest: app.guests[STATELESS], request: kappa(request) };
     return recall(store, inputs) ?? remember(store, inputs, await app.dispatch(request));
   };
   const state = checkpoint ? await checkpointBytes(checkpoint, store) : null;
@@ -57,8 +58,8 @@ export async function openKappa(label, store, { library = null, checkpoint = nul
    * unit names; `round(request, answer, ms)`: told of each round.
    */
   const runFor = (request, { library: bodies = library, preload = [] } = {}) => runOf(app.session
-    ? { guest: app.guests[CHECKPOINT_CONTRACT], state: checkpoint, library: bodies?.label, preload, request }
-    : { guest: app.guests[STATELESS_CONTRACT], library: bodies?.label, preload, request });
+    ? { guest: app.guests[CHECKPOINT], state: checkpoint, library: bodies?.label, preload, request }
+    : { guest: app.guests[STATELESS], library: bodies?.label, preload, request });
   const answer = async (request, { library: bodies = library, preload = [], round = null } = {}) => {
     const timed = (step) => async (r) => {
       const started = Date.now();
@@ -86,9 +87,10 @@ export const rootOf = (language) => ROOT_OF[language] ?? language;
  * Open a κ catalog (host/roots.mjs writes it): `{ rootFor(language) }` gives the opened root for a
  * unit's language, opened once, when a unit first needs it. A catalog without that language's root
  * falls back to `all`, the root that reads every language. Its `dispatch(request, preload)` answers a unit's
- * request (`answer` above) with the language's library and from its checkpoint, when the catalog names them.
+ * request (`answer` above) with the language's library and from its checkpoint, when the catalog names them. `told`
+ * is told what each call of a guest linked and read (`openKappa`).
  */
-export function openCatalog(path, store) {
+export function openCatalog(path, store, { told = null } = {}) {
   const catalog = JSON.parse(readFileSync(path, "utf8"));
   if (catalog.schema !== CATALOG_SCHEMA) throw new Error(`${path} is not a ${CATALOG_SCHEMA}`);
   const opened = new Map();
@@ -100,7 +102,7 @@ export function openCatalog(path, store) {
       const index = catalog.libraries?.[language];
       const library = index ? openLibrary(index, store) : null;
       opened.set(language, (async () => {
-        const root = await openKappa(label, store, { library, checkpoint: catalog.checkpoints?.[name] ?? null });
+        const root = await openKappa(label, store, { library, checkpoint: catalog.checkpoints?.[name] ?? null, told });
         return { ...root, dispatch: (request, preload = []) => root.answer(request, { preload }) };
       })());
     }

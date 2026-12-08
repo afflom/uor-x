@@ -122,11 +122,16 @@ libraries are separate: Rust's bodies and JavaScript's prelude functions, loaded
 them. A unit loads only the objects its language's root reaches: a Rust unit never
 reads a JavaScript object.
 
-A root is made after its objects are linked to the evaluator guest by `host/program.mjs` (prism-code's
-`encodeProgram`, with constants as long as their values) and prism-code's `linkGuest`, and it names the program and
-a guest for each world it serves by κ, so a change to the encoding or the link is a new root. `host/verdant.mjs`
-opens the root a unit's language needs, checks the guest it names against its κ, and runs it on prism-code's
-runtime. Every answer is kept by κ, under the κ of everything it is a function of: the guest, the checkpoint, the
+A root is made after its objects are compiled by `host/program.mjs` (prism-code's `encodeProgram`, with constants
+as long as their values), each function to a position-independent code object stored by κ, and it names the code
+manifest (each function's code κ), the skeleton program (every function's signature, no code) and the evaluator
+guest linked with the skeleton for each world it serves (uor-x's on-demand worlds, `host/link.mjs`), so a change to
+the encoding or the link is a new root. `host/verdant.mjs` opens the root a unit's language needs, checks the guest
+it names against its κ, and runs it as prism-code's runtime runs a guest: when a run first calls a function, the
+guest stops, and the host reads that function's code object, checks it against its κ, places it at the ends of the
+guest's tables and resumes (`host/kappa.mjs` openRoot). A run reads only the code it reaches. A guest with every
+function linked, for a stock Verdant runtime, is made from the same code objects when asked for (`stockGuest`).
+`host/ondemand-test.mjs CATALOG STORE` checks that every root's on-demand runs answer as that stock guest does. Every answer is kept by κ, under the κ of everything it is a function of: the guest, the checkpoint, the
 library, the bodies sent first and the request (`host/kappa.mjs` keyOf, runOf).
 A conversion already made is read back, not run again (3.8 s, and 0.5 s from the store). Library
 bodies (Rust's core and std) are κ objects too. A unit carries only its own bodies. When a run reaches

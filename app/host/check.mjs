@@ -16,9 +16,9 @@
 // reads (host/model.mjs vectorsOf). When a guest traps, the reference evaluator (host/reference.mjs) answers the
 // same unit, loading the same library, to compare with.
 import { readFileSync } from "node:fs";
-import { CHECKPOINT_CONTRACT, kappa } from "prism-code";
+import { kappa } from "prism-code";
 import { resolve } from "node:path";
-import { recall, remember, runOf } from "./kappa.mjs";
+import { CHECKPOINT, recall, remember, runOf } from "./kappa.mjs";
 import { container, definesOf } from "./unit.mjs";
 import { withLibrary } from "./library.mjs";
 import { vectorsOf, vectorsOfAnswers } from "./model.mjs";
@@ -180,7 +180,7 @@ export async function warmState(units, base, { root, libraryFor, store }) {
     };
     const start = state && kappa(state);
     const runFor = ({ request, preload }) =>
-      runOf({ guest: root.guests[CHECKPOINT_CONTRACT], state: start, library: library?.label, preload: [...preload, ...every], request });
+      runOf({ guest: root.guests[CHECKPOINT], state: start, library: library?.label, preload: [...preload, ...every], request });
     const { fuel, got } = await leastFuel(unit, base, { runFor, library, store }, run);
     state = got.state;
     fuels.set(unit.name, fuel);

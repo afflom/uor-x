@@ -20,7 +20,7 @@
 // The state's bytes (app/guest/src/state.rs) write each distinct value once, so an equation holds exactly when its
 // two sides are written at one position: the guest's own equality of values. Every equation whose sides differ is
 // listed with both values (host/term.mjs value), and the command exits 1.
-import { listTerm, programOf, sessionModule, settledState, SESSION_ONLY, storeModel } from "./kappa.mjs";
+import { listTerm, manifestOf, sessionModule, settledState, SESSION_ONLY, storeModel } from "./kappa.mjs";
 import { snapshot } from "./model.mjs";
 import { BYTE_BITS } from "./octet.mjs";
 import { FORMAT, magicOf, numbered } from "./program.mjs";
@@ -41,8 +41,11 @@ const KIND = numbered(FORMAT.state.numbers.kind);
 const LEB_BITS = BYTE - 1n;
 const LEB_MORE = 1 << Number(LEB_BITS);
 
-/** The values a session's state holds (state.rs), each as host/term.mjs `value` reads them, named by `encoded`'s tables. */
-export function stateValues(bytes, encoded) {
+/**
+ * The values a session's state holds (state.rs), each as host/term.mjs `value` reads them, named by `named`'s
+ * `constructors` and `fields` (a root's code manifest, host/kappa.mjs manifestOf).
+ */
+export function stateValues(bytes, named) {
   if (STATE_MAGIC.some((b, i) => bytes[i] !== b)) throw new Error("the guest's state is not a uor-x state");
   let at = STATE_MAGIC.length + SHA256_BYTES;
   const leb = () => {
@@ -71,12 +74,12 @@ export function stateValues(bytes, encoded) {
       case KIND.constructor: {
         const tag = count();
         const parts = Array.from({ length: count() }, count);
-        values.push({ c: encoded.constructors[tag], a: parts.map((p) => values[p]) });
+        values.push({ c: named.constructors[tag], a: parts.map((p) => values[p]) });
         positions.push(parts);
         break;
       }
       case KIND.record: {
-        const fields = Array.from({ length: count() }, () => [encoded.fields[count()], count()]);
+        const fields = Array.from({ length: count() }, () => [named.fields[count()], count()]);
         values.push({ fields: Object.fromEntries(fields.map(([f, p]) => [f, values[p]])) });
         positions.push(fields.map(([, p]) => p));
         break;
@@ -167,7 +170,7 @@ export async function checkEquations(model, root, store) {
     let named = null;
     const results = sides.map(([l, r], i) => {
       if (holds[i]) return { holds: true };
-      named ??= stateValues(state, programOf(root, store).encoded);
+      named ??= stateValues(state, manifestOf(root, store).manifest);
       return { holds: false, left: value(named.values[l]), right: value(named.values[r]) };
     });
     out.push({ ...t, root, results });

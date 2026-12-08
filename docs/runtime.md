@@ -17,8 +17,9 @@ any other path.
    κ object in a κ store, and the objects form a Merkle graph. Each language has a κ-root naming the
    pinned evaluator guest, `App.Holo`'s text application and its entry
    (`dispatch = App.Export::run`). A request is `<media type>\n<unit container>`, and the answer is the
-   facet's bytes or a typed refusal. Opening a root links the objects it reaches with prism-code's
-   `encodeProgram` and `linkGuest`, and runs them with prism-code's runtime. A catalog names each root
+   facet's bytes or a typed refusal. Making a root compiles the objects it reaches, each function to a code
+   object of its own (prism-code's `encodeProgram`, split), and links a skeleton of them to the guest with
+   `linkGuest`; a run links each function's code when it first calls it, so it reads only the code it reaches. A catalog names each root
    by κ, as Verdant's catalog pins do. A unit loads only what its language's root reaches, so a Rust
    unit never reads a JavaScript object, and objects the roots share are stored once.
 2. **One evaluator.** Inside a root, `UorXCore.Eval` is the only evaluator. Language steps are
@@ -27,7 +28,7 @@ any other path.
    closures. It is prism-code's evaluator guest with integers as wide as their values (`app/guest`,
    `docs/kappa-root.md`): Verdant is the base, and its 128-bit cap is not a limit of uor-x.
 3. **Everything κ-addressed.**
-   * A unit container is named by its κ, and so are every object, every root, the program and the
+   * A unit container is named by its κ, and so are every object, every root, each function's code, the manifest and the
      linked guests, which the root names.
    * An answer is cached under the κ of the guest and of the request (with the checkpoint, the library and
      the bodies sent first, for a session), as Verdant's transition cache does: a conversion already made is
@@ -45,7 +46,7 @@ any other path.
      warms one session per root on its checks with the whole library, and the catalog names that
      checkpoint; every unit starts from it. A session's answer is the stateless entry's
      (`App.Export::run` is the step from the empty cache).
-   * **Jets.** The root's program is encoded with a jet table (`app/host/program.mjs` JETS): definitions whose closure has
+   * **Jets.** The root's code is compiled with a jet table (`app/host/program.mjs` JETS): definitions whose closure has
      a pinned digest run as one guest primitive. prism-code's are sha256 and sha512. uor-x's are core's
      powers and bit lengths, its heap (a Braun tree of cells) and its lookup of a body by path; core's IEEE
      arithmetic (`float_add`, `float_sub`, `float_mul`, `float_div`, `float_round` and the format's constants,

@@ -1,5 +1,5 @@
 // uor-x as κ objects: every declaration of the model is an object in a κ store, and a holo is a κ-root
-// that names its entry, the program those objects encode to and the guests that run it. Nothing is packaged: a root
+// that names its entry, the code those objects compile to and the guests that run it. Nothing is packaged: a root
 // names the objects its entry reaches, so a unit loads only what its language reaches, and objects that two roots
 // share are stored once.
 //
@@ -8,21 +8,24 @@
 // connected group, so an object's κ can name the κ of every object it calls and the graph is a
 // Merkle DAG: a change re-addresses only the objects that rest on it.
 //
-// Linking follows prism-code's: the objects reached are read back as a semantic snapshot, and
-// `encodeProgram` (host/program.mjs) and prism-code's `linkGuest` attach them to uor-x's evaluator guest
-// (app/guest: prism-code's, with integers as wide as their values), the same steps `prism-code build`
-// takes. The root is made after the link and names its result, the program and a guest for each world it serves,
-// by κ: what a run reads is named by the root, whatever code made it, so a change to the encoding or the link
-// re-addresses the root and everything kept under it. The guest is then run by prism-code's runtime
-// (`compileGuest`, `runGuest`), the runtime Verdant Engine vendors.
+// Linking follows prism-code's: the objects reached are read back as a semantic snapshot and compiled
+// (host/program.mjs compileProgram), each function to a code object of its own, stored by κ and named by the root's
+// code manifest. The root's guests are uor-x's evaluator guest (app/guest: prism-code's, with integers as wide as their
+// values) attached to a skeleton program (prism-code's `linkGuest`), which holds every function's signature, no code,
+// and the manifest's κ; a run links each function's code into its guest the first time it calls it (`openRoot`), so it
+// reads only the code it reaches. The root is made after the link and names its result by κ: what a run reads is
+// named by the root, whatever code made it, so a change to the encoding or the link re-addresses the root and
+// everything kept under it. A guest with every function linked, for a stock Verdant runtime, is made from the same
+// code objects when one is asked for (`stockGuest`).
 import { readdirSync, readFileSync } from "node:fs";
-import { CHECKPOINT_CONTRACT, canonicalJson, compileGuest, grantOf, kappa, readState, restoreState, runGuest, runStep } from "prism-code";
+import { CHECKPOINT_CONTRACT, canonicalJson, decodeResponses, kappa, restoreState } from "prism-code";
 import { journey } from "./prism.mjs";
-import { encodeProgram, EVALUATOR, evaluatorBytes, sessionOf } from "./program.mjs";
-import { linkGuest, STATELESS_CONTRACT } from "./link.mjs";
+import { compileProgram, encodeProgram, endsOf, EVALUATOR, evaluatorBytes, linkPatch, sessionOf, skeletonProgram } from "./program.mjs";
+import { compileWorld, linkGuest, ON_DEMAND, STATELESS_CONTRACT } from "./link.mjs";
 
 export const OBJECT_SCHEMA = "uor-x/kappa-object/1";
-export const ROOT_SCHEMA = "uor-x/kappa-root/3";
+export const MANIFEST_SCHEMA = "uor-x/kappa-manifest/1";
+export const ROOT_SCHEMA = "uor-x/kappa-root/4";
 export const CATALOG_SCHEMA = "uor-x/kappa-catalog/1";
 
 const encoder = new TextEncoder();
@@ -60,10 +63,10 @@ export function remember(store, inputs, bytes) {
   return bytes;
 }
 
-// The code that makes a root's program and guests from its objects: every file of app/host and app/guest, by κ. That
-// is this module's readBack, host/program.mjs encodeProgram with what it reads (host/octet.mjs, app/guest/format.json),
+// The code that makes a root's code and guests from its objects: every file of app/host and app/guest, by κ. That
+// is this module's readBack, host/program.mjs compileProgram with what it reads (host/octet.mjs, app/guest/format.json),
 // host/link.mjs, and package-lock.json, which pins the prism-code whose model-eval.mjs and model-guest.mjs they call.
-// A program and a guest are kept under it (`link`), so a change to any of that code makes them again, and one that
+// The code and a guest are kept under it (`link`), so a change to any of that code makes them again, and one that
 // leaves their bytes as they were leaves the root, and everything kept under its guests, as it was.
 const CODE_FOLDERS = ["./", "../guest/"];
 const CODE = kappa(json(Object.fromEntries(CODE_FOLDERS.flatMap((folder) => {
@@ -145,8 +148,8 @@ function groups(names, edges) {
 /**
  * The κ objects of a semantic snapshot's definitions, put into `store`, and the κ-root of its text
  * application. `sources` is the sources the root records, or a function from the names of the modules the root
- * reaches to them. The objects are read back and linked (`link`), and the root names the program and the guests
- * by κ. `fold: false` makes a root whose program folds no call at link (host/program.mjs encodeProgram),
+ * reaches to them. The objects are read back and linked (`link`), and the root names the code manifest, the skeleton
+ * program and the guests by κ. `fold: false` makes a root whose code folds no call (host/program.mjs compileProgram),
  * so the guest evaluates every call: an equation's root (host/equations.mjs). `worlds` names the worlds the root
  * serves (`link`; `SESSION_ONLY` for a root run only in sessions). Returns `{ root, objects, kappaOf }`:
  * `root` the root's κ, `objects` how many objects the root reaches, `kappaOf` each definition's object κ by qualified name.
@@ -210,8 +213,11 @@ export function storeModel(snapshot, store, { name, sources = [], fold = true, w
   return { root: store.put(json(root)), objects: new Set(kappaOf.values()).size, kappaOf };
 }
 
+/** The worlds uor-x runs a root in: the on-demand stateless and checkpoint worlds (host/link.mjs ON_DEMAND). */
+export const STATELESS = ON_DEMAND[STATELESS_CONTRACT];
+export const CHECKPOINT = ON_DEMAND[CHECKPOINT_CONTRACT];
 /** The worlds of a root run only in a session (`settledState`): storeModel links its checkpoint world's guest alone. */
-export const SESSION_ONLY = Object.freeze([CHECKPOINT_CONTRACT]);
+export const SESSION_ONLY = Object.freeze([CHECKPOINT]);
 
 /** A LexLean list term of `items`, each of type `element`. */
 export const listTerm = (items, element) => items.reduceRight((tail, head) => ({ kind: "cons", head, tail }), { kind: "nil", element });
@@ -302,66 +308,165 @@ export function snapshotOf(label, store) {
 
 /**
  * Link what a root `reaches` (its snapshot, application, entry and session, by κ in `store`): its objects read back
- * (`readBack`), encoded as the evaluator guest's program (host/program.mjs encodeProgram, `fold` as storeModel takes
- * it) and attached to the pinned evaluator guest for each of `worlds` (host/link.mjs linkGuest): by default the
- * stateless world, and the checkpoint world (hologram:guest/core-wasm@3) when it has a session; a root run only in
- * sessions (an equation's) names the checkpoint world alone. Everything is put into `store`, and the root's parts that
- * name it are returned: `{ evaluator, program: { bytes, tables }, guests }`, `tables` encodeProgram's tables (what a
- * value the guest gives back names) and `guests` each world's guest by contract. The program is a pure function of
- * what the root reaches, `fold` and the code (`CODE`), and a guest of the evaluator, the program, its world and the
- * code, so each is kept under those and made only when the store lacks it.
+ * (`readBack`) and compiled, each function to a code object of its own (host/program.mjs compileProgram, `fold` as
+ * storeModel takes it); the code manifest (`MANIFEST_SCHEMA`) that names each function's code by κ; the skeleton
+ * program (host/program.mjs skeletonProgram), which names the manifest; and the skeleton attached to the pinned
+ * evaluator guest for each of `worlds` (host/link.mjs linkGuest), uor-x's on-demand worlds (host/link.mjs ON_DEMAND):
+ * by default the stateless one, and the checkpoint one when it has a session; a root run only in sessions (an
+ * equation's) names the checkpoint world alone. Everything is put into `store`, and the root's parts that name it are
+ * returned: `{ evaluator, manifest, skeleton, guests }`, `guests` each world's guest by contract. The code is a pure
+ * function of what the root reaches, `fold` and the code that makes it (`CODE`), and a guest of the evaluator, the
+ * skeleton, its world and that code, so each is kept under those and made only when the store lacks it.
  */
 function link(reaches, store, { fold, worlds }) {
-  const served = worlds ?? [STATELESS_CONTRACT, ...(reaches.session ? [CHECKPOINT_CONTRACT] : [])];
-  if (served.includes(CHECKPOINT_CONTRACT) && !reaches.session) throw new Error(`a root with no session serves no world ${CHECKPOINT_CONTRACT}`);
-  const encoding = { of: "program", code: CODE, reaches, fold };
+  const served = worlds ?? [STATELESS, ...(reaches.session ? [CHECKPOINT] : [])];
+  if (served.includes(CHECKPOINT) && !reaches.session) throw new Error(`a root with no session serves no world ${CHECKPOINT}`);
+  const encoding = { of: "code", code: CODE, reaches, fold };
   const kept = recall(store, encoding);
-  let program = kept && parse(kept);
-  if (!program) {
-    const { bytes, ...tables } = encodeProgram(readBack(reaches, store).snapshot, { fold });
-    program = { bytes: store.put(bytes), tables: store.put(json(tables)) };
-    remember(store, encoding, json(program));
+  let made = kept && parse(kept);
+  if (!made) {
+    const { functions, ...numbering } = compileProgram(readBack(reaches, store).snapshot, { fold });
+    const manifest = { schema: MANIFEST_SCHEMA, functions: functions.map(({ name, parameters, slots, code }) => ({ name, parameters, slots, code: store.put(code) })), ...numbering };
+    const label = store.put(json(manifest));
+    made = { manifest: label, skeleton: store.put(skeletonProgram(manifest, label)) };
+    remember(store, encoding, json(made));
   }
   const guestFor = (contract) => {
-    const linking = { of: "guest", code: CODE, evaluator: EVALUATOR.kappa, program: program.bytes, contract };
+    const linking = { of: "guest", code: CODE, evaluator: EVALUATOR.kappa, program: made.skeleton, contract };
     if (!recall(store, linking)) {
       store.put(evaluatorBytes());
-      remember(store, linking, linkGuest(evaluatorBytes(), held(store, program.bytes, "program"), contract));
+      remember(store, linking, linkGuest(evaluatorBytes(), held(store, made.skeleton, "skeleton program"), contract));
     }
     return store.bound(keyOf(linking));
   };
-  return { evaluator: EVALUATOR.kappa, program, guests: Object.fromEntries(served.map((contract) => [contract, guestFor(contract)])) };
+  return { evaluator: EVALUATOR.kappa, ...made, guests: Object.fromEntries(served.map((contract) => [contract, guestFor(contract)])) };
+}
+
+/** The code manifest a root names, read from `store` and checked. */
+function manifestAt(root, store) {
+  const manifest = parse(held(store, root.manifest, "code manifest"));
+  if (manifest.schema !== MANIFEST_SCHEMA) throw new Error(`${root.manifest} is not a ${MANIFEST_SCHEMA}`);
+  return manifest;
 }
 
 /**
- * The root `label`'s program as the evaluator guest runs it, read from `store`: `{ root, encoded }`, `encoded`
- * host/program.mjs encodeProgram's result (its bytes and tables) as the root names it.
+ * The root `label`'s code manifest, read from `store`: `{ root, manifest }`. Its `constructors` and `fields` are what a
+ * value the guest gives back (a session's state) names, and its functions' names are the guest's functions'.
  */
-export function programOf(label, store) {
+export function manifestOf(label, store) {
   const root = rootAt(label, store);
-  const tables = parse(held(store, root.program.tables, "program's tables"));
-  return { root, encoded: { bytes: held(store, root.program.bytes, "program"), ...tables } };
+  return { root, manifest: manifestAt(root, store) };
 }
 
 /**
- * Open the κ-root `label` from `store`: its guests are the ones it names, each checked against its κ. Returns
- * `{ root, name, session, guests, dispatch(request), acceptance(), open(state) }`, `guests` the κ of the guest of each
- * world it serves, by contract. When the root has a session (hologram:guest/core-wasm@3),
- * `open(state)` starts one on a fresh instance, empty or holding the state bytes `state`: `{ step(request), state() }`,
- * `step` answering a request with the model's step and `state` giving the resident state's bytes.
+ * The root `label`'s program with every function's code linked (host/program.mjs encodeProgram), made from the code
+ * objects its manifest names, each read from `store` and checked against its κ: what a stock runtime runs (`stockGuest`).
  */
-export async function openRoot(label, store) {
-  const root = rootAt(label, store);
-  const guestFor = (contract) => {
-    if (!Object.hasOwn(root.guests, contract)) throw new Error(`the root ${label} serves no world ${contract}`);
-    return held(store, root.guests[contract], `guest for ${contract}`);
+export function stockProgram(label, store) {
+  const manifest = manifestAt(rootAt(label, store), store);
+  return encodeProgram({ ...manifest, functions: manifest.functions.map((f) => ({ ...f, code: held(store, f.code, `code of ${f.name}`) })) });
+}
+
+/**
+ * A guest of the root `label` for the stock world `contract` (hologram:guest/core-wasm@1 or @3), as prism-code's and
+ * Verdant's runtimes run any guest: the evaluator with every function's code linked (`stockProgram`). uor-x's own runs
+ * link code on demand (`openRoot`); this is the holo a stock runtime takes, made when one is asked for and kept by κ
+ * under what it is made of. Returns its κ in `store`.
+ */
+export function stockGuest(label, store, contract = STATELESS_CONTRACT) {
+  const linking = { of: "stock-guest", code: CODE, evaluator: EVALUATOR.kappa, manifest: rootAt(label, store).manifest, contract };
+  if (!recall(store, linking)) {
+    store.put(evaluatorBytes());
+    remember(store, linking, linkGuest(evaluatorBytes(), stockProgram(label, store), contract));
+  }
+  return store.bound(keyOf(linking));
+}
+
+/**
+ * An instance of an on-demand guest (host/link.mjs ON_DEMAND) linked with the skeleton program `skeleton`, driven:
+ * `call(run)` calls the guest (`run()`, one of its exports), and while the guest has stopped for a function's code
+ * (`holo_wants`), reads that function's code object (`codeOf(index)`, checked against the κ the manifest names), places
+ * it at the ends of the instance's tables (host/program.mjs linkPatch), links it (`holo_alloc`, `holo_link`) and
+ * resumes (`holo_resume`). It gives what the call gives once it is done. Each function is linked once, in the order the
+ * instance first calls it, so an instance holds only the code its runs reached. A function is linked alone, not with
+ * the rest of its κ object (its strongly connected group of calls): measured on the checks' and the Rust fixtures'
+ * units (8 Dec), the groups a run reaches are almost all one definition, and linking whole groups saved 0 to 3% of
+ * the stops while linking up to 1% more functions. `told(run)`, when given, is told of
+ * each call: `{ linked, read }`, `linked` the functions it linked, each `{ index, name, nodes }` (`nodes` the range of
+ * node indices its code took, [first, after)), and `read` the code objects it read, `{ objects, bytes }`.
+ */
+function onDemand(instance, { manifest, skeleton, codeOf, told }) {
+  const { exports } = instance;
+  let ends = endsOf(skeleton);
+  const write = (bytes) => {
+    const at = exports.holo_alloc(bytes.length) >>> 0;
+    new Uint8Array(exports.memory.buffer, at, bytes.length).set(bytes);
+    return at;
   };
-  // The stateless guest is linked and compiled when the first request needs it: a root run only in sessions (an
-  // equation's) never links it.
-  let module = null;
+  const call = (run) => {
+    const linked = [];
+    let bytes = 0;
+    let packed = run();
+    for (let wants = exports.holo_wants(); wants > 0; wants = exports.holo_wants()) {
+      const index = wants - 1;
+      if (index >= manifest.functions.length) throw new Error(`the guest wants function ${index}, and its manifest has ${manifest.functions.length}`);
+      const code = codeOf(index);
+      const patch = linkPatch([{ index, code }], ends);
+      exports.holo_link(write(patch.bytes), patch.bytes.length);
+      linked.push({ index, name: manifest.functions[index].name, nodes: [ends.nodes, patch.at.nodes] });
+      bytes += code.length;
+      ends = patch.at;
+      packed = exports.holo_resume();
+    }
+    told?.({ linked, read: { objects: linked.length, bytes } });
+    return BigInt.asUintN(64, packed);
+  };
+  // The bytes a call gave, at the offset and of the length its packed result names (prism-code's ABI).
+  const given = (packed, what) => {
+    const offset = Number(packed >> RESULT_SHIFT), length = Number(packed & RESULT_MASK);
+    if (offset + length > exports.memory.buffer.byteLength) throw new Error(`the guest's ${what} ${offset}+${length} lies outside its memory`);
+    return { buffer: exports.memory.buffer, offset, length, bytes: () => new Uint8Array(exports.memory.buffer.slice(offset, offset + length)) };
+  };
+  return { exports, write, call, given };
+}
+// A call's u64 result: the offset of what it gives in the high 32 bits, its length in the low ones (prism-code's ABI).
+const RESULT_SHIFT = 32n;
+const RESULT_MASK = (1n << RESULT_SHIFT) - 1n;
+
+/**
+ * Open the κ-root `label` from `store`: its manifest and skeleton, and the guests it names, each checked against its
+ * κ. Returns `{ root, name, session, guests, dispatch(request), acceptance(), open(state) }`, `guests` the κ of the
+ * guest of each world it serves, by contract. Every run links the code it calls on demand (`onDemand`): a function's
+ * code object is read from `store` the first time a run of this opening calls it. When the root has a session
+ * (hologram:guest/core-wasm@3), `open(state)` starts one on a fresh instance, empty or holding the state bytes
+ * `state`: `{ step(request), state() }`, `step` answering a request with the model's step and `state` giving the
+ * resident state's bytes. `told` is told of every call of a guest (`onDemand`); `evaluator`, bytes of an evaluator
+ * guest other than the pinned one (a profiling build, host/profile.mjs), is linked with the skeleton in its place.
+ */
+export async function openRoot(label, store, { told = null, evaluator = null } = {}) {
+  const root = rootAt(label, store);
+  const manifest = manifestAt(root, store);
+  const skeleton = held(store, root.skeleton, "skeleton program");
+  const codes = new Map();
+  const codeOf = (index) => {
+    if (!codes.has(index)) codes.set(index, held(store, manifest.functions[index].code, `code of ${manifest.functions[index].name}`));
+    return codes.get(index);
+  };
+  // Each world's guest is compiled when the first run needs it: a root run only in sessions (an equation's) never
+  // compiles its stateless one.
+  const modules = new Map();
+  const instanceOf = async (contract) => {
+    if (!Object.hasOwn(root.guests, contract)) throw new Error(`the root ${label} serves no world ${contract}`);
+    if (!modules.has(contract)) {
+      const guest = evaluator ? linkGuest(evaluator, skeleton, contract) : held(store, root.guests[contract], `guest for ${contract}`);
+      modules.set(contract, compileWorld(guest, contract));
+    }
+    return onDemand(new WebAssembly.Instance(await modules.get(contract), {}), { manifest, skeleton, codeOf, told });
+  };
   const dispatch = async (request) => {
-    module ??= await compileGuest(guestFor(STATELESS_CONTRACT));
-    return new Uint8Array(runGuest(module, request));
+    const guest = await instanceOf(STATELESS);
+    const at = guest.write(request);
+    return guest.given(guest.call(() => guest.exports.holo_run(at, request.length)), "response").bytes();
   };
   const acceptance = async () => {
     const vectors = readBack(root, store).program.application.acceptanceVectors;
@@ -372,19 +477,19 @@ export async function openRoot(label, store) {
     }
     return { total: vectors.length, passed };
   };
-  let checkpointGuest = null;
   const open = async (state = null) => {
     if (!root.session) throw new Error(`the root ${label} has no session`);
-    checkpointGuest ??= await compileGuest(guestFor(CHECKPOINT_CONTRACT), grantOf(null), CHECKPOINT_CONTRACT);
-    const instance = new WebAssembly.Instance(checkpointGuest, {});
-    if (state) restoreState(instance, state);
+    const guest = await instanceOf(CHECKPOINT);
+    if (state) restoreState(guest, state);
     return {
       step: async (request) => {
-        const [answer, ...more] = runStep(instance, request);
+        const at = guest.write(request);
+        const frame = guest.given(guest.call(() => guest.exports.holo_step(at, request.length)), "responses");
+        const [answer, ...more] = decodeResponses(frame.buffer, frame.offset, frame.length);
         if (!answer || more.length) throw new Error(`a step of ${label} answered ${more.length + (answer ? 1 : 0)} responses, not one`);
         return answer;
       },
-      state: () => readState(instance),
+      state: () => guest.given(guest.call(() => guest.exports.holo_state()), "state").bytes(),
     };
   };
   return { root: label, name: root.name, session: Boolean(root.session), guests: root.guests, dispatch, acceptance, open };
@@ -397,7 +502,7 @@ export async function openRoot(label, store) {
  */
 export async function settledState(label, store) {
   const opened = await openRoot(label, store);
-  const inputs = { of: "settled-state", guest: opened.guests[CHECKPOINT_CONTRACT] };
+  const inputs = { of: "settled-state", guest: opened.guests[CHECKPOINT] };
   const known = recall(store, inputs);
   if (known) return known;
   const session = await opened.open();

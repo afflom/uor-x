@@ -31,6 +31,12 @@
       ]
     }
   },
+  "code": {
+    "about": "A function's code object, which only the host reads (app/host/program.mjs): its header's words, its auxiliary words, its nodes' words (program.words.node), its reference map, then its pool bytes. Each node, auxiliary and pool reference is counted from the code's own first node, auxiliary word and pool byte; the map gives each word before it the kind of reference it is (numbers.reference), in the fewest bits that tell them apart, packed from a word's least significant bit, so the host places the code at any table ends (a link patch, program.link).",
+    "magic": "UXC1",
+    "words": { "header": ["magic", "parameters", "slots", "body", "aux", "nodes", "pool"] },
+    "numbers": { "reference": ["none", "node", "aux", "pool"] }
+  },
   "state": {
     "magic": "UXS1",
     "numbers": {
