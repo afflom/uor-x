@@ -812,6 +812,32 @@ fn find_body(bodies: &V, path: &V, field: u32) -> V {
     }
 }
 
+/// `nat_at` (uor-x's jet of App.Decode.Packed natAt, app/host/program.mjs JETS): the unsigned LEB128 number at
+/// `offset` of `source` and the offset after it, as natAt and natFrom read it. A byte below `base` (the model's
+/// digitBase, a JETS extra) is the last digit; one at or above it is the digit `byte - base` with another after it,
+/// each digit worth `base` times the one before. None when the bytes end before the last digit.
+fn nat_at(source: &V, offset: &V, base: &V) -> V {
+    let source = bytes(source);
+    let base_n = num(base);
+    let mut at = match small(offset).and_then(size) {
+        Some(at) => at,
+        None => return option(None),
+    };
+    let (mut value, mut scale) = (V::Num(0), V::Num(1));
+    loop {
+        let digit = match source.get(at) {
+            Some(byte) => i128::from(*byte),
+            None => return option(None),
+        };
+        at += 1;
+        if digit < base_n {
+            return option(Some(ctor(PROD_MK, [plus(&value, &times(&int(digit), &scale)), int(at as i128)])));
+        }
+        value = plus(&value, &times(&int(digit - base_n), &scale));
+        scale = times(&scale, base);
+    }
+}
+
 // ---- uor-x's jets of JavaScript's pure leaves (app/host/program.mjs JETS): Js.Number roundRatio, Js.Runtime
 // keyMatches and critLeaf, and Js.Values utf8Units. Each follows its definition term by term on the guest's integers,
 // so it gives the model's value for every input. The constants each definition reads (Js.Constants) are not this
@@ -1869,6 +1895,7 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         operation::UNITS_IN => units_in(&v[0], &v[1], &v[2], &v[3], &Shapes::of(&v[4..]), tag(&given(v, 6))),
         operation::CRIT_OF => crit_of(&v[0], &v[1], &v[2], &CritOfShapes::of(&v[3..])),
         operation::UNIT_VALUES => unit_values(&v[0], tag(&given(v, 1)), &given(v, 2)),
+        operation::NAT_AT => nat_at(&v[0], &v[1], &given(v, 2)),
         _ => trap(),
     }
 }

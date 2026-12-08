@@ -11,9 +11,9 @@ definition{
   name: decodeAtEcosystem,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXCore.Structure::Ecosystem * Nat)),
-  body: (match (prim index source offset : (Option UInt8))
+  body: (match (App.Decode.Packed::natAt source offset)
       | Option.none => (ctor Option.none [(UorXCore.Structure::Ecosystem * Nat)])
-      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 1) then (ctor Option.some [(UorXCore.Structure::Ecosystem * Nat)] ((ctor UorXCore.Structure::Ecosystem.cargo), (offset + 1))) else (if (position =? 1) then (ctor Option.some [(UorXCore.Structure::Ecosystem * Nat)] ((ctor UorXCore.Structure::Ecosystem.npm), (offset + 1))) else (ctor Option.none [(UorXCore.Structure::Ecosystem * Nat)]))))),
+      | Option.some tag => (if ((first tag) <? 1) then (ctor Option.some [(UorXCore.Structure::Ecosystem * Nat)] ((ctor UorXCore.Structure::Ecosystem.cargo), (second tag))) else (if ((first tag) =? 1) then (ctor Option.some [(UorXCore.Structure::Ecosystem * Nat)] ((ctor UorXCore.Structure::Ecosystem.npm), (second tag))) else (ctor Option.none [(UorXCore.Structure::Ecosystem * Nat)])))),
   axioms: [Quot.sound, propext]
 }
 
@@ -21,15 +21,15 @@ definition{
   name: decodeAtChecksum,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXCore.Structure::Checksum * Nat)),
-  body: (match (prim index source offset : (Option UInt8))
+  body: (match (App.Decode.Packed::natAt source offset)
       | Option.none => (ctor Option.none [(UorXCore.Structure::Checksum * Nat)])
-      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 2) then (if (position <? 1) then (ctor Option.some [(UorXCore.Structure::Checksum * Nat)] ((ctor UorXCore.Structure::Checksum.none), (offset + 1))) else (match (App.Decode.Packed::bytesAt source (offset + 1))
+      | Option.some tag => (if ((first tag) <? 2) then (if ((first tag) <? 1) then (ctor Option.some [(UorXCore.Structure::Checksum * Nat)] ((ctor UorXCore.Structure::Checksum.none), (second tag))) else (match (App.Decode.Packed::bytesAt source (second tag))
       | Option.none => (ctor Option.none [(UorXCore.Structure::Checksum * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXCore.Structure::Checksum * Nat)] ((ctor UorXCore.Structure::Checksum.sha1 (first r0)), (second r0))))) else (if (position <? 3) then (match (App.Decode.Packed::bytesAt source (offset + 1))
+      | Option.some r0 => (ctor Option.some [(UorXCore.Structure::Checksum * Nat)] ((ctor UorXCore.Structure::Checksum.sha1 (first r0)), (second r0))))) else (if ((first tag) <? 3) then (match (App.Decode.Packed::bytesAt source (second tag))
       | Option.none => (ctor Option.none [(UorXCore.Structure::Checksum * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXCore.Structure::Checksum * Nat)] ((ctor UorXCore.Structure::Checksum.sha256 (first r0)), (second r0)))) else (if (position =? 3) then (match (App.Decode.Packed::bytesAt source (offset + 1))
+      | Option.some r0 => (ctor Option.some [(UorXCore.Structure::Checksum * Nat)] ((ctor UorXCore.Structure::Checksum.sha256 (first r0)), (second r0)))) else (if ((first tag) =? 3) then (match (App.Decode.Packed::bytesAt source (second tag))
       | Option.none => (ctor Option.none [(UorXCore.Structure::Checksum * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXCore.Structure::Checksum * Nat)] ((ctor UorXCore.Structure::Checksum.sha512 (first r0)), (second r0)))) else (ctor Option.none [(UorXCore.Structure::Checksum * Nat)])))))),
+      | Option.some r0 => (ctor Option.some [(UorXCore.Structure::Checksum * Nat)] ((ctor UorXCore.Structure::Checksum.sha512 (first r0)), (second r0)))) else (ctor Option.none [(UorXCore.Structure::Checksum * Nat)]))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -54,11 +54,9 @@ definition{
   name: decodeAtListNat,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((List Nat) * Nat)),
-  body: (match (prim index source offset : (Option UInt8))
+  body: (match (App.Decode.Packed::natAt source offset)
       | Option.none => (ctor Option.none [((List Nat) * Nat)])
-      | Option.some byte => (let count : Nat := (prim to_nat byte : Nat); (if (count <? (App.Decode.Packed::digitBase)) then (decodeItemsListNat source fuel (offset + 1) count) else (match (App.Decode.Packed::natAt source offset)
-      | Option.none => (ctor Option.none [((List Nat) * Nat)])
-      | Option.some long => (decodeItemsListNat source fuel (second long) (first long)))))),
+      | Option.some count => (decodeItemsListNat source fuel (second count) (first count))),
   axioms: [Quot.sound, propext]
 }
 
@@ -66,9 +64,9 @@ definition{
   name: decodeAtBool,
   parameters: [source : Bytes, offset : Nat],
   result: (Option (Bool * Nat)),
-  body: (match (prim index source offset : (Option UInt8))
+  body: (match (App.Decode.Packed::natAt source offset)
       | Option.none => (ctor Option.none [(Bool * Nat)])
-      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 1) then (ctor Option.some [(Bool * Nat)] (false, (offset + 1))) else (if (position =? 1) then (ctor Option.some [(Bool * Nat)] (true, (offset + 1))) else (ctor Option.none [(Bool * Nat)]))))),
+      | Option.some tag => (if ((first tag) <? 1) then (ctor Option.some [(Bool * Nat)] (false, (second tag))) else (if ((first tag) =? 1) then (ctor Option.some [(Bool * Nat)] (true, (second tag))) else (ctor Option.none [(Bool * Nat)])))),
   axioms: [Quot.sound, propext]
 }
 
@@ -129,11 +127,9 @@ definition{
   name: decodeAtListBytes,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((List Bytes) * Nat)),
-  body: (match (prim index source offset : (Option UInt8))
+  body: (match (App.Decode.Packed::natAt source offset)
       | Option.none => (ctor Option.none [((List Bytes) * Nat)])
-      | Option.some byte => (let count : Nat := (prim to_nat byte : Nat); (if (count <? (App.Decode.Packed::digitBase)) then (decodeItemsListBytes source fuel (offset + 1) count) else (match (App.Decode.Packed::natAt source offset)
-      | Option.none => (ctor Option.none [((List Bytes) * Nat)])
-      | Option.some long => (decodeItemsListBytes source fuel (second long) (first long)))))),
+      | Option.some count => (decodeItemsListBytes source fuel (second count) (first count))),
   axioms: [Quot.sound, propext]
 }
 
@@ -158,11 +154,9 @@ definition{
   name: decodeAtListSetting,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((List UorXCore.Structure::Setting) * Nat)),
-  body: (match (prim index source offset : (Option UInt8))
+  body: (match (App.Decode.Packed::natAt source offset)
       | Option.none => (ctor Option.none [((List UorXCore.Structure::Setting) * Nat)])
-      | Option.some byte => (let count : Nat := (prim to_nat byte : Nat); (if (count <? (App.Decode.Packed::digitBase)) then (decodeItemsListSetting source fuel (offset + 1) count) else (match (App.Decode.Packed::natAt source offset)
-      | Option.none => (ctor Option.none [((List UorXCore.Structure::Setting) * Nat)])
-      | Option.some long => (decodeItemsListSetting source fuel (second long) (first long)))))),
+      | Option.some count => (decodeItemsListSetting source fuel (second count) (first count))),
   axioms: [Quot.sound, propext]
 }
 
@@ -203,11 +197,9 @@ definition{
   name: decodeAtListString,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((List String) * Nat)),
-  body: (match (prim index source offset : (Option UInt8))
+  body: (match (App.Decode.Packed::natAt source offset)
       | Option.none => (ctor Option.none [((List String) * Nat)])
-      | Option.some byte => (let count : Nat := (prim to_nat byte : Nat); (if (count <? (App.Decode.Packed::digitBase)) then (decodeItemsListString source fuel (offset + 1) count) else (match (App.Decode.Packed::natAt source offset)
-      | Option.none => (ctor Option.none [((List String) * Nat)])
-      | Option.some long => (decodeItemsListString source fuel (second long) (first long)))))),
+      | Option.some count => (decodeItemsListString source fuel (second count) (first count))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -274,11 +266,9 @@ definition{
   name: decodeAtListPackage,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((List UorXCore.Structure::Package) * Nat)),
-  body: (match (prim index source offset : (Option UInt8))
+  body: (match (App.Decode.Packed::natAt source offset)
       | Option.none => (ctor Option.none [((List UorXCore.Structure::Package) * Nat)])
-      | Option.some byte => (let count : Nat := (prim to_nat byte : Nat); (if (count <? (App.Decode.Packed::digitBase)) then (decodeItemsListPackage source fuel (offset + 1) count) else (match (App.Decode.Packed::natAt source offset)
-      | Option.none => (ctor Option.none [((List UorXCore.Structure::Package) * Nat)])
-      | Option.some long => (decodeItemsListPackage source fuel (second long) (first long)))))),
+      | Option.some count => (decodeItemsListPackage source fuel (second count) (first count))),
   axioms: [Quot.sound, propext]
 }
 
@@ -303,11 +293,9 @@ definition{
   name: decodeAtListTarget,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((List UorXCore.Structure::Target) * Nat)),
-  body: (match (prim index source offset : (Option UInt8))
+  body: (match (App.Decode.Packed::natAt source offset)
       | Option.none => (ctor Option.none [((List UorXCore.Structure::Target) * Nat)])
-      | Option.some byte => (let count : Nat := (prim to_nat byte : Nat); (if (count <? (App.Decode.Packed::digitBase)) then (decodeItemsListTarget source fuel (offset + 1) count) else (match (App.Decode.Packed::natAt source offset)
-      | Option.none => (ctor Option.none [((List UorXCore.Structure::Target) * Nat)])
-      | Option.some long => (decodeItemsListTarget source fuel (second long) (first long)))))),
+      | Option.some count => (decodeItemsListTarget source fuel (second count) (first count))),
   axioms: [Quot.sound, propext]
 }
 
@@ -332,11 +320,9 @@ definition{
   name: decodeAtListModule,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((List UorXCore.Structure::Module) * Nat)),
-  body: (match (prim index source offset : (Option UInt8))
+  body: (match (App.Decode.Packed::natAt source offset)
       | Option.none => (ctor Option.none [((List UorXCore.Structure::Module) * Nat)])
-      | Option.some byte => (let count : Nat := (prim to_nat byte : Nat); (if (count <? (App.Decode.Packed::digitBase)) then (decodeItemsListModule source fuel (offset + 1) count) else (match (App.Decode.Packed::natAt source offset)
-      | Option.none => (ctor Option.none [((List UorXCore.Structure::Module) * Nat)])
-      | Option.some long => (decodeItemsListModule source fuel (second long) (first long)))))),
+      | Option.some count => (decodeItemsListModule source fuel (second count) (first count))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -361,11 +347,9 @@ definition{
   name: decodeAtListEffect,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((List UorXCore.Structure::Effect) * Nat)),
-  body: (match (prim index source offset : (Option UInt8))
+  body: (match (App.Decode.Packed::natAt source offset)
       | Option.none => (ctor Option.none [((List UorXCore.Structure::Effect) * Nat)])
-      | Option.some byte => (let count : Nat := (prim to_nat byte : Nat); (if (count <? (App.Decode.Packed::digitBase)) then (decodeItemsListEffect source fuel (offset + 1) count) else (match (App.Decode.Packed::natAt source offset)
-      | Option.none => (ctor Option.none [((List UorXCore.Structure::Effect) * Nat)])
-      | Option.some long => (decodeItemsListEffect source fuel (second long) (first long)))))),
+      | Option.some count => (decodeItemsListEffect source fuel (second count) (first count))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -390,11 +374,9 @@ definition{
   name: decodeAtListTest,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option ((List UorXCore.Structure::Test) * Nat)),
-  body: (match (prim index source offset : (Option UInt8))
+  body: (match (App.Decode.Packed::natAt source offset)
       | Option.none => (ctor Option.none [((List UorXCore.Structure::Test) * Nat)])
-      | Option.some byte => (let count : Nat := (prim to_nat byte : Nat); (if (count <? (App.Decode.Packed::digitBase)) then (decodeItemsListTest source fuel (offset + 1) count) else (match (App.Decode.Packed::natAt source offset)
-      | Option.none => (ctor Option.none [((List UorXCore.Structure::Test) * Nat)])
-      | Option.some long => (decodeItemsListTest source fuel (second long) (first long)))))),
+      | Option.some count => (decodeItemsListTest source fuel (second count) (first count))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 

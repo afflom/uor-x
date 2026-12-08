@@ -51,11 +51,6 @@ BOOL = ("false", "true")
 OPTION = ("none", "some")
 # What App.Decode.Packed reads for each primitive type that is not a choice among constructors.
 PACKED_READER = {"nat": "natAt", "string": "stringAt", "bytes": "bytesAt"}
-# Unsigned LEB128, as App.Decode.Packed reads it, keeps seven bits of a number in each byte (the eighth says that
-# another byte follows), so a number below 2^7 is its one byte: the position of a constructor of a type with no more
-# constructors than that is read as a byte, with no call.
-LEB128_DIGIT_BITS = 7
-ONE_BYTE_NUMBERS = 1 << LEB128_DIGIT_BITS
 
 
 def inner(t):
@@ -327,28 +322,17 @@ def decoders(types, module, other):
             return f"(match {term}\n      | Option.none => {none(f'({result} * Nat)')}\n      | Option.some r{i} => {step(i + 1, f'(second r{i})')})"
         return step(0, at), calls
 
-    def first_byte(result, then):
-        """Read the byte at `offset` as the number `then` (a function of a variable holding it) takes."""
-        return (f"(match (prim index source offset : (Option UInt8))\n      | Option.none => {none(f'({result} * Nat)')}\n"
-                f"      | Option.some byte => {then('(prim to_nat byte : Nat)')})")
-
     def choice(arms, result):
         """Read a constructor's position, then the arm `arms[position]` (a function of the offset after it): a
         balanced choice, so a type of n constructors takes about log2 n comparisons. Only the last arm's range is
-        open above, so it alone checks its position, and so rejects a byte that says another follows when every
-        position is one byte (ONE_BYTE_NUMBERS)."""
-        one_byte = len(arms) <= ONE_BYTE_NUMBERS
-        position, after = ("position", "(offset + 1)") if one_byte else ("(first tag)", "(second tag)")
-
+        open above, so it alone checks its position."""
         def tree(lo, hi):
             if hi - lo == 1 and hi < len(arms):
-                return arms[lo](after)
+                return arms[lo]("(second tag)")
             if hi - lo == 1:
-                return f"(if ({position} =? {lo}) then {arms[lo](after)} else {none(f'({result} * Nat)')})"
+                return f"(if ((first tag) =? {lo}) then {arms[lo]('(second tag)')} else {none(f'({result} * Nat)')})"
             mid = (lo + hi) // 2
-            return f"(if ({position} <? {mid}) then {tree(lo, mid)} else {tree(mid, hi)})"
-        if one_byte:
-            return first_byte(result, lambda byte: f"(let position : Nat := {byte}; {tree(0, len(arms))})")
+            return f"(if ((first tag) <? {mid}) then {tree(lo, mid)} else {tree(mid, hi)})"
         return f"(match ({P}::natAt source offset)\n      | Option.none => {none(f'({result} * Nat)')}\n      | Option.some tag => {tree(0, len(arms))})"
 
     def emit(name, result, body, calls, recursive, mutual, parameters="source : Bytes, fuel : Nat, offset : Nat"):
@@ -402,11 +386,8 @@ def decoders(types, module, other):
         body = (f"(let heldCount : Nat := count; (match heldCount\n      | Nat.zero => {found(result, f'(nil {ety})', 'offset')}\n"
                 f"      | Nat.succ fewer => {cons}))")
         emit(items, result, body, {callee, items}, True, mutual, "source : Bytes, fuel : Nat, offset : Nat, count : Nat")
-        # The count, read as its one byte when it is below App.Decode.Packed's digitBase, else as a whole LEB128 number.
-        start = first_byte(result, lambda byte: (
-            f"(let count : Nat := {byte}; (if (count <? ({P}::digitBase)) then ({items} source {fuel} (offset + 1) count) else "
-            f"(match ({P}::natAt source offset)\n      | Option.none => {none(f'({result} * Nat)')}\n"
-            f"      | Option.some long => ({items} source {fuel} (second long) (first long)))))"))
+        start = (f"(match ({P}::natAt source offset)\n      | Option.none => {none(f'({result} * Nat)')}\n"
+                 f"      | Option.some count => ({items} source {fuel} (second count) (first count)))")
         emit(dname, result, start, {items}, bool(mutual), mutual)
 
     for kind, name, items in types:

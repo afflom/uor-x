@@ -35,47 +35,28 @@ definition{
 }
 
 definition{
-  name: bytesFrom,
-  parameters: [source : Bytes, start : Nat, size : Nat],
-  result: (Option (Bytes * Nat)),
-  body: (match (prim slice source start size : (Option Bytes))
-    | Option.none => (ctor Option.none [(Bytes * Nat)])
-    | Option.some bytes => (ctor Option.some [(Bytes * Nat)] (bytes, (start + size))))
-}
-
-definition{
   name: bytesAt,
   parameters: [source : Bytes, offset : Nat],
   result: (Option (Bytes * Nat)),
-  body: (match (prim index source offset : (Option UInt8))
+  body: (match (natAt source offset)
     | Option.none => (ctor Option.none [(Bytes * Nat)])
-    | Option.some byte => (let size : Nat := (prim to_nat byte : Nat); (if (size <? (digitBase)) then (bytesFrom source (offset + 1) size) else (match (natAt source offset)
+    | Option.some count => (match (prim slice source (second count) (first count) : (Option Bytes))
       | Option.none => (ctor Option.none [(Bytes * Nat)])
-      | Option.some long => (bytesFrom source (second long) (first long)))))),
+      | Option.some bytes => (ctor Option.some [(Bytes * Nat)] (bytes, ((second count) + (first count)))))),
   axioms: [Quot.sound, propext]
-}
-
-definition{
-  name: textFrom,
-  parameters: [source : Bytes, start : Nat, size : Nat],
-  result: (Option (String * Nat)),
-  body: (match (prim slice source start size : (Option Bytes))
-    | Option.none => (ctor Option.none [(String * Nat)])
-    | Option.some bytes => (match (prim utf8_decode bytes : (Option String))
-      | Option.none => (ctor Option.none [(String * Nat)])
-      | Option.some text => (ctor Option.some [(String * Nat)] (text, (start + size))))),
-  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
   name: stringAt,
   parameters: [source : Bytes, offset : Nat],
   result: (Option (String * Nat)),
-  body: (match (prim index source offset : (Option UInt8))
+  body: (match (natAt source offset)
     | Option.none => (ctor Option.none [(String * Nat)])
-    | Option.some byte => (let size : Nat := (prim to_nat byte : Nat); (if (size <? (digitBase)) then (textFrom source (offset + 1) size) else (match (natAt source offset)
+    | Option.some count => (match (prim slice source (second count) (first count) : (Option Bytes))
       | Option.none => (ctor Option.none [(String * Nat)])
-      | Option.some long => (textFrom source (second long) (first long)))))),
+      | Option.some bytes => (match (prim utf8_decode bytes : (Option String))
+        | Option.none => (ctor Option.none [(String * Nat)])
+        | Option.some text => (ctor Option.some [(String * Nat)] (text, ((second count) + (first count))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 \end{semanticmodule}

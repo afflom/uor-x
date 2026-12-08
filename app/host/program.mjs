@@ -34,7 +34,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:2fa52bb93a75f50a646f36199b97be1094c3b244acae7aaa31a77dca1aba31c8",
+  kappa: "blake3:fc15411aeab84d0991ce420742b009c4779979082ccae795a5cc3bc883a5baab",
 });
 
 /** The evaluator guest's bytes, admitted only when they have the pinned κ. */
@@ -172,7 +172,9 @@ const LEXICAL = ["quote", "backslash", "percent", "deleteControl", "controlCount
  * leads to, as a `Crit` record (critAt, critSpan, critUnit, bitsOf), which takes the tags of `Value.int` and of
  * `Value.boolean`, Js.Constants nanBits, and the numbers of the fields `place`, `mask` and `threshold`, in the order
  * the record is written. `unit_values` is Js.Values unitValues, a string's code units as values (every string the
- * model builds from its units), which takes the tag of `Value.int` and Js.Constants unitBits.
+ * model builds from its units), which takes the tag of `Value.int` and Js.Constants unitBits. `nat_at` is
+ * App.Decode.Packed natAt (with natFrom), the unsigned LEB128 number at an offset of a unit's packed values and the
+ * offset after it, which every decoder reads its numbers, positions and counts with; it takes the model's digitBase.
  */
 export const JETS = Object.freeze({
   ...Object.fromEntries(Object.entries(PRISM_JETS).map(([digest, op]) => [digest, { op, order: [0] }])),
@@ -212,6 +214,7 @@ export const JETS = Object.freeze({
   "blake3:1be450410fb6bce31c2a78de07b84467d1d9b160203b1220e2f9331b65389dfc": { op: "crit_insert", order: [0, 1, 2, 3, 4, 5, 6, 7], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.int" }, { module: "UorXCore.Syntax", name: "Value.adt" }, { field: "magnitude" }], name: "UorXJs.Js.Runtime::critInsert" },
   "blake3:8b2bb96a4c6e68738c04543a4409ea8a04d354d2515ecace85f029a7bab0afb0": { op: "crit_of", order: [0, 1, 2], extra: [{ module: "UorXCore.Syntax", name: "Value.int" }, { module: "UorXCore.Syntax", name: "Value.boolean" }, ...jsConstants("nanBits"), { field: "place" }, { field: "mask" }, { field: "threshold" }], name: "UorXJs.Js.Runtime::critOf" },
   "blake3:2d15af9d14b6366a6d51374bc2e96304779633cc051c134ba068fe2448133ec6": { op: "unit_values", order: [0], extra: [{ module: "UorXCore.Syntax", name: "Value.int" }, ...jsConstants("unitBits")], name: "UorXJs.Js.Values::unitValues" },
+  "blake3:68187fecc491b662b2a4bfa9a611f160ee951af842d91dd8cc3858b22b6aaf45": { op: "nat_at", order: [0, 1], extra: [{ constant: { module: "App.Decode.Packed", name: "digitBase" } }], name: "App.Decode.Packed::natAt" },
 });
 // The definitions uor-x's own jets name: a program that calls one whose closure no longer has its pinned digest is
 // refused, so a change to one is seen, held to `power`, and pinned again, never run slowly unnoticed.
