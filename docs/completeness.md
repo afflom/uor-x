@@ -32,7 +32,7 @@ check it.
 
 | Group | Open items |
 |---|---|
-| L The lane rule language | 7 |
+| L The lane rule language | 0 |
 | C Compiling packages to lane rules | 13 |
 | W Load-time width and backends | 8 |
 | B Blocks: κ, memory, transport | 8 |
@@ -40,7 +40,7 @@ check it.
 | A Atlas operations that do real work | 3 |
 | X Retiring the scalar machinery | 8 |
 | T Tools and outputs | 5 |
-| **Total** | **58** |
+| **Total** | **51** |
 
 The audits of 8 December (MIR 164 rows, Rust types and library 155, ECMA-262 183, machine paths 129) remain
 the inventory of what a package can contain. Under this plan they are the rows of the registers in C1 and C2,
@@ -50,13 +50,13 @@ not separate work items: a construct lowers once, and every library that uses it
 
 ## L. The lane rule language
 
-- [ ] L1 Define the rule language as a closed LexLean model whose combinators are prism's seven operators (docs/uor-answers.md section 2), with lanes, masks, columns, blocks, fixed-order reductions and host imports at block boundaries. It has a total semantics in which the width is a parameter.
-- [ ] L2 The width-1 instance as the reference semantics.
-- [ ] L3 Prove that every width gives the same result as width 1, including masked tails and fixed-order reductions.
-- [ ] L4 Integer lanes at every width the packages need, and float lanes as IEEE bit patterns, both reusing `core/src/Bits` and `core/src/Float`.
-- [ ] L5 Divergent control flow: lanes that split under predicates and converge again (if-conversion, masked loops), and the lane axis taken from what the rule maps over, so irregular programs run one request per lane.
-- [ ] L6 Dynamic dispatch and indirect calls as a lane-uniform table lookup over the candidates, under masks.
-- [ ] L7 A register of the rule language's own constructs, each with its semantics and its proof of width independence, audited in both directions.
+- [x] L1 Define the rule language as a closed LexLean model whose combinators are prism's seven operators (docs/uor-answers.md section 2), with lanes, masks, columns, blocks, fixed-order reductions and host imports at block boundaries. It has a total semantics in which the width is a parameter. Done: `lanes/src` (Rule, Ops, Lane, Run), contract `lanes/INTERFACE.md`.
+- [x] L2 The width-1 instance as the reference semantics. Done: `Run::run 0`, run as an application by the scope `lanes/reference.lexlean.toml` on the Verdant guest (`app/host/lanes/reference.mjs`).
+- [x] L3 Prove that every width gives the same result as width 1, including masked tails and fixed-order reductions. Done: `Run::widthFree` and `Run::runWidthFree`, kernel-verified (strip-mining by `stripIsPerform`, block-major sweeps by `interchange`).
+- [x] L4 Integer lanes at every width the packages need, and float lanes as IEEE bit patterns, both reusing `core/src/Bits` and `core/src/Float`. Done: `lanes/src/Ops.lex.tex` over core's Bits and Float; the equation scope `lanes/equations` checks them on the guest.
+- [x] L5 Divergent control flow: lanes that split under predicates and converge again (if-conversion, masked loops), and the lane axis taken from what the rule maps over, so irregular programs run one request per lane. Done: per-lane kernels with masked block-major sweeps, coproduct by masks, `firstAdmit`; one request per lane.
+- [x] L6 Dynamic dispatch and indirect calls as a lane-uniform table lookup over the candidates, under masks. Done: `Term.dispatch` (a lane-uniform lookup over candidates, `noCandidate` out of range) and `Term.call` with MIR unwind actions.
+- [x] L7 A register of the rule language's own constructs, each with its semantics and its proof of width independence, audited in both directions. Done: `lanes/REGISTER.md` (`lanes/register/audit.mjs --check` in tools/verify.sh): every constructor, all seven prism operators and all 18 PrimitiveOps.
 
 ## C. Compiling packages to lane rules
 
