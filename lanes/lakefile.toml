@@ -1,0 +1,6 @@
+name = "UorXLanes"
+version = "0.1.0"
+defaultTargets = ["UorXLanes"]
+
+[[lean_lib]]
+name = "UorXLanes"

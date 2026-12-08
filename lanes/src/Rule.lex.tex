@@ -1,0 +1,249 @@
+\begin{lexlean}{Rule}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\title{-}
+\begin{semanticmodule}
+inductive{
+  name: Ty,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: integer, fields: [Nat, Bool]},
+    {name: float, fields: [Nat, Nat]},
+    {name: boolean, fields: []},
+    {name: address, fields: [Nat]}
+  ]
+}
+
+inductive{
+  name: Value,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: word, fields: [Nat]}, {name: pointer, fields: [Nat, Nat]}]
+}
+
+inductive{
+  name: Fault,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: unreachable, fields: []},
+    {name: noBlock, fields: []},
+    {name: noRegister, fields: []},
+    {name: noChannel, fields: []},
+    {name: noCandidate, fields: []},
+    {name: noAllocation, fields: []},
+    {name: outOfBounds, fields: []},
+    {name: notAWord, fields: []},
+    {name: notAPointer, fields: []},
+    {name: exposedAddress, fields: []}
+  ]
+}
+
+inductive{
+  name: Outcome,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: ok, fields: [Value]}, {name: raised, fields: [Value]}, {name: faulted, fields: [Fault]}]
+}
+
+inductive{
+  name: Op1,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: not, fields: []},
+    {name: neg, fields: []},
+    {name: abs, fields: []},
+    {name: popcount, fields: []},
+    {name: leadingZeros, fields: []},
+    {name: trailingZeros, fields: []},
+    {name: swapBytes, fields: []},
+    {name: reverseBits, fields: []},
+    {name: sqrt, fields: []},
+    {name: ceil, fields: []},
+    {name: floor, fields: []},
+    {name: trunc, fields: []},
+    {name: nearest, fields: []},
+    {name: convert, fields: [Ty]},
+    {name: bitcast, fields: [Ty]}
+  ]
+}
+
+inductive{
+  name: Op2,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: add, fields: []},
+    {name: sub, fields: []},
+    {name: mul, fields: []},
+    {name: div, fields: []},
+    {name: rem, fields: []},
+    {name: min, fields: []},
+    {name: max, fields: []},
+    {name: and, fields: []},
+    {name: or, fields: []},
+    {name: xor, fields: []},
+    {name: shl, fields: []},
+    {name: shr, fields: []},
+    {name: rotl, fields: []},
+    {name: rotr, fields: []},
+    {name: copySign, fields: []},
+    {name: eq, fields: []},
+    {name: ne, fields: []},
+    {name: lt, fields: []},
+    {name: le, fields: []},
+    {name: gt, fields: []},
+    {name: ge, fields: []},
+    {name: cmp, fields: []},
+    {name: addOverflows, fields: []},
+    {name: subOverflows, fields: []},
+    {name: mulOverflows, fields: []}
+  ]
+}
+
+inductive{
+  name: Op3,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: fma, fields: []}, {name: select, fields: []}]
+}
+
+inductive{
+  name: Operand,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: register, fields: [Nat]}, {name: constant, fields: [Value]}, {name: lane, fields: []}]
+}
+
+inductive{
+  name: Stmt,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: unary, fields: [Nat, Op1, Ty, Operand]},
+    {name: binary, fields: [Nat, Op2, Ty, Operand, Operand]},
+    {name: ternary, fields: [Nat, Op3, Ty, Operand, Operand, Operand]},
+    {name: pick, fields: [Nat, Nat, Operand]},
+    {name: lookup, fields: [Nat, (List Value), Operand]},
+    {name: allocate, fields: [Nat, Operand]},
+    {name: advance, fields: [Nat, Operand, Ty, Operand]},
+    {name: load, fields: [Nat, Ty, Operand]},
+    {name: store, fields: [Ty, Operand, Operand]}
+  ]
+}
+
+structure{
+  name: Arm,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: value, type: Nat}, {name: target, type: Nat}]
+}
+
+inductive{
+  name: Term,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: goto, fields: [Nat]},
+    {name: branch, fields: [Operand, Nat, Nat]},
+    {name: switch, fields: [Operand, (List Arm), Nat]},
+    {name: call, fields: [Nat, (List Operand), Nat, Nat]},
+    {name: dispatch, fields: [Operand, (List Nat), (List Operand), Nat, Nat]},
+    {name: effect, fields: [String, (List Operand), Nat, Nat]},
+    {name: return, fields: [Operand]},
+    {name: raise, fields: [Operand]},
+    {name: unreachable, fields: []}
+  ]
+}
+
+structure{
+  name: Block,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: statements, type: (List Stmt)}, {name: terminator, type: Term}]
+}
+
+structure{
+  name: Kernel,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: blocks, type: (List Block)}, {name: entry, type: Nat}]
+}
+
+inductive{
+  name: Byte,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: plain, fields: [Nat]}, {name: piece, fields: [Nat, Nat, Nat]}]
+}
+
+structure{
+  name: Frame,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: registers, type: (List Value)}, {name: result, type: Nat}, {name: next, type: Nat}]
+}
+
+inductive{
+  name: Status,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: running, fields: []},
+    {name: waiting, fields: [String, (List Value), Nat, Nat]},
+    {name: done, fields: [Outcome]}
+  ]
+}
+
+structure{
+  name: State,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: index, type: Nat},
+    {name: block, type: Nat},
+    {name: registers, type: (List Value)},
+    {name: stack, type: (List Frame)},
+    {name: memory, type: (List (List Byte))},
+    {name: status, type: Status}
+  ]
+}
+
+inductive{
+  name: Cell,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: outcome, fields: [Outcome]}, {name: lane, fields: [State]}]
+}
+
+inductive{
+  name: IndexMap,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: affine, fields: [Nat, Nat]}, {name: gather, fields: [Nat]}]
+}
+
+inductive{
+  name: Rule,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: columns, fields: [(List Nat)]},
+    {name: start, fields: [Kernel, (List Nat)]},
+    {name: foldN, fields: [Nat, Kernel, Nat]},
+    {name: settle, fields: [Nat]},
+    {name: resume, fields: [Nat, Nat]},
+    {name: permute, fields: [Nat, IndexMap]},
+    {name: scan, fields: [Op2, Ty, Nat]},
+    {name: treeFold, fields: [Op2, Ty, Nat]},
+    {name: firstAdmit, fields: [Rule]},
+    {name: compose, fields: [Rule, Rule]},
+    {name: parallel, fields: [Nat, Rule, Rule]},
+    {name: product, fields: [Rule, Rule]},
+    {name: coproduct, fields: [Nat, Rule, Rule]}
+  ]
+}
+\end{semanticmodule}
+\end{lexlean}

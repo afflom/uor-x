@@ -1,0 +1,1207 @@
+\begin{lexlean}{Run}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Bits}
+\importmodule{Rule}
+\importmodule{Ops}
+\importmodule{Lane}
+\title{-}
+\begin{semanticmodule}
+inductive{
+  name: Combine,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: by, fields: [Rule::Op2, Rule::Ty]}, {name: earliest, fields: [Nat]}]
+}
+
+inductive{
+  name: Work,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: lane, fields: [Nat, Rule::State]},
+    {name: pair, fields: [Combine, Rule::Cell, Rule::Cell]},
+    {name: fold, fields: [Combine, (List Rule::Cell)]},
+    {name: pick, fields: [Nat, Nat]},
+    {name: cell, fields: [Rule::Cell]},
+    {name: idle, fields: []}
+  ]
+}
+
+definition{
+  name: pad,
+  parameters: [],
+  result: Rule::Cell,
+  body: (ctor Rule::Cell.outcome (ctor Rule::Outcome.ok (ctor Rule::Value.word 0)))
+}
+
+definition{
+  name: failed,
+  parameters: [reason : Rule::Fault],
+  result: Rule::Cell,
+  body: (ctor Rule::Cell.outcome (ctor Rule::Outcome.faulted reason))
+}
+
+definition{
+  name: combineValues,
+  parameters: [op : Rule::Op2, ty : Rule::Ty, a : Rule::Value, b : Rule::Value],
+  result: Rule::Cell,
+  body: (match a
+    | Rule::Value.pointer allocation offset => (failed (ctor Rule::Fault.notAWord))
+    | Rule::Value.word x => (match b
+      | Rule::Value.pointer allocation offset => (failed (ctor Rule::Fault.notAWord))
+      | Rule::Value.word y => (match (Ops::wordBinary op ty x y)
+        | Option.none => (failed (ctor Rule::Fault.notAWord))
+        | Option.some z => (ctor Rule::Cell.outcome (ctor Rule::Outcome.ok (ctor Rule::Value.word z))))))
+}
+
+definition{
+  name: isExhausted,
+  parameters: [count : Nat, given : Rule::Cell],
+  result: Bool,
+  body: (match given
+    | Rule::Cell.lane state => false
+    | Rule::Cell.outcome outcome => (match outcome
+      | Rule::Outcome.raised value => false
+      | Rule::Outcome.faulted reason => false
+      | Rule::Outcome.ok value => (match value
+        | Rule::Value.pointer allocation offset => false
+        | Rule::Value.word word => (word =? count))))
+}
+
+definition{
+  name: combineCells,
+  parameters: [combine : Combine, a : Rule::Cell, b : Rule::Cell],
+  result: Rule::Cell,
+  body: (match combine
+    | Combine.earliest count => (if (isExhausted count a) then b else a)
+    | Combine.by op ty => (match a
+      | Rule::Cell.lane state => (failed (ctor Rule::Fault.notAWord))
+      | Rule::Cell.outcome left => (match left
+        | Rule::Outcome.raised value => a
+        | Rule::Outcome.faulted reason => a
+        | Rule::Outcome.ok x => (match b
+          | Rule::Cell.lane state => (failed (ctor Rule::Fault.notAWord))
+          | Rule::Cell.outcome right => (match right
+            | Rule::Outcome.raised value => b
+            | Rule::Outcome.faulted reason => b
+            | Rule::Outcome.ok y => (combineValues op ty x y))))))
+}
+
+definition{
+  name: foldRight,
+  parameters: [combine : Combine, cells : (List Rule::Cell)],
+  result: Rule::Cell,
+  body: (match cells
+    | List.nil => (pad)
+    | List.cons head rest => (match rest
+      | List.nil => head
+      | List.cons next more => (combineCells combine head (foldRight combine rest)))),
+  recursive_argument: cells
+}
+
+definition{
+  name: blockCount,
+  parameters: [blocks : (List Rule::Block)],
+  result: Nat,
+  body: (match blocks
+    | List.nil => 0
+    | List.cons head rest => ((blockCount rest) + 1)),
+  recursive_argument: blocks
+}
+
+definition{
+  name: applyBlock,
+  parameters: [channels : (List (List Rule::Cell)), k : Nat, block : Rule::Block, work : Work],
+  result: Work,
+  body: (match work
+    | Work.lane at state => (match ((at =? k) && (Lane::isRunning state))
+      | Bool.true => (ctor Work.lane at (Lane::runBlock channels block state))
+      | Bool.false => work)
+    | Work.pair combine a b => work
+    | Work.fold combine cells => work
+    | Work.pick channel index => work
+    | Work.cell given => work
+    | Work.idle => work)
+}
+
+definition{
+  name: applyAll,
+  parameters: [channels : (List (List Rule::Cell)), k : Nat, block : Rule::Block, works : (List Work)],
+  result: (List Work),
+  body: (match works
+    | List.nil => (nil Work)
+    | List.cons head rest => (cons (applyBlock channels k block head) (applyAll channels k block rest))),
+  recursive_argument: works
+}
+
+definition{
+  name: sweepAll,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), k : Nat, works : (List Work)],
+  result: (List Work),
+  body: (match blocks
+    | List.nil => works
+    | List.cons head rest => (sweepAll channels rest (k + 1) (applyAll channels k head works))),
+  recursive_argument: blocks
+}
+
+definition{
+  name: sweepOne,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), k : Nat, work : Work],
+  result: Work,
+  body: (match blocks
+    | List.nil => work
+    | List.cons head rest => (sweepOne channels rest (k + 1) (applyBlock channels k head work))),
+  recursive_argument: blocks
+}
+
+definition{
+  name: sweepEach,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), k : Nat, works : (List Work)],
+  result: (List Work),
+  body: (match works
+    | List.nil => (nil Work)
+    | List.cons head rest => (cons (sweepOne channels blocks k head) (sweepEach channels blocks k rest))),
+  recursive_argument: works
+}
+
+definition{
+  name: finishOne,
+  parameters: [channels : (List (List Rule::Cell)), count : Nat, work : Work],
+  result: Work,
+  body: (match work
+    | Work.lane at state => (match ((Lane::isRunning state) && (count <=? at))
+      | Bool.true => (ctor Work.lane at (Lane::fault state (ctor Rule::Fault.noBlock)))
+      | Bool.false => work)
+    | Work.pair combine a b => (ctor Work.cell (combineCells combine a b))
+    | Work.fold combine cells => (ctor Work.cell (foldRight combine cells))
+    | Work.pick channel index => (ctor Work.cell (Lane::readCell channels channel index))
+    | Work.cell given => work
+    | Work.idle => work)
+}
+
+definition{
+  name: finishAll,
+  parameters: [channels : (List (List Rule::Cell)), count : Nat, works : (List Work)],
+  result: (List Work),
+  body: (match works
+    | List.nil => (nil Work)
+    | List.cons head rest => (cons (finishOne channels count head) (finishAll channels count rest))),
+  recursive_argument: works
+}
+
+definition{
+  name: join,
+  parameters: [front : (List Work), back : (List Work)],
+  result: (List Work),
+  body: (match front
+    | List.nil => back
+    | List.cons head rest => (cons head (join rest back))),
+  recursive_argument: front
+}
+
+definition{
+  name: keep,
+  parameters: [work : Work],
+  result: (List Work),
+  body: (match work
+    | Work.idle => (nil Work)
+    | Work.lane at state => (cons work (nil Work))
+    | Work.pair combine a b => (cons work (nil Work))
+    | Work.fold combine cells => (cons work (nil Work))
+    | Work.pick channel index => (cons work (nil Work))
+    | Work.cell given => (cons work (nil Work)))
+}
+
+definition{
+  name: actives,
+  parameters: [works : (List Work)],
+  result: (List Work),
+  body: (match works
+    | List.nil => (nil Work)
+    | List.cons head rest => (join (keep head) (actives rest))),
+  recursive_argument: works
+}
+
+definition{
+  name: idles,
+  parameters: [count : Nat],
+  result: (List Work),
+  body: (match count
+    | Nat.zero => (nil Work)
+    | Nat.succ rest => (cons (ctor Work.idle) (idles rest))),
+  recursive_argument: count
+}
+
+definition{
+  name: performOne,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), work : Work],
+  result: Work,
+  body: (finishOne channels (blockCount blocks) (sweepOne channels blocks 0 work))
+}
+
+definition{
+  name: performEach,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), works : (List Work)],
+  result: (List Work),
+  body: (match works
+    | List.nil => (nil Work)
+    | List.cons head rest => (cons (performOne channels blocks head) (performEach channels blocks rest))),
+  recursive_argument: works
+}
+
+definition{
+  name: performAll,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), works : (List Work)],
+  result: (List Work),
+  body: (actives (performEach channels blocks works))
+}
+
+definition{
+  name: chunk,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), works : (List Work)],
+  result: (List Work),
+  body: (actives (finishAll channels (blockCount blocks) (sweepAll channels blocks 0 works)))
+}
+
+definition{
+  name: strip,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), extra : Nat, room : Nat, buffer : (List Work), works : (List Work)],
+  result: (List Work),
+  body: (match works
+    | List.nil => (match buffer
+      | List.nil => (nil Work)
+      | List.cons head rest => (chunk channels blocks (join buffer (idles (room + 1)))))
+    | List.cons head rest => (match room
+      | Nat.zero => (join (chunk channels blocks (join buffer (cons head (nil Work)))) (strip channels blocks extra extra (nil Work) rest))
+      | Nat.succ fewer => (strip channels blocks extra fewer (join buffer (cons head (nil Work))) rest))),
+  recursive_argument: works
+}
+
+definition{
+  name: stripAt,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), extra : Nat, works : (List Work)],
+  result: (List Work),
+  body: (strip channels blocks extra extra (nil Work) works)
+}
+
+definition{
+  name: cellOf,
+  parameters: [work : Work],
+  result: Rule::Cell,
+  body: (match work
+    | Work.lane at state => (ctor Rule::Cell.lane state)
+    | Work.cell given => given
+    | Work.pair combine a b => (failed (ctor Rule::Fault.unreachable))
+    | Work.fold combine cells => (failed (ctor Rule::Fault.unreachable))
+    | Work.pick channel index => (failed (ctor Rule::Fault.unreachable))
+    | Work.idle => (failed (ctor Rule::Fault.unreachable)))
+}
+
+definition{
+  name: cellsOf,
+  parameters: [works : (List Work)],
+  result: (List Rule::Cell),
+  body: (match works
+    | List.nil => (nil Rule::Cell)
+    | List.cons head rest => (cons (cellOf head) (cellsOf rest))),
+  recursive_argument: works
+}
+
+definition{
+  name: noBlocks,
+  parameters: [],
+  result: (List Rule::Block),
+  body: (nil Rule::Block)
+}
+
+definition{
+  name: height,
+  parameters: [count : Nat],
+  result: Nat,
+  body: (match count
+    | Nat.zero => 0
+    | Nat.succ fewer => (if ((UorXCore.Bits::pow2 (height fewer)) <? (fewer + 1)) then ((height fewer) + 1) else (height fewer))),
+  recursive_argument: count
+}
+
+definition{
+  name: pairsOf,
+  parameters: [combine : Combine, carry : Bool, pending : (Option Rule::Cell), cells : (List Rule::Cell)],
+  result: (List Work),
+  body: (match cells
+    | List.nil => (match pending
+      | Option.none => (nil Work)
+      | Option.some a => (if carry then (cons (ctor Work.cell a) (nil Work)) else (nil Work)))
+    | List.cons head rest => (match pending
+      | Option.none => (pairsOf combine carry (ctor Option.some [Rule::Cell] head) rest)
+      | Option.some a => (cons (ctor Work.pair combine a head) (pairsOf combine carry (ctor Option.none [Rule::Cell]) rest)))),
+  recursive_argument: cells
+}
+
+definition{
+  name: level,
+  parameters: [channels : (List (List Rule::Cell)), extra : Nat, combine : Combine, carry : Bool, cells : (List Rule::Cell)],
+  result: (List Rule::Cell),
+  body: (cellsOf (stripAt channels (noBlocks) extra (pairsOf combine carry (ctor Option.none [Rule::Cell]) cells)))
+}
+
+definition{
+  name: reduceLevels,
+  parameters: [channels : (List (List Rule::Cell)), extra : Nat, combine : Combine, depth : Nat, cells : (List Rule::Cell)],
+  result: (List Rule::Cell),
+  body: (match depth
+    | Nat.zero => cells
+    | Nat.succ fewer => (reduceLevels channels extra combine fewer (level channels extra combine true cells))),
+  recursive_argument: depth
+}
+
+definition{
+  name: levelsUp,
+  parameters: [channels : (List (List Rule::Cell)), extra : Nat, combine : Combine, depth : Nat, cells : (List Rule::Cell)],
+  result: (List (List Rule::Cell)),
+  body: (match depth
+    | Nat.zero => (cons cells (nil (List Rule::Cell)))
+    | Nat.succ fewer => (cons cells (levelsUp channels extra combine fewer (level channels extra combine false cells)))),
+  recursive_argument: depth
+}
+
+definition{
+  name: reverseLevels,
+  parameters: [levels : (List (List Rule::Cell)), built : (List (List Rule::Cell))],
+  result: (List (List Rule::Cell)),
+  body: (match levels
+    | List.nil => built
+    | List.cons head rest => (reverseLevels rest (cons head built))),
+  recursive_argument: levels
+}
+
+definition{
+  name: levelCount,
+  parameters: [levels : (List (List Rule::Cell))],
+  result: Nat,
+  body: (match levels
+    | List.nil => 0
+    | List.cons head rest => ((levelCount rest) + 1)),
+  recursive_argument: levels
+}
+
+definition{
+  name: runNodes,
+  parameters: [topDown : (List (List Rule::Cell)), count : Nat, start : Nat],
+  result: (List Rule::Cell),
+  body: (match topDown
+    | List.nil => (nil Rule::Cell)
+    | List.cons nodes below => (let span : Nat := (UorXCore.Bits::pow2 (levelCount below)); (if ((start + span) <=? count) then (match (Lane::cellAt nodes (prim quotient start span 0 : Nat))
+      | Option.none => (cons (failed (ctor Rule::Fault.outOfBounds)) (runNodes below count (start + span)))
+      | Option.some node => (cons node (runNodes below count (start + span)))) else (runNodes below count start)))),
+  recursive_argument: topDown
+}
+
+definition{
+  name: allActive,
+  parameters: [count : Nat],
+  result: (List Bool),
+  body: (match count
+    | Nat.zero => (nil Bool)
+    | Nat.succ fewer => (cons true (allActive fewer))),
+  recursive_argument: count
+}
+
+definition{
+  name: maskCount,
+  parameters: [mask : (List Bool)],
+  result: Nat,
+  body: (match mask
+    | List.nil => 0
+    | List.cons head rest => ((maskCount rest) + 1)),
+  recursive_argument: mask
+}
+
+definition{
+  name: activeCells,
+  parameters: [mask : (List Bool), cells : (List Rule::Cell)],
+  result: (List Rule::Cell),
+  body: (match cells
+    | List.nil => (nil Rule::Cell)
+    | List.cons head rest => (match mask
+      | List.nil => (nil Rule::Cell)
+      | List.cons on more => (if on then (cons head (activeCells more rest)) else (activeCells more rest)))),
+  recursive_argument: cells
+}
+
+definition{
+  name: column,
+  parameters: [channels : (List (List Rule::Cell)), at : Nat],
+  result: (List Rule::Cell),
+  body: (match (Lane::channelAt channels at)
+    | Option.none => (nil Rule::Cell)
+    | Option.some cells => cells)
+}
+
+definition{
+  name: scanWorks,
+  parameters: [topDown : (List (List Rule::Cell)), combine : Combine, mask : (List Bool), index : Nat],
+  result: (List Work),
+  body: (match mask
+    | List.nil => (nil Work)
+    | List.cons on more => (cons (if on then (ctor Work.fold combine (runNodes topDown (index + 1) 0)) else (ctor Work.cell (pad))) (scanWorks topDown combine more (index + 1)))),
+  recursive_argument: mask
+}
+
+definition{
+  name: scanColumn,
+  parameters: [channels : (List (List Rule::Cell)), extra : Nat, combine : Combine, mask : (List Bool), cells : (List Rule::Cell)],
+  result: (List Rule::Cell),
+  body: (let levels : (List (List Rule::Cell)) := (levelsUp channels extra combine (height (Lane::cellCount cells)) cells); (cellsOf (stripAt channels (noBlocks) extra (scanWorks (reverseLevels levels (nil (List Rule::Cell))) combine mask 0))))
+}
+
+definition{
+  name: treeColumn,
+  parameters: [channels : (List (List Rule::Cell)), extra : Nat, combine : Combine, cells : (List Rule::Cell)],
+  result: (List Rule::Cell),
+  body: (reduceLevels channels extra combine (height (Lane::cellCount cells)) cells)
+}
+
+definition{
+  name: admits,
+  parameters: [mask : (List Bool), verdicts : (List Rule::Cell), index : Nat, count : Nat],
+  result: (List Rule::Cell),
+  body: (match mask
+    | List.nil => (nil Rule::Cell)
+    | List.cons on more => (match verdicts
+      | List.nil => (cons (ctor Rule::Cell.outcome (ctor Rule::Outcome.ok (ctor Rule::Value.word count))) (admits more (nil Rule::Cell) (index + 1) count))
+      | List.cons verdict rest => (cons (if on then (match verdict
+        | Rule::Cell.lane state => (failed (ctor Rule::Fault.notAWord))
+        | Rule::Cell.outcome outcome => (match outcome
+          | Rule::Outcome.raised value => verdict
+          | Rule::Outcome.faulted reason => verdict
+          | Rule::Outcome.ok value => (match value
+            | Rule::Value.pointer allocation offset => (failed (ctor Rule::Fault.notAWord))
+            | Rule::Value.word word => (ctor Rule::Cell.outcome (ctor Rule::Outcome.ok (ctor Rule::Value.word (if (word =? 0) then count else index))))))) else (ctor Rule::Cell.outcome (ctor Rule::Outcome.ok (ctor Rule::Value.word count)))) (admits more rest (index + 1) count)))),
+  recursive_argument: mask
+}
+
+definition{
+  name: firstOf,
+  parameters: [count : Nat, cells : (List Rule::Cell)],
+  result: (List Rule::Cell),
+  body: (match cells
+    | List.nil => (cons (ctor Rule::Cell.outcome (ctor Rule::Outcome.ok (ctor Rule::Value.word count))) (nil Rule::Cell))
+    | List.cons head rest => (cons head (nil Rule::Cell)))
+}
+
+definition{
+  name: argValues,
+  parameters: [channels : (List (List Rule::Cell)), args : (List Nat), index : Nat],
+  result: (Result (List Rule::Value) Rule::Outcome),
+  body: (match args
+    | List.nil => (ctor Result.ok [(List Rule::Value), Rule::Outcome] (nil Rule::Value))
+    | List.cons head rest => (match (Lane::readCell channels head index)
+      | Rule::Cell.lane state => (ctor Result.error [(List Rule::Value), Rule::Outcome] (ctor Rule::Outcome.faulted (ctor Rule::Fault.notAWord)))
+      | Rule::Cell.outcome outcome => (match outcome
+        | Rule::Outcome.raised value => (ctor Result.error [(List Rule::Value), Rule::Outcome] outcome)
+        | Rule::Outcome.faulted reason => (ctor Result.error [(List Rule::Value), Rule::Outcome] outcome)
+        | Rule::Outcome.ok value => (match (argValues channels rest index)
+          | Result.error failure => (ctor Result.error [(List Rule::Value), Rule::Outcome] failure)
+          | Result.ok values => (ctor Result.ok [(List Rule::Value), Rule::Outcome] (cons value values)))))),
+  recursive_argument: args
+}
+
+definition{
+  name: startLane,
+  parameters: [channels : (List (List Rule::Cell)), entry : Nat, args : (List Nat), index : Nat],
+  result: Rule::Cell,
+  body: (match (argValues channels args index)
+    | Result.error failure => (ctor Rule::Cell.outcome failure)
+    | Result.ok values => (ctor Rule::Cell.lane (record Rule::State {index := index, block := entry, registers := values, stack := (nil Rule::Frame), memory := (nil (List Rule::Byte)), status := (ctor Rule::Status.running)})))
+}
+
+definition{
+  name: startLanes,
+  parameters: [channels : (List (List Rule::Cell)), entry : Nat, args : (List Nat), mask : (List Bool), index : Nat],
+  result: (List Rule::Cell),
+  body: (match mask
+    | List.nil => (nil Rule::Cell)
+    | List.cons on more => (cons (if on then (startLane channels entry args index) else (pad)) (startLanes channels entry args more (index + 1)))),
+  recursive_argument: mask
+}
+
+definition{
+  name: laneWork,
+  parameters: [on : Bool, given : Rule::Cell],
+  result: Work,
+  body: (if on then (match given
+    | Rule::Cell.lane state => (ctor Work.lane (project state block) state)
+    | Rule::Cell.outcome outcome => (ctor Work.cell given)) else (ctor Work.cell given))
+}
+
+definition{
+  name: laneWorks,
+  parameters: [mask : (List Bool), cells : (List Rule::Cell)],
+  result: (List Work),
+  body: (match cells
+    | List.nil => (nil Work)
+    | List.cons head rest => (match mask
+      | List.nil => (cons (laneWork false head) (laneWorks (nil Bool) rest))
+      | List.cons on more => (cons (laneWork on head) (laneWorks more rest)))),
+  recursive_argument: cells
+}
+
+definition{
+  name: activeMask,
+  parameters: [works : (List Work)],
+  result: (List Bool),
+  body: (match works
+    | List.nil => (nil Bool)
+    | List.cons head rest => (cons (match head
+      | Work.lane at state => true
+      | Work.pair combine a b => false
+      | Work.fold combine cells => false
+      | Work.pick channel index => false
+      | Work.cell given => false
+      | Work.idle => false) (activeMask rest))),
+  recursive_argument: works
+}
+
+definition{
+  name: foldSweeps,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), extra : Nat, count : Nat, mask : (List Bool), cells : (List Rule::Cell)],
+  result: (List Rule::Cell),
+  body: (match count
+    | Nat.zero => cells
+    | Nat.succ fewer => (foldSweeps channels blocks extra fewer mask (cellsOf (stripAt channels blocks extra (laneWorks mask cells))))),
+  recursive_argument: count
+}
+
+definition{
+  name: settleCell,
+  parameters: [on : Bool, given : Rule::Cell],
+  result: Rule::Cell,
+  body: (if on then (match given
+    | Rule::Cell.outcome outcome => given
+    | Rule::Cell.lane state => (match (project state status)
+      | Rule::Status.done outcome => (ctor Rule::Cell.outcome outcome)
+      | Rule::Status.running => given
+      | Rule::Status.waiting operation args result next => given)) else (pad))
+}
+
+definition{
+  name: settleColumn,
+  parameters: [mask : (List Bool), cells : (List Rule::Cell)],
+  result: (List Rule::Cell),
+  body: (match mask
+    | List.nil => (nil Rule::Cell)
+    | List.cons on more => (match cells
+      | List.nil => (cons (pad) (settleColumn more (nil Rule::Cell)))
+      | List.cons head rest => (cons (settleCell on head) (settleColumn more rest)))),
+  recursive_argument: mask
+}
+
+definition{
+  name: resumeCell,
+  parameters: [on : Bool, given : Rule::Cell, reply : Rule::Cell],
+  result: Rule::Cell,
+  body: (if on then (match given
+    | Rule::Cell.outcome outcome => given
+    | Rule::Cell.lane state => (match reply
+      | Rule::Cell.lane other => given
+      | Rule::Cell.outcome outcome => (match outcome
+        | Rule::Outcome.ok value => (ctor Rule::Cell.lane (Lane::answer state value))
+        | Rule::Outcome.raised value => (ctor Rule::Cell.lane (Lane::withStatus state (ctor Rule::Status.done outcome)))
+        | Rule::Outcome.faulted reason => (ctor Rule::Cell.lane (Lane::withStatus state (ctor Rule::Status.done outcome)))))) else (pad))
+}
+
+definition{
+  name: resumeColumn,
+  parameters: [mask : (List Bool), cells : (List Rule::Cell), replies : (List Rule::Cell)],
+  result: (List Rule::Cell),
+  body: (match mask
+    | List.nil => (nil Rule::Cell)
+    | List.cons on more => (match cells
+      | List.nil => (cons (pad) (resumeColumn more (nil Rule::Cell) replies))
+      | List.cons head rest => (match replies
+        | List.nil => (cons (if on then head else (pad)) (resumeColumn more rest (nil Rule::Cell)))
+        | List.cons reply others => (cons (resumeCell on head reply) (resumeColumn more rest others))))),
+  recursive_argument: mask
+}
+
+definition{
+  name: pickWork,
+  parameters: [channels : (List (List Rule::Cell)), source : Nat, map : Rule::IndexMap, index : Nat],
+  result: Work,
+  body: (match map
+    | Rule::IndexMap.affine scale shift => (ctor Work.pick source ((prim multiply scale index : Nat) + shift))
+    | Rule::IndexMap.gather from => (match (Lane::readCell channels from index)
+      | Rule::Cell.lane state => (ctor Work.cell (failed (ctor Rule::Fault.notAWord)))
+      | Rule::Cell.outcome outcome => (match outcome
+        | Rule::Outcome.raised value => (ctor Work.cell (ctor Rule::Cell.outcome outcome))
+        | Rule::Outcome.faulted reason => (ctor Work.cell (ctor Rule::Cell.outcome outcome))
+        | Rule::Outcome.ok value => (match value
+          | Rule::Value.pointer allocation offset => (ctor Work.cell (failed (ctor Rule::Fault.notAWord)))
+          | Rule::Value.word word => (ctor Work.pick source word)))))
+}
+
+definition{
+  name: pickWorks,
+  parameters: [channels : (List (List Rule::Cell)), source : Nat, map : Rule::IndexMap, mask : (List Bool), index : Nat],
+  result: (List Work),
+  body: (match mask
+    | List.nil => (nil Work)
+    | List.cons on more => (cons (if on then (pickWork channels source map index) else (ctor Work.cell (pad))) (pickWorks channels source map more (index + 1)))),
+  recursive_argument: mask
+}
+
+definition{
+  name: picked,
+  parameters: [channels : (List (List Rule::Cell)), at : (List Nat)],
+  result: (List (List Rule::Cell)),
+  body: (match at
+    | List.nil => (nil (List Rule::Cell))
+    | List.cons head rest => (cons (column channels head) (picked channels rest))),
+  recursive_argument: at
+}
+
+definition{
+  name: leading,
+  parameters: [count : Nat, channels : (List (List Rule::Cell))],
+  result: (List (List Rule::Cell)),
+  body: (match count
+    | Nat.zero => (nil (List Rule::Cell))
+    | Nat.succ fewer => (match channels
+      | List.nil => (nil (List Rule::Cell))
+      | List.cons head rest => (cons head (leading fewer rest)))),
+  recursive_argument: count
+}
+
+definition{
+  name: trailing,
+  parameters: [count : Nat, channels : (List (List Rule::Cell))],
+  result: (List (List Rule::Cell)),
+  body: (match count
+    | Nat.zero => channels
+    | Nat.succ fewer => (match channels
+      | List.nil => (nil (List Rule::Cell))
+      | List.cons head rest => (trailing fewer rest))),
+  recursive_argument: count
+}
+
+definition{
+  name: joinChannels,
+  parameters: [front : (List (List Rule::Cell)), back : (List (List Rule::Cell))],
+  result: (List (List Rule::Cell)),
+  body: (match front
+    | List.nil => back
+    | List.cons head rest => (cons head (joinChannels rest back))),
+  recursive_argument: front
+}
+
+definition{
+  name: laneCount,
+  parameters: [channels : (List (List Rule::Cell))],
+  result: Nat,
+  body: (match channels
+    | List.nil => 0
+    | List.cons head rest => (Lane::cellCount head))
+}
+
+definition{
+  name: maskFor,
+  parameters: [mask : (List Bool), channels : (List (List Rule::Cell))],
+  result: (List Bool),
+  body: (if ((laneCount channels) =? (maskCount mask)) then mask else (allActive (laneCount channels)))
+}
+
+definition{
+  name: tagged,
+  parameters: [mask : (List Bool), tags : (List Rule::Cell), wantZero : Bool],
+  result: (List Bool),
+  body: (match mask
+    | List.nil => (nil Bool)
+    | List.cons on more => (match tags
+      | List.nil => (cons false (tagged more (nil Rule::Cell) wantZero))
+      | List.cons tag rest => (cons (on && (match tag
+        | Rule::Cell.lane state => false
+        | Rule::Cell.outcome outcome => (match outcome
+          | Rule::Outcome.raised value => false
+          | Rule::Outcome.faulted reason => false
+          | Rule::Outcome.ok value => (match value
+            | Rule::Value.pointer allocation offset => false
+            | Rule::Value.word word => (UorXCore.Bits::sameBool (word =? 0) wantZero))))) (tagged more rest wantZero)))),
+  recursive_argument: mask
+}
+
+definition{
+  name: chooseCell,
+  parameters: [tag : Rule::Cell, left : Rule::Cell, right : Rule::Cell],
+  result: Rule::Cell,
+  body: (match tag
+    | Rule::Cell.lane state => (failed (ctor Rule::Fault.notAWord))
+    | Rule::Cell.outcome outcome => (match outcome
+      | Rule::Outcome.raised value => tag
+      | Rule::Outcome.faulted reason => tag
+      | Rule::Outcome.ok value => (match value
+        | Rule::Value.pointer allocation offset => (failed (ctor Rule::Fault.notAWord))
+        | Rule::Value.word word => (if (word =? 0) then left else right))))
+}
+
+definition{
+  name: chooseColumn,
+  parameters: [tags : (List Rule::Cell), left : (List Rule::Cell), right : (List Rule::Cell)],
+  result: (List Rule::Cell),
+  body: (match tags
+    | List.nil => (nil Rule::Cell)
+    | List.cons tag rest => (match left
+      | List.nil => (match right
+        | List.nil => (cons (chooseCell tag (pad) (pad)) (chooseColumn rest (nil Rule::Cell) (nil Rule::Cell)))
+        | List.cons r rs => (cons (chooseCell tag (pad) r) (chooseColumn rest (nil Rule::Cell) rs)))
+      | List.cons l ls => (match right
+        | List.nil => (cons (chooseCell tag l (pad)) (chooseColumn rest ls (nil Rule::Cell)))
+        | List.cons r rs => (cons (chooseCell tag l r) (chooseColumn rest ls rs))))),
+  recursive_argument: tags
+}
+
+definition{
+  name: chooseRight,
+  parameters: [tags : (List Rule::Cell), right : (List (List Rule::Cell))],
+  result: (List (List Rule::Cell)),
+  body: (match right
+    | List.nil => (nil (List Rule::Cell))
+    | List.cons r rs => (cons (chooseColumn tags (nil Rule::Cell) r) (chooseRight tags rs))),
+  recursive_argument: right
+}
+
+definition{
+  name: chooseChannels,
+  parameters: [tags : (List Rule::Cell), left : (List (List Rule::Cell)), right : (List (List Rule::Cell))],
+  result: (List (List Rule::Cell)),
+  body: (match left
+    | List.nil => (chooseRight tags right)
+    | List.cons l ls => (match right
+      | List.nil => (cons (chooseColumn tags l (nil Rule::Cell)) (chooseChannels tags ls (nil (List Rule::Cell))))
+      | List.cons r rs => (cons (chooseColumn tags l r) (chooseChannels tags ls rs)))),
+  recursive_argument: left
+}
+
+definition{
+  name: eval,
+  parameters: [extra : Nat, rule : Rule::Rule, mask : (List Bool), channels : (List (List Rule::Cell))],
+  result: (List (List Rule::Cell)),
+  body: (match rule
+    | Rule::Rule.columns at => (picked channels at)
+    | Rule::Rule.start kernel args => (cons (startLanes channels (project kernel entry) args mask 0) (nil (List Rule::Cell)))
+    | Rule::Rule.foldN count kernel source => (cons (foldSweeps channels (project kernel blocks) extra count mask (column channels source)) (nil (List Rule::Cell)))
+    | Rule::Rule.settle source => (cons (settleColumn mask (column channels source)) (nil (List Rule::Cell)))
+    | Rule::Rule.resume source replies => (cons (resumeColumn mask (column channels source) (column channels replies)) (nil (List Rule::Cell)))
+    | Rule::Rule.permute source map => (cons (cellsOf (stripAt channels (noBlocks) extra (pickWorks channels source map mask 0))) (nil (List Rule::Cell)))
+    | Rule::Rule.scan op ty source => (cons (scanColumn channels extra (ctor Combine.by op ty) mask (column channels source)) (nil (List Rule::Cell)))
+    | Rule::Rule.treeFold op ty source => (cons (treeColumn channels extra (ctor Combine.by op ty) (activeCells mask (column channels source))) (nil (List Rule::Cell)))
+    | Rule::Rule.firstAdmit test => (let verdicts : (List (List Rule::Cell)) := (eval extra test mask channels); (let count : Nat := (maskCount mask); (cons (firstOf count (treeColumn channels extra (ctor Combine.earliest count) (admits mask (column verdicts 0) 0 count))) (nil (List Rule::Cell)))))
+    | Rule::Rule.compose inner outer => (let middle : (List (List Rule::Cell)) := (eval extra inner mask channels); (eval extra outer (maskFor mask middle) middle))
+    | Rule::Rule.parallel split left right => (joinChannels (eval extra left mask (leading split channels)) (eval extra right mask (trailing split channels)))
+    | Rule::Rule.product left right => (joinChannels (eval extra left mask channels) (eval extra right mask channels))
+    | Rule::Rule.coproduct tag left right => (let tags : (List Rule::Cell) := (column channels tag); (chooseChannels tags (eval extra left (tagged mask tags true) channels) (eval extra right (tagged mask tags false) channels)))),
+  recursive_argument: rule
+}
+
+definition{
+  name: run,
+  parameters: [extra : Nat, rule : Rule::Rule, channels : (List (List Rule::Cell))],
+  result: (List (List Rule::Cell)),
+  body: (eval extra rule (allActive (laneCount channels)) channels)
+}
+theorem{
+  name: joinNil,
+  parameters: [front : (List Work)],
+  statement: ((join front (nil Work)) = front),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [join]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [hypothesis, join]}, binders: [head, rest, hypothesis], constructor: cons}
+    ],
+    scrutinee: front
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: joinAssoc,
+  parameters: [a : (List Work), b : (List Work), c : (List Work)],
+  statement: ((join (join a b) c) = (join a (join b c))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [join]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [hypothesis, join]}, binders: [head, rest, hypothesis], constructor: cons}
+    ],
+    scrutinee: a
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: sweepEachNil,
+  parameters: [channels : (List (List Rule::Cell)), k : Nat, works : (List Work)],
+  statement: ((sweepEach channels (nil Rule::Block) k works) = works),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [sweepEach]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [hypothesis, sweepEach, sweepOne]}, binders: [head, rest, hypothesis], constructor: cons}
+    ],
+    scrutinee: works
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: sweepEachApply,
+  parameters: [channels : (List (List Rule::Cell)), block : Rule::Block, blocks : (List Rule::Block), k : Nat, works : (List Work)],
+  statement: ((sweepEach channels blocks (k + 1) (applyAll channels k block works)) = (sweepEach channels (cons block blocks) k works)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [applyAll, sweepEach]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [applyAll, hypothesis, sweepEach, sweepOne]}, binders: [head, rest, hypothesis], constructor: cons}
+    ],
+    scrutinee: works
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: interchange,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), k : Nat, works : (List Work)],
+  statement: ((sweepAll channels blocks k works) = (sweepEach channels blocks k works)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [sweepAll, sweepEachNil]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [hypothesis, sweepAll, sweepEachApply]}, binders: [head, rest, hypothesis], constructor: cons}
+    ],
+    generalizing: [k, works],
+    scrutinee: blocks
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: finishSweep,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), works : (List Work)],
+  statement: ((finishAll channels (blockCount blocks) (sweepEach channels blocks 0 works)) = (performEach channels blocks works)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [finishAll, performEach, sweepEach]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [finishAll, hypothesis, performEach, performOne, sweepEach]}, binders: [head, rest, hypothesis], constructor: cons}
+    ],
+    scrutinee: works
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: chunkIsPerform,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), works : (List Work)],
+  statement: ((chunk channels blocks works) = (performAll channels blocks works)),
+  proof: simplify{definitions: [chunk, finishSweep, interchange, performAll]},
+  axioms: [propext]
+}
+
+theorem{
+  name: sweepOneIdle,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), k : Nat],
+  statement: ((sweepOne channels blocks k (ctor Work.idle)) = (ctor Work.idle)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [sweepOne]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [applyBlock, hypothesis, sweepOne]}, binders: [head, rest, hypothesis], constructor: cons}
+    ],
+    generalizing: [k],
+    scrutinee: blocks
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: performIdles,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), count : Nat],
+  statement: ((performEach channels blocks (idles count)) = (idles count)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [idles, performEach]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [finishOne, hypothesis, idles, performEach, performOne, sweepOneIdle]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    scrutinee: count
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: activesIdles,
+  parameters: [count : Nat],
+  statement: ((actives (idles count)) = (nil Work)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [actives, idles]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [actives, hypothesis, idles, join, keep]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    scrutinee: count
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: performEachJoin,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), a : (List Work), b : (List Work)],
+  statement: ((performEach channels blocks (join a b)) = (join (performEach channels blocks a) (performEach channels blocks b))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [join, performEach]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [hypothesis, join, performEach]}, binders: [head, rest, hypothesis], constructor: cons}
+    ],
+    scrutinee: a
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: activesJoin,
+  parameters: [a : (List Work), b : (List Work)],
+  statement: ((actives (join a b)) = (join (actives a) (actives b))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [actives, join]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [actives, hypothesis, join, joinAssoc]}, binders: [head, rest, hypothesis], constructor: cons}
+    ],
+    scrutinee: a
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: performAllJoin,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), a : (List Work), b : (List Work)],
+  statement: ((performAll channels blocks (join a b)) = (join (performAll channels blocks a) (performAll channels blocks b))),
+  proof: simplify{definitions: [activesJoin, performAll, performEachJoin]},
+  axioms: [propext]
+}
+
+theorem{
+  name: performAllNil,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block)],
+  statement: ((performAll channels blocks (nil Work)) = (nil Work)),
+  proof: simplify{definitions: [actives, performAll, performEach]},
+  axioms: [propext]
+}
+
+theorem{
+  name: performAllCons,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), head : Work, rest : (List Work)],
+  statement: ((performAll channels blocks (cons head rest)) = (join (keep (performOne channels blocks head)) (performAll channels blocks rest))),
+  proof: simplify{definitions: [actives, performAll, performEach]},
+  axioms: [propext]
+}
+
+theorem{
+  name: performAllPad,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), works : (List Work), count : Nat],
+  statement: ((performAll channels blocks (join works (idles count))) = (performAll channels blocks works)),
+  proof: simplify{definitions: [activesIdles, activesJoin, joinNil, performAll, performEachJoin, performIdles]},
+  axioms: [propext]
+}
+
+theorem{
+  name: stripIsPerform,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), extra : Nat, room : Nat, buffer : (List Work), works : (List Work)],
+  statement: ((strip channels blocks extra room buffer works) = (performAll channels blocks (join buffer works))),
+  proof: induction{
+    branches: [
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [join, performAllNil, strip]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [chunkIsPerform, joinNil, performAllPad, strip]}, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: buffer
+  }, binders: [], constructor: nil},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [chunkIsPerform, hypothesis, join, joinAssoc, joinNil, performAllCons, performAllJoin, performAllNil, strip]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [hypothesis, join, joinAssoc, strip]}, binders: [fewer], constructor: succ}
+    ],
+    scrutinee: room
+  }, binders: [work, later, hypothesis], constructor: cons}
+    ],
+    generalizing: [buffer, room],
+    scrutinee: works
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: stripAtIsPerform,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), extra : Nat, works : (List Work)],
+  statement: ((stripAt channels blocks extra works) = (performAll channels blocks works)),
+  proof: simplify{definitions: [join, stripAt, stripIsPerform]},
+  axioms: [propext]
+}
+
+theorem{
+  name: stripAtWidthFree,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), extra : Nat, works : (List Work)],
+  statement: ((stripAt channels blocks extra works) = (stripAt channels blocks 0 works)),
+  proof: simplify{definitions: [stripAtIsPerform]},
+  axioms: [propext]
+}
+
+theorem{
+  name: levelWidthFree,
+  parameters: [channels : (List (List Rule::Cell)), extra : Nat, combine : Combine, carry : Bool, cells : (List Rule::Cell)],
+  statement: ((level channels extra combine carry cells) = (level channels 0 combine carry cells)),
+  proof: simplify{definitions: [level, stripAtIsPerform]},
+  axioms: [propext]
+}
+
+theorem{
+  name: reduceLevelsWidthFree,
+  parameters: [channels : (List (List Rule::Cell)), extra : Nat, combine : Combine, depth : Nat, cells : (List Rule::Cell)],
+  statement: ((reduceLevels channels extra combine depth cells) = (reduceLevels channels 0 combine depth cells)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [reduceLevels]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [hypothesis, levelWidthFree, reduceLevels]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: depth
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: levelsUpWidthFree,
+  parameters: [channels : (List (List Rule::Cell)), extra : Nat, combine : Combine, depth : Nat, cells : (List Rule::Cell)],
+  statement: ((levelsUp channels extra combine depth cells) = (levelsUp channels 0 combine depth cells)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [levelsUp]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [hypothesis, levelWidthFree, levelsUp]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: depth
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: foldSweepsWidthFree,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), extra : Nat, count : Nat, mask : (List Bool), cells : (List Rule::Cell)],
+  statement: ((foldSweeps channels blocks extra count mask cells) = (foldSweeps channels blocks 0 count mask cells)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [foldSweeps]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [foldSweeps, hypothesis, stripAtWidthFree]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: count
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: scanColumnWidthFree,
+  parameters: [channels : (List (List Rule::Cell)), extra : Nat, combine : Combine, mask : (List Bool), cells : (List Rule::Cell)],
+  statement: ((scanColumn channels extra combine mask cells) = (scanColumn channels 0 combine mask cells)),
+  proof: simplify{definitions: [levelsUpWidthFree, scanColumn, stripAtWidthFree]},
+  axioms: [propext]
+}
+
+theorem{
+  name: treeColumnWidthFree,
+  parameters: [channels : (List (List Rule::Cell)), extra : Nat, combine : Combine, cells : (List Rule::Cell)],
+  statement: ((treeColumn channels extra combine cells) = (treeColumn channels 0 combine cells)),
+  proof: simplify{definitions: [reduceLevelsWidthFree, treeColumn]},
+  axioms: [propext]
+}
+
+theorem{
+  name: widthFree,
+  parameters: [extra : Nat, rule : Rule::Rule, mask : (List Bool), channels : (List (List Rule::Cell))],
+  statement: ((eval extra rule mask channels) = (eval 0 rule mask channels)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [eval]}, binders: [at], constructor: columns},
+      {proof: simplify{definitions: [eval]}, binders: [kernel, args], constructor: start},
+      {proof: simplify{definitions: [eval, foldSweepsWidthFree]}, binders: [count, kernel, source], constructor: foldN},
+      {proof: simplify{definitions: [eval]}, binders: [source], constructor: settle},
+      {proof: simplify{definitions: [eval]}, binders: [source, replies], constructor: resume},
+      {proof: simplify{definitions: [eval, stripAtWidthFree]}, binders: [source, map], constructor: permute},
+      {proof: simplify{definitions: [eval, scanColumnWidthFree]}, binders: [op, ty, source], constructor: scan},
+      {proof: simplify{definitions: [eval, treeColumnWidthFree]}, binders: [op, ty, source], constructor: treeFold},
+      {proof: simplify{definitions: [eval, hypothesis, treeColumnWidthFree]}, binders: [test, hypothesis], constructor: firstAdmit},
+      {proof: simplify{definitions: [eval, innerHypothesis, outerHypothesis]}, binders: [inner, outer, innerHypothesis, outerHypothesis], constructor: compose},
+      {proof: simplify{definitions: [eval, leftHypothesis, rightHypothesis]}, binders: [split, left, right, leftHypothesis, rightHypothesis], constructor: parallel},
+      {proof: simplify{definitions: [eval, leftHypothesis, rightHypothesis]}, binders: [left, right, leftHypothesis, rightHypothesis], constructor: product},
+      {proof: simplify{definitions: [eval, leftHypothesis, rightHypothesis]}, binders: [tag, left, right, leftHypothesis, rightHypothesis], constructor: coproduct}
+    ],
+    generalizing: [channels, mask],
+    scrutinee: rule
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: runWidthFree,
+  parameters: [extra : Nat, rule : Rule::Rule, channels : (List (List Rule::Cell))],
+  statement: ((run extra rule channels) = (run 0 rule channels)),
+  proof: simplify{definitions: [run, widthFree]},
+  axioms: [propext]
+}
+
+theorem{
+  name: falseAnd,
+  parameters: [b : Bool],
+  statement: ((false && b) = false),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: andFalse,
+  parameters: [b : Bool],
+  statement: ((b && false) = false),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: b
+  }
+}
+
+theorem{
+  name: doneIsSettled,
+  parameters: [state : Rule::State, outcome : Rule::Outcome],
+  statement: ((Lane::isRunning (Lane::withStatus state (ctor Rule::Status.done outcome))) = false),
+  proof: simplify{definitions: [Lane::isRunning, Lane::withStatus]},
+  axioms: [propext]
+}
+
+theorem{
+  name: sweepKeepsSettled,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), k : Nat, at : Nat, state : Rule::State, outcome : Rule::Outcome],
+  statement: ((sweepOne channels blocks k (ctor Work.lane at (Lane::withStatus state (ctor Rule::Status.done outcome)))) = (ctor Work.lane at (Lane::withStatus state (ctor Rule::Status.done outcome)))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [sweepOne]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [andFalse, applyBlock, doneIsSettled, hypothesis, sweepOne]}, binders: [head, rest, hypothesis], constructor: cons}
+    ],
+    generalizing: [k],
+    scrutinee: blocks
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: settledStays,
+  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), at : Nat, state : Rule::State, outcome : Rule::Outcome],
+  statement: ((performOne channels blocks (ctor Work.lane at (Lane::withStatus state (ctor Rule::Status.done outcome)))) = (ctor Work.lane at (Lane::withStatus state (ctor Rule::Status.done outcome)))),
+  proof: simplify{definitions: [doneIsSettled, falseAnd, finishOne, performOne, sweepKeepsSettled]},
+  axioms: [propext]
+}
+
+\end{semanticmodule}
+\end{lexlean}
