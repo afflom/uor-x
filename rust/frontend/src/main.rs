@@ -27,12 +27,17 @@ const USAGE: &str = "usage:
       every body module (<Crate>Mir/), census.toml and bodies.json, with
       vectors.json and the dumps' tests.json and structure.json.";
 
+/// The stack the embedding runs on: rustc's own (rustc_interface's
+/// `DEFAULT_STACK_SIZE`, the stack rustc compiles on). syn parses the
+/// library's sources by recursive descent, a frame chain per level of an
+/// expression's nesting, so the sources rustc reads on that stack are read
+/// on the same one here, whatever stack the platform gives a main thread.
+const STACK_BYTES: usize = 8 << 20;
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    // The embedding recurses on the depth of the terms it writes, as
-    // UORust's projection does: it runs on a thread with a stack of its own.
     let run = std::thread::Builder::new()
-        .stack_size(1 << 26)
+        .stack_size(STACK_BYTES)
         .spawn(move || run(&args))
         .expect("the embedding's thread")
         .join();
