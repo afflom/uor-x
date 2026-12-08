@@ -335,7 +335,10 @@ precision) is computed from them. Rounding's widths are named once:
 `floatGuardRoundBits` (2: the guard and round bits IEEE 754 round-to-nearest
 reads below the last kept place, every lower bit folded into the sticky flag),
 `floatRoundingWidth m` (the precision `m + 1` and those bits: how far
-`floatAdd` aligns exactly before the smaller operand is sticky alone), and
+`floatAdd` aligns exactly before the smaller operand is sticky alone: `m`
+and `floatRoundingSpare`, the leading bit `floatPrecision 0` and the guard
+and round bits, a constant the guest's program holds folded, so a float
+jet's widths cost a step or two), and
 `floatQuotientShift m` (`m + floatRoundingWidth m`: `floatDiv` scales the
 dividend by it so the quotient by a significand of at most `m + 1` bits keeps
 `floatRoundingWidth m` bits; `floatSqrt` and `floatOfDecimal` scale the same

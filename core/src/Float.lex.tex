@@ -59,17 +59,24 @@ definition{name: floatPrecision, parameters: [m : Nat], result: Nat, body: (m + 
 definition{name: floatGuardRoundBits, parameters: [], result: Nat, body: 2}
 
 definition{
+  name: floatRoundingSpare,
+  parameters: [],
+  result: Nat,
+  body: ((floatPrecision 0) + (floatGuardRoundBits))
+}
+
+definition{
   name: floatRoundingWidth,
   parameters: [m : Nat],
   result: Nat,
-  body: ((floatPrecision m) + (floatGuardRoundBits))
+  body: (m + (floatRoundingSpare))
 }
 
 definition{
   name: floatQuotientShift,
   parameters: [m : Nat],
   result: Nat,
-  body: (m + (floatRoundingWidth m))
+  body: ((m + m) + (floatRoundingSpare))
 }
 
 definition{
