@@ -229,10 +229,17 @@ definition{
 }
 
 definition{
+  name: nonEmptyKey,
+  parameters: [],
+  result: Bytes,
+  body: (bytes (glyphAt (decimalGlyphs) 0))
+}
+
+definition{
   name: earlier,
   parameters: [],
   result: Ordering,
-  body: (prim compare_bytes 0x (bytes "a") : Ordering),
+  body: (prim compare_bytes 0x (nonEmptyKey) : Ordering),
   axioms: [propext]
 }
 
@@ -240,7 +247,7 @@ definition{
   name: later,
   parameters: [],
   result: Ordering,
-  body: (prim compare_bytes (bytes "a") 0x : Ordering),
+  body: (prim compare_bytes (nonEmptyKey) 0x : Ordering),
   axioms: [propext]
 }
 

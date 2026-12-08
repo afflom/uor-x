@@ -29,7 +29,7 @@ Module prefix `UorXCore`. Modules:
 | --- | --- |
 | `UorXCore.Syntax` | the behaviour half: values, places, CFG, calls, outcomes, natives |
 | `UorXCore.Structure` | the structure half: packages, targets, modules, effects, tests |
-| `UorXCore.Bits` | width-checked integer prelude (from UORust Mir); `powBy`, a power by squaring, and `pow2`, two to a width (Float's formats and every integer width use them; `pow2Unary` is the reference the checks compare it with); the decimal glyph table; `bytes`, a text's UTF-8; `earlier`/`later`, the `Ordering`s `prim compare_bytes` answers (LexLean names no `Ordering` constructor, so each is the order of the empty bytes against others) |
+| `UorXCore.Bits` | width-checked integer prelude (from UORust Mir); `powBy`, a power by squaring, and `pow2`, two to a width (Float's formats and every integer width use them; `pow2Unary` is the reference the checks compare it with); the decimal glyph table; `bytes`, a text's UTF-8; `earlier`/`later`, the `Ordering`s `prim compare_bytes` answers (LexLean names no `Ordering` constructor, so each is the order of the empty bytes against `nonEmptyKey`, the first decimal glyph's bytes) |
 | `UorXCore.Float` | IEEE-754 on bit patterns in Nat (from UORust Prelude), any `e`/`m` |
 | `UorXCore.Eval` | the one evaluator, `run` |
 
@@ -225,7 +225,8 @@ What a program needs and does, computed from its core syntax alone:
   outcomes are `returned V`, `raised V`, `effect OP V...`, `ub R`,
   `undefined K`, `unlinked P`, `aborted`, `exhausted`, `running`. Text carries
   its UTF-8 byte length before it, so a reader takes exactly that many
-  bytes and no escaping is needed. It computes through `utf8_encode`, which
+  bytes and no escaping is needed. The format's punctuation is named once (`separator`,
+  `opening`, `closing`, `listOpening`, `listClosing`, `minusSign`). It computes through `utf8_encode`, which
   Lean's kernel does not reduce, so an example of it is a closed equation the
   Verdant guest evaluates (the equation scope, tools/equations.sh).
 

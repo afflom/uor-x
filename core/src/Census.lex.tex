@@ -743,13 +743,25 @@ definition{
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
+definition{name: separator, parameters: [], result: String, body: " "}
+
+definition{name: opening, parameters: [], result: String, body: "("}
+
+definition{name: closing, parameters: [], result: String, body: ")"}
+
+definition{name: listOpening, parameters: [], result: String, body: "["}
+
+definition{name: listClosing, parameters: [], result: String, body: "]"}
+
+definition{name: minusSign, parameters: [], result: String, body: "-"}
+
 definition{
   name: spacedRest,
   parameters: [parts : (List String)],
   result: (List String),
   body: (match parts
     | List.nil => (nil String)
-    | List.cons head rest => (cons " " (cons head (spacedRest rest)))),
+    | List.cons head rest => (cons (separator) (cons head (spacedRest rest)))),
   recursive_argument: parts
 }
 
@@ -784,7 +796,7 @@ definition{
   name: signedText,
   parameters: [s : Syntax::Signed],
   result: String,
-  body: (if (project s negative) then (glue (cons "-" (cons (decimal (project s magnitude)) (nil String)))) else (decimal (project s magnitude))),
+  body: (if (project s negative) then (glue (cons (minusSign) (cons (decimal (project s magnitude)) (nil String)))) else (decimal (project s magnitude))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -804,8 +816,8 @@ definition{
   parameters: [root : Syntax::Root],
   result: String,
   body: (match root
-    | Syntax::Root.local frame base => (glue (cons "local " (cons (decimal frame) (cons " " (cons (decimal base) (nil String))))))
-    | Syntax::Root.heap n => (glue (cons "heap " (cons (decimal n) (nil String))))),
+    | Syntax::Root.local frame base => (glue (cons "local" (cons (separator) (cons (decimal frame) (cons (separator) (cons (decimal base) (nil String)))))))
+    | Syntax::Root.heap n => (glue (cons "heap" (cons (separator) (cons (decimal n) (nil String)))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -816,15 +828,15 @@ definition{
   body: (match v
     | Syntax::Value.int bits signed repr => (cons (signedText (Bits::signedOf bits signed repr)) (cons (if signed then "i" else "u") (cons (decimal bits) after)))
     | Syntax::Value.boolean b => (cons (if b then "true" else "false") after)
-    | Syntax::Value.character code => (cons "(char " (cons (decimal code) (cons ")" after)))
-    | Syntax::Value.unit => (cons "()" after)
-    | Syntax::Value.tuple fields => (cons "(tuple" (valuesParts fields (cons ")" after)))
-    | Syntax::Value.adt name discriminant fields => (cons "(adt " (cons name (cons " " (cons (signedText discriminant) (valuesParts fields (cons ")" after))))))
-    | Syntax::Value.pointer root steps => (cons "(pointer " (cons (rootText root) (cons " [" (cons (glue (spaced (natsText steps))) (cons "])" after)))))
-    | Syntax::Value.reference target => (cons "(reference " (valueParts target (cons ")" after)))
-    | Syntax::Value.function path => (cons "(function " (cons path (cons ")" after)))
-    | Syntax::Value.closure path captures => (cons "(closure " (cons path (valuesParts captures (cons ")" after))))
-    | Syntax::Value.text content => (cons "(text " (cons (decimal (prim length (Bits::bytes content) : Nat)) (cons " " (cons content (cons ")" after)))))
+    | Syntax::Value.character code => (cons (opening) (cons "char" (cons (separator) (cons (decimal code) (cons (closing) after)))))
+    | Syntax::Value.unit => (cons (opening) (cons (closing) after))
+    | Syntax::Value.tuple fields => (cons (opening) (cons "tuple" (valuesParts fields (cons (closing) after))))
+    | Syntax::Value.adt name discriminant fields => (cons (opening) (cons "adt" (cons (separator) (cons name (cons (separator) (cons (signedText discriminant) (valuesParts fields (cons (closing) after))))))))
+    | Syntax::Value.pointer root steps => (cons (opening) (cons "pointer" (cons (separator) (cons (rootText root) (cons (separator) (cons (listOpening) (cons (glue (spaced (natsText steps))) (cons (listClosing) (cons (closing) after)))))))))
+    | Syntax::Value.reference target => (cons (opening) (cons "reference" (cons (separator) (valueParts target (cons (closing) after)))))
+    | Syntax::Value.function path => (cons (opening) (cons "function" (cons (separator) (cons path (cons (closing) after)))))
+    | Syntax::Value.closure path captures => (cons (opening) (cons "closure" (cons (separator) (cons path (valuesParts captures (cons (closing) after))))))
+    | Syntax::Value.text content => (cons (opening) (cons "text" (cons (separator) (cons (decimal (prim length (Bits::bytes content) : Nat)) (cons (separator) (cons content (cons (closing) after)))))))
     | Syntax::Value.uninit => (cons "uninit" after)),
   mutual: RenderValue,
   recursive_argument: v,
@@ -837,7 +849,7 @@ definition{
   result: (List String),
   body: (match vs
     | List.nil => after
-    | List.cons head rest => (cons " " (valueParts head (valuesParts rest after)))),
+    | List.cons head rest => (cons (separator) (valueParts head (valuesParts rest after)))),
   mutual: RenderValue,
   recursive_argument: vs,
   axioms: [Classical.choice, Quot.sound, propext]
@@ -849,13 +861,13 @@ definition{
   result: String,
   body: (match o
     | Syntax::Outcome.running s => "running"
-    | Syntax::Outcome.returned v => (glue (cons "returned " (valueParts v (nil String))))
-    | Syntax::Outcome.raised v => (glue (cons "raised " (valueParts v (nil String))))
-    | Syntax::Outcome.effect operation args waiting => (glue (cons "effect " (cons operation (valuesParts args (nil String)))))
-    | Syntax::Outcome.native resumption call => (glue (cons "native " (cons (project call name) (valuesParts (project call args) (nil String)))))
-    | Syntax::Outcome.ub reason => (glue (cons "ub " (cons reason (nil String))))
-    | Syntax::Outcome.undefined kind => (glue (cons "undefined " (cons kind (nil String))))
-    | Syntax::Outcome.unlinked path => (glue (cons "unlinked " (cons path (nil String))))
+    | Syntax::Outcome.returned v => (glue (cons "returned" (cons (separator) (valueParts v (nil String)))))
+    | Syntax::Outcome.raised v => (glue (cons "raised" (cons (separator) (valueParts v (nil String)))))
+    | Syntax::Outcome.effect operation args waiting => (glue (cons "effect" (cons (separator) (cons operation (valuesParts args (nil String))))))
+    | Syntax::Outcome.native resumption call => (glue (cons "native" (cons (separator) (cons (project call name) (valuesParts (project call args) (nil String))))))
+    | Syntax::Outcome.ub reason => (glue (cons "ub" (cons (separator) (cons reason (nil String)))))
+    | Syntax::Outcome.undefined kind => (glue (cons "undefined" (cons (separator) (cons kind (nil String)))))
+    | Syntax::Outcome.unlinked path => (glue (cons "unlinked" (cons (separator) (cons path (nil String)))))
     | Syntax::Outcome.aborted => "aborted"
     | Syntax::Outcome.exhausted => "exhausted"),
   axioms: [Classical.choice, Quot.sound, propext]
