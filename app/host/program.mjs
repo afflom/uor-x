@@ -636,8 +636,9 @@ export function encodeProgram({ codes, entry, session }) {
 
 // A skeleton's pool (format.json `skeleton`): each function's code κ, the raw digest of the hash a κ label names, as
 // many bytes as that hash gives. prism-code's `kappa` writes a label as the hash's name, a colon and the digest in hex;
-// a label made here from a digest (`labelOf`) is checked to be the one it writes.
-const DIGEST = Object.freeze({ hash: FORMAT.skeleton.digest, of: blake3, bytes: blake3(new Uint8Array()).length });
+// a label made here from a digest (`labelOf`) is checked to be the one it writes. A trie node (host/trie.mjs) names
+// κ objects the same way.
+export const DIGEST = Object.freeze({ hash: FORMAT.skeleton.digest, of: blake3, bytes: blake3(new Uint8Array()).length });
 /** The κ label of the bytes whose raw digest (format.json `skeleton.digest`) is `digest`. */
 export const labelOf = (digest) => `${DIGEST.hash}:${Buffer.from(digest.buffer, digest.byteOffset, digest.byteLength).toString("hex")}`;
 {

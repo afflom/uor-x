@@ -192,7 +192,7 @@ shapes' types, and `#[test]`s whose panics are raised in measure or shapes).
   every workspace after the fixtures, so RustLibrary holds what both reach;
   `authoring/fixtures.py` keeps those modules out of the model scope.
 * `node examples/graph.mjs run CATALOG STORE [WORKSPACE...]` stores each
-  crate as a `uor-x/kappa-module/1` (its bodies packed from LexLean's
+  crate as a `uor-x/kappa-module/2` (its bodies packed from LexLean's
   snapshot of the fixtures project, each body's `loads` the paths its MIR's
   `Callee.body`, `Callee.instance`, `Callee.constant` and `Const.function`
   name in the IR), links the modules from the entry against the catalog's

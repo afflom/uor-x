@@ -106,8 +106,8 @@ principles:
   read by App.Decode.Mir::decodeBody), which is self-contained (records and constructors only), and its κ is the
   κ of those bytes. A κ of anything
   else would not check what is read. The model's code stays `kappa-object/1`.
-* **The index belongs to the library, not to the unit.** `uor-x/library-index/1` {bodies: {path: κ}}
-  is stored once. The catalog names it per language (`libraries`). tools/roots.sh builds it with
+* **The index belongs to the library, not to the unit.** `uor-x/library-index/2` {bodies: κ} is stored once,
+  `bodies` the root of a path trie (below) whose value for each body's path is the body's κ and what it reaches. The catalog names it per language (`libraries`). tools/roots.sh builds it with
   app/host/library.mjs from the member's library modules (Rust's RustLibrary, JavaScript's
   Js.Library), read through LexLean's snapshot: one body per record definition, keyed by the body's
   own `path` field.
@@ -132,7 +132,7 @@ principles:
   The prelude's `js.prelude` host call is answered inside the same run (`App.Language::host`,
   `Eval::resumeEffect`). Js.Number stays exact: its powers reach about 2^2049, which uor-x's guest
   holds (see above).
-* **Reach.** The index records, for each body, the other index paths it names (`reaches`): a Mir body's
+* **Reach.** The index records, for each body, the other index paths it names (its value's paths): a Mir body's
   string literals as LexLean's IR holds them (a call names its callee's path), and a JavaScript body's
   `loads` (not the paths its functions' stubs name: a run reaches one of those only when it calls a closure
   of it, and loads it then). When a run asks for a path, the host sends everything the path reaches. The first round
@@ -156,6 +156,34 @@ principles:
   A Rust run that stops inside a native step (a MIR body the step needs) is continued at that step, where a
   rerun with the body would not have stopped: the outcome is the same, and only the fuel spent around the
   load differs (core's fuel law).
+* **The index is a trie of κ objects** (`app/host/trie.mjs`, 8 Dec). A flat map of every path is read whole by
+  every run, so what a run read grew with the library (57.6 KB for the prelude's 549 bodies) even once its bodies
+  came on demand. The index is a path-compressed trie over each path's UTF-8 bytes, branching by byte, in which
+  every node is its own κ object naming its children by κ: a store holds it as a Merkle tree, and a lookup reads
+  only the nodes on its path's way down, each once per opened trie. A node with a path ending at it carries the
+  value: the κ of the object the path names and the paths that object names. The same paths give the same nodes,
+  so the same root κ, with no fan-out or page size to choose: a node has as many children as its paths have next
+  bytes. A node is binary (`app/guest/format.json` `trie`: counts in LEB128, every κ a raw digest), because a
+  node is mostly the κ of its children: as canonical JSON the same tries are 3.0x the bytes (javascript's 550
+  nodes, 45.6 KB against 137.2 KB; rust's 73, 7.7 KB against 21.2 KB), which is what a lookup reads.
+  Measured with `app/host/working-set.mjs`: from its checkpoint, the js-true unit reads 459 bytes of the index
+  where it read 57,583, and the rust accept unit 466 where it read 10,211; without one, js-true reaches 40
+  bodies and reads 60 nodes, 10.5 KB. Libraries of growing size are module graphs of the javascript corpus
+  files linked over the prelude (`js/harness/guest/library-sizes.mjs`): js-true, without a checkpoint, reads
+
+  | library bodies | body bytes | index or graph bytes read, flat | index or graph bytes read, trie |
+  | --- | --- | --- | --- |
+  | 549 | 458,044 | 57,583 | 10,526 |
+  | 551 | 458,600 | 58,008 | 10,966 |
+  | 572 | 463,651 | 60,245 | 11,144 |
+  | 622 | 479,019 | 64,529 | 10,938 |
+  | 673 | 497,853 | 69,999 | 10,938 |
+  | 813 | 535,390 | 83,877 | 11,037 |
+  | 1,066 | 618,917 | 109,447 | 11,202 |
+  | 1,316 | 698,720 | 133,754 | 11,334 |
+
+  the same 40 bodies (94,954 bytes) in every one: flat, it read the index and the graph's whole `symbols` map;
+  on the trie, what it reads stays what it reaches.
 * **Checkpoint.** A session's checkpoint holds what its warm-up reached, not the whole library: the realm the
   prelude leaves and the bodies the warm-up's runs loaded. Every later unit fetches the bodies it reaches
   through withLibrary, from the store. Measured on 8 Dec against the whole-library checkpoint: the
@@ -183,23 +211,26 @@ the principles above:
 
 * **A module is what one front end run compiles**: a Rust crate, a JavaScript file. Its bodies are κ objects exactly as
   library bodies are (the packed bytes `App.Decode.*::decodeBody` reads), and one module object names them:
-  `uor-x/kappa-module/1` {language, name, bodies: {path: κ}, loads: {path: [path]}, imports: [name]}. `loads` is what each
-  body calls by a name its source fixes; `imports` names the modules it needs, by the name the front end resolved
-  them to.
+  `uor-x/kappa-module/2` {language, name, bodies: κ, imports: [name]}, `bodies` the root of a path trie (as a library
+  index is) whose value for each body's path is its κ and its loads: what the body calls by a name its source fixes.
+  `imports` names the modules it needs, by the name the front end resolved them to. A large crate's module object
+  stays one small object, and a run reads only the trie nodes on the way to the bodies it reaches.
 * **A module names no other module's κ.** Its bodies are the same bytes whatever the modules it imports hold, so a
   change to a dependency re-addresses only the dependency, two programs that share a module share its objects, and
   modules may import each other (cycles) without breaking the Merkle order of κ.
 * **The link names every module by κ.** `linkModules` takes the modules and an entry and writes a
-  `uor-x/kappa-graph/1` {language, entry, modules: {name: κ}, symbols: {path: name}, base, unresolved}: each import resolved to
-  the κ of the module of that name, only the modules the entry reaches, each path defined once (a path two modules
+  `uor-x/kappa-graph/2` {language, entry, modules: κ, symbols: κ, base, unresolved}, `modules` a trie of each
+  module's name to its κ and `symbols` a path trie of each path to the κ of the module that defines it: each import
+  resolved to the κ of the module of that name, only the modules the entry reaches, each path defined once (a path two modules
   define, or a module and the base, is refused, as an import no module answers is). `base` is the κ of what the modules
   link against: the language's library index, or another graph, so a dependency set linked once is the base of every
   program that uses it. `unresolved` records the paths a body loads that nothing defines: a run that reaches one reads it
   as `unlinked path`, as core does.
 * **A graph is a library.** `openModuleGraph` gives the shape `openLibrary` gives ({label, paths, has, body, reach}),
   so a run loads module bodies through `uor.load` exactly as it loads library bodies (`withLibrary`), and the request's
-  answer is kept under the graph's κ. It reads the graph object when opened, a module object the first time one of its
-  paths is asked for and the base the first time a path falls through to it: a run reads only the objects it reaches.
+  answer is kept under the graph's κ. It reads the graph object when opened, the symbol trie's nodes on the way to a
+  path, a module object and its trie's nodes on the way to a path of it, and the base the first time a path falls
+  through to it: a run reads only the objects it reaches, whatever the program's size.
 
 ### Rust crates
 

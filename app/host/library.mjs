@@ -8,10 +8,11 @@
 // Js::decodeBody) reads, and its κ is the κ of those bytes. The body is self-contained: records and constructors,
 // naming no other definition.
 //
-// The index also records what each body reaches: the other index paths a body names (a Mir call names its
-// callee's path as a string literal; a JavaScript body lists its static callees in `loads`). So when a run asks for
-// a path, the host sends everything that path reaches, and a run takes one round per path reached only
-// dynamically, not one per call depth.
+// The index is a path trie (host/trie.mjs), each node its own κ object, so a run reads the nodes on the way down to
+// the paths it reaches, not a table of every path. A path's value is its body's κ and what the body reaches: the other
+// index paths a body names (a Mir call names its callee's path as a string literal; a JavaScript body lists its static
+// callees in `loads`). So when a run asks for a path, the host sends everything that path reaches, and a run takes
+// one round per path reached only dynamically, not one per call depth.
 //
 // A library's bodies are LexLean modules (rust's RustLibrary, in its fixtures project; js's Js.Library, which
 // js/frontend/library.mjs writes from the prelude), read through LexLean's snapshot, never as text: each body
@@ -20,8 +21,9 @@ import { canonicalJson, kappa } from "prism-code";
 import { definitionsOf, snapshot } from "./model.mjs";
 import { packer } from "./packed.mjs";
 import { strings } from "./term.mjs";
+import { buildTrie, digestOf, openTrie } from "./trie.mjs";
 
-export const INDEX_SCHEMA = "uor-x/library-index/1";
+export const INDEX_SCHEMA = "uor-x/library-index/2";
 
 /**
  * The bodies of `modules` in the snapshot of `member`'s project `scope`, as { path, bytes, names }: their data
@@ -40,51 +42,56 @@ export function bodiesOfModules(member, scope, modules) {
   });
 }
 
-/** Store every body of `bodies` ({ path, bytes, names }) and their index; give the index κ. */
+/**
+ * Store every body of `bodies` ({ path, bytes, names }) and their index; give the index κ. The index is
+ * `uor-x/library-index/2` { schema, bodies: κ }, `bodies` the root of a path trie (host/trie.mjs) whose value for a
+ * body's path is the body's κ and the other index paths it reaches.
+ */
 export function storeLibrary(bodies, store) {
-  const index = {};
-  for (const { path, bytes } of bodies) {
+  const byPath = new Map();
+  for (const { path, bytes, names } of bodies) {
     const label = store.put(bytes);
-    if (index[path] && index[path] !== label) throw new Error(`two bodies have the path ${path}`);
-    index[path] = label;
+    const known = byPath.get(path);
+    if (known && known.label !== label) throw new Error(`two bodies have the path ${path}`);
+    byPath.set(path, { label, digest: digestOf(bytes), names: [...(known?.names ?? []), ...names] });
   }
-  const reaches = {};
-  for (const { path, names } of bodies) {
-    const callees = [...new Set(names)].filter((p) => p !== path && Object.hasOwn(index, p)).sort();
-    if (callees.length) reaches[path] = callees;
-  }
-  return store.put(new TextEncoder().encode(canonicalJson({ schema: INDEX_SCHEMA, bodies: index, reaches })));
+  const entries = [...byPath].map(([path, { digest, names }]) => ({ path, digest, names: names.filter((p) => p !== path && byPath.has(p)) }));
+  return store.put(new TextEncoder().encode(canonicalJson({ schema: INDEX_SCHEMA, bodies: buildTrie(entries, store) })));
 }
 
 /**
  * Open the index `label` from `store`: `{ label, paths(), has(path), body(path), reach(path) }`. `paths` gives every path the
  * index holds; `has` tells whether it holds a path; `body` gives a body's bytes, checked against its κ, or null; `reach`
- * gives every path the body reaches, itself first.
+ * gives every path the body reaches, itself first. Each reads only the trie nodes on its paths' way down.
  */
 export function openLibrary(label, store) {
   const bytes = store.get(label);
   if (!bytes || kappa(bytes) !== label) throw new Error(`the κ store lacks the library index ${label}`);
   const index = JSON.parse(new TextDecoder().decode(bytes));
   if (index.schema !== INDEX_SCHEMA) throw new Error(`${label} is not a ${INDEX_SCHEMA}`);
+  const trie = openTrie(index.bodies, store);
   return {
     label,
-    paths: () => Object.keys(index.bodies),
-    has: (path) => Object.hasOwn(index.bodies, path),
+    paths: trie.paths,
+    has: (path) => trie.lookup(path) !== null,
     body: (path) => {
-      // Own keys only: a path such as "constructor" names nothing in the index.
-      if (!Object.hasOwn(index.bodies, path)) return null;
-      const at = index.bodies[path];
-      const bytes = store.get(at);
-      if (!bytes) throw new Error(`the κ store lacks the body ${at} (${path})`);
-      if (kappa(bytes) !== at) throw new Error(`the body stored as ${at} (${path}) is not what it names`);
-      return bytes;
+      const found = trie.lookup(path);
+      return found && bodyAt(store, found.label, path);
     },
     reach: (path) => {
       const seen = new Set([path]);
-      for (const p of seen) for (const q of (index.reaches && Object.hasOwn(index.reaches, p) ? index.reaches[p] : [])) seen.add(q);
+      for (const p of seen) for (const q of trie.lookup(p)?.names ?? []) seen.add(q);
       return [...seen];
     },
   };
+}
+
+/** The body `store` holds as `label` (the body of `path`), checked against its κ. */
+export function bodyAt(store, label, path) {
+  const bytes = store.get(label);
+  if (!bytes) throw new Error(`the κ store lacks the body ${label} (${path})`);
+  if (kappa(bytes) !== label) throw new Error(`the body stored as ${label} (${path}) is not what it names`);
+  return bytes;
 }
 
 const LOAD = "load: ";

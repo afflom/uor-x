@@ -4,37 +4,41 @@
 // κ objects, each body on its own, exactly the bytes App.Decode.*::decodeBody reads (host/packed.mjs), and one module
 // object that names them:
 //
-//   uor-x/kappa-module/1  { language, name, bodies: { path: κ }, loads: { path: [path] }, imports: [name] }
+//   uor-x/kappa-module/2  { language, name, bodies: κ, imports: [name] }
 //
-// `name` is the module's name as its importers write it once resolved (a crate's name, a file's name in its package);
-// `loads` lists, for each body, the paths it calls by a name the source fixes (a MIR call's callee path, a JavaScript
-// body's static callees), so a host sends a body's whole static closure at once; `imports` names the modules it needs.
-// A module object names no other module's κ: the bodies of a module that imports another are the same bodies whatever
-// that other module holds, so two programs that share a module share its objects, and modules may import each other.
+// `bodies` is the root of a path trie (host/trie.mjs) whose value for each body's path is the body's κ and the paths it
+// calls by a name the source fixes (a MIR call's callee path, a JavaScript body's static callees: its loads), so a host
+// sends a body's whole static closure at once; `name` is the module's name as its importers write it once resolved (a
+// crate's name, a file's name in its package); `imports` names the modules it needs. A module object names no other
+// module's κ: the bodies of a module that imports another are the same bodies whatever that other module holds, so two
+// programs that share a module share its objects, and modules may import each other.
 //
 // The linker resolves a set of modules into a graph:
 //
-//   uor-x/kappa-graph/1   { language, entry, modules: { name: κ }, symbols: { path: name }, base, unresolved: [path] }
+//   uor-x/kappa-graph/2   { language, entry, modules: κ, symbols: κ, base, unresolved: [path] }
 //
 // Every import resolves to the κ of a module in the graph, by name, or the link is refused; only the modules the entry
 // reaches through imports are linked; a path two modules define, or that a module and the base both define, is refused.
-// `base` is the κ of what the modules are linked against: the language's library (a library-index/1, host/library.mjs)
-// or another graph. `unresolved` lists the paths a body loads that neither the graph nor its base defines: a run that
-// reaches one reads it as `unlinked path`, as core does, so the link records them rather than refusing them.
+// `modules` is the root of a trie whose value for each linked module's name is its κ, and `symbols` of a path trie
+// whose value for each path a module defines is that module's κ, so the graph object's size does not grow with the
+// program's. `base` is the κ of what the modules are linked against: the language's library (a library-index/2,
+// host/library.mjs) or another graph. `unresolved` lists the paths a body loads that neither the graph nor its base defines: a run that reaches one
+// reads it as `unlinked path`, as core does, so the link records them rather than refusing them.
 //
 // openModuleGraph opens a graph (or a library index) as the library a run loads from (host/library.mjs withLibrary):
-// { label, paths(), has(path), body(path), reach(path) }. It reads the graph object when opened, a module object the
-// first time one of its paths is asked for, and the base the first time a path falls through to it, so a run reads
-// only the objects it reaches. Every object is checked against its κ as it is read.
+// { label, paths(), has(path), body(path), reach(path) }. It reads the graph object when opened, the symbol trie's
+// nodes on the way down to each path asked for, a module object and its trie's nodes on the way to a path of it, and
+// the base the first time a path falls through to it, so a run reads only the objects it reaches. Every object is
+// checked against its κ as it is read.
 import { canonicalJson, kappa } from "prism-code";
-import { INDEX_SCHEMA, openLibrary } from "./library.mjs";
+import { bodyAt, INDEX_SCHEMA, openLibrary } from "./library.mjs";
+import { buildTrie, digestOf, openTrie } from "./trie.mjs";
 
-export const MODULE_SCHEMA = "uor-x/kappa-module/1";
-export const GRAPH_SCHEMA = "uor-x/kappa-graph/1";
+export const MODULE_SCHEMA = "uor-x/kappa-module/2";
+export const GRAPH_SCHEMA = "uor-x/kappa-graph/2";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
-const own = (map, key) => Object.hasOwn(map, key);
 const sorted = (items) => [...new Set(items)].sort();
 
 /** The JSON object `store` holds as `label`, checked against its κ; `what` names it in a refusal. */
@@ -48,20 +52,19 @@ const put = (store, value) => store.put(encoder.encode(canonicalJson(value)));
 
 /**
  * Store the module `name` of `language`: its `bodies` ({ path, bytes, loads }, `loads` the paths the body calls by a
- * name its source fixes) each as a κ object, and the module object naming them and the modules it `imports`. Gives the
- * module object's κ. A path two of its bodies define with different bytes is refused.
+ * name its source fixes) each as a κ object, the trie of their paths, and the module object naming it and the modules
+ * it `imports`. Gives the module object's κ. A path two of its bodies define with different bytes is refused.
  */
 export function storeModule({ language, name, bodies, imports = [] }, store) {
-  const labels = {};
-  const loads = {};
-  for (const { path, bytes, loads: calls = [] } of bodies) {
+  const byPath = new Map();
+  for (const { path, bytes, loads = [] } of bodies) {
     const label = store.put(bytes);
-    if (own(labels, path) && labels[path] !== label) throw new Error(`module ${name} defines ${path} twice`);
-    labels[path] = label;
-    const out = sorted(calls).filter((p) => p !== path);
-    if (out.length) loads[path] = sorted([...(loads[path] ?? []), ...out]);
+    const known = byPath.get(path);
+    if (known && known.label !== label) throw new Error(`module ${name} defines ${path} twice`);
+    byPath.set(path, { label, digest: digestOf(bytes), names: [...(known?.names ?? []), ...loads.filter((p) => p !== path)] });
   }
-  return put(store, { schema: MODULE_SCHEMA, language, name, bodies: labels, loads, imports: sorted(imports) });
+  const entries = [...byPath].map(([path, { digest, names }]) => ({ path, digest, names }));
+  return put(store, { schema: MODULE_SCHEMA, language, name, bodies: buildTrie(entries, store), imports: sorted(imports) });
 }
 
 /** The module object `label` from `store`, checked. */
@@ -96,24 +99,32 @@ export function linkModules({ language, entry = null, modules, base = null }, st
     }
   }
   const lower = base === null ? null : openModuleGraph(base, store);
-  const symbols = {};
+  // The modules' trie entries (name to module), the symbols' (path to module), each path a module defines to its
+  // module's name, and every path a body loads.
+  const linked = [];
+  const symbols = [];
+  const definer = new Map();
+  const loaded = [];
   for (const name of [...reached].sort()) {
-    for (const path of Object.keys(byName.get(name).m.bodies)) {
-      if (own(symbols, path)) throw new Error(`${path} is defined by both ${symbols[path]} and ${name}`);
+    const { label, m } = byName.get(name);
+    const digest = digestOf(store.get(label));
+    linked.push({ path: name, digest });
+    for (const { path, names } of openTrie(m.bodies, store).entries()) {
+      if (definer.has(path)) throw new Error(`${path} is defined by both ${definer.get(path)} and ${name}`);
       if (lower?.has(path)) throw new Error(`${path} of ${name} is already defined by the base ${base}`);
-      symbols[path] = name;
+      definer.set(path, name);
+      symbols.push({ path, digest });
+      loaded.push(...names);
     }
   }
-  const unresolved = sorted([...reached].flatMap((name) => Object.values(byName.get(name).m.loads).flat()))
-    .filter((p) => !own(symbols, p) && !lower?.has(p));
   const graph = {
     schema: GRAPH_SCHEMA,
     language,
     entry,
-    modules: Object.fromEntries([...reached].sort().map((name) => [name, byName.get(name).label])),
-    symbols,
+    modules: buildTrie(linked, store),
+    symbols: buildTrie(symbols, store),
     base,
-    unresolved,
+    unresolved: sorted(loaded).filter((p) => !definer.has(p) && !lower?.has(p)),
   };
   return { label: put(store, graph), graph };
 }
@@ -121,42 +132,44 @@ export function linkModules({ language, entry = null, modules, base = null }, st
 /**
  * Open the graph or library index `label` from `store` as a run's library: `{ label, language, entry, paths(),
  * has(path), body(path), reach(path) }`. `body` gives a body's bytes, checked against its κ, or null; `reach` gives
- * every path the body reaches through `loads`, itself first, across modules and into the base. Objects are read when
+ * every path the body reaches through its loads, itself first, across modules and into the base. Objects are read when
  * first needed (see above).
  */
 export function openModuleGraph(label, store) {
   const object = objectOf(store, label, "graph");
   if (object.schema === INDEX_SCHEMA) return openLibrary(label, store);
   if (object.schema !== GRAPH_SCHEMA) throw new Error(`${label} is neither a ${GRAPH_SCHEMA} nor a ${INDEX_SCHEMA}`);
-  const { symbols } = object;
+  const symbols = openTrie(object.symbols, store);
+  // Each module's body trie, opened the first time one of its paths is asked for.
   const opened = new Map();
-  const moduleOf = (name) => {
-    if (!opened.has(name)) opened.set(name, readModule(object.modules[name], store));
-    return opened.get(name);
+  const bodiesOf = (module) => {
+    if (!opened.has(module)) opened.set(module, openTrie(readModule(module, store).bodies, store));
+    return opened.get(module);
+  };
+  // What a module of the graph holds for `path` ({ label, names }: its body's κ and its loads), or null.
+  const own = (path) => {
+    const found = symbols.lookup(path);
+    return found && bodiesOf(found.label).lookup(path);
   };
   let lower;
   const base = () => (lower ??= object.base === null ? null : openModuleGraph(object.base, store));
-  const has = (path) => own(symbols, path) || (base()?.has(path) ?? false);
+  const has = (path) => own(path) !== null || (base()?.has(path) ?? false);
   const body = (path) => {
-    if (!own(symbols, path)) return base()?.body(path) ?? null;
-    const at = moduleOf(symbols[path]).bodies[path];
-    const bytes = store.get(at);
-    if (!bytes) throw new Error(`the κ store lacks the body ${at} (${path})`);
-    if (kappa(bytes) !== at) throw new Error(`the body stored as ${at} (${path}) is not what it names`);
-    return bytes;
+    const found = own(path);
+    return found ? bodyAt(store, found.label, path) : base()?.body(path) ?? null;
   };
   const reach = (path) => {
     const seen = new Set([path]);
     for (const p of seen) {
-      if (own(symbols, p)) {
-        const { loads } = moduleOf(symbols[p]);
-        for (const q of own(loads, p) ? loads[p] : []) if (has(q)) seen.add(q);
+      const found = own(p);
+      if (found) {
+        for (const q of found.names) if (has(q)) seen.add(q);
       } else if (base()?.has(p)) {
         for (const q of base().reach(p)) seen.add(q);
       }
     }
     return [...seen];
   };
-  const paths = () => [...Object.keys(symbols), ...(base()?.paths() ?? [])];
+  const paths = () => [...symbols.paths(), ...(base()?.paths() ?? [])];
   return { label, language: object.language, entry: object.entry, unresolved: object.unresolved, paths, has, body, reach };
 }

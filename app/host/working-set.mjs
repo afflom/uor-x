@@ -9,9 +9,11 @@
 //
 // Prints, per unit: the code objects it read (host/kappa.mjs: one per function, linked into the guest when first
 // called) against every one its root's skeleton names (count and bytes), the library bodies it read against every body
-// its library holds (count and bytes), and the rest of what it read by kind (the root's guest, the checkpoint's state,
-// the JSON schema an object names, or else `bytes`). A library is the catalog's `libraries[language]`: a library index
-// or a module graph (host/modules.mjs).
+// its library holds (count and bytes), the objects of the library's index it read against every one the index holds
+// (its index or graph object, its module objects and the nodes of their path tries, host/trie.mjs: count, trie nodes
+// and bytes), and the rest of what it read by kind (the root's guest, the checkpoint's state, the JSON schema an object
+// names, or else `bytes`). A library is the catalog's `libraries[language]`: a library index or a module graph
+// (host/modules.mjs).
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { kappa } from "prism-code";
@@ -19,6 +21,7 @@ import { CHECKS, leastFuel, requestOf } from "./check.mjs";
 import { INDEX_SCHEMA } from "./library.mjs";
 import { skeletonOf } from "./program.mjs";
 import { GRAPH_SCHEMA, openModuleGraph, readModule } from "./modules.mjs";
+import { isTrieNode, openTrie } from "./trie.mjs";
 import { folderStore, openKappa, rootOf } from "./verdant.mjs";
 
 const decoder = new TextDecoder();
@@ -59,14 +62,29 @@ function recording(store) {
   };
 }
 
-/** Every body label of the library or module graph `label` in `store`, by path, its base's included. */
-function bodiesOf(label, store) {
-  const object = JSON.parse(decoder.decode(store.get(label)));
-  if (object.schema === INDEX_SCHEMA) return new Map(Object.entries(object.bodies));
-  if (object.schema !== GRAPH_SCHEMA) throw new Error(`${label} is neither a ${INDEX_SCHEMA} nor a ${GRAPH_SCHEMA}`);
-  const out = object.base === null ? new Map() : bodiesOf(object.base, store);
-  for (const module of Object.values(object.modules)) for (const [path, body] of Object.entries(readModule(module, store).bodies)) out.set(path, body);
-  return out;
+/**
+ * What the library or module graph `label` in `store` holds, its base's included: `bodies`, every body's label, and
+ * `index`, every other object of it (its index or graph object, its module objects, and every node of their path
+ * tries, host/trie.mjs), read by walking every path of it.
+ */
+function holdings(label, store) {
+  const view = recording(store);
+  const bodies = new Set();
+  const walk = (label) => {
+    const object = JSON.parse(decoder.decode(view.get(label)));
+    if (object.schema === INDEX_SCHEMA) {
+      for (const { label: body } of openTrie(object.bodies, view).entries()) bodies.add(body);
+      return;
+    }
+    if (object.schema !== GRAPH_SCHEMA) throw new Error(`${label} is neither a ${INDEX_SCHEMA} nor a ${GRAPH_SCHEMA}`);
+    openTrie(object.symbols, view).entries();
+    for (const { label: module } of openTrie(object.modules, view).entries()) {
+      for (const { label: body } of openTrie(readModule(module, view).bodies, view).entries()) bodies.add(body);
+    }
+    if (object.base !== null) walk(object.base);
+  };
+  walk(label);
+  return { bodies, index: new Set(view.reads.keys()) };
 }
 
 const sizeOf = (labels, store) => [...labels].reduce((n, l) => n + store.get(l).length, 0);
@@ -97,16 +115,17 @@ for (const unit of units) {
   await root.answer(request, { library, preload, round: () => { rounds += 1; } });
   const ms = Date.now() - started;
 
-  const bodies = index ? bodiesOf(index, store) : new Map();
-  const bodyLabels = new Set(bodies.values());
+  const { bodies: bodyLabels, index: indexLabels } = index ? holdings(index, store) : { bodies: new Set(), index: new Set() };
   const readBodies = [...view.reads.keys()].filter((l) => bodyLabels.has(l));
+  const readIndex = [...view.reads.keys()].filter((l) => indexLabels.has(l));
+  const nodes = (labels) => labels.filter((l) => isTrieNode(store.get(l))).length;
   const rootObject = JSON.parse(decoder.decode(store.get(catalog.roots[name])));
   const guests = new Set(Object.values(rootObject.guests));
   const codeLabels = new Set(skeletonOf(store.get(rootObject.skeleton)).codes);
   const readCodes = [...view.reads.keys()].filter((l) => codeLabels.has(l));
   const kinds = new Map();
   for (const [label, length] of view.reads) {
-    if (bodyLabels.has(label) || codeLabels.has(label)) continue;
+    if (bodyLabels.has(label) || codeLabels.has(label) || indexLabels.has(label)) continue;
     const kind = guests.has(label) ? "guest" : label === catalog.checkpoints?.[name] ? "checkpoint state" : schemaOf(store.get(label)) ?? "bytes";
     const k = kinds.get(kind) ?? { count: 0, bytes: 0 };
     kinds.set(kind, { count: k.count + 1, bytes: k.bytes + length });
@@ -115,6 +134,7 @@ for (const unit of units) {
   console.log(`  code: ${share(readCodes.length, codeLabels.size)} functions' objects, ${share(sizeOf(readCodes, store), sizeOf(codeLabels, store))} bytes`);
   if (index) {
     console.log(`  library bodies: ${share(readBodies.length, bodyLabels.size)}, ${share(sizeOf(readBodies, store), sizeOf(bodyLabels, store))} bytes`);
+    console.log(`  library index: ${share(readIndex.length, indexLabels.size)} objects (${share(nodes(readIndex), nodes([...indexLabels]))} trie nodes), ${share(sizeOf(readIndex, store), sizeOf(indexLabels, store))} bytes`);
   }
   for (const [kind, { count, bytes }] of [...kinds].sort()) console.log(`  ${kind}: ${count} read, ${bytes} bytes`);
 }
