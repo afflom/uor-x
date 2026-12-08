@@ -814,21 +814,37 @@ definition{
 }
 
 definition{
+  name: opened,
+  parameters: [kind : String],
+  result: String,
+  body: (glue (cons (opening) (cons kind (nil String)))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: introduced,
+  parameters: [kind : String],
+  result: String,
+  body: (glue (cons (opened kind) (cons (separator) (nil String)))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
   name: valueParts,
   parameters: [v : Syntax::Value, after : (List String)],
   result: (List String),
   body: (match v
-    | Syntax::Value.int bits signed repr => (cons (signedText (Bits::signedOf bits signed repr)) (cons (if signed then "i" else "u") (cons (decimal bits) after)))
+    | Syntax::Value.int bits signed repr => (if signed then (cons (signedText (Bits::signedOf bits signed repr)) (cons "i" (cons (decimal bits) after))) else (cons (decimal repr) (cons "u" (cons (decimal bits) after))))
     | Syntax::Value.boolean b => (cons (if b then "true" else "false") after)
-    | Syntax::Value.character code => (cons (opening) (cons "char" (cons (separator) (cons (decimal code) (cons (closing) after)))))
-    | Syntax::Value.unit => (cons (opening) (cons (closing) after))
-    | Syntax::Value.tuple fields => (cons (opening) (cons "tuple" (valuesParts fields (cons (closing) after))))
-    | Syntax::Value.adt name discriminant fields => (cons (opening) (cons "adt" (cons (separator) (cons name (cons (separator) (cons (signedText discriminant) (valuesParts fields (cons (closing) after))))))))
-    | Syntax::Value.pointer root steps => (cons (opening) (cons "pointer" (cons (separator) (cons (rootText root) (cons (separator) (cons (listOpening) (cons (glue (spaced (natsText steps))) (cons (listClosing) (cons (closing) after)))))))))
-    | Syntax::Value.reference target => (cons (opening) (cons "reference" (cons (separator) (valueParts target (cons (closing) after)))))
-    | Syntax::Value.function path => (cons (opening) (cons "function" (cons (separator) (cons path (cons (closing) after)))))
-    | Syntax::Value.closure path captures => (cons (opening) (cons "closure" (cons (separator) (cons path (valuesParts captures (cons (closing) after))))))
-    | Syntax::Value.text content => (cons (opening) (cons "text" (cons (separator) (cons (decimal (prim length (Bits::bytes content) : Nat)) (cons (separator) (cons content (cons (closing) after)))))))
+    | Syntax::Value.character code => (cons (introduced "char") (cons (decimal code) (cons (closing) after)))
+    | Syntax::Value.unit => (cons (glue (cons (opening) (cons (closing) (nil String)))) after)
+    | Syntax::Value.tuple fields => (cons (opened "tuple") (valuesParts fields (cons (closing) after)))
+    | Syntax::Value.adt name discriminant fields => (cons (introduced "adt") (cons name (cons (separator) (cons (signedText discriminant) (valuesParts fields (cons (closing) after))))))
+    | Syntax::Value.pointer root steps => (cons (introduced "pointer") (cons (rootText root) (cons (separator) (cons (listOpening) (cons (glue (spaced (natsText steps))) (cons (listClosing) (cons (closing) after)))))))
+    | Syntax::Value.reference target => (cons (introduced "reference") (valueParts target (cons (closing) after)))
+    | Syntax::Value.function path => (cons (introduced "function") (cons path (cons (closing) after)))
+    | Syntax::Value.closure path captures => (cons (introduced "closure") (cons path (valuesParts captures (cons (closing) after))))
+    | Syntax::Value.text content => (cons (introduced "text") (cons (decimal (prim length (Bits::bytes content) : Nat)) (cons (separator) (cons content (cons (closing) after)))))
     | Syntax::Value.uninit => (cons "uninit" after)),
   mutual: RenderValue,
   recursive_argument: v,
