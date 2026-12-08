@@ -1180,8 +1180,10 @@ D(definition("nRealm", [("call", Call), ("store", Store), ("a", V), ("b", V), ("
 
 # ------------------------------------------------------------- the table --
 # ------------------------------------------- natives that call into JS --
-# js.memo: the return of a conversion frame (see userPrim)
-native("js.memo", lets([("ctx", LV, match("(project store frames)", "List", {"nil": ([], f"(nil {V})"), "cons": (["f", "t"], "(project (project f activation) context)")})),
+# js.memo: the return of a conversion frame (see userPrim); core calls it by
+# name alone, as that frame's onReturn
+MEMO = "js.memo"
+native(MEMO, lets([("ctx", LV, match("(project store frames)", "List", {"nil": ([], f"(nil {V})"), "cons": (["f", "t"], "(project (project f activation) context)")})),
                         ("entry", V, f"(ctor {V}.tuple (cons (nthOr ctx 0) (cons (nthOr ctx 1) (cons (rawNat (addrOf (nthOr ctx 2))) (cons (nthOr ctx 3) (cons a (nil {V})))))))"),
                         ("s1", Store, f"(setSlot store {SLOT['convCache']} (ctor {V}.tuple (cons entry (cacheEntries store))))")],
                        done("a", f"(setSlot s1 {SLOT['retryMark']} (ctor {V}.tuple (cons (nthOr ctx 0) (cons (nthOr ctx 1) (nil {V})))))")))
@@ -1198,26 +1200,38 @@ D(definition("enterJs", [("call", Call), ("store", Store), ("fname", "String"), 
                      "none": ([], f"(ctor {Native}.stop ({E}loadBody path (project call store)))"),
                      "some": (["body"], f"(ctor {Native}.resume ({E}pushFrame store ({E}enterFrame body (cons (ctor {V}.tuple caps) (cons this (cons (ctor {V}.tuple args) (nil {V})))) (project call destination) target (project call unwind) onReturn ctx (project call site))))")}))}, default=f"(ctor {Native}.stop (ctor {C}Outcome.undefined (Js.Syntax::textAppend \"the prelude function \" fname)))"))})))
 HINTS = lst(V, [f"(jsString {units(h)})" for h in HINT_NAMES])
-D(definition("afterNative", [("call", Call), ("d", "Nat"), ("b", "Nat"), ("r", Native)], Native,
+# a native's answer, the conversion protocol's requests carried out: the call's
+# frame depth and block (of store0, the store it was called with) are read only
+# when the native asks for a conversion
+D(definition("afterNative", [("call", Call), ("store0", Store), ("r", Native)], Native,
              match("r", Native, {
                  "raised": (["p", "s"], match("p", V, {"adt": (["tag", "sg", "fs"],
-                     f"(if (prim equal tag \"convert\" : Bool) then (enterJs call s \"__toPrimitive\" {UNDEF} (cons (nthOr fs 0) (cons (nthOr {HINTS} (natOf (nthOr fs 1))) (nil {V}))) (ctor Option.some [Nat] b) (ctor Option.some [String] \"js.memo\") (cons (rawNat d) (cons (rawNat b) (cons (nthOr fs 0) (cons (nthOr fs 1) (nil {V})))))) else "
+                     f"(if (prim equal tag \"convert\" : Bool) then (let d : Nat := (frameDepth store0); (let b : Nat := (topBlock store0); (enterJs call s \"__toPrimitive\" {UNDEF} (cons (nthOr fs 0) (cons (nthOr {HINTS} (natOf (nthOr fs 1))) (nil {V}))) (ctor Option.some [Nat] b) (ctor Option.some [String] {string(MEMO)}) (cons (rawNat d) (cons (rawNat b) (cons (nthOr fs 0) (cons (nthOr fs 1) (nil {V})))))))) else "
                      f"(if (prim equal tag \"callJs\" : Bool) then (enterJs call s (textOf (nthOr fs 0)) (nthOr fs 1) (tupleOf (nthOr fs 2)) (project call target) (ctor Option.none [String]) (nil {V})) else (ctor {Native}.raised p s)))")},
                      default=f"(ctor {Native}.raised p s)"))}, default="r")))
 chain = chained(NATIVES, lambda dn: f"({dn} call store a b c)", f"(ctor {Native}.stop (ctor {C}Outcome.unlinked name))")
 D(definition("dispatchNative", [("call", Call), ("store", Store)], Native, lets([
     ("name", "String", "(project call name)"),
     ("args", LV, "(project call args)"), ("a", V, at("args", 0)), ("b", V, at("args", 1)), ("c", V, at("args", 2))], chain)))
+# the conversion protocol's bookkeeping before a native runs, when a retry is
+# marked (mk): the retry of the marked call clears the mark, any other call
+# drops the cache entries of its depth and deeper
+D(definition("retryOrDrop", [("store0", Store), ("mk", LV)], Store, lets([
+    ("d", "Nat", "(frameDepth store0)"), ("b", "Nat", "(topBlock store0)"),
+    ("retry", "Bool", f"(((countVals mk) =? 2) && (((natOf {at('mk', 0)}) =? d) && ((natOf {at('mk', 1)}) =? b)))")],
+    f"(if retry then (setSlot store0 {SLOT['retryMark']} (ctor {V}.tuple (nil {V}))) else (dropCache store0 d))")))
 # step: the answer to every native call (a first-order function the driver
 # applies; each native runs through the conversion protocol). The native runs
-# on the store with the protocol's bookkeeping done (s1); its call keeps the
+# on the store with the protocol's bookkeeping done (s1): none when no retry is
+# marked and the cache is empty, as it is on most calls. Its call keeps the
 # store it was called with, which a stop hands back to run the call again.
 D(definition("step", [("call", Call)], Native, lets([
-    ("store0", Store, "(project call store)"), ("d", "Nat", "(frameDepth store0)"), ("b", "Nat", "(topBlock store0)"),
+    ("store0", Store, "(project call store)"),
     ("mk", LV, "(tupleOf (retryMark store0))"),
-    ("retry", "Bool", f"(((countVals mk) =? 2) && (((natOf {at('mk', 0)}) =? d) && ((natOf {at('mk', 1)}) =? b)))"),
-    ("s1", Store, f"(if retry then (setSlot store0 {SLOT['retryMark']} (ctor {V}.tuple (nil {V}))) else (dropCache store0 d))")],
-    "(afterNative call d b (dispatchNative call s1))")))
+    ("s1", Store, match("mk", "List", {
+        "nil": ([], match("(cacheEntries store0)", "List", {"nil": ([], "store0"), "cons": (["e", "t"], "(dropCache store0 (frameDepth store0))")})),
+        "cons": (["m", "t"], "(retryOrDrop store0 mk)")}))],
+    "(afterNative call store0 (dispatchNative call s1))")))
 
 for d in decls:
     depth = 0

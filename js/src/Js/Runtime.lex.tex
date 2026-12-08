@@ -4013,7 +4013,7 @@ definition{
 
 definition{
   name: afterNative,
-  parameters: [call : UorXCore.Syntax::NativeCall, d : Nat, b : Nat, r : UorXCore.Syntax::Native],
+  parameters: [call : UorXCore.Syntax::NativeCall, store0 : UorXCore.Syntax::Store, r : UorXCore.Syntax::Native],
   result: UorXCore.Syntax::Native,
   body: (match r
     | UorXCore.Syntax::Native.done u490 u491 => r
@@ -4024,7 +4024,7 @@ definition{
     | UorXCore.Syntax::Value.character u481 => (ctor UorXCore.Syntax::Native.raised p s)
     | UorXCore.Syntax::Value.unit => (ctor UorXCore.Syntax::Native.raised p s)
     | UorXCore.Syntax::Value.tuple u482 => (ctor UorXCore.Syntax::Native.raised p s)
-    | UorXCore.Syntax::Value.adt tag sg fs => (if (prim equal tag "convert" : Bool) then (enterJs call s "__toPrimitive" (ctor UorXCore.Syntax::Value.unit) (cons (nthOr fs 0) (cons (nthOr (cons (jsString (Js.Values::textUnits "default")) (cons (jsString (Js.Values::textUnits "number")) (cons (jsString (Js.Values::textUnits "string")) (nil UorXCore.Syntax::Value)))) (natOf (nthOr fs 1))) (nil UorXCore.Syntax::Value))) (ctor Option.some [Nat] b) (ctor Option.some [String] "js.memo") (cons (rawNat d) (cons (rawNat b) (cons (nthOr fs 0) (cons (nthOr fs 1) (nil UorXCore.Syntax::Value)))))) else (if (prim equal tag "callJs" : Bool) then (enterJs call s (textOf (nthOr fs 0)) (nthOr fs 1) (tupleOf (nthOr fs 2)) (project call target) (ctor Option.none [String]) (nil UorXCore.Syntax::Value)) else (ctor UorXCore.Syntax::Native.raised p s)))
+    | UorXCore.Syntax::Value.adt tag sg fs => (if (prim equal tag "convert" : Bool) then (let d : Nat := (frameDepth store0); (let b : Nat := (topBlock store0); (enterJs call s "__toPrimitive" (ctor UorXCore.Syntax::Value.unit) (cons (nthOr fs 0) (cons (nthOr (cons (jsString (Js.Values::textUnits "default")) (cons (jsString (Js.Values::textUnits "number")) (cons (jsString (Js.Values::textUnits "string")) (nil UorXCore.Syntax::Value)))) (natOf (nthOr fs 1))) (nil UorXCore.Syntax::Value))) (ctor Option.some [Nat] b) (ctor Option.some [String] "js.memo") (cons (rawNat d) (cons (rawNat b) (cons (nthOr fs 0) (cons (nthOr fs 1) (nil UorXCore.Syntax::Value)))))))) else (if (prim equal tag "callJs" : Bool) then (enterJs call s (textOf (nthOr fs 0)) (nthOr fs 1) (tupleOf (nthOr fs 2)) (project call target) (ctor Option.none [String]) (nil UorXCore.Syntax::Value)) else (ctor UorXCore.Syntax::Native.raised p s)))
     | UorXCore.Syntax::Value.pointer u483 u484 => (ctor UorXCore.Syntax::Native.raised p s)
     | UorXCore.Syntax::Value.reference u485 => (ctor UorXCore.Syntax::Native.raised p s)
     | UorXCore.Syntax::Value.function u486 => (ctor UorXCore.Syntax::Native.raised p s)
@@ -4092,14 +4092,25 @@ definition{
 }
 
 definition{
-  name: step,
-  parameters: [call : UorXCore.Syntax::NativeCall],
-  result: UorXCore.Syntax::Native,
-  body: (let store0 : UorXCore.Syntax::Store := (project call store); (let d : Nat := (frameDepth store0); (let b : Nat := (topBlock store0); (let mk : (List UorXCore.Syntax::Value) := (tupleOf (retryMark store0)); (let retry : Bool := (((countVals mk) =? 2) && (((natOf (match (prim index mk 0 : (Option UorXCore.Syntax::Value))
+  name: retryOrDrop,
+  parameters: [store0 : UorXCore.Syntax::Store, mk : (List UorXCore.Syntax::Value)],
+  result: UorXCore.Syntax::Store,
+  body: (let d : Nat := (frameDepth store0); (let b : Nat := (topBlock store0); (let retry : Bool := (((countVals mk) =? 2) && (((natOf (match (prim index mk 0 : (Option UorXCore.Syntax::Value))
     | Option.none => (ctor UorXCore.Syntax::Value.unit)
     | Option.some field => field)) =? d) && ((natOf (match (prim index mk 1 : (Option UorXCore.Syntax::Value))
     | Option.none => (ctor UorXCore.Syntax::Value.unit)
-    | Option.some field => field)) =? b))); (let s1 : UorXCore.Syntax::Store := (if retry then (setSlot store0 14 (ctor UorXCore.Syntax::Value.tuple (nil UorXCore.Syntax::Value))) else (dropCache store0 d)); (afterNative call d b (dispatchNative call s1)))))))),
+    | Option.some field => field)) =? b))); (if retry then (setSlot store0 14 (ctor UorXCore.Syntax::Value.tuple (nil UorXCore.Syntax::Value))) else (dropCache store0 d)))))
+}
+
+definition{
+  name: step,
+  parameters: [call : UorXCore.Syntax::NativeCall],
+  result: UorXCore.Syntax::Native,
+  body: (let store0 : UorXCore.Syntax::Store := (project call store); (let mk : (List UorXCore.Syntax::Value) := (tupleOf (retryMark store0)); (let s1 : UorXCore.Syntax::Store := (match mk
+    | List.nil => (match (cacheEntries store0)
+    | List.nil => store0
+    | List.cons e t => (dropCache store0 (frameDepth store0)))
+    | List.cons m t => (retryOrDrop store0 mk)); (afterNative call store0 (dispatchNative call s1))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 \end{semanticmodule}
