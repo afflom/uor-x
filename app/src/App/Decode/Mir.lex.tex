@@ -650,7 +650,7 @@ definition{
       | Option.none => (ctor Option.none [(UorXRust.Mir::Statement * Nat)])
       | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Statement * Nat)] ((ctor UorXRust.Mir::Statement.marker (first r0)), (second r0))))) else (if ((first tag) <? 3) then (match (decodeAtOperand source fuel (second tag))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Statement * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Statement * Nat)] ((ctor UorXRust.Mir::Statement.assume (first r0)), (second r0)))) else (if ((first tag) <? 4) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Statement * Nat)] ((ctor UorXRust.Mir::Statement.assume (first r0)), (second r0)))) else (if ((first tag) <? 4) then (match (App.Decode.Packed::stringAt source (second tag))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Statement * Nat)])
       | Option.some r0 => (match (decodeAtPlace source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Statement * Nat)])
@@ -1155,7 +1155,7 @@ definition{
       | Option.none => (ctor Option.none [(UorXRust.Mir::Program * Nat)])
       | Option.some r5 => (match (decodeAtBool source (second r5))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Program * Nat)])
-      | Option.some r6 => (match (App.Decode.Packed::natAt source (second r6))
+      | Option.some r6 => (match (decodeAtListString source fuel (second r6))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Program * Nat)])
       | Option.some r7 => (ctor Option.some [(UorXRust.Mir::Program * Nat)] ((record UorXRust.Mir::Program {bodies := (first r0), dictionary := (first r1), ubChecks := (first r2), contractChecks := (first r3), overflowChecks := (first r4), pointerWidth := (first r5), bigEndian := (first r6), globals := (first r7)}), (second r7))))))))))),
   axioms: [Classical.choice, Quot.sound, propext]

@@ -61,12 +61,14 @@ pub struct Crate {
 
 /// The parameters of the program the graph runs in, named as `Mir.Program`'s
 /// fields, from the entry's dumps: nothing here is chosen by the embedding.
-#[derive(Clone, Copy, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Program {
     pub pointer_width: u32,
     pub big_endian: bool,
-    pub globals: usize,
+    /// The statics of every crate and library body the graph holds, by key:
+    /// each one's place among the program's globals is its index here.
+    pub globals: Vec<String>,
     pub overflow_checks: bool,
     pub ub_checks: bool,
     pub contract_checks: bool,
@@ -153,23 +155,14 @@ pub fn write(
         linked.push(link_library(name, &deps, root, dumps, &linked)?);
         imports.insert(name.to_string(), deps);
     }
-    // A static is a global by its index in its crate's own statics: one
-    // numbering, so at most one crate of the graph may hold statics.
-    let holding: Vec<&Linked> = linked[libraries..].iter().filter(|l| l.globals > 0).collect();
-    if holding.len() > 1 {
-        return Err(UorustError::Tool(format!(
-            "modules: {} crates hold statics, whose globals would share their indices",
-            holding.len()
-        )));
-    }
     // The entry, linked last.
     let target = linked[linked.len() - 1].target;
-    let program = Program {
+    let mut program = Program {
         pointer_width: target.width,
         big_endian: target.big_endian.ok_or_else(|| {
             UorustError::Tool(format!("modules: {entry}'s dumps record no data layout (target.toml)"))
         })?,
-        globals: holding.first().map_or(0, |l| l.globals),
+        globals: Vec::new(),
         overflow_checks: target.overflow_checks,
         ub_checks: target.debug_assertions,
         contract_checks: target.contract_checks,
@@ -183,12 +176,15 @@ pub fn write(
         }
     }
     let mut src_files: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+    // The statics the graph's bodies hold, each crate's by its own key.
+    let mut globals: BTreeSet<String> = BTreeSet::new();
     let mut listed = Vec::new();
     for (l, (name, _)) in linked[libraries..].iter().zip(crates) {
         let namespace = home(name);
         let mut bodies = Vec::new();
         let mut home_files: BTreeMap<String, Vec<u8>> = BTreeMap::new();
         for (key, (kappa, e)) in &l.every {
+            globals.extend(e.statics.iter().cloned());
             let def = crate::embed::def_name(kappa);
             let module = body_module(&namespace, &def);
             let file = module_file(&module);
@@ -212,6 +208,7 @@ pub fn write(
             if i >= libraries {
                 continue;
             }
+            globals.extend(e.statics.iter().cloned());
             let def = crate::embed::def_name(kappa);
             let module = library_module(&def);
             let decl = definition(&def, &mir_name("Body"), &e.term);
@@ -230,6 +227,7 @@ pub fn write(
             library: library_bodies.into_values().collect(),
         });
     }
+    program.globals = globals.into_iter().collect();
     for (path, bytes) in &src_files {
         let file = src.join(path);
         if let Some(parent) = file.parent() {

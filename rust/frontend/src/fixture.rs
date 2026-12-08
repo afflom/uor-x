@@ -184,7 +184,7 @@ pub fn structure(embedding: &Embedding, dumps: &Path) -> Result<Option<Structure
 /// The vectors of the embedding's `bodies`, with its program's facts.
 pub fn vectors(embedding: &Embedding, bodies: &[Listed]) -> crate::vectors::File {
     let mut vectors = crate::vectors::vectors(bodies, embedding.width);
-    vectors.program = embedding.program;
+    vectors.program = embedding.program.clone();
     vectors
 }
 
@@ -242,6 +242,7 @@ pub fn write(
     let prefix = crate::lex::pascal(&[&name]);
     let facts = embedding
         .program
+        .as_ref()
         .filter(|f| f.big_endian.is_some())
         .ok_or_else(|| {
             UorustError::Tool(format!(
@@ -325,7 +326,7 @@ pub fn write(
                 boolean(facts.overflow_checks),
                 facts.pointer_width,
                 boolean(facts.big_endian.unwrap_or_default()),
-                facts.globals,
+                cons_list(&facts.globals.iter().map(|k| mir_string(k)).collect::<Vec<_>>(), "String"),
             ),
         )
     };

@@ -262,7 +262,7 @@ inductive{
     {name: assign, fields: [Place, Rvalue]},
     {name: marker, fields: [String]},
     {name: assume, fields: [Operand]},
-    {name: global, fields: [Nat, Place, Place]},
+    {name: global, fields: [String, Place, Place]},
     {name: other, fields: [String, String]}
   ]
 }
@@ -388,7 +388,7 @@ structure{
     {name: overflowChecks, type: Bool},
     {name: pointerWidth, type: Nat},
     {name: bigEndian, type: Bool},
-    {name: globals, type: Nat}
+    {name: globals, type: (List String)}
   ]
 }
 
@@ -3842,16 +3842,30 @@ definition{
 }
 
 definition{
+  name: globalIndex,
+  parameters: [globals : (List String), key : String],
+  result: (Option Nat),
+  body: (match globals
+    | List.nil => (ctor Option.none [Nat])
+    | List.cons head rest => (if (prim equal head key : Bool) then (ctor Option.some [Nat] 0) else (match (globalIndex rest key)
+      | Option.none => (ctor Option.none [Nat])
+      | Option.some index => (ctor Option.some [Nat] (index + 1))))),
+  recursive_argument: globals
+}
+
+definition{
   name: evalGlobal,
-  parameters: [frames : (List Frame), index : Nat, value : Place, address : Place],
+  parameters: [program : Program, frames : (List Frame), key : String, value : Place, address : Place],
   result: Outcome,
-  body: (match (readPlace frames value)
-    | Evaluated.stop outcome => outcome
-    | Evaluated.found initial => (match (frameAt frames 0)
-      | Option.none => (ctor Outcome.ub "a static with no frame of globals")
-      | Option.some bottom => (match (nthValue (project bottom locals) index)
-        | Option.none => (ctor Outcome.ub "a static the frame of globals holds no place for")
-        | Option.some held => (assignValue (if (isUninit held) then (setFrame frames 0 index initial) else frames) address (ctor Value.pointer 0 index (nil Nat))))))
+  body: (match (globalIndex (project program globals) key)
+    | Option.none => (ctor Outcome.ub "a static the program holds no global for")
+    | Option.some index => (match (readPlace frames value)
+      | Evaluated.stop outcome => outcome
+      | Evaluated.found initial => (match (frameAt frames 0)
+        | Option.none => (ctor Outcome.ub "a static with no frame of globals")
+        | Option.some bottom => (match (nthValue (project bottom locals) index)
+          | Option.none => (ctor Outcome.ub "a static the frame of globals holds no place for")
+          | Option.some held => (assignValue (if (isUninit held) then (setFrame frames 0 index initial) else frames) address (ctor Value.pointer 0 index (nil Nat)))))))
 }
 
 definition{
@@ -3862,7 +3876,7 @@ definition{
     | Statement.assign target value => (evalAssign program frames target value)
     | Statement.marker kind => (ctor Moved.advanced (advanceFrame frame))
     | Statement.assume condition => (ctor Moved.advanced (advanceFrame frame))
-    | Statement.global index value address => (ctor Moved.stop (evalGlobal frames index value address))
+    | Statement.global key value address => (ctor Moved.stop (evalGlobal program frames key value address))
     | Statement.other kind text => (ctor Moved.stop (ctor Outcome.undefined kind)))
 }
 
@@ -3963,7 +3977,7 @@ definition{
   result: Outcome,
   body: (match (findBody (project program bodies) path)
     | Option.none => (ctor Outcome.unlinked path)
-    | Option.some callee => (runFrames fuel program (cons (enterFrame callee args (record Place {base := 0, projection := (nil Proj)}) (ctor Option.none [Nat]) false (nil Generic) (ctor Option.none [Span])) (cons (globalsFrame (project program globals)) (nil Frame)))))
+    | Option.some callee => (runFrames fuel program (cons (enterFrame callee args (record Place {base := 0, projection := (nil Proj)}) (ctor Option.none [Nat]) false (nil Generic) (ctor Option.none [Span])) (cons (globalsFrame (prim length (project program globals) : Nat)) (nil Frame)))))
 }
 \end{semanticmodule}
 \end{lexlean}

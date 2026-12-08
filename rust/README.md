@@ -220,8 +220,13 @@ are the open body's slots, so its callers supply what they would to the
 open body. The example's `times`, `larger` and measure's generic impl of
 `Measure` for `Pair<T>` run this way.
 
-Not yet: statics are one crate's (the front end refuses a graph where two
-crates hold statics).
+A static is named by its key, its crate's path for it
+(`Statement.global "measure::UNIT"`), so each crate's statics keep their
+own identity wherever its bodies are linked. The program lists the statics
+its bodies hold (`Program.globals`, from each body's own: a fixture's from
+its bodies, a graph's from every crate's and the library bodies they
+reach), and a static's place in the frame of globals is its index there
+(`Mir.globalIndex`). The example's three crates each hold one.
 
 ## Fuel
 
@@ -236,11 +241,12 @@ one step driven by fuel, the lowered program growing as the run calls, which is 
 
 Every bound comes from the input or from a named, typed source:
 
-* A fixture program's `pointerWidth`, `bigEndian`, `globals` and checks
+* A fixture program's `pointerWidth`, `bigEndian` and checks
   (`overflowChecks`, `ubChecks`, `contractChecks`) come from its dump:
   `uorx-mir dump` records rustc's target and the build's flags in
   `target.toml`, and `embed` carries them to `vectors.json` as `program`.
-  `embed` refuses dumps that record no data layout.
+  `embed` refuses dumps that record no data layout. Its `globals` are the
+  statics its bodies hold.
 * An intrinsic's result width is its signature's: ctpop, ctlz, cttz and
   compare_bytes write an integer as wide as the local the call writes
   (`Mir.resultWidth`). Facts of Rust and Unicode the evaluator reads are

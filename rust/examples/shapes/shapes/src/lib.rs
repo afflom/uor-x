@@ -48,7 +48,10 @@ pub fn tile(side: u32, parts: u32) -> u32 {
     measure::share(Square(side).measure(), parts)
 }
 
-/// A square's perimeter, counted by measure's generic `times`.
+/// How many sides a square has: a static of this crate, beside measure's.
+pub static SIDES: u32 = 4;
+
+/// A square's perimeter, counted by measure's generic `times` at this crate's static.
 pub fn perimeter(side: u32) -> u32 {
-    measure::times(&Square(side), 4) / side
+    measure::times(&Square(side), SIDES) / side
 }

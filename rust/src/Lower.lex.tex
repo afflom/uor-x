@@ -304,7 +304,7 @@ definition{
     | Mir::Statement.assign target value => (ctor UorXCore.Syntax::Statement.assign (placeTo target) (rvalueTo program value))
     | Mir::Statement.marker kind => (ctor UorXCore.Syntax::Statement.marker kind)
     | Mir::Statement.assume condition => (ctor UorXCore.Syntax::Statement.marker "assume")
-    | Mir::Statement.global index value address => (ctor UorXCore.Syntax::Statement.assign (placeTo address) (delegated))
+    | Mir::Statement.global key value address => (ctor UorXCore.Syntax::Statement.assign (placeTo address) (delegated))
     | Mir::Statement.other kind text => (ctor UorXCore.Syntax::Statement.other kind text))
 }
 
@@ -476,7 +476,7 @@ definition{
   name: programWith,
   parameters: [program : Mir::Program, bodies : (List UorXCore.Syntax::Body)],
   result: UorXCore.Syntax::Program,
-  body: (record UorXCore.Syntax::Program {bodies := bodies, dictionary := (bindingsTo (project program dictionary)), pointerWidth := (project program pointerWidth), bigEndian := (project program bigEndian), globals := (project program globals)})
+  body: (record UorXCore.Syntax::Program {bodies := bodies, dictionary := (bindingsTo (project program dictionary)), pointerWidth := (project program pointerWidth), bigEndian := (project program bigEndian), globals := (prim length (project program globals) : Nat)})
 }
 
 definition{

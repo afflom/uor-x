@@ -152,7 +152,7 @@ function programOf({ pointerWidth, bigEndian, globals, overflowChecks, ubChecks,
     overflowChecks: b.bool(overflowChecks),
     pointerWidth: b.nat(pointerWidth),
     bigEndian: b.bool(bigEndian),
-    globals: b.nat(globals),
+    globals: b.list(b.stringType, globals.map(b.string)),
   });
   return { module: MIR, name: "program", body, type: b.type(MIR, "Program") };
 }

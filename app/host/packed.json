@@ -3672,7 +3672,7 @@
      "global",
      [
       {
-       "kind": "nat"
+       "kind": "string"
       },
       {
        "kind": "named",
@@ -4452,7 +4452,10 @@
     [
      "globals",
      {
-      "kind": "nat"
+      "kind": "list",
+      "element": {
+       "kind": "string"
+      }
      }
     ]
    ]

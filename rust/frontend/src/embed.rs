@@ -469,6 +469,9 @@ pub(crate) struct Embedded {
     pub(crate) sites: Vec<Site>,
     /// Its key in the program.
     pub(crate) key: String,
+    /// The statics it holds as the program's globals, by key: the program
+    /// gives each its place among its globals.
+    pub(crate) statics: BTreeSet<String>,
     /// What its instances are written from, where a trait's method it calls
     /// at its generic parameters leaves it to each instance ([`Open`]).
     pub(crate) open: Option<Open>,
@@ -3650,15 +3653,17 @@ impl Cx<'_> {
                 // written there once, and the body reads it through a
                 // pointer to that global. An extern static is read through
                 // a pointer to the platform's value.
-                let borrow = match self.globals.iter().position(|g| g == key) {
-                    Some(index) => mir_ctor(
+                let borrow = if self.globals.contains(key) {
+                    e.statics.insert(key.clone());
+                    mir_ctor(
                         "Statement.global",
-                        &[index.to_string(), place(value), place(value + 1)],
-                    ),
-                    None => mir_ctor(
+                        &[mir_string(key), place(value), place(value + 1)],
+                    )
+                } else {
+                    mir_ctor(
                         "Statement.assign",
                         &[place(value + 1), mir_ctor("Rvalue.rawPtr", &[place(value)])],
-                    ),
+                    )
                 };
                 blocks.push(format!(
                     "(record {} {{statements := {}, terminator := {}}})",
@@ -4177,7 +4182,12 @@ pub fn embedding(
         program: Some(crate::vectors::ProgramFacts {
             pointer_width: program.width,
             big_endian: program.target.big_endian,
-            globals: program.globals,
+            globals: modules
+                .iter()
+                .flat_map(|(_, bodies)| bodies.iter().flat_map(|(_, e)| e.statics.iter().cloned()))
+                .collect::<BTreeSet<String>>()
+                .into_iter()
+                .collect(),
             overflow_checks: program.target.overflow_checks,
             ub_checks: program.target.debug_assertions,
             contract_checks: program.target.contract_checks,
@@ -4347,8 +4357,6 @@ pub(crate) struct Program {
     pub(crate) listed: BTreeMap<String, (String, Vec<String>)>,
     /// The build the dumps record.
     pub(crate) target: DumpTarget,
-    /// How many statics the program holds as globals.
-    pub(crate) globals: usize,
 }
 
 /// A body's κ, as the core register keys it: its crate path and its text
@@ -5076,8 +5084,6 @@ pub(crate) struct Linked {
     pub(crate) every: BTreeMap<String, (String, Embedded)>,
     /// The build its dumps record.
     pub(crate) target: DumpTarget,
-    /// How many statics its own dumps hold as globals.
-    pub(crate) globals: usize,
 }
 
 /// The program of the library crate `krate` (core, alloc, or a crate of a
@@ -5107,38 +5113,32 @@ pub(crate) fn link_library(
         .map(|(k, _)| (mir_string(k), mir_string(&format!("{krate}::{k}"))))
         .collect();
     let mine: BTreeSet<String> = own.iter().map(|(k, _)| k.clone()).collect();
+    // A key of its own under the library's name; any other as it is.
+    let qualified = |k: &str| {
+        if mine.contains(k) {
+            format!("{krate}::{k}")
+        } else {
+            k.to_string()
+        }
+    };
     let every = own
         .into_iter()
         .map(|(k, (kappa, mut e))| {
             e.term = rename_strings(&e.term, &renamed);
             e.returns = rename_strings(&e.returns, &renamed);
-            e.callees = e
-                .callees
-                .iter()
-                .map(|c| {
-                    if mine.contains(c) {
-                        format!("{krate}::{c}")
-                    } else {
-                        c.clone()
-                    }
-                })
-                .collect();
+            e.callees = e.callees.iter().map(|c| qualified(c)).collect();
+            e.statics = e.statics.iter().map(|k| qualified(k)).collect();
             e.key = format!("{krate}::{}", e.key);
             // Its calls are written: no site is left to bind.
             e.sites.clear();
             // What its instances are written from, under the library's name.
-            let qualify = |c: &mut String| {
-                if mine.contains(c.as_str()) {
-                    *c = format!("{krate}::{c}");
-                }
-            };
             if let Some(o) = e.open.as_mut() {
                 o.raw = rename_strings(&o.raw, &renamed);
                 for s in o.sites.iter_mut().filter(|s| !s.bound) {
-                    qualify(&mut s.callee);
+                    s.callee = qualified(&s.callee);
                 }
                 for c in o.calls.values_mut().filter(|c| c.kind != "Callee.bound") {
-                    qualify(&mut c.path);
+                    c.path = qualified(&c.path);
                 }
             }
             (format!("{krate}::{k}"), (kappa, e))
@@ -5149,7 +5149,6 @@ pub(crate) fn link_library(
         link,
         every,
         target: program.target,
-        globals: program.globals,
     })
 }
 
@@ -5177,6 +5176,7 @@ fn rename_strings(term: &str, renamed: &BTreeMap<String, String>) -> String {
         let before = term[..i].trim_end();
         let names_body = before.ends_with("path :=")
             || [
+                "Statement.global",
                 "Callee.body",
                 "Callee.instance",
                 "Callee.constant",
@@ -5687,7 +5687,6 @@ fn embed_linked(
         width,
         listed,
         target,
-        globals: globals.len(),
     };
     Ok((modules, census, program, link))
 }

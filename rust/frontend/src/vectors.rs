@@ -138,14 +138,15 @@ pub struct Skipped {
 
 /// The parameters a fixture's `Mir.Program` is built with, as its dumps
 /// record them: nothing here is chosen by the embedding.
-#[derive(Clone, Copy, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct ProgramFacts {
     /// The target's pointer width, `usize`'s and `isize`'s.
     pub pointer_width: u32,
     /// Whether the target is big-endian (none: its data layout is unread).
     pub big_endian: Option<bool>,
-    /// How many statics the program holds as globals.
-    pub globals: usize,
+    /// The statics the program holds as globals, by key: each one's place
+    /// is its index here.
+    pub globals: Vec<String>,
     /// The build's overflow checks (`-Coverflow-checks`).
     pub overflow_checks: bool,
     /// rustc's UB checks, on with debug assertions.

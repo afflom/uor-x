@@ -45,6 +45,9 @@ pub fn times<T: Measure>(value: &T, times: u32) -> u32 {
 /// The larger size of two values, whatever their type: through `times`, so the generic type reaches the trait call
 /// through another generic body.
 pub fn larger<T: Measure>(a: &T, b: &T) -> u32 {
-    let (x, y) = (times(a, 1), times(b, 1));
+    let (x, y) = (times(a, UNIT), times(b, UNIT));
     pick(x >= y, x, y)
 }
+
+/// The count one item is: a static of this crate.
+pub static UNIT: u32 = 1;

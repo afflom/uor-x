@@ -5,7 +5,11 @@
   "program": {
     "pointerWidth": 64,
     "bigEndian": false,
-    "globals": 0,
+    "globals": [
+      "app::CRATES",
+      "measure::UNIT",
+      "shapes::SIDES"
+    ],
     "overflowChecks": true,
     "ubChecks": false,
     "contractChecks": false
@@ -31,11 +35,18 @@
           "file": "MeasureMir/B641f9aaa8a438ddc63546c684da6f2b0.lex.tex"
         },
         {
+          "path": "measure::UNIT",
+          "kappa": "af86ea7638ca7d76c002a29bec4df363251e451ed9ddbb28e438c500f46a610b",
+          "module": "MeasureMir.Baf86ea7638ca7d76c002a29bec4df363",
+          "name": "baf86ea7638ca7d76c002a29bec4df363",
+          "file": "MeasureMir/Baf86ea7638ca7d76c002a29bec4df363.lex.tex"
+        },
+        {
           "path": "measure::larger",
-          "kappa": "90b5645897080dc7bd668e4a175fd430a03698881e0bb4dedefdcd13bd5db92b",
-          "module": "MeasureMir.B90b5645897080dc7bd668e4a175fd430",
-          "name": "b90b5645897080dc7bd668e4a175fd430",
-          "file": "MeasureMir/B90b5645897080dc7bd668e4a175fd430.lex.tex"
+          "kappa": "699e7b0306bec2d10971fbbdcc1560707c6e1ad18793e0d1b85acd895bcda116",
+          "module": "MeasureMir.B699e7b0306bec2d10971fbbdcc156070",
+          "name": "b699e7b0306bec2d10971fbbdcc156070",
+          "file": "MeasureMir/B699e7b0306bec2d10971fbbdcc156070.lex.tex"
         },
         {
           "path": "measure::pick",
@@ -90,6 +101,13 @@
           "file": "ShapesMir/B3b445e569f95c0027c235bfe4505ec56.lex.tex"
         },
         {
+          "path": "shapes::SIDES",
+          "kappa": "d8ea37100dfec701e1b110c3c08be4cd9f7a200db22af1c96bba14d0bb905e89",
+          "module": "ShapesMir.Bd8ea37100dfec701e1b110c3c08be4cd",
+          "name": "bd8ea37100dfec701e1b110c3c08be4cd",
+          "file": "ShapesMir/Bd8ea37100dfec701e1b110c3c08be4cd.lex.tex"
+        },
+        {
           "path": "shapes::larger_rect",
           "kappa": "be335d6848503ddcacd062cd12786c63a9a240469a4a6d46d752a92f47f8c5e7",
           "module": "ShapesMir.Bbe335d6848503ddcacd062cd12786c63",
@@ -105,10 +123,10 @@
         },
         {
           "path": "shapes::perimeter",
-          "kappa": "54460e226ef41351571b3860a339c8eb9a0896c9fadd85ff6ab6c6daa46011fb",
-          "module": "ShapesMir.B54460e226ef41351571b3860a339c8eb",
-          "name": "b54460e226ef41351571b3860a339c8eb",
-          "file": "ShapesMir/B54460e226ef41351571b3860a339c8eb.lex.tex"
+          "kappa": "0fd52c822049ac6e63028ae6716c3637e3a5e4da4f01e34b962c4b634899061d",
+          "module": "ShapesMir.B0fd52c822049ac6e63028ae6716c3637",
+          "name": "b0fd52c822049ac6e63028ae6716c3637",
+          "file": "ShapesMir/B0fd52c822049ac6e63028ae6716c3637.lex.tex"
         },
         {
           "path": "shapes::tile",
@@ -134,6 +152,13 @@
           "module": "AppMir.Bcaabe1819cd136db979c553dceae7ff7",
           "name": "bcaabe1819cd136db979c553dceae7ff7",
           "file": "AppMir/Bcaabe1819cd136db979c553dceae7ff7.lex.tex"
+        },
+        {
+          "path": "app::CRATES",
+          "kappa": "88ddaf0affed546408b191c1e381b27137140634782f1abbf106885b60f617f3",
+          "module": "AppMir.B88ddaf0affed546408b191c1e381b271",
+          "name": "b88ddaf0affed546408b191c1e381b271",
+          "file": "AppMir/B88ddaf0affed546408b191c1e381b271.lex.tex"
         },
         {
           "path": "app::floor",
@@ -165,10 +190,10 @@
         },
         {
           "path": "app::measure::larger::<Shape>",
-          "kappa": "e2793a038f6bef368c02dd0d7d41c361464577a1cbe1298976dce9398dbff53a",
-          "module": "AppMir.Be2793a038f6bef368c02dd0d7d41c361",
-          "name": "be2793a038f6bef368c02dd0d7d41c361",
-          "file": "AppMir/Be2793a038f6bef368c02dd0d7d41c361.lex.tex"
+          "kappa": "6ce14d6113dfcaed8acf3328e9ca9bcdafa545bbe1e4c0aaa875f8ef6e588a13",
+          "module": "AppMir.B6ce14d6113dfcaed8acf3328e9ca9bcd",
+          "name": "b6ce14d6113dfcaed8acf3328e9ca9bcd",
+          "file": "AppMir/B6ce14d6113dfcaed8acf3328e9ca9bcd.lex.tex"
         },
         {
           "path": "app::measure::times::<Line>",
@@ -234,13 +259,6 @@
           "file": "AppMir/B0edb30d0d8cbfc786910eaf0b25f79a4.lex.tex"
         },
         {
-          "path": "app::tests::lines_and_squares",
-          "kappa": "cd482201a2d371e8b56c687f420170d53a0e718d338450db96332fc24d8295dd",
-          "module": "AppMir.Bcd482201a2d371e8b56c687f420170d5",
-          "name": "bcd482201a2d371e8b56c687f420170d5",
-          "file": "AppMir/Bcd482201a2d371e8b56c687f420170d5.lex.tex"
-        },
-        {
           "path": "app::tests::longest_wins",
           "kappa": "dd6634516ca7ba69ede34c19e0ecbd5dbafee26700ce1fbcdc48765c99e6a1fa",
           "module": "AppMir.Bdd6634516ca7ba69ede34c19e0ecbd5d",
@@ -290,6 +308,13 @@
           "file": "AppMir/B4371c4ce2ff5df01375c1a4deaea8711.lex.tex"
         },
         {
+          "path": "app::tests::statics_link",
+          "kappa": "9e363547b58498a0e30f5c4cda05c7f1714f0dd0bee9f0faa4d0213db3148585",
+          "module": "AppMir.B9e363547b58498a0e30f5c4cda05c7f1",
+          "name": "b9e363547b58498a0e30f5c4cda05c7f1",
+          "file": "AppMir/B9e363547b58498a0e30f5c4cda05c7f1.lex.tex"
+        },
+        {
           "path": "app::tests::tiles_by_zero",
           "kappa": "db99b91ed3794d3a37c86fb4fedbfae6929a1b66349a1664cf5c1f559a4566d5",
           "module": "AppMir.Bdb99b91ed3794d3a37c86fb4fedbfae6",
@@ -305,10 +330,10 @@
         },
         {
           "path": "app::units",
-          "kappa": "8d71f5b218224b5941a084abafab01117d1b84ff02f647ab8888e8206c24bf07",
-          "module": "AppMir.B8d71f5b218224b5941a084abafab0111",
-          "name": "b8d71f5b218224b5941a084abafab0111",
-          "file": "AppMir/B8d71f5b218224b5941a084abafab0111.lex.tex"
+          "kappa": "c59f6e86436206b3896f3b4ff5a2b0562147514ec2fe80a352c2c20445757129",
+          "module": "AppMir.Bc59f6e86436206b3896f3b4ff5a2b056",
+          "name": "bc59f6e86436206b3896f3b4ff5a2b056",
+          "file": "AppMir/Bc59f6e86436206b3896f3b4ff5a2b056.lex.tex"
         }
       ],
       "library": []
@@ -328,11 +353,6 @@
     {
       "name": "tests::larger_rect_wins",
       "body": "app::tests::larger_rect_wins",
-      "expectsPanic": false
-    },
-    {
-      "name": "tests::lines_and_squares",
-      "body": "app::tests::lines_and_squares",
       "expectsPanic": false
     },
     {
@@ -368,6 +388,11 @@
     {
       "name": "tests::shapes_compare",
       "body": "app::tests::shapes_compare",
+      "expectsPanic": false
+    },
+    {
+      "name": "tests::statics_link",
+      "body": "app::tests::statics_link",
       "expectsPanic": false
     },
     {

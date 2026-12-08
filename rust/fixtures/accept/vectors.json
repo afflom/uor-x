@@ -3,7 +3,7 @@
   "program": {
     "pointer_width": 64,
     "big_endian": false,
-    "globals": 0,
+    "globals": [],
     "overflow_checks": true,
     "ub_checks": false,
     "contract_checks": false

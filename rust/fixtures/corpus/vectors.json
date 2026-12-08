@@ -3,7 +3,9 @@
   "program": {
     "pointer_width": 64,
     "big_endian": false,
-    "globals": 1,
+    "globals": [
+      "TABLE"
+    ],
     "overflow_checks": true,
     "ub_checks": false,
     "contract_checks": false

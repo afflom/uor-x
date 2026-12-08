@@ -3,7 +3,7 @@
 //! panics raised in another crate than the test's.
 #![cfg_attr(not(test), no_std)]
 
-use measure::{Measure, Pair};
+use measure::{Measure, Pair, UNIT};
 use shapes::{Rect, Shape, Square};
 
 /// A length, measured by itself.
@@ -48,10 +48,13 @@ pub fn pair_area(w: u32, h: u32, times: u32) -> u32 {
     measure::times(&Pair { a: Rect { w, h }, b: Rect { w: h, h: w } }, times)
 }
 
-/// A line's length, by measure's generic `times` at this crate's type.
+/// A line's length in units, by measure's generic `times` at this crate's type and measure's static.
 pub fn units(length: u32) -> u32 {
-    measure::times(&Line(length), 1)
+    measure::times(&Line(length), UNIT)
 }
+
+/// How many statics: one of each crate, read in this one.
+pub static CRATES: u32 = 3;
 
 #[cfg(test)]
 mod tests {
@@ -125,8 +128,9 @@ mod tests {
     }
 
     #[test]
-    fn lines_and_squares() {
+    fn statics_link() {
         let _ = units(5) - 5;
         let _ = shapes::perimeter(3) - 12;
+        let _ = CRATES - 3;
     }
 }
