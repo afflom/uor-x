@@ -26,15 +26,38 @@ such as `regex`) need no rows of their own. Their bodies are rustc's own MIR, so
 construct, intrinsic, lang item and system call below is modelled. The same holds for npm packages and
 ECMA-262. Each library area appears only as a "done when" check under the group that unblocks it.
 
-### How LexLean relates to Rust
+### How LexLean relates to Rust, and LCNF
 
-LexLean maps one way only: `lexlean production` turns a LexLean definition into a Rust crate, with
-certificates A, B and E per root (Lean definition = calculus program; crate simulates it on LexLean's own
-`RustSemantics`; the two composed). That Rust machine covers only what LexLean emits (immutable values,
-ownership erased, no `&mut`, heap, traits, generics, floats or unsafe), and rustc's agreement with it is a
-differential test. It gives Rust by construction for code made from LexLean, such as uor-x's own evaluator,
-but not for a user's crate. The Rust-to-LexLean direction is UORust's lift and MIR translator. So for user
-programs, the closed definition stays rustc's MIR, as above.
+Read in LexLean's source at the commit prism-code pins (9ba600d) and Lean 4's (`src/Lean/Compiler/LCNF`):
+
+* `lexlean production` turns a LexLean root into a Rust crate. Certificates A, B and E per root relate the
+  Lean definition, LexLean's closed calculus and its own Rust machine (`RustSemantics`: immutable values,
+  ownership erased, no `&mut`, heap, traits, generics, floats or unsafe). rustc's agreement is a
+  differential test.
+* LCNF enters at verification stage 12, "named-root extraction" (SPEC §22.10). LexLean runs Lean's own
+  `LCNF.toDecl` at `Phase.base`, with no passes after it, on each root. A LexLean tooling module
+  (`language/lcnf-1.2/tooling/src/Extract.lex.tex`) serialises the pure `Decl`/`Code`, against a registry of
+  Lean's interface pinned by SHA-256 (LLV7012 on drift). LexLean checks that Lean's runtime closure equals
+  its own production closure (LLV7011), and publishes the result as `production/compiler-input.json`. The
+  SPEC names this the input for a LexLean-authored compiler that reads Lean only through Lean's own compiler
+  front end. The Lean to LCNF to Rust generator today is the external oracle lean4-prod, held as evidence.
+* No certificate mentions LCNF, the lowering to the calculus reads LexLean's IR, and LexLean has no LCNF
+  semantics. The direction is Lean to LCNF only.
+
+What follows for this definition:
+
+* LCNF is the closed yardstick for LexLean's own Lean-to-Rust path: about 17 pure constructors (`let`,
+  `fun`, `jp`, `jmp`, `cases`, `return`, `unreach`; literal, erased, projection, constant and variable
+  values) plus externs. That is the path for uor-x's own model, not for the programs it reads.
+* Pure LCNF has no places, addresses, borrows, raw pointers, bytes or unwinding, and effects only as
+  monads. A user's Rust or JS program reaches LCNF only as data run by an interpreter (the interpreter's
+  LCNF, the same for every program) or by functionalisation, which today (Aeneas) covers safe Rust and
+  not std's own bodies. So user programs stay defined by rustc's MIR and ECMA-262, as above.
+* For κ naming meaning: LCNF is deterministic only for one Lean version, options and attribute set, its
+  passes are heuristic, its hash is not alpha-invariant, and `implemented_by`/`extern` make it an execution
+  class, not a kernel meaning. The normal form whose κ names meaning is core's, by `UorXCore.Laws`, built
+  on LCNF's design (A-normal form, join points, cases on variables, erased types, alpha-normal ids, the
+  pass list recorded in the κ). Proven equivalence edges remain the way to equate meanings beyond it.
 
 ## Totals
 
