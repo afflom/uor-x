@@ -382,3 +382,16 @@ class MemoryDirectory {
 
 console.log(failures === 0 ? `publish: all ${checks} checks pass` : `publish: ${failures} of ${checks} checks fail`);
 process.exit(failures === 0 ? 0 : 1);
+
+// A κ label read back to its digest, and a label that is not one refused.
+{
+  const { digestOf, labelOf: label } = await import("./publish.mjs");
+  const digest = Uint8Array.from({ length: 32 }, (_, i) => i * 7);
+  if (label(digestOf(label(digest))) !== label(digest)) throw new Error("digestOf does not invert labelOf");
+  for (const bad of ["blake3:zz", `blake3:${"A".repeat(64)}`, `sha256:${"0".repeat(64)}`]) {
+    let refused = false;
+    try { digestOf(bad); } catch { refused = true; }
+    if (!refused) throw new Error(`digestOf read ${bad}`);
+  }
+  console.log("digestOf: ok");
+}

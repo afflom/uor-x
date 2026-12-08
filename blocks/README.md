@@ -36,7 +36,8 @@ What a host and a transport derive from the content (B2, B5). Every constant is 
   node is two chaining values.
 * `frameBytes limit length`: a transport frame is the largest whole BLAKE3 subtree (a power of two number of
   chunks) within the transport's own spec limit; a transport without one (`none`) sends the content as one frame.
-  `webRtcFrame` checks RFC 8831 §6.6's 16 KiB.
+  `webRtcFrame` checks RFC 8831 §6.6's 16 KiB; `ipnsRecordFrame` checks the room an IPNS record leaves its value
+  (6,287 bytes, derived in app/host/blocks/ipns.mjs from the IPNS Record spec's 10 KiB).
 * `largest` of the host's queried units (vector bytes per backend, cache line, GPU coalescing unit) is its alignment
   unit; `alignedLength` and `padding` lay a column into it. Padding is never part of the content, so it is never
   part of κ.

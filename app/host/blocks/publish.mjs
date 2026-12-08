@@ -70,6 +70,13 @@ const HEX_RADIX = 16;
 const HEX_DIGITS = 2;
 /** The κ label of a 32-byte digest, as prism-code's `kappa` writes it. */
 export const labelOf = (digest) => `${KAPPA_HASH}:${Array.from(digest, (b) => b.toString(HEX_RADIX).padStart(HEX_DIGITS, "0")).join("")}`;
+/** The 32-byte digest a κ label names (the inverse of `labelOf`): node's own hex decoder, held to `labelOf` so a label
+ * that is not exactly `blake3:` and 64 lower-case hex digits is refused rather than read in part. */
+export function digestOf(label) {
+  const digest = new Uint8Array(Buffer.from(label.slice(KAPPA_HASH.length + 1), "hex"));
+  if (labelOf(digest) !== label) throw new Error(`${label} is not a κ label`);
+  return digest;
+}
 
 /**
  * One content laid out for IPFS: its κ (label and digest), its length, and its blocks in frame order, parent-node blocks
