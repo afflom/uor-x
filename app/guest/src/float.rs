@@ -111,12 +111,15 @@ struct Format {
     /// floatQuietBit: the bit that makes a NaN quiet.
     quiet: V,
     /// The widths rounding works in, the model's own (Float floatPrecision, floatGuardRoundBits,
-    /// floatRoundingWidth and floatQuotientShift), which the program passes after a jet's arguments.
+    /// floatRoundingWidth and floatQuotientShift), of the constants the program passes after a jet's arguments.
     widths: Widths,
 }
 
-/// The widths rounding works in, as the program passes them (app/host/program.mjs FLOAT_WIDTHS): the precision
-/// `m + 1`, the guard and round bits kept past it, the width a sum aligns within, and the bits a quotient carries.
+/// The widths rounding works in for a format of `m` fraction bits, each its definition in the model read term for term
+/// from the two constants the program passes (app/host/program.mjs FLOAT_WIDTHS), Float floatGuardRoundBits and
+/// floatRoundingSpare (floatPrecision 0 and the guard and round bits): the precision (floatPrecision m, m +
+/// floatPrecision 0), the guard and round bits kept past it, the width a sum aligns within (floatRoundingWidth m, m +
+/// floatRoundingSpare), and the bits a quotient carries (floatQuotientShift m, (m + m) + floatRoundingSpare).
 struct Widths {
     precision: V,
     guard_round: V,
@@ -125,13 +128,13 @@ struct Widths {
 }
 
 impl Widths {
-    fn of(v: &[V]) -> Widths {
+    fn of(m: &V, v: &[V]) -> Widths {
         match v {
-            [precision, guard_round, rounding, quotient] => Widths {
-                precision: precision.clone(),
+            [guard_round, spare] => Widths {
+                precision: plus(m, &sub(spare, guard_round)),
                 guard_round: guard_round.clone(),
-                rounding: rounding.clone(),
-                quotient: quotient.clone(),
+                rounding: plus(m, spare),
+                quotient: plus(&plus(m, m), spare),
             },
             _ => trap(),
         }
@@ -374,7 +377,7 @@ impl Format {
 /// `float_add`, `float_sub`, `float_mul` and `float_div` (Float floatAdd, floatSub, floatMul, floatDiv): `op` names
 /// the operation, the arguments are `e`, `m`, `a`, `b`.
 pub fn arithmetic(op: Arithmetic, v: &[V]) -> V {
-    let f = Format::of(&v[0], &v[1], Widths::of(&v[4..]));
+    let f = Format::of(&v[0], &v[1], Widths::of(&v[1], &v[4..]));
     match op {
         Arithmetic::Add => f.add(&v[2], &v[3]),
         Arithmetic::Sub => f.sub(&v[2], &v[3]),
@@ -394,7 +397,7 @@ pub enum Arithmetic {
 /// `float_round` (Float floatRound): the arguments are `e`, `m`, `s`, `n0`, `tp`, `tn0`, `st`, as the definition
 /// takes them.
 pub fn round(v: &[V]) -> V {
-    Format::of(&v[0], &v[1], Widths::of(&v[7..])).round(truth(&v[2]), &v[3], &v[4], &v[5], truth(&v[6]))
+    Format::of(&v[0], &v[1], Widths::of(&v[1], &v[7..])).round(truth(&v[2]), &v[3], &v[4], &v[5], truth(&v[6]))
 }
 
 /// Float floatIsNan e m x: the magnitude past infinity's pattern.

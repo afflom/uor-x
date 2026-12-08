@@ -1297,6 +1297,29 @@ fn bt_cons(fuel: &V, value: &V, t: &V, shapes: &Shapes) -> Result<V, Wanted> {
     Ok(built)
 }
 
+/// `bt_append` (uor-x's jet of Js.Values btAppend): the items of `values` added to the tree `t` of `count` items, at
+/// indices `count`, `count + 1`, ..., one btSet each (`bt_set`), each with one unit of fuel more than its index, as the
+/// model sets them.
+fn bt_append(t: &V, count: &V, values: &V, shapes: &Shapes) -> Result<V, Wanted> {
+    let (mut t, mut index) = (t.clone(), count.clone());
+    for value in items(values)? {
+        let next = plus(&index, &V::Num(1));
+        t = bt_set(&next, &t, &index, &value, shapes)?;
+        index = next;
+    }
+    Ok(t)
+}
+
+/// `bt_prepend` (uor-x's jet of Js.Values btPrepend): the items of `values` in front of the tree `t`, in order, each
+/// by one btCons (`bt_cons`) with `fuel`: the last first, as the model's recursion conses them on its way back.
+fn bt_prepend(fuel: &V, t: &V, values: &V, shapes: &Shapes) -> Result<V, Wanted> {
+    let mut t = t.clone();
+    for value in items(values)?.iter().rev() {
+        t = bt_cons(fuel, value, &t, shapes)?;
+    }
+    Ok(t)
+}
+
 /// `bt_of` (uor-x's jet of Js.Values btOf): the Braun tree of the list `values`, as btOf builds it: the first item at
 /// the root, the rest alternately in the odd and the even subtree (alternate), one unit of fuel a level, a level the
 /// fuel does not reach a leaf. The subtree at depth d holds the items from its start on, 2^d apart, and the starts at
@@ -3001,6 +3024,8 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> Result<V, Wanted> {
         operation::PROP_ENTRY => prop_entry(&v[0], &v[1], &v[2..])?,
         operation::BT_LIST => bt_list(&v[0], &v[1], &Shapes::of(&v[2..]))?,
         operation::BT_CONS => bt_cons(&v[0], &v[1], &v[2], &Shapes::of(&v[3..]))?,
+        operation::BT_APPEND => bt_append(&v[0], &v[1], &v[2], &Shapes::of(&v[3..]))?,
+        operation::BT_PREPEND => bt_prepend(&v[0], &v[1], &v[2], &Shapes::of(&v[3..]))?,
         operation::VALUES_IN => values_in(&v[0], &v[1], &v[2], &v[3], &Shapes::of(&v[4..]))?,
         operation::PROP_GOT => prop_got(&v[0], &v[1], &v[2], &v[3..])?,
         operation::PROPS_PUT => props_put(&v[0], &v[1], &v[2], &v[3..])?,

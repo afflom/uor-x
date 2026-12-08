@@ -91,7 +91,14 @@ D(inductive("Codes", [("found", [LN]), ("failed", [Native])]))
 # ------------------------------------------------------------ primitives --
 
 D(definition("jsString", [("codes", LN)], V, "(Js.Values::stringOf codes)"))
-D(definition("jsNumber", [("bits", "Nat")], V, f"(ctor {V}.int (Js.Constants::numberBits) false bits)"))
+
+
+def js_number(bits):
+    """jsNumber bits, made in place"""
+    return f"(ctor {V}.int (Js.Constants::numberBits) false {bits})"
+
+
+D(definition("jsNumber", [("bits", "Nat")], V, js_number("bits")))
 
 
 def js_bool(b):
@@ -102,16 +109,31 @@ def js_bool(b):
 D(definition("jsBool", [("b", "Bool")], V, js_bool("b")))
 D(definition("jsNull", [], V, f"(ctor {V}.adt \"null\" {S0} (nil {V}))"))
 D(definition("jsObject", [("addr", "Nat")], V, f"(ctor {V}.pointer (ctor {C}Root.heap addr) (nil Nat))"))
+
+
+def is_string(name):
+    """whether a Value.adt named name is a string: kindOf's test, made in place"""
+    return f"(prim equal {name} (Js.Values::stringName) : Bool)"
+
+
 D(definition("kindOf", [("v", V)], "Nat", match("v", V, {
     "unit": ([], "(Js.Constants::kindUndefined)"), "boolean": (["b"], "(Js.Constants::kindBoolean)"), "int": (["w", "s", "bits"], "(Js.Constants::kindNumber)"),
-    "adt": (["name", "d", "fs"], '(if (prim equal name (Js.Values::stringName) : Bool) then (Js.Constants::kindString) else (if (prim equal name "null" : Bool) then (Js.Constants::kindNull) else (if (prim equal name "symbol" : Bool) then (Js.Constants::kindSymbol) else (Js.Constants::kindOther))))'),
+    "adt": (["name", "d", "fs"], f'(if {is_string("name")} then (Js.Constants::kindString) else (if (prim equal name "null" : Bool) then (Js.Constants::kindNull) else (if (prim equal name "symbol" : Bool) then (Js.Constants::kindSymbol) else (Js.Constants::kindOther))))'),
     "pointer": (["root", "steps"], match("root", C + "Root", {"heap": (["a"], "(Js.Constants::kindObject)"), "local": (["x", "y"], "(Js.Constants::kindOther)")}))}, default="(Js.Constants::kindOther)")))
 # (a string is the Value.adt named stringName: kindOf's test, made in place)
 D(definition("codesOf", [("v", V)], LN,
              match("v", V, {"adt": (["name", "d", "fs"], "(if (prim equal name (Js.Values::stringName) : Bool) then (Js.Values::stringUnits v) else (nil Nat))")}, default="(nil Nat)")))
 D(definition("stringOrEmpty", [("v", V)], V, "(if ((kindOf v) =? (Js.Constants::kindString)) then v else (jsString (nil Nat)))"))
 D(definition("bitsOf", [("v", V)], "Nat", match("v", V, {"int": (["w", "s", "bits"], "bits"), "boolean": (["b"], "(if b then 1 else 0)")}, default=NAN)))
-D(definition("addrOf", [("v", V)], "Nat", match("v", V, {"pointer": (["root", "steps"], match("root", C + "Root", {"heap": (["a"], "a"), "local": (["x", "y"], "0")}))}, default="0")))
+
+
+def addr_of(v):
+    """addrOf v, read in place"""
+    root, address = fresh(), fresh()
+    return match(v, V, {"pointer": ([root, fresh()], match(root, C + "Root", {"heap": ([address], address), "local": ([fresh(), fresh()], "0")}))}, default="0")
+
+
+D(definition("addrOf", [("v", V)], "Nat", addr_of("v")))
 D(definition("boolOf", [("v", V)], "Bool", match("v", V, {"boolean": (["b"], "b")}, default="false")))
 D(definition("natOf", [("v", V)], "Nat", match("v", V, {"adt": (["tag", "d", "fs"], "(project d magnitude)")}, default="0")))
 D(definition("tupleOf", [("v", V)], LV, match("v", V, {"tuple": (["vs"], "vs")}, default=f"(nil {V})")))
@@ -420,7 +442,7 @@ D(definition("elementProp", [("key", LN), ("v", V), ("en", "Bool"), ("level", "N
 
 def own_prop(index):
     """ownProp's body, the key's array index (an Option Nat) read as index"""
-    return (f"(if (isArrayish o) then (if (Js.Values::codesEq key (lengthKey)) then (if ((project o cls) =? (Js.Constants::classArguments)) then (findProp (project o props) key) else {some('JsProp', '(elementProp key (jsNumber (' + N + 'fromNat (elemsCount (project o elements)))) false (integrity o))')}) else "
+    return (f"(if (isArrayish o) then (if (Js.Values::codesEq key (lengthKey)) then (if ((project o cls) =? (Js.Constants::classArguments)) then (findProp (project o props) key) else {some('JsProp', '(elementProp key ' + js_number('(' + N + 'fromNat (elemsCount (project o elements)))') + ' false (integrity o))')}) else "
             + match(index, "Option", {
                 "none": ([], "(findProp (project o props) key)"),
                 "some": (["i"], match("(elemsGet (project o elements) i)", "Option", {
@@ -545,8 +567,8 @@ D(definition("getChain", [("fuel", "Nat"), ("store", Store), ("addr", "Nat"), ("
                      + ")")})
              + ")", recursive="fuel"))
 D(definition("getFrom", [("store", Store), ("base", V), ("key", LN)], "Got",
-             f"(let k : Nat := (kindOf base); (if (k =? (Js.Constants::kindObject)) then (getChain {CHAIN_BOUND} store (addrOf base) key base) else (if (k =? (Js.Constants::kindString)) then "
-             f"(if (Js.Values::codesEq key (lengthKey)) then (ctor Got.value (jsNumber ({N}fromNat (Js.Values::stringLength base)))) else "
+             f"(let k : Nat := (kindOf base); (if (k =? (Js.Constants::kindObject)) then (getChain {CHAIN_BOUND} store {addr_of('base')} key base) else (if (k =? (Js.Constants::kindString)) then "
+             f"(if (Js.Values::codesEq key (lengthKey)) then (ctor Got.value {js_number(f'({N}fromNat (Js.Values::stringLength base))')}) else "
              + match("(arrayIndex key)", "Option", {
                  "none": ([], f"(getChain {CHAIN_BOUND} store (addrOf (stringProto store)) key base)"),
                  "some": (["i"], match("(Js.Values::stringUnit base i)", "Option", {
@@ -764,9 +786,9 @@ FLT = lambda op: f"({F}{op} (Js.Constants::exponentBits) (Js.Constants::fraction
 D(definition("toStringCodes", [("store", Store), ("v", V)], "Codes",
              match("(toPrimitive store v (Js.Constants::hintString))", "Prim", {"value": (["p"], f"(if ((kindOf p) =? (Js.Constants::kindSymbol)) then (ctor Codes.failed (typeError store {units('Cannot convert a Symbol value to a string')})) else (ctor Codes.found (primString p)))"), "failed": (["n"], "(ctor Codes.failed n)")})))
 D(definition("toNumberBits", [("store", Store), ("v", V)], "Prim",
-             match("v", V, {"int": (["w", "sg", "x"], "(ctor Prim.value (jsNumber x))")}, default=match("(toPrimitive store v (Js.Constants::hintNumber))", "Prim", {"value": (["p"], f"(if ((kindOf p) =? (Js.Constants::kindSymbol)) then (ctor Prim.failed (typeError store {units('Cannot convert a Symbol value to a number')})) else (ctor Prim.value (jsNumber (primNumber p))))"), "failed": (["n"], "(ctor Prim.failed n)")}))))
+             match("v", V, {"int": (["w", "sg", "x"], f"(ctor Prim.value {js_number('x')})")}, default=match("(toPrimitive store v (Js.Constants::hintNumber))", "Prim", {"value": (["p"], f"(if ((kindOf p) =? (Js.Constants::kindSymbol)) then (ctor Prim.failed (typeError store {units('Cannot convert a Symbol value to a number')})) else (ctor Prim.value {js_number('(primNumber p)')}))"), "failed": (["n"], "(ctor Prim.failed n)")}))))
 # each operand's kind read once; two numbers are added first
-ADD_NUMBERS = lambda x, y: done(f"(jsNumber ({F}floatAdd (Js.Constants::exponentBits) (Js.Constants::fractionBits) {x} {y}))")
+ADD_NUMBERS = lambda x, y: done(js_number(f"({F}floatAdd (Js.Constants::exponentBits) (Js.Constants::fractionBits) {x} {y})"))
 
 
 def add_prims(pa, pb, ka, kb):
@@ -782,15 +804,28 @@ def string_value(p, k):
     return f"(if ({k} =? (Js.Constants::kindString)) then {p} else (jsString (primString {p})))"
 
 
-# primitives are their own ToPrimitive: only an object is converted
-native("js.add", lets([("ka", "Nat", "(kindOf a)"), ("kb", "Nat", "(kindOf b)")],
+# js.add of any operands: primitives are their own ToPrimitive, only an
+# object is converted
+D(definition("addValues", [("store", Store), ("a", V), ("b", V)], Native, lets([("ka", "Nat", "(kindOf a)"), ("kb", "Nat", "(kindOf b)")],
     "(if ((ka =? (Js.Constants::kindObject)) || (kb =? (Js.Constants::kindObject))) then "
     + with_prim("(toPrimitive store a (Js.Constants::hintDefault))", "pa", with_prim("(toPrimitive store b (Js.Constants::hintDefault))", "pb",
                 lets([("kpa", "Nat", "(kindOf pa)"), ("kpb", "Nat", "(kindOf pb)")], add_prims("pa", "pb", "kpa", "kpb"))))
-    + f" else {add_prims('a', 'b', 'ka', 'kb')})"))
+    + f" else {add_prims('a', 'b', 'ka', 'kb')})")))
+# two numbers, two strings, and a string and a number are added in place,
+# their kinds read by their constructors (kindOf); any other operands by
+# addValues
+ADD_VALUES = "(addValues store a b)"
+CONCAT = lambda x, y: done(f"(Js.Values::stringConcat {x} {y})")
+native("js.add", match("a", V, {
+    "int": (["aw", "asg", "x"], match("b", V, {
+        "int": (["bw", "bsg", "y"], ADD_NUMBERS("x", "y")),
+        "adt": (["nb", "db", "fb"], f"(if {is_string('nb')} then {CONCAT('(jsString (primString a))', 'b')} else {ADD_VALUES})")}, default=ADD_VALUES)),
+    "adt": (["na", "da", "fa"], f"(if {is_string('na')} then " + match("b", V, {
+        "int": (["bw", "bsg", "y"], CONCAT("a", "(jsString (primString b))")),
+        "adt": (["nb", "db", "fb"], f"(if {is_string('nb')} then {CONCAT('a', 'b')} else {ADD_VALUES})")}, default=ADD_VALUES) + f" else {ADD_VALUES})")}, default=ADD_VALUES))
 for nm, fop in (("sub", "floatSub"), ("mul", "floatMul"), ("div", "floatDiv"), ("rem", "floatRem")):
     native("js." + nm, with_num("(toNumberBits store a)", "x", with_num("(toNumberBits store b)", "y",
-           done(f"(jsNumber ({F}{fop} (Js.Constants::exponentBits) (Js.Constants::fractionBits) x y))"))))
+           done(js_number(f"({F}{fop} (Js.Constants::exponentBits) (Js.Constants::fractionBits) x y)")))))
 # exponentiation: exact for an integral exponent (correctly rounded), else stopped
 D(definition("isIntegralBits", [("x", "Nat")], "Bool", f"(({F}floatIsFinite (Js.Constants::exponentBits) (Js.Constants::fractionBits) x) && (({F}floatTrunc (Js.Constants::exponentBits) (Js.Constants::fractionBits) x) =? x))"))
 D(definition("powRatio", [("x", "Nat"), ("n", "Nat"), ("inv", "Bool")], "Nat",
@@ -830,8 +865,20 @@ native("js.lt", with_prim("(lessThan store a b)", "r", f"(if ((kindOf r) =? (Js.
 native("js.gt", with_prim("(lessThan store b a)", "r", f"(if ((kindOf r) =? (Js.Constants::kindUndefined)) then {done('(jsBool false)')} else {done('r')})"))
 native("js.le", with_prim("(lessThan store b a)", "r", f"(if ((kindOf r) =? (Js.Constants::kindUndefined)) then {done('(jsBool false)')} else {done('(jsBool (not (boolOf r)))')})"))
 native("js.ge", with_prim("(lessThan store a b)", "r", f"(if ((kindOf r) =? (Js.Constants::kindUndefined)) then {done('(jsBool false)')} else {done('(jsBool (not (boolOf r)))')})"))
-D(definition("strictEquals", [("a", V), ("b", V)], "Bool",
+# (strictEquals by the operands' kinds, for every pair it does not read in place)
+D(definition("strictEqualsKinds", [("a", V), ("b", V)], "Bool",
              f"(let ka : Nat := (kindOf a); (if (not (ka =? (kindOf b))) then false else (if (ka =? (Js.Constants::kindNumber)) then ({N}numberEqual (bitsOf a) (bitsOf b)) else (if (ka =? (Js.Constants::kindString)) then (Js.Values::stringsEqual a b) else (if (ka =? (Js.Constants::kindBoolean)) then (boolOf a) = (boolOf b) else (if (ka =? (Js.Constants::kindObject)) then ((addrOf a) =? (addrOf b)) else (if (ka =? (Js.Constants::kindSymbol)) then ((symbolNumber a) =? (symbolNumber b)) else true)))))))".replace("(boolOf a) = (boolOf b)", f"({B}sameBool (boolOf a) (boolOf b))")))
+# a number, a boolean, the undefined value, a string and an object are compared in place:
+# each is of its kind only if the other is of the same constructor (kindOf)
+STRICT_KINDS = "(strictEqualsKinds a b)"
+D(definition("strictEquals", [("a", V), ("b", V)], "Bool", match("a", V, {
+    "int": (["aw", "asg", "x"], match("b", V, {"int": (["bw", "bsg", "y"], f"({N}numberEqual x y)")}, default="false")),
+    "boolean": (["p"], match("b", V, {"boolean": (["q"], f"({B}sameBool p q)")}, default="false")),
+    "unit": ([], match("b", V, {"unit": ([], "true")}, default="false")),
+    "adt": (["na", "da", "fa"], f"(if {is_string('na')} then " + match("b", V, {"adt": (["nb", "db", "fb"], f"(if {is_string('nb')} then (Js.Values::stringsEqual a b) else false)")}, default="false") + f" else {STRICT_KINDS})"),
+    "pointer": (["ra", "sa"], match("ra", C + "Root", {
+        "heap": (["x"], match("b", V, {"pointer": (["rb", "sb"], match("rb", C + "Root", {"heap": (["y"], "(x =? y)"), "local": (["u", "v"], "false")}))}, default="false")),
+        "local": (["u", "v"], STRICT_KINDS)}))}, default=STRICT_KINDS)))
 native("js.strictEq", done("(jsBool (strictEquals a b))"))
 native("js.strictNe", done("(jsBool (not (strictEquals a b)))"))
 D(definition("looseEquals", [("fuel", "Nat"), ("store", Store), ("a", V), ("b", V)], "Prim",
@@ -853,16 +900,16 @@ native("js.looseEq", with_prim("(looseEquals (Js.Constants::looseEqualityRounds)
 native("js.looseNe", with_prim("(looseEquals (Js.Constants::looseEqualityRounds) store a b)", "r", done("(jsBool (not (boolOf r)))")))
 for nm, op in (("bitAnd", "bitsAnd"), ("bitOr", "bitsOr"), ("bitXor", "bitsXor")):
     native("js." + nm, with_num("(toNumberBits store a)", "x", with_num("(toNumberBits store b)", "y",
-           done(f"(jsNumber ({N}int32Value ({B}{op} (Js.Constants::int32Bits) ({N}toInt32 x) ({N}toInt32 y))))"))))
+           done(js_number(f"({N}int32Value ({B}{op} (Js.Constants::int32Bits) ({N}toInt32 x) ({N}toInt32 y)))")))))
 native("js.shl", with_num("(toNumberBits store a)", "x", with_num("(toNumberBits store b)", "y",
-       done(f"(jsNumber ({N}int32Value (prim remainder (prim multiply ({N}toInt32 x) ({B}pow2 (prim remainder ({N}toUint32 y) (Js.Constants::int32Bits) 0 : Nat)) : Nat) (Js.Constants::twoPow32) 0 : Nat)))"))))
+       done(js_number(f"({N}int32Value (prim remainder (prim multiply ({N}toInt32 x) ({B}pow2 (prim remainder ({N}toUint32 y) (Js.Constants::int32Bits) 0 : Nat)) : Nat) (Js.Constants::twoPow32) 0 : Nat))")))))
 native("js.shr", with_num("(toNumberBits store a)", "x", with_num("(toNumberBits store b)", "y",
        done(f"(let s : Nat := (prim remainder ({N}toUint32 y) (Js.Constants::int32Bits) 0 : Nat); (let u : Nat := ({N}toInt32 x); (jsNumber ({N}int32Value (if ((Js.Constants::twoPow31) <=? u) then (prim subtract (Js.Constants::maxIndex) (prim quotient (prim subtract (Js.Constants::maxIndex) u : Nat) ({B}pow2 s) 0 : Nat) : Nat) else (prim quotient u ({B}pow2 s) 0 : Nat))))))"))))
 native("js.ushr", with_num("(toNumberBits store a)", "x", with_num("(toNumberBits store b)", "y",
-       done(f"(jsNumber ({N}uint32Value (prim quotient ({N}toUint32 x) ({B}pow2 (prim remainder ({N}toUint32 y) (Js.Constants::int32Bits) 0 : Nat)) 0 : Nat)))"))))
-native("js.neg", with_num("(toNumberBits store a)", "x", done(f"(jsNumber ({F}floatNeg (Js.Constants::exponentBits) (Js.Constants::fractionBits) x))")))
-native("js.toNumber", with_num("(toNumberBits store a)", "x", done("(jsNumber x)")))
-native("js.toNumeric", with_num("(toNumberBits store a)", "x", done("(jsNumber x)")))
+       done(js_number(f"({N}uint32Value (prim quotient ({N}toUint32 x) ({B}pow2 (prim remainder ({N}toUint32 y) (Js.Constants::int32Bits) 0 : Nat)) 0 : Nat))")))))
+native("js.neg", with_num("(toNumberBits store a)", "x", done(js_number(f"({F}floatNeg (Js.Constants::exponentBits) (Js.Constants::fractionBits) x)"))))
+native("js.toNumber", with_num("(toNumberBits store a)", "x", done(js_number("x"))))
+native("js.toNumeric", with_num("(toNumberBits store a)", "x", done(js_number("x"))))
 native("js.bitNot", with_num("(toNumberBits store a)", "x", done(f"(jsNumber ({N}int32Value (prim subtract (Js.Constants::maxIndex) ({N}toInt32 x) : Nat)))")))
 native("js.not", done("(jsBool (not (truthy a)))"))
 native("js.void", done(UNDEF))
@@ -953,7 +1000,7 @@ D(definition("plainPutAt", [("store", Store), ("addr", "Nat"), ("o", "Obj"), ("k
 
 def put_value(find, put):
     """putValue's body, the chain read by find and a data write made by put"""
-    return lets([("addr", "Nat", "(addrOf a)"), ("o", "Obj", "(objAt store addr)")],
+    return lets([("addr", "Nat", addr_of("a")), ("o", "Obj", "(objAt store addr)")],
                 match(find, "Option", {
                     "some": (["p"], f"(if (isAccessor p) then (if ((kindOf (project p setter)) =? (Js.Constants::kindUndefined)) then (typeError store (join2 {units('Cannot set property ')} (join2 key {units(' which has only a getter')}))) else (pushCall call store (project p setter) a (cons v (nil {V})))) else (if (project p writable) then {put} else (typeError store (join2 {units('Cannot assign to read only property ' + chr(39))} (join2 key (join2 {units(chr(39) + ' of object ' + chr(39))} (join2 (objectLabel store addr) {units(chr(39))})))))))"),
                     "none": ([], put)}))
@@ -973,7 +1020,7 @@ SET_INDEXED = lets([("key", LN, f"({N}decimalCodes i)")],
                    f"(if ((kindOf a) =? (Js.Constants::kindObject)) then (putValueAt call store a key {some('Nat', 'i')} c) else (typeError store (readFailure a key {units('set')})))")
 native("js.setProp", match("b", V, {"int": (["bw", "bs", "bx"], match("(numberIndex bx)", "Option", {
     "some": (["i"], match("(elementAt store a i)", "Option", {
-        "some": (["old"], lets([("addr", "Nat", "(addrOf a)"), ("o", "Obj", "(objAt store addr)")],
+        "some": (["old"], lets([("addr", "Nat", addr_of("a")), ("o", "Obj", "(objAt store addr)")],
                                f"(if ((integrity o) <? (Js.Constants::integrityFrozen)) then {done('c', '(putObj store addr (withElems o (elemsSet (project o elements) i c)))')} else {SET_INDEXED})")),
         "none": ([], SET_INDEXED)})),
     "none": ([], SET_KEYED)}))}, default=SET_KEYED))
@@ -986,12 +1033,12 @@ native("js.deleteProp", with_codes("(keyCodes store b)", "key",
            + f" else {done('(jsBool true)', '(putObj store addr (withProps o (removeProp (project o props) key)))')}))") + f" else {done('(jsBool true)')})"))
 
 # globals
-D(definition("globalAddr", [("store", Store)], "Nat", "(addrOf (global store))"))
+D(definition("globalAddr", [("store", Store)], "Nat", addr_of("(global store)")))
 
 
 def read_global(found):
     """js.getGlobal's body, the value of a data property given to `found`"""
-    return lets([("key", LN, "(Js.Values::textUnits (textOf a))"), ("glob", V, "(global store)")], match(f"(getChain {CHAIN_BOUND} store (addrOf glob) key glob)", "Got", {
+    return lets([("key", LN, "(Js.Values::textUnits (textOf a))"), ("glob", V, "(global store)")], match(f"(getChain {CHAIN_BOUND} store {addr_of('glob')} key glob)", "Got", {
         "missing": ([], f"(throwError store (referenceErrorProto store) (join2 key {units(' is not defined')}))"),
         "getter": (["g", "recv"], f"(pushCall call store g recv (nil {V}))"),
         "value": (["v"], done(found("v")))}))
@@ -1034,7 +1081,7 @@ D(definition("functionObject", [("store", Store), ("clo", V), ("name", LN), ("ar
              lets([("pa", "Alloc", "(newObj store (emptyObj (Js.Constants::classOrdinary) (objectProto store)))"),
                    ("fnAddr", "Nat", "(if withPrototype then ((project pa addr) + 1) else (project pa addr))"),
                    ("s1", Store, f"(if withPrototype then (putObj (project pa store) (project pa addr) (withProps (emptyObj (Js.Constants::classOrdinary) (objectProto store)) (propsOf (cons (dataProp {units('constructor')} (jsObject fnAddr) false) (nil JsProp))))) else store)"),
-                   ("props", "(List JsProp)", f"(cons (dataProp {units('length')} (jsNumber ({N}fromNat arity)) false) (cons (dataProp {units('name')} (jsString name) false) (if withPrototype then (cons (dataProp {units('prototype')} (jsObject (project pa addr)) false) (nil JsProp)) else (nil JsProp))))")],
+                   ("props", "(List JsProp)", f"(cons (dataProp {units('length')} {js_number(f'({N}fromNat arity)')} false) (cons (dataProp {units('name')} (jsString name) false) (if withPrototype then (cons (dataProp {units('prototype')} (jsObject (project pa addr)) false) (nil JsProp)) else (nil JsProp))))")],
                   f"(newObj s1 (record Obj {{cls := (Js.Constants::classFunction), props := (propsOf props), proto := (functionProto store), call := clo, elements := (emptyElems)}}))")))
 native("js.makeFunction", f"(let al : Alloc := (functionObject store a (Js.Values::textUnits (textOf b)) (natOf c) true); {done('(jsObject (project al addr))', '(project al store)')})")
 native("js.callTarget", f"(let target : {V} := (callOf store a); (if (isClosure target) then {done('target')} else (typeError store (join2 (typeofCodes store a) {units(' is not a function')}))))")
@@ -1111,7 +1158,7 @@ builtin("Object.setPrototypeOf", lets([("k", "Nat", f"(kindOf {ARG(0)})"), ("pk"
         f"(if (protoChainHas {CHAIN_BOUND} store {ARG(1)} {ARG(0)}) then (typeError store {units('Cyclic __proto__ value')}) else "
         + done(ARG(0), f"(putObj store (addrOf {ARG(0)}) (withProto o {ARG(1)}))") + ")))))))"))
 D(definition("protoChainHas", [("fuel", "Nat"), ("store", Store), ("v", V), ("target", V)], "Bool",
-             "(match fuel\n    | Nat.zero => false\n    | Nat.succ r => (if ((kindOf v) =? (Js.Constants::kindObject)) then (if ((addrOf v) =? (addrOf target)) then true else (protoChainHas r store (project (objAt store (addrOf v)) proto) target)) else false))",
+             f"(match fuel\n    | Nat.zero => false\n    | Nat.succ r => (if ((kindOf v) =? (Js.Constants::kindObject)) then (let addr : Nat := {addr_of('v')}; (if (addr =? {addr_of('target')}) then true else (protoChainHas r store (project (objAt store addr) proto) target))) else false))",
              recursive="fuel"))
 native("js.instanceOf", f"(if (not (isCallable store b)) then (typeError store {units('Right-hand side of ' + chr(39) + 'instanceof' + chr(39) + ' is not callable')}) else (if (not ((kindOf a) =? (Js.Constants::kindObject))) then {done('(jsBool false)')} else (match (getFrom store b {units('prototype')})\n      | Got.value p => {done(f'(jsBool (protoChainHas {CHAIN_BOUND} store (project (objAt store (addrOf a)) proto) p))')}\n      | Got.getter g r => {done('(jsBool false)')}\n      | Got.missing => {done('(jsBool false)')})))")
 builtin("Object.defineProperty", "(if (not ((kindOf %s) =? (Js.Constants::kindObject))) then (typeError store %s) else " % (ARG(0), units("Object.defineProperty called on non-object")) + with_codes(f"(keyCodes store {ARG(1)})", "key", lets([
@@ -1145,12 +1192,12 @@ builtin("Object.getOwnPropertyDescriptor", "(if (not ((kindOf %s) =? (Js.Constan
         "some": (["p"], "(if (isAccessor p) then " + desc_obj([("get", "(project p getter)"), ("set", "(project p setter)"), ("enumerable", "(jsBool (project p enumerable))"), ("configurable", "(jsBool (project p configurable))")])
                  + " else " + desc_obj([("value", "(project p value)"), ("writable", "(jsBool (project p writable))"), ("enumerable", "(jsBool (project p enumerable))"), ("configurable", "(jsBool (project p configurable))")]) + ")")})) + ")")
 builtin("Object.prototype.hasOwnProperty", with_codes(f"(keyCodes store {ARG(0)})", "key",
-        f"(if ((kindOf this) =? (Js.Constants::kindObject)) then (match (ownProp (objAt store (addrOf this)) key)\n      | Option.none => {done('(jsBool false)')}\n      | Option.some p => {done('(jsBool true)')}) else {done('(jsBool false)')})"))
+        f"(if ((kindOf this) =? (Js.Constants::kindObject)) then (match (ownProp (objAt store {addr_of('this')}) key)\n      | Option.none => {done('(jsBool false)')}\n      | Option.some p => {done('(jsBool true)')}) else {done('(jsBool false)')})"))
 native("js.hasIn", f"(if (not ((kindOf b) =? (Js.Constants::kindObject))) then (typeError store {units('Cannot use ' + chr(39) + 'in' + chr(39) + ' operator to search for a key in a non-object')}) else " + with_codes("(keyCodes store a)", "key",
        match(f"(lookup {CHAIN_BOUND} store (addrOf b) key)", "Option", {"none": ([], done("(jsBool false)")), "some": (["p"], done("(jsBool true)"))})) + ")")
 # defineProperty: value/get/set/enumerable read from the descriptor (own data properties)
 D(definition("descField", [("store", Store), ("d", V), ("name", LN)], "(Option JsProp)",
-             "(if ((kindOf d) =? (Js.Constants::kindObject)) then (findProp (project (objAt store (addrOf d)) props) name) else (ctor Option.none [JsProp]))"))
+             f"(if ((kindOf d) =? (Js.Constants::kindObject)) then (findProp (project (objAt store {addr_of('d')}) props) name) else (ctor Option.none [JsProp]))"))
 # every own string key, enumerable or not: Object.getOwnPropertyNames
 builtin("__ownKeys", f"(if ((kindOf {ARG(0)}) =? (Js.Constants::kindObject)) then (makeArrayFrom store (allOwnKeys (objAt store (addrOf {ARG(0)})))) else (makeArrayFrom store (nil {V})))")
 builtin("__integrity", done(f"(jsNumber ({N}fromNat (if ((kindOf {ARG(0)}) =? (Js.Constants::kindObject)) then (integrity (objAt store (addrOf {ARG(0)}))) else (Js.Constants::integrityFrozen))))"))
@@ -1192,7 +1239,7 @@ builtin("Function.prototype.call", f"(pushCall call store this {ARG(0)} (match a
 builtin("Function.prototype.apply", f"(if ((kindOf {ARG(1)}) =? (Js.Constants::kindObject)) then (pushCall call store this {ARG(0)} (elemsList (project (objAt store (addrOf {ARG(1)})) elements))) else (pushCall call store this {ARG(0)} (nil {V})))")
 builtin("Array.isArray", done(f"(jsBool (if ((kindOf {ARG(0)}) =? (Js.Constants::kindObject)) then ((project (objAt store (addrOf {ARG(0)})) cls) =? (Js.Constants::classArray)) else false))"))
 builtin("Array", f"(if (((countVals args) =? 1) && ((kindOf {ARG(0)}) =? (Js.Constants::kindNumber))) then (let x : Nat := (primNumber {ARG(0)}); (if (({F}floatIsFinite (Js.Constants::exponentBits) (Js.Constants::fractionBits) x) && (((not ({F}floatNegative (Js.Constants::exponentBits) (Js.Constants::fractionBits) x)) || (x =? (Js.Constants::signBit))) && ((({F}floatTrunc (Js.Constants::exponentBits) (Js.Constants::fractionBits) x) =? x) && (x <=? (Js.Constants::maxIndexBits))))) then (makeArrayFrom store ({E}uninits ({F}floatToNat (Js.Constants::exponentBits) (Js.Constants::fractionBits) (Js.Constants::integerBits) x))) else (throwError store (rangeErrorProto store) {units('Invalid array length')}))) else (makeArrayFrom store args))")
-ARR = "(objAt store (addrOf this))"
+ARR = f"(objAt store {addr_of('this')})"
 def idx_text(n):
     return f"({N}numberToString ({N}fromNat {n}))"
 NOT_EXT = lambda n: f"(typeError store (join2 {units('Cannot add property ')} (join2 {idx_text(n)} {units(', object is not extensible')})))"
@@ -1200,7 +1247,7 @@ NO_DELETE = lambda n: f"(typeError store (join2 {units('Cannot delete property '
 READ_ONLY0 = f"(typeError store {units('Cannot assign to read only property ' + chr(39) + '0' + chr(39) + ' of object ' + chr(39) + '[object Array]' + chr(39))})"
 builtin("Array.prototype.push", lets([("o", "Obj", ARR), ("es", V, "(elemsPushAll (project o elements) args)")],
         f"(if ((not ((integrity o) =? (Js.Constants::integrityExtensible))) && (not ((countVals args) =? 0))) then {NOT_EXT('(elemsCount (project o elements))')} else "
-        + done(f"(jsNumber ({N}fromNat (elemsCount es)))", "(putObj store (addrOf this) (withElems o es))") + ")"))
+        + done(js_number(f"({N}fromNat (elemsCount es))"), "(putObj store (addrOf this) (withElems o es))") + ")"))
 builtin("Array.prototype.pop", lets([("o", "Obj", ARR), ("n", "Nat", "(elemsCount (project o elements))")],
         f"(if (n =? 0) then {done(UNDEF)} else (if ((Js.Constants::integritySealed) <=? (integrity o)) then {NO_DELETE('(prim subtract n 1 : Nat)')} else {done('(elemAt (project o elements) (prim subtract n 1 : Nat))', '(putObj store (addrOf this) (withElems o (elemsPop (project o elements))))')}))"))
 builtin("Array.prototype.shift", lets([("o", "Obj", ARR)], match("(elemsList (project o elements))", "List", {
@@ -1234,7 +1281,7 @@ builtin("Array.prototype.indexOf", match(f"(indexOfValue (elemsList (project {AR
     "none": ([], done(f"(jsNumber {MINUS_ONE})")), "some": (["i"], done(f"(jsNumber ({N}fromNat i))"))}))
 STR = "(codesOf this)"
 builtin("String", f"(if ((countVals args) =? 0) then {done('(jsString (nil Nat))')} else (if ((kindOf {ARG(0)}) =? (Js.Constants::kindSymbol)) then {done('(jsString (symbolText ' + ARG(0) + '))')} else " + with_codes(f"(toStringCodes store {ARG(0)})", "cs", done("(jsString cs)")) + "))")
-builtin("Number", f"(if ((countVals args) =? 0) then {done('(jsNumber 0)')} else " + with_num(f"(toNumberBits store {ARG(0)})", "x", done("(jsNumber x)")) + ")")
+builtin("Number", f"(if ((countVals args) =? 0) then {done('(jsNumber 0)')} else " + with_num(f"(toNumberBits store {ARG(0)})", "x", done(js_number("x"))) + ")")
 builtin("Boolean", done(f"(jsBool (truthy {ARG(0)}))"))
 builtin("String.prototype.charCodeAt", match(f"(Js.Values::stringUnit this (relIndex {ARG(0)} (Js.Constants::twoPow32) 0))", "Option", {
     "none": ([], done(f"(jsNumber {NAN})")), "some": (["u"], done(f"(jsNumber ({N}fromNat u))"))}))
@@ -1455,7 +1502,7 @@ D(definition("atMost", [("a", "Nat"), ("x", "Nat")], "Bool",
              match(f"({N}numberLess x a)", "Option", {"none": ([], "false"), "some": (["below"], "(not below)")})))
 D(definition("lastAtMost", [("fuel", "Nat"), ("es", V), ("lo", "Nat"), ("hi", "Nat"), ("x", "Nat"), ("found", V)], V,
              "(match fuel\n    | Nat.zero => found\n    | Nat.succ r => (if (hi <=? lo) then found else (let mid : Nat := (prim quotient (lo + hi) 2 0 : Nat); "
-             f"(if (atMost (primNumber (elemAt es mid)) x) then (lastAtMost r es (mid + 1) hi x (jsNumber ({N}fromNat mid))) else (lastAtMost r es lo mid x found)))))",
+             f"(if (atMost (primNumber (elemAt es mid)) x) then (lastAtMost r es (mid + 1) hi x {js_number(f'({N}fromNat mid)')}) else (lastAtMost r es lo mid x found)))))",
              recursive="fuel"))
 builtin("__lastAtMost", done(f"(if ((kindOf {ARG(0)}) =? (Js.Constants::kindObject)) then "
                              f"(let es : {V} := (project (objAt store (addrOf {ARG(0)})) elements); (let n : Nat := (elemsCount es); "
@@ -1464,7 +1511,7 @@ builtin("__lastAtMost", done(f"(if ((kindOf {ARG(0)}) =? (Js.Constants::kindObje
 # a string's code units as an array of numbers, for the prelude's scanners (prelude/lib/date.js), which read them
 # by index rather than by a charCodeAt call each
 D(definition("unitNumbers", [("cs", LN)], LV,
-             match("cs", "List", {"nil": ([], f"(nil {V})"), "cons": (["h", "t"], f"(cons (jsNumber ({N}fromNat h)) (unitNumbers t))")}), recursive="cs"))
+             match("cs", "List", {"nil": ([], f"(nil {V})"), "cons": (["h", "t"], f"(cons {js_number(f'({N}fromNat h)')} (unitNumbers t))")}), recursive="cs"))
 builtin("__codeUnits", f"(makeArrayFrom store (unitNumbers (codesOf {ARG(0)})))")
 # whether a code unit is ECMA-262 WhiteSpace or LineTerminator (Js.Number::isSpaceCode), for the prelude's trimming
 # and parsing; a number that is not a code unit is not
@@ -1475,7 +1522,7 @@ builtin("__isSpace", lets([("bits", "Nat", f"(primNumber {ARG(0)})"), ("k", "Nat
 BUILTINS.append(("__host", None))
 builtin("__numberBits", done(f"(jsString ({N}decimalCodes (bitsOf {ARG(0)})))"))
 for nm, op in (("floor", "floatFloor"), ("ceil", "floatCeil"), ("trunc", "floatTrunc"), ("abs", "floatAbs"), ("sqrt", "floatSqrt")):
-    builtin("Math." + nm, with_num(f"(toNumberBits store {ARG(0)})", "x", done(f"(jsNumber ({F}{op} (Js.Constants::exponentBits) (Js.Constants::fractionBits) x))")))
+    builtin("Math." + nm, with_num(f"(toNumberBits store {ARG(0)})", "x", done(js_number(f"({F}{op} (Js.Constants::exponentBits) (Js.Constants::fractionBits) x)"))))
 # binary64 words, for the prelude's bit-exact libraries
 # global declaration instantiation (the front end's program prologue)
 D(definition("declareGlobal", [("store", Store), ("key", LN), ("v", V), ("replace", "Bool")], Store,
