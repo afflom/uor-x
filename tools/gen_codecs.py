@@ -3,6 +3,7 @@
 
     python3 tools/gen_codecs.py SNAPSHOT printer MODULE OUT.lex.tex
     python3 tools/gen_codecs.py SNAPSHOT decoder MODULE OUT_MODULE OUT.lex.tex [TYPE_MODULE=DECODER_MODULE ...]
+    python3 tools/gen_codecs.py frame MODULE OUT.lex.tex
 
 SNAPSHOT is LexLean's semantic snapshot of app/ (`sh tools/lx.sh app snapshot --all`), which holds every
 member's declarations as typed IR; MODULE names the module whose structures and inductives are read, in
@@ -24,10 +25,14 @@ A type with a field of a function type has neither (and so has every type that h
 itself through a container is generated as one mutual group with its container's printer or decoder. Fixed text
 is written as a LexLean string turned into its UTF-8 bytes by UorXCore.Bits::bytes, which the host folds at link.
 Set the output's axiom policies with tools/verify.sh.
+
+`frame` writes MODULE (facets' Facets.Frame): the frame every uor-x module carries (tools/module.toml, as
+tools/project.py reads it), `glossaries : List Bytes` and `title : Bytes`, so a model that writes a module
+(Facets.Vectors) frames it from the same values. It reads no snapshot.
 """
 import json, sys
 
-from project import GLOSSARIES, TITLE, string_literal
+from project import FRAME, GLOSSARIES, TITLE, string_literal
 
 TERM_MODULE = "App.Decode.Term"
 TERM = f"{TERM_MODULE}::Term"
@@ -408,5 +413,19 @@ def main(snapshot_path, mode, module, *rest):
     open(out_path, "w").write(text)
 
 
+def frame(module, out_path):
+    """The module frame as a module of its own: its glossaries and its title, each as text."""
+    glossaries = "".join(f"(cons {lit(g)} " for g in FRAME["glossaries"]) + "(nil Bytes)" + ")" * len(FRAME["glossaries"])
+    defs = [
+        {"name": "glossaries", "result": "(List Bytes)", "body": glossaries},
+        {"name": "title", "result": "Bytes", "body": lit(TITLE)},
+    ]
+    body = "\n".join(f"definition{{\n  name: {d['name']},\n  parameters: [],\n  result: {d['result']},\n  body: {d['body']}\n}}\n" for d in defs)
+    open(out_path, "w").write(module_text(module, [BITS_MODULE], "", body))
+
+
 if __name__ == "__main__":
-    main(*sys.argv[1:])
+    if sys.argv[1:2] == ["frame"]:
+        frame(*sys.argv[2:])
+    else:
+        main(*sys.argv[1:])

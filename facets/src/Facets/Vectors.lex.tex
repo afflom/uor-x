@@ -4,6 +4,7 @@
 \importmodule{UorXCore.Census}
 \importmodule{UorXCore.Structure}
 \importmodule{UorXCore.Syntax}
+\importmodule{Facets.Frame}
 \importmodule{Facets.Text}
 \importmodule{UorXCore.Bits}
 \title{-}
@@ -58,10 +59,20 @@ definition{
 }
 
 definition{
+  name: glossaryLines,
+  parameters: [glossaries : (List Bytes)],
+  result: Bytes,
+  body: (match glossaries
+    | List.nil => 0x
+    | List.cons head tail => (Facets.Text::join (cons (UorXCore.Bits::bytes "\\useglossary{") (cons head (cons (UorXCore.Bits::bytes "}\n") (cons (glossaryLines tail) (nil Bytes))))))),
+  recursive_argument: glossaries
+}
+
+definition{
   name: generate,
   parameters: [name : Bytes, runs : (List UorXCore.Census::TestRun)],
   result: Bytes,
-  body: (Facets.Text::join (cons (UorXCore.Bits::bytes "\\begin{lexlean}{") (cons name (cons (UorXCore.Bits::bytes "}\n\\useglossary{lexlean.std.bool@1.2.0}\n\\useglossary{lexlean.std.nat@1.2.0}\n\\importmodule{UorXFacets.Foundation.View.Text.V1.Model}\n\\title{-}\n\\begin{semanticmodule}\ndefinition{\n  name: acceptanceVectors,\n  parameters: [],\n  result: (List UorXFacets.Foundation.View.Text.V1.Model::AcceptanceVector),\n  body: ") (cons (vectors runs) (cons (UorXCore.Bits::bytes "\n}\n\\end{semanticmodule}\n\\end{lexlean}\n") (nil Bytes))))))),
+  body: (Facets.Text::join (cons (UorXCore.Bits::bytes "\\begin{lexlean}{") (cons name (cons (UorXCore.Bits::bytes "}\n") (cons (glossaryLines (Facets.Frame::glossaries)) (cons (UorXCore.Bits::bytes "\\importmodule{UorXFacets.Foundation.View.Text.V1.Model}\n\\title{") (cons (Facets.Frame::title) (cons (UorXCore.Bits::bytes "}\n\\begin{semanticmodule}\ndefinition{\n  name: acceptanceVectors,\n  parameters: [],\n  result: (List UorXFacets.Foundation.View.Text.V1.Model::AcceptanceVector),\n  body: ") (cons (vectors runs) (cons (UorXCore.Bits::bytes "\n}\n\\end{semanticmodule}\n\\end{lexlean}\n") (nil Bytes))))))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 \end{semanticmodule}

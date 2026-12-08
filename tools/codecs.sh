@@ -1,10 +1,12 @@
 #!/bin/sh
 # Regenerate the printers and decoders of uor-x's datatypes (tools/gen_codecs.py) from LexLean's snapshot of
 # app/, after core's, Rust's or JavaScript's syntax changes: facets' Facets.Print and app's App.Decode.Core,
-# .Structure, .Mir and .Js. Each definition keeps the axiom policy LexLean read for it; tools/verify.sh sets the
-# policy of one that is new.
+# .Structure, .Mir and .Js. First facets' Facets.Frame, the module frame of tools/module.toml, which the snapshot
+# reads. Each definition keeps the axiom policy LexLean read for it; tools/verify.sh sets the policy of one that
+# is new.
 set -e
 W="$(cd "$(dirname "$0")/.." && pwd)"
+python3 "$W/tools/gen_codecs.py" frame Facets.Frame "$W/facets/src/Facets/Frame.lex.tex"
 snapshot=$(mktemp); trap 'rm -f "$snapshot"' EXIT
 sh "$W/tools/lx.sh" app snapshot --all > "$snapshot"
 G="python3 $W/tools/gen_codecs.py $snapshot"

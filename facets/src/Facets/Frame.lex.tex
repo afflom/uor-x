@@ -1,0 +1,21 @@
+\begin{lexlean}{Facets.Frame}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Bits}
+\title{-}
+\begin{semanticmodule}
+definition{
+  name: glossaries,
+  parameters: [],
+  result: (List Bytes),
+  body: (cons (UorXCore.Bits::bytes "lexlean.std.bool@1.2.0") (cons (UorXCore.Bits::bytes "lexlean.std.nat@1.2.0") (nil Bytes)))
+}
+
+definition{
+  name: title,
+  parameters: [],
+  result: Bytes,
+  body: (UorXCore.Bits::bytes "-")
+}
+\end{semanticmodule}
+\end{lexlean}

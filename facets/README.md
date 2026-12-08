@@ -40,6 +40,10 @@ Shared modules:
   `pieces<T> value after` puts ahead of `after`. Generated from core's types as
   LexLean's semantic snapshot gives them (`tools/codecs.sh`); regenerate when
   core's syntax changes.
+* `Facets.Frame`: the frame every uor-x module carries, its `glossaries` and
+  its `title`, generated from `tools/module.toml` (`tools/codecs.sh`), so
+  `Facets.Vectors` frames the module it writes with the values every other
+  module has.
 * `Foundation.Sec` (vendored from UORust `app/src/Foundation/Sec.lex.tex`) and
   `Foundation.View.Text.V1.Model` (the Prism template's text application
   model, vendored from Verdant Studio): the types the effects and vectors
@@ -56,8 +60,8 @@ Only bytes that are not text stay `0x...`: `everyByte` (the byte table), the
 empty string `0x`, the NUL that separates an effect's operation from its body
 in a sort key, and test inputs that are bytes rather than text (`0x00abff`,
 `0x7f`/`0x80`). A byte that logic tests for has a name in `Facets.Text`
-(`newline`, `tab`, `quote`, `percent`, ...). `Facets.Print` alone is generated
-(`tools/codecs.sh`).
+(`newline`, `tab`, `quote`, `percent`, ...). `Facets.Print` and `Facets.Frame`
+alone are generated (`tools/codecs.sh`).
 
 A closed equation that only computes (`reflexivity{}`, `decide{}`) is an equation
 check instead of a kernel theorem: it lives in `equations/Facets/<M>/Equations.lex.tex`
