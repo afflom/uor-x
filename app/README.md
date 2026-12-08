@@ -38,7 +38,7 @@ the holo's acceptance vectors (`App.Holo::vectors`).
 | `program` | the program, packed |
 | `structure` | a `UorXCore.Structure::Structure`, packed |
 | `tests` | a `(List UorXCore.Structure::Test)`, packed, that replaces the structure's tests |
-| `manifest` | `<path>\n<content>`: Cargo.toml, Cargo.lock, package.json, package-lock.json, tsconfig.json |
+| `manifest` | `<path>\n<content>`: Cargo.toml (the unit's own first, then any dependency's), Cargo.lock, package.json, package-lock.json, yarn.lock, pnpm-lock.yaml, tsconfig.json |
 | `fuel` | evaluation fuel, in decimal (default: the length of the unit's own records plus one; `body` and `absent` records, which the host adds as a run asks, do not count) |
 
 A value is packed by its type, so it carries no names: a natural number as unsigned LEB128, bytes and a
@@ -68,9 +68,9 @@ read is refused with `refused: this uor-x holo does not read a <language> progra
 
 | Module | Role |
 | --- | --- |
-| `App.Read.Json`, `App.Read.Toml` | JSON (and lenient JSONC) and TOML readers |
-| `App.Read.Cargo`, `App.Read.Npm`, `App.Read.Tsconfig` | manifests and lock files to a `Structure` |
-| `App.Model` | a unit (`Source`) and the structure its manifests and program give |
+| `App.Read.Json`, `App.Read.Toml`, `App.Read.Yaml` | JSON (and lenient JSONC), TOML and the YAML subset lock files use |
+| `App.Read.Cargo`, `App.Read.Npm`, `App.Read.Yarn`, `App.Read.Pnpm`, `App.Read.Tsconfig` | manifests and lock files to a `Structure` |
+| `App.Model` | a unit (`Source`) and the structure its manifests and program give, with every manifest that does not parse (`reading`) |
 | `App.Bodies` | the library bodies a session holds, lowered, by path (a body sent again is decoded for its path and not lowered again) |
 | `App.Container` | the unit container: its records, `prepare` and `unitOf`; a load reply (`reply`) and the unit it grows (`grown`) |
 | `App.Load.*` | a unit's program read and lowered: core, Rust MIR, JavaScript |
@@ -82,6 +82,27 @@ read is refused with `refused: this uor-x holo does not read a <language> progra
 | `App.Decode.Packed` | reads a packed natural number, bytes and string; `Core`, `Structure`, `Mir`, `Js` are the generated typed decoders |
 | `App.Export` | `run`: a request to its answer; `step`, the same in a session, which keeps the unit it read and the runs a request stopped at a load, continues them when the next step is the load reply that brings the bodies (`answerReply`), and once the request is answered keeps the realm and the bodies it lowered, and nothing else of it (`App.Session::answered`) |
 | `App.Holo` | the text application: `dispatch` and its acceptance vectors; it states no request, response or allocation bound |
+
+## Manifests and lock files
+
+`App.Model::reading` reads the unit's manifests to a `Structure` and the list of manifests it could not read
+(`Facets.Spdx::Unread`: the path and the grammar it does not parse as). The SPDX facet writes that list as its
+`DocumentComment`, so a manifest that fails to parse is reported, never read as empty; the packages it would
+have named are not listed. Each format is read by a LexLean model of its own grammar:
+
+| File | Reader | Grammar |
+| --- | --- | --- |
+| `Cargo.toml`, `Cargo.lock` | `App.Read.Toml`, `App.Read.Cargo` | TOML v1.0.0; Cargo's lock file `[[package]]` tables. The first `Cargo.toml` is the unit's own; each locked package's licence is the `package.license` of the carried `Cargo.toml` whose `package.name` and `package.version` are its own (a workspace member's manifest may inherit its version). A unit carries a dependency's manifest as one more `manifest` record (`host/unit.mjs --manifest`, under any path, such as `vendor/<crate>/Cargo.toml`). |
+| `package.json`, `package-lock.json` | `App.Read.Json`, `App.Read.Npm` | RFC 8259. Lock files v2 and v3 by their `packages` map; v1 by its `dependencies` tree, each entry at `node_modules/<name>` under its parent's path, its `requires` its dependencies, which resolve as Node resolves them, from the entry's own `node_modules` up. |
+| `yarn.lock` | `App.Read.Yarn` | yarn 1's lock file grammar as its parser (`src/lockfile/parse.js`) reads it: `#` comments, two-space indentation levels, quoted strings (JSON's), numbers, `true`/`false`, bare words, and an entry's keys joined by `,`, kept as one key `a, b` as yarn 2 writes it. A file that grammar refuses is read as YAML, as yarn 1 itself falls back, which reads yarn 2 and later's lock files. An entry's packages are its specs (`name@range`), a dependency resolves to the entry naming `name@range` or `name@npm:range`, and the root workspace (`@workspace:.`) and `__metadata` are not packages: the root is `package.json`. |
+| `pnpm-lock.yaml` | `App.Read.Yaml`, `App.Read.Pnpm` | pnpm's lock file formats 5.x, 6.0 and 9.0 (pnpm/spec, `lockfile/`): `/name/version_peers` keys before 6.0, `/name@version(peers)` in 6.0, and `name@version` with `snapshots` in 9.0. A dependency resolves to the first key of `/name/ref`, `/name@ref`, `name@ref` and `ref`; `link:` references are workspace links, not packages. |
+
+`App.Read.Yaml` reads the YAML 1.2 that pnpm and yarn write (js-yaml's block output): block mappings by
+indentation (spaces only, YAML 1.2 6.1), block sequences of scalars (also at their key's indentation), plain,
+single-quoted (`''` escapes a quote) and double-quoted scalars (the JSON subset of YAML's escapes), one-line flow
+mappings and sequences, `#` comments and a leading `---`. A plain scalar is resolved by the core schema's
+`null`/`~` and `true`/`false`; any other is its text. Anchors, aliases, tags, block scalars, multi-line scalars,
+complex keys and a second document are refused, so a file using them is reported, not misread.
 
 ## Building and running
 
@@ -219,6 +240,10 @@ Each one is derived from the input, or comes from a named source:
   `Text::everyByte`, and `byteAt`'s past-the-end answer is `noByte`, the first value past it. The decimal and hex bases are the
   lengths of `decimalGlyphs` and `hexGlyphs`, and a digit's value is its place in them. Base 64 (`App.Read.Npm`) uses
   its alphabet the same way: its quantum and split come from the byte range and the alphabet's length.
+* **Lock files.** A yarn 1 indentation level is the width of its two-space unit (`App.Read.Yarn::level`, the
+  bytes `"  "`), and pnpm keys packages `name@version` from the lock file version the spelling `6.0` names
+  (`App.Read.Pnpm::slashKeyed`). Every reader's fuel is its source's length plus one: each step reads at least
+  one byte, line, token or entry of it.
 * **Unicode.** `Text::utf8` derives RFC 3629's lead markers, continuation unit and length thresholds from the byte
   range alone. `\u` and `\U` escapes are read as `Text::shortEscape` and `longEscape` spell them, and the UTF-16
   surrogates are written as the spec writes them (`hexOf` of the bytes of `D800`). Offsets past a matched token are that token's length.

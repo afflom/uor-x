@@ -6,6 +6,13 @@
 \importmodule{UorXCore.Bits}
 \title{-}
 \begin{semanticmodule}
+structure{
+  name: Unread,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: path, type: Bytes}, {name: grammar, type: Bytes}]
+}
+
 definition{
   name: mediaType,
   parameters: [],
@@ -146,10 +153,37 @@ definition{
 }
 
 definition{
+  name: unreadLines,
+  parameters: [unread : (List Unread), after : (List Bytes)],
+  result: (List Bytes),
+  body: (match unread
+    | List.nil => after
+    | List.cons head tail => (cons (Facets.Text::line (Facets.Text::join (cons (project head path) (cons (UorXCore.Bits::bytes " does not parse as ") (cons (project head grammar) (cons (UorXCore.Bits::bytes ", so nothing it states is in this document") (nil Bytes))))))) (unreadLines tail after))),
+  recursive_argument: unread
+}
+
+definition{
+  name: comment,
+  parameters: [unread : (List Unread)],
+  result: Bytes,
+  body: (match unread
+    | List.nil => 0x
+    | List.cons head tail => (Facets.Text::field (UorXCore.Bits::bytes "DocumentComment") (Facets.Text::join (cons (UorXCore.Bits::bytes "<text>") (unreadLines unread (cons (UorXCore.Bits::bytes "</text>") (nil Bytes)))))))
+}
+
+definition{
+  name: document,
+  parameters: [structure : UorXCore.Structure::Structure, unread : (List Unread)],
+  result: Bytes,
+  body: (Facets.Text::join (cons (header structure) (cons (comment unread) (packageBlocks (project structure packages) 0 (cons (UorXCore.Bits::bytes "\n") (cons (describes structure) (relationships (project structure packages) 0))))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
   name: generate,
   parameters: [structure : UorXCore.Structure::Structure],
   result: Bytes,
-  body: (Facets.Text::join (cons (header structure) (packageBlocks (project structure packages) 0 (cons (UorXCore.Bits::bytes "\n") (cons (describes structure) (relationships (project structure packages) 0)))))),
+  body: (document structure (nil Unread)),
   axioms: [Quot.sound, propext]
 }
 

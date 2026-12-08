@@ -1,0 +1,199 @@
+\begin{lexlean}{App.Read.Pnpm}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Bits}
+\importmodule{UorXFacets.Facets.Text}
+\importmodule{UorXCore.Structure}
+\importmodule{App.Read.Json}
+\importmodule{App.Read.Npm}
+\title{-}
+\begin{semanticmodule}
+definition{
+  name: leadingFrom,
+  parameters: [text : Bytes, offset : Nat, fuel : Nat, value : Nat],
+  result: Nat,
+  body: (match fuel
+    | Nat.zero => value
+    | Nat.succ more => (let digit : Nat := (UorXFacets.Facets.Text::digitValue (UorXFacets.Facets.Text::decimalGlyphs) (UorXFacets.Facets.Text::byteAt text offset)); (if (digit <? (UorXFacets.Facets.Text::decimalBase)) then (leadingFrom text (offset + 1) more ((prim multiply value (UorXFacets.Facets.Text::decimalBase) : Nat) + digit)) else value))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: major,
+  parameters: [version : Bytes],
+  result: Nat,
+  body: (leadingFrom version 0 (prim length version : Nat) 0),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: slashKeyed,
+  parameters: [lock : (Option App.Read.Json::Json)],
+  result: Bool,
+  body: ((major (App.Read.Json::textOf (App.Read.Json::field lock (UorXCore.Bits::bytes "lockfileVersion")))) <? (major (UorXCore.Bits::bytes "6.0"))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: bare,
+  parameters: [key : Bytes],
+  result: Bytes,
+  body: (if (UorXFacets.Facets.Text::begins key (UorXCore.Bits::bytes "/")) then (UorXFacets.Facets.Text::rest key (prim length (UorXCore.Bits::bytes "/") : Nat)) else key)
+}
+
+definition{
+  name: before,
+  parameters: [text : Bytes, glyph : Bytes, from : Nat],
+  result: Bytes,
+  body: (match (UorXFacets.Facets.Text::findFrom text glyph from ((prim subtract (prim length text : Nat) from : Nat) + 1))
+    | Option.none => text
+    | Option.some place => (UorXFacets.Facets.Text::piece text 0 place))
+}
+
+definition{
+  name: unpeered,
+  parameters: [key : Bytes, slashed : Bool],
+  result: Bytes,
+  body: (let path : Bytes := (bare key); (if slashed then (match (App.Read.Npm::lastSlash path)
+      | Option.none => path
+      | Option.some place => (before path (UorXCore.Bits::bytes "_") place)) else (before path (UorXCore.Bits::bytes "(") 0)))
+}
+
+definition{
+  name: split,
+  parameters: [key : Bytes, slashed : Bool],
+  result: (Option Nat),
+  body: (let path : Bytes := (unpeered key slashed); (if slashed then (App.Read.Npm::lastSlash path) else (match (App.Read.Npm::lastOf path (UorXCore.Bits::bytes "@"))
+      | Option.none => (ctor Option.none [Nat])
+      | Option.some place => (if (place =? 0) then (ctor Option.none [Nat]) else (ctor Option.some [Nat] place)))))
+}
+
+definition{
+  name: keyName,
+  parameters: [key : Bytes, slashed : Bool],
+  result: Bytes,
+  body: (match (split key slashed)
+    | Option.none => (unpeered key slashed)
+    | Option.some place => (UorXFacets.Facets.Text::piece (unpeered key slashed) 0 place))
+}
+
+definition{
+  name: keyVersion,
+  parameters: [key : Bytes, slashed : Bool],
+  result: Bytes,
+  body: (match (split key slashed)
+    | Option.none => 0x
+    | Option.some place => (UorXFacets.Facets.Text::rest (unpeered key slashed) (place + 1)))
+}
+
+definition{
+  name: units,
+  parameters: [lock : (Option App.Read.Json::Json)],
+  result: (List (Bytes * App.Read.Json::Json)),
+  body: (match (App.Read.Json::membersOf (App.Read.Json::field lock (UorXCore.Bits::bytes "snapshots")))
+    | List.nil => (App.Read.Json::membersOf (App.Read.Json::field lock (UorXCore.Bits::bytes "packages")))
+    | List.cons head tail => (cons head tail))
+}
+
+definition{
+  name: reference,
+  parameters: [value : App.Read.Json::Json],
+  result: Bytes,
+  body: (let found : (Option App.Read.Json::Json) := (ctor Option.some [App.Read.Json::Json] value); (let pinned : Bytes := (App.Read.Json::textOf (App.Read.Json::field found (UorXCore.Bits::bytes "version"))); (if ((prim length pinned : Nat) =? 0) then (App.Read.Json::textOf found) else pinned)))
+}
+
+definition{
+  name: keyed,
+  parameters: [all : (List (Bytes * App.Read.Json::Json)), key : Bytes, index : Nat],
+  result: (Option Nat),
+  body: (match all
+    | List.nil => (ctor Option.none [Nat])
+    | List.cons head tail => (if (UorXFacets.Facets.Text::same (first head) key) then (ctor Option.some [Nat] index) else (keyed tail key (index + 1)))),
+  recursive_argument: all
+}
+
+definition{
+  name: firstKeyed,
+  parameters: [all : (List (Bytes * App.Read.Json::Json)), keys : (List Bytes)],
+  result: (Option Nat),
+  body: (match keys
+    | List.nil => (ctor Option.none [Nat])
+    | List.cons head tail => (match (keyed all head 1)
+      | Option.some index => (ctor Option.some [Nat] index)
+      | Option.none => (firstKeyed all tail))),
+  recursive_argument: keys
+}
+
+definition{
+  name: candidates,
+  parameters: [name : Bytes, pin : Bytes],
+  result: (List Bytes),
+  body: (cons (UorXFacets.Facets.Text::join (cons (UorXCore.Bits::bytes "/") (cons name (cons (UorXCore.Bits::bytes "/") (cons pin (nil Bytes)))))) (cons (UorXFacets.Facets.Text::join (cons (UorXCore.Bits::bytes "/") (cons name (cons (UorXCore.Bits::bytes "@") (cons pin (nil Bytes)))))) (cons (UorXFacets.Facets.Text::join (cons name (cons (UorXCore.Bits::bytes "@") (cons pin (nil Bytes))))) (cons pin (nil Bytes)))))
+}
+
+definition{
+  name: resolve,
+  parameters: [all : (List (Bytes * App.Read.Json::Json)), wanted : (List (Bytes * App.Read.Json::Json))],
+  result: (List Nat),
+  body: (match wanted
+    | List.nil => (nil Nat)
+    | List.cons head tail => (let pin : Bytes := (reference (second head)); (if (UorXFacets.Facets.Text::begins pin (UorXCore.Bits::bytes "link:")) then (resolve all tail) else (match (firstKeyed all (candidates (first head) pin))
+      | Option.none => (resolve all tail)
+      | Option.some index => (cons index (resolve all tail)))))),
+  recursive_argument: wanted
+}
+
+definition{
+  name: metadata,
+  parameters: [lock : (Option App.Read.Json::Json), unit : (Bytes * App.Read.Json::Json), slashed : Bool],
+  result: (Option App.Read.Json::Json),
+  body: (match (App.Read.Json::lookup (App.Read.Json::membersOf (App.Read.Json::field lock (UorXCore.Bits::bytes "packages"))) (unpeered (first unit) slashed))
+    | Option.some found => (ctor Option.some [App.Read.Json::Json] found)
+    | Option.none => (ctor Option.some [App.Read.Json::Json] (second unit)))
+}
+
+definition{
+  name: stated,
+  parameters: [entry : (Option App.Read.Json::Json), key : Bytes, otherwise : Bytes],
+  result: Bytes,
+  body: (let given : Bytes := (App.Read.Json::textOf (App.Read.Json::field entry key)); (if ((prim length given : Nat) =? 0) then otherwise else given))
+}
+
+definition{
+  name: toPackage,
+  parameters: [lock : (Option App.Read.Json::Json), all : (List (Bytes * App.Read.Json::Json)), unit : (Bytes * App.Read.Json::Json), slashed : Bool],
+  result: UorXCore.Structure::Package,
+  body: (let meta : (Option App.Read.Json::Json) := (metadata lock unit slashed); (let resolution : (Option App.Read.Json::Json) := (App.Read.Json::field meta (UorXCore.Bits::bytes "resolution")); (record UorXCore.Structure::Package {name := (stated meta (UorXCore.Bits::bytes "name") (keyName (first unit) slashed)), version := (stated meta (UorXCore.Bits::bytes "version") (keyVersion (first unit) slashed)), ecosystem := (ctor UorXCore.Structure::Ecosystem.npm), source := (App.Read.Json::textOf (App.Read.Json::field resolution (UorXCore.Bits::bytes "tarball"))), checksum := (App.Read.Npm::checksum (App.Read.Json::textOf (App.Read.Json::field resolution (UorXCore.Bits::bytes "integrity")))), license := 0x, dependencies := (resolve all (App.Read.Npm::requests (ctor Option.some [App.Read.Json::Json] (second unit)))), local := false}))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: toPackages,
+  parameters: [lock : (Option App.Read.Json::Json), all : (List (Bytes * App.Read.Json::Json)), items : (List (Bytes * App.Read.Json::Json)), slashed : Bool],
+  result: (List UorXCore.Structure::Package),
+  body: (match items
+    | List.nil => (nil UorXCore.Structure::Package)
+    | List.cons head tail => (cons (toPackage lock all head slashed) (toPackages lock all tail slashed))),
+  recursive_argument: items,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: importer,
+  parameters: [lock : (Option App.Read.Json::Json)],
+  result: (Option App.Read.Json::Json),
+  body: (match (App.Read.Json::field (App.Read.Json::field lock (UorXCore.Bits::bytes "importers")) (UorXCore.Bits::bytes "."))
+    | Option.some found => (ctor Option.some [App.Read.Json::Json] found)
+    | Option.none => lock)
+}
+
+definition{
+  name: structure,
+  parameters: [manifest : (Option App.Read.Json::Json), lock : (Option App.Read.Json::Json), namespace : Bytes, created : Bytes],
+  result: UorXCore.Structure::Structure,
+  body: (let all : (List (Bytes * App.Read.Json::Json)) := (units lock); (App.Read.Npm::fromManifest manifest (cons (App.Read.Npm::manifestPackage manifest (resolve all (App.Read.Npm::requests (importer lock)))) (toPackages lock all all (slashKeyed lock))) namespace created)),
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

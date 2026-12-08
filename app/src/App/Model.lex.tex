@@ -12,6 +12,10 @@
 \importmodule{App.Read.Cargo}
 \importmodule{App.Read.Npm}
 \importmodule{App.Read.Tsconfig}
+\importmodule{App.Read.Yaml}
+\importmodule{App.Read.Yarn}
+\importmodule{App.Read.Pnpm}
+\importmodule{UorXFacets.Facets.Spdx}
 \title{-}
 \begin{semanticmodule}
 structure{
@@ -35,25 +39,30 @@ structure{
   ]
 }
 
+structure{
+  name: Reading,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: structure, type: UorXCore.Structure::Structure}, {name: unread, type: (List UorXFacets.Facets.Spdx::Unread)}]
+}
+
 definition{
   name: baseName,
   parameters: [path : Bytes],
   result: Bytes,
   body: (match (App.Read.Npm::lastSlash path)
     | Option.none => path
-    | Option.some offset => (UorXFacets.Facets.Text::rest path (offset + (prim length (UorXCore.Bits::bytes "/") : Nat)))),
-  axioms: [Quot.sound, propext]
+    | Option.some offset => (UorXFacets.Facets.Text::rest path (offset + (prim length (UorXCore.Bits::bytes "/") : Nat))))
 }
 
 definition{
-  name: named,
+  name: manifestNamed,
   parameters: [manifests : (List Manifest), name : Bytes],
-  result: (Option Bytes),
+  result: (Option Manifest),
   body: (match manifests
-    | List.nil => (ctor Option.none [Bytes])
-    | List.cons head tail => (if (UorXFacets.Facets.Text::same (baseName (project head path)) name) then (ctor Option.some [Bytes] (project head content)) else (named tail name))),
-  recursive_argument: manifests,
-  axioms: [Quot.sound, propext]
+    | List.nil => (ctor Option.none [Manifest])
+    | List.cons head tail => (if (UorXFacets.Facets.Text::same (baseName (project head path)) name) then (ctor Option.some [Manifest] head) else (manifestNamed tail name))),
+  recursive_argument: manifests
 }
 
 definition{
@@ -82,24 +91,133 @@ definition{
 }
 
 definition{
-  name: tomlOf,
-  parameters: [source : (Option Bytes)],
-  result: (List App.Read.Toml::Table),
-  body: (match source
-    | Option.none => (nil App.Read.Toml::Table)
-    | Option.some text => (match (App.Read.Toml::read text)
-      | Option.none => (nil App.Read.Toml::Table)
-      | Option.some tables => tables)),
+  name: json,
+  parameters: [],
+  result: Bytes,
+  body: (UorXCore.Bits::bytes "JSON (RFC 8259)")
+}
+
+definition{
+  name: toml,
+  parameters: [],
+  result: Bytes,
+  body: (UorXCore.Bits::bytes "TOML v1.0.0")
+}
+
+definition{
+  name: yarnLockfile,
+  parameters: [],
+  result: Bytes,
+  body: (UorXCore.Bits::bytes "a yarn lockfile (yarn 1's v1 grammar, or the YAML 1.2 subset yarn 2 on writes)")
+}
+
+definition{
+  name: yaml,
+  parameters: [],
+  result: Bytes,
+  body: (UorXCore.Bits::bytes "the YAML 1.2 subset pnpm writes")
+}
+
+definition{
+  name: unreadAs,
+  parameters: [manifest : Manifest, grammar : Bytes],
+  result: (List UorXFacets.Facets.Spdx::Unread),
+  body: (cons (record UorXFacets.Facets.Spdx::Unread {path := (project manifest path), grammar := grammar}) (nil UorXFacets.Facets.Spdx::Unread))
+}
+
+definition{
+  name: crates,
+  parameters: [manifests : (List Manifest)],
+  result: (List (Manifest * (Option (List App.Read.Toml::Table)))),
+  body: (match manifests
+    | List.nil => (nil (Manifest * (Option (List App.Read.Toml::Table))))
+    | List.cons head tail => (if (UorXFacets.Facets.Text::same (baseName (project head path)) (UorXCore.Bits::bytes "Cargo.toml")) then (cons (head, (App.Read.Toml::read (project head content))) (crates tail)) else (crates tail))),
+  recursive_argument: manifests,
   axioms: [Quot.sound, propext]
 }
 
 definition{
-  name: jsonOf,
-  parameters: [source : (Option Bytes)],
-  result: (Option App.Read.Json::Json),
-  body: (match source
-    | Option.none => (ctor Option.none [App.Read.Json::Json])
-    | Option.some text => (App.Read.Json::read text)),
+  name: readCrates,
+  parameters: [items : (List (Manifest * (Option (List App.Read.Toml::Table))))],
+  result: (List (List App.Read.Toml::Table)),
+  body: (match items
+    | List.nil => (nil (List App.Read.Toml::Table))
+    | List.cons head tail => (match (second head)
+      | Option.none => (readCrates tail)
+      | Option.some tables => (cons tables (readCrates tail)))),
+  recursive_argument: items
+}
+
+definition{
+  name: unreadCrates,
+  parameters: [items : (List (Manifest * (Option (List App.Read.Toml::Table))))],
+  result: (List UorXFacets.Facets.Spdx::Unread),
+  body: (match items
+    | List.nil => (nil UorXFacets.Facets.Spdx::Unread)
+    | List.cons head tail => (match (second head)
+      | Option.none => (prim append (unreadAs (first head) (toml)) (unreadCrates tail) : (List UorXFacets.Facets.Spdx::Unread))
+      | Option.some tables => (unreadCrates tail))),
+  recursive_argument: items
+}
+
+definition{
+  name: rootCrate,
+  parameters: [items : (List (Manifest * (Option (List App.Read.Toml::Table))))],
+  result: (List App.Read.Toml::Table),
+  body: (match items
+    | List.nil => (nil App.Read.Toml::Table)
+    | List.cons head tail => (match (second head)
+      | Option.none => (nil App.Read.Toml::Table)
+      | Option.some tables => tables))
+}
+
+definition{
+  name: cargoLock,
+  parameters: [manifests : (List Manifest)],
+  result: ((List App.Read.Toml::Table) * (List UorXFacets.Facets.Spdx::Unread)),
+  body: (match (manifestNamed manifests (UorXCore.Bits::bytes "Cargo.lock"))
+    | Option.none => ((nil App.Read.Toml::Table), (nil UorXFacets.Facets.Spdx::Unread))
+    | Option.some lock => (match (App.Read.Toml::read (project lock content))
+      | Option.none => ((nil App.Read.Toml::Table), (unreadAs lock (toml)))
+      | Option.some tables => (tables, (nil UorXFacets.Facets.Spdx::Unread)))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: cargo,
+  parameters: [unit : Source],
+  result: Reading,
+  body: (let items : (List (Manifest * (Option (List App.Read.Toml::Table)))) := (crates (project unit manifests)); (let lock : ((List App.Read.Toml::Table) * (List UorXFacets.Facets.Spdx::Unread)) := (cargoLock (project unit manifests)); (record Reading {structure := (App.Read.Cargo::structure (rootCrate items) (first lock) (readCrates items) (namespace unit) (created unit)), unread := (prim append (unreadCrates items) (second lock) : (List UorXFacets.Facets.Spdx::Unread))}))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: npmRead,
+  parameters: [unit : Source, manifest : (Option App.Read.Json::Json), unread : (List UorXFacets.Facets.Spdx::Unread)],
+  result: Reading,
+  body: (let files : (List Manifest) := (project unit manifests); (match (manifestNamed files (UorXCore.Bits::bytes "package-lock.json"))
+    | Option.some lock => (match (App.Read.Json::read (project lock content))
+      | Option.some tree => (record Reading {structure := (App.Read.Npm::structure manifest (ctor Option.some [App.Read.Json::Json] tree) (prim length (project lock content) : Nat) (namespace unit) (created unit)), unread := unread})
+      | Option.none => (record Reading {structure := (App.Read.Npm::structure manifest (ctor Option.none [App.Read.Json::Json]) 0 (namespace unit) (created unit)), unread := (prim append unread (unreadAs lock (json)) : (List UorXFacets.Facets.Spdx::Unread))}))
+    | Option.none => (match (manifestNamed files (UorXCore.Bits::bytes "yarn.lock"))
+      | Option.some lock => (let tree : (Option App.Read.Json::Json) := (App.Read.Yarn::read (project lock content)); (record Reading {structure := (App.Read.Yarn::structure manifest tree (namespace unit) (created unit)), unread := (match tree
+        | Option.some found => unread
+        | Option.none => (prim append unread (unreadAs lock (yarnLockfile)) : (List UorXFacets.Facets.Spdx::Unread)))}))
+      | Option.none => (match (manifestNamed files (UorXCore.Bits::bytes "pnpm-lock.yaml"))
+        | Option.some lock => (let tree : (Option App.Read.Json::Json) := (App.Read.Yaml::read (project lock content)); (record Reading {structure := (App.Read.Pnpm::structure manifest tree (namespace unit) (created unit)), unread := (match tree
+          | Option.some found => unread
+          | Option.none => (prim append unread (unreadAs lock (yaml)) : (List UorXFacets.Facets.Spdx::Unread)))}))
+        | Option.none => (record Reading {structure := (App.Read.Npm::structure manifest (ctor Option.none [App.Read.Json::Json]) 0 (namespace unit) (created unit)), unread := unread}))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: npm,
+  parameters: [unit : Source, manifest : Manifest],
+  result: Reading,
+  body: (let tree : (Option App.Read.Json::Json) := (App.Read.Json::read (project manifest content)); (npmRead unit tree (match tree
+    | Option.some found => (nil UorXFacets.Facets.Spdx::Unread)
+    | Option.none => (unreadAs manifest (json))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -127,12 +245,20 @@ definition{
 definition{
   name: read,
   parameters: [unit : Source],
-  result: UorXCore.Structure::Structure,
-  body: (let files : (List Manifest) := (project unit manifests); (match (named files (UorXCore.Bits::bytes "Cargo.toml"))
-    | Option.some cargo => (App.Read.Cargo::structure (tomlOf (ctor Option.some [Bytes] cargo)) (tomlOf (named files (UorXCore.Bits::bytes "Cargo.lock"))) (namespace unit) (created unit))
-    | Option.none => (match (named files (UorXCore.Bits::bytes "package.json"))
-      | Option.some npm => (App.Read.Npm::structure (App.Read.Json::read npm) (jsonOf (named files (UorXCore.Bits::bytes "package-lock.json"))) (namespace unit) (created unit))
-      | Option.none => (project unit structure)))),
+  result: Reading,
+  body: (let files : (List Manifest) := (project unit manifests); (match (manifestNamed files (UorXCore.Bits::bytes "Cargo.toml"))
+    | Option.some root => (cargo unit)
+    | Option.none => (match (manifestNamed files (UorXCore.Bits::bytes "package.json"))
+      | Option.some manifest => (npm unit manifest)
+      | Option.none => (record Reading {structure := (project unit structure), unread := (nil UorXFacets.Facets.Spdx::Unread)})))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: reading,
+  parameters: [unit : Source],
+  result: Reading,
+  body: (let parsed : Reading := (read unit); (let fromManifests : UorXCore.Structure::Structure := (project parsed structure); (let given : UorXCore.Structure::Structure := (project unit structure); (record Reading {structure := (record UorXCore.Structure::Structure {name := (if ((prim length (project fromManifests name) : Nat) =? 0) then (project given name) else (project fromManifests name)), version := (if ((prim length (project fromManifests version) : Nat) =? 0) then (project given version) else (project fromManifests version)), namespace := (namespace unit), created := (created unit), root := (project fromManifests root), packages := (project fromManifests packages), targets := (appendTargets (project fromManifests targets) (tsTargets (project unit manifests))), modules := (project given modules), effects := (UorXCore.Census::hostCalls (project unit program)), tests := (project given tests)}), unread := (project parsed unread)})))),
   axioms: [Quot.sound, propext]
 }
 
@@ -140,7 +266,7 @@ definition{
   name: structure,
   parameters: [unit : Source],
   result: UorXCore.Structure::Structure,
-  body: (let fromManifests : UorXCore.Structure::Structure := (read unit); (let given : UorXCore.Structure::Structure := (project unit structure); (record UorXCore.Structure::Structure {name := (if ((prim length (project fromManifests name) : Nat) =? 0) then (project given name) else (project fromManifests name)), version := (if ((prim length (project fromManifests version) : Nat) =? 0) then (project given version) else (project fromManifests version)), namespace := (namespace unit), created := (created unit), root := (project fromManifests root), packages := (project fromManifests packages), targets := (appendTargets (project fromManifests targets) (tsTargets (project unit manifests))), modules := (project given modules), effects := (UorXCore.Census::hostCalls (project unit program)), tests := (project given tests)}))),
+  body: (project (reading unit) structure),
   axioms: [Quot.sound, propext]
 }
 \end{semanticmodule}

@@ -78,39 +78,34 @@ definition{
 }
 
 definition{
-  name: lastModulesFrom,
-  parameters: [path : Bytes, offset : Nat, fuel : Nat, found : (Option Nat)],
+  name: lastFrom,
+  parameters: [path : Bytes, glyph : Bytes, offset : Nat, fuel : Nat, found : (Option Nat)],
   result: (Option Nat),
   body: (match fuel
     | Nat.zero => found
-    | Nat.succ more => (if (UorXFacets.Facets.Text::beginsAt path (UorXCore.Bits::bytes "node_modules/") offset) then (lastModulesFrom path (offset + 1) more (ctor Option.some [Nat] offset)) else (lastModulesFrom path (offset + 1) more found))),
+    | Nat.succ more => (if (UorXFacets.Facets.Text::beginsAt path glyph offset) then (lastFrom path glyph (offset + 1) more (ctor Option.some [Nat] offset)) else (lastFrom path glyph (offset + 1) more found))),
   recursive_argument: fuel
+}
+
+definition{
+  name: lastOf,
+  parameters: [path : Bytes, glyph : Bytes],
+  result: (Option Nat),
+  body: (lastFrom path glyph 0 (prim length path : Nat) (ctor Option.none [Nat]))
 }
 
 definition{
   name: lastModules,
   parameters: [path : Bytes],
   result: (Option Nat),
-  body: (lastModulesFrom path 0 (prim length path : Nat) (ctor Option.none [Nat]))
-}
-
-definition{
-  name: lastSlashFrom,
-  parameters: [path : Bytes, offset : Nat, fuel : Nat, found : (Option Nat)],
-  result: (Option Nat),
-  body: (match fuel
-    | Nat.zero => found
-    | Nat.succ more => (if ((UorXFacets.Facets.Text::byteAt path offset) =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "/"))) then (lastSlashFrom path (offset + 1) more (ctor Option.some [Nat] offset)) else (lastSlashFrom path (offset + 1) more found))),
-  recursive_argument: fuel,
-  axioms: [Quot.sound, propext]
+  body: (lastOf path (UorXCore.Bits::bytes "node_modules/"))
 }
 
 definition{
   name: lastSlash,
   parameters: [path : Bytes],
   result: (Option Nat),
-  body: (lastSlashFrom path 0 (prim length path : Nat) (ctor Option.none [Nat])),
-  axioms: [Quot.sound, propext]
+  body: (lastOf path (UorXCore.Bits::bytes "/"))
 }
 
 definition{
@@ -173,20 +168,17 @@ definition{
 }
 
 definition{
-  name: appendNames,
-  parameters: [left : (List Bytes), right : (List Bytes)],
-  result: (List Bytes),
-  body: (match left
-    | List.nil => right
-    | List.cons head tail => (cons head (appendNames tail right))),
-  recursive_argument: left
+  name: requests,
+  parameters: [entry : (Option App.Read.Json::Json)],
+  result: (List (Bytes * App.Read.Json::Json)),
+  body: (prim append (App.Read.Json::membersOf (App.Read.Json::field entry (UorXCore.Bits::bytes "dependencies"))) (prim append (App.Read.Json::membersOf (App.Read.Json::field entry (UorXCore.Bits::bytes "optionalDependencies"))) (App.Read.Json::membersOf (App.Read.Json::field entry (UorXCore.Bits::bytes "devDependencies"))) : (List (Bytes * App.Read.Json::Json))) : (List (Bytes * App.Read.Json::Json)))
 }
 
 definition{
   name: dependencyNames,
   parameters: [entry : (Option App.Read.Json::Json)],
   result: (List Bytes),
-  body: (appendNames (App.Read.Json::keys (App.Read.Json::membersOf (App.Read.Json::field entry (UorXCore.Bits::bytes "dependencies")))) (appendNames (App.Read.Json::keys (App.Read.Json::membersOf (App.Read.Json::field entry (UorXCore.Bits::bytes "optionalDependencies")))) (App.Read.Json::keys (App.Read.Json::membersOf (App.Read.Json::field entry (UorXCore.Bits::bytes "devDependencies"))))))
+  body: (App.Read.Json::keys (requests entry))
 }
 
 definition{
@@ -209,16 +201,79 @@ definition{
 }
 
 definition{
-  name: structure,
-  parameters: [manifest : (Option App.Read.Json::Json), lock : (Option App.Read.Json::Json), namespace : Bytes, created : Bytes],
+  name: v1Entry,
+  parameters: [entry : App.Read.Json::Json],
+  result: App.Read.Json::Json,
+  body: (ctor App.Read.Json::Json.object (cons ((UorXCore.Bits::bytes "dependencies"), (ctor App.Read.Json::Json.object (App.Read.Json::membersOf (App.Read.Json::member entry (UorXCore.Bits::bytes "requires"))))) (App.Read.Json::membersOf (ctor Option.some [App.Read.Json::Json] entry))))
+}
+
+definition{
+  name: flatten,
+  parameters: [tree : (List (Bytes * App.Read.Json::Json)), from : Bytes, fuel : Nat, after : (List (Bytes * App.Read.Json::Json))],
+  result: (List (Bytes * App.Read.Json::Json)),
+  body: (match fuel
+    | Nat.zero => after
+    | Nat.succ more => (match tree
+      | List.nil => after
+      | List.cons head tail => (let path : Bytes := (candidate from (first head)); (cons (path, (v1Entry (second head))) (flatten (App.Read.Json::membersOf (App.Read.Json::member (second head) (UorXCore.Bits::bytes "dependencies"))) path more (flatten tail from more after)))))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: rootEntries,
+  parameters: [manifest : (Option App.Read.Json::Json), lock : (Option App.Read.Json::Json)],
+  result: (List (Bytes * App.Read.Json::Json)),
+  body: (match manifest
+    | Option.some entry => (cons (0x, entry) (nil (Bytes * App.Read.Json::Json)))
+    | Option.none => (match lock
+      | Option.none => (nil (Bytes * App.Read.Json::Json))
+      | Option.some entry => (cons (0x, entry) (nil (Bytes * App.Read.Json::Json)))))
+}
+
+definition{
+  name: lockMembers,
+  parameters: [manifest : (Option App.Read.Json::Json), lock : (Option App.Read.Json::Json), bound : Nat],
+  result: (List (Bytes * App.Read.Json::Json)),
+  body: (match (App.Read.Json::membersOf (App.Read.Json::field lock (UorXCore.Bits::bytes "packages")))
+    | List.cons head tail => (cons head tail)
+    | List.nil => (prim append (rootEntries manifest lock) (flatten (App.Read.Json::membersOf (App.Read.Json::field lock (UorXCore.Bits::bytes "dependencies"))) 0x (bound + 1) (nil (Bytes * App.Read.Json::Json))) : (List (Bytes * App.Read.Json::Json))))
+}
+
+definition{
+  name: declaredText,
+  parameters: [entry : (Option App.Read.Json::Json), lock : (Option App.Read.Json::Json), key : Bytes],
+  result: Bytes,
+  body: (let given : Bytes := (App.Read.Json::textOf (App.Read.Json::field entry key)); (if ((prim length given : Nat) =? 0) then (App.Read.Json::textOf (App.Read.Json::field lock key)) else given))
+}
+
+definition{
+  name: rooted,
+  parameters: [name : Bytes, version : Bytes, root : Nat, packages : (List UorXCore.Structure::Package), namespace : Bytes, created : Bytes],
   result: UorXCore.Structure::Structure,
-  body: (let rootName : Bytes := (if ((prim length (App.Read.Json::textOf (App.Read.Json::field manifest (UorXCore.Bits::bytes "name"))) : Nat) =? 0) then (App.Read.Json::textOf (App.Read.Json::field lock (UorXCore.Bits::bytes "name"))) else (App.Read.Json::textOf (App.Read.Json::field manifest (UorXCore.Bits::bytes "name")))); (let rootVersion : Bytes := (if ((prim length (App.Read.Json::textOf (App.Read.Json::field manifest (UorXCore.Bits::bytes "version"))) : Nat) =? 0) then (App.Read.Json::textOf (App.Read.Json::field lock (UorXCore.Bits::bytes "version"))) else (App.Read.Json::textOf (App.Read.Json::field manifest (UorXCore.Bits::bytes "version")))); (let members : (List (Bytes * App.Read.Json::Json)) := (match (App.Read.Json::membersOf (App.Read.Json::field lock (UorXCore.Bits::bytes "packages")))
-      | List.nil => (match manifest
-        | Option.none => (nil (Bytes * App.Read.Json::Json))
-        | Option.some entry => (cons (0x, entry) (nil (Bytes * App.Read.Json::Json))))
-      | List.cons head tail => (App.Read.Json::membersOf (App.Read.Json::field lock (UorXCore.Bits::bytes "packages")))); (record UorXCore.Structure::Structure {name := rootName, version := rootVersion, namespace := namespace, created := created, root := (match (keyIndex members 0x 0)
+  body: (record UorXCore.Structure::Structure {name := name, version := version, namespace := namespace, created := created, root := root, packages := packages, targets := (nil UorXCore.Structure::Target), modules := (nil UorXCore.Structure::Module), effects := (nil UorXCore.Structure::Effect), tests := (nil UorXCore.Structure::Test)})
+}
+
+definition{
+  name: manifestPackage,
+  parameters: [manifest : (Option App.Read.Json::Json), dependencies : (List Nat)],
+  result: UorXCore.Structure::Package,
+  body: (record UorXCore.Structure::Package {name := (App.Read.Json::textOf (App.Read.Json::field manifest (UorXCore.Bits::bytes "name"))), version := (App.Read.Json::textOf (App.Read.Json::field manifest (UorXCore.Bits::bytes "version"))), ecosystem := (ctor UorXCore.Structure::Ecosystem.npm), source := 0x, checksum := (ctor UorXCore.Structure::Checksum.none), license := (App.Read.Json::textOf (App.Read.Json::field manifest (UorXCore.Bits::bytes "license"))), dependencies := dependencies, local := true})
+}
+
+definition{
+  name: fromManifest,
+  parameters: [manifest : (Option App.Read.Json::Json), packages : (List UorXCore.Structure::Package), namespace : Bytes, created : Bytes],
+  result: UorXCore.Structure::Structure,
+  body: (rooted (App.Read.Json::textOf (App.Read.Json::field manifest (UorXCore.Bits::bytes "name"))) (App.Read.Json::textOf (App.Read.Json::field manifest (UorXCore.Bits::bytes "version"))) 0 packages namespace created)
+}
+
+definition{
+  name: structure,
+  parameters: [manifest : (Option App.Read.Json::Json), lock : (Option App.Read.Json::Json), bound : Nat, namespace : Bytes, created : Bytes],
+  result: UorXCore.Structure::Structure,
+  body: (let rootName : Bytes := (declaredText manifest lock (UorXCore.Bits::bytes "name")); (let rootVersion : Bytes := (declaredText manifest lock (UorXCore.Bits::bytes "version")); (let members : (List (Bytes * App.Read.Json::Json)) := (lockMembers manifest lock bound); (rooted rootName rootVersion (match (keyIndex members 0x 0)
       | Option.none => 0
-      | Option.some index => index), packages := (toPackages members members rootName rootVersion), targets := (nil UorXCore.Structure::Target), modules := (nil UorXCore.Structure::Module), effects := (nil UorXCore.Structure::Effect), tests := (nil UorXCore.Structure::Test)})))),
+      | Option.some index => index) (toPackages members members rootName rootVersion) namespace created)))),
   axioms: [Quot.sound, propext]
 }
 

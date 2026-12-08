@@ -11,7 +11,8 @@
 // Program for --language rust, a JavaScript Script) and the Structure; --tests names a (List Structure::Test) that
 // replaces the structure's tests. Each is packed by its type (host/packed.mjs), with every definition it names in
 // its place, so the unit carries values, not names. A --manifest is carried with its path, for the SPDX reader
-// (Cargo.toml, Cargo.lock, package.json, package-lock.json, tsconfig.json).
+// (Cargo.toml, Cargo.lock, package.json, package-lock.json, yarn.lock, pnpm-lock.yaml, tsconfig.json). The first
+// Cargo.toml is the unit's own; every further one is a dependency's, read for its licence (app/README.md).
 //
 // Format: "uor-x-unit 1\n", then records "<tag> <byte length>\n<payload>\n". The host appends `body`
 // records (library bodies) and `absent` records (paths no library holds) when a run asks for them

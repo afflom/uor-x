@@ -1,0 +1,366 @@
+\begin{lexlean}{App.Read.Yarn}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Bits}
+\importmodule{UorXFacets.Facets.Text}
+\importmodule{UorXCore.Structure}
+\importmodule{App.Read.Json}
+\importmodule{App.Read.Toml}
+\importmodule{App.Read.Yaml}
+\importmodule{App.Read.Npm}
+\title{-}
+\begin{semanticmodule}
+inductive{
+  name: Token,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: newline, fields: []},
+    {name: indent, fields: [Nat]},
+    {name: text, fields: [Bytes]},
+    {name: number, fields: [Bytes]},
+    {name: boolean, fields: [Bool]},
+    {name: colon, fields: []},
+    {name: comma, fields: []}
+  ]
+}
+
+definition{
+  name: level,
+  parameters: [],
+  result: Nat,
+  body: (prim length (UorXCore.Bits::bytes "  ") : Nat)
+}
+
+definition{
+  name: isDigit,
+  parameters: [byte : Nat],
+  result: Bool,
+  body: (App.Read.Yaml::among byte (UorXFacets.Facets.Text::decimalGlyphs))
+}
+
+definition{
+  name: startsBare,
+  parameters: [byte : Nat],
+  result: Bool,
+  body: ((((UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "a")) <=? byte) && (byte <=? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "z")))) || ((((UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "A")) <=? byte) && (byte <=? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "Z")))) || (App.Read.Yaml::among byte (UorXCore.Bits::bytes "/.-")))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: bareEnd,
+  parameters: [source : Bytes, offset : Nat, fuel : Nat],
+  result: Nat,
+  body: (match fuel
+    | Nat.zero => offset
+    | Nat.succ more => (let byte : Nat := (App.Read.Json::at source offset); (if ((byte =? (UorXFacets.Facets.Text::noByte)) || (App.Read.Yaml::among byte (UorXCore.Bits::bytes ": \n\r,"))) then offset else (bareEnd source (offset + 1) more)))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: digitsEnd,
+  parameters: [source : Bytes, offset : Nat, fuel : Nat],
+  result: Nat,
+  body: (match fuel
+    | Nat.zero => offset
+    | Nat.succ more => (if (isDigit (App.Read.Json::at source offset)) then (digitsEnd source (offset + 1) more) else offset)),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: reverseTokens,
+  parameters: [items : (List Token), out : (List Token)],
+  result: (List Token),
+  body: (match items
+    | List.nil => out
+    | List.cons head tail => (reverseTokens tail (cons head out))),
+  recursive_argument: items
+}
+
+definition{
+  name: tokens,
+  parameters: [source : Bytes, offset : Nat, fuel : Nat, afterNewline : Bool, out : (List Token)],
+  result: (Option (List Token)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(List Token)])
+    | Nat.succ more => (let size : Nat := (prim length source : Nat); (let byte : Nat := (App.Read.Json::at source offset); (if (byte =? (UorXFacets.Facets.Text::noByte)) then (ctor Option.some [(List Token)] (reverseTokens out (nil Token))) else (if (App.Read.Yaml::is byte (UorXCore.Bits::bytes "\n")) then (tokens source (offset + 1) more true (cons (ctor Token.newline) out)) else (if (App.Read.Yaml::is byte (UorXCore.Bits::bytes "\r")) then (tokens source (if (App.Read.Yaml::is (App.Read.Json::at source (offset + 1)) (UorXCore.Bits::bytes "\n")) then (offset + (prim length (UorXCore.Bits::bytes "\r\n") : Nat)) else (offset + 1)) more true (cons (ctor Token.newline) out)) else (if (App.Read.Yaml::is byte (UorXCore.Bits::bytes "#")) then (tokens source (App.Read.Toml::lineEnd source offset size) more false out) else (if (App.Read.Yaml::is byte (UorXCore.Bits::bytes " ")) then (if afterNewline then (let width : Nat := (prim subtract (App.Read.Yaml::spacesEnd source offset size) offset : Nat); (if ((prim remainder width (level) 0 : Nat) =? 0) then (tokens source (offset + width) more false (cons (ctor Token.indent (prim quotient width (level) 0 : Nat)) out)) else (ctor Option.none [(List Token)]))) else (tokens source (offset + 1) more false out)) else (if (App.Read.Yaml::is byte (UorXCore.Bits::bytes "\"")) then (match (App.Read.Json::readString source (offset + 1) size 0x)
+      | Option.none => (ctor Option.none [(List Token)])
+      | Option.some scanned => (tokens source (second scanned) more false (cons (ctor Token.text (first scanned)) out))) else (if (isDigit byte) then (let ended : Nat := (digitsEnd source offset size); (tokens source ended more false (cons (ctor Token.number (UorXFacets.Facets.Text::piece source offset (prim subtract ended offset : Nat))) out))) else (if (UorXFacets.Facets.Text::beginsAt source (UorXCore.Bits::bytes "true") offset) then (tokens source (offset + (prim length (UorXCore.Bits::bytes "true") : Nat)) more false (cons (ctor Token.boolean true) out)) else (if (UorXFacets.Facets.Text::beginsAt source (UorXCore.Bits::bytes "false") offset) then (tokens source (offset + (prim length (UorXCore.Bits::bytes "false") : Nat)) more false (cons (ctor Token.boolean false) out)) else (if (App.Read.Yaml::is byte (UorXCore.Bits::bytes ":")) then (tokens source (offset + 1) more false (cons (ctor Token.colon) out)) else (if (App.Read.Yaml::is byte (UorXCore.Bits::bytes ",")) then (tokens source (offset + 1) more false (cons (ctor Token.comma) out)) else (if (startsBare byte) then (let ended : Nat := (bareEnd source offset size); (tokens source ended more false (cons (ctor Token.text (UorXFacets.Facets.Text::piece source offset (prim subtract ended offset : Nat))) out))) else (ctor Option.none [(List Token)])))))))))))))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: valueOf,
+  parameters: [token : Token],
+  result: (Option App.Read.Json::Json),
+  body: (match token
+    | Token.newline => (ctor Option.none [App.Read.Json::Json])
+    | Token.indent depth => (ctor Option.none [App.Read.Json::Json])
+    | Token.text content => (ctor Option.some [App.Read.Json::Json] (ctor App.Read.Json::Json.text content))
+    | Token.number digits => (ctor Option.some [App.Read.Json::Json] (ctor App.Read.Json::Json.number digits))
+    | Token.boolean flag => (ctor Option.some [App.Read.Json::Json] (ctor App.Read.Json::Json.boolean flag))
+    | Token.colon => (ctor Option.none [App.Read.Json::Json])
+    | Token.comma => (ctor Option.none [App.Read.Json::Json]))
+}
+
+definition{
+  name: keysFrom,
+  parameters: [items : (List Token), key : Bytes, fuel : Nat],
+  result: (Option (Bytes * (List Token))),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(Bytes * (List Token))])
+    | Nat.succ more => (match items
+      | List.nil => (ctor Option.some [(Bytes * (List Token))] (key, items))
+      | List.cons head tail => (match head
+        | Token.comma => (match tail
+          | List.nil => (ctor Option.none [(Bytes * (List Token))])
+          | List.cons next after => (match next
+            | Token.text content => (keysFrom after (UorXFacets.Facets.Text::join (cons key (cons (UorXCore.Bits::bytes ", ") (cons content (nil Bytes))))) more)
+            | Token.newline => (ctor Option.none [(Bytes * (List Token))])
+            | Token.indent depth => (ctor Option.none [(Bytes * (List Token))])
+            | Token.number digits => (ctor Option.none [(Bytes * (List Token))])
+            | Token.boolean flag => (ctor Option.none [(Bytes * (List Token))])
+            | Token.colon => (ctor Option.none [(Bytes * (List Token))])
+            | Token.comma => (ctor Option.none [(Bytes * (List Token))])))
+        | Token.newline => (ctor Option.some [(Bytes * (List Token))] (key, items))
+        | Token.indent depth => (ctor Option.some [(Bytes * (List Token))] (key, items))
+        | Token.text content => (ctor Option.some [(Bytes * (List Token))] (key, items))
+        | Token.number digits => (ctor Option.some [(Bytes * (List Token))] (key, items))
+        | Token.boolean flag => (ctor Option.some [(Bytes * (List Token))] (key, items))
+        | Token.colon => (ctor Option.some [(Bytes * (List Token))] (key, items))))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: isIndent,
+  parameters: [items : (List Token)],
+  result: Bool,
+  body: (match items
+    | List.nil => false
+    | List.cons head tail => (match head
+      | Token.indent depth => true
+      | Token.newline => false
+      | Token.text content => false
+      | Token.number digits => false
+      | Token.boolean flag => false
+      | Token.colon => false
+      | Token.comma => false))
+}
+
+definition{
+  name: afterColon,
+  parameters: [items : (List Token)],
+  result: (Bool * (List Token)),
+  body: (match items
+    | List.nil => (false, items)
+    | List.cons head tail => (match head
+      | Token.colon => (true, tail)
+      | Token.newline => (false, items)
+      | Token.indent depth => (false, items)
+      | Token.text content => (false, items)
+      | Token.number digits => (false, items)
+      | Token.boolean flag => (false, items)
+      | Token.comma => (false, items)))
+}
+
+definition{
+  name: done,
+  parameters: [out : (List (Bytes * App.Read.Json::Json)), items : (List Token)],
+  result: (Option ((List (Bytes * App.Read.Json::Json)) * (List Token))),
+  body: (ctor Option.some [((List (Bytes * App.Read.Json::Json)) * (List Token))] ((App.Read.Json::reverseMembers out (nil (Bytes * App.Read.Json::Json))), items))
+}
+
+definition{
+  name: block,
+  parameters: [items : (List Token), depth : Nat, fuel : Nat, out : (List (Bytes * App.Read.Json::Json))],
+  result: (Option ((List (Bytes * App.Read.Json::Json)) * (List Token))),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [((List (Bytes * App.Read.Json::Json)) * (List Token))])
+    | Nat.succ more => (match items
+      | List.nil => (done out items)
+      | List.cons head tail => (match head
+        | Token.newline => (if (depth =? 0) then (block tail depth more out) else (let heldTail : (List Token) := tail; (match heldTail
+          | List.nil => (done out tail)
+          | List.cons next after => (match next
+            | Token.indent width => (if (width =? depth) then (block after depth more out) else (done out tail))
+            | Token.newline => (done out tail)
+            | Token.text content => (done out tail)
+            | Token.number digits => (done out tail)
+            | Token.boolean flag => (done out tail)
+            | Token.colon => (done out tail)
+            | Token.comma => (done out tail)))))
+        | Token.indent width => (if (width =? depth) then (block tail depth more out) else (done out items))
+        | Token.text key => (match (keysFrom tail key more)
+          | Option.none => (ctor Option.none [((List (Bytes * App.Read.Json::Json)) * (List Token))])
+          | Option.some keyed => (let colon : (Bool * (List Token)) := (afterColon (second keyed)); (let rest : (List Token) := (second colon); (match rest
+            | List.nil => (if (first colon) then (block rest depth more (cons ((first keyed), (ctor App.Read.Json::Json.object (nil (Bytes * App.Read.Json::Json)))) out)) else (ctor Option.none [((List (Bytes * App.Read.Json::Json)) * (List Token))]))
+            | List.cons value after => (match (valueOf value)
+              | Option.some found => (block after depth more (cons ((first keyed), found) out))
+              | Option.none => (if (first colon) then (match (block rest (depth + 1) more (nil (Bytes * App.Read.Json::Json)))
+                | Option.none => (ctor Option.none [((List (Bytes * App.Read.Json::Json)) * (List Token))])
+                | Option.some nested => (let placed : (List (Bytes * App.Read.Json::Json)) := (cons ((first keyed), (ctor App.Read.Json::Json.object (first nested))) out); (if ((0 <? depth) && (not (isIndent (second nested)))) then (done placed (second nested)) else (block (second nested) depth more placed)))) else (ctor Option.none [((List (Bytes * App.Read.Json::Json)) * (List Token))])))))))
+        | Token.number digits => (ctor Option.none [((List (Bytes * App.Read.Json::Json)) * (List Token))])
+        | Token.boolean flag => (ctor Option.none [((List (Bytes * App.Read.Json::Json)) * (List Token))])
+        | Token.colon => (ctor Option.none [((List (Bytes * App.Read.Json::Json)) * (List Token))])
+        | Token.comma => (ctor Option.none [((List (Bytes * App.Read.Json::Json)) * (List Token))])))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: readV1,
+  parameters: [source : Bytes],
+  result: (Option App.Read.Json::Json),
+  body: (match (tokens source 0 ((prim length source : Nat) + 1) false (nil Token))
+    | Option.none => (ctor Option.none [App.Read.Json::Json])
+    | Option.some items => (match (block items 0 ((prim length source : Nat) + 1) (nil (Bytes * App.Read.Json::Json)))
+      | Option.none => (ctor Option.none [App.Read.Json::Json])
+      | Option.some parsed => (match (second parsed)
+        | List.nil => (ctor Option.some [App.Read.Json::Json] (ctor App.Read.Json::Json.object (first parsed)))
+        | List.cons head tail => (ctor Option.none [App.Read.Json::Json])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: read,
+  parameters: [source : Bytes],
+  result: (Option App.Read.Json::Json),
+  body: (match (readV1 source)
+    | Option.some lock => (ctor Option.some [App.Read.Json::Json] lock)
+    | Option.none => (App.Read.Yaml::read source)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: specsFrom,
+  parameters: [key : Bytes, offset : Nat, fuel : Nat],
+  result: (List Bytes),
+  body: (match fuel
+    | Nat.zero => (nil Bytes)
+    | Nat.succ more => (let start : Nat := (App.Read.Yaml::blanksEnd key offset); (let size : Nat := (prim length key : Nat); (match (UorXFacets.Facets.Text::findFrom key (UorXCore.Bits::bytes ",") start ((prim subtract size start : Nat) + 1))
+      | Option.none => (cons (App.Read.Yaml::span key start size) (nil Bytes))
+      | Option.some comma => (cons (App.Read.Yaml::span key start comma) (specsFrom key (comma + 1) more)))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: specs,
+  parameters: [key : Bytes],
+  result: (List Bytes),
+  body: (specsFrom key 0 ((prim length key : Nat) + 1)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: specName,
+  parameters: [spec : Bytes],
+  result: Bytes,
+  body: (match (UorXFacets.Facets.Text::findFrom spec (UorXCore.Bits::bytes "@") 1 (prim length spec : Nat))
+    | Option.none => spec
+    | Option.some at => (UorXFacets.Facets.Text::piece spec 0 at))
+}
+
+definition{
+  name: nameOf,
+  parameters: [key : Bytes],
+  result: Bytes,
+  body: (match (specs key)
+    | List.nil => key
+    | List.cons head tail => (specName head)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: holds,
+  parameters: [items : (List Bytes), wanted : Bytes],
+  result: Bool,
+  body: (match items
+    | List.nil => false
+    | List.cons head tail => ((UorXFacets.Facets.Text::same head wanted) || (holds tail wanted))),
+  recursive_argument: items
+}
+
+definition{
+  name: indexOf,
+  parameters: [entries : (List (Bytes * App.Read.Json::Json)), wanted : Bytes, index : Nat],
+  result: (Option Nat),
+  body: (match entries
+    | List.nil => (ctor Option.none [Nat])
+    | List.cons head tail => (if (holds (specs (first head)) wanted) then (ctor Option.some [Nat] index) else (indexOf tail wanted (index + 1)))),
+  recursive_argument: entries,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: located,
+  parameters: [entries : (List (Bytes * App.Read.Json::Json)), name : Bytes, range : Bytes],
+  result: (Option Nat),
+  body: (match (indexOf entries (UorXFacets.Facets.Text::join (cons name (cons (UorXCore.Bits::bytes "@") (cons range (nil Bytes))))) 1)
+    | Option.some index => (ctor Option.some [Nat] index)
+    | Option.none => (indexOf entries (UorXFacets.Facets.Text::join (cons name (cons (UorXCore.Bits::bytes "@npm:") (cons range (nil Bytes))))) 1)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: resolve,
+  parameters: [entries : (List (Bytes * App.Read.Json::Json)), wanted : (List (Bytes * App.Read.Json::Json))],
+  result: (List Nat),
+  body: (match wanted
+    | List.nil => (nil Nat)
+    | List.cons head tail => (match (located entries (first head) (App.Read.Json::textOf (ctor Option.some [App.Read.Json::Json] (second head))))
+      | Option.none => (resolve entries tail)
+      | Option.some index => (cons index (resolve entries tail)))),
+  recursive_argument: wanted,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: isRoot,
+  parameters: [entry : (Bytes * App.Read.Json::Json)],
+  result: Bool,
+  body: ((UorXFacets.Facets.Text::same (first entry) (UorXCore.Bits::bytes "__metadata")) || (UorXFacets.Facets.Text::ends (App.Read.Json::textOf (App.Read.Json::member (second entry) (UorXCore.Bits::bytes "resolution"))) (UorXCore.Bits::bytes "@workspace:.")))
+}
+
+definition{
+  name: listed,
+  parameters: [members : (List (Bytes * App.Read.Json::Json))],
+  result: (List (Bytes * App.Read.Json::Json)),
+  body: (match members
+    | List.nil => (nil (Bytes * App.Read.Json::Json))
+    | List.cons head tail => (if (isRoot head) then (listed tail) else (cons head (listed tail)))),
+  recursive_argument: members
+}
+
+definition{
+  name: toPackage,
+  parameters: [all : (List (Bytes * App.Read.Json::Json)), entry : (Bytes * App.Read.Json::Json)],
+  result: UorXCore.Structure::Package,
+  body: (let found : (Option App.Read.Json::Json) := (ctor Option.some [App.Read.Json::Json] (second entry)); (record UorXCore.Structure::Package {name := (nameOf (first entry)), version := (App.Read.Json::textOf (App.Read.Json::field found (UorXCore.Bits::bytes "version"))), ecosystem := (ctor UorXCore.Structure::Ecosystem.npm), source := (App.Read.Json::textOf (App.Read.Json::field found (UorXCore.Bits::bytes "resolved"))), checksum := (App.Read.Npm::checksum (App.Read.Json::textOf (App.Read.Json::field found (UorXCore.Bits::bytes "integrity")))), license := 0x, dependencies := (resolve all (App.Read.Npm::requests found)), local := ((UorXFacets.Facets.Text::same (App.Read.Json::textOf (App.Read.Json::field found (UorXCore.Bits::bytes "linkType"))) (UorXCore.Bits::bytes "soft")) || (match (UorXFacets.Facets.Text::find (App.Read.Json::textOf (App.Read.Json::field found (UorXCore.Bits::bytes "resolution"))) (UorXCore.Bits::bytes "@workspace:"))
+      | Option.none => false
+      | Option.some at => true))})),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: toPackages,
+  parameters: [all : (List (Bytes * App.Read.Json::Json)), items : (List (Bytes * App.Read.Json::Json))],
+  result: (List UorXCore.Structure::Package),
+  body: (match items
+    | List.nil => (nil UorXCore.Structure::Package)
+    | List.cons head tail => (cons (toPackage all head) (toPackages all tail))),
+  recursive_argument: items,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: structure,
+  parameters: [manifest : (Option App.Read.Json::Json), lock : (Option App.Read.Json::Json), namespace : Bytes, created : Bytes],
+  result: UorXCore.Structure::Structure,
+  body: (let all : (List (Bytes * App.Read.Json::Json)) := (listed (App.Read.Json::membersOf lock)); (App.Read.Npm::fromManifest manifest (cons (App.Read.Npm::manifestPackage manifest (resolve all (App.Read.Npm::requests manifest))) (toPackages all all)) namespace created)),
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

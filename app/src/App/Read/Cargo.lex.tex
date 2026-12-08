@@ -116,20 +116,37 @@ definition{
 }
 
 definition{
+  name: describes,
+  parameters: [crate : (List App.Read.Toml::Table), package : Locked],
+  result: Bool,
+  body: (let declared : (List (Bytes * App.Read.Json::Json)) := (App.Read.Toml::table crate (cons (UorXCore.Bits::bytes "package") (nil Bytes))); ((UorXFacets.Facets.Text::same (text declared (UorXCore.Bits::bytes "name")) (project package name)) && ((UorXFacets.Facets.Text::same (text declared (UorXCore.Bits::bytes "version")) (project package version)) || (((prim length (text declared (UorXCore.Bits::bytes "version")) : Nat) =? 0) && ((prim length (project package source) : Nat) =? 0)))))
+}
+
+definition{
+  name: licenseOf,
+  parameters: [crates : (List (List App.Read.Toml::Table)), package : Locked],
+  result: Bytes,
+  body: (match crates
+    | List.nil => 0x
+    | List.cons head tail => (if (describes head package) then (text (App.Read.Toml::table head (cons (UorXCore.Bits::bytes "package") (nil Bytes))) (UorXCore.Bits::bytes "license")) else (licenseOf tail package))),
+  recursive_argument: crates
+}
+
+definition{
   name: toPackage,
-  parameters: [all : (List Locked), package : Locked, rootName : Bytes, rootLicense : Bytes],
+  parameters: [all : (List Locked), package : Locked, crates : (List (List App.Read.Toml::Table))],
   result: UorXCore.Structure::Package,
-  body: (record UorXCore.Structure::Package {name := (project package name), version := (project package version), ecosystem := (ctor UorXCore.Structure::Ecosystem.cargo), source := (download package), checksum := (if ((prim length (project package checksum) : Nat) =? 0) then (ctor UorXCore.Structure::Checksum.none) else (ctor UorXCore.Structure::Checksum.sha256 (project package checksum))), license := (if (((prim length (project package source) : Nat) =? 0) && (UorXFacets.Facets.Text::same (project package name) rootName)) then rootLicense else 0x), dependencies := (resolve all (project package dependencies)), local := ((prim length (project package source) : Nat) =? 0)}),
+  body: (record UorXCore.Structure::Package {name := (project package name), version := (project package version), ecosystem := (ctor UorXCore.Structure::Ecosystem.cargo), source := (download package), checksum := (if ((prim length (project package checksum) : Nat) =? 0) then (ctor UorXCore.Structure::Checksum.none) else (ctor UorXCore.Structure::Checksum.sha256 (project package checksum))), license := (licenseOf crates package), dependencies := (resolve all (project package dependencies)), local := ((prim length (project package source) : Nat) =? 0)}),
   axioms: [Quot.sound, propext]
 }
 
 definition{
   name: toPackages,
-  parameters: [all : (List Locked), items : (List Locked), rootName : Bytes, rootLicense : Bytes],
+  parameters: [all : (List Locked), items : (List Locked), crates : (List (List App.Read.Toml::Table))],
   result: (List UorXCore.Structure::Package),
   body: (match items
     | List.nil => (nil UorXCore.Structure::Package)
-    | List.cons head tail => (cons (toPackage all head rootName rootLicense) (toPackages all tail rootName rootLicense))),
+    | List.cons head tail => (cons (toPackage all head crates) (toPackages all tail crates))),
   recursive_argument: items,
   axioms: [Quot.sound, propext]
 }
@@ -187,11 +204,11 @@ definition{
 
 definition{
   name: structure,
-  parameters: [manifest : (List App.Read.Toml::Table), lock : (List App.Read.Toml::Table), namespace : Bytes, created : Bytes],
+  parameters: [manifest : (List App.Read.Toml::Table), lock : (List App.Read.Toml::Table), crates : (List (List App.Read.Toml::Table)), namespace : Bytes, created : Bytes],
   result: UorXCore.Structure::Structure,
   body: (let package : (List (Bytes * App.Read.Json::Json)) := (App.Read.Toml::table manifest (cons (UorXCore.Bits::bytes "package") (nil Bytes))); (let rootName : Bytes := (text package (UorXCore.Bits::bytes "name")); (let fromLock : (List Locked) := (lockedAll (App.Read.Toml::tables lock (cons (UorXCore.Bits::bytes "package") (nil Bytes)))); (let all : (List Locked) := (match fromLock
       | List.nil => (manifestOnly manifest)
-      | List.cons head tail => fromLock); (record UorXCore.Structure::Structure {name := rootName, version := (text package (UorXCore.Bits::bytes "version")), namespace := namespace, created := created, root := (rootIndex all rootName 0), packages := (toPackages all all rootName (text package (UorXCore.Bits::bytes "license"))), targets := (targets manifest), modules := (nil UorXCore.Structure::Module), effects := (nil UorXCore.Structure::Effect), tests := (nil UorXCore.Structure::Test)}))))),
+      | List.cons head tail => fromLock); (record UorXCore.Structure::Structure {name := rootName, version := (text package (UorXCore.Bits::bytes "version")), namespace := namespace, created := created, root := (rootIndex all rootName 0), packages := (toPackages all all crates), targets := (targets manifest), modules := (nil UorXCore.Structure::Module), effects := (nil UorXCore.Structure::Effect), tests := (nil UorXCore.Structure::Test)}))))),
   axioms: [Quot.sound, propext]
 }
 \end{semanticmodule}

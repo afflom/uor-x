@@ -103,7 +103,7 @@ definition{
   name: spdxOf,
   parameters: [unit : App.Model::Source],
   result: Bytes,
-  body: (UorXFacets.Facets.Spdx::generate (App.Model::structure unit)),
+  body: (let described : App.Model::Reading := (App.Model::reading unit); (UorXFacets.Facets.Spdx::document (project described structure) (project described unread))),
   axioms: [Quot.sound, propext]
 }
 

@@ -127,7 +127,7 @@ Order, from the dependencies: X1, X2, X3, then the rest.
 ## T. Tools and outputs
 
 - [ ] T1 `rust/frontend/src/embed.rs` `rename_strings` is a hand text scanner over printed terms. Replace it with renaming on the structured term as part of C3.
-- [ ] T2 SPDX reads npm lockfile v1, yarn.lock, pnpm-lock.yaml and non-root Cargo licences, and reports a manifest that fails to parse instead of reading it as empty.
+- [x] T2 SPDX reads npm lockfile v1, yarn.lock, pnpm-lock.yaml and non-root Cargo licences, and reports a manifest that fails to parse instead of reading it as empty.
 - [ ] T3 LexLean ask 1, observed axiom sets in a failed verify's JSON (docs/lexlean-asks.md).
 - [ ] T4 LexLean ask 2, a titles glossary for source packages (docs/lexlean-asks.md).
 - [x] T5 Publishing: catalog pins, verdant-x OPFS and IPNS (with B5). Done: `app/host/blocks/publish.mjs` (raw BLAKE3-CID blocks, a `uor-x/published/1` manifest and CAR for IPFS; IPNS record room derived in `ipns.mjs` as 6,287 bytes, so 4 KiB frames; prism-code's `opfsStore`; catalog pins).
