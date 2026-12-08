@@ -61,7 +61,11 @@ fn the_core_bool_fixture_is_reproduced_byte_for_byte() {
     let module = format!("CoreMir.{}{}", name[..1].to_uppercase(), &name[1..]);
     assert_eq!(file, format!("{}.lex.tex", module.replace('.', "/")));
     let part = std::fs::read_to_string(src.join(&file)).unwrap();
-    assert!(part.contains("\\useglossary{lexlean.std.nat@1.2.0}\n\\importmodule{Mir}\n\\title{Natural number addition}\n"));
+    // uor-x's frame: its glossaries and title (tools/module.toml), no UORust glossary.
+    let frame: toml::Table =
+        toml::from_str(&std::fs::read_to_string(here.join("../../tools/module.toml")).unwrap()).unwrap();
+    let title = frame["title"].as_str().unwrap();
+    assert!(part.contains(&format!("\\importmodule{{Mir}}\n\\title{{{title}}}\n")));
     assert!(!part.contains("uorust.mir"));
     let identity = std::fs::read_to_string(src.join("CoreBoolIdentity.lex.tex")).unwrap();
     assert!(identity.contains(&format!("\\importmodule{{{module}}}\n")));
