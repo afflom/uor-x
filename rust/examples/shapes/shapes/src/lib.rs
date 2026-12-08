@@ -47,3 +47,8 @@ pub fn larger_rect(a: Rect, b: Rect) -> u32 {
 pub fn tile(side: u32, parts: u32) -> u32 {
     measure::share(Square(side).measure(), parts)
 }
+
+/// A square's perimeter, counted by measure's generic `times`.
+pub fn perimeter(side: u32) -> u32 {
+    measure::times(&Square(side), 4) / side
+}

@@ -24,7 +24,27 @@ impl<T> Pair<T> {
     }
 }
 
+/// A pair measures as its two sizes together: the trait called at the generic type, in a generic impl of the trait.
+impl<T: Measure> Measure for Pair<T> {
+    fn measure(&self) -> u32 {
+        self.a.measure() + self.b.measure()
+    }
+}
+
 /// A size shared in `parts`: panics when there are none.
 pub fn share(size: u32, parts: u32) -> u32 {
     size / parts
+}
+
+/// A value's size counted `times` over, whatever its type: the trait called at the generic type, panicking when the
+/// total overflows a u32.
+pub fn times<T: Measure>(value: &T, times: u32) -> u32 {
+    value.measure() * times
+}
+
+/// The larger size of two values, whatever their type: through `times`, so the generic type reaches the trait call
+/// through another generic body.
+pub fn larger<T: Measure>(a: &T, b: &T) -> u32 {
+    let (x, y) = (times(a, 1), times(b, 1));
+    pick(x >= y, x, y)
 }

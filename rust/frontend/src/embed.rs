@@ -469,6 +469,45 @@ pub(crate) struct Embedded {
     pub(crate) sites: Vec<Site>,
     /// Its key in the program.
     pub(crate) key: String,
+    /// What its instances are written from, where a trait's method it calls
+    /// at its generic parameters leaves it to each instance ([`Open`]).
+    pub(crate) open: Option<Open>,
+}
+
+/// A body whose calls its generic parameters leave open: a trait's method at
+/// a type they name (`<T as Measure>::measure`), or a body of that kind at
+/// bindings naming them. Each instance of it ([`monomorphize`]) is its term
+/// with its calls written for that instance's bindings, as rustc's
+/// `Instance` is a body at its generic arguments.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Open {
+    /// Its term, each call's token unwritten.
+    pub(crate) raw: String,
+    /// Its calls: each body's and each left open.
+    pub(crate) sites: Vec<Site>,
+    /// Each call as its polymorphic term writes it, by token.
+    pub(crate) calls: BTreeMap<String, Call>,
+}
+
+/// A call as a body's term writes it: the callee's constructor, the path
+/// it names (or the dictionary's name), and the generics it supplies.
+#[derive(Clone, Debug)]
+pub(crate) struct Call {
+    kind: &'static str,
+    path: String,
+    generics: Option<Vec<String>>,
+}
+
+impl Call {
+    fn term(&self) -> String {
+        match &self.generics {
+            None => mir_ctor(self.kind, &[mir_string(&self.path)]),
+            Some(g) => mir_ctor(
+                self.kind,
+                &[mir_string(&self.path), term_list(g, &mir_name("Generic"))],
+            ),
+        }
+    }
 }
 
 /// What a body leaves to its instance: a type's layout or a count, as the
@@ -494,6 +533,10 @@ pub(crate) struct Site {
     /// bindings are its trait's `Self` (`<T as Trait>::C`), or none for a
     /// part of the body, which shares the body's parameters.
     pub(crate) constant: bool,
+    /// Whether the call is a trait's method at a type the body's generic
+    /// parameters name, which no body answers but at an instance: its
+    /// callee is the dictionary's name for it, as MIR prints it.
+    pub(crate) bound: bool,
 }
 
 /// The evaluator, which the embedding began by reading
@@ -1973,6 +2016,7 @@ impl Cx<'_> {
             args: Vec::new(),
             dest: String::new(),
             constant: true,
+            bound: false,
         });
         token
     }
@@ -3160,6 +3204,7 @@ impl Cx<'_> {
                                 args: args.iter().map(|a| arg_type(body, a)).collect(),
                                 dest: place_type(body, destination).unwrap_or_default(),
                                 constant: false,
+                                bound: false,
                             });
                             token
                         }
@@ -3345,7 +3390,34 @@ impl Cx<'_> {
                         }
                         Callee::Bound(n) => {
                             e.bound.insert(n.clone());
-                            mir_ctor("Callee.bound", &[mir_string(&n)])
+                            // A trait's method at a type the body's generic
+                            // parameters name: a call each instance binds.
+                            let args: Vec<Option<String>> = args.iter().map(|a| arg_type(body, a)).collect();
+                            let dest = place_type(body, destination).unwrap_or_default();
+                            let generic = args
+                                .iter()
+                                .flatten()
+                                .chain([&dest])
+                                .any(|t| !self.parameters(t).is_empty());
+                            if generic && n == *callee {
+                                let token = format!(
+                                    "\u{1}{}#{}#{n}#{callee}\u{1}",
+                                    self.key.borrow(),
+                                    self.sites.borrow().len()
+                                );
+                                self.sites.borrow_mut().push(Site {
+                                    token: token.clone(),
+                                    callee: n,
+                                    text: callee.clone(),
+                                    args,
+                                    dest,
+                                    constant: false,
+                                    bound: true,
+                                });
+                                token
+                            } else {
+                                mir_ctor("Callee.bound", &[mir_string(&n)])
+                            }
                         }
                     },
                 };
@@ -4613,51 +4685,45 @@ fn instances(
         let mine = slots.get(&e.key).cloned().unwrap_or_default();
         for site in &e.sites {
             let open = slots.get(&site.callee).cloned().unwrap_or_default();
-            let term = if open.is_empty() && site.constant {
-                mir_ctor(
-                    "Callee.constant",
-                    &[
-                        mir_string(&site.callee),
-                        term_list(&[], &mir_name("Generic")),
-                    ],
-                )
+            let kind = if site.bound {
+                "Callee.bound"
+            } else if site.constant {
+                "Callee.constant"
             } else if open.is_empty() {
-                mir_ctor("Callee.body", &[mir_string(&site.callee)])
+                "Callee.body"
+            } else {
+                "Callee.instance"
+            };
+            let generics = if site.bound || (open.is_empty() && !site.constant) {
+                None
             } else {
                 let bound = bind(site);
-                let generics: Vec<String> = open
-                    .iter()
-                    .map(|slot| match at(slot, &bound) {
-                        At::Fixed(g) => g,
-                        At::Caller(s) => mir_ctor(
-                            "Generic.slot",
-                            &[mine
-                                .iter()
-                                .position(|m| *m == s)
-                                .unwrap_or_default()
-                                .to_string()],
-                        ),
-                        At::Unknown(t) => {
-                            if matches!(slot, Slot::Layout(_)) {
-                                unread.insert(t.clone());
+                Some(
+                    open.iter()
+                        .map(|slot| match at(slot, &bound) {
+                            At::Fixed(g) => g,
+                            At::Caller(s) => mir_ctor(
+                                "Generic.slot",
+                                &[mine
+                                    .iter()
+                                    .position(|m| *m == s)
+                                    .unwrap_or_default()
+                                    .to_string()],
+                            ),
+                            At::Unknown(t) => {
+                                if matches!(slot, Slot::Layout(_)) {
+                                    unread.insert(t.clone());
+                                }
+                                mir_ctor("Generic.unknown", &[mir_string(&t)])
                             }
-                            mir_ctor("Generic.unknown", &[mir_string(&t)])
-                        }
-                    })
-                    .collect();
-                mir_ctor(
-                    if site.constant {
-                        "Callee.constant"
-                    } else {
-                        "Callee.instance"
-                    },
-                    &[
-                        mir_string(&site.callee),
-                        term_list(&generics, &mir_name("Generic")),
-                    ],
+                        })
+                        .collect(),
                 )
             };
-            out.insert(site.token.clone(), term);
+            out.insert(
+                site.token.clone(),
+                Call { kind, path: site.callee.clone(), generics },
+            );
         }
     }
     (out, unread, slots)
@@ -4665,13 +4731,13 @@ fn instances(
 
 /// [`instances`]' answer.
 type Instances = (
-    BTreeMap<String, String>,
+    BTreeMap<String, Call>,
     BTreeSet<String>,
     BTreeMap<String, Vec<Slot>>,
 );
 
 /// A body's term with each call's token written as its callee.
-fn write_callees(term: &str, callees: &BTreeMap<String, String>) -> String {
+fn write_callees(term: &str, callees: &BTreeMap<String, Call>) -> String {
     let mut out = String::with_capacity(term.len());
     let mut rest = term;
     while let Some(at) = rest.find('\u{1}') {
@@ -4679,11 +4745,322 @@ fn write_callees(term: &str, callees: &BTreeMap<String, String>) -> String {
         let after = &rest[at + 1..];
         let end = after.find('\u{1}').unwrap_or(after.len());
         let token = &rest[at..at + end + 2];
-        out.push_str(callees.get(token).map_or(token, String::as_str));
+        match callees.get(token) {
+            Some(call) => out.push_str(&call.term()),
+            None => out.push_str(token),
+        }
         rest = &after[(end + 1).min(after.len())..];
     }
     out.push_str(rest);
     out
+}
+
+/// One instance [`monomorphize`] writes: the body it is of, its κ and its
+/// embedded body (its key the instance's).
+pub(crate) struct Made {
+    of: String,
+    kappa: String,
+    body: Embedded,
+}
+
+/// [`monomorphize`]'s answer: each open body of the program's own, what its
+/// instances are written from; the instances; and the calls of the
+/// program's own bodies that call an instance, by token.
+struct Mono {
+    open: BTreeMap<String, Open>,
+    made: Vec<Made>,
+    calls: BTreeMap<String, Call>,
+}
+
+/// How an instance writes one call of the body it is of.
+enum Plan {
+    /// As the body writes it.
+    Keep,
+    /// A trait's method resolved at the instance's bindings: the body that
+    /// answers it, the instance of that body it calls where one is made,
+    /// and its generics.
+    Resolved { target: String, instance: Option<String>, generics: Vec<String> },
+    /// A call of an open body at bindings the instance's fix: that body's
+    /// instance.
+    Instance(String),
+}
+
+/// The instances of the program's open bodies ([`Open`]) that its calls
+/// reach at bindings no generic parameter is left in, as rustc
+/// monomorphizes a call of a generic body: each instance is the open body's
+/// term with each trait method it calls at its parameters resolved, at the
+/// instance's bindings, to the body that answers it (`<T as
+/// Measure>::measure` at `T = Rect` to `<Rect as Measure>::measure`'s body),
+/// and each open body it calls at its parameters called at its instance.
+/// An instance is keyed by the open body's key and its bindings
+/// (`measure::times::<Square>`); it is made only where it resolves a trait's
+/// method, itself or through an instance it calls, and is otherwise the open
+/// body itself. An instance's generics are the open body's slots, so a call
+/// of it supplies what a call of the open body would. The bindings an
+/// instance nests no deeper than the deepest type the program prints.
+fn monomorphize(
+    cx: &Cx<'_>,
+    link: &crate::mir::link::CoreLink,
+    linked: &[(&str, &crate::mir::link::CoreLink)],
+    every: &BTreeMap<String, (String, Embedded)>,
+    calls: &BTreeMap<String, Call>,
+    slots: &BTreeMap<String, Vec<Slot>>,
+) -> Mono {
+    let deepest = link.locals.iter().map(|t| nesting(t)).max().unwrap_or_default();
+    // The link a key's body is linked by, with the name of its library.
+    let link_of = |key: &str| {
+        linked
+            .iter()
+            .find(|(k, _)| key.starts_with(&format!("{k}::")))
+            .map_or((link, None), |(k, l)| (*l, Some(*k)))
+    };
+    // The bindings of a call's callee: by the link of the body that makes
+    // the call where that is a library's (its calls print its own paths),
+    // else by the link of the callee's library, the call's path without
+    // that library's name.
+    let bindings = |owner: &str, site: &Site| -> Vec<(String, String)> {
+        let (l, text) = match link_of(owner) {
+            (l, Some(_)) => (l, site.text.as_str()),
+            (_, None) => match link_of(&site.callee) {
+                (l, Some(k)) => (l, site.text.strip_prefix(&format!("{k}::")).unwrap_or(&site.text)),
+                (l, None) => (l, site.text.as_str()),
+            },
+        };
+        l.instance(text, &site.args, &site.dest).map(|i| i.bound).unwrap_or_default()
+    };
+    let generic = |t: &str| !cx.parameters(t).is_empty();
+    // Whether a call names a generic parameter: in its path's arguments, its
+    // arguments' types or its destination's.
+    let generic_call = |s: &Site| {
+        generic(&s.text) || s.args.iter().flatten().chain([&s.dest]).any(|t| generic(t))
+    };
+    let fixed = |b: &[(String, String)]| {
+        !b.is_empty() && b.iter().all(|(_, v)| !generic(v) && nesting(v) <= deepest)
+    };
+    // The program's own bodies' calls, and the open library bodies'.
+    let own: BTreeMap<&str, (&str, &[Site])> = every
+        .iter()
+        .filter(|(_, (_, e))| !e.sites.is_empty())
+        .map(|(k, (_, e))| (k.as_str(), (e.term.as_str(), e.sites.as_slice())))
+        .collect();
+    let mut open: BTreeSet<String> = every
+        .iter()
+        .filter(|(_, (_, e))| e.open.is_some())
+        .map(|(k, _)| k.clone())
+        .collect();
+    loop {
+        let more: Vec<&str> = own
+            .iter()
+            .filter(|(k, (_, sites))| {
+                !open.contains(**k)
+                    && sites.iter().any(|s| {
+                        s.bound || (open.contains(&s.callee) && generic_call(s))
+                    })
+            })
+            .map(|(k, _)| *k)
+            .collect();
+        if more.is_empty() {
+            break;
+        }
+        open.extend(more.into_iter().map(str::to_string));
+    }
+    let opens: BTreeMap<String, Open> = own
+        .iter()
+        .filter(|(k, _)| open.contains(**k))
+        .map(|(k, (raw, sites))| {
+            let calls = sites
+                .iter()
+                .filter_map(|s| Some((s.token.clone(), calls.get(&s.token)?.clone())))
+                .collect();
+            (k.to_string(), Open { raw: raw.to_string(), sites: sites.to_vec(), calls })
+        })
+        .collect();
+    let open_of = |key: &str| -> Option<&Open> {
+        opens.get(key).or_else(|| every.get(key).and_then(|(_, e)| e.open.as_ref()))
+    };
+    let key_of = |body: &str, b: &[(String, String)]| {
+        format!("{body}::<{}>", b.iter().map(|(_, v)| v.as_str()).collect::<Vec<_>>().join(", "))
+    };
+    // Each instance asked for, by key: the body it is of, its bindings and
+    // its plan for each call; explored from the calls of the program's own
+    // bodies at fixed bindings.
+    type Asked = BTreeMap<String, (String, Vec<(String, String)>)>;
+    let mut asked: Asked = BTreeMap::new();
+    let mut work: Vec<String> = Vec::new();
+    let ask = |asked: &mut Asked, work: &mut Vec<String>, body: &str, b: Vec<(String, String)>| {
+        let key = key_of(body, &b);
+        if !asked.contains_key(&key) {
+            asked.insert(key.clone(), (body.to_string(), b));
+            work.push(key.clone());
+        }
+        key
+    };
+    let mut roots: BTreeMap<String, String> = BTreeMap::new();
+    for (k, (_, sites)) in &own {
+        for s in sites.iter().filter(|s| !s.bound && open.contains(&s.callee) && !generic_call(s)) {
+            let b = bindings(k, s);
+            if fixed(&b) {
+                roots.insert(s.token.clone(), ask(&mut asked, &mut work, &s.callee, b));
+            }
+        }
+    }
+    let mut plans: BTreeMap<String, Vec<(String, Plan)>> = BTreeMap::new();
+    while let Some(key) = work.pop() {
+        let (body, bound) = asked[&key].clone();
+        let b: BTreeMap<String, String> = bound.into_iter().collect();
+        let Some(o) = open_of(&body) else { continue };
+        let mine = slots.get(&body).cloned().unwrap_or_default();
+        let mut plan = Vec::new();
+        for s in &o.sites {
+            let at = |t: &str| crate::mir::stdlib::substitute(t, &b);
+            let step = if s.bound {
+                let args: Vec<Option<String>> = s.args.iter().map(|a| a.as_deref().map(at)).collect();
+                let dest = at(&s.dest);
+                let text = at(&s.text);
+                let left = args.iter().flatten().chain([&dest]).any(|t| generic(t));
+                match (cx.resolve)(&text, &args, &dest) {
+                    Callee::Body(target) if !left => {
+                        let (l, lib) = link_of(&target);
+                        let text = lib
+                            .and_then(|k| text.strip_prefix(&format!("{k}::")))
+                            .unwrap_or(&text);
+                        let tau = l.instance(text, &args, &dest).map(|i| i.bound).unwrap_or_default();
+                        let tau_map: BTreeMap<String, String> = tau.iter().cloned().collect();
+                        let generics = slots
+                            .get(&target)
+                            .into_iter()
+                            .flatten()
+                            .map(|slot| {
+                                let (t, layout) = match slot {
+                                    Slot::Layout(t) => (crate::mir::stdlib::substitute(t, &tau_map), true),
+                                    Slot::Count(t) => (crate::mir::stdlib::substitute(t, &tau_map), false),
+                                };
+                                let found = if layout {
+                                    cx.fixed_layout(&t)
+                                } else {
+                                    cx.count_of(&t).map(|n| mir_ctor("Generic.count", &[n.to_string()]))
+                                };
+                                // Else the slot of the instance's own that
+                                // holds it at the instance's bindings.
+                                found
+                                    .or_else(|| {
+                                        mine.iter()
+                                            .position(|m| {
+                                                let (Slot::Layout(x) | Slot::Count(x)) = m;
+                                                at(x) == t
+                                            })
+                                            .map(|i| mir_ctor("Generic.slot", &[i.to_string()]))
+                                    })
+                                    .unwrap_or_else(|| mir_ctor("Generic.unknown", &[mir_string(&t)]))
+                            })
+                            .collect();
+                        let instance = (open.contains(&target) && fixed(&tau))
+                            .then(|| ask(&mut asked, &mut work, &target, tau));
+                        Plan::Resolved { target, instance, generics }
+                    }
+                    _ => Plan::Keep,
+                }
+            } else if open.contains(&s.callee) {
+                // The call at the instance's bindings.
+                let call = Site {
+                    text: at(&s.text),
+                    args: s.args.iter().map(|a| a.as_deref().map(at)).collect(),
+                    dest: at(&s.dest),
+                    ..s.clone()
+                };
+                let bound = bindings(&body, &call);
+                if !generic_call(&call) && fixed(&bound) {
+                    Plan::Instance(ask(&mut asked, &mut work, &s.callee, bound))
+                } else {
+                    Plan::Keep
+                }
+            } else {
+                Plan::Keep
+            };
+            plan.push((s.token.clone(), step));
+        }
+        plans.insert(key, plan);
+    }
+    // The instances worth making: those that resolve a trait's method, and
+    // those that call one that is.
+    let mut made: BTreeSet<&str> = plans
+        .iter()
+        .filter(|(_, p)| p.iter().any(|(_, s)| matches!(s, Plan::Resolved { .. })))
+        .map(|(k, _)| k.as_str())
+        .collect();
+    loop {
+        let more: Vec<&str> = plans
+            .iter()
+            .filter(|(k, p)| {
+                !made.contains(k.as_str())
+                    && p.iter().any(|(_, s)| matches!(s, Plan::Instance(i) if made.contains(i.as_str())))
+            })
+            .map(|(k, _)| k.as_str())
+            .collect();
+        if more.is_empty() {
+            break;
+        }
+        made.extend(more);
+    }
+    let made_key = |k: &Option<String>| k.as_ref().filter(|k| made.contains(k.as_str())).cloned();
+    let bodies: Vec<Made> = made
+        .iter()
+        .filter_map(|key| {
+            let (body, _) = &asked[*key];
+            let o = open_of(body)?;
+            let (_, e) = every.get(body)?;
+            let mut written: BTreeMap<String, Call> = BTreeMap::new();
+            let mut resolved: BTreeSet<&str> = BTreeSet::new();
+            for (s, (token, step)) in o.sites.iter().zip(&plans[*key]) {
+                let call = match step {
+                    Plan::Keep => o.calls.get(token).cloned(),
+                    Plan::Resolved { target, instance, generics } => {
+                        resolved.insert(s.callee.as_str());
+                        Some(Call {
+                            kind: if generics.is_empty() { "Callee.body" } else { "Callee.instance" },
+                            path: made_key(instance).unwrap_or_else(|| target.clone()),
+                            generics: (!generics.is_empty()).then(|| generics.clone()),
+                        })
+                    }
+                    Plan::Instance(i) => o.calls.get(token).map(|c| Call {
+                        path: made_key(&Some(i.clone())).unwrap_or_else(|| c.path.clone()),
+                        ..c.clone()
+                    }),
+                };
+                if let Some(call) = call {
+                    written.insert(token.clone(), call);
+                }
+            }
+            let term = write_callees(&o.raw, &written).replacen(
+                &format!("path := {}", mir_string(body)),
+                &format!("path := {}", mir_string(key)),
+                1,
+            );
+            let sited: BTreeSet<&str> = o.sites.iter().map(|s| s.callee.as_str()).collect();
+            let mut b = Embedded {
+                term,
+                key: key.to_string(),
+                sites: Vec::new(),
+                open: None,
+                ..e.clone()
+            };
+            b.callees.retain(|c| !sited.contains(c.as_str()));
+            b.callees.extend(written.values().filter(|c| c.kind != "Callee.bound").map(|c| c.path.clone()));
+            b.bound.retain(|n| !resolved.contains(n.as_str()));
+            b.slots = slots.get(body).cloned().unwrap_or_default();
+            Some(Made {
+                of: body.clone(),
+                kappa: crate::project::sha(b.term.as_bytes()),
+                body: b,
+            })
+        })
+        .collect();
+    let calls = roots
+        .into_iter()
+        .filter(|(_, k)| made.contains(k.as_str()))
+        .filter_map(|(token, k)| Some((token.clone(), Call { path: k, ..calls.get(&token)?.clone() })))
+        .collect();
+    Mono { open: opens, made: bodies, calls }
 }
 
 /// Each module's embedded bodies, by κ.
@@ -4749,6 +5126,21 @@ pub(crate) fn link_library(
             e.key = format!("{krate}::{}", e.key);
             // Its calls are written: no site is left to bind.
             e.sites.clear();
+            // What its instances are written from, under the library's name.
+            let qualify = |c: &mut String| {
+                if mine.contains(c.as_str()) {
+                    *c = format!("{krate}::{c}");
+                }
+            };
+            if let Some(o) = e.open.as_mut() {
+                o.raw = rename_strings(&o.raw, &renamed);
+                for s in o.sites.iter_mut().filter(|s| !s.bound) {
+                    qualify(&mut s.callee);
+                }
+                for c in o.calls.values_mut().filter(|c| c.kind != "Callee.bound") {
+                    qualify(&mut c.path);
+                }
+            }
             (format!("{krate}::{k}"), (kappa, e))
         })
         .collect();
@@ -5215,6 +5607,11 @@ fn embed_linked(
                         &mir_ctor("Callee.bound", &[mir_string(key)]),
                         &mir_ctor("Callee.body", &[mir_string(key)]),
                     );
+                    // A call the body left to its instances is a call of the
+                    // shim too.
+                    for site in e.sites.iter_mut().filter(|s| s.bound && s.callee == *key) {
+                        site.bound = false;
+                    }
                     e.callees.insert(key.clone());
                 }
             }
@@ -5247,8 +5644,13 @@ fn embed_linked(
             .collect();
         let links: Vec<(&str, &crate::mir::link::CoreLink)> =
             linked.iter().map(|l| (l.krate.as_str(), &l.link)).collect();
-        let (callees, found, slots) = instances(&cx, &link, &links, &every, &others);
+        let (mut callees, found, slots) = instances(&cx, &link, &links, &every, &others);
+        // Each open body's instances that the calls reach, and the calls
+        // that reach them.
+        let mono = monomorphize(&cx, &link, &links, &every, &callees, &slots);
+        callees.extend(mono.calls);
         for (k, (_, e)) in every.iter_mut() {
+            e.open = mono.open.get(k).cloned();
             e.term = write_callees(&e.term, &callees);
             e.returns = write_callees(&e.returns, &callees);
             // Its slots with those its callees leave it: a caller in a
@@ -5262,6 +5664,21 @@ fn embed_linked(
                 e.term = write_callees(&e.term, &callees);
                 e.returns = write_callees(&e.returns, &callees);
             }
+            // An instance beside the body it is of, where that is the
+            // module's.
+            let made: Vec<(String, Embedded)> = mono
+                .made
+                .iter()
+                .filter(|m| bodies.iter().any(|(_, e)| e.key == m.of))
+                .map(|m| (m.kappa.clone(), m.body.clone()))
+                .collect();
+            bodies.extend(made);
+        }
+        for m in mono.made {
+            if let Some((_, locals)) = every.get(&m.of).and_then(|(kappa, _)| listed.get(kappa)).cloned() {
+                listed.entry(m.kappa.clone()).or_insert((m.body.key.clone(), locals));
+            }
+            every.insert(m.body.key.clone(), (m.kappa, m.body));
         }
         found
     };

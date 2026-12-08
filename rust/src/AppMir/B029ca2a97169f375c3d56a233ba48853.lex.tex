@@ -1,0 +1,14 @@
+\begin{lexlean}{AppMir.B029ca2a97169f375c3d56a233ba48853}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Mir}
+\title{-}
+\begin{semanticmodule}
+definition{
+  name: b029ca2a97169f375c3d56a233ba48853,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "app::tests::pairs_overflow", arity := 0, locals := (cons (ctor Mir::Ty.unit) (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty))), blocks := (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.marker "StatementKind::StorageLive") (nil Mir::Statement)), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 1, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "app::pair_area") (prim append (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 65536)) (nil Mir::Operand)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 1)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 65536)) (nil Mir::Operand))) : (List Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.marker "StatementKind::StorageDead") (cons (ctor Mir::Statement.assign (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.value (ctor Mir::Operand.constant (ctor Mir::Const.unit)))) (nil Mir::Statement))), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+\end{semanticmodule}
+\end{lexlean}

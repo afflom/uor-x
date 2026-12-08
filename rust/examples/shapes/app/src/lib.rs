@@ -37,6 +37,22 @@ pub fn swapped(w: u32, h: u32) -> u32 {
     pair.swap().a.measure()
 }
 
+/// The larger of a rectangle's and a square's areas, by measure's generic `larger` at shapes' type.
+pub fn larger_shape(w: u32, h: u32, side: u32) -> u32 {
+    measure::larger(&Shape::Rect(Rect { w, h }), &Shape::Square(Square(side)))
+}
+
+/// A pair of rectangles' areas together, `times` over: measure's generic impl of its trait, reached through its
+/// generic `times`.
+pub fn pair_area(w: u32, h: u32, times: u32) -> u32 {
+    measure::times(&Pair { a: Rect { w, h }, b: Rect { w: h, h: w } }, times)
+}
+
+/// A line's length, by measure's generic `times` at this crate's type.
+pub fn units(length: u32) -> u32 {
+    measure::times(&Line(length), 1)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -89,5 +105,28 @@ mod tests {
     #[should_panic]
     fn floor_overflows() {
         floor(65_535, 65_535, 1_000);
+    }
+
+    #[test]
+    fn shapes_compare() {
+        let _ = larger_shape(2, 3, 2) - 6;
+        let _ = larger_shape(2, 3, 3) - 9;
+    }
+
+    #[test]
+    fn pairs_measure() {
+        let _ = pair_area(2, 3, 2) - 24;
+    }
+
+    #[test]
+    #[should_panic]
+    fn pairs_overflow() {
+        pair_area(65_536, 1, 65_536);
+    }
+
+    #[test]
+    fn lines_and_squares() {
+        let _ = units(5) - 5;
+        let _ = shapes::perimeter(3) - 12;
     }
 }

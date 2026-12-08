@@ -170,10 +170,12 @@ tally's outcome.
 A program of several crates runs from a graph of κ modules, one per crate,
 linked by κ (`../app/host/modules.mjs`). `examples/` holds cargo workspaces
 of such programs; `examples/shapes` is three no_std crates: `measure` (a
-trait, a generic function and a generic struct with a method), `shapes`
-(measure's trait implemented for its types, measure's generic called from
+trait, generic functions that call it at their type parameter, a generic
+struct with a method and a generic impl of the trait for it), `shapes`
+(measure's trait implemented for its types, measure's generics called from
 it) and `app` (its own implementation of the trait, measure's generics at
-shapes' types, and `#[test]`s whose panics are raised in measure or shapes).
+shapes' types and its own, and `#[test]`s whose panics are raised in
+measure or shapes).
 
 * `node examples/graph.mjs embed WORKSPACE [CORE_DUMPS]` reads the workspace
   through `cargo metadata` (its entry: the one member no other member
@@ -202,10 +204,24 @@ shapes' types, and `#[test]`s whose panics are raised in measure or shapes).
   compared with `cargo test`'s on the same workspace (libtest's JSON
   events). `tools/roots.sh` runs it after `fixtures/guest.mjs`.
 
-Not yet: a trait method called at a generic type (`<T as Trait>::m` in a
-generic body) is left to the program's dictionary, which binds one name to
-one body for the whole program, so it runs `unlinked`; statics are one
-crate's (the front end refuses a graph where two crates hold statics).
+A trait's method called at a generic type (`<T as Measure>::measure` in a
+generic body) is resolved per instance, as rustc monomorphizes it
+(`frontend/src/embed.rs` `monomorphize`). A body that calls such a method
+at its generic parameters, or calls a body of that kind at bindings naming
+them, is open: its own term leaves the call to the dictionary
+(`Callee.bound`), and each call that reaches it at bindings no parameter is
+left in calls its instance, keyed by the body's path and the bindings
+(`app::measure::times::<Pair<shapes::Rect>>`), whose term is the open body's
+with each such call resolved at those bindings to the body that answers it
+(`<shapes::Rect as Measure>::measure`'s) or to that body's own instance. An
+instance is a κ body of the crate that calls it, made only where it
+resolves a method, itself or through an instance it calls; its generics
+are the open body's slots, so its callers supply what they would to the
+open body. The example's `times`, `larger` and measure's generic impl of
+`Measure` for `Pair<T>` run this way.
+
+Not yet: statics are one crate's (the front end refuses a graph where two
+crates hold statics).
 
 ## Fuel
 

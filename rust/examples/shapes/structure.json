@@ -76,8 +76,11 @@
       "target": 0,
       "bodies": [
         "measure::<impl at measure/src/lib.rs:20:1: 20:16>::swap",
+        "measure::<impl at measure/src/lib.rs:28:1: 28:37>::measure",
+        "measure::larger",
         "measure::pick",
-        "measure::share"
+        "measure::share",
+        "measure::times"
       ]
     },
     {
@@ -89,6 +92,8 @@
         "shapes::<impl at shapes/src/lib.rs:25:1: 25:24>::measure",
         "shapes::<impl at shapes/src/lib.rs:31:1: 31:23>::measure",
         "shapes::larger_rect",
+        "shapes::measure::times::<Square>",
+        "shapes::perimeter",
         "shapes::tile"
       ]
     },
@@ -99,18 +104,30 @@
       "bodies": [
         "app::<impl at app/src/lib.rs:12:1: 12:22>::measure",
         "app::floor",
+        "app::larger_shape",
         "app::longest",
+        "app::measure::<impl at measure/src/lib.rs:28:1: 28:37>::measure::<shapes::Rect>",
+        "app::measure::larger::<Shape>",
+        "app::measure::times::<Line>",
+        "app::measure::times::<Pair<shapes::Rect>>",
+        "app::measure::times::<Shape>",
+        "app::pair_area",
         "app::picked",
         "app::swapped",
         "app::tests::floor_overflows",
         "app::tests::floors_add",
         "app::tests::larger_rect_wins",
+        "app::tests::lines_and_squares",
         "app::tests::longest_wins",
+        "app::tests::pairs_measure",
+        "app::tests::pairs_overflow",
         "app::tests::pairs_swap",
         "app::tests::picks_rects",
         "app::tests::rect_overflows",
+        "app::tests::shapes_compare",
         "app::tests::tiles_by_zero",
-        "app::tests::tiles_share"
+        "app::tests::tiles_share",
+        "app::units"
       ]
     }
   ],
@@ -131,9 +148,24 @@
       "expectsPanic": false
     },
     {
+      "name": "tests::lines_and_squares",
+      "body": "app::tests::lines_and_squares",
+      "expectsPanic": false
+    },
+    {
       "name": "tests::longest_wins",
       "body": "app::tests::longest_wins",
       "expectsPanic": false
+    },
+    {
+      "name": "tests::pairs_measure",
+      "body": "app::tests::pairs_measure",
+      "expectsPanic": false
+    },
+    {
+      "name": "tests::pairs_overflow",
+      "body": "app::tests::pairs_overflow",
+      "expectsPanic": true
     },
     {
       "name": "tests::pairs_swap",
@@ -149,6 +181,11 @@
       "name": "tests::rect_overflows",
       "body": "app::tests::rect_overflows",
       "expectsPanic": true
+    },
+    {
+      "name": "tests::shapes_compare",
+      "body": "app::tests::shapes_compare",
+      "expectsPanic": false
     },
     {
       "name": "tests::tiles_by_zero",
