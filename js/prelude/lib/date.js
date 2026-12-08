@@ -41,8 +41,9 @@ var __date_TZNAME = "Coordinated Universal Time";
 var __date_DaysPerYear = 365, __date_LeapCycle = 4, __date_Century = 100, __date_Era = 400;
 var __date_EpochYear = 1970, __date_EpochWeekday = __date_WEEKDAYS.indexOf("Thu");
 var __date_MonthsPerYear = __date_MONTHS.length, __date_DaysPerWeek = __date_WEEKDAYS.length;
-// ECMA-262 MakeFullYear: years 0 to 99 are 1900 to 1999
-var __date_TwoDigitYearBase = 1900, __date_TwoDigitYearLast = 99;
+// ECMA-262 MakeFullYear: years 0 to 99 are 1900 to 1999; a parsed date's
+// two-digit year below half a century is the next century's (V8's DayComposer)
+var __date_TwoDigitYearBase = 1900, __date_TwoDigitYearLast = 99, __date_TwoDigitYearPivot = __date_Century / 2;
 // fields as the formats write them (ECMA-262 21.4.4.41, 21.4.1.32): two
 // digits, years four (six when expanded), milliseconds three
 var __date_FieldDigits = 2, __date_YearDigits = 4, __date_ExpandedYearDigits = 6;
@@ -184,16 +185,19 @@ function __date_isWhiteSpaceOrLT(c) {
 
 var __date_kNone = __date_kSmiMax; // V8's kNone
 // token tags (keyword tags are the keyword types, >= 0)
-var __date_T_INVALID = -6, __date_T_UNKNOWN = -5, __date_T_WS = -4, __date_T_NUMBER = -3, __date_T_SYMBOL = -2, __date_T_END = -1;
-var __date_K_INVALID = 0, __date_K_MONTH = 1, __date_K_TZ = 2, __date_K_TSEP = 3, __date_K_AMPM = 4;
+const __date_T_INVALID = -6, __date_T_UNKNOWN = -5, __date_T_WS = -4, __date_T_NUMBER = -3, __date_T_SYMBOL = -2, __date_T_END = -1;
+const __date_K_INVALID = 0, __date_K_MONTH = 1, __date_K_TZ = 2, __date_K_TSEP = 3, __date_K_AMPM = 4;
 
-var __date_KEYWORDS = [
-  ["jan", 1, 1], ["feb", 1, 2], ["mar", 1, 3], ["apr", 1, 4], ["may", 1, 5], ["jun", 1, 6],
-  ["jul", 1, 7], ["aug", 1, 8], ["sep", 1, 9], ["oct", 1, 10], ["nov", 1, 11], ["dec", 1, 12],
-  ["am", 4, 0], ["pm", 4, 12], ["ut", 2, 0], ["utc", 2, 0], ["z", 2, 0], ["gmt", 2, 0],
-  ["cdt", 2, -5], ["cst", 2, -6], ["edt", 2, -4], ["est", 2, -5], ["mdt", 2, -6], ["mst", 2, -7],
-  ["pdt", 2, -7], ["pst", 2, -8], ["t", 3, 0],
-];
+// V8's KeywordTable: each month by its first three letters, then the
+// meridiems, the time zones it names (offsets in hours) and the ISO time
+// separator, each with its keyword kind
+var __date_KEYWORDS = __date_MONTHS.map((m, i) => [m.toLowerCase(), __date_K_MONTH, i + 1]).concat([
+  ["am", __date_K_AMPM, 0], ["pm", __date_K_AMPM, __date_HoursPerDay / 2],
+  ["ut", __date_K_TZ, 0], ["utc", __date_K_TZ, 0], ["z", __date_K_TZ, 0], ["gmt", __date_K_TZ, 0],
+  ["cdt", __date_K_TZ, -5], ["cst", __date_K_TZ, -6], ["edt", __date_K_TZ, -4], ["est", __date_K_TZ, -5],
+  ["mdt", __date_K_TZ, -6], ["mst", __date_K_TZ, -7], ["pdt", __date_K_TZ, -7], ["pst", __date_K_TZ, -8],
+  ["t", __date_K_TSEP, 0],
+]);
 
 function __date_token(tag, length, value) {
   return { tag: tag, length: length, value: value };
@@ -543,8 +547,8 @@ function __date_dayWrite(d, out) {
   }
   if (!d.iso) {
     // V8's DayComposer::Write: two-digit years 0..49 are 2000.., 50..99 are 1950..
-    if (__date_between(year, 0, 49)) year += 2000;
-    else if (__date_between(year, 50, __date_TwoDigitYearLast)) year += __date_TwoDigitYearBase;
+    if (__date_between(year, 0, __date_TwoDigitYearPivot - 1)) year += __date_TwoDigitYearBase + __date_Century;
+    else if (__date_between(year, __date_TwoDigitYearPivot, __date_TwoDigitYearLast)) year += __date_TwoDigitYearBase;
   }
   if (!__date_between(month, 1, __date_MonthsPerYear) || !__date_between(day, 1, __date_MaxDaysInMonth)) return false;
   out[0] = year;

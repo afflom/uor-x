@@ -17,6 +17,13 @@ Rules for prelude code:
   internal slots are private symbols (`__symbolPrivate`), which programs
   cannot list.
 - Strict mode always.
+- No bare spec numbers. Name a character by its glyph, `"{".charCodeAt(0)`, or
+  as Unicode writes it, `"\uD800".charCodeAt(0)`, and a spec constant as a
+  top-level `const` whose value is such codes, numerals and earlier constants
+  under `+`, `-` and `*`: the front end (frontend/front.mjs) writes its value
+  wherever it is read, so it costs no lookup. A constant's name is declared
+  nowhere else. prelude/runtime.js names UTF-16's surrogate bounds
+  (`__HIGH_SURROGATE`, ... `__CODE_POINT_LAST`) for every library.
 - Install methods with `__define(obj, name, fn)` (it is defined in
   prelude/runtime.js): non-enumerable, writable, configurable, as built-ins are.
   Install globals as properties of `globalThis` with

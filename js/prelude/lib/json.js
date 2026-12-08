@@ -302,11 +302,11 @@ function __json_quote(s) {
       else if (c === "\f".charCodeAt(0)) rep = "\\f";
       else if (c === "\r".charCodeAt(0)) rep = "\\r";
       else rep = __json_unicodeEscape(c);
-    } else if (c >= 0xd800 && c <= 0xdfff) {
+    } else if (c >= __HIGH_SURROGATE && c <= __LOW_SURROGATE_LAST) {
       var paired = false;
-      if (c <= 0xdbff && i + 1 < n) {
+      if (c <= __HIGH_SURROGATE_LAST && i + 1 < n) {
         var d = s.charCodeAt(i + 1);
-        if (d >= 0xdc00 && d <= 0xdfff) paired = true;
+        if (d >= __LOW_SURROGATE && d <= __LOW_SURROGATE_LAST) paired = true;
       }
       if (paired) {
         i++;

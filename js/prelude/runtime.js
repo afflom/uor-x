@@ -22,9 +22,16 @@ var __extends = function (d, b) {
   d.prototype = b === null ? Object.create(b) : ((__.prototype = b.prototype), new __());
 };
 
-
-
-
+// ---------------------------------------------------------------- UTF-16 --
+// The surrogate blocks as Unicode writes them (3.8 D71, D73, D74), a
+// surrogate's span (3.9 D91: each carries ten bits) and the code points a
+// pair reaches, from the supplementary planes' first to U+10FFFF. Named
+// constants: the front end writes each value where it is read.
+const __HIGH_SURROGATE = "\uD800".charCodeAt(0), __HIGH_SURROGATE_LAST = "\uDBFF".charCodeAt(0);
+const __LOW_SURROGATE = "\uDC00".charCodeAt(0), __LOW_SURROGATE_LAST = "\uDFFF".charCodeAt(0);
+const __SURROGATE_SPAN = __LOW_SURROGATE - __HIGH_SURROGATE;
+const __SUPPLEMENTARY = "\uFFFF".charCodeAt(0) + 1;
+const __CODE_POINT_LAST = __SUPPLEMENTARY + __SURROGATE_SPAN * __SURROGATE_SPAN - 1;
 
 // ------------------------------------------------------ Array.prototype --
 

@@ -157,9 +157,9 @@ function __collections_iterate(x, f) {
     var s = x;
     for (var j = 0; j < s.length; j++) {
       var c = s.charCodeAt(j);
-      if (c >= 0xd800 && c <= 0xdbff && j + 1 < s.length) {
+      if (c >= __HIGH_SURROGATE && c <= __HIGH_SURROGATE_LAST && j + 1 < s.length) {
         var c2 = s.charCodeAt(j + 1);
-        if (c2 >= 0xdc00 && c2 <= 0xdfff) {
+        if (c2 >= __LOW_SURROGATE && c2 <= __LOW_SURROGATE_LAST) {
           f(s.slice(j, j + 2));
           j++;
           continue;

@@ -82,9 +82,9 @@ function __unicode_inRanges(t, c) {
 }
 
 function __unicode_fromCp(c) {
-  if (c < 0x10000) return String.fromCharCode(c);
-  c -= 0x10000;
-  return String.fromCharCode(0xd800 + Math.floor(c / 0x400), 0xdc00 + (c % 0x400));
+  if (c < __SUPPLEMENTARY) return String.fromCharCode(c);
+  c -= __SUPPLEMENTARY;
+  return String.fromCharCode(__HIGH_SURROGATE + Math.floor(c / __SURROGATE_SPAN), __LOW_SURROGATE + (c % __SURROGATE_SPAN));
 }
 function __unicode_this(t, name) {
   if (t === null || t === undefined) throw new TypeError("String.prototype." + name + " called on null or undefined");
@@ -122,20 +122,20 @@ function __unicode_casedContext(s, i, dir) {
     if (dir < 0) {
       if (i <= 0) return false;
       c = s.charCodeAt(--i);
-      if (c >= 0xdc00 && c <= 0xdfff && i > 0) {
+      if (c >= __LOW_SURROGATE && c <= __LOW_SURROGATE_LAST && i > 0) {
         var h = s.charCodeAt(i - 1);
-        if (h >= 0xd800 && h <= 0xdbff) {
-          c = (h - 0xd800) * 0x400 + (c - 0xdc00) + 0x10000;
+        if (h >= __HIGH_SURROGATE && h <= __HIGH_SURROGATE_LAST) {
+          c = (h - __HIGH_SURROGATE) * __SURROGATE_SPAN + (c - __LOW_SURROGATE) + __SUPPLEMENTARY;
           i--;
         }
       }
     } else {
       if (i >= s.length) return false;
       c = s.charCodeAt(i++);
-      if (c >= 0xd800 && c <= 0xdbff && i < s.length) {
+      if (c >= __HIGH_SURROGATE && c <= __HIGH_SURROGATE_LAST && i < s.length) {
         var l = s.charCodeAt(i);
-        if (l >= 0xdc00 && l <= 0xdfff) {
-          c = (c - 0xd800) * 0x400 + (l - 0xdc00) + 0x10000;
+        if (l >= __LOW_SURROGATE && l <= __LOW_SURROGATE_LAST) {
+          c = (c - __HIGH_SURROGATE) * __SURROGATE_SPAN + (l - __LOW_SURROGATE) + __SUPPLEMENTARY;
           i++;
         }
       }
@@ -154,16 +154,16 @@ function __unicode_convertCase(s, upper) {
       else continue;
     } else {
       if (T === null) T = __unicode_case();
-      if (c >= 0xd800 && c <= 0xdbff && i + 1 < n) {
+      if (c >= __HIGH_SURROGATE && c <= __HIGH_SURROGATE_LAST && i + 1 < n) {
         var l = s.charCodeAt(i + 1);
-        if (l >= 0xdc00 && l <= 0xdfff) {
-          c = (c - 0xd800) * 0x400 + (l - 0xdc00) + 0x10000;
+        if (l >= __LOW_SURROGATE && l <= __LOW_SURROGATE_LAST) {
+          c = (c - __HIGH_SURROGATE) * __SURROGATE_SPAN + (l - __LOW_SURROGATE) + __SUPPLEMENTARY;
           w = 2;
         }
       }
       if (c === "Σ".charCodeAt(0) && !upper)
         m = __unicode_casedContext(s, i, -1) && !__unicode_casedContext(s, i + 1, 1) ? "ς" : "σ";
-      else if (c >= 0xd800 && c <= 0xdfff) m = null;
+      else if (c >= __HIGH_SURROGATE && c <= __LOW_SURROGATE_LAST) m = null;
       else m = upper ? __unicode_mapCp(T.upper, T.upperMulti, c) : __unicode_mapCp(T.lower, T.lowerMulti, c);
     }
     if (m !== null) {
@@ -248,16 +248,16 @@ __define(String.prototype, "codePointAt", function codePointAt(pos) {
   var s = __unicode_this(this, "codePointAt"), p = __toInteger(pos);
   if (p < 0 || p >= s.length) return undefined;
   var c = s.charCodeAt(p);
-  if (c < 0xd800 || c > 0xdbff || p + 1 === s.length) return c;
+  if (c < __HIGH_SURROGATE || c > __HIGH_SURROGATE_LAST || p + 1 === s.length) return c;
   var l = s.charCodeAt(p + 1);
-  if (l < 0xdc00 || l > 0xdfff) return c;
-  return (c - 0xd800) * 0x400 + (l - 0xdc00) + 0x10000;
+  if (l < __LOW_SURROGATE || l > __LOW_SURROGATE_LAST) return c;
+  return (c - __HIGH_SURROGATE) * __SURROGATE_SPAN + (l - __LOW_SURROGATE) + __SUPPLEMENTARY;
 });
 __define(String, "fromCodePoint", function fromCodePoint(x) {
   var out = "";
   for (var i = 0; i < arguments.length; i++) {
     var n = Number(arguments[i]);
-    if (n !== n || Math.trunc(n) !== n || n < 0 || n > 0x10ffff) throw new RangeError("Invalid code point " + String(arguments[i]));
+    if (n !== n || Math.trunc(n) !== n || n < 0 || n > __CODE_POINT_LAST) throw new RangeError("Invalid code point " + String(arguments[i]));
     out += __unicode_fromCp(n);
   }
   return out;
@@ -293,10 +293,10 @@ __define(String.prototype, "isWellFormed", function isWellFormed() {
   var s = __unicode_this(this, "isWellFormed");
   for (var i = 0; i < s.length; i++) {
     var c = s.charCodeAt(i);
-    if (c < 0xd800 || c > 0xdfff) continue;
-    if (c > 0xdbff || i + 1 >= s.length) return false;
+    if (c < __HIGH_SURROGATE || c > __LOW_SURROGATE_LAST) continue;
+    if (c > __HIGH_SURROGATE_LAST || i + 1 >= s.length) return false;
     var l = s.charCodeAt(i + 1);
-    if (l < 0xdc00 || l > 0xdfff) return false;
+    if (l < __LOW_SURROGATE || l > __LOW_SURROGATE_LAST) return false;
     i++;
   }
   return true;
@@ -305,10 +305,10 @@ __define(String.prototype, "toWellFormed", function toWellFormed() {
   var s = __unicode_this(this, "toWellFormed"), out = "", last = 0;
   for (var i = 0; i < s.length; i++) {
     var c = s.charCodeAt(i);
-    if (c < 0xd800 || c > 0xdfff) continue;
-    if (c <= 0xdbff && i + 1 < s.length) {
+    if (c < __HIGH_SURROGATE || c > __LOW_SURROGATE_LAST) continue;
+    if (c <= __HIGH_SURROGATE_LAST && i + 1 < s.length) {
       var l = s.charCodeAt(i + 1);
-      if (l >= 0xdc00 && l <= 0xdfff) {
+      if (l >= __LOW_SURROGATE && l <= __LOW_SURROGATE_LAST) {
         i++;
         continue;
       }
@@ -323,7 +323,7 @@ __define(String.prototype, "toWellFormed", function toWellFormed() {
 
 var __unicode_normData = null;
 // a pair of code points keys the composition table as one number
-var __unicode_CODE_POINTS = 0x10ffff + 1;
+var __unicode_CODE_POINTS = __CODE_POINT_LAST + 1;
 // decomposition records: gap, L, L column deltas; L = 0: count, delta
 function __unicode_seqTable(s) {
   var a = __unicode_nums(s), t = Object.create(null), prev = 0, prevSeq = [], i = 0;
@@ -399,10 +399,10 @@ function __unicode_decompose(N, s, compat) {
   }
   for (var i = 0; i < n; i++) {
     var c = s.charCodeAt(i);
-    if (c >= 0xd800 && c <= 0xdbff && i + 1 < n) {
+    if (c >= __HIGH_SURROGATE && c <= __HIGH_SURROGATE_LAST && i + 1 < n) {
       var l = s.charCodeAt(i + 1);
-      if (l >= 0xdc00 && l <= 0xdfff) {
-        c = (c - 0xd800) * 0x400 + (l - 0xdc00) + 0x10000;
+      if (l >= __LOW_SURROGATE && l <= __LOW_SURROGATE_LAST) {
+        c = (c - __HIGH_SURROGATE) * __SURROGATE_SPAN + (l - __LOW_SURROGATE) + __SUPPLEMENTARY;
         i++;
       }
     }

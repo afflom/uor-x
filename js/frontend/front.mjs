@@ -44,7 +44,11 @@ export const COMPILER_OPTIONS = {
 // itself, as the built-in String.prototype.charCodeAt gives it (a program's
 // call is left to run: a program may replace the method). Sums, differences
 // and products of such codes and numerals are emitted as their binary64
-// value, as the model computes it.
+// value, as the model computes it. A top-level `const` of the prelude whose
+// value folds so is a named constant: each read of it in the same source is
+// emitted as that value (the prelude is one source; it is still declared, for
+// a library loaded on its own, as prelude/tests do). Its name may be declared
+// nowhere else in the source, so no read means another binding.
 const FOLD = new Map([
   [ts.SyntaxKind.PlusToken, (a, b) => a + b],
   [ts.SyntaxKind.MinusToken, (a, b) => a - b],
@@ -59,7 +63,18 @@ function glyphCodes(context) {
     if (ts.isPrefixUnaryExpression(n) && n.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(n.operand)) return -Number(n.operand.text);
     return undefined;
   };
+  // the named constants of the source being visited, by name
+  const named = new Map();
+  // a name a declaration binds: a constant is read where it is not one of these
+  const binds = (n) => (ts.isVariableDeclaration(n) || ts.isParameter(n) || ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n)
+    || ts.isPropertyAssignment(n) || ts.isPropertyAccessExpression(n)) && n.name;
   const visit = (node) => {
+    if (ts.isIdentifier(node) && named.has(node.text) && !(node.parent && binds(node.parent) === node)) return numeral(named.get(node.text));
+    if (ts.isVariableDeclaration(node) || ts.isPropertyAssignment(node) || ts.isPropertyAccessExpression(node)) {
+      // the name a declaration, a property or a member access holds is not a read
+      const n = ts.visitEachChild(node, (c) => (c === node.name ? c : visit(c)), context);
+      return n;
+    }
     const n = ts.visitEachChild(node, visit, context);
     if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === "charCodeAt"
       && ts.isStringLiteral(n.expression.expression) && n.arguments.length === 1 && ts.isNumericLiteral(n.arguments[0])) {
@@ -75,7 +90,25 @@ function glyphCodes(context) {
     }
     return n;
   };
-  return (sf) => ts.visitNode(sf, visit);
+  return (sf) => {
+    named.clear();
+    const declared = new Map();
+    (function count(n) {
+      if (binds(n) && ts.isIdentifier(n.name) && !ts.isPropertyAssignment(n) && !ts.isPropertyAccessExpression(n))
+        declared.set(n.name.text, (declared.get(n.name.text) ?? 0) + 1);
+      ts.forEachChild(n, count);
+    })(sf);
+    for (const statement of sf.statements) {
+      if (!ts.isVariableStatement(statement) || !(statement.declarationList.flags & ts.NodeFlags.Const)) continue;
+      for (const d of statement.declarationList.declarations) {
+        const value = ts.isIdentifier(d.name) && d.initializer ? valueOf(visit(d.initializer)) : undefined;
+        if (value === undefined) continue;
+        if (declared.get(d.name.text) !== 1) throw new Error(`the prelude's constant ${d.name.text} is declared more than once`);
+        named.set(d.name.text, value);
+      }
+    }
+    return ts.visitNode(sf, visit);
+  };
 }
 
 // A program's emit is made faithful (faithful.mjs); the prelude's is not: it

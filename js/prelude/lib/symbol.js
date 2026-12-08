@@ -90,9 +90,9 @@ var Symbol = function Symbol(description) {
     var s = this[STATE], str = s.target, i = s.index;
     if (i >= str.length) return { value: undefined, done: true };
     var c = str.charCodeAt(i), n = 1;
-    if (c >= 0xd800 && c <= 0xdbff && i + 1 < str.length) {
+    if (c >= __HIGH_SURROGATE && c <= __HIGH_SURROGATE_LAST && i + 1 < str.length) {
       var d = str.charCodeAt(i + 1);
-      if (d >= 0xdc00 && d <= 0xdfff) n = 2;
+      if (d >= __LOW_SURROGATE && d <= __LOW_SURROGATE_LAST) n = 2;
     }
     s.index = i + n;
     return { value: str.slice(i, i + n), done: false };

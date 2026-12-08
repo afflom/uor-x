@@ -165,9 +165,9 @@ function __iterableToList(v) {
     var cs = [];
     for (var i = 0; i < v.length; i++) {
       var c = v.charCodeAt(i);
-      if (c >= 0xd800 && c <= 0xdbff && i + 1 < v.length) {
+      if (c >= __HIGH_SURROGATE && c <= __HIGH_SURROGATE_LAST && i + 1 < v.length) {
         var d = v.charCodeAt(i + 1);
-        if (d >= 0xdc00 && d <= 0xdfff) {
+        if (d >= __LOW_SURROGATE && d <= __LOW_SURROGATE_LAST) {
           cs.push(v.charAt(i) + v.charAt(i + 1));
           i++;
           continue;
