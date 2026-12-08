@@ -9,6 +9,9 @@ equations.lexlean.toml
 *.olean
 *.ilean
 
+# A corpus table js/harness/guest/run.mjs was writing when it was interrupted (it renames each one into place)
+*.tsv.partial
+
 # κ stores and roots built by tools/roots.sh (rebuildable)
 /store/
 /out/

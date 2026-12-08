@@ -69,7 +69,8 @@ export async function openKappa(label, store, { library = null, checkpoint = nul
       return got;
     };
     if (!app.session) return withLibrary(timed(dispatch), bodies, request, preload);
-    const key = kappa(new TextEncoder().encode(`uor-x/answer/2\n${label}\n${bodies?.label ?? ""}\n${kappa(request)}`));
+    // A session's answer is a function of the root, the state it starts from, the library and the request.
+    const key = kappa(new TextEncoder().encode(`uor-x/answer/3\n${label}\n${checkpoint ?? ""}\n${bodies?.label ?? ""}\n${kappa(request)}`));
     const kept = store.bound(key);
     if (kept) {
       const got = store.get(kept);

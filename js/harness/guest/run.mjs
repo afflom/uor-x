@@ -40,7 +40,10 @@ function readTable(name) {
 }
 function writeTable(name, rows) {
   const sorted = [...rows].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  fs.writeFileSync(tableAt(name), sorted.map(([p, v]) => `${p}\t${escape(String(v))}\n`).join(""));
+  // written beside the table and renamed over it, so an interrupted run leaves the table whole
+  const partial = `${tableAt(name)}.partial`;
+  fs.writeFileSync(partial, sorted.map(([p, v]) => `${p}\t${escape(String(v))}\n`).join(""));
+  fs.renameSync(partial, tableAt(name));
 }
 
 const expected = readTable("expected.tsv");
@@ -76,8 +79,9 @@ const queue = [...files];
 const workers = Array.from({ length: Math.min(os.availableParallelism(), queue.length) }, () =>
   new Promise((resolve, reject) => {
     const worker = fork(path.join(here, "worker.mjs"), [catalogFile, storeDir]);
+    let running = null;
     const next = () => {
-      const file = queue.shift();
+      const file = (running = queue.shift());
       if (file === undefined) return worker.disconnect();
       worker.send(measuring ? { file: path.join(CORPUS, file) } : { file: path.join(CORPUS, file), fuel: Number(fuels.get(file)) });
     };
@@ -93,7 +97,7 @@ const workers = Array.from({ length: Math.min(os.availableParallelism(), queue.l
       }
       next();
     });
-    worker.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`a worker exited with ${code}`))));
+    worker.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`a worker exited with ${code}${running ? ` running ${running}` : ""}`))));
   }));
 await Promise.all(workers);
 
