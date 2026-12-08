@@ -25,5 +25,11 @@ theorem{
   statement: ((App.Container::container (UorXCore.Bits::bytes "uor-x-unit 1\nname 2\nab\nfuel 1\n7\n")) = (ctor Option.some [(List (Bytes * Bytes))] (cons ((UorXCore.Bits::bytes "name"), (UorXCore.Bits::bytes "ab")) (cons ((UorXCore.Bits::bytes "fuel"), (UorXCore.Bits::bytes "7")) (nil (Bytes * Bytes)))))),
   proof: reflexivity{}
 }
+theorem{
+  name: writes_the_bare_unit_as_a_container,
+  parameters: [],
+  statement: ((App.Container::bareUnit) = (UorXCore.Bits::bytes "uor-x-unit 1\nname 4\nbare\nlanguage 4\nnone\n")),
+  proof: reflexivity{}
+}
 \end{semanticmodule}
 \end{lexlean}

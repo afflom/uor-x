@@ -27,9 +27,9 @@ definition{
   name: step,
   parameters: [cache : App.Session::Cache, request : Bytes],
   result: (App.Session::Cache * Bytes),
-  body: (match (UorXFacets.Facets.Text::find request (UorXCore.Bits::bytes "\n"))
+  body: (match (UorXFacets.Facets.Text::find request (UorXFacets.Facets.Text::newline))
     | Option.none => (answerUnit cache request (App.Container::bareUnit))
-    | Option.some stop => (answerUnit cache (UorXFacets.Facets.Text::piece request 0 stop) (UorXFacets.Facets.Text::rest request (stop + 1)))),
+    | Option.some stop => (answerUnit cache (UorXFacets.Facets.Text::piece request 0 stop) (UorXFacets.Facets.Text::rest request (stop + (prim length (UorXFacets.Facets.Text::newline) : Nat))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 

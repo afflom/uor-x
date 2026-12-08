@@ -41,7 +41,7 @@ definition{
   result: Bytes,
   body: (match (App.Read.Npm::lastSlash path)
     | Option.none => path
-    | Option.some offset => (UorXFacets.Facets.Text::rest path (offset + 1))),
+    | Option.some offset => (UorXFacets.Facets.Text::rest path (offset + (prim length (UorXCore.Bits::bytes "/") : Nat)))),
   axioms: [Quot.sound, propext]
 }
 

@@ -18,15 +18,15 @@ definition{
   result: (Option (List (Bytes * Bytes))),
   body: (match fuel
     | Nat.zero => (ctor Option.none [(List (Bytes * Bytes))])
-    | Nat.succ more => (if ((prim length source : Nat) <=? offset) then (ctor Option.some [(List (Bytes * Bytes))] (nil (Bytes * Bytes))) else (match (UorXFacets.Facets.Text::findFrom source (UorXCore.Bits::bytes "\n") offset (prim length source : Nat))
+    | Nat.succ more => (if ((prim length source : Nat) <=? offset) then (ctor Option.some [(List (Bytes * Bytes))] (nil (Bytes * Bytes))) else (match (UorXFacets.Facets.Text::findFrom source (UorXFacets.Facets.Text::newline) offset (prim length source : Nat))
       | Option.none => (ctor Option.none [(List (Bytes * Bytes))])
-      | Option.some stop => (let header : Bytes := (UorXFacets.Facets.Text::piece source offset (prim subtract stop offset : Nat)); (match (UorXFacets.Facets.Text::find header (UorXCore.Bits::bytes " "))
+      | Option.some stop => (let header : Bytes := (UorXFacets.Facets.Text::piece source offset (prim subtract stop offset : Nat)); (match (UorXFacets.Facets.Text::find header (UorXFacets.Facets.Text::space))
         | Option.none => (ctor Option.none [(List (Bytes * Bytes))])
-        | Option.some space => (let digits : Bytes := (UorXFacets.Facets.Text::rest header (space + 1)); (match (App.Decode.Term::digitsValue digits 0 ((prim length digits : Nat) + 1) 0)
+        | Option.some space => (let digits : Bytes := (UorXFacets.Facets.Text::rest header (space + (prim length (UorXFacets.Facets.Text::space) : Nat))); (match (App.Decode.Term::digitsValue digits 0 ((prim length digits : Nat) + 1) 0)
           | Option.none => (ctor Option.none [(List (Bytes * Bytes))])
-          | Option.some size => (if ((stop + (size + 1)) <=? (prim length source : Nat)) then (match (records source ((stop + 1) + (size + 1)) more)
+          | Option.some size => (if (((stop + (prim length (UorXFacets.Facets.Text::newline) : Nat)) + size) <=? (prim length source : Nat)) then (match (records source (((stop + (prim length (UorXFacets.Facets.Text::newline) : Nat)) + size) + (prim length (UorXFacets.Facets.Text::newline) : Nat)) more)
             | Option.none => (ctor Option.none [(List (Bytes * Bytes))])
-            | Option.some tail => (ctor Option.some [(List (Bytes * Bytes))] (cons ((UorXFacets.Facets.Text::piece header 0 space), (UorXFacets.Facets.Text::piece source (stop + 1) size)) tail))) else (ctor Option.none [(List (Bytes * Bytes))]))))))))),
+            | Option.some tail => (ctor Option.some [(List (Bytes * Bytes))] (cons ((UorXFacets.Facets.Text::piece header 0 space), (UorXFacets.Facets.Text::piece source (stop + (prim length (UorXFacets.Facets.Text::newline) : Nat)) size)) tail))) else (ctor Option.none [(List (Bytes * Bytes))]))))))))),
   recursive_argument: fuel,
   axioms: [Quot.sound, propext]
 }
@@ -39,10 +39,17 @@ definition{
 }
 
 definition{
+  name: recordOf,
+  parameters: [key : Bytes, value : Bytes],
+  result: Bytes,
+  body: (UorXFacets.Facets.Text::join (cons key (cons (UorXFacets.Facets.Text::space) (cons (UorXFacets.Facets.Text::decimal (prim length value : Nat)) (cons (UorXFacets.Facets.Text::newline) (cons value (cons (UorXFacets.Facets.Text::newline) (nil Bytes))))))))
+}
+
+definition{
   name: bareUnit,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "uor-x-unit 1\nname 4\nbare\nlanguage 4\nnone\n")
+  body: (UorXFacets.Facets.Text::join (cons (magic) (cons (recordOf (UorXCore.Bits::bytes "name") (UorXCore.Bits::bytes "bare")) (cons (recordOf (UorXCore.Bits::bytes "language") (UorXCore.Bits::bytes "none")) (nil Bytes)))))
 }
 
 definition{
@@ -94,9 +101,9 @@ definition{
   name: splitLine,
   parameters: [payload : Bytes],
   result: (Bytes * Bytes),
-  body: (match (UorXFacets.Facets.Text::find payload (UorXCore.Bits::bytes "\n"))
+  body: (match (UorXFacets.Facets.Text::find payload (UorXFacets.Facets.Text::newline))
     | Option.none => (payload, 0x)
-    | Option.some stop => ((UorXFacets.Facets.Text::piece payload 0 stop), (UorXFacets.Facets.Text::rest payload (stop + 1))))
+    | Option.some stop => ((UorXFacets.Facets.Text::piece payload 0 stop), (UorXFacets.Facets.Text::rest payload (stop + (prim length (UorXFacets.Facets.Text::newline) : Nat)))))
 }
 
 definition{
