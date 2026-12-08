@@ -119,7 +119,8 @@ every per-operation cost that grew with the size of the data is gone:
 | Lowered temporaries | one new local per expression temporary | a statement's temporaries are reused by the next statement |
 
 Core did its part: the heap and frame locals are Braun-tree arrays, and
-`floatPow2` is square-and-multiply.
+`Bits::powBy` is power by squaring (`Bits::pow2` at base two), which
+`Js.Number` and `Js.Runtime` use too.
 
 ## No magic numbers
 

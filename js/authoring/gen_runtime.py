@@ -573,8 +573,8 @@ D(definition("powRatio", [("x", "Nat"), ("n", "Nat"), ("inv", "Bool")], "Nat",
              f"(let neg : Bool := (((Js.Constants::signBit) <=? x) && ((prim remainder n 2 0 : Nat) =? 1)); "
              f"(let mag : Nat := ({F}floatMag (Js.Constants::exponentBits) (Js.Constants::fractionBits) x); (let sig : Nat := ({F}floatSig (Js.Constants::exponentBits) (Js.Constants::fractionBits) x); (let ex : Nat := ({F}floatExp (Js.Constants::exponentBits) (Js.Constants::fractionBits) x); "
              f"(if (mag =? 0) then (if (n =? 0) then (Js.Constants::oneBits) else (if inv then (if neg then (Js.Constants::negativeInfinityBits) else (Js.Constants::infinityBits)) else (if neg then (Js.Constants::signBit) else 0))) else "
-             f"(let p0 : Nat := ({N}powBy (n + 1) sig n); (let num : Nat := (if ((Js.Constants::integralExponent) <=? ex) then (prim multiply p0 ({N}pow2 (prim multiply (prim subtract ex (Js.Constants::integralExponent) : Nat) n : Nat)) : Nat) else p0); "
-             f"(let den : Nat := (if ((Js.Constants::integralExponent) <=? ex) then 1 else ({N}pow2 (prim multiply (prim subtract (Js.Constants::integralExponent) ex : Nat) n : Nat))); (if inv then ({N}roundRatio neg den num) else ({N}roundRatio neg num den))))))))))"))
+             f"(let p0 : Nat := ({B}powBy sig n n); (let num : Nat := (if ((Js.Constants::integralExponent) <=? ex) then (prim multiply p0 ({B}pow2 (prim multiply (prim subtract ex (Js.Constants::integralExponent) : Nat) n : Nat)) : Nat) else p0); "
+             f"(let den : Nat := (if ((Js.Constants::integralExponent) <=? ex) then 1 else ({B}pow2 (prim multiply (prim subtract (Js.Constants::integralExponent) ex : Nat) n : Nat))); (if inv then ({N}roundRatio neg den num) else ({N}roundRatio neg num den))))))))))"))
 # exponentiation (Number::exponentiate): the special values as the spec gives
 # them, exact for an integral exponent, sqrt for an exponent of one half (as
 # V8's fdlibm pow), and otherwise stopped: the spec leaves the result
@@ -631,11 +631,11 @@ for nm, op in (("bitAnd", "bitsAnd"), ("bitOr", "bitsOr"), ("bitXor", "bitsXor")
     native("js." + nm, with_num("(toNumberBits store a)", "x", with_num("(toNumberBits store b)", "y",
            done(f"(jsNumber ({N}int32Value ({B}{op} (Js.Constants::int32Bits) ({N}toInt32 x) ({N}toInt32 y))))"))))
 native("js.shl", with_num("(toNumberBits store a)", "x", with_num("(toNumberBits store b)", "y",
-       done(f"(jsNumber ({N}int32Value (prim remainder (prim multiply ({N}toInt32 x) ({N}pow2 (prim remainder ({N}toUint32 y) (Js.Constants::int32Bits) 0 : Nat)) : Nat) (Js.Constants::twoPow32) 0 : Nat)))"))))
+       done(f"(jsNumber ({N}int32Value (prim remainder (prim multiply ({N}toInt32 x) ({B}pow2 (prim remainder ({N}toUint32 y) (Js.Constants::int32Bits) 0 : Nat)) : Nat) (Js.Constants::twoPow32) 0 : Nat)))"))))
 native("js.shr", with_num("(toNumberBits store a)", "x", with_num("(toNumberBits store b)", "y",
-       done(f"(let s : Nat := (prim remainder ({N}toUint32 y) (Js.Constants::int32Bits) 0 : Nat); (let u : Nat := ({N}toInt32 x); (jsNumber ({N}int32Value (if ((Js.Constants::twoPow31) <=? u) then (prim subtract (Js.Constants::maxIndex) (prim quotient (prim subtract (Js.Constants::maxIndex) u : Nat) ({N}pow2 s) 0 : Nat) : Nat) else (prim quotient u ({N}pow2 s) 0 : Nat))))))"))))
+       done(f"(let s : Nat := (prim remainder ({N}toUint32 y) (Js.Constants::int32Bits) 0 : Nat); (let u : Nat := ({N}toInt32 x); (jsNumber ({N}int32Value (if ((Js.Constants::twoPow31) <=? u) then (prim subtract (Js.Constants::maxIndex) (prim quotient (prim subtract (Js.Constants::maxIndex) u : Nat) ({B}pow2 s) 0 : Nat) : Nat) else (prim quotient u ({B}pow2 s) 0 : Nat))))))"))))
 native("js.ushr", with_num("(toNumberBits store a)", "x", with_num("(toNumberBits store b)", "y",
-       done(f"(jsNumber ({N}uint32Value (prim quotient ({N}toUint32 x) ({N}pow2 (prim remainder ({N}toUint32 y) (Js.Constants::int32Bits) 0 : Nat)) 0 : Nat)))"))))
+       done(f"(jsNumber ({N}uint32Value (prim quotient ({N}toUint32 x) ({B}pow2 (prim remainder ({N}toUint32 y) (Js.Constants::int32Bits) 0 : Nat)) 0 : Nat)))"))))
 native("js.neg", with_num("(toNumberBits store a)", "x", done(f"(jsNumber ({F}floatNeg (Js.Constants::exponentBits) (Js.Constants::fractionBits) x))")))
 native("js.toNumber", with_num("(toNumberBits store a)", "x", done("(jsNumber x)")))
 native("js.toNumeric", with_num("(toNumberBits store a)", "x", done("(jsNumber x)")))

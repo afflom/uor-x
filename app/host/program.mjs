@@ -154,7 +154,6 @@ const UTF8 = jsConstants("asciiLimit", "utf8TwoLead", "utf8ThreeLead", "utf8Four
 export const JETS = Object.freeze({
   ...Object.fromEntries(Object.entries(PRISM_JETS).map(([digest, op]) => [digest, { op, order: [0] }])),
   "blake3:8ce22afca0bb1d6818206f77db870158f27a2ef9236aa4715722559966b30a37": { op: "power", order: [0, 2, 1], name: "UorXCore.Bits::powBy" },
-  "blake3:caa44d2c9595dc24b5435ff4e7f9f07334c15c535c34608d67cc85c045ace64a": { op: "power", order: [1, 2, 0], name: "UorXJs.Js.Number::powBy" },
   "blake3:38e3ce67c1bf9873027a5e26930871a65058ce50b50318c55f3240d05ece209f": { op: "bits", order: [1, 0], name: "UorXCore.Float::floatBits" },
   "blake3:fe0f08e3708a56efae72d8eb7f18e08237a1d4f80db18f913b2ea14fc3795704": { op: "cells_get", order: [0, 1], name: "UorXCore.Eval::cellsGet" },
   "blake3:4fc79f165463d94c4ed3732cf73fb5d444f1eb2409a6fd11bd4fd7c49ad31be3": { op: "cells_set", order: [0, 1, 2], extra: [{ module: "UorXCore.Syntax", name: "Cells.node" }], name: "UorXCore.Eval::cellsSet" },
@@ -173,7 +172,7 @@ export const JETS = Object.freeze({
   "blake3:97c806afb1e8b130ec431acbd78fc51738149a5898c9e7fdbc4fc4ed4c591c20": { op: "float_inf", order: [0, 1], name: "UorXCore.Float::floatInf" },
   "blake3:1c7b004ed3032bf35390ddfd357af1801772b532886e64af420ca3f4d719c555": { op: "float_mag", order: [0, 1, 2], name: "UorXCore.Float::floatMag" },
   "blake3:b7c4bc5212451d75e7e50404318597d67e233561713aaacdf388b5d9f5bf21db": { op: "float_field", order: [0, 1, 2], name: "UorXCore.Float::floatField" },
-  "blake3:362ed6fe575ececf8175f64cee0605869f14d39b112af7056425ecbd39a592f6": { op: "round_ratio", order: [0, 1, 2], extra: BINARY64, name: "UorXJs.Js.Number::roundRatio" },
+  "blake3:d52c0a103cd4d50cd55a56864d71de4d854a1a7324d886cf5fb9c4f0a19bd0fe": { op: "round_ratio", order: [0, 1, 2], extra: BINARY64, name: "UorXJs.Js.Number::roundRatio" },
   "blake3:6e33923291cbfa593384e0cc6a1b7aefa46f0010c928a62797b6e944958ad814": { op: "utf8_units", order: [0, 1, 2], extra: UTF8, name: "UorXJs.Js.Values::utf8Units" },
   "blake3:ff4bf7eed838501cfdfc17351196d7ce16386f72a14fdca5d5fc82834cf26312": { op: "key_matches", order: [0, 1], extra: [{ module: "UorXCore.Syntax", name: "Value.int" }], name: "UorXJs.Js.Runtime::keyMatches" },
 });

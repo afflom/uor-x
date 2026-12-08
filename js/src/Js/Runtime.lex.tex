@@ -1930,7 +1930,7 @@ definition{
   name: powRatio,
   parameters: [x : Nat, n : Nat, inv : Bool],
   result: Nat,
-  body: (let neg : Bool := (((Js.Constants::signBit) <=? x) && ((prim remainder n 2 0 : Nat) =? 1)); (let mag : Nat := (UorXCore.Float::floatMag (Js.Constants::exponentBits) (Js.Constants::fractionBits) x); (let sig : Nat := (UorXCore.Float::floatSig (Js.Constants::exponentBits) (Js.Constants::fractionBits) x); (let ex : Nat := (UorXCore.Float::floatExp (Js.Constants::exponentBits) (Js.Constants::fractionBits) x); (if (mag =? 0) then (if (n =? 0) then (Js.Constants::oneBits) else (if inv then (if neg then (Js.Constants::negativeInfinityBits) else (Js.Constants::infinityBits)) else (if neg then (Js.Constants::signBit) else 0))) else (let p0 : Nat := (Js.Number::powBy (n + 1) sig n); (let num : Nat := (if ((Js.Constants::integralExponent) <=? ex) then (prim multiply p0 (Js.Number::pow2 (prim multiply (prim subtract ex (Js.Constants::integralExponent) : Nat) n : Nat)) : Nat) else p0); (let den : Nat := (if ((Js.Constants::integralExponent) <=? ex) then 1 else (Js.Number::pow2 (prim multiply (prim subtract (Js.Constants::integralExponent) ex : Nat) n : Nat))); (if inv then (Js.Number::roundRatio neg den num) else (Js.Number::roundRatio neg num den))))))))))
+  body: (let neg : Bool := (((Js.Constants::signBit) <=? x) && ((prim remainder n 2 0 : Nat) =? 1)); (let mag : Nat := (UorXCore.Float::floatMag (Js.Constants::exponentBits) (Js.Constants::fractionBits) x); (let sig : Nat := (UorXCore.Float::floatSig (Js.Constants::exponentBits) (Js.Constants::fractionBits) x); (let ex : Nat := (UorXCore.Float::floatExp (Js.Constants::exponentBits) (Js.Constants::fractionBits) x); (if (mag =? 0) then (if (n =? 0) then (Js.Constants::oneBits) else (if inv then (if neg then (Js.Constants::negativeInfinityBits) else (Js.Constants::infinityBits)) else (if neg then (Js.Constants::signBit) else 0))) else (let p0 : Nat := (UorXCore.Bits::powBy sig n n); (let num : Nat := (if ((Js.Constants::integralExponent) <=? ex) then (prim multiply p0 (UorXCore.Bits::pow2 (prim multiply (prim subtract ex (Js.Constants::integralExponent) : Nat) n : Nat)) : Nat) else p0); (let den : Nat := (if ((Js.Constants::integralExponent) <=? ex) then 1 else (UorXCore.Bits::pow2 (prim multiply (prim subtract (Js.Constants::integralExponent) ex : Nat) n : Nat))); (if inv then (Js.Number::roundRatio neg den num) else (Js.Number::roundRatio neg num den))))))))))
 }
 
 definition{
@@ -2122,7 +2122,7 @@ definition{
       | Prim.failed n => n
       | Prim.value x0 => (let x : Nat := (bitsOf x0); (match (toNumberBits store b)
       | Prim.failed n => n
-      | Prim.value y0 => (let y : Nat := (bitsOf y0); (ctor UorXCore.Syntax::Native.done (jsNumber (Js.Number::int32Value (prim remainder (prim multiply (Js.Number::toInt32 x) (Js.Number::pow2 (prim remainder (Js.Number::toUint32 y) (Js.Constants::int32Bits) 0 : Nat)) : Nat) (Js.Constants::twoPow32) 0 : Nat))) store))))),
+      | Prim.value y0 => (let y : Nat := (bitsOf y0); (ctor UorXCore.Syntax::Native.done (jsNumber (Js.Number::int32Value (prim remainder (prim multiply (Js.Number::toInt32 x) (UorXCore.Bits::pow2 (prim remainder (Js.Number::toUint32 y) (Js.Constants::int32Bits) 0 : Nat)) : Nat) (Js.Constants::twoPow32) 0 : Nat))) store))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -2134,7 +2134,7 @@ definition{
       | Prim.failed n => n
       | Prim.value x0 => (let x : Nat := (bitsOf x0); (match (toNumberBits store b)
       | Prim.failed n => n
-      | Prim.value y0 => (let y : Nat := (bitsOf y0); (ctor UorXCore.Syntax::Native.done (let s : Nat := (prim remainder (Js.Number::toUint32 y) (Js.Constants::int32Bits) 0 : Nat); (let u : Nat := (Js.Number::toInt32 x); (jsNumber (Js.Number::int32Value (if ((Js.Constants::twoPow31) <=? u) then (prim subtract (Js.Constants::maxIndex) (prim quotient (prim subtract (Js.Constants::maxIndex) u : Nat) (Js.Number::pow2 s) 0 : Nat) : Nat) else (prim quotient u (Js.Number::pow2 s) 0 : Nat)))))) store))))),
+      | Prim.value y0 => (let y : Nat := (bitsOf y0); (ctor UorXCore.Syntax::Native.done (let s : Nat := (prim remainder (Js.Number::toUint32 y) (Js.Constants::int32Bits) 0 : Nat); (let u : Nat := (Js.Number::toInt32 x); (jsNumber (Js.Number::int32Value (if ((Js.Constants::twoPow31) <=? u) then (prim subtract (Js.Constants::maxIndex) (prim quotient (prim subtract (Js.Constants::maxIndex) u : Nat) (UorXCore.Bits::pow2 s) 0 : Nat) : Nat) else (prim quotient u (UorXCore.Bits::pow2 s) 0 : Nat)))))) store))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -2146,7 +2146,7 @@ definition{
       | Prim.failed n => n
       | Prim.value x0 => (let x : Nat := (bitsOf x0); (match (toNumberBits store b)
       | Prim.failed n => n
-      | Prim.value y0 => (let y : Nat := (bitsOf y0); (ctor UorXCore.Syntax::Native.done (jsNumber (Js.Number::uint32Value (prim quotient (Js.Number::toUint32 x) (Js.Number::pow2 (prim remainder (Js.Number::toUint32 y) (Js.Constants::int32Bits) 0 : Nat)) 0 : Nat))) store))))),
+      | Prim.value y0 => (let y : Nat := (bitsOf y0); (ctor UorXCore.Syntax::Native.done (jsNumber (Js.Number::uint32Value (prim quotient (Js.Number::toUint32 x) (UorXCore.Bits::pow2 (prim remainder (Js.Number::toUint32 y) (Js.Constants::int32Bits) 0 : Nat)) 0 : Nat))) store))))),
   axioms: [Quot.sound, propext]
 }
 
