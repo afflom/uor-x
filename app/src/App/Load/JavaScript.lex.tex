@@ -6,7 +6,6 @@
 \importmodule{App.Model}
 \importmodule{App.Container}
 \importmodule{UorXCore.Syntax}
-\importmodule{App.Decode.Term}
 \importmodule{App.Decode.Js}
 \importmodule{App.Session}
 \title{-}
@@ -22,11 +21,9 @@ definition{
   name: libraryBody,
   parameters: [payload : Bytes],
   result: (Option UorXCore.Syntax::Body),
-  body: (match (App.Decode.Term::read payload)
+  body: (match (App.Decode.Js::decodeBody payload)
     | Option.none => (ctor Option.none [UorXCore.Syntax::Body])
-    | Option.some term => (match (App.Decode.Js::decodeBody (nil (Bytes * App.Decode.Term::Term)) ((prim length payload : Nat) + 1) term)
-      | Option.none => (ctor Option.none [UorXCore.Syntax::Body])
-      | Option.some body => (ctor Option.some [UorXCore.Syntax::Body] (UorXJs.Js.Lower::lowerLibrary body)))),
+    | Option.some body => (ctor Option.some [UorXCore.Syntax::Body] (UorXJs.Js.Lower::lowerLibrary body))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -49,7 +46,7 @@ definition{
   result: (Option Loaded),
   body: (match (project ready program)
     | Option.none => (ctor Option.none [Loaded])
-    | Option.some term => (match (App.Decode.Js::decodeScript (project ready env) (project ready depth) term)
+    | Option.some packed => (match (App.Decode.Js::decodeScript packed)
       | Option.none => (ctor Option.none [Loaded])
       | Option.some script => (match (libraryBodies (project ready cache) (App.Container::allOf (project ready entries) (UorXCore.Bits::bytes "body")))
         | Option.none => (ctor Option.none [Loaded])

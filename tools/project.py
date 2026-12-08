@@ -6,6 +6,7 @@
     python3 tools/project.py --equations MEMBER
     python3 tools/project.py --equations-scope MEMBER
     python3 tools/project.py --frame
+    python3 tools/project.py --prefix SCOPE.toml
 
 The first writes MEMBER/lexlean.toml with every MEMBER/src/**/*.lex.tex as an entrypoint (run from the workspace
 root). `write()` is the same for a scope of chosen entrypoints (rust's model, laws and fixtures scopes). The second
@@ -16,7 +17,9 @@ with the member's own src/ (a module there imports what it states facts about). 
 elaboration, linked IR) but nothing kernel-verifies it: its theorems are closed equations that the Verdant guest
 evaluates (app/host/equations.mjs, tools/equations.sh), not Lean's kernel. The fourth prints that scope's file and
 source root, or nothing for a member with no equation module. The fifth prints the module frame (tools/module.toml:
-its title and glossaries) as JSON, for the JavaScript front end (js/frontend/frame.mjs).
+its title and glossaries) as JSON, for the JavaScript front end (js/frontend/frame.mjs). The sixth prints a project's
+module prefix, which LexLean puts before the name of each of the project's own modules to make its Lean module
+(app/host/model.mjs leanModuleOf).
 
 Nothing in the file is a number or a version of ours. `lexlean init` (the LexLean tools/lexlean.sh gives)
 makes a project, and its file supplies the schema, the Lean toolchain and the names of the [limits] LexLean
@@ -156,6 +159,8 @@ def equation_scope(member):
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--frame"]:
         print(json.dumps(FRAME))
+    elif sys.argv[1:2] == ["--prefix"]:
+        print(tomllib.loads(pathlib.Path(sys.argv[2]).read_text())["module_prefix"])
     elif sys.argv[1:2] == ["--beside"]:
         beside(*sys.argv[2:])
     elif sys.argv[1:2] == ["--equations"]:

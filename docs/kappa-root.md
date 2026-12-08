@@ -74,8 +74,9 @@ principles:
 * **The effect names a path.** When a call reaches a missing body, core stops with
   `Outcome.effect "uor.load" [text path] store`, because core knows only the callee's path. Rust's
   natives do the same for a body that a native step needs.
-* **A body object is the bytes the app reads.** It is the printed `UorXRust.Mir::Body` term, which is
-  self-contained (records and constructors only), and its κ is the κ of those bytes. A κ of anything
+* **A body object is the bytes the app reads.** It is the packed `UorXRust.Mir::Body` (app/host/packed.mjs,
+  read by App.Decode.Mir::decodeBody), which is self-contained (records and constructors only), and its κ is the
+  κ of those bytes. A κ of anything
   else would not check what is read. The model's code stays `kappa-object/1`.
 * **The index belongs to the library, not to the unit.** `uor-x/library-index/1` {bodies: {path: κ}}
   is stored once. The catalog names it per language (`libraries`). tools/roots.sh builds it with

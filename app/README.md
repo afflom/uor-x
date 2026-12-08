@@ -35,18 +35,20 @@ the holo's acceptance vectors (`App.Holo::vectors`).
 | --- | --- |
 | `name` | the unit's name |
 | `language` | `core` (a `UorXCore.Syntax::Program`), `rust` (a `UorXRust.Mir::Program`, lowered by `UorXRust.Lower`), `javascript` (a `UorXJs.Js.Syntax::Script`, lowered by `UorXJs.Js.Lower`), or `none` |
-| `define` | `<name>\n<term>`: a definition a term may name as `(name)` or `(Module::name)` |
-| `program` | the program term |
-| `structure` | a `UorXCore.Structure::Structure` term |
-| `tests` | a `(List UorXCore.Structure::Test)` term that replaces the structure's tests |
+| `program` | the program, packed |
+| `structure` | a `UorXCore.Structure::Structure`, packed |
+| `tests` | a `(List UorXCore.Structure::Test)`, packed, that replaces the structure's tests |
 | `manifest` | `<path>\n<content>`: Cargo.toml, Cargo.lock, package.json, package-lock.json, tsconfig.json |
 | `fuel` | evaluation fuel, in decimal (default: the length of the unit's own records plus one; `body` and `absent` records, which the host adds as a run asks, do not count) |
 
-A term is the printed LexLean term, the canonical byte form of the edge. `App.Decode.*` reads
-it back (`decode (print p) = p`). The decoders, and facets' printer, are generated from the types as
-LexLean's semantic snapshot gives them (`tools/gen_codecs.py`; `tools/codecs.sh` regenerates all five).
-The host prints a unit's definitions from the same snapshot (`host/term.mjs`), so it never reads
-LexLean text.
+A value is packed by its type, so it carries no names: a natural number as unsigned LEB128, bytes and a
+string as their length and bytes, a choice among constructors as the constructor's position and its fields, a
+structure as its fields in order, a list as its length and items. `App.Decode.*` reads it back, each value once,
+with no text to scan and no name to look up. The decoders, facets' printer and the layout the host packs by
+(`host/packed.json`) are generated from the types as LexLean's semantic snapshot gives them
+(`tools/gen_codecs.py`; `tools/codecs.sh` regenerates them all). The host packs a unit's values from LexLean's IR of
+its definitions (`host/packed.mjs`), with each definition a value names in its place, so it never reads LexLean
+text and the guest resolves no name.
 
 ## One evaluator, and one module that names the languages
 
@@ -74,7 +76,7 @@ read is refused with `refused: this uor-x holo does not read a <language> progra
 | `App.Drive` | the one drive loop over `Outcome.native`, `runTests`, and the library loads a run stops on (`loads`, `loadAnswer`, `settled`) |
 | `App.Generate` | `generate language mediaType unit`, the dispatcher, and `answer` |
 | `App.Bundle.*` | CRC-32, SHA-256/512, stored ZIP and the BagIt bag |
-| `App.Decode.Term` | reads a printed term; `Core`, `Structure`, `Mir`, `Js` are the generated typed decoders |
+| `App.Decode.Packed` | reads a packed natural number, bytes and string; `Core`, `Structure`, `Mir`, `Js` are the generated typed decoders |
 | `App.Export` | `run`: a request to its answer |
 | `App.Holo` | the text application: `dispatch` and its acceptance vectors; it states no request, response or allocation bound |
 

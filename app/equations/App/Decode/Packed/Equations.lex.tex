@@ -1,0 +1,36 @@
+\begin{lexlean}{App.Decode.Packed.Equations}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{App.Decode.Packed}
+\importmodule{UorXCore.Bits}
+\title{-}
+\begin{semanticmodule}
+theorem{
+  name: reads_a_one_byte_natural,
+  parameters: [],
+  statement: ((App.Decode.Packed::natAt 0x2a 0) = (ctor Option.some [(Nat * Nat)] (42, 1))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: reads_a_natural_of_several_digits,
+  parameters: [],
+  statement: ((App.Decode.Packed::natAt 0x00e58e2607 1) = (ctor Option.some [(Nat * Nat)] (624485, 4))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: refuses_a_natural_cut_short,
+  parameters: [],
+  statement: ((App.Decode.Packed::natAt 0x80 0) = (ctor Option.none [(Nat * Nat)])),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: reads_a_string_by_its_length,
+  parameters: [],
+  statement: ((App.Decode.Packed::stringAt (prim append 0x02 (UorXCore.Bits::bytes "hi!") : Bytes) 0) = (ctor Option.some [(String * Nat)] ("hi", 3))),
+  proof: reflexivity{}
+}
+\end{semanticmodule}
+\end{lexlean}

@@ -152,8 +152,8 @@ fixtures are those with a `fixtures/<fx>/fixture.json`. Each `*Identity`
 module holds a case body per case (`case<i>x<j>`, path `uorx-case same<i>x<j>`: it calls the
 case's body on its arguments as constants) and the program `cases`, the
 unit's own bodies with those, so every case runs as a test of no arguments;
-library bodies load from the κ store as the run asks. The units' definitions
-are printed from LexLean's snapshot of the fixtures project, and LexLean reads
+library bodies load from the κ store as the run asks. The units' values
+are packed from LexLean's snapshot of the fixtures project, and LexLean reads
 each answer back (`app/host/unit.mjs`, `app/host/model.mjs`). A body is data: a
 float literal is its bit pattern, correctly rounded as IEEE 754 defines it,
 which the front end computes (`frontend/src/mir/float.rs`). It exits 1 when any case differs from the tally or a

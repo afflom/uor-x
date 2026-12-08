@@ -6,11 +6,20 @@
 \importmodule{UorXCore.Structure}
 \importmodule{UorXFacets.Facets.Text}
 \importmodule{App.Model}
-\importmodule{App.Decode.Term}
 \importmodule{App.Decode.Structure}
 \importmodule{App.Session}
 \title{-}
 \begin{semanticmodule}
+definition{
+  name: digitsValue,
+  parameters: [word : Bytes, offset : Nat, fuel : Nat, value : Nat],
+  result: (Option Nat),
+  body: (match fuel
+    | Nat.zero => (ctor Option.some [Nat] value)
+    | Nat.succ more => (let byte : Nat := (UorXFacets.Facets.Text::byteAt word offset); (if (byte =? (UorXFacets.Facets.Text::noByte)) then (ctor Option.some [Nat] value) else (if (((UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "0")) <=? byte) && (byte <=? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "9")))) then (digitsValue word (offset + 1) more ((prim multiply value (UorXFacets.Facets.Text::decimalBase) : Nat) + (prim subtract byte (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "0")) : Nat))) else (ctor Option.none [Nat]))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
 
 definition{
   name: records,
@@ -22,7 +31,7 @@ definition{
       | Option.none => (ctor Option.none [(List (Bytes * Bytes))])
       | Option.some stop => (let header : Bytes := (UorXFacets.Facets.Text::piece source offset (prim subtract stop offset : Nat)); (match (UorXFacets.Facets.Text::find header (UorXFacets.Facets.Text::space))
         | Option.none => (ctor Option.none [(List (Bytes * Bytes))])
-        | Option.some space => (let digits : Bytes := (UorXFacets.Facets.Text::rest header (space + (prim length (UorXFacets.Facets.Text::space) : Nat))); (match (App.Decode.Term::digitsValue digits 0 ((prim length digits : Nat) + 1) 0)
+        | Option.some space => (let digits : Bytes := (UorXFacets.Facets.Text::rest header (space + (prim length (UorXFacets.Facets.Text::space) : Nat))); (match (digitsValue digits 0 ((prim length digits : Nat) + 1) 0)
           | Option.none => (ctor Option.none [(List (Bytes * Bytes))])
           | Option.some size => (if (((stop + (prim length (UorXFacets.Facets.Text::newline) : Nat)) + size) <=? (prim length source : Nat)) then (match (records source (((stop + (prim length (UorXFacets.Facets.Text::newline) : Nat)) + size) + (prim length (UorXFacets.Facets.Text::newline) : Nat)) more)
             | Option.none => (ctor Option.none [(List (Bytes * Bytes))])
@@ -107,21 +116,6 @@ definition{
 }
 
 definition{
-  name: environment,
-  parameters: [defines : (List Bytes)],
-  result: (Option (List (Bytes * App.Decode.Term::Term))),
-  body: (match defines
-    | List.nil => (ctor Option.some [(List (Bytes * App.Decode.Term::Term))] (nil (Bytes * App.Decode.Term::Term)))
-    | List.cons payload tail => (let parts : (Bytes * Bytes) := (splitLine payload); (match (App.Decode.Term::read (second parts))
-        | Option.none => (ctor Option.none [(List (Bytes * App.Decode.Term::Term))])
-        | Option.some term => (match (environment tail)
-          | Option.none => (ctor Option.none [(List (Bytes * App.Decode.Term::Term))])
-          | Option.some found => (ctor Option.some [(List (Bytes * App.Decode.Term::Term))] (cons ((first parts), term) found)))))),
-  recursive_argument: defines,
-  axioms: [Quot.sound, propext]
-}
-
-definition{
   name: manifestsOf,
   parameters: [payloads : (List Bytes)],
   result: (List App.Model::Manifest),
@@ -151,19 +145,9 @@ definition{
   result: Nat,
   body: (match text
     | Option.none => otherwise
-    | Option.some digits => (match (App.Decode.Term::digitsValue digits 0 ((prim length digits : Nat) + 1) 0)
+    | Option.some digits => (match (digitsValue digits 0 ((prim length digits : Nat) + 1) 0)
       | Option.none => otherwise
       | Option.some value => value)),
-  axioms: [Quot.sound, propext]
-}
-
-definition{
-  name: termOf,
-  parameters: [text : (Option Bytes)],
-  result: (Option App.Decode.Term::Term),
-  body: (match text
-    | Option.none => (ctor Option.none [App.Decode.Term::Term])
-    | Option.some bytes => (App.Decode.Term::read bytes)),
   axioms: [Quot.sound, propext]
 }
 
@@ -176,29 +160,35 @@ definition{
 
 definition{
   name: givenStructure,
-  parameters: [entries : (List (Bytes * Bytes)), env : (List (Bytes * App.Decode.Term::Term)), depth : Nat, name : Bytes],
+  parameters: [entries : (List (Bytes * Bytes)), name : Bytes],
   result: (Option UorXCore.Structure::Structure),
   body: (match (firstOf entries (UorXCore.Bits::bytes "structure"))
     | Option.none => (ctor Option.some [UorXCore.Structure::Structure] (emptyStructure name))
-    | Option.some text => (match (App.Decode.Term::read text)
-      | Option.none => (ctor Option.none [UorXCore.Structure::Structure])
-      | Option.some term => (App.Decode.Structure::decodeStructure env depth term))),
+    | Option.some packed => (App.Decode.Structure::decodeStructure packed)),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: testsOf,
+  parameters: [packed : Bytes],
+  result: (Option (List UorXCore.Structure::Test)),
+  body: (let size : Nat := (prim length packed : Nat); (match (App.Decode.Structure::decodeAtListTest packed (size + 1) 0)
+    | Option.none => (ctor Option.none [(List UorXCore.Structure::Test)])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [(List UorXCore.Structure::Test)] (first read)) else (ctor Option.none [(List UorXCore.Structure::Test)])))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
   name: withTests,
-  parameters: [entries : (List (Bytes * Bytes)), env : (List (Bytes * App.Decode.Term::Term)), depth : Nat, given : (Option UorXCore.Structure::Structure)],
+  parameters: [entries : (List (Bytes * Bytes)), given : (Option UorXCore.Structure::Structure)],
   result: (Option UorXCore.Structure::Structure),
   body: (match (firstOf entries (UorXCore.Bits::bytes "tests"))
     | Option.none => given
-    | Option.some text => (match given
+    | Option.some packed => (match given
       | Option.none => (ctor Option.none [UorXCore.Structure::Structure])
-      | Option.some structure => (match (App.Decode.Term::read text)
+      | Option.some structure => (match (testsOf packed)
         | Option.none => (ctor Option.none [UorXCore.Structure::Structure])
-        | Option.some term => (match (App.Decode.Structure::decodeListTest env depth term)
-          | Option.none => (ctor Option.none [UorXCore.Structure::Structure])
-          | Option.some tests => (ctor Option.some [UorXCore.Structure::Structure] (replaceTests structure tests)))))),
+        | Option.some tests => (ctor Option.some [UorXCore.Structure::Structure] (replaceTests structure tests))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -206,7 +196,7 @@ structure{
   name: Prepared,
   type_parameters: [],
   parameters: [],
-  fields: [{name: entries, type: (List (Bytes * Bytes))}, {name: env, type: (List (Bytes * App.Decode.Term::Term))}, {name: depth, type: Nat}, {name: language, type: Bytes}, {name: program, type: (Option App.Decode.Term::Term)}, {name: cache, type: App.Session::Cache}]
+  fields: [{name: entries, type: (List (Bytes * Bytes))}, {name: language, type: Bytes}, {name: program, type: (Option Bytes)}, {name: cache, type: App.Session::Cache}]
 }
 
 definition{
@@ -215,11 +205,9 @@ definition{
   result: (Option Prepared),
   body: (match (container source)
     | Option.none => (ctor Option.none [Prepared])
-    | Option.some entries => (match (environment (allOf entries (UorXCore.Bits::bytes "define")))
-      | Option.none => (ctor Option.none [Prepared])
-      | Option.some env => (ctor Option.some [Prepared] (record Prepared {entries := entries, env := env, depth := ((prim length source : Nat) + 1), language := (match (firstOf entries (UorXCore.Bits::bytes "language"))
-          | Option.none => (UorXCore.Bits::bytes "core")
-          | Option.some given => given), program := (termOf (firstOf entries (UorXCore.Bits::bytes "program"))), cache := cache})))),
+    | Option.some entries => (ctor Option.some [Prepared] (record Prepared {entries := entries, language := (match (firstOf entries (UorXCore.Bits::bytes "language"))
+        | Option.none => (UorXCore.Bits::bytes "core")
+        | Option.some given => given), program := (firstOf entries (UorXCore.Bits::bytes "program")), cache := cache}))),
   axioms: [Quot.sound, propext]
 }
 
@@ -227,11 +215,11 @@ definition{
   name: unitOf,
   parameters: [ready : Prepared, program : UorXCore.Syntax::Program],
   result: (Option App.Model::Source),
-  body: (let entries : (List (Bytes * Bytes)) := (project ready entries); (let env : (List (Bytes * App.Decode.Term::Term)) := (project ready env); (let depth : Nat := (project ready depth); (let name : Bytes := (match (firstOf entries (UorXCore.Bits::bytes "name"))
+  body: (let entries : (List (Bytes * Bytes)) := (project ready entries); (let name : Bytes := (match (firstOf entries (UorXCore.Bits::bytes "name"))
       | Option.none => (UorXCore.Bits::bytes "unit")
-      | Option.some given => given); (match (withTests entries env depth (givenStructure entries env depth name))
+      | Option.some given => given); (match (withTests entries (givenStructure entries name))
       | Option.none => (ctor Option.none [App.Model::Source])
-      | Option.some structure => (ctor Option.some [App.Model::Source] (record App.Model::Source {name := name, program := program, structure := structure, manifests := (manifestsOf (allOf entries (UorXCore.Bits::bytes "manifest"))), fuel := (number (firstOf entries (UorXCore.Bits::bytes "fuel")) (ownLength entries)), absent := (allOf entries (UorXCore.Bits::bytes "absent"))}))))))),
+      | Option.some structure => (ctor Option.some [App.Model::Source] (record App.Model::Source {name := name, program := program, structure := structure, manifests := (manifestsOf (allOf entries (UorXCore.Bits::bytes "manifest"))), fuel := (number (firstOf entries (UorXCore.Bits::bytes "fuel")) (ownLength entries)), absent := (allOf entries (UorXCore.Bits::bytes "absent"))}))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 

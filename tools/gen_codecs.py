@@ -3,6 +3,7 @@
 
     python3 tools/gen_codecs.py SNAPSHOT printer MODULE OUT.lex.tex
     python3 tools/gen_codecs.py SNAPSHOT decoder MODULE OUT_MODULE OUT.lex.tex [TYPE_MODULE=DECODER_MODULE ...]
+    python3 tools/gen_codecs.py SNAPSHOT layout OUT.json MODULE...
     python3 tools/gen_codecs.py frame MODULE OUT.lex.tex
 
 SNAPSHOT is LexLean's semantic snapshot of app/ (`sh tools/lx.sh app snapshot --all`), which holds every
@@ -13,13 +14,18 @@ declaration order. Nothing here reads LexLean source text.
 term that denotes it, so the behaviour facet can write a program back as LexLean source. Its fixed text is written
 as text, `(UorXCore.Bits::bytes "...")`, and its output is facets' source itself (facets/src/Facets/Print.lex.tex).
 
-`decoder` writes OUT_MODULE: `decode<T> (env) (fuel) (term : App.Decode.Term::Term) : (Option T)` for every
-type T, and `decodeList<T>` / `decodeOption<T>` for the containers its fields use: the inverse of the printers.
-A term is the one App.Decode.Term::read reads: `(ctor M::T.c args)`, `(record M::T {f := v, ...})`,
-`(cons x xs)`, `(nil T)`, `(prim append xs ys : T)`, `(ctor Option.none [T])`, `(ctor Option.some [T] x)`,
-numerals, `true`/`false`, string literals and `0x...` bytes. A constructor or record is matched by its name after
-the last `::`. A term `(name)` names a definition, looked up in `env`, a list of (name, term). All recursion is on
-`fuel`. A type of another module is decoded by that module's decoder module, named as TYPE_MODULE=DECODER_MODULE.
+`decoder` writes OUT_MODULE: `decode<T> (source : Bytes) : (Option T)` for every type T, the T packed in all of
+`source`, and `decodeAt<T> source fuel offset : (Option (T * Nat))`, the T packed at `offset` and the offset after it,
+with `decodeAt<C>` for the containers (and Bool) its fields use. A value is packed by its type (`layout` says how a
+host packs one: app/host/packed.mjs), so the decoders read no name and resolve none: a natural number as unsigned
+LEB128 and bytes and a string as their length and bytes (App.Decode.Packed), a choice among constructors (Bool, Option
+and every inductive) as the constructor's position, read with a balanced choice, then its fields, a structure as its
+fields in declaration order, and a list as its length and its items. A type of another module is decoded by that
+module's decoder module, named as TYPE_MODULE=DECODER_MODULE.
+
+`layout` writes OUT.json, the packed layout of MODULEs' types: each structure's fields and each inductive's
+constructors in declaration order with their types, every named type qualified by its module, and the order of
+Bool's and Option's constructors.
 
 A type with a field of a function type has neither (and so has every type that holds one). A type that holds
 itself through a container is generated as one mutual group with its container's printer or decoder. Fixed text
@@ -34,30 +40,17 @@ import json, sys
 
 from project import FRAME, GLOSSARIES, TITLE, string_literal
 
-TERM_MODULE = "App.Decode.Term"
-TERM = f"{TERM_MODULE}::Term"
-TEXT_MODULE = "UorXFacets.Facets.Text"
-ENV = f"(List (Bytes * {TERM}))"
+PACKED_MODULE = "App.Decode.Packed"
 PRIMITIVE = {"nat": "Nat", "bool": "Bool", "string": "String", "bytes": "Bytes"}
 CONTAINER = {"list": "List", "option": "Option"}
 PRINT_MODULE = "UorXFacets.Facets.Print"
 BITS_MODULE = "UorXCore.Bits"
-TERM_KINDS = ("braces items", "atom word", "text bytes", "number value", "hexBytes bytes", "typeArgument text")
-
-# The items of the printed terms the decoders take apart, as App.Decode.Term::argument numbers them: each shape is
-# spelled item by item, and an argument's position is where its name stands. A constructor's arguments follow
-# CONSTRUCTOR (what App.Decode.Term::afterHead drops; isConstructor's arity counts what follows it).
-CONSTRUCTOR = ("ctor", "NAME")
-CONS = ("cons", "x", "xs")
-APPEND = ("prim", "append", "xs", "ys", ":", "T")
-APPEND_CALL = ("M::append", "xs", "ys")
-OPTION_NONE = ("ctor", "Option.none", "[T]")
-OPTION_SOME = ("ctor", "Option.some", "[T]", "x")
-
-
-def arity(shape):
-    """What App.Decode.Term::isConstructor counts of a constructor term: its items after CONSTRUCTOR."""
-    return len(shape) - len(CONSTRUCTOR)
+LAYOUT_SCHEMA = "uor-x/packed-layout/1"
+# The constructors of the types Lean itself declares, in its order: a value of one is packed as its position here.
+BOOL = ("false", "true")
+OPTION = ("none", "some")
+# What App.Decode.Packed reads for each primitive type that is not a choice among constructors.
+PACKED_READER = {"nat": "natAt", "string": "stringAt", "bytes": "bytesAt"}
 
 
 def inner(t):
@@ -276,98 +269,126 @@ def printers(types, module):
     return printed + joined
 
 
+def consumes(t, types):
+    """Whether every packed value of type `t` takes at least one byte: all but a structure whose fields take none."""
+    if t["kind"] != "named":
+        return True
+    found = [(k, items) for k, n, items in types if n == t["member"]["name"]] if "module" not in t["member"] else []
+    if not found or found[0][0] == "inductive":
+        return True
+    return any(consumes(f, types) for _, f in found[0][1])
+
+
 def decoders(types, module, other):
-    TM = TERM_MODULE
+    """`decode<T> source`: the T packed in all of `source`, and `decodeAt<T> source fuel offset`, the T packed at
+    `offset` with the offset after it. A decoder that calls itself, alone or with others, takes a step of `fuel` before
+    it reads, and a step is always followed by a byte read before the next, so a payload's length bounds them."""
+    P = PACKED_MODULE
     skip = skipped(types)
     defs, needs, order, containers = {}, {}, [], {}
+    none = lambda result: f"(ctor Option.none [{result}])"
+    found = lambda result, value, at: f"(ctor Option.some [({result} * Nat)] ({value}, {at}))"
 
     def key(t):
         if t["kind"] in CONTAINER:
             return CONTAINER[t["kind"]] + key(inner(t))
         return PRIMITIVE.get(t["kind"]) or t["member"]["name"].replace(".", "")
 
-    def call(t, term):
-        """A term of type (Option T) decoding `term` with fuel `more`, and the decoder it calls."""
-        if t["kind"] == "nat":
-            return f"({TM}::natOf {term})", None
+    def call(t, fuel, at):
+        """A term of type (Option (T * Nat)) reading the T at `at`, and the decoder of this module it calls."""
+        if t["kind"] in PACKED_READER:
+            return f"({P}::{PACKED_READER[t['kind']]} source {at})", None
         if t["kind"] == "bool":
-            return f"({TM}::boolOf {term})", None
-        if t["kind"] == "string":
-            return f"({TM}::stringOf env {term})", None
-        if t["kind"] == "bytes":
-            return f"({TM}::bytesOf {term})", None
+            containers.setdefault(f"decodeAt{key(t)}", t)
+            return f"(decodeAt{key(t)} source {at})", f"decodeAt{key(t)}"
         if t["kind"] in CONTAINER:
-            containers.setdefault(f"decode{key(t)}", t)
-            return f"(decode{key(t)} env more {term})", f"decode{key(t)}"
+            containers.setdefault(f"decodeAt{key(t)}", t)
+            return f"(decodeAt{key(t)} source {fuel} {at})", f"decodeAt{key(t)}"
         if t["kind"] == "named" and "module" not in t["member"]:
-            return f"(decode{t['member']['name']} env more {term})", f"decode{t['member']['name']}"
+            return f"(decodeAt{t['member']['name']} source {fuel} {at})", f"decodeAt{t['member']['name']}"
         if t["kind"] == "named":
-            return f"({other[t['member']['module']]}::decode{t['member']['name']} env more {term})", None
+            return f"({other[t['member']['module']]}::decodeAt{t['member']['name']} source {fuel} {at})", None
         raise SystemExit(f"no decoder for {json.dumps(t)}")
 
-    def bind_all(pairs, final, result):
-        out = final
-        for name, opt in reversed(pairs):
-            out = f"(match {opt}\n      | Option.none => (ctor Option.none [{result}])\n      | Option.some {name} => {out})"
-        return out
+    def read_all(fields, fuel, at, result, build):
+        """Read `fields` one after another from `at`, then give `build` of their values and the offset after them."""
+        calls = set()
 
-    def others(result):
-        return "".join(f"      | {TM}::Term.{c} => (ctor Option.none [{result}])\n" for c in TERM_KINDS).rstrip("\n")
+        def step(i, here):
+            if i == len(fields):
+                return found(result, build([f"(first r{j})" for j in range(len(fields))]), here)
+            term, callee = call(fields[i], fuel, here)
+            calls.add(callee)
+            return f"(match {term}\n      | Option.none => {none(f'({result} * Nat)')}\n      | Option.some r{i} => {step(i + 1, f'(second r{i})')})"
+        return step(0, at), calls
 
-    def emit(name, result, body, calls, mutual):
-        body = f"(match fuel\n    | Nat.zero => (ctor Option.none [{result}])\n    | Nat.succ more => {body})"
-        defs[name] = {"name": name, "parameters": f"env : {ENV}, fuel : Nat, term : {TERM}", "result": f"(Option {result})",
-                      "body": body, "mutual": mutual, "recursive": "fuel"}
+    def choice(arms, result):
+        """Read a constructor's position, then the arm `arms[position]` (a function of the offset after it): a
+        balanced choice, so a type of n constructors takes about log2 n comparisons. Only the last arm's range is
+        open above, so it alone checks its position."""
+        def tree(lo, hi):
+            if hi - lo == 1 and hi < len(arms):
+                return arms[lo]("(second tag)")
+            if hi - lo == 1:
+                return f"(if ((first tag) =? {lo}) then {arms[lo]('(second tag)')} else {none(f'({result} * Nat)')})"
+            mid = (lo + hi) // 2
+            return f"(if ((first tag) <? {mid}) then {tree(lo, mid)} else {tree(mid, hi)})"
+        return f"(match ({P}::natAt source offset)\n      | Option.none => {none(f'({result} * Nat)')}\n      | Option.some tag => {tree(0, len(arms))})"
+
+    def emit(name, result, body, calls, recursive, mutual, parameters="source : Bytes, fuel : Nat, offset : Nat"):
+        if recursive:
+            body = f"(match fuel\n    | Nat.zero => {none(f'({result} * Nat)')}\n    | Nat.succ more => {body})"
+        defs[name] = {"name": name, "parameters": parameters, "result": f"(Option ({result} * Nat))",
+                      "body": body, "mutual": mutual, "recursive": "fuel" if recursive else None}
         needs[name] = {c for c in calls if c} - {name}
 
     def type_decoder(kind, name, items, mutual):
         result = f"{module}::{name}"
+        fuel = "more" if mutual else "fuel"
         calls = set()
         if kind == "inductive":
-            chain = f"(ctor Option.none [{result}])"
             arms = []
             for c, fields in items:
-                vs = [f"v{i}" for i in range(len(fields))]
-                pairs = []
-                for i, t in enumerate(fields):
-                    term, callee = call(t, f"({TM}::argument items {len(CONSTRUCTOR) + i})")
-                    pairs.append((vs[i], term)); calls.add(callee)
-                built = bind_all(pairs, f"(ctor Option.some [{result}] (ctor {result}.{c}{''.join(' ' + v for v in vs)}))", result)
-                arms.append((c, len(fields), built))
-            for c, n, built in reversed(arms):
-                chain = f"(if ({TM}::isConstructor items {lit(f"{name}.{c}")} {n}) then {built} else {chain})"
-            body = (f"(match ({TM}::resolve env term)\n      | {TM}::Term.node items => {chain}\n"
-                    + others(result) + ")")
+                def arm(at, c=c, fields=fields):
+                    body, cs = read_all(fields, fuel, at, result, lambda vs, c=c: f"(ctor {result}.{c}{''.join(' ' + v for v in vs)})")
+                    calls.update(cs)
+                    return body
+                arms.append(arm)
+            body = choice(arms, result)
         else:
-            vs = [f"v{i}" for i in range(len(items))]
-            pairs = []
-            for i, (f, t) in enumerate(items):
-                term, callee = call(t, f"({TM}::fieldOf fields {lit(f)})")
-                pairs.append((vs[i], term)); calls.add(callee)
-            record = f"(record {result} {{" + ", ".join(f"{f} := {vs[i]}" for i, (f, _) in enumerate(items)) + "})"
-            body = (f"(match ({TM}::recordFields env term {lit(name)})\n      | Option.none => (ctor Option.none [{result}])\n"
-                    f"      | Option.some fields => {bind_all(pairs, f'(ctor Option.some [{result}] {record})', result)})")
-        emit(f"decode{name}", result, body, calls, mutual)
+            body, calls = read_all([t for _, t in items], fuel, "offset", result,
+                                   lambda vs: f"(record {result} {{" + ", ".join(f"{f} := {v}" for (f, _), v in zip(items, vs)) + "})")
+        emit(f"decodeAt{name}", result, body, calls, bool(mutual), mutual)
 
     def container_decoder(dname, t, mutual):
+        fuel = "more" if mutual else "fuel"
+        if t["kind"] == "bool":
+            arms = [lambda at, c=c: found("Bool", c, at) for c in BOOL]
+            emit(dname, "Bool", choice(arms, "Bool"), set(), False, None, "source : Bytes, offset : Nat")
+            return
         e = inner(t)
         ety = spelled(e, module)
-        if t["kind"] == "list":
-            result = f"(List {ety})"
-            head, callee = call(e, f"({TM}::argument items {CONS.index('x')})")
-            rest = lambda shape, name: f"({dname} env more ({TM}::argument items {shape.index(name)}))"
-            cons_case = bind_all([("x", head), ("xs", rest(CONS, "xs"))], f"(ctor Option.some [{result}] (cons x xs))", result)
-            app_case = bind_all([("xs", rest(APPEND, "xs")), ("ys", rest(APPEND, "ys"))], f"(ctor Option.some [{result}] (prim append xs ys : {result}))", result)
-            call_case = bind_all([("xs", rest(APPEND_CALL, "xs")), ("ys", rest(APPEND_CALL, "ys"))], f"(ctor Option.some [{result}] (prim append xs ys : {result}))", result)
-            body = (f"(match ({TM}::resolve env term)\n      | {TM}::Term.node items => (if ({TM}::isHead items {lit("nil")}) then (ctor Option.some [{result}] (nil {ety})) else (if ({TM}::isHead items {lit("cons")}) then {cons_case} else (if ({TM}::isAppend items) then {app_case} else (if ({TM}::isAppendCall items) then {call_case} else (ctor Option.none [{result}])))))\n"
-                    + others(result) + ")")
-        else:
+        if t["kind"] == "option":
             result = f"(Option {ety})"
-            some, callee = call(e, f"({TM}::argument items {OPTION_SOME.index('x')})")
-            some_case = bind_all([("x", some)], f"(ctor Option.some [{result}] (ctor Option.some [{ety}] x))", result)
-            body = (f"(match ({TM}::resolve env term)\n      | {TM}::Term.node items => (if ({TM}::isConstructor items {lit("Option.none")} {arity(OPTION_NONE)}) then (ctor Option.some [{result}] (ctor Option.none [{ety}])) else (if ({TM}::isConstructor items {lit("Option.some")} {arity(OPTION_SOME)}) then {some_case} else (ctor Option.none [{result}])))\n"
-                    + others(result) + ")")
-        emit(dname, result, body, {callee, dname}, mutual)
+            arms = {"none": lambda at: found(result, f"(ctor Option.none [{ety}])", at),
+                    "some": lambda at: read_all([e], fuel, at, result, lambda vs: f"(ctor Option.some [{ety}] {vs[0]})")[0]}
+            _, callee = call(e, fuel, "offset")
+            emit(dname, result, choice([arms[c] for c in OPTION], result), {callee}, bool(mutual), mutual)
+            return
+        if not consumes(e, types):
+            raise SystemExit(f"{dname}: a {ety} can be packed in no bytes, so its items would not bound the fuel")
+        result = f"(List {ety})"
+        items = f"decodeItems{key(t)}"
+        head, callee = call(e, "more", "offset")
+        cons = (f"(match {head}\n      | Option.none => {none(f'({result} * Nat)')}\n      | Option.some head => "
+                f"(match ({items} source more (second head) fewer)\n        | Option.none => {none(f'({result} * Nat)')}\n"
+                f"        | Option.some tail => {found(result, '(cons (first head) (first tail))', '(second tail)')}))")
+        body = (f"(let heldCount : Nat := count; (match heldCount\n      | Nat.zero => {found(result, f'(nil {ety})', 'offset')}\n"
+                f"      | Nat.succ fewer => {cons}))")
+        emit(items, result, body, {callee, items}, True, mutual, "source : Bytes, fuel : Nat, offset : Nat, count : Nat")
+        start = (f"(match ({P}::natAt source offset)\n      | Option.none => {none(f'({result} * Nat)')}\n"
+                 f"      | Option.some count => ({items} source {fuel} (second count) (first count)))")
+        emit(dname, result, start, {items}, bool(mutual), mutual)
 
     for kind, name, items in types:
         if name in skip:
@@ -375,12 +396,46 @@ def decoders(types, module, other):
         nested = any(name in named_in(t) for t in field_types(kind, items))
         group = f"Decode{name}" if nested else None
         type_decoder(kind, name, items, group)
-        order.append(f"decode{name}")
+        order.append(f"decodeAt{name}")
         for dname, t in list(containers.items()):
             if dname not in defs:
-                container_decoder(dname, t, group if (nested and key(inner(t)) == name) else None)
+                container_decoder(dname, t, group if (nested and t["kind"] in CONTAINER and key(inner(t)) == name) else None)
+                if t["kind"] == "list":
+                    order.append(f"decodeItems{key(t)}")
                 order.append(dname)
-    return [defs[n] for n in ordered(defs, order, needs)]
+    whole = [{"name": f"decode{name}", "parameters": "source : Bytes", "result": f"(Option {module}::{name})", "mutual": None, "recursive": None,
+              "body": (f"(let size : Nat := (prim length source : Nat); (match (decodeAt{name} source (size + 1) 0)\n"
+                       f"    | Option.none => (ctor Option.none [{module}::{name}])\n"
+                       f"    | Option.some read => (if ((second read) =? size) then (ctor Option.some [{module}::{name}] (first read)) else (ctor Option.none [{module}::{name}]))))")}
+             for kind, name, items in types if name not in skip]
+    return [defs[n] for n in ordered(defs, order, needs)] + whole
+
+
+def layout(snapshot, modules):
+    """The packed layout of every structure and inductive of `modules` that has a decoder, by qualified name, for a
+    host to pack a value as the decoders read it: a structure's fields and an inductive's constructors in declaration order, each
+    type with its module named."""
+    def qualified(t, module):
+        if t["kind"] == "named":
+            return {"kind": "named", "member": {"module": t["member"].get("module", module), "name": t["member"]["name"]},
+                    "arguments": [qualified(a, module) for a in t["arguments"]]}
+        if t["kind"] == "list":
+            return {"kind": "list", "element": qualified(t["element"], module)}
+        if t["kind"] == "option":
+            return {"kind": "option", "value": qualified(t["value"], module)}
+        return t
+    out = {}
+    for module in modules:
+        types = datatypes(snapshot, module)
+        skip = skipped(types)
+        for kind, name, items in types:
+            if name in skip:
+                continue
+            if kind == "structure":
+                out[f"{module}::{name}"] = {"fields": [[f, qualified(t, module)] for f, t in items]}
+            else:
+                out[f"{module}::{name}"] = {"constructors": [[c, [qualified(t, module) for t in ts]] for c, ts in items]}
+    return {"schema": LAYOUT_SCHEMA, "bool": list(BOOL), "option": list(OPTION), "types": out}
 
 
 def policies(snapshot, module):
@@ -395,8 +450,13 @@ def with_policies(defs, policy):
     return [dict(d, axioms=policy.get(d["name"])) for d in defs]
 
 
-def main(snapshot_path, mode, module, *rest):
+def main(snapshot_path, mode, *rest):
     snapshot = json.load(open(snapshot_path))
+    if mode == "layout":
+        out_path, *modules = rest
+        open(out_path, "w").write(json.dumps(layout(snapshot, modules), indent=1) + "\n")
+        return
+    module, *rest = rest
     types = datatypes(snapshot, module)
     if mode == "printer":
         (out_path,) = rest
@@ -405,11 +465,11 @@ def main(snapshot_path, mode, module, *rest):
     elif mode == "decoder":
         out_module, out_path, *others = rest
         other = dict(o.split("=", 1) for o in others)
-        imports = [BITS_MODULE, module, TERM_MODULE, TEXT_MODULE] + sorted(set(other.values()) | set(other))
+        imports = [module, PACKED_MODULE] + sorted(set(other.values()) | set(other))
         defs = with_policies(decoders(types, module, other), policies(snapshot, out_module))
         text = module_text(out_module, imports, "", "\n".join(render(d) for d in defs))
     else:
-        raise SystemExit(f"{mode}: printer or decoder")
+        raise SystemExit(f"{mode}: printer, decoder or layout")
     open(out_path, "w").write(text)
 
 

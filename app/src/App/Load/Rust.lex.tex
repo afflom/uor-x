@@ -6,7 +6,6 @@
 \importmodule{UorXRust.Lower}
 \importmodule{App.Model}
 \importmodule{App.Container}
-\importmodule{App.Decode.Term}
 \importmodule{App.Decode.Mir}
 \title{-}
 \begin{semanticmodule}
@@ -23,13 +22,11 @@ definition{
   result: (Option (List UorXRust.Mir::Body)),
   body: (match payloads
     | List.nil => (ctor Option.some [(List UorXRust.Mir::Body)] (nil UorXRust.Mir::Body))
-    | List.cons payload tail => (match (App.Decode.Term::read payload)
+    | List.cons payload tail => (match (App.Decode.Mir::decodeBody payload)
       | Option.none => (ctor Option.none [(List UorXRust.Mir::Body)])
-      | Option.some term => (match (App.Decode.Mir::decodeBody (project ready env) (project ready depth) term)
+      | Option.some body => (match (libraryBodies ready tail)
         | Option.none => (ctor Option.none [(List UorXRust.Mir::Body)])
-        | Option.some body => (match (libraryBodies ready tail)
-          | Option.none => (ctor Option.none [(List UorXRust.Mir::Body)])
-          | Option.some rest => (ctor Option.some [(List UorXRust.Mir::Body)] (cons body rest)))))),
+        | Option.some rest => (ctor Option.some [(List UorXRust.Mir::Body)] (cons body rest))))),
   recursive_argument: payloads,
   axioms: [Classical.choice, Quot.sound, propext]
 }
@@ -47,7 +44,7 @@ definition{
   result: (Option Loaded),
   body: (match (project ready program)
     | Option.none => (ctor Option.none [Loaded])
-    | Option.some term => (match (App.Decode.Mir::decodeProgram (project ready env) (project ready depth) term)
+    | Option.some packed => (match (App.Decode.Mir::decodeProgram packed)
       | Option.none => (ctor Option.none [Loaded])
       | Option.some own => (match (libraryBodies ready (App.Container::allOf (project ready entries) (UorXCore.Bits::bytes "body")))
         | Option.none => (ctor Option.none [Loaded])

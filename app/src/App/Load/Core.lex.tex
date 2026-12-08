@@ -14,7 +14,7 @@ definition{
   result: (Option App.Model::Source),
   body: (match (project ready program)
     | Option.none => (if (App.Container::speaks ready (UorXCore.Bits::bytes "none")) then (App.Container::unitOf ready (App.Container::emptyProgram)) else (ctor Option.none [App.Model::Source]))
-    | Option.some term => (if (App.Container::speaks ready (UorXCore.Bits::bytes "core")) then (match (App.Decode.Core::decodeProgram (project ready env) (project ready depth) term)
+    | Option.some packed => (if (App.Container::speaks ready (UorXCore.Bits::bytes "core")) then (match (App.Decode.Core::decodeProgram packed)
       | Option.none => (ctor Option.none [App.Model::Source])
       | Option.some program => (App.Container::unitOf ready program)) else (ctor Option.none [App.Model::Source]))),
   axioms: [Classical.choice, Quot.sound, propext]

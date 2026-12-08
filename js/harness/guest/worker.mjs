@@ -17,7 +17,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { scriptTerm } from "../../frontend/emit-lex.mjs";
+import { MODULE, scriptValue } from "../../frontend/emit-lex.mjs";
 import { unitLoads } from "../../frontend/library.mjs";
 import { arenaOf } from "../../frontend/to-lex.mjs";
 
@@ -27,7 +27,8 @@ const load = (m) => import(pathToFileURL(path.join(host, m)).href);
 const { container } = await load("unit.mjs");
 const { VECTORS, fuelToFinish } = await load("check.mjs");
 const { folderStore, openCatalog } = await load("verdant.mjs");
-const { vectorsOf } = await load("model.mjs");
+const { leanModuleOf, vectorsOf } = await load("model.mjs");
+const { build } = await load("term.mjs");
 
 // the root, library and checkpoint the catalog names for JavaScript
 const [catalogFile, storeDir] = process.argv.slice(2);
@@ -42,6 +43,8 @@ const round = process.env.UORX_TRACE
 // program's main() under the observer).
 const UNIT = "Corpus";
 const TESTS = [{ name: "main", body: "js/main", expectsPanic: false }];
+// The script's type, as the unit packs it (app/host/packed.mjs).
+const SCRIPT = build.type(leanModuleOf("js", MODULE), "Script");
 
 // The response each answer read so far holds, by the answer's text: runs that
 // stop alike (or finish alike) give the same answer whatever their fuel, so
@@ -59,7 +62,8 @@ function responseOf(answer) {
 
 /** The request of `file`'s unit, run with `fuel`. */
 function requestOf(arena, fuel) {
-  const bytes = container({ name: UNIT, language: "javascript", defines: [{ name: "program", text: scriptTerm(arena) }], program: "program", testList: TESTS, fuel });
+  const program = { module: MODULE, name: "program", body: scriptValue(arena), type: SCRIPT };
+  const bytes = container({ name: UNIT, language: "javascript", defines: [program], program: program.name, testList: TESTS, fuel });
   return Buffer.concat([Buffer.from(VECTORS + "\n"), bytes]);
 }
 

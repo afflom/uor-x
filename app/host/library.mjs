@@ -4,9 +4,9 @@
 // host then finds each path here and asks again, with the bodies appended as `body` records. A path the
 // index lacks goes back as an `absent` record, and the run reads it as `unlinked path`, as core does.
 //
-// A body object is the printed body term, exactly the bytes App.Decode.Mir::decodeBody (or Js::decodeBody)
-// reads, and its κ is the κ of those bytes. The term is self-contained: records and constructors, naming no
-// other definition.
+// A body object is the packed body (host/packed.mjs), exactly the bytes App.Decode.Mir::decodeBody (or
+// Js::decodeBody) reads, and its κ is the κ of those bytes. The body is self-contained: records and constructors,
+// naming no other definition.
 //
 // The index also records what each body reaches: the other index paths a body names (a Mir call names its
 // callee's path as a string literal; a JavaScript body lists its static callees in `loads`). So when a run asks for
@@ -15,9 +15,10 @@
 //
 // A library's bodies are LexLean modules (rust's RustLibrary, in its fixtures project; js's Js.Library, which
 // js/frontend/library.mjs writes from the prelude), read through LexLean's snapshot, never as text: each body
-// printed from its IR (host/term.mjs), its path its record's `path` field, what it names the string literals it holds.
+// packed from its IR, its path its record's `path` field, what it names the string literals it holds.
 import { canonicalJson, kappa } from "prism-code";
 import { definitionsOf, snapshot } from "./model.mjs";
+import { packer } from "./packed.mjs";
 import { strings } from "./term.mjs";
 
 export const INDEX_SCHEMA = "uor-x/library-index/1";
@@ -27,10 +28,11 @@ export const INDEX_SCHEMA = "uor-x/library-index/1";
  * definitions that are records (a module may also define what its bodies lower to, as Js.Library's pf<i> are).
  */
 export function bodiesOfModules(member, scope, modules) {
-  return definitionsOf(snapshot(member, scope), modules).filter(({ body }) => body.kind === "record").map(({ module, name, body, text }) => {
+  const { pack } = packer();
+  return definitionsOf(snapshot(member, scope), modules).filter(({ body }) => body.kind === "record").map(({ module, name, body, type }) => {
     const path = body.fields.find((f) => f.field === "path")?.value;
     if (path?.kind !== "string") throw new Error(`${module}::${name} is not a body record with a path`);
-    return { path: path.value, bytes: new TextEncoder().encode(text), names: strings(body) };
+    return { path: path.value, bytes: pack(body, type, module), names: strings(body) };
   });
 }
 

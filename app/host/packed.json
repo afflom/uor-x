@@ -1,0 +1,5947 @@
+{
+ "schema": "uor-x/packed-layout/1",
+ "bool": [
+  "false",
+  "true"
+ ],
+ "option": [
+  "none",
+  "some"
+ ],
+ "types": {
+  "UorXCore.Syntax::Signed": {
+   "fields": [
+    [
+     "negative",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "magnitude",
+     {
+      "kind": "nat"
+     }
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Ty": {
+   "constructors": [
+    [
+     "int",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "bool"
+      }
+     ]
+    ],
+    [
+     "boolean",
+     []
+    ],
+    [
+     "character",
+     []
+    ],
+    [
+     "unit",
+     []
+    ],
+    [
+     "float",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "other",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Root": {
+   "constructors": [
+    [
+     "local",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "heap",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Value": {
+   "constructors": [
+    [
+     "int",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "bool"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "boolean",
+     [
+      {
+       "kind": "bool"
+      }
+     ]
+    ],
+    [
+     "character",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "unit",
+     []
+    ],
+    [
+     "tuple",
+     [
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "UorXCore.Syntax",
+         "name": "Value"
+        },
+        "arguments": []
+       }
+      }
+     ]
+    ],
+    [
+     "adt",
+     [
+      {
+       "kind": "string"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Signed"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "UorXCore.Syntax",
+         "name": "Value"
+        },
+        "arguments": []
+       }
+      }
+     ]
+    ],
+    [
+     "pointer",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Root"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "nat"
+       }
+      }
+     ]
+    ],
+    [
+     "reference",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Value"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "function",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "closure",
+     [
+      {
+       "kind": "string"
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "UorXCore.Syntax",
+         "name": "Value"
+        },
+        "arguments": []
+       }
+      }
+     ]
+    ],
+    [
+     "text",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "uninit",
+     []
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Const": {
+   "constructors": [
+    [
+     "int",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "bool"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "boolean",
+     [
+      {
+       "kind": "bool"
+      }
+     ]
+    ],
+    [
+     "character",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "text",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "unit",
+     []
+    ],
+    [
+     "function",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "variant",
+     [
+      {
+       "kind": "string"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Signed"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "reference",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Value"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "value",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Value"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "other",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Proj": {
+   "constructors": [
+    [
+     "deref",
+     []
+    ],
+    [
+     "field",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "index",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "constantIndex",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "bool"
+      }
+     ]
+    ],
+    [
+     "downcast",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "subslice",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "bool"
+      }
+     ]
+    ],
+    [
+     "other",
+     [
+      {
+       "kind": "string"
+      },
+      {
+       "kind": "string"
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Place": {
+   "fields": [
+    [
+     "base",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "projection",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Proj"
+       },
+       "arguments": []
+      }
+     }
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Operand": {
+   "constructors": [
+    [
+     "copy",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Place"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "move",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Place"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "constant",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Const"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "context",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXCore.Syntax::BinOp": {
+   "constructors": [
+    [
+     "add",
+     []
+    ],
+    [
+     "addUnchecked",
+     []
+    ],
+    [
+     "addWithOverflow",
+     []
+    ],
+    [
+     "sub",
+     []
+    ],
+    [
+     "subUnchecked",
+     []
+    ],
+    [
+     "subWithOverflow",
+     []
+    ],
+    [
+     "mul",
+     []
+    ],
+    [
+     "mulUnchecked",
+     []
+    ],
+    [
+     "mulWithOverflow",
+     []
+    ],
+    [
+     "div",
+     []
+    ],
+    [
+     "rem",
+     []
+    ],
+    [
+     "bitXor",
+     []
+    ],
+    [
+     "bitAnd",
+     []
+    ],
+    [
+     "bitOr",
+     []
+    ],
+    [
+     "shl",
+     []
+    ],
+    [
+     "shlUnchecked",
+     []
+    ],
+    [
+     "shr",
+     []
+    ],
+    [
+     "shrUnchecked",
+     []
+    ],
+    [
+     "eq",
+     []
+    ],
+    [
+     "lt",
+     []
+    ],
+    [
+     "le",
+     []
+    ],
+    [
+     "ne",
+     []
+    ],
+    [
+     "ge",
+     []
+    ],
+    [
+     "gt",
+     []
+    ],
+    [
+     "cmp",
+     []
+    ],
+    [
+     "offset",
+     []
+    ]
+   ]
+  },
+  "UorXCore.Syntax::UnOp": {
+   "constructors": [
+    [
+     "not",
+     []
+    ],
+    [
+     "neg",
+     []
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Agg": {
+   "constructors": [
+    [
+     "tuple",
+     []
+    ],
+    [
+     "adt",
+     [
+      {
+       "kind": "string"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Signed"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "closure",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "other",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Rvalue": {
+   "constructors": [
+    [
+     "value",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "address",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Place"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "binary",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "BinOp"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "unary",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "UnOp"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "discriminant",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Place"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Ty"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "kind",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Ty"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "aggregate",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Agg"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "UorXCore.Syntax",
+         "name": "Operand"
+        },
+        "arguments": []
+       }
+      }
+     ]
+    ],
+    [
+     "convert",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Ty"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "floatBinary",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "BinOp"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "floatNeg",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "numeric",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Ty"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Ty"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "repeat",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "allocate",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "native",
+     [
+      {
+       "kind": "string"
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "UorXCore.Syntax",
+         "name": "Operand"
+        },
+        "arguments": []
+       }
+      }
+     ]
+    ],
+    [
+     "other",
+     [
+      {
+       "kind": "string"
+      },
+      {
+       "kind": "string"
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Statement": {
+   "constructors": [
+    [
+     "assign",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Place"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Rvalue"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "marker",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "other",
+     [
+      {
+       "kind": "string"
+      },
+      {
+       "kind": "string"
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Callee": {
+   "constructors": [
+    [
+     "body",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "value",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "bound",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "native",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "host",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Span": {
+   "fields": [
+    [
+     "file",
+     {
+      "kind": "string"
+     }
+    ],
+    [
+     "line",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "column",
+     {
+      "kind": "nat"
+     }
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Call": {
+   "fields": [
+    [
+     "destination",
+     {
+      "kind": "named",
+      "member": {
+       "module": "UorXCore.Syntax",
+       "name": "Place"
+      },
+      "arguments": []
+     }
+    ],
+    [
+     "callee",
+     {
+      "kind": "named",
+      "member": {
+       "module": "UorXCore.Syntax",
+       "name": "Callee"
+      },
+      "arguments": []
+     }
+    ],
+    [
+     "args",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "context",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "target",
+     {
+      "kind": "option",
+      "value": {
+       "kind": "nat"
+      }
+     }
+    ],
+    [
+     "unwind",
+     {
+      "kind": "option",
+      "value": {
+       "kind": "nat"
+      }
+     }
+    ],
+    [
+     "onReturn",
+     {
+      "kind": "option",
+      "value": {
+       "kind": "string"
+      }
+     }
+    ],
+    [
+     "site",
+     {
+      "kind": "option",
+      "value": {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Span"
+       },
+       "arguments": []
+      }
+     }
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Arm": {
+   "fields": [
+    [
+     "value",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "target",
+     {
+      "kind": "nat"
+     }
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Terminator": {
+   "constructors": [
+    [
+     "jump",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "switch",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "UorXCore.Syntax",
+         "name": "Arm"
+        },
+        "arguments": []
+       }
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "whenKind",
+     [
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "UorXCore.Syntax",
+         "name": "Operand"
+        },
+        "arguments": []
+       }
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "exit",
+     []
+    ],
+    [
+     "unreachable",
+     []
+    ],
+    [
+     "call",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Call"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "check",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "bool"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "raise",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "other",
+     [
+      {
+       "kind": "string"
+      },
+      {
+       "kind": "string"
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Block": {
+   "fields": [
+    [
+     "statements",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Statement"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "terminator",
+     {
+      "kind": "named",
+      "member": {
+       "module": "UorXCore.Syntax",
+       "name": "Terminator"
+      },
+      "arguments": []
+     }
+    ],
+    [
+     "catch",
+     {
+      "kind": "option",
+      "value": {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Place"
+       },
+       "arguments": []
+      }
+     }
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Body": {
+   "fields": [
+    [
+     "path",
+     {
+      "kind": "string"
+     }
+    ],
+    [
+     "arity",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "locals",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Ty"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "blocks",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Block"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "entry",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "tracked",
+     {
+      "kind": "option",
+      "value": {
+       "kind": "bool"
+      }
+     }
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Binding": {
+   "fields": [
+    [
+     "name",
+     {
+      "kind": "string"
+     }
+    ],
+    [
+     "path",
+     {
+      "kind": "string"
+     }
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Program": {
+   "fields": [
+    [
+     "bodies",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Body"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "dictionary",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Binding"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "pointerWidth",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "bigEndian",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "globals",
+     {
+      "kind": "nat"
+     }
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Cells": {
+   "constructors": [
+    [
+     "empty",
+     []
+    ],
+    [
+     "node",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Value"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Cells"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Cells"
+       },
+       "arguments": []
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Heap": {
+   "fields": [
+    [
+     "cells",
+     {
+      "kind": "named",
+      "member": {
+       "module": "UorXCore.Syntax",
+       "name": "Cells"
+      },
+      "arguments": []
+     }
+    ],
+    [
+     "size",
+     {
+      "kind": "nat"
+     }
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Activation": {
+   "fields": [
+    [
+     "body",
+     {
+      "kind": "named",
+      "member": {
+       "module": "UorXCore.Syntax",
+       "name": "Body"
+      },
+      "arguments": []
+     }
+    ],
+    [
+     "destination",
+     {
+      "kind": "named",
+      "member": {
+       "module": "UorXCore.Syntax",
+       "name": "Place"
+      },
+      "arguments": []
+     }
+    ],
+    [
+     "target",
+     {
+      "kind": "option",
+      "value": {
+       "kind": "nat"
+      }
+     }
+    ],
+    [
+     "unwind",
+     {
+      "kind": "option",
+      "value": {
+       "kind": "nat"
+      }
+     }
+    ],
+    [
+     "onReturn",
+     {
+      "kind": "option",
+      "value": {
+       "kind": "string"
+      }
+     }
+    ],
+    [
+     "context",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Value"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "caller",
+     {
+      "kind": "option",
+      "value": {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Span"
+       },
+       "arguments": []
+      }
+     }
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Frame": {
+   "fields": [
+    [
+     "block",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "statement",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "locals",
+     {
+      "kind": "named",
+      "member": {
+       "module": "UorXCore.Syntax",
+       "name": "Cells"
+      },
+      "arguments": []
+     }
+    ],
+    [
+     "activation",
+     {
+      "kind": "named",
+      "member": {
+       "module": "UorXCore.Syntax",
+       "name": "Activation"
+      },
+      "arguments": []
+     }
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Store": {
+   "fields": [
+    [
+     "frames",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Frame"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "height",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "heap",
+     {
+      "kind": "named",
+      "member": {
+       "module": "UorXCore.Syntax",
+       "name": "Heap"
+      },
+      "arguments": []
+     }
+    ],
+    [
+     "state",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Value"
+       },
+       "arguments": []
+      }
+     }
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Resumption": {
+   "constructors": [
+    [
+     "atCall",
+     []
+    ],
+    [
+     "atAssign",
+     []
+    ],
+    [
+     "atReturn",
+     []
+    ]
+   ]
+  },
+  "UorXCore.Syntax::NativeCall": {
+   "fields": [
+    [
+     "program",
+     {
+      "kind": "named",
+      "member": {
+       "module": "UorXCore.Syntax",
+       "name": "Program"
+      },
+      "arguments": []
+     }
+    ],
+    [
+     "name",
+     {
+      "kind": "string"
+     }
+    ],
+    [
+     "args",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Value"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "destination",
+     {
+      "kind": "named",
+      "member": {
+       "module": "UorXCore.Syntax",
+       "name": "Place"
+      },
+      "arguments": []
+     }
+    ],
+    [
+     "target",
+     {
+      "kind": "option",
+      "value": {
+       "kind": "nat"
+      }
+     }
+    ],
+    [
+     "unwind",
+     {
+      "kind": "option",
+      "value": {
+       "kind": "nat"
+      }
+     }
+    ],
+    [
+     "site",
+     {
+      "kind": "option",
+      "value": {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Span"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "fuel",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "store",
+     {
+      "kind": "named",
+      "member": {
+       "module": "UorXCore.Syntax",
+       "name": "Store"
+      },
+      "arguments": []
+     }
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Outcome": {
+   "constructors": [
+    [
+     "running",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Store"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "returned",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Value"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "raised",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Value"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "effect",
+     [
+      {
+       "kind": "string"
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "UorXCore.Syntax",
+         "name": "Value"
+        },
+        "arguments": []
+       }
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Store"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "native",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Resumption"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "NativeCall"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "ub",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "undefined",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "unlinked",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "aborted",
+     []
+    ],
+    [
+     "exhausted",
+     []
+    ]
+   ]
+  },
+  "UorXCore.Syntax::Native": {
+   "constructors": [
+    [
+     "done",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Value"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Store"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "resume",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Store"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "raised",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Value"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Store"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "stop",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Outcome"
+       },
+       "arguments": []
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXCore.Structure::Ecosystem": {
+   "constructors": [
+    [
+     "cargo",
+     []
+    ],
+    [
+     "npm",
+     []
+    ]
+   ]
+  },
+  "UorXCore.Structure::Checksum": {
+   "constructors": [
+    [
+     "none",
+     []
+    ],
+    [
+     "sha1",
+     [
+      {
+       "kind": "bytes"
+      }
+     ]
+    ],
+    [
+     "sha256",
+     [
+      {
+       "kind": "bytes"
+      }
+     ]
+    ],
+    [
+     "sha512",
+     [
+      {
+       "kind": "bytes"
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXCore.Structure::Package": {
+   "fields": [
+    [
+     "name",
+     {
+      "kind": "bytes"
+     }
+    ],
+    [
+     "version",
+     {
+      "kind": "bytes"
+     }
+    ],
+    [
+     "ecosystem",
+     {
+      "kind": "named",
+      "member": {
+       "module": "UorXCore.Structure",
+       "name": "Ecosystem"
+      },
+      "arguments": []
+     }
+    ],
+    [
+     "source",
+     {
+      "kind": "bytes"
+     }
+    ],
+    [
+     "checksum",
+     {
+      "kind": "named",
+      "member": {
+       "module": "UorXCore.Structure",
+       "name": "Checksum"
+      },
+      "arguments": []
+     }
+    ],
+    [
+     "license",
+     {
+      "kind": "bytes"
+     }
+    ],
+    [
+     "dependencies",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "nat"
+      }
+     }
+    ],
+    [
+     "local",
+     {
+      "kind": "bool"
+     }
+    ]
+   ]
+  },
+  "UorXCore.Structure::Setting": {
+   "fields": [
+    [
+     "key",
+     {
+      "kind": "bytes"
+     }
+    ],
+    [
+     "value",
+     {
+      "kind": "bytes"
+     }
+    ]
+   ]
+  },
+  "UorXCore.Structure::Target": {
+   "fields": [
+    [
+     "name",
+     {
+      "kind": "bytes"
+     }
+    ],
+    [
+     "kind",
+     {
+      "kind": "bytes"
+     }
+    ],
+    [
+     "roots",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "bytes"
+      }
+     }
+    ],
+    [
+     "settings",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Structure",
+        "name": "Setting"
+       },
+       "arguments": []
+      }
+     }
+    ]
+   ]
+  },
+  "UorXCore.Structure::Module": {
+   "fields": [
+    [
+     "path",
+     {
+      "kind": "bytes"
+     }
+    ],
+    [
+     "package",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "target",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "bodies",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "string"
+      }
+     }
+    ]
+   ]
+  },
+  "UorXCore.Structure::Effect": {
+   "fields": [
+    [
+     "body",
+     {
+      "kind": "string"
+     }
+    ],
+    [
+     "operation",
+     {
+      "kind": "string"
+     }
+    ]
+   ]
+  },
+  "UorXCore.Structure::Test": {
+   "fields": [
+    [
+     "name",
+     {
+      "kind": "string"
+     }
+    ],
+    [
+     "body",
+     {
+      "kind": "string"
+     }
+    ],
+    [
+     "expectsPanic",
+     {
+      "kind": "bool"
+     }
+    ]
+   ]
+  },
+  "UorXCore.Structure::Structure": {
+   "fields": [
+    [
+     "name",
+     {
+      "kind": "bytes"
+     }
+    ],
+    [
+     "version",
+     {
+      "kind": "bytes"
+     }
+    ],
+    [
+     "namespace",
+     {
+      "kind": "bytes"
+     }
+    ],
+    [
+     "created",
+     {
+      "kind": "bytes"
+     }
+    ],
+    [
+     "root",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "packages",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Structure",
+        "name": "Package"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "targets",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Structure",
+        "name": "Target"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "modules",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Structure",
+        "name": "Module"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "effects",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Structure",
+        "name": "Effect"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "tests",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Structure",
+        "name": "Test"
+       },
+       "arguments": []
+      }
+     }
+    ]
+   ]
+  },
+  "UorXRust.Mir::BinOp": {
+   "constructors": [
+    [
+     "add",
+     []
+    ],
+    [
+     "addUnchecked",
+     []
+    ],
+    [
+     "addWithOverflow",
+     []
+    ],
+    [
+     "sub",
+     []
+    ],
+    [
+     "subUnchecked",
+     []
+    ],
+    [
+     "subWithOverflow",
+     []
+    ],
+    [
+     "mul",
+     []
+    ],
+    [
+     "mulUnchecked",
+     []
+    ],
+    [
+     "mulWithOverflow",
+     []
+    ],
+    [
+     "div",
+     []
+    ],
+    [
+     "rem",
+     []
+    ],
+    [
+     "bitXor",
+     []
+    ],
+    [
+     "bitAnd",
+     []
+    ],
+    [
+     "bitOr",
+     []
+    ],
+    [
+     "shl",
+     []
+    ],
+    [
+     "shlUnchecked",
+     []
+    ],
+    [
+     "shr",
+     []
+    ],
+    [
+     "shrUnchecked",
+     []
+    ],
+    [
+     "eq",
+     []
+    ],
+    [
+     "lt",
+     []
+    ],
+    [
+     "le",
+     []
+    ],
+    [
+     "ne",
+     []
+    ],
+    [
+     "ge",
+     []
+    ],
+    [
+     "gt",
+     []
+    ],
+    [
+     "cmp",
+     []
+    ],
+    [
+     "offset",
+     []
+    ]
+   ]
+  },
+  "UorXRust.Mir::UnOp": {
+   "constructors": [
+    [
+     "not",
+     []
+    ],
+    [
+     "neg",
+     []
+    ],
+    [
+     "ptrMetadata",
+     []
+    ]
+   ]
+  },
+  "UorXRust.Mir::CastKind": {
+   "constructors": [
+    [
+     "pointerExposeProvenance",
+     []
+    ],
+    [
+     "pointerWithExposedProvenance",
+     []
+    ],
+    [
+     "pointerCoercion",
+     []
+    ],
+    [
+     "intToInt",
+     []
+    ],
+    [
+     "floatToInt",
+     []
+    ],
+    [
+     "floatToFloat",
+     []
+    ],
+    [
+     "intToFloat",
+     []
+    ],
+    [
+     "ptrToPtr",
+     []
+    ],
+    [
+     "fnPtrToPtr",
+     []
+    ],
+    [
+     "transmute",
+     []
+    ],
+    [
+     "subtype",
+     []
+    ]
+   ]
+  },
+  "UorXRust.Mir::BorrowKind": {
+   "constructors": [
+    [
+     "shared",
+     []
+    ],
+    [
+     "fake",
+     []
+    ],
+    [
+     "mutable",
+     []
+    ]
+   ]
+  },
+  "UorXRust.Mir::RuntimeChecks": {
+   "constructors": [
+    [
+     "ubChecks",
+     []
+    ],
+    [
+     "contractChecks",
+     []
+    ],
+    [
+     "overflowChecks",
+     []
+    ]
+   ]
+  },
+  "UorXRust.Mir::AssertKind": {
+   "constructors": [
+    [
+     "boundsCheck",
+     []
+    ],
+    [
+     "overflow",
+     []
+    ],
+    [
+     "overflowNeg",
+     []
+    ],
+    [
+     "divisionByZero",
+     []
+    ],
+    [
+     "remainderByZero",
+     []
+    ],
+    [
+     "resumedAfterReturn",
+     []
+    ],
+    [
+     "resumedAfterPanic",
+     []
+    ],
+    [
+     "resumedAfterDrop",
+     []
+    ],
+    [
+     "misalignedPointerDereference",
+     []
+    ],
+    [
+     "nullPointerDereference",
+     []
+    ],
+    [
+     "invalidEnumConstruction",
+     []
+    ]
+   ]
+  },
+  "UorXRust.Mir::Signed": {
+   "fields": [
+    [
+     "negative",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "magnitude",
+     {
+      "kind": "nat"
+     }
+    ]
+   ]
+  },
+  "UorXRust.Mir::Ty": {
+   "constructors": [
+    [
+     "int",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "bool"
+      }
+     ]
+    ],
+    [
+     "boolean",
+     []
+    ],
+    [
+     "character",
+     []
+    ],
+    [
+     "unit",
+     []
+    ],
+    [
+     "float",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "other",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXRust.Mir::Value": {
+   "constructors": [
+    [
+     "int",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "bool"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "boolean",
+     [
+      {
+       "kind": "bool"
+      }
+     ]
+    ],
+    [
+     "character",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "unit",
+     []
+    ],
+    [
+     "tuple",
+     [
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "UorXRust.Mir",
+         "name": "Value"
+        },
+        "arguments": []
+       }
+      }
+     ]
+    ],
+    [
+     "adt",
+     [
+      {
+       "kind": "string"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Signed"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "UorXRust.Mir",
+         "name": "Value"
+        },
+        "arguments": []
+       }
+      }
+     ]
+    ],
+    [
+     "pointer",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "nat"
+       }
+      }
+     ]
+    ],
+    [
+     "reference",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Value"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "function",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "text",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "uninit",
+     []
+    ]
+   ]
+  },
+  "UorXRust.Mir::Const": {
+   "constructors": [
+    [
+     "int",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "bool"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "boolean",
+     [
+      {
+       "kind": "bool"
+      }
+     ]
+    ],
+    [
+     "character",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "text",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "unit",
+     []
+    ],
+    [
+     "function",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "variant",
+     [
+      {
+       "kind": "string"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Signed"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "reference",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Value"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "other",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXRust.Mir::Proj": {
+   "constructors": [
+    [
+     "deref",
+     []
+    ],
+    [
+     "field",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "index",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "constantIndex",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "bool"
+      }
+     ]
+    ],
+    [
+     "downcast",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "subslice",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "bool"
+      }
+     ]
+    ],
+    [
+     "other",
+     [
+      {
+       "kind": "string"
+      },
+      {
+       "kind": "string"
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXRust.Mir::Place": {
+   "fields": [
+    [
+     "base",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "projection",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Proj"
+       },
+       "arguments": []
+      }
+     }
+    ]
+   ]
+  },
+  "UorXRust.Mir::Operand": {
+   "constructors": [
+    [
+     "copy",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Place"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "move",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Place"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "constant",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Const"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "check",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "RuntimeChecks"
+       },
+       "arguments": []
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXRust.Mir::Agg": {
+   "constructors": [
+    [
+     "tuple",
+     []
+    ],
+    [
+     "array",
+     []
+    ],
+    [
+     "adt",
+     [
+      {
+       "kind": "string"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Signed"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "closure",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "coroutine",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "other",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXRust.Mir::Layout": {
+   "constructors": [
+    [
+     "int",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "bool"
+      }
+     ]
+    ],
+    [
+     "boolean",
+     []
+    ],
+    [
+     "character",
+     []
+    ],
+    [
+     "pointer",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "record",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "bool"
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "nat"
+       }
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "UorXRust.Mir",
+         "name": "Layout"
+        },
+        "arguments": []
+       }
+      }
+     ]
+    ],
+    [
+     "array",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Layout"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "enumeration",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "bool"
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "string"
+       }
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "UorXRust.Mir",
+         "name": "Signed"
+        },
+        "arguments": []
+       }
+      }
+     ]
+    ],
+    [
+     "ranged",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Layout"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "tagged",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "bool"
+      },
+      {
+       "kind": "bool"
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "string"
+       }
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "UorXRust.Mir",
+         "name": "Signed"
+        },
+        "arguments": []
+       }
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "UorXRust.Mir",
+         "name": "Layout"
+        },
+        "arguments": []
+       }
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXRust.Mir::Generic": {
+   "constructors": [
+    [
+     "layout",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Layout"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "aligned",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Layout"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "count",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "slot",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "unknown",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXRust.Mir::Rvalue": {
+   "constructors": [
+    [
+     "value",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "borrow",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "BorrowKind"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Place"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "copyForDeref",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Place"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "binary",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "BinOp"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "unary",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "UnOp"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "discriminant",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Place"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Ty"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "aggregate",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Agg"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "UorXRust.Mir",
+         "name": "Operand"
+        },
+        "arguments": []
+       }
+      }
+     ]
+    ],
+    [
+     "cast",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "CastKind"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Ty"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "rawPtr",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Place"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "repeat",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Generic"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "floatBinary",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "BinOp"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "floatNeg",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "numeric",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Ty"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Ty"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "transmute",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Generic"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Generic"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "other",
+     [
+      {
+       "kind": "string"
+      },
+      {
+       "kind": "string"
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXRust.Mir::Statement": {
+   "constructors": [
+    [
+     "assign",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Place"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Rvalue"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "marker",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "assume",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "global",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Place"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Place"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "other",
+     [
+      {
+       "kind": "string"
+      },
+      {
+       "kind": "string"
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXRust.Mir::Byte": {
+   "constructors": [
+    [
+     "init",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "fragment",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Value"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "uninit",
+     []
+    ]
+   ]
+  },
+  "UorXRust.Mir::Piece": {
+   "fields": [
+    [
+     "offset",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "layout",
+     {
+      "kind": "named",
+      "member": {
+       "module": "UorXRust.Mir",
+       "name": "Layout"
+      },
+      "arguments": []
+     }
+    ],
+    [
+     "value",
+     {
+      "kind": "named",
+      "member": {
+       "module": "UorXRust.Mir",
+       "name": "Value"
+      },
+      "arguments": []
+     }
+    ]
+   ]
+  },
+  "UorXRust.Mir::Task": {
+   "constructors": [
+    [
+     "piece",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Layout"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "tuple",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "adt",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "check",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "variant",
+     [
+      {
+       "kind": "string"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Signed"
+       },
+       "arguments": []
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXRust.Mir::Pin": {
+   "constructors": [
+    [
+     "visit",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Value"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "tuple",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "adt",
+     [
+      {
+       "kind": "string"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Signed"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "pin",
+     []
+    ]
+   ]
+  },
+  "UorXRust.Mir::Callee": {
+   "constructors": [
+    [
+     "body",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "operand",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Operand"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "bound",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "intrinsic",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "constant",
+     [
+      {
+       "kind": "string"
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "UorXRust.Mir",
+         "name": "Generic"
+        },
+        "arguments": []
+       }
+      }
+     ]
+    ],
+    [
+     "transmute",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Generic"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Generic"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "writeBytes",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Generic"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "rawEq",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Generic"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "metadata",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Generic"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "instance",
+     [
+      {
+       "kind": "string"
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "UorXRust.Mir",
+         "name": "Generic"
+        },
+        "arguments": []
+       }
+      }
+     ]
+    ],
+    [
+     "sizeOf",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Generic"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "convert",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Ty"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Ty"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "float",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "layoutQuery",
+     [
+      {
+       "kind": "string"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Generic"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "callerLocation",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Layout"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXRust.Mir::Arm": {
+   "fields": [
+    [
+     "value",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "target",
+     {
+      "kind": "nat"
+     }
+    ]
+   ]
+  },
+  "UorXRust.Mir::Span": {
+   "fields": [
+    [
+     "file",
+     {
+      "kind": "string"
+     }
+    ],
+    [
+     "line",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "column",
+     {
+      "kind": "nat"
+     }
+    ]
+   ]
+  },
+  "UorXRust.Mir::Terminator": {
+   "constructors": [
+    [
+     "jump",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "switch",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "UorXRust.Mir",
+         "name": "Arm"
+        },
+        "arguments": []
+       }
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "exit",
+     []
+    ],
+    [
+     "unreachable",
+     []
+    ],
+    [
+     "drop",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "call",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Place"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Callee"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "UorXRust.Mir",
+         "name": "Operand"
+        },
+        "arguments": []
+       }
+      },
+      {
+       "kind": "option",
+       "value": {
+        "kind": "nat"
+       }
+      },
+      {
+       "kind": "option",
+       "value": {
+        "kind": "named",
+        "member": {
+         "module": "UorXRust.Mir",
+         "name": "Span"
+        },
+        "arguments": []
+       }
+      }
+     ]
+    ],
+    [
+     "assert",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Operand"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "bool"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "AssertKind"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "other",
+     [
+      {
+       "kind": "string"
+      },
+      {
+       "kind": "string"
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXRust.Mir::Block": {
+   "fields": [
+    [
+     "statements",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Statement"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "terminator",
+     {
+      "kind": "named",
+      "member": {
+       "module": "UorXRust.Mir",
+       "name": "Terminator"
+      },
+      "arguments": []
+     }
+    ]
+   ]
+  },
+  "UorXRust.Mir::Body": {
+   "fields": [
+    [
+     "path",
+     {
+      "kind": "string"
+     }
+    ],
+    [
+     "arity",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "locals",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Ty"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "blocks",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Block"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "entry",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "tracked",
+     {
+      "kind": "option",
+      "value": {
+       "kind": "bool"
+      }
+     }
+    ]
+   ]
+  },
+  "UorXRust.Mir::Binding": {
+   "fields": [
+    [
+     "name",
+     {
+      "kind": "string"
+     }
+    ],
+    [
+     "path",
+     {
+      "kind": "string"
+     }
+    ]
+   ]
+  },
+  "UorXRust.Mir::Program": {
+   "fields": [
+    [
+     "bodies",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Body"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "dictionary",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Binding"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "ubChecks",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "contractChecks",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "overflowChecks",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "pointerWidth",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "bigEndian",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "globals",
+     {
+      "kind": "nat"
+     }
+    ]
+   ]
+  },
+  "UorXRust.Mir::Frame": {
+   "fields": [
+    [
+     "body",
+     {
+      "kind": "named",
+      "member": {
+       "module": "UorXRust.Mir",
+       "name": "Body"
+      },
+      "arguments": []
+     }
+    ],
+    [
+     "block",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "statement",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "locals",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Value"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "destination",
+     {
+      "kind": "named",
+      "member": {
+       "module": "UorXRust.Mir",
+       "name": "Place"
+      },
+      "arguments": []
+     }
+    ],
+    [
+     "target",
+     {
+      "kind": "option",
+      "value": {
+       "kind": "nat"
+      }
+     }
+    ],
+    [
+     "pinned",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "generics",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Generic"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "exposed",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Value"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "caller",
+     {
+      "kind": "option",
+      "value": {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Span"
+       },
+       "arguments": []
+      }
+     }
+    ]
+   ]
+  },
+  "UorXRust.Mir::Outcome": {
+   "constructors": [
+    [
+     "running",
+     [
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "UorXRust.Mir",
+         "name": "Frame"
+        },
+        "arguments": []
+       }
+      }
+     ]
+    ],
+    [
+     "returned",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Value"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "panicked",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "AssertKind"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "ub",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "undefined",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "unlinked",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "aborted",
+     []
+    ],
+    [
+     "exhausted",
+     []
+    ]
+   ]
+  },
+  "UorXRust.Mir::Location": {
+   "fields": [
+    [
+     "frame",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "base",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "steps",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "nat"
+      }
+     }
+    ],
+    [
+     "root",
+     {
+      "kind": "option",
+      "value": {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Value"
+       },
+       "arguments": []
+      }
+     }
+    ]
+   ]
+  },
+  "UorXRust.Mir::Located": {
+   "constructors": [
+    [
+     "found",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Location"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "stop",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Outcome"
+       },
+       "arguments": []
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXRust.Mir::Evaluated": {
+   "constructors": [
+    [
+     "found",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Value"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "stop",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Outcome"
+       },
+       "arguments": []
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXRust.Mir::EvaluatedList": {
+   "constructors": [
+    [
+     "found",
+     [
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "UorXRust.Mir",
+         "name": "Value"
+        },
+        "arguments": []
+       }
+      }
+     ]
+    ],
+    [
+     "stop",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Outcome"
+       },
+       "arguments": []
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXRust.Mir::Encoded": {
+   "constructors": [
+    [
+     "found",
+     [
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "UorXRust.Mir",
+         "name": "Byte"
+        },
+        "arguments": []
+       }
+      }
+     ]
+    ],
+    [
+     "stop",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Outcome"
+       },
+       "arguments": []
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXJs.Js.Syntax::UnaryOp": {
+   "constructors": [
+    [
+     "neg",
+     []
+    ],
+    [
+     "plus",
+     []
+    ],
+    [
+     "logicalNot",
+     []
+    ],
+    [
+     "bitNot",
+     []
+    ],
+    [
+     "typeOf",
+     []
+    ],
+    [
+     "void",
+     []
+    ]
+   ]
+  },
+  "UorXJs.Js.Syntax::BinaryOp": {
+   "constructors": [
+    [
+     "add",
+     []
+    ],
+    [
+     "sub",
+     []
+    ],
+    [
+     "mul",
+     []
+    ],
+    [
+     "div",
+     []
+    ],
+    [
+     "rem",
+     []
+    ],
+    [
+     "exp",
+     []
+    ],
+    [
+     "looseEq",
+     []
+    ],
+    [
+     "looseNe",
+     []
+    ],
+    [
+     "strictEq",
+     []
+    ],
+    [
+     "strictNe",
+     []
+    ],
+    [
+     "lt",
+     []
+    ],
+    [
+     "le",
+     []
+    ],
+    [
+     "gt",
+     []
+    ],
+    [
+     "ge",
+     []
+    ],
+    [
+     "bitAnd",
+     []
+    ],
+    [
+     "bitOr",
+     []
+    ],
+    [
+     "bitXor",
+     []
+    ],
+    [
+     "shl",
+     []
+    ],
+    [
+     "shr",
+     []
+    ],
+    [
+     "ushr",
+     []
+    ],
+    [
+     "instanceOf",
+     []
+    ],
+    [
+     "hasIn",
+     []
+    ]
+   ]
+  },
+  "UorXJs.Js.Syntax::LogicalOp": {
+   "constructors": [
+    [
+     "conjunction",
+     []
+    ],
+    [
+     "disjunction",
+     []
+    ],
+    [
+     "coalesce",
+     []
+    ]
+   ]
+  },
+  "UorXJs.Js.Syntax::UpdateOp": {
+   "constructors": [
+    [
+     "increment",
+     []
+    ],
+    [
+     "decrement",
+     []
+    ]
+   ]
+  },
+  "UorXJs.Js.Syntax::Ref": {
+   "constructors": [
+    [
+     "local",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "capture",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "global",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXJs.Js.Syntax::Target": {
+   "constructors": [
+    [
+     "binding",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXJs.Js.Syntax",
+        "name": "Ref"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "member",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "nat"
+       }
+      }
+     ]
+    ],
+    [
+     "index",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "unsupported",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXJs.Js.Syntax::Key": {
+   "constructors": [
+    [
+     "static",
+     [
+      {
+       "kind": "list",
+       "element": {
+        "kind": "nat"
+       }
+      }
+     ]
+    ],
+    [
+     "computed",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXJs.Js.Syntax::Property": {
+   "fields": [
+    [
+     "key",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "nat"
+      }
+     }
+    ],
+    [
+     "value",
+     {
+      "kind": "nat"
+     }
+    ]
+   ]
+  },
+  "UorXJs.Js.Syntax::Case": {
+   "fields": [
+    [
+     "test",
+     {
+      "kind": "option",
+      "value": {
+       "kind": "nat"
+      }
+     }
+    ],
+    [
+     "body",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "nat"
+      }
+     }
+    ]
+   ]
+  },
+  "UorXJs.Js.Syntax::Node": {
+   "constructors": [
+    [
+     "numberLit",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "textLit",
+     [
+      {
+       "kind": "list",
+       "element": {
+        "kind": "nat"
+       }
+      }
+     ]
+    ],
+    [
+     "stringLit",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "boolLit",
+     [
+      {
+       "kind": "bool"
+      }
+     ]
+    ],
+    [
+     "nullLit",
+     []
+    ],
+    [
+     "thisLit",
+     []
+    ],
+    [
+     "read",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXJs.Js.Syntax",
+        "name": "Ref"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "typeofGlobal",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ],
+    [
+     "arrayLit",
+     [
+      {
+       "kind": "list",
+       "element": {
+        "kind": "nat"
+       }
+      }
+     ]
+    ],
+    [
+     "objectLit",
+     [
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "UorXJs.Js.Syntax",
+         "name": "Property"
+        },
+        "arguments": []
+       }
+      }
+     ]
+    ],
+    [
+     "functionLit",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "unary",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXJs.Js.Syntax",
+        "name": "UnaryOp"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "binary",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXJs.Js.Syntax",
+        "name": "BinaryOp"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "logical",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXJs.Js.Syntax",
+        "name": "LogicalOp"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "conditional",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "assign",
+     [
+      {
+       "kind": "option",
+       "value": {
+        "kind": "named",
+        "member": {
+         "module": "UorXJs.Js.Syntax",
+         "name": "BinaryOp"
+        },
+        "arguments": []
+       }
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXJs.Js.Syntax",
+        "name": "Target"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "update",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXJs.Js.Syntax",
+        "name": "UpdateOp"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "bool"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXJs.Js.Syntax",
+        "name": "Target"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "deleteProp",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXJs.Js.Syntax",
+        "name": "Target"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "member",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "nat"
+       }
+      }
+     ]
+    ],
+    [
+     "index",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "call",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "nat"
+       }
+      }
+     ]
+    ],
+    [
+     "callMember",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXJs.Js.Syntax",
+        "name": "Key"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "nat"
+       }
+      }
+     ]
+    ],
+    [
+     "construct",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "nat"
+       }
+      }
+     ]
+    ],
+    [
+     "sequence",
+     [
+      {
+       "kind": "list",
+       "element": {
+        "kind": "nat"
+       }
+      }
+     ]
+    ],
+    [
+     "exprStmt",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "blockStmt",
+     [
+      {
+       "kind": "list",
+       "element": {
+        "kind": "nat"
+       }
+      }
+     ]
+    ],
+    [
+     "emptyStmt",
+     []
+    ],
+    [
+     "ifStmt",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "option",
+       "value": {
+        "kind": "nat"
+       }
+      }
+     ]
+    ],
+    [
+     "whileStmt",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "doWhileStmt",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "forStmt",
+     [
+      {
+       "kind": "option",
+       "value": {
+        "kind": "nat"
+       }
+      },
+      {
+       "kind": "option",
+       "value": {
+        "kind": "nat"
+       }
+      },
+      {
+       "kind": "option",
+       "value": {
+        "kind": "nat"
+       }
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "forInStmt",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXJs.Js.Syntax",
+        "name": "Target"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "returnStmt",
+     [
+      {
+       "kind": "option",
+       "value": {
+        "kind": "nat"
+       }
+      }
+     ]
+    ],
+    [
+     "breakStmt",
+     [
+      {
+       "kind": "option",
+       "value": {
+        "kind": "string"
+       }
+      }
+     ]
+    ],
+    [
+     "continueStmt",
+     [
+      {
+       "kind": "option",
+       "value": {
+        "kind": "string"
+       }
+      }
+     ]
+    ],
+    [
+     "throwStmt",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "tryStmt",
+     [
+      {
+       "kind": "list",
+       "element": {
+        "kind": "nat"
+       }
+      },
+      {
+       "kind": "option",
+       "value": {
+        "kind": "nat"
+       }
+      },
+      {
+       "kind": "option",
+       "value": {
+        "kind": "list",
+        "element": {
+         "kind": "nat"
+        }
+       }
+      },
+      {
+       "kind": "option",
+       "value": {
+        "kind": "list",
+        "element": {
+         "kind": "nat"
+        }
+       }
+      }
+     ]
+    ],
+    [
+     "switchStmt",
+     [
+      {
+       "kind": "nat"
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "UorXJs.Js.Syntax",
+         "name": "Case"
+        },
+        "arguments": []
+       }
+      }
+     ]
+    ],
+    [
+     "labeledStmt",
+     [
+      {
+       "kind": "string"
+      },
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "unsupported",
+     [
+      {
+       "kind": "string"
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXJs.Js.Syntax::Binding": {
+   "fields": [
+    [
+     "name",
+     {
+      "kind": "string"
+     }
+    ],
+    [
+     "captured",
+     {
+      "kind": "bool"
+     }
+    ]
+   ]
+  },
+  "UorXJs.Js.Syntax::Capture": {
+   "constructors": [
+    [
+     "fromSlot",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "fromCapture",
+     [
+      {
+       "kind": "nat"
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXJs.Js.Syntax::Hoisted": {
+   "fields": [
+    [
+     "slot",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "function",
+     {
+      "kind": "nat"
+     }
+    ]
+   ]
+  },
+  "UorXJs.Js.Syntax::Function": {
+   "fields": [
+    [
+     "name",
+     {
+      "kind": "string"
+     }
+    ],
+    [
+     "params",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "nat"
+      }
+     }
+    ],
+    [
+     "bindings",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXJs.Js.Syntax",
+        "name": "Binding"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "captures",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXJs.Js.Syntax",
+        "name": "Capture"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "selfSlot",
+     {
+      "kind": "option",
+      "value": {
+       "kind": "nat"
+      }
+     }
+    ],
+    [
+     "argumentsSlot",
+     {
+      "kind": "option",
+      "value": {
+       "kind": "nat"
+      }
+     }
+    ],
+    [
+     "hoisted",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXJs.Js.Syntax",
+        "name": "Hoisted"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "body",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "nat"
+      }
+     }
+    ],
+    [
+     "line",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "refused",
+     {
+      "kind": "option",
+      "value": {
+       "kind": "string"
+      }
+     }
+    ]
+   ]
+  },
+  "UorXJs.Js.Syntax::Script": {
+   "fields": [
+    [
+     "nodes",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXJs.Js.Syntax",
+        "name": "Node"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "lines",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "nat"
+      }
+     }
+    ],
+    [
+     "functions",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXJs.Js.Syntax",
+        "name": "Function"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "entry",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "resultSlot",
+     {
+      "kind": "option",
+      "value": {
+       "kind": "nat"
+      }
+     }
+    ]
+   ]
+  },
+  "UorXJs.Js.Syntax::Body": {
+   "fields": [
+    [
+     "path",
+     {
+      "kind": "string"
+     }
+    ],
+    [
+     "script",
+     {
+      "kind": "named",
+      "member": {
+       "module": "UorXJs.Js.Syntax",
+       "name": "Script"
+      },
+      "arguments": []
+     }
+    ],
+    [
+     "paths",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "nat"
+      }
+     }
+    ],
+    [
+     "loads",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "string"
+      }
+     }
+    ]
+   ]
+  }
+ }
+}

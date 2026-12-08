@@ -1,20 +1,22 @@
-// LexLean terms printed from LexLean's own linked IR (a semantic snapshot's `linked_ir`), in the spelling
-// App.Decode.Term reads. The host never reads LexLean source text: definitions come from `lexlean snapshot`.
-// Only data terms have a spelling here (what a unit's definitions and a library's bodies hold); any other
-// kind is refused by name.
+// LexLean terms printed from LexLean's own linked IR (a semantic snapshot's `linked_ir`), and data terms built in
+// the same IR (`build`, what a front end gives a unit: host/packed.mjs packs them). The host never reads LexLean
+// source text: definitions come from `lexlean snapshot`. Only data terms have a spelling here (what a front end
+// writes into a LexLean module); any other kind is refused by name.
 const named = (m) => (m.module ? `${m.module}::${m.name}` : m.name);
-// Escaped as Facets.Print escapes: TeX's comment sign, the C0 controls (below " "), DEL and the C1 controls,
-// each as \u and the digits Facets.Text::shortEscape spells.
+// Escaped as Facets.Print escapes: TeX's comment sign, the C0 controls (below " "), DEL and the C1 controls, each
+// as \u and the digits Facets.Text::shortEscape spells; and the Unicode line and paragraph separators, which LexLean
+// refuses in a literal (ECMA-262's LineTerminator names them).
 const CODE = (glyph) => glyph.codePointAt(0);
 const HEX = "0123456789abcdef".length;
 const ESCAPE_DIGITS = "XXXX".length;
-/** A LexLean string literal, as App.Decode.Term reads it back: only \" \\ and \uXXXX escapes. */
+const SEPARATORS = new Set(["\u2028", "\u2029"]);
+/** A LexLean string literal: only \" \\ and \uXXXX escapes. */
 export function string(text) {
   let out = '"';
   for (const ch of text) {
     const c = ch.codePointAt(0);
     if (ch === '"' || ch === "\\") out += "\\" + ch;
-    else if (ch === "%" || c < CODE(" ") || (c >= CODE("\x7f") && c <= CODE("\x9f"))) out += "\\u" + c.toString(HEX).padStart(ESCAPE_DIGITS, "0");
+    else if (ch === "%" || c < CODE(" ") || (c >= CODE("\x7f") && c <= CODE("\x9f")) || SEPARATORS.has(ch)) out += "\\u" + c.toString(HEX).padStart(ESCAPE_DIGITS, "0");
     else out += ch;
   }
   return out + '"';
@@ -56,6 +58,27 @@ export function term(t) {
   }
   return refuse("term", t);
 }
+
+const member = (module, name) => (module ? { module, name } : { name });
+/** Data terms and their types in LexLean's linked IR, as a snapshot gives them. */
+export const build = {
+  nat: (value) => ({ kind: "nat", value: String(value) }),
+  bool: (value) => ({ kind: "bool", value }),
+  string: (value) => ({ kind: "string", value }),
+  bytes: (data) => ({ kind: "bytes", hex: Buffer.from(data).toString("hex") }),
+  /** The record of type `module::name` with `fields` ({ field: term }) in their order. */
+  record: (module, name, fields) => ({ kind: "record", type: member(module, name), fields: Object.entries(fields).map(([field, value]) => ({ field, value })) }),
+  /** The constructor `module::name` (`name` as Type.constructor) of `args`, with explicit `typeArguments`. */
+  ctor: (module, name, args = [], typeArguments = []) => ({ kind: "constructor", constructor: member(module, name), type_arguments: typeArguments, arguments: args }),
+  /** The list of `items` of the type `element`. */
+  list: (element, items) => items.reduceRight((tail, head) => ({ kind: "cons", head, tail }), { kind: "nil", element }),
+  /** The named type `module::name`. */
+  type: (module, name) => ({ kind: "named", member: member(module, name), arguments: [] }),
+  natType: { kind: "nat" },
+  stringType: { kind: "string" },
+  bytesType: { kind: "bytes" },
+  listType: (element) => ({ kind: "list", element }),
+};
 
 /** Every string literal `t` holds, in order (what a body names: a Mir call names its callee's path). */
 export function strings(t, out = []) {

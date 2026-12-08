@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { data, term } from "./term.mjs";
+import { data } from "./term.mjs";
 
 export const WORKSPACE = fileURLToPath(new URL("../..", import.meta.url));
 const APP = join(WORKSPACE, "app");
@@ -122,9 +122,37 @@ export function substitute(snapshot, from, to) {
 const within = (name, wanted) => name === wanted || name.startsWith(wanted + ".");
 
 /**
+ * The Lean module of the module `name` of `member`'s project `scope`: the project's module prefix before its name
+ * (tools/project.py --prefix), as LexLean names it, and the app's snapshot, and so the packed layout (host/packed.mjs).
+ */
+export function leanModuleOf(member, name, scope = PROJECT) {
+  const prefix = execFileSync("python3", [join(WORKSPACE, "tools/project.py"), "--prefix", join(WORKSPACE, member, scope)], { encoding: "utf8" }).trim();
+  return `${prefix}.${name}`;
+}
+
+/**
+ * A type as the snapshot's module `here` writes it, with each named type's module its Lean module (the name the
+ * app's snapshot, and so the packed layout, gives it: host/packed.mjs).
+ */
+export function leanType(snapshot, t, here) {
+  const lean = (name) => {
+    const found = snapshot.modules.find((m) => m.name === name);
+    if (!found) throw new Error(`the snapshot has no module ${name}`);
+    return found.lean_module;
+  };
+  switch (t.kind) {
+    case "named": return { ...t, member: { ...t.member, module: lean(t.member.module ?? here) }, arguments: t.arguments.map((a) => leanType(snapshot, a, here)) };
+    case "list": return { ...t, element: leanType(snapshot, t.element, here) };
+    case "option": return { ...t, value: leanType(snapshot, t.value, here) };
+  }
+  return t;
+}
+
+/**
  * The data definitions of the snapshot's modules `wanted` (a module, or a module and every module inside it),
- * each as [name, printed body term]: the definitions a unit carries, or a library's bodies. A definition with
- * parameters is not data and is left out. Modules come in the order `wanted` names them, each in LexLean's order.
+ * each as { module, name, body, type }: its body term and its type (leanType). The definitions a unit carries, or a
+ * library's bodies. A definition with parameters is not data and is left out. Modules come in the order `wanted`
+ * names them, each in LexLean's order.
  */
 export function definitionsOf(snapshot, wanted) {
   const out = [];
@@ -133,7 +161,8 @@ export function definitionsOf(snapshot, wanted) {
     if (!modules.length) throw new Error(`the snapshot has no module ${w}`);
     for (const m of modules)
       for (const d of m.declarations)
-        if (d.kind === "definition" && d.linked_ir.parameters.length === 0) out.push({ module: m.name, name: d.linked_ir.name, body: d.linked_ir.body, text: term(d.linked_ir.body) });
+        if (d.kind === "definition" && d.linked_ir.parameters.length === 0)
+          out.push({ module: m.name, name: d.linked_ir.name, body: d.linked_ir.body, type: leanType(snapshot, d.linked_ir.result, m.name) });
   }
   return out;
 }
