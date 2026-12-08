@@ -1,13 +1,16 @@
 // The JS register: every construct of ECMA-262 16th edition (ES2025) that a JS lowering must handle,
 // generated from the specification's own structure (docs/completeness.md C2).
 //
-//   npm run register              (from js/; fetches the pinned spec.html)
-//   node register/gen.mjs FILE    (reads a local copy; its SHA-256 must still match the pin)
+//   npm run register         regenerate register/ecma262.json and REGISTER.md
+//   npm run register:fresh   test that the committed register equals a fresh run
+//
+// The sources are pinned by tag and SHA-256 (SOURCE below) and cached by SHA-256 under
+// node_modules/.cache, so a run downloads each file at most once.
 //
 // Structure comes from real parsers only: parse5 for the HTML (with source locations, as ecmarkup reads
-// it), grammarkdown for the text of <emu-grammar> (ecmarkup's own grammar parser), ecmarkup's own
-// header parser for the structured headers of typed clauses, and the TypeScript scanner for the
-// property-path headers of built-in clauses (which ecmarkup leaves unparsed).
+// it), grammarkdown for the text of <emu-grammar> (ecmarkup's own grammar parser), and ecmarkup's own
+// header parser (parseH1) for every clause heading. Nothing names a clause by its id or number except
+// the one anchor below, the spec's own name for its table of intrinsics.
 //
 // Rows:
 //   production alternatives  every alternative of every <emu-grammar type="definition"> production;
@@ -15,28 +18,31 @@
 //                            "::" lexical (also the RegExp grammar, §22.2.1), ":::" numeric string
 //   operations               every clause with a type attribute (kind = that type: abstract operation,
 //                            sdo, internal method, ...) and every clause with an aoid attribute
-//   built-ins                every clause whose header is a property path (Array.prototype.map ( ... ),
-//                            get RegExp.prototype.flags, Math.PI, Math [ %Symbol.toStringTag% ])
-//                            inside the built-in chapters (§19 to §28) and Annex B.2 (escape,
-//                            String.prototype.substr, ...), and elsewhere every such header rooted at an
-//                            intrinsic (%ThrowTypeError%, %ForInIteratorPrototype%.next). A one-name value
-//                            header (length, Math, Infinity) is a property only on a leaf clause that
-//                            defines no terms, which tells it from one-word prose titles (Notation, Patterns);
-//                            a prose-titled clause there with steps of its own is an anonymous built-in
-//                            function (Promise Resolve Functions)
+//   built-ins                in the built-in scope (below), every clause whose heading ecmarkup parses as
+//                            an operation with parameters (Array.prototype.map ( callbackfn [ , thisArg ] )),
+//                            or without parameters on a leaf clause that defines no terms (Math.PI,
+//                            Math.random ( ), length); and every clause there with steps of its own whose
+//                            heading ecmarkup rejects (get RegExp.prototype.flags, Array.prototype
+//                            [ %Symbol.iterator% ] ( ), Promise Resolve Functions), named by its title.
+//                            Anywhere, a clause whose heading names a well-known intrinsic (%ThrowTypeError%)
+//   Unicode properties       every row of the property tables §22.2 imports for \p{...}
 //   annex changes            every other leaf clause, or clause with steps, of a normative annex (Annex B:
-//                            its RegExp semantics, FunctionDeclarationInstantiation changes, [[IsHTMLDDA]])
-// Clauses left out: prose, notation, the memory model's relations (§29), and two concrete methods the
-// spec says are never used (Object Environment Record CreateImmutableBinding, Module Environment Record
-// DeleteBinding), whose headers are untyped.
+//                            B.2's escape and String.prototype.substr, B.1.2's RegExp semantics, B.3's
+//                            FunctionDeclarationInstantiation and [[IsHTMLDDA]] changes)
+//
+// The built-in scope is the spec's own: CreateIntrinsics, the step that fills a realm's intrinsics from
+// the Well-Known Intrinsic Objects table, says the objects' properties are "defined by the specification
+// of each object in clauses <first> through <last>"; the scope is those sibling clauses, plus every
+// clause the table itself cites as an intrinsic's definition (For-In Iterator Objects in §14).
+// In-scope leaf clauses with neither a heading ecmarkup parses nor steps are listed in the header
+// (headingsEcmarkupRejects), so nothing leaves the register unseen.
 // Every row starts "open"; a lowering marks it "lowered: <function>" (register/check.mjs holds it to that).
 import { createHash } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { parse } from "parse5";
+import { parse, parseFragment } from "parse5";
 import { CoreAsyncHost, Grammar, SyntaxKind as G } from "grammarkdown";
-import ts from "typescript";
 
 const require = createRequire(import.meta.url);
 const { parseH1, printSimpleParamList } = require("ecmarkup/lib/header-parser.js");
@@ -45,37 +51,56 @@ export const SOURCE = {
   edition: "ECMA-262 16th edition (ECMAScript 2025)",
   repository: "tc39/ecma262",
   tag: "es2025",
-  url: "https://raw.githubusercontent.com/tc39/ecma262/es2025/spec.html",
-  sha256: "525626fffc5737ad2eab8898f36e2a29189ada2d31316cc5beffeea1b4122321",
+  base: "https://raw.githubusercontent.com/tc39/ecma262/es2025/",
+  spec: "spec.html",
+  // every file, the spec and the tables it imports (<emu-import>), by SHA-256
+  sha256: {
+    "spec.html": "525626fffc5737ad2eab8898f36e2a29189ada2d31316cc5beffeea1b4122321",
+    "table-nonbinary-unicode-properties.html": "65557792e43d2f439f8f80674f25e37dff23c14eac0db4e35d231132237c940c",
+    "table-binary-unicode-properties.html": "a839144ad1c169dbb94d103f94652214d1d680559dacd429f69e570124ce66fb",
+    "table-binary-unicode-properties-of-strings.html": "d438f691783b01b1c0c45111df3cc06c0a127c3bde9da5b0262745b4d45b2a33",
+  },
 };
+// The one anchor: the spec's id for its Well-Known Intrinsic Objects table (§6.1.7.4).
+const INTRINSICS_TABLE = "table-well-known-intrinsic-objects";
+
 export const COMMAND = "npm run register";
 export const STATUS_OPEN = "open";
-
 export const REGISTER_JSON = fileURLToPath(new URL("ecma262.json", import.meta.url));
 export const REGISTER_MD = fileURLToPath(new URL("../REGISTER.md", import.meta.url));
-
-// The clauses that define the standard built-in objects, by clause id: the chapters §19 The Global
-// Object to §28 Reflection (§18 states their common rules; §29 is the memory model), and Annex B.2,
-// the web-compatibility built-ins every host that runs npm packages has.
-const BUILT_IN_SCOPES = new Set([
-  "sec-global-object", "sec-fundamental-objects", "sec-numbers-and-dates", "sec-text-processing",
-  "sec-indexed-collections", "sec-keyed-collections", "sec-structured-data", "sec-managing-memory",
-  "sec-control-abstraction-objects", "sec-reflection", "sec-additional-built-in-properties",
-]);
-// The annex that collects the grammar (Annex A): every name it lists must have a definition.
-const GRAMMAR_SUMMARY = "sec-grammar-summary";
+const CACHE = fileURLToPath(new URL("../node_modules/.cache/uor-x-register/", import.meta.url));
 
 const PRODUCTION_KIND = new Map([
   [G.ColonToken, "syntactic production"],
   [G.ColonColonToken, "lexical production"],
   [G.ColonColonColonToken, "numeric string production"],
 ]);
-const KIND_BUILT_IN_FUNCTION = "built-in function";
-const KIND_BUILT_IN_ACCESSOR = "built-in accessor";
-const KIND_BUILT_IN_PROPERTY = "built-in property";
-const KIND_ANONYMOUS_FUNCTION = "anonymous built-in function";
+const KIND_BUILT_IN = "built-in";
+const KIND_UNICODE_PROPERTY = "unicode property";
 const KIND_NORMATIVE_ANNEX = "normative annex change";
 const KIND_AOID = "abstract operation";
+
+// ---- sources ----
+
+async function pinned(name) {
+  const sha256 = SOURCE.sha256[name];
+  if (sha256 === undefined) throw new Error(`${name} is not pinned in SOURCE.sha256`);
+  const cached = `${CACHE}${sha256}`;
+  const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
+  try {
+    const bytes = await readFile(cached);
+    if (digest(bytes) === sha256) return bytes.toString("utf8");
+  } catch {
+    // not cached yet
+  }
+  const response = await fetch(new URL(name, SOURCE.base));
+  if (!response.ok) throw new Error(`${SOURCE.base}${name}: HTTP ${response.status}`);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (digest(bytes) !== sha256) throw new Error(`${SOURCE.base}${name} has SHA-256 ${digest(bytes)}; pinned ${sha256}`);
+  await mkdir(CACHE, { recursive: true });
+  await writeFile(cached, bytes);
+  return bytes.toString("utf8");
+}
 
 // ---- the DOM ----
 
@@ -84,15 +109,32 @@ const children = (node) => node.childNodes ?? node.content?.childNodes ?? [];
 const attr = (node, name) => node.attrs?.find((a) => a.name === name)?.value;
 const hasAttr = (node, name) => node.attrs?.some((a) => a.name === name) ?? false;
 const textContent = (node) => (node.nodeName === "#text" ? node.value : children(node).map(textContent).join(""));
-// the source text between a node's tags, as ecmarkup reads headers and grammars
+const isTag = (tag) => (node) => node.nodeName === tag;
+// the source text between a node's tags, as ecmarkup reads headings and grammars
 const innerSource = (source, node) =>
   source.slice(node.sourceCodeLocation.startTag.endOffset, node.sourceCodeLocation.endTag.startOffset);
+// an <emu-xref href="#id">'s target id: the fragment of its href, read by the URL parser
+// an <emu-xref href="#id"> points at the element with that id: its href is "#" and the id
+const hrefOf = (id) => `#${id}`;
+const cites = (xref, id) => attr(xref, "href") === hrefOf(id);
 
 function* elements(node, tag) {
   for (const child of children(node)) {
     if (child.nodeName === tag) yield child;
     yield* elements(child, tag);
   }
+}
+
+function parentMap(document) {
+  const parents = new Map();
+  const walk = (node) => {
+    for (const child of children(node)) {
+      parents.set(child, node);
+      walk(child);
+    }
+  };
+  walk(document);
+  return parents;
 }
 
 // Clause numbers as ecmarkup's clauseNums gives them: numbered clauses, then lettered annexes.
@@ -115,29 +157,32 @@ function collectClauses(document, source) {
         ordinal += 1;
         section = [...number, String(ordinal)];
       }
-      const h1 = children(child).find((c) => c.nodeName === "h1");
-      const type = attr(child, "type") ?? null;
-      // a typed clause's structured header, parsed by ecmarkup, which names the operation by it
-      const header = type !== null && h1 ? parseH1(innerSource(source, h1)) : null;
-      if (header?.type === "failure") throw new Error(`§${section.join(".")}: ecmarkup cannot parse the header of a ${type}`);
+      const h1 = children(child).find(isTag("h1"));
+      // every heading as ecmarkup's header parser reads it
+      const heading = h1 ? parseH1(innerSource(source, h1)) : null;
+      // parsed: ecmarkup reports no error (it can return a parse with errors, such as unknown extra text)
+      const parsed = heading !== null && heading.type !== "failure" && heading.errors.length === 0;
       const clause = {
         node: child,
         id: attr(child, "id"),
         section: section.join("."),
-        // the title as ecmarkup renders it: a structured header as name and parameter list
-        title: header ? [header.prefix, header.name, printSimpleParamList(header.params, header.optionalParams)].filter(Boolean).join(" ")
-          : h1 ? textContent(h1).trim() : null,
-        type,
-        header,
+        heading: parsed ? heading : null,
+        title: h1 ? textContent(h1).trim() : null,
+        type: attr(child, "type") ?? null,
         aoid: attr(child, "aoid") ?? null,
         parent,
         leaf: !children(child).some((c) => CLAUSE_TAGS.has(c.nodeName)),
         definesTerms: !elements(child, "dfn").next().done,
-        steps: children(child).some((c) => c.nodeName === "emu-alg"),
+        steps: children(child).some(isTag("emu-alg")),
+        builtInScope: parent !== null && parent.builtInScope,
+        // a normative annex (ecmarkup's isNormative): Annex B, the web-compatibility semantics node has
+        normativeAnnex: parent === null ? child.nodeName === "emu-annex" && hasAttr(child, "normative") : parent.normativeAnnex,
       };
-      clause.builtInScope = BUILT_IN_SCOPES.has(clause.id) || (parent !== null && parent.builtInScope);
-      // a normative annex (ecmarkup's isNormative): Annex B, the web-compatibility semantics node has
-      clause.normativeAnnex = parent === null ? child.nodeName === "emu-annex" && hasAttr(child, "normative") : parent.normativeAnnex;
+      if (clause.type !== null && !parsed) throw new Error(`§${clause.section}: ecmarkup cannot parse the heading of a ${clause.type}`);
+      // a structured heading is titled as ecmarkup renders it: name and parameter list
+      if (clause.type !== null) {
+        clause.title = [heading.prefix, heading.name, printSimpleParamList(heading.params, heading.optionalParams)].filter(Boolean).join(" ");
+      }
       clauses.push(clause);
       byNode.set(child, clause);
       walk(child, clause, section);
@@ -154,132 +199,70 @@ function nearestClause(node, parents, byNode) {
   return null;
 }
 
-function parentMap(document) {
-  const parents = new Map();
-  const walk = (node) => {
-    for (const child of children(node)) {
-      parents.set(child, node);
-      walk(child);
-    }
-  };
-  walk(document);
-  return parents;
+// ---- the built-in scope, from the Well-Known Intrinsic Objects table ----
+
+function builtInScope(document, clauses, byNode, parents) {
+  const byHref = new Map(clauses.map((c) => [hrefOf(c.id), c]));
+  const target = (xref) => byHref.get(attr(xref, "href"));
+  const table = [...elements(document, "emu-table")].find((t) => attr(t, "id") === INTRINSICS_TABLE);
+  if (!table) throw new Error(`no <emu-table id="${INTRINSICS_TABLE}">`);
+  const rows = [...elements(table, "tr")].map((tr) => children(tr).filter(isTag("td"))).filter((tds) => tds.length > 0);
+  // column one: the intrinsics' names; the last column cites each one's defining clause
+  const intrinsics = new Set(rows.map(([name]) => textContent(name).trim()));
+  const cited = rows.flatMap((tds) => [...elements(tds.at(-1), "emu-xref")].map(target)).filter(Boolean);
+
+  // CreateIntrinsics: the algorithm that cites the table also cites the first and last clause of the built-ins
+  const citing = [...elements(document, "emu-alg")].filter((alg) => [...elements(alg, "emu-xref")].some((x) => cites(x, INTRINSICS_TABLE)));
+  if (citing.length !== 1) throw new Error(`${citing.length} algorithms cite ${INTRINSICS_TABLE}; expected CreateIntrinsics alone`);
+  const ends = [...elements(citing[0], "emu-xref")].map(target).filter(Boolean);
+  if (ends.length !== 2 || ends[0].parent !== ends[1].parent) {
+    throw new Error(`CreateIntrinsics cites ${ends.map((c) => c.id).join(", ")}; expected the first and last of a run of sibling clauses`);
+  }
+  const siblings = clauses.filter((c) => c.parent === ends[0].parent);
+  const range = siblings.slice(siblings.indexOf(ends[0]), siblings.indexOf(ends[1]) + 1);
+  if (range.length === 0) throw new Error(`CreateIntrinsics cites ${ends[0].id} after ${ends[1].id}`);
+
+  const roots = new Set([...range, ...cited]);
+  for (const clause of clauses) clause.builtInScope = roots.has(clause) || (clause.parent !== null && clause.parent.builtInScope);
+  return { intrinsics, range: [ends[0].id, ends[1].id], cited: cited.filter((c) => !range.includes(topClause(c))).map((c) => c.id) };
 }
+const topClause = (clause) => (clause.parent ? topClause(clause.parent) : clause);
 
-// ---- built-in headers, read with the TypeScript scanner ----
-//   Header    := ("get" | "set")? Path Call?
-//   Path      := Base ( "." Name | "[" Intrinsic "]" )*
-//   Base      := Name | Intrinsic
-//   Intrinsic := "%" Name ("." Name)* "%"
-//   Call      := "(" ...balanced... ")"
-// Anything else (prose titles such as "Properties of the Array Constructor") is not a built-in header.
+// ---- rows from clauses ----
 
-function tokens(text) {
-  const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, text);
-  const out = [];
-  for (let kind = scanner.scan(); kind !== ts.SyntaxKind.EndOfFileToken; kind = scanner.scan()) {
-    out.push({ kind, text: scanner.getTokenText() });
-  }
-  return out;
-}
-
-function parseBuiltInHeader(text) {
-  const toks = tokens(text);
-  let i = 0;
-  const peek = () => toks[i]?.kind;
-  const isName = () => i < toks.length && ts.tokenIsIdentifierOrKeyword(peek());
-  let accessor = null;
-  if ((peek() === ts.SyntaxKind.GetKeyword || peek() === ts.SyntaxKind.SetKeyword) && i + 1 < toks.length &&
-      toks[i + 1].kind !== ts.SyntaxKind.DotToken && toks[i + 1].kind !== ts.SyntaxKind.OpenParenToken) {
-    accessor = toks[i].text;
-    i += 1;
-  }
-  const intrinsic = () => {
-    if (peek() !== ts.SyntaxKind.PercentToken) return null;
-    const parts = [];
-    i += 1;
-    while (true) {
-      if (!isName()) return null;
-      parts.push(toks[i].text);
-      i += 1;
-      if (peek() === ts.SyntaxKind.DotToken) { i += 1; continue; }
-      if (peek() !== ts.SyntaxKind.PercentToken) return null;
-      i += 1;
-      return `%${parts.join(".")}%`;
-    }
-  };
-  let path;
-  let segments = 1;
-  const rootedAtIntrinsic = !isName();
-  if (isName()) { path = toks[i].text; i += 1; } else { path = intrinsic(); if (path === null) return null; }
-  while (true) {
-    if (peek() === ts.SyntaxKind.DotToken) {
-      i += 1;
-      if (!isName()) return null;
-      path += `.${toks[i].text}`;
-      i += 1;
-    } else if (peek() === ts.SyntaxKind.OpenBracketToken) {
-      i += 1;
-      const key = intrinsic();
-      if (key === null || peek() !== ts.SyntaxKind.CloseBracketToken) return null;
-      i += 1;
-      path += ` [ ${key} ]`;
-    } else break;
-    segments += 1;
-  }
-  let call = false;
-  if (peek() === ts.SyntaxKind.OpenParenToken) {
-    let depth = 0;
-    for (; i < toks.length; i += 1) {
-      if (toks[i].kind === ts.SyntaxKind.OpenParenToken) depth += 1;
-      if (toks[i].kind === ts.SyntaxKind.CloseParenToken) depth -= 1;
-      if (depth === 0) break;
-    }
-    if (depth !== 0) return null;
-    i += 1;
-    call = true;
-  }
-  if (i !== toks.length) return null;
-  return { accessor, path, segments, call, rootedAtIntrinsic };
-}
-
-// ---- rows ----
-
-// The row a clause defines, as { kind, name }, or null.
-function classify(clause) {
-  if (clause.type !== null) {
-    if (clause.header === null) throw new Error(`§${clause.section} ${clause.id}: a ${clause.type} without a header`);
-    return { kind: clause.type, name: clause.header.name };
-  }
+// The row a clause defines, as { kind, name, ... }, or null.
+function classify(clause, intrinsics) {
+  if (clause.type !== null) return { kind: clause.type, name: clause.heading.name };
   if (clause.aoid !== null) return { kind: KIND_AOID, name: clause.aoid || clause.id };
-  if (clause.title === null) return null;
-  const header = parseBuiltInHeader(clause.title);
-  if (header === null) {
-    // a prose-titled clause in the built-in scope with steps of its own defines an anonymous
-    // built-in function (Promise Resolve Functions, `Promise.all` Resolve Element Functions)
-    return clause.builtInScope && clause.steps ? { kind: KIND_ANONYMOUS_FUNCTION, name: clause.title } : null;
+  const { heading } = clause;
+  if (heading !== null && intrinsics.has(heading.name)) return { kind: KIND_BUILT_IN, name: heading.name, heading: "parsed" };
+  if (!clause.builtInScope) return null;
+  if (heading !== null) {
+    const params = heading.params.length + heading.optionalParams.length > 0;
+    if (params || ((clause.leaf || clause.steps) && !clause.definesTerms)) return { kind: KIND_BUILT_IN, name: heading.name, heading: "parsed" };
+    return null;
   }
-  if (!clause.builtInScope && !header.rootedAtIntrinsic) return null;
-  const oneName = header.segments === 1 && !header.call && header.accessor === null && !header.rootedAtIntrinsic;
-  if (oneName && (!clause.leaf || clause.definesTerms)) return null;
-  if (header.accessor !== null) return { kind: KIND_BUILT_IN_ACCESSOR, name: `${header.accessor} ${header.path}` };
-  return { kind: header.call ? KIND_BUILT_IN_FUNCTION : KIND_BUILT_IN_PROPERTY, name: header.path };
+  return clause.steps ? { kind: KIND_BUILT_IN, name: clause.title, heading: "title" } : null;
 }
 
-function clauseRows(clauses) {
+function clauseRows(clauses, intrinsics) {
   const rows = [];
+  const rejected = [];
   for (const clause of clauses) {
-    let row = classify(clause);
-    // what a normative annex changes (B.1.2's RegExp semantics, B.3's FunctionDeclarationInstantiation and
-    // [[IsHTMLDDA]] changes) is a row of its own when no clause rule above registers it (a clause that also
-    // defines grammar, such as B.1.1 HTML-like Comments, keeps its production rows beside this one)
-    if (row === null && clause.normativeAnnex && (clause.leaf || clause.steps)) {
-      row = { kind: KIND_NORMATIVE_ANNEX, name: clause.title };
+    let row = classify(clause, intrinsics);
+    // what a normative annex changes is a row of its own when no rule above registers it (a clause that
+    // also defines grammar, such as B.1.1 HTML-like Comments, keeps its production rows beside this one)
+    if (row === null && clause.normativeAnnex && (clause.leaf || clause.steps)) row = { kind: KIND_NORMATIVE_ANNEX, name: clause.title };
+    if (row !== null) {
+      rows.push({ id: clause.id, kind: row.kind, clause: clause.id, section: clause.section, name: row.name, ...(row.heading && { heading: row.heading }) });
+    } else if (clause.builtInScope && clause.leaf && clause.heading === null && clause.type === null) {
+      rejected.push({ id: clause.id, section: clause.section, title: clause.title });
     }
-    if (row !== null) rows.push({ id: clause.id, kind: row.kind, clause: clause.id, section: clause.section, name: row.name });
   }
-  return rows;
+  return { rows, rejected };
 }
+
+// ---- rows from grammars ----
 
 async function productionRows(document, source, parents, byNode) {
   const rows = [];
@@ -287,9 +270,8 @@ async function productionRows(document, source, parents, byNode) {
   for (const grammar of elements(document, "emu-grammar")) {
     if (attr(grammar, "type") !== "definition" || hasAttr(grammar, "example")) continue;
     const clause = nearestClause(grammar, parents, byNode);
-    const text = innerSource(source, grammar);
     // parsed as ecmarkup parses it (ecmarkup/lib/Grammar.js), and refused on any parse diagnostic
-    const host = CoreAsyncHost.forFile(text);
+    const host = CoreAsyncHost.forFile(innerSource(source, grammar));
     const grammarFile = new Grammar([host.file], { noChecks: true }, host);
     await grammarFile.parse();
     if (grammarFile.diagnostics.size > 0) {
@@ -313,45 +295,67 @@ async function productionRows(document, source, parents, byNode) {
       if (!defined.has(nonterminal)) defined.set(nonterminal, []);
       defined.get(nonterminal).push(clause);
       alternatives.forEach((alternative, index) => {
-        rows.push({
-          id: `${clause.id}:${nonterminal}:${index + 1}`,
-          kind,
-          clause: clause.id,
-          section: clause.section,
-          name,
-          alternative,
-        });
+        rows.push({ id: `${clause.id}:${nonterminal}:${index + 1}`, kind, clause: clause.id, section: clause.section, name, alternative });
       });
     }
   }
   return { rows, defined };
 }
 
-// Annex A lists every production by reference: every name it lists must have a definition. Definitions in
-// the body that Annex A leaves out (Function.prototype.toString's NativeFunction) are recorded in the header.
-function checkGrammarSummary(clauses, defined) {
-  const summary = clauses.find((c) => c.id === GRAMMAR_SUMMARY);
-  if (!summary) throw new Error(`no clause ${GRAMMAR_SUMMARY} (Annex A)`);
-  const listed = new Set([...elements(summary.node, "emu-prodref")].map((ref) => attr(ref, "name")));
+// Annex A lists every production by reference (<emu-prodref>, which only the grammar summary uses):
+// every name it lists must have a definition. Body definitions it leaves out (Function.prototype.toString's
+// NativeFunction) are recorded in the header.
+function checkGrammarSummary(document, defined, parents, byNode) {
+  const refs = [...elements(document, "emu-prodref")];
+  const summaries = new Set(refs.map((ref) => topClause(nearestClause(ref, parents, byNode))));
+  if (summaries.size !== 1) throw new Error(`<emu-prodref> appears under ${summaries.size} top-level clauses; expected the grammar summary alone`);
+  const listed = new Set(refs.map((ref) => attr(ref, "name")));
   const undefinedNames = [...listed].filter((name) => !defined.has(name));
   if (undefinedNames.length) throw new Error(`Annex A lists ${undefinedNames.join(", ")}, which no definition defines`);
   const unlisted = [...defined]
     .filter(([name, where]) => !listed.has(name) && where.some((c) => topClause(c).node.nodeName === "emu-clause"))
     .map(([name]) => name);
-  return { listed: listed.size, unlisted };
+  return { summary: [...summaries][0].id, nonterminals: listed.size, bodyDefinitionsNotListed: unlisted };
 }
-const topClause = (clause) => (clause.parent ? topClause(clause.parent) : clause);
 
-async function readSpec(path) {
-  const bytes = path
-    ? await readFile(path)
-    : Buffer.from(await (await fetch(SOURCE.url)).arrayBuffer());
-  const sha256 = createHash("sha256").update(bytes).digest("hex");
-  if (sha256 !== SOURCE.sha256) {
-    throw new Error(`spec.html has SHA-256 ${sha256}; the register is pinned to ${SOURCE.sha256} (${SOURCE.url})`);
+// ---- rows from imported tables ----
+
+// The Unicode property tables (<emu-import>ed into §22.2): a row per name or alias, with its canonical
+// name from the second column, whose cells span the aliases below them (rowspan).
+async function importRows(document, parents, byNode) {
+  const rows = [];
+  const imports = [...elements(document, "emu-import")];
+  const hrefs = new Set(imports.map((i) => attr(i, "href")));
+  const unpinned = Object.keys(SOURCE.sha256).filter((name) => name !== SOURCE.spec && !hrefs.has(name));
+  if (unpinned.length) throw new Error(`pinned but not imported: ${unpinned.join(", ")}`);
+  for (const imp of imports) {
+    const clause = nearestClause(imp, parents, byNode);
+    const fragment = parseFragment(await pinned(attr(imp, "href")));
+    for (const table of elements(fragment, "emu-table")) {
+      const tableId = attr(table, "id");
+      let canonical = null;
+      let spanLeft = 0;
+      for (const tr of elements(table, "tr")) {
+        const tds = children(tr).filter(isTag("td"));
+        if (tds.length === 0) continue;
+        const [nameCell, canonicalCell] = tds;
+        if (canonicalCell !== undefined) {
+          canonical = textContent(canonicalCell).trim();
+          spanLeft = Number(attr(canonicalCell, "rowspan") ?? 1);
+        }
+        const name = textContent(nameCell).trim();
+        rows.push({
+          id: `${tableId}:${name}`, kind: KIND_UNICODE_PROPERTY, clause: clause.id, section: clause.section, name,
+          ...(spanLeft > 0 && { canonical }),
+        });
+        spanLeft -= 1;
+      }
+    }
   }
-  return bytes.toString("utf8");
+  return rows;
 }
+
+// ---- the register ----
 
 export function totals(rows) {
   const count = (key) => {
@@ -362,8 +366,8 @@ export function totals(rows) {
   return { rows: rows.length, byKind: count("kind"), byStatus: count("status") };
 }
 
-export async function generate(path) {
-  const source = await readSpec(path);
+export async function generate() {
+  const source = await pinned(SOURCE.spec);
   const document = parse(source, { sourceCodeLocationInfo: true });
   const { clauses, byNode } = collectClauses(document, source);
   const parents = parentMap(document);
@@ -373,10 +377,12 @@ export async function generate(path) {
     if (ids.has(clause.id)) throw new Error(`clause id ${clause.id} is not unique`);
     ids.add(clause.id);
   }
+  const scope = builtInScope(document, clauses, byNode, parents);
   const productions = await productionRows(document, source, parents, byNode);
-  const annexA = checkGrammarSummary(clauses, productions.defined);
+  const annexA = checkGrammarSummary(document, productions.defined, parents, byNode);
+  const fromClauses = clauseRows(clauses, scope.intrinsics);
   const order = new Map(clauses.map((c, i) => [c.id, i]));
-  const rows = [...clauseRows(clauses), ...productions.rows]
+  const rows = [...fromClauses.rows, ...productions.rows, ...(await importRows(document, parents, byNode))]
     .sort((a, b) => order.get(a.clause) - order.get(b.clause))
     .map((row) => ({ ...row, status: STATUS_OPEN }));
   const rowIds = new Set();
@@ -385,18 +391,17 @@ export async function generate(path) {
     rowIds.add(row.id);
   }
   const used = new Set(rows.map((r) => r.clause));
-  const clauseIndex = clauses
-    .filter((c) => used.has(c.id))
-    .map((c) => ({ id: c.id, section: c.section, title: c.title }));
   return {
     header: {
       generatedBy: `${COMMAND} (js/register/gen.mjs)`,
       source: SOURCE,
       clauses: clauses.length,
-      annexA: { nonterminals: annexA.listed, bodyDefinitionsNotListed: annexA.unlisted },
+      builtInScope: { anchor: INTRINSICS_TABLE, intrinsics: scope.intrinsics.size, range: scope.range, alsoCited: scope.cited },
+      annexA,
+      headingsEcmarkupRejects: fromClauses.rejected,
       totals: totals(rows),
     },
-    clauses: clauseIndex,
+    clauses: clauses.filter((c) => used.has(c.id)).map((c) => ({ id: c.id, section: c.section, title: c.title })),
     rows,
   };
 }
@@ -407,17 +412,24 @@ const cell = (s) => String(s).split("|").join("\\|");
 
 export function markdown(register) {
   const { header, clauses, rows } = register;
+  const { source, builtInScope: scope, annexA } = header;
   const lines = [
     "# The JS register (ECMA-262, ES2025)",
     "",
-    `Generated by \`${COMMAND}\` (\`js/register/gen.mjs\`) from ${header.source.edition}: \`${header.source.url}\``,
-    `(tag \`${header.source.tag}\`, SHA-256 \`${header.source.sha256}\`). Do not edit by hand.`,
+    `Generated by \`${COMMAND}\` (\`js/register/gen.mjs\`) from ${source.edition}, \`${source.repository}\` tag \`${source.tag}\`. Do not edit by hand.`,
     "Each row is a construct a JS lowering must handle; `npm run register:check` (`js/register/check.mjs`) fails",
-    "on every row without a handler and every handler that names no row.",
+    "on every row without a handler and every handler that names no row; `npm run register:fresh` fails when this file",
+    "or `register/ecma262.json` differs from a fresh run.",
     "",
     "TypeScript's own syntax (erasable types, enums, namespaces, decorators, parameter properties) is handled by the TypeScript compiler's emit, not by this register.",
     "",
-    `${header.totals.rows} rows from ${header.clauses} clauses; Annex A lists ${header.annexA.nonterminals} nonterminals, all defined; defined in the body but not listed there: ${header.annexA.bodyDefinitionsNotListed.join(", ") || "none"}.`,
+    "| Source | SHA-256 |",
+    "|---|---|",
+    ...Object.entries(source.sha256).map(([name, sha]) => `| \`${source.base}${name}\` | \`${sha}\` |`),
+    "",
+    `${header.totals.rows} rows from ${header.clauses} clauses. Built-in scope: \`${scope.range[0]}\` through \`${scope.range[1]}\` (as CreateIntrinsics cites them beside \`${scope.anchor}\`, ${scope.intrinsics} intrinsics), plus ${scope.alsoCited.map((id) => `\`${id}\``).join(", ") || "nothing"} cited by the table.`,
+    `Annex A (\`${annexA.summary}\`) lists ${annexA.nonterminals} nonterminals, all defined; defined in the body but not listed there: ${annexA.bodyDefinitionsNotListed.join(", ") || "none"}.`,
+    `${header.headingsEcmarkupRejects.length} leaf clauses in the built-in scope have a heading ecmarkup's header parser rejects and no steps; they are listed at the end.`,
     "",
     "| Kind | Rows |",
     "|---|---|",
@@ -433,17 +445,24 @@ export function markdown(register) {
   for (const clause of clauses) {
     lines.push(`## ${clause.section} ${cell(clause.title)} (\`${clause.id}\`)`, "", "| Id | Kind | Name | Status |", "|---|---|---|---|");
     for (const row of byClause.get(clause.id)) {
-      const name = row.alternative === undefined ? row.name : `${row.name} → ${row.alternative}`;
-      lines.push(`| \`${cell(row.id)}\` | ${row.kind} | ${cell(name)} | ${row.status} |`);
+      const name = row.alternative !== undefined ? `${row.name} → ${row.alternative}`
+        : row.canonical !== undefined && row.canonical !== row.name ? `${row.name} (${row.canonical})` : row.name;
+      // a double-backtick code span, since ids may hold the spec's own `code` marks (Unicode property names)
+      lines.push(`| \`\` ${cell(row.id)} \`\` | ${row.kind} | ${cell(name)} | ${row.status} |`);
     }
     lines.push("");
   }
+  lines.push("## Leaf clauses in the built-in scope whose heading ecmarkup rejects, without steps", "", "| Section | Id | Title |", "|---|---|---|");
+  for (const c of header.headingsEcmarkupRejects) lines.push(`| ${c.section} | \`${c.id}\` | ${cell(c.title)} |`);
+  lines.push("");
   return lines.join("\n");
 }
 
+export const serialise = (register) => `${JSON.stringify(register, null, 1)}\n`;
+
 async function main() {
-  const register = await generate(process.argv[2]);
-  await writeFile(REGISTER_JSON, `${JSON.stringify(register, null, 1)}\n`);
+  const register = await generate();
+  await writeFile(REGISTER_JSON, serialise(register));
   await writeFile(REGISTER_MD, markdown(register));
   const { totals: t } = register.header;
   console.log(`${t.rows} rows: ${Object.entries(t.byKind).map(([k, n]) => `${n} ${k}`).join(", ")}`);

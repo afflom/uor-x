@@ -13,6 +13,7 @@
   },
   "scripts": {
     "register": "node register/gen.mjs",
-    "register:check": "node register/check.mjs"
+    "register:check": "node register/check.mjs",
+    "register:fresh": "node --test register/fresh.test.mjs"
   }
 }
