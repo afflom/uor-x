@@ -1894,7 +1894,13 @@ definition{
   result: Moved,
   body: (match evaluated
     | Evaluated.stop outcome => (ctor Moved.stop outcome)
-    | Evaluated.found result => (storeMoving frames target result (ctor Option.none [Nat]) "a write to a place that holds no value"))
+    | Evaluated.found result => (match frames
+      | List.nil => (storeLocated frames target result (ctor Option.none [Nat]) "a write to a place that holds no value")
+      | List.cons top rest => (match (project target projection)
+        | List.nil => (match (putValue (project top locals) (project target base) result)
+          | Option.none => (ctor Moved.stop (ctor Outcome.ub "a write to a place that holds no value"))
+          | Option.some placed => (ctor Moved.advanced (record Frame {block := (project top block), statement := ((project top statement) + 1), locals := placed, activation := (project top activation)})))
+        | List.cons step more => (storeMoving frames target result (ctor Option.none [Nat]) "a write to a place that holds no value"))))
 }
 
 definition{
