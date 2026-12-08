@@ -134,11 +134,12 @@ guest stops, and the host reads that function's code object, checks it against i
 guest's tables and resumes (`host/kappa.mjs` openRoot). A run reads only the code it reaches. A guest with every
 function linked, for a stock Verdant runtime, is made from the same code objects when asked for (`stockGuest`).
 `host/ondemand-test.mjs CATALOG STORE` checks that every root's on-demand runs answer as that stock guest does. A
-session's checkpoint is κ objects too: the host splits the state at the realm heap's cells, the value each cell holds,
-each core tuple (the nodes of an object's property trie), the nodes of the shelf the session keeps its lowered library
-bodies on and each body (`host/state.mjs`), and the guest reads a fragment when a run first looks into it
-(`holo_needs`); `host/fragments-test.mjs CATALOG STORE` checks runs from the split checkpoint against runs from the
-whole one. Every answer is kept by κ, under the κ of everything it is a function of: the guest, the checkpoint, the
+session's checkpoint is κ objects too: the host splits the state at the realm heap's cells, each core data value (an
+object a cell holds), each core tuple (the nodes of an object's property trie), the nodes of the shelf the session
+keeps its lowered library bodies on and each body (`host/state.mjs`), by a value's own type wherever it is, so a
+state's κ is a function of its content; the guest reads a fragment when a run first looks into it (`holo_needs`).
+`host/fragments-test.mjs CATALOG STORE` checks runs from the split checkpoint against runs from the whole one, and
+that the same content split again, however much of it is held elsewhere, has the same κ. Every answer is kept by κ, under the κ of everything it is a function of: the guest, the checkpoint, the
 library, the bodies sent first and the request (`host/kappa.mjs` keyOf, runOf).
 A conversion already made is read back, not run again (3.8 s, and 0.5 s from the store). Library
 bodies (Rust's core and std) are κ objects too. A unit carries only its own bodies. When a run reaches
@@ -258,7 +259,8 @@ Each one is derived from the input, or comes from a named source:
   reads it and numbers a model's own constructors after the guest's built-in tags.
 * **States.** `host/state.mjs` reads a session's state as `guest/src/state.rs` writes it: its magic and kinds
   (`guest/format.json`), SHA-256's digest length, the κ's digest length (`skeleton.bytes`) and LEB128's seven bits a
-  byte. It splits a state into fragments by type alone (the constructors and structures it names, never a size), and
+  byte. It splits a state into fragments by a value's own type alone (the constructors and structures it names, never a
+  size, nor what holds the value), and
   `host/equations.mjs` reads a whole one. An equation is bounded by
   nothing of ours: its sides run on the guest to their end.
 * **Reading a module.** `host/model.mjs` reads a module an answer carries in a LexLean scope of its own process

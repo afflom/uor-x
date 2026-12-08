@@ -7,10 +7,18 @@
 //
 // CATALOG and STORE are what tools/roots.sh writes. Each root's checkpoint is joined whole (host/state.mjs joinState)
 // and split at two cuts, its fragments put in STORE: the root's own (host/state.mjs boundaryOf), and every value with
-// parts, since the guest must not care where a state is cut. Each unit of examples/checks.json the root reads runs
-// from the whole checkpoint and from each cut's root fragment; its answer and the state it leaves (joined whole again,
-// as the guest wrote it with the values it never read held elsewhere) must be byte-identical. Prints the fragments
-// each run was supplied, of the cut's total; exits 1 when any differs.
+// parts, since the guest must not care where a state is cut.
+//
+// A state's κ is a function of its content alone: the root's cut is split again from the same content built each other
+// way, and each must give the same root κ and the same fragments: from its root fragment (every part held elsewhere),
+// joined whole, and joined with every other reference met read and the rest kept, and the reverse (a state as the
+// guest writes it when a run looked into some of its parts and not others; one value may be met both ways).
+//
+// Each unit of examples/checks.json the root reads runs from the whole checkpoint and from each cut's root fragment;
+// its answer and the state it leaves (joined whole again, as the guest wrote it with the values it never read held
+// elsewhere) must be byte-identical, and from the root's cut the state it leaves must have the κ the run from the
+// whole checkpoint leaves (a cut at every value leaves references to values off the root's cut, which stay as they
+// are). Prints the fragments each run was supplied, of the cut's total; exits 1 when any differs.
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { kappa } from "prism-code";
@@ -38,12 +46,31 @@ for (const [name, checkpoint] of Object.entries(catalog.checkpoints ?? {})) {
   const label = catalog.roots[name];
   const { names } = namesOf(label, store);
   const whole = joinState(fragment(checkpoint), fragment);
+  const boundary = boundaryOf(names);
   const cuts = {
-    boundary: splitState(whole, boundaryOf(names), store),
-    "every value": splitState(whole, { at: (v) => Boolean(v.children?.length), holds: () => false }, store),
+    boundary: splitState(whole, boundary, store),
+    "every value": splitState(whole, (v) => Boolean(v.children?.length), store),
   };
   const total = (cut) => fragmentsOf(cut.label, fragment).size;
   console.log(`${name}: checkpoint ${whole.length} bytes whole; ${Object.entries(cuts).map(([cut, split]) => `${cut}: ${total(split)} fragments`).join("; ")}`);
+
+  // The same content, built each other way, split again.
+  const root = cuts.boundary.label;
+  const held = (label) => [...fragmentsOf(label, fragment).keys()].sort().join(" ");
+  const fragments = held(root);
+  const everyOther = (first) => { let next = first; return () => { const now = next; next = !next; return now; }; };
+  const builds = {
+    "its root fragment": fragment(root),
+    "joined whole": joinState(fragment(root), fragment),
+    "every other reference read": joinState(fragment(root), fragment, everyOther(true)),
+    "the others read": joinState(fragment(root), fragment, everyOther(false)),
+  };
+  for (const [build, bytes] of Object.entries(builds)) {
+    const { label: again } = splitState(bytes, boundary, store);
+    const stable = again === root && held(again) === fragments;
+    if (!stable) differs += 1;
+    console.log(`  ${stable ? "same κ and fragments" : `DIFFERS (${again})`}: split again from ${build}`);
+  }
 
   // The fragments the runs of one session were supplied.
   let supplied = new Set();
@@ -63,7 +90,8 @@ for (const [name, checkpoint] of Object.entries(catalog.checkpoints ?? {})) {
     const runs = [];
     for (const [cut, split] of Object.entries(cuts)) {
       const got = await answered(split.label);
-      const identical = same(got.answer, expected.answer) && same(joinState(fragment(got.state), fragment), joinState(fragment(expected.state), fragment));
+      const identical = same(got.answer, expected.answer) && same(joinState(fragment(got.state), fragment), joinState(fragment(expected.state), fragment))
+        && (split !== cuts.boundary || got.state === expected.state);
       if (!identical) differs += 1;
       runs.push(`${identical ? "" : "DIFFERS "}${cut} ${got.supplied} of ${total(split)}`);
     }

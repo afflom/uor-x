@@ -45,13 +45,13 @@ any other path.
      `js.prelude` checkpoint); the library bodies its runs reached, lowered, keyed by path (the warm-up sends the
      whole library, so a checkpoint holds every body lowered once); and, while a request's rounds continue, the
      unit as the session read it and each of its runs where it stopped. The guest writes the state canonically
-     (`app/guest/src/state.rs`), and the host splits it into fragments at the realm's heap cells and the values
-     they hold, the body shelf's nodes and the bodies (`app/host/state.mjs`), so a state has one κ, its root
-     fragment's, and a run reads only the fragments it looks into. `app/host/roots.mjs` warms one session per root
-     on its checks, and the catalog names that checkpoint; every unit starts
-     from it and fetches the bodies it reaches beyond it from the store. A session's load round sends only the
-     records it adds, as a load reply (`App.Container::reply`), which continues the runs the last round stopped
-     with the unit as the session read it (`App.Export::step`), so a round reads and lowers only its new bodies.
+     (`app/guest/src/state.rs`), and the host splits it into fragments by a value's own type: the realm's heap
+     cells, core data values and tuples, the body shelf's nodes and the bodies (`app/host/state.mjs`), so a state
+     has one κ, its root fragment's, and a run reads only the fragments it looks into. `app/host/roots.mjs` warms
+     one session per root on its checks, and the catalog names that checkpoint; every unit starts from it and
+     fetches the bodies it reaches beyond it from the store. A session's load round sends only the records it adds,
+     as a load reply (`App.Container::reply`), which continues the runs the last round stopped with the unit as
+     the session read it (`App.Export::step`), so a round reads and lowers only its new bodies.
      A session's answer is still the stateless entry's to the whole request (`App.Export::run` is the step from
      the empty cache, whose rounds send the whole request and run again from the start).
    * **Jets.** The root's code is compiled with a jet table (`app/host/program.mjs` JETS): definitions whose closure has

@@ -276,14 +276,16 @@ principles:
   (8 Dec, minimum of 25 runs each, from the whole checkpoint: unicode/04 336 to 344 ms before, 342 to 357 after;
   Walk, JsTrue and the corpus programs tried within their noise).
 * **The checkpoint as κ objects** (the host's half, `app/host/state.mjs`). A session's `state()` is the κ of its root
-  fragment: the host reads the guest's bytes by their layout and writes as a fragment of its own the state's value,
-  every value of a constructor or structure the cut names, and every value a holder holds; a value with no parts stays
-  in place. The cut is by type alone, never a size: the realm heap's cells (`UorXCore.Syntax::Cells.node`) and the value
-  each holds, each core tuple (`UorXCore.Syntax::Value.tuple`: the nodes of an object's property store, a crit-bit
-  trie of them, so a lookup reads its path), the nodes of the shelf a session keeps its lowered bodies on (`App.Bodies::Shelf.node`) and each body
+  fragment: the host reads the guest's bytes by their layout and writes as a fragment of its own the state's value and
+  every value of a constructor or structure the cut names; a value with no parts stays in place. The cut is by a
+  value's own type alone, never a size nor what holds it: the realm heap's cells (`UorXCore.Syntax::Cells.node`), each
+  core data value (`UorXCore.Syntax::Value.adt`, what a cell holds for an object), each core tuple
+  (`UorXCore.Syntax::Value.tuple`: the nodes of an object's property store, a crit-bit trie of them, so a lookup reads
+  its path), the nodes of the shelf a session keeps its lowered bodies on (`App.Bodies::Shelf.node`) and each body
   (`UorXCore.Syntax::Body`, a structure: told by its field numbers, which the names record). Each fragment is written as
-  state.rs writes a state, so one content is one κ, and a reference the guest wrote back for a value it never read
-  stays one. `open(κ)` restores the root fragment, `openRoot` answers `holo_needs` from the store (checked, once per
+  state.rs writes a state, so one content is one κ; a reference the guest wrote back for a value it never read names a
+  fragment of the cut, and the same value written in place is cut to that fragment, so a state's κ does not depend on
+  which of its parts a run read. `open(κ)` restores the root fragment, `openRoot` answers `holo_needs` from the store (checked, once per
   opening, as code), the catalog names the root fragment, `joinState` writes a state whole again (`settledState`,
   `host/ondemand-test.mjs`), and `host/fragments-test.mjs` checks runs from the cut against runs from the whole state
   and from a cut at every value: answers and the states left byte-identical.
@@ -330,6 +332,38 @@ principles:
   tries it looks up (486 of 34,649 tuples, 71 KB), the objects themselves (43 of 1,535, 7 KB) and the bodies it calls
   (16 of 551, 59 KB). Answers are byte-identical and least fuels unchanged (181/181 corpus, 9/9 modules, 208 Rust
   cases, the shapes graph, every root's checks, ondemand-test, the equations).
+* **A cut by a value's own type** (8 Dec). The cut above also wrote as a fragment every value a cell holds, wherever
+  its type: a rule of the value's holder, not of the value. The same value held only elsewhere stayed in place, so one
+  content could be written two ways: a state the guest wrote back with a cell's object still a reference where the
+  cell itself was never read, and the same object read in place under a tuple, split to another root κ than the
+  whole state did. Cells hold core data values (`Value.adt`: 1,541 of the JavaScript checkpoint's 1,822 cells, the
+  rest pointers, uninitialised cells and a few numbers), so the cut now names `Value.adt` itself, wherever it is, and
+  has no holders: what is a fragment is a function of the value alone. `host/fragments-test.mjs` checks it: each root's
+  checkpoint split, then split again from its root fragment, joined whole, and joined with every other reference read
+  and the rest kept (and the reverse), gives the same root κ and fragments, and a run from the cut leaves the state κ a
+  run from the whole state does; the cut with holders gave the JavaScript checkpoint another κ from both partial
+  joins. Measured as above (the corpus's 181 programs once each at their least fuel; fragments supplied counted by
+  `openRoot`'s `told`, guest steps on the profiling guest), against the cut with holders and the other cuts by type
+  that hold what cells hold:
+
+  | cut | checkpoint fragments, bytes stored | a program reads, mean | json/01 |
+  | --- | --- | --- | --- |
+  | with holders (before) | 39,296, 6,569,630 | 682 fragments, 127,060 bytes | 1,122, 212,749 |
+  | no `Value.adt` (cells' objects in the nodes) | 37,572, 6,432,823 | 651, 142,838 | 1,075, 245,839 |
+  | `Value.adt` (now) | 41,167, 6,611,293 | 748, 129,768 | 1,239, 218,475 |
+  | and `Value.pointer` | 42,625, 6,760,799 | 776, 132,440 | 1,284, 222,637 |
+  | and `Value.reference`, `Value.closure` | 41,757, 6,653,603 | 767, 131,133 | 1,272, 220,820 |
+  | and `Value.pointer`, `Value.int` | 48,804, 7,725,833 | 918, 149,608 | 1,442, 246,183 |
+
+  A program reads 2% more bytes than with holders (the objects a property holds, read apart from the trie node that
+  holds them: 96 objects of 12.6 KB where 26 of 4.5 KB were cut, the tuples 44.3 KB where they were 48.4), and the
+  same 206.7 million guest steps in all, one round each. JsTrue reads 70 fragments, 10,091 bytes (was 64, 10,147).
+  The fragments together are 3.3 times the state whole (6.61 MB for 2.00 MB) as before (6.57): 1.52 MB of it is each
+  fragment's head (its magic, program digest and count, 37 bytes), 2.32 MB its 70,421 references (33 bytes each), and
+  2.76 MB the values written, where they were 2.94 MB: a value two fragments hold is written in each, and cutting
+  every object, not only those a cell holds, writes 175 KB fewer values twice, but costs 1,871 more heads and 4,473
+  more references. Answers byte-identical and least fuels unchanged (181/181 corpus, 9/9 modules, 208 Rust cases,
+  the shapes graph, every root's checks, ondemand-test, fragments-test, the equations).
 * **Measured** (7 Dec, `app/host/profile.mjs`, which counts each function's own steps on a profiling build
   of the guest, `tools/guest.sh profile`). The js-true unit went from 20 rounds and 20.0 billion steps
   (18 min) to 2 rounds and 0.39 billion steps (22 s). Two changes did this: reach, and folding constant

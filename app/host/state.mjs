@@ -7,34 +7,37 @@
 // digest (format.json `skeleton.digest`) of the fragment's bytes. A checkpoint is its root fragment, and the guest reads
 // a fragment only when a run first looks into a value it holds (host/kappa.mjs openRoot answers `holo_needs`).
 //
-// What is a fragment is a function of the value alone, by type, never by size: the state's own value, every value of a
-// constructor or structure `BOUNDARY` names, and every value one of its `holders` holds. A value with no parts (a
+// What is a fragment is a function of the value alone, by its own type, never by size nor by what holds it or where:
+// the state's own value and every value of a constructor or structure `BOUNDARY` names. A value with no parts (a
 // number, bytes, a string, a truth value, unit, a constructor of no fields, an empty list or record) is written in
 // place: its reference would be no smaller than it is. A value two fragments hold is written in each: a reference costs
 // a digest, and cutting every shared value apart made both the fragments a run reads and the store larger (measured,
 // docs/kappa-root.md). Each fragment is written as state.rs writes a state, so the same content always gives the same
 // fragments and the same κs. The guest writes a value it never read as the reference it was and one it read as the
-// value it is, and the host splits every state it is given again (`splitState`): a reference names a fragment split by
-// the same rule, so it stays one, and a state's κ is a function of its content. `joinState` writes the whole value
-// again, every reference read, for tools and tests.
+// value it is, and the host splits every state it is given again (`splitState`): a reference names a fragment of the
+// boundary, split by the same rule, and the value it names, written in place, is cut to the same fragment, so a
+// state's κ and fragments are a function of its content, however much of it is held elsewhere
+// (host/fragments-test.mjs checks it). `joinState` writes the value again with every reference read, or those it is
+// told to, for tools and tests.
 import { createHash } from "node:crypto";
 import { BYTE_BITS } from "./octet.mjs";
 import { DIGEST, FORMAT, labelOf, magicOf, numbered } from "./program.mjs";
 
 /**
- * What a state is split at, by name: the realm heap's cells (core's Syntax::Cells, a Braun tree of them) and the value
- * each holds, so a run that walks the heap to a cell reads the nodes on the way and the one value it looks at; each
- * core tuple (Syntax::Value.tuple), the nodes of a realm object's property store (a crit-bit trie of them), so a
- * property lookup reads its path and not the whole store; the nodes of the shelf a session keeps its lowered library
- * bodies on (App.Bodies::Shelf, a search tree by path); and each lowered body (core's Syntax::Body), so a run reads the
- * bodies it calls and no other. A constructor is told by its tag; a record is written with its field numbers and no
- * type, so a structure is told by its fields' numbers (the root's names `records`), the set of field names its type
- * declares.
+ * What a state is split at, by name: the nodes of the realm heap (core's Syntax::Cells, a Braun tree of cells), so a
+ * run that walks the heap to a cell reads the nodes on the way; each core data value (Syntax::Value.adt), what a cell
+ * holds for an object, so the walk reads the one object it looks at and not the nodes' objects; each core tuple
+ * (Syntax::Value.tuple), the nodes of an object's property store (a crit-bit trie of them), so a property lookup reads
+ * its path and not the whole store; the nodes of the shelf a session keeps its lowered library bodies on
+ * (App.Bodies::Shelf, a search tree by path); and each lowered body (core's Syntax::Body), so a run reads the bodies it
+ * calls and no other. A constructor is told by its tag; a record is written with its field numbers and no type, so a
+ * structure is told by its fields' numbers (the root's names `records`), the set of field names its type declares.
  */
 export const BOUNDARY = Object.freeze({
-  constructors: Object.freeze(["UorXCore.Syntax::Cells.node", "UorXCore.Syntax::Value.tuple", "App.Bodies::Shelf.node"]),
+  constructors: Object.freeze([
+    "UorXCore.Syntax::Cells.node", "UorXCore.Syntax::Value.adt", "UorXCore.Syntax::Value.tuple", "App.Bodies::Shelf.node",
+  ]),
   structures: Object.freeze(["UorXCore.Syntax::Body"]),
-  holders: Object.freeze(["UorXCore.Syntax::Cells.node"]),
 });
 
 const MAGIC = magicOf(FORMAT.state);
@@ -54,10 +57,9 @@ const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 const fieldsKey = (fields) => [...fields].sort((a, b) => a - b).join(" ");
 
 /**
- * The cut of a program whose names are `names` (a root's, host/kappa.mjs namesOf): `{ at(v), holds(v) }`, whether a
- * value (`readState`'s) is of one of `BOUNDARY`'s constructors or structures, and whether it is of one of its holders.
- * A structure of the boundary whose fields another structure of the program has too is refused: its records would not
- * be told apart.
+ * The cut of a program whose names are `names` (a root's, host/kappa.mjs namesOf): whether a value (`readState`'s) is
+ * of one of `BOUNDARY`'s constructors or structures. A structure of the boundary whose fields another structure of the
+ * program has too is refused: its records would not be told apart.
  */
 export function boundaryOf(names) {
   const records = new Set();
@@ -67,12 +69,8 @@ export function boundaryOf(names) {
     if (alike.length) throw new Error(`the records of ${structure} are not told apart from those of ${alike.join(", ")}: they have the same fields`);
     records.add(key);
   }
-  const tagsOf = (named) => new Set(Object.entries(names.constructors).filter(([, c]) => named.includes(c)).map(([tag]) => Number(tag)));
-  const tags = tagsOf(BOUNDARY.constructors), holders = tagsOf(BOUNDARY.holders);
-  return {
-    at: (v) => (v.kind === KIND.constructor && tags.has(v.tag)) || (v.kind === KIND.record && records.has(fieldsKey(v.fields))),
-    holds: (v) => v.kind === KIND.constructor && holders.has(v.tag),
-  };
+  const tags = new Set(Object.entries(names.constructors).filter(([, c]) => BOUNDARY.constructors.includes(c)).map(([tag]) => Number(tag)));
+  return (v) => (v.kind === KIND.constructor && tags.has(v.tag)) || (v.kind === KIND.record && records.has(fieldsKey(v.fields)));
 }
 
 /**
@@ -169,16 +167,15 @@ function canonical(top, child, program) {
 }
 
 /**
- * Split the state `bytes` by the cut `cut` (`boundaryOf`) and put each fragment in `store`: gives `{ label, fragments }`,
- * `label` the root fragment's κ and `fragments` the κ of each fragment it wrote, the root's last. A reference `bytes`
- * holds stays one.
+ * Split the state `bytes` at the values `at(v)` admits (`boundaryOf`) and put each fragment in `store`: gives `{ label,
+ * fragments }`, `label` the root fragment's κ and `fragments` the κ of each fragment it wrote, the root's last. A
+ * reference `bytes` holds stays one.
  */
-export function splitState(bytes, cut, store) {
+export function splitState(bytes, at, store) {
   const { program, values } = readState(bytes);
   const last = values.length - 1;
-  // Which values are fragments: the state's own, and each value with parts that is at the boundary or a holder holds.
-  const isFragment = values.map((v, p) => p === last || (Boolean(v.children?.length) && cut.at(v)));
-  values.forEach((v) => { if (cut.holds(v)) v.children.forEach((p) => { if (values[p].children?.length) isFragment[p] = true; }); });
+  // Which values are fragments: the state's own, and each value with parts that is at the boundary.
+  const isFragment = values.map((v, p) => p === last || (Boolean(v.children?.length) && at(v)));
   // Each fragment's digest, by position, its parts' fragments first.
   const digests = new Map();
   const fragments = [];
@@ -210,15 +207,17 @@ function fragmentReader(fetch, program) {
 
 /**
  * The whole state `bytes` (a state or a root fragment), every reference read: the bytes the guest writes for the value
- * when it holds it whole. `fetch(label)` gives a fragment's bytes, checked against its κ.
+ * when it holds it whole. `fetch(label)` gives a fragment's bytes, checked against its κ. `reads(label)`, when given,
+ * says at each reference met whether it is read: one it declines is written as the reference it is, as the guest
+ * writes a value a run never looked into, so the state is the same content held partly elsewhere.
  */
-export function joinState(bytes, fetch) {
+export function joinState(bytes, fetch, reads = () => true) {
   const given = readState(bytes);
   const read = fragmentReader(fetch, given.program);
   const at = (where) => (where === null ? given : read(where));
   const node = (where, p) => {
     const v = at(where).values[p];
-    if (v.kind === KIND.kappa) { const into = labelOf(v.digest); return node(into, read(into).values.length - 1); }
+    if (v.kind === KIND.kappa && reads(labelOf(v.digest))) { const into = labelOf(v.digest); return node(into, read(into).values.length - 1); }
     return v.leaf ? { id: `${where} ${p}`, leaf: v.leaf } : { id: `${where} ${p}`, where, value: v };
   };
   return canonical(node(null, given.values.length - 1), (parent, p) => node(parent.where, p), given.program);
