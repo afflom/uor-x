@@ -445,20 +445,67 @@ definition{
 }
 
 definition{
-  name: rustStep,
-  parameters: [mir : Mir::Program, program : UorXCore.Syntax::Program, store : UorXCore.Syntax::Store],
+  name: loadable,
+  parameters: [mir : Mir::Program, operation : String, args : (List UorXCore.Syntax::Value)],
+  result: (Option Mir::Body),
+  body: (if (prim equal operation "uor.load" : Bool) then (match args
+    | List.nil => (ctor Option.none [Mir::Body])
+    | List.cons head rest => (match head
+      | UorXCore.Syntax::Value.text path => (Mir::findBody (project mir bodies) path)
+      | UorXCore.Syntax::Value.int p q r => (ctor Option.none [Mir::Body])
+      | UorXCore.Syntax::Value.boolean p => (ctor Option.none [Mir::Body])
+      | UorXCore.Syntax::Value.character p => (ctor Option.none [Mir::Body])
+      | UorXCore.Syntax::Value.unit => (ctor Option.none [Mir::Body])
+      | UorXCore.Syntax::Value.tuple p => (ctor Option.none [Mir::Body])
+      | UorXCore.Syntax::Value.adt p q r => (ctor Option.none [Mir::Body])
+      | UorXCore.Syntax::Value.pointer p q => (ctor Option.none [Mir::Body])
+      | UorXCore.Syntax::Value.reference p => (ctor Option.none [Mir::Body])
+      | UorXCore.Syntax::Value.function p => (ctor Option.none [Mir::Body])
+      | UorXCore.Syntax::Value.closure p q => (ctor Option.none [Mir::Body])
+      | UorXCore.Syntax::Value.uninit => (ctor Option.none [Mir::Body]))) else (ctor Option.none [Mir::Body]))
+}
+
+structure{
+  name: Stepped,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: program, type: UorXCore.Syntax::Program}, {name: outcome, type: UorXCore.Syntax::Outcome}]
+}
+
+definition{
+  name: answered,
+  parameters: [mir : Mir::Program, outcome : UorXCore.Syntax::Outcome],
   result: UorXCore.Syntax::Outcome,
-  body: (let outcome : UorXCore.Syntax::Outcome := (UorXCore.Eval::stepStore program store); (match outcome
-    | UorXCore.Syntax::Outcome.native resumption call => (UorXCore.Eval::nativeAnswer resumption call (natives mir call))
+  body: (match outcome
     | UorXCore.Syntax::Outcome.running s => outcome
     | UorXCore.Syntax::Outcome.returned v => outcome
     | UorXCore.Syntax::Outcome.raised v => outcome
     | UorXCore.Syntax::Outcome.effect o a w => outcome
+    | UorXCore.Syntax::Outcome.native r c => (UorXCore.Eval::nativeAnswer r c (natives mir c))
     | UorXCore.Syntax::Outcome.ub r => outcome
     | UorXCore.Syntax::Outcome.undefined k => outcome
     | UorXCore.Syntax::Outcome.unlinked p => outcome
     | UorXCore.Syntax::Outcome.aborted => outcome
-    | UorXCore.Syntax::Outcome.exhausted => outcome))
+    | UorXCore.Syntax::Outcome.exhausted => outcome)
+}
+
+definition{
+  name: rustStep,
+  parameters: [mir : Mir::Program, program : UorXCore.Syntax::Program, store : UorXCore.Syntax::Store],
+  result: Stepped,
+  body: (let outcome : UorXCore.Syntax::Outcome := (UorXCore.Eval::stepStore program store); (match outcome
+    | UorXCore.Syntax::Outcome.running s => (record Stepped {program := program, outcome := outcome})
+    | UorXCore.Syntax::Outcome.returned v => (record Stepped {program := program, outcome := outcome})
+    | UorXCore.Syntax::Outcome.raised v => (record Stepped {program := program, outcome := outcome})
+    | UorXCore.Syntax::Outcome.effect o a w => (match (loadable mir o a)
+      | Option.none => (record Stepped {program := program, outcome := outcome})
+      | Option.some found => (let grown : UorXCore.Syntax::Program := (UorXCore.Eval::withBody program (Lower::bodyTo mir found)); (record Stepped {program := grown, outcome := (answered mir (UorXCore.Eval::stepStore grown w))})))
+    | UorXCore.Syntax::Outcome.native r c => (record Stepped {program := program, outcome := (answered mir outcome)})
+    | UorXCore.Syntax::Outcome.ub r => (record Stepped {program := program, outcome := outcome})
+    | UorXCore.Syntax::Outcome.undefined k => (record Stepped {program := program, outcome := outcome})
+    | UorXCore.Syntax::Outcome.unlinked p => (record Stepped {program := program, outcome := outcome})
+    | UorXCore.Syntax::Outcome.aborted => (record Stepped {program := program, outcome := outcome})
+    | UorXCore.Syntax::Outcome.exhausted => (record Stepped {program := program, outcome := outcome})))
 }
 
 definition{
@@ -478,7 +525,7 @@ definition{
       | UorXCore.Syntax::Outcome.aborted => outcome
       | UorXCore.Syntax::Outcome.exhausted => outcome)
     | Nat.succ rest => (match outcome
-      | UorXCore.Syntax::Outcome.running s => (runWith rest mir program (rustStep mir program s))
+      | UorXCore.Syntax::Outcome.running s => (let next : Stepped := (rustStep mir program s); (runWith rest mir (project next program) (project next outcome)))
       | UorXCore.Syntax::Outcome.returned v => outcome
       | UorXCore.Syntax::Outcome.raised v => outcome
       | UorXCore.Syntax::Outcome.effect o a w => outcome
@@ -495,9 +542,9 @@ definition{
   name: runRust,
   parameters: [fuel : Nat, mir : Mir::Program, path : String, args : (List UorXCore.Syntax::Value)],
   result: UorXCore.Syntax::Outcome,
-  body: (let program : UorXCore.Syntax::Program := (Lower::lower mir); (match (UorXCore.Eval::findBody (project program bodies) path)
+  body: (match (Mir::findBody (project mir bodies) path)
     | Option.none => (ctor UorXCore.Syntax::Outcome.unlinked path)
-    | Option.some callee => (runWith fuel mir program (ctor UorXCore.Syntax::Outcome.running (UorXCore.Eval::initialStore program callee args)))))
+    | Option.some found => (let callee : UorXCore.Syntax::Body := (Lower::bodyTo mir found); (let program : UorXCore.Syntax::Program := (Lower::programWith mir (cons callee (nil UorXCore.Syntax::Body))); (runWith fuel mir program (ctor UorXCore.Syntax::Outcome.running (UorXCore.Eval::initialStore program callee args))))))
 }
 
 definition{

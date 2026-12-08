@@ -468,10 +468,17 @@ definition{
 }
 
 definition{
+  name: programWith,
+  parameters: [program : Mir::Program, bodies : (List UorXCore.Syntax::Body)],
+  result: UorXCore.Syntax::Program,
+  body: (record UorXCore.Syntax::Program {bodies := bodies, dictionary := (bindingsTo (project program dictionary)), pointerWidth := (project program pointerWidth), bigEndian := (project program bigEndian), globals := (project program globals)})
+}
+
+definition{
   name: lower,
   parameters: [program : Mir::Program],
   result: UorXCore.Syntax::Program,
-  body: (record UorXCore.Syntax::Program {bodies := (bodiesTo program (project program bodies)), dictionary := (bindingsTo (project program dictionary)), pointerWidth := (project program pointerWidth), bigEndian := (project program bigEndian), globals := (project program globals)})
+  body: (programWith program (bodiesTo program (project program bodies)))
 }
 \end{semanticmodule}
 \end{lexlean}
