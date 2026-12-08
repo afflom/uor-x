@@ -52,6 +52,30 @@ pub(crate) struct IrBlock {
     /// Where the source writes the terminator, as a dump under
     /// `-Zmir-include-spans` prints it: a call's call site.
     pub(crate) span: Option<IrSpan>,
+    /// Whether rustc marks the block `(cleanup)`: it runs only while the
+    /// thread unwinds.
+    pub(crate) cleanup: bool,
+    /// Where control goes when the terminator unwinds, as its edge list
+    /// names it; `None` for a terminator whose edges name no unwinding.
+    pub(crate) unwind: Option<IrUnwind>,
+    /// For a terminator kept as its kind and text ([`IrTerminator::Other`]),
+    /// the blocks its edge list names on the paths that do not unwind, in
+    /// the order it names them (`[return: bb1]`, `[resume: bb2, drop:
+    /// bb3]`); a `falseEdge`'s imaginary edge is never one of them.
+    pub(crate) opaque_targets: Vec<IrBlockId>,
+}
+
+/// What a terminator does when it unwinds, as rustc prints it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum IrUnwind {
+    /// `unwind continue`: unwinding goes on into the caller.
+    Continue,
+    /// `unwind unreachable`: the terminator cannot unwind.
+    Unreachable,
+    /// `unwind terminate(...)`: unwinding here aborts.
+    Terminate,
+    /// `unwind: bbn`: unwinding goes on in a cleanup block.
+    Cleanup(IrBlockId),
 }
 
 /// A statement.

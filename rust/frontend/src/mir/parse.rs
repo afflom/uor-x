@@ -7,7 +7,7 @@
 
 use super::ir::{
     IrAggregate, IrBlock, IrBlockId, IrBody, IrConstant, IrLocal, IrOperand, IrPlace, IrProjection,
-    IrRvalue, IrSpan, IrStatement, IrTerminator,
+    IrRvalue, IrSpan, IrStatement, IrTerminator, IrUnwind,
 };
 use super::spec;
 
@@ -119,7 +119,7 @@ pub(crate) fn bodies(text: &str) -> Vec<IrBody> {
         } else {
             continue;
         };
-        let mut current: Option<(IrBlockId, Vec<IrStatement>)> = None;
+        let mut current: Option<(IrBlockId, bool, Vec<IrStatement>)> = None;
         let mut blocks: Vec<(IrBlockId, IrBlock)> = Vec::new();
         // What the last line read was, which a span after it is of.
         enum Last {
@@ -177,19 +177,31 @@ pub(crate) fn bodies(text: &str) -> Vec<IrBody> {
                     }
                 }
             } else if let Some(id) = t.strip_prefix("bb").and_then(|r| r.strip_suffix(": {")) {
-                let id = id.split_whitespace().next().unwrap_or(id);
-                current = id.parse().ok().map(|id| (id, Vec::new()));
+                // `bb6 (cleanup): {` marks a block that runs while unwinding.
+                let (id, cleanup) = match id.split_once(' ') {
+                    Some((id, mark)) => (id, mark == CLEANUP),
+                    None => (id, false),
+                };
+                current = id.parse().ok().map(|id| (id, cleanup, Vec::new()));
             } else if t == "}" {
                 // The end of a block, or of a scope.
-            } else if let Some((id, statements)) = current.as_mut() {
+            } else if let Some((id, cleanup, statements)) = current.as_mut() {
                 match terminator(t) {
                     Some(term) => {
+                        let (unwind, targets) = edges_of(t);
+                        let opaque_targets = match term {
+                            IrTerminator::Other(..) => targets,
+                            _ => Vec::new(),
+                        };
                         blocks.push((
                             *id,
                             IrBlock {
                                 statements: std::mem::take(statements),
                                 terminator: term,
                                 span: None,
+                                cleanup: *cleanup,
+                                unwind,
+                                opaque_targets,
                             },
                         ));
                         current = None;
@@ -434,6 +446,60 @@ fn upvar_of(value: &str) -> Option<(usize, String)> {
 /// `bbn` as a block.
 fn block_of(text: &str) -> Option<IrBlockId> {
     text.trim().strip_prefix("bb")?.parse().ok()
+}
+
+/// The mark rustc prints after a cleanup block's name.
+const CLEANUP: &str = "(cleanup)";
+
+/// The edge rustc prints for unwinding, before its action.
+const UNWIND: &str = "unwind";
+
+/// The label of a `falseEdge`'s edge that control never takes.
+const IMAGINARY: &str = "imaginary";
+
+/// A terminator line's edges, after its ` -> `: what it does when it
+/// unwinds, and the blocks it names on the paths that do not unwind
+/// (`[return: bb1, unwind: bb5]`, `[success: bb4, unwind continue]`,
+/// `bb3`, `unwind continue`). A terminator with no ` -> ` names none.
+fn edges_of(t: &str) -> (Option<IrUnwind>, Vec<IrBlockId>) {
+    let body = t.strip_suffix(';').unwrap_or(t);
+    let Some(at) = body.rfind(" -> ") else {
+        return (None, Vec::new());
+    };
+    let edges = body[at + " -> ".len()..].trim();
+    let entries = match edges.strip_prefix('[').and_then(|r| r.strip_suffix(']')) {
+        Some(inner) => split_top(inner, ','),
+        None => vec![edges],
+    };
+    let mut unwind = None;
+    let mut targets = Vec::new();
+    for entry in entries {
+        let entry = entry.trim();
+        if let Some(action) = entry.strip_prefix(UNWIND) {
+            unwind = unwind_of(action);
+        } else if let Some((label, block)) = entry.split_once(": ") {
+            if label != IMAGINARY {
+                targets.extend(block_of(block));
+            }
+        } else {
+            targets.extend(block_of(entry));
+        }
+    }
+    (unwind, targets)
+}
+
+/// An unwind action after the word `unwind`: `: bb5`, ` continue`,
+/// ` unreachable`, ` terminate(cleanup)`.
+fn unwind_of(action: &str) -> Option<IrUnwind> {
+    if let Some(block) = action.strip_prefix(": ") {
+        return block_of(block).map(IrUnwind::Cleanup);
+    }
+    match action.trim() {
+        "continue" => Some(IrUnwind::Continue),
+        "unreachable" => Some(IrUnwind::Unreachable),
+        a if a.starts_with("terminate") => Some(IrUnwind::Terminate),
+        _ => None,
+    }
 }
 
 /// The block an edge list names under `label`: `[return: bb4, unwind ...]`.
