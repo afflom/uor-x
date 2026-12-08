@@ -53,7 +53,8 @@ text and the guest resolves no name.
 ## One evaluator, and one module that names the languages
 
 `UorXCore.Eval` is the only evaluator. A language step stops the run with `Outcome.native`, and
-`App.Drive` resumes it with `Eval::resumeNative` and the answer `App.Language::answer` gives:
+`App.Drive` resumes it with the answer `App.Language::answer` gives (`Eval::nativeMoved`, then
+`Eval::runMoved`: `Eval::resumeNative` without its layer, as every native round pays it):
 `rust.*` from `UorXRust.Natives::natives`, `js.*` from `UorXJs.Js.Runtime::step`, and nothing for a
 bare core unit. No function value crosses a module, so the evaluator guest runs all of it.
 

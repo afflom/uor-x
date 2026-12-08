@@ -49,7 +49,7 @@ definition{
   body: (match rounds
     | Nat.zero => outcome
     | Nat.succ more => (match outcome
-      | UorXCore.Syntax::Outcome.native resumption call => (drive more language cache program (UorXCore.Eval::resumeNative (project call fuel) program resumption call (App.Language::answer language call)))
+      | UorXCore.Syntax::Outcome.native resumption call => (drive more language cache program (UorXCore.Eval::runMoved (project call fuel) program (UorXCore.Eval::nativeMoved resumption call (App.Language::answer language call))))
       | UorXCore.Syntax::Outcome.running store => outcome
       | UorXCore.Syntax::Outcome.returned value => outcome
       | UorXCore.Syntax::Outcome.raised value => outcome
@@ -86,7 +86,7 @@ definition{
         | Option.none => (match (App.Language::host language operation)
           | Option.none => (outcome, loaded)
           | Option.some value => (realmTo more language cache program loaded (UorXCore.Eval::resumeEffect more program store value)))))
-      | UorXCore.Syntax::Outcome.native resumption call => (realmTo more language cache program loaded (UorXCore.Eval::resumeNative (project call fuel) program resumption call (App.Language::answer language call)))
+      | UorXCore.Syntax::Outcome.native resumption call => (realmTo more language cache program loaded (UorXCore.Eval::runMoved (project call fuel) program (UorXCore.Eval::nativeMoved resumption call (App.Language::answer language call))))
       | UorXCore.Syntax::Outcome.ub reason => (outcome, loaded)
       | UorXCore.Syntax::Outcome.undefined reason => (outcome, loaded)
       | UorXCore.Syntax::Outcome.unlinked path => (outcome, loaded)
