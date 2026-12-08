@@ -591,6 +591,11 @@ fn prop_got(ps: &V, key: &V, receiver: &V, given: &[V]) -> V {
     }
 }
 
+/// `codes_eq` (uor-x's jet of Js.Values codesEq): whether two lists of naturals are the same, item by item.
+fn codes_eq(a: &V, b: &V) -> V {
+    V::Bool(equal(a, b))
+}
+
 /// `string_of` (uor-x's jet of Js.Values stringOf): the JavaScript string of the code units `units`, as stringOf
 /// builds it: `Value.adt "string"`, its discriminant the count of units (a `Signed` record, `negative` then
 /// `magnitude`, as stringNode writes it) and one field, the Braun tree (`bt_of`, with one more unit of fuel than the
@@ -2218,6 +2223,7 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         operation::PROP_GOT => prop_got(&v[0], &v[1], &v[2], &v[3..]),
         operation::TEXT_UNITS => text_units(&v[0], &Utf8::of(&v[1..])),
         operation::STRING_OF => string_of(&v[0], &v[1..]),
+        operation::CODES_EQ => codes_eq(&v[0], &v[1]),
         operation::PICK => pick(&v[0], &v[1], &v[2], tag(&given(v, 3))),
         operation::BT_GET => bt_get(&v[0], &v[1], &v[2], &Shapes::of(&v[3..])),
         operation::BT_SET => bt_set(&v[0], &v[1], &v[2], &v[3], &Shapes::of(&v[4..])),

@@ -111,6 +111,7 @@ D(definition("stringSlice", [("v", V), ("lo", "Nat"), ("hi", "Nat")], V,
 # Strings compared by their units, read in one guest primitive (unitsIn) and
 # walked as lists: equal when the units are; in code unit order, the first
 # unit that differs, or else the shorter first
+# (the guest runs codesEq as one primitive: app/host/program.mjs JETS codes_eq)
 D(definition("codesEq", [("a", LN), ("b", LN)], "Bool",
              match("a", "List", {"nil": ([], match("b", "List", {"nil": ([], "true"), "cons": (["h", "t"], "false")})),
                                   "cons": (["h", "t"], match("b", "List", {"nil": ([], "false"),

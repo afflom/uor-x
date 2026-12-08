@@ -34,7 +34,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:1e48eac05dc22e9377a5d6f9cb4b5e06d60461bec8aae7ded588c2db35cc04b4",
+  kappa: "blake3:1ea56cf5666dda6d1412e561462c5fa3fe04266f45cb33435a4866c9f7885e61",
 });
 
 let admitted = null;
@@ -203,7 +203,8 @@ const LEXICAL = ["quote", "backslash", "percent", "deleteControl", "controlCount
  * `text_units` is Js.Values textUnits, a text's UTF-16 code units (every global's name, at each use), which takes the
  * constants `utf8_units` takes. `string_of` is Js.Values stringOf, the string of a list of code units (unitValues,
  * btOf, stringNode), which takes the tag of `Value.int` and Js.Constants unitBits, the tags of a tuple, of the unit and
- * of `Value.adt`, Js.Values stringName, and the numbers of the fields `negative` and `magnitude`.
+ * of `Value.adt`, Js.Values stringName, and the numbers of the fields `negative` and `magnitude`. `codes_eq` is
+ * Js.Values codesEq, whether two lists of code units (a key's, a string's) are the same.
  */
 export const JETS = Object.freeze({
   ...Object.fromEntries(Object.entries(PRISM_JETS).map(([digest, op]) => [digest, { op, order: [0] }])),
@@ -269,6 +270,7 @@ export const JETS = Object.freeze({
   "blake3:dee83599ce621a4ead5b9944345fd0978aa6a84e3cd560870f789150535b1e8a": { op: "bt_list", order: [0, 1], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::btList" },
   "blake3:38571bf7c8d568c71b7e5ca3cc55242b91d1247b142cd317f79acd92516d363a": { op: "bt_cons", order: [0, 1, 2], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::btCons" },
   "blake3:0c2d3c2102c52d39dad8ccf071480b7190ef4dec6f86d4b1943a6eb5a1f33a39": { op: "values_in", order: [0, 1, 2, 3], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::valuesIn" },
+  "blake3:3e54e42dc9363943c2d4d65600ced150313851bc97fe6ac99d0276736703d433": { op: "codes_eq", order: [0, 1], name: "UorXJs.Js.Values::codesEq" },
 });
 // The definitions uor-x's own jets name: a program that calls one whose closure no longer has its pinned digest is
 // refused, so a change to one is seen, held to `power`, and pinned again, never run slowly unnoticed.
