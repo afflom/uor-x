@@ -1048,14 +1048,23 @@ definition{
 }
 
 definition{
+  name: putValue,
+  parameters: [values : (List Value), index : Nat, value : Value],
+  result: (Option (List Value)),
+  body: (match (prim slice values (index + 1) (prim subtract (prim length values : Nat) (index + 1) : Nat) : (Option (List Value)))
+    | Option.none => (ctor Option.none [(List Value)])
+    | Option.some back => (match (prim slice values 0 index : (Option (List Value)))
+      | Option.none => (ctor Option.none [(List Value)])
+      | Option.some front => (ctor Option.some [(List Value)] (prim append front (cons value back) : (List Value)))))
+}
+
+definition{
   name: setValue,
   parameters: [values : (List Value), index : Nat, value : Value],
   result: (List Value),
-  body: (match (prim slice values (index + 1) (prim subtract (prim length values : Nat) (index + 1) : Nat) : (Option (List Value)))
+  body: (match (putValue values index value)
     | Option.none => values
-    | Option.some back => (match (prim slice values 0 index : (Option (List Value)))
-      | Option.none => values
-      | Option.some front => (prim append front (cons value back) : (List Value))))
+    | Option.some placed => placed)
 }
 
 definition{
@@ -1345,32 +1354,70 @@ definition{
 }
 
 definition{
-  name: topLocal,
-  parameters: [frames : (List Frame), base : Nat],
-  result: (Option Value),
-  body: (match frames
-    | List.nil => (ctor Option.none [Value])
-    | List.cons top rest => (nthValue (project top locals) base))
+  name: unheld,
+  parameters: [],
+  result: Evaluated,
+  body: (ctor Evaluated.stop (ctor Outcome.ub "a read of a place that holds no value"))
 }
 
 definition{
-  name: heldValue,
-  parameters: [read : (Option Value)],
+  name: consStep,
+  parameters: [step : Nat, steps : (Option (List Nat))],
+  result: (Option (List Nat)),
+  body: (match steps
+    | Option.none => (ctor Option.none [(List Nat)])
+    | Option.some rest => (ctor Option.some [(List Nat)] (cons step rest)))
+}
+
+definition{
+  name: stepsHere,
+  parameters: [locals : (List Value), projection : (List Proj)],
+  result: (Option (List Nat)),
+  body: (match projection
+    | List.nil => (ctor Option.some [(List Nat)] (nil Nat))
+    | List.cons step rest => (match step
+      | Proj.deref => (ctor Option.none [(List Nat)])
+      | Proj.field index => (consStep index (stepsHere locals rest))
+      | Proj.index base => (match (nthValue locals base)
+        | Option.none => (ctor Option.none [(List Nat)])
+        | Option.some value => (match (scalarOf value)
+          | Option.none => (ctor Option.none [(List Nat)])
+          | Option.some offset => (consStep (project offset magnitude) (stepsHere locals rest))))
+      | Proj.constantIndex offset fromEnd => (if fromEnd then (ctor Option.none [(List Nat)]) else (consStep offset (stepsHere locals rest)))
+      | Proj.downcast variant => (stepsHere locals rest)
+      | Proj.subslice start finish fromEnd => (ctor Option.none [(List Nat)])
+      | Proj.other kind text => (ctor Option.none [(List Nat)]))),
+  recursive_argument: projection
+}
+
+definition{
+  name: readLocated,
+  parameters: [frames : (List Frame), target : Place],
   result: Evaluated,
-  body: (match read
-    | Option.some value => (ctor Evaluated.found value)
-    | Option.none => (ctor Evaluated.stop (ctor Outcome.ub "a read of a place that holds no value")))
+  body: (match (placeOf frames target)
+    | Located.stop outcome => (ctor Evaluated.stop outcome)
+    | Located.found loc => (match (readAt frames loc)
+      | Option.some value => (ctor Evaluated.found value)
+      | Option.none => (unheld)))
 }
 
 definition{
   name: readPlace,
   parameters: [frames : (List Frame), target : Place],
   result: Evaluated,
-  body: (match (project target projection)
-    | List.nil => (heldValue (topLocal frames (project target base)))
-    | List.cons step more => (match (placeOf frames target)
-      | Located.stop outcome => (ctor Evaluated.stop outcome)
-      | Located.found loc => (heldValue (readAt frames loc))))
+  body: (match frames
+    | List.nil => (readLocated frames target)
+    | List.cons top rest => (match (project target projection)
+      | List.nil => (match (nthValue (project top locals) (project target base))
+        | Option.some value => (ctor Evaluated.found value)
+        | Option.none => (unheld))
+      | List.cons step more => (match (stepsHere (project top locals) (project target projection))
+        | Option.none => (readLocated frames target)
+        | Option.some steps => (match (nthValue (project top locals) (project target base))
+          | Option.none => (unheld)
+          | Option.some whole => (match (readSteps steps whole)
+            | Option.some value => (ctor Evaluated.found value)
+            | Option.none => (unheld))))))
 }
 
 definition{
@@ -1724,20 +1771,33 @@ definition{
 }
 
 definition{
+  name: storeLocated,
+  parameters: [frames : (List Frame), target : Place, value : Value, moving : (Option Nat), refusal : String],
+  result: Moved,
+  body: (match (placeOf frames target)
+    | Located.stop outcome => (ctor Moved.stop outcome)
+    | Located.found loc => (match (writtenLocal frames loc value)
+      | Option.none => (ctor Moved.stop (ctor Outcome.ub refusal))
+      | Option.some updated => (writeMoving frames loc updated moving)))
+}
+
+definition{
   name: storeMoving,
   parameters: [frames : (List Frame), target : Place, value : Value, moving : (Option Nat), refusal : String],
   result: Moved,
-  body: (match (project target projection)
-    | List.nil => (match frames
-      | List.nil => (ctor Moved.stop (ctor Outcome.ub refusal))
-      | List.cons top rest => (match (nthValue (project top locals) (project target base))
+  body: (match frames
+    | List.nil => (storeLocated frames target value moving refusal)
+    | List.cons top rest => (let locals : (List Value) := (project top locals); (match (project target projection)
+      | List.nil => (match (putValue locals (project target base) value)
         | Option.none => (ctor Moved.stop (ctor Outcome.ub refusal))
-        | Option.some held => (movedTop top (setValue (project top locals) (project target base) value) moving)))
-    | List.cons step more => (match (placeOf frames target)
-      | Located.stop outcome => (ctor Moved.stop outcome)
-      | Located.found loc => (match (writtenLocal frames loc value)
-        | Option.none => (ctor Moved.stop (ctor Outcome.ub refusal))
-        | Option.some updated => (writeMoving frames loc updated moving))))
+        | Option.some placed => (movedTop top placed moving))
+      | List.cons step more => (match (stepsHere locals (project target projection))
+        | Option.none => (storeLocated frames target value moving refusal)
+        | Option.some steps => (match (nthValue locals (project target base))
+          | Option.none => (ctor Moved.stop (ctor Outcome.ub refusal))
+          | Option.some whole => (match (writeSteps steps whole value)
+            | Option.none => (ctor Moved.stop (ctor Outcome.ub refusal))
+            | Option.some updated => (movedTop top (setValue locals (project target base) updated) moving)))))))
 }
 
 definition{
@@ -1749,7 +1809,6 @@ definition{
     | Moved.jumped frame => (ctor Outcome.running (replaceTop frames frame))
     | Moved.stop outcome => outcome)
 }
-
 
 definition{
   name: sameSteps,
