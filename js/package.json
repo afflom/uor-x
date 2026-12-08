@@ -1,8 +1,11 @@
 {
   "name": "uor-x-js",
   "private": true,
-  "description": "JavaScript and TypeScript front end, prelude and node references of uor-x (the TypeScript emitter the front end uses).",
+  "description": "JavaScript and TypeScript front end, prelude and node references of uor-x (the TypeScript emitter the front end uses; left-pad, a real package the module examples showcase).",
   "dependencies": {
     "typescript": "5.9.3"
+  },
+  "devDependencies": {
+    "left-pad": "1.3.0"
   }
 }

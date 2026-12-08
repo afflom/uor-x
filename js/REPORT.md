@@ -15,6 +15,11 @@ engine.
   (temporal dead zones, `new` on classes and arrows, decorator order) is put
   back by `frontend/faithful.mjs`. The comparison fails on any difference
   not listed in `corpus/differences.tsv`, which is now empty.
+- **Programs of many modules run as κ module graphs.** Each file compiles
+  to κ objects of its own and a program runs by loading them through a
+  linked graph whose imports resolve by κ (below, "Modules"). The 9
+  module examples (`corpus-modules/`) agree with node: 8 run, 1 dynamic
+  `require` is refused, as expected.
 - **`lexlean verify` passes** for the package with core.
 - **No model limits remain in the corpus.** Fractional exponents (fdlibm
   `pow`), Unicode case mapping and normalization, `localeCompare`,
@@ -213,7 +218,7 @@ in `date.js`, `unicode.js`, `number.js` and `json.js`, as node behaves.
    TypeScript's helpers, Promise and the job queue, Number formatting,
    fdlibm Math, Unicode tables and algorithms, string replace,
    Map/Set/WeakMap,
-   JSON, Date, the observer) becomes one κ object per function in `Js.Library`,
+   JSON, Date, the observer, CommonJS modules) becomes one κ object per function in `Js.Library`,
    loaded on demand; `prelude/lib/es2015.js` holds the helpers of
    `frontend/faithful.mjs`; the observer's call
    (`prelude/observe.js`) follows the program and drains the job queue.
@@ -258,6 +263,43 @@ change. Two references:
   consumes (`harness/node-es5.mjs`, `corpus/node-es5.tsv`), which separates
   what downlevelling changes from what the model does. It agrees with the
   model on the 172 programs the model runs.
+
+## Modules
+
+A program of several files, JavaScript or TypeScript, ESM or CommonJS
+syntax, is a graph of κ modules (`frontend/modules.mjs`; the objects and
+the linker are `app/host/modules.mjs`, described in `docs/kappa-root.md`,
+"Module graph"):
+
+- Each file is TypeScript's CommonJS emit (target ES5, made faithful as a
+  script's), lowered as node's module wrapper function. Each of its
+  functions is a `Js.Syntax::Body` under `js/m/<name>/f<i>` (the wrapper is
+  `f0`; `name` is the file's path from the program's root, or
+  `<package>@<version>/<path>` in a package).
+- A `require("<literal>")` is resolved by TypeScript's module resolution
+  and compiled as `__require(name, wrapper)` (`prelude/lib/modules.js`),
+  the wrapper a stub that names the other module's `f0`: a
+  `Js.Syntax::Function` with a `path` names the body its closures run, and
+  is not lowered with the script. A dynamic `require` is refused
+  (`undefined dynamic require`).
+- The realm keeps modules by name with node's semantics: cached exports,
+  partial exports in a cycle, a module that throws forgotten.
+- A unit carries only the entry script (`main()` requires the entry module
+  and returns its `main()`, under the observer); the run loads module and
+  prelude bodies from the linked graph.
+
+`corpus-modules/` holds the examples, each a folder whose `main.ts` or
+`main.js` exports `main`: relative imports across folders, a CommonJS cycle
+with partial exports, an ESM import cycle, re-exports (`export *`, renamed
+and default re-exports, a namespace import), one module required by three
+others, a module that throws while loading and is required again, ESM
+importing CommonJS (`import x = require`, `module.exports` replaced, a
+module's `this`), a dynamic `require` (refused, `corpus-modules/refused.tsv`),
+and a real npm package, left-pad 1.3.0 (`package.json`), as a showcase.
+node's outcome is the reference (`harness/node-modules.mjs`: node's own
+module system loading TypeScript's CommonJS emit of each file, ES2022);
+`harness/guest/modules.mjs` compiles, stores, links and runs each program
+on the guest and compares.
 
 ## A faithful ES5 emit
 
@@ -308,13 +350,18 @@ not transformed.
   the prelude in ORDER with node's missing built-ins removed; all pass) and
   table generators.
 - `harness/`: the node references (`expected.mjs`, `node-run.mjs`,
-  `node-es5.mjs`) and the corpus runner on the guest (`guest/run.mjs`, one
-  `guest/worker.mjs` per processor).
+  `node-es5.mjs`, `node-modules.mjs`), the corpus runner on the guest
+  (`guest/run.mjs`, one `guest/worker.mjs` per processor, the unit and its
+  response in `guest/unit.mjs`) and the module examples' runner
+  (`guest/modules.mjs`).
+- `frontend/modules.mjs`: a program of modules as κ modules;
+  `corpus-modules/`: its examples.
 
 ## Reproduce
 
 Needs the LexLean `tools/lexlean.sh` builds (the commit prism-code pins) with
-elan on `PATH`, node 22, and `npm install` in `js/` (TypeScript 5.9.3).
+elan on `PATH`, node 22, and `npm install` in `js/` (TypeScript 5.9.3, and
+left-pad for the module examples' showcase).
 
 ```sh
 cd js
@@ -326,6 +373,7 @@ node harness/node-es5.mjs $(cut -f1 corpus/expected.tsv) > corpus/node-es5.tsv
 sh ../tools/roots.sh STORE OUT javascript         # the javascript κ-root and its catalog
 node harness/guest/run.mjs OUT/catalog.json STORE  # run and compare (fuel measured, or read from STORE)
 node harness/guest/run.mjs OUT/catalog.json STORE corpus/control/01-*.js   # some programs
+node harness/guest/modules.mjs OUT/catalog.json STORE  # the module examples, against node
 ```
 
 A program can also be written as a LexLean module of its syntax

@@ -151,6 +151,43 @@ the principles above:
   answer is kept under the graph's κ. It reads the graph object when opened, a module object the first time one of its
   paths is asked for and the base the first time a path falls through to it: a run reads only the objects it reaches.
 
+### Rust crates
+
+* **Rust.** A crate is a module. `uorx-mir modules` (rust/frontend/src/graph.rs) embeds a cargo workspace's crates in
+  dependency order, each linked as a library with core and the crates before it, so each body's path is qualified by
+  its crate's name and a call into another crate names the body that crate's module defines. A module's bodies are
+  packed from LexLean's snapshot as library bodies are; its `loads` are the callee paths of the body's MIR calls, read
+  from the IR; its imports are cargo's resolve. rust/examples/graph.mjs links the modules from the entry against the
+  rust library index (the base) and runs the entry's tests as a unit whose program holds no body (tools/roots.sh runs
+  it after the rust fixtures). For examples/shapes (three no_std crates: a trait and generics in one, their uses and
+  implementations in the others, panics raised across crates), all 9 tests give rustc's verdict.
+
+### JavaScript modules
+
+A JavaScript program of many files runs this way (`js/frontend/modules.mjs`, `js/harness/guest/modules.mjs`):
+
+* **A file is a module, each function a body.** TypeScript emits the file as CommonJS (target ES5, the same faithful
+  emit as a script), and the front end lowers its top level as node's module wrapper function (`exports, require,
+  module, __filename, __dirname`). Every function of it is a `Js.Syntax::Body` of its own under the module's path
+  namespace `js/m/<name>/f<i>`, the wrapper `f0`; `name` is the file's path from the program's root, or
+  `<package>@<version>/<path>` for a file of a package, as TypeScript's resolution names it. So two modules never
+  define one path.
+* **A function names its body by path.** `Js.Syntax::Function` has `path : Option String`: a stub, a function whose
+  closures run another body, names that body's path (a library object's inner function, another module's wrapper),
+  and `Js.Lower` lowers only the functions that name none. The prelude's objects (`js/pf<i>`) and a module's bodies are
+  the same kind of object; `Js.Lower::lowerLibrary` lowers either under its `path`.
+* **A require is resolved when compiled, never by text.** A `require("<literal>")` of the emit is resolved by
+  TypeScript's own module resolution (node's algorithm, to code, not declarations) and compiled as
+  `__require(name, wrapper)` (`js/prelude/lib/modules.js`), `wrapper` a stub naming the required module's `f0`. The
+  body lists that path in its `loads`, and the module the name in its `imports`, so the link resolves it by κ and the
+  host sends the wrapper with the body that requires it. A require of anything but a string literal is an
+  `unsupported` node: the run is refused, as a regular expression is.
+* **The realm keeps modules as node does.** `__require` keeps each module object by name: a wrapper runs once, every
+  require gives its exports, a cycle sees the exports so far, and a module whose wrapper throws is forgotten.
+* **The unit carries only the entry script**, whose `main()` requires the entry module and calls its `main()`, under
+  the corpus observer. The run's library is the program's graph (`openModuleGraph`), linked against the javascript
+  library index, and the first round carries what the entry's wrapper reaches.
+
 ## Next
 
 * **Proofs.** Each member proves its theorems with `lexlean verify`. Keyed by declaration κ, a verdict
