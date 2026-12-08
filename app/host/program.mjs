@@ -31,7 +31,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:fa29783e6581e10d97e5277f7f9091a4cd9c6922f5f59963a2e5b3edda147ee7",
+  kappa: "blake3:d8dca2006d6e2eaf62a95faf712cb81391079298139443646e8155e5969fb338",
 });
 
 /** The evaluator guest's bytes, admitted only when they have the pinned κ. */

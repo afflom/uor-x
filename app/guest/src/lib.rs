@@ -1514,8 +1514,14 @@ fn padded(message: &[u8], block: usize, tail: usize) -> Vec<u8> {
     out
 }
 
-fn sha256(message: &[u8]) -> [u8; 32] {
-    let mut h: [u32; 8] = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+/// FIPS 180-4 5.3.3: SHA-256's initial hash value, eight words, which are also its digest's words.
+const H256: [u32; 8] = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+
+/// How many bytes a SHA-256 digest takes: its words, each as wide as a `u32`.
+pub const SHA256_BYTES: usize = H256.len() * core::mem::size_of::<u32>();
+
+fn sha256(message: &[u8]) -> [u8; SHA256_BYTES] {
+    let mut h = H256;
     let m = padded(message, SHA256_BLOCK, SHA256_LENGTH_FIELD);
     let mut w = [0u32; K256.len()];
     for chunk in m.chunks(SHA256_BLOCK) {
@@ -1548,18 +1554,24 @@ fn sha256(message: &[u8]) -> [u8; 32] {
             *x = x.wrapping_add(y);
         }
     }
-    let mut out = [0u8; 32];
-    for (i, x) in h.iter().enumerate() {
-        out[4 * i..4 * i + 4].copy_from_slice(&x.to_be_bytes());
+    let mut out = [0u8; SHA256_BYTES];
+    for (word, x) in out.chunks_exact_mut(core::mem::size_of::<u32>()).zip(h.iter()) {
+        word.copy_from_slice(&x.to_be_bytes());
     }
     out
 }
 
-fn sha512(message: &[u8]) -> [u8; 64] {
-    let mut h: [u64; 8] = [
-        0x6a09e667f3bcc908, 0xbb67ae8584caa73b, 0x3c6ef372fe94f82b, 0xa54ff53a5f1d36f1,
-        0x510e527fade682d1, 0x9b05688c2b3e6c1f, 0x1f83d9abfb41bd6b, 0x5be0cd19137e2179,
-    ];
+/// FIPS 180-4 5.3.5: SHA-512's initial hash value, eight words, which are also its digest's words.
+const H512: [u64; 8] = [
+    0x6a09e667f3bcc908, 0xbb67ae8584caa73b, 0x3c6ef372fe94f82b, 0xa54ff53a5f1d36f1,
+    0x510e527fade682d1, 0x9b05688c2b3e6c1f, 0x1f83d9abfb41bd6b, 0x5be0cd19137e2179,
+];
+
+/// How many bytes a SHA-512 digest takes: its words, each as wide as a `u64`.
+const SHA512_BYTES: usize = H512.len() * core::mem::size_of::<u64>();
+
+fn sha512(message: &[u8]) -> [u8; SHA512_BYTES] {
+    let mut h = H512;
     let m = padded(message, SHA512_BLOCK, SHA512_LENGTH_FIELD);
     let mut w = [0u64; K512.len()];
     for chunk in m.chunks(SHA512_BLOCK) {
@@ -1594,9 +1606,9 @@ fn sha512(message: &[u8]) -> [u8; 64] {
             *x = x.wrapping_add(y);
         }
     }
-    let mut out = [0u8; 64];
-    for (i, x) in h.iter().enumerate() {
-        out[8 * i..8 * i + 8].copy_from_slice(&x.to_be_bytes());
+    let mut out = [0u8; SHA512_BYTES];
+    for (word, x) in out.chunks_exact_mut(core::mem::size_of::<u64>()).zip(h.iter()) {
+        word.copy_from_slice(&x.to_be_bytes());
     }
     out
 }
@@ -1941,7 +1953,7 @@ fn session_function(header: usize) -> u32 {
 }
 
 /// The digest of the program a state belongs to: SHA-256 of the program's words and pool.
-fn program_digest() -> [u8; 32] {
+fn program_digest() -> [u8; SHA256_BYTES] {
     // SAFETY: the linker placed the program's `word(H_TOTAL)` bytes at `base()`.
     let bytes = unsafe { core::slice::from_raw_parts(base() as *const u8, word(H_TOTAL) as usize) };
     state::program_digest(bytes)

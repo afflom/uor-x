@@ -17,7 +17,7 @@
 //! Every count, length, tag and position is an unsigned LEB128 number. Anything else is a trap.
 
 use crate::int::Big;
-use crate::{norm, sha256, trap, Fields, Items, V};
+use crate::{norm, sha256, trap, Fields, Items, SHA256_BYTES, V};
 use alloc::rc::Rc;
 use alloc::vec::Vec;
 
@@ -190,7 +190,7 @@ fn number(out: &mut Vec<u8>, b: &Big) {
 }
 
 /// The canonical bytes of `value` for the program whose digest is `program`.
-pub fn write(value: &V, program: &[u8; 32]) -> Vec<u8> {
+pub fn write(value: &V, program: &[u8; SHA256_BYTES]) -> Vec<u8> {
     let mut table = Table::new();
     let mut seen = Seen::new();
     // A walk with an explicit stack, as the evaluator's: (value, its children's positions so far).
@@ -267,10 +267,12 @@ pub fn write(value: &V, program: &[u8; 32]) -> Vec<u8> {
         }
     }
     let count = table.starts.len() - 1;
-    let mut out = Vec::with_capacity(MAGIC.len() + program.len() + table.keys.len() + 8);
+    let mut counted = Vec::new();
+    leb(&mut counted, count as u64);
+    let mut out = Vec::with_capacity(MAGIC.len() + program.len() + counted.len() + table.keys.len());
     out.extend_from_slice(MAGIC);
     out.extend_from_slice(program);
-    leb(&mut out, count as u64);
+    out.extend_from_slice(&counted);
     out.extend_from_slice(&table.keys);
     // The value itself is the last one finished, which is the last one written.
     if count == 0 || last as usize != count - 1 {
@@ -328,7 +330,7 @@ impl Reader<'_> {
 }
 
 /// The value `bytes` holds, which `write` wrote for the program whose digest is `program`.
-pub fn read(bytes: &[u8], program: &[u8; 32]) -> V {
+pub fn read(bytes: &[u8], program: &[u8; SHA256_BYTES]) -> V {
     let mut r = Reader { bytes, at: 0 };
     if r.take(MAGIC.len()) != MAGIC || r.take(program.len()) != program {
         trap();
@@ -396,6 +398,6 @@ pub fn read(bytes: &[u8], program: &[u8; 32]) -> V {
 }
 
 /// The digest a state names its program by: SHA-256 of the program's bytes as the linker placed them.
-pub fn program_digest(program: &[u8]) -> [u8; 32] {
+pub fn program_digest(program: &[u8]) -> [u8; SHA256_BYTES] {
     sha256(program)
 }
