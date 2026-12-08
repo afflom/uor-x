@@ -1366,7 +1366,7 @@ D(definition("allOwn", [("pro", "Prologue"), ("names", "(List String)")], "Bool"
 # script somewhere
 D(definition("candidates", [("items", "(List Stable)"), ("pro", "Prologue"), ("scan", "GlobalScan")], "(List Stable)",
              match("items", "List", {"nil": ([], "(nil Stable)"), "cons": (["h", "t"], lets([("rest", "(List Stable)", "(candidates t pro scan)"), ("name", "String", "(project h name)")],
-                 "(if (((countName (project pro names) name) =? 1) && ((not (containsName (project scan written) name)) && ((not (Js.Runtime::realmWritten name)) && (containsName (project scan named) name)))) then (cons h rest) else rest)"))}),
+                 "(if ((containsName (project scan named) name) && (((countName (project pro names) name) =? 1) && ((not (containsName (project scan written) name)) && (not (Js.Runtime::realmWritten name))))) then (cons h rest) else rest)"))}),
              recursive="items"))
 # Whether every function of a script is its own: none a stub that names
 # another's body (Js.Syntax::Function path), such as another module's wrapper

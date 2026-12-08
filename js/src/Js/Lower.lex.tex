@@ -2460,7 +2460,8 @@ definition{
   name: ownGlobal,
   parameters: [pro : Prologue, name : String],
   result: Bool,
-  body: ((Js.Runtime::realmGlobal name) || ((containsName (project pro names) name) || (containsName (project pro vars) name)))
+  body: ((Js.Runtime::realmGlobal name) || ((containsName (project pro names) name) || (containsName (project pro vars) name))),
+  axioms: [propext]
 }
 
 definition{
@@ -2470,7 +2471,8 @@ definition{
   body: (match names
     | List.nil => true
     | List.cons h t => ((ownGlobal pro h) && (allOwn pro t))),
-  recursive_argument: names
+  recursive_argument: names,
+  axioms: [propext]
 }
 
 definition{
@@ -2479,8 +2481,9 @@ definition{
   result: (List Stable),
   body: (match items
     | List.nil => (nil Stable)
-    | List.cons h t => (let rest : (List Stable) := (candidates t pro scan); (let name : String := (project h name); (if (((countName (project pro names) name) =? 1) && ((not (containsName (project scan written) name)) && ((not (Js.Runtime::realmWritten name)) && (containsName (project scan named) name)))) then (cons h rest) else rest)))),
-  recursive_argument: items
+    | List.cons h t => (let rest : (List Stable) := (candidates t pro scan); (let name : String := (project h name); (if ((containsName (project scan named) name) && (((countName (project pro names) name) =? 1) && ((not (containsName (project scan written) name)) && (not (Js.Runtime::realmWritten name))))) then (cons h rest) else rest)))),
+  recursive_argument: items,
+  axioms: [propext]
 }
 
 definition{
@@ -2499,7 +2502,8 @@ definition{
   name: sealed,
   parameters: [script : Arena, main : Js.Syntax::Function, pro : Prologue, scan : GlobalScan, fns : (List Js.Syntax::Function)],
   result: Bool,
-  body: ((ownFunctions fns) && ((not (project scan reached)) && (((project scan declares) =? (project pro declares)) && ((not (containsName (project pro names) "__declareGlobal")) && ((not (containsName (project pro names) "__declareFunction")) && ((allOwn pro (Js.Runtime::realmNeeds)) && ((not (readsThisFrom ((project script size) + 1) script (project main body))) && (allOwn pro (project scan named)))))))))
+  body: ((ownFunctions fns) && ((not (project scan reached)) && (((project scan declares) =? (project pro declares)) && ((not (containsName (project pro names) "__declareGlobal")) && ((not (containsName (project pro names) "__declareFunction")) && ((allOwn pro (Js.Runtime::realmNeeds)) && ((not (readsThisFrom ((project script size) + 1) script (project main body))) && (allOwn pro (project scan named))))))))),
+  axioms: [propext]
 }
 
 definition{
@@ -2510,7 +2514,8 @@ definition{
     | Option.none => (nil Stable)
     | Option.some main => (let pro : Prologue := (prologueOf script (project main body) (record Prologue {stable := (nil Stable), names := (nil String), vars := (nil String), declares := 0})); (let found : (List Stable) := (candidates (project pro stable) pro scan); (match found
     | List.nil => found
-    | List.cons h t => (if (sealed script main pro scan fns) then found else (nil Stable))))))
+    | List.cons h t => (if (sealed script main pro scan fns) then found else (nil Stable)))))),
+  axioms: [propext]
 }
 
 definition{
@@ -3049,7 +3054,8 @@ definition{
   name: programArena,
   parameters: [script : Js.Syntax::Script],
   result: Arena,
-  body: (let filled : Filled := (fillScan (ctor NodeTree.leaf) (project script nodes) 0 (record GlobalScan {named := (nil String), written := (nil String), reached := false, declares := 0})); (let a : Arena := (record Arena {nodes := (project filled tree), functions := (fillFunctions (ctor FunctionTree.leaf) (project script functions) 0), entry := (project script entry), resultSlot := (project script resultSlot), size := (project filled count), captured := 0, stable := (nil Stable)}); (record Arena {nodes := (project a nodes), functions := (project a functions), entry := (project a entry), resultSlot := (project a resultSlot), size := (project a size), captured := 0, stable := (stableFunctions a (project filled scan) (project script functions))})))
+  body: (let filled : Filled := (fillScan (ctor NodeTree.leaf) (project script nodes) 0 (record GlobalScan {named := (nil String), written := (nil String), reached := false, declares := 0})); (let a : Arena := (record Arena {nodes := (project filled tree), functions := (fillFunctions (ctor FunctionTree.leaf) (project script functions) 0), entry := (project script entry), resultSlot := (project script resultSlot), size := (project filled count), captured := 0, stable := (nil Stable)}); (record Arena {nodes := (project a nodes), functions := (project a functions), entry := (project a entry), resultSlot := (project a resultSlot), size := (project a size), captured := 0, stable := (stableFunctions a (project filled scan) (project script functions))}))),
+  axioms: [propext]
 }
 
 definition{

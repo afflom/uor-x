@@ -121,6 +121,9 @@ export const MODULE_OPTIONS = { module: ts.ModuleKind.CommonJS };
 // The parameters of node's module wrapper function (node's Module.wrapper),
 // in its order: what a CommonJS module's top level sees
 export const MODULE_PARAMETERS = ["exports", "require", "module", "__filename", "__dirname"];
+// the names the top level of a script and a module's wrapper function take
+export const PROGRAM_NAME = "%program";
+export const MODULE_NAME = "%module";
 
 // A program's emit is made faithful (faithful.mjs); the prelude's is not: it
 // is written against ES5 and defines the helpers faithful.mjs calls.
@@ -393,7 +396,7 @@ export function frontEnd(source, fileName = "input.ts", options = {}) {
       }
     }
     const record = {
-      name: isProgram ? "%program" : kind === "module" ? "%module" : node.name && ts.isIdentifier(node.name) ? node.name.text : "",
+      name: isProgram ? PROGRAM_NAME : kind === "module" ? MODULE_NAME : node.name && ts.isIdentifier(node.name) ? node.name.text : "",
       params,
       bindings: fs.bindings,
       captures: fs.captures,

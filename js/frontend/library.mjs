@@ -13,7 +13,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { preludeArena } from "./prelude.mjs";
+import { ownNodes, preludeArena } from "./prelude.mjs";
 import { bodyTerm, definition } from "./emit-lex.mjs";
 import { header } from "./frame.mjs";
 
@@ -39,42 +39,6 @@ function policies(module) {
   return Object.fromEntries((found ? found.linked_ir.semantic.declarations : []).filter((d) => d.axioms?.length).map((d) => [d.name, d.axioms]));
 }
 
-// the node ids a node holds, by kind (the fields emit-lex.mjs writes as nodes)
-function targetNodes(t) {
-  if (t.k === "member") return [t.object];
-  if (t.k === "index") return [t.object, t.key];
-  return [];
-}
-const opt = (v) => (v === null || v === undefined ? [] : [v]);
-function childNodes(n) {
-  switch (n.k) {
-    case "array": return n.elements;
-    case "object": return n.props.map((p) => p.value);
-    case "unary": return [n.arg];
-    case "binary": case "logical": return [n.left, n.right];
-    case "conditional": return [n.test, n.then, n.else];
-    case "assign": return [...targetNodes(n.target), n.value];
-    case "update": case "delete": return targetNodes(n.target);
-    case "member": return [n.object];
-    case "index": return [n.object, n.key];
-    case "call": case "new": return [n.callee, ...n.args];
-    case "callMember": return [n.object, ...(n.key.k === "static" ? [] : [n.key.node]), ...n.args];
-    case "sequence": return n.exprs;
-    case "expression": return [n.expr];
-    case "block": return n.body;
-    case "if": return [n.test, n.then, ...opt(n.else)];
-    case "while": return [n.test, n.body];
-    case "doWhile": return [n.body, n.test];
-    case "for": return [...opt(n.init), ...opt(n.test), ...opt(n.update), n.body];
-    case "forIn": return [...targetNodes(n.target), n.object, n.body];
-    case "return": return opt(n.value);
-    case "throw": return [n.value];
-    case "try": return [...n.body, ...(n.handler || []), ...(n.finalizer || [])];
-    case "switch": return [n.discriminant, ...n.cases.flatMap((c) => [...opt(c.test), ...c.body])];
-    case "labeled": return [n.body];
-    default: return [];
-  }
-}
 // the same node with its node ids (and function indices) renumbered
 function renumber(n, node, fn) {
   const t = (x) => (x.k === "member" ? { ...x, object: node(x.object) } : x.k === "index" ? { ...x, object: node(x.object), key: node(x.key) } : x);
@@ -107,21 +71,6 @@ function renumber(n, node, fn) {
     case "labeled": return { ...n, body: node(n.body) };
     default: return n;
   }
-}
-
-// the nodes of function i of the arena alone (not those of the functions it
-// creates), children first, as the front end writes them
-export function ownNodes(arena, i) {
-  const order = [];
-  const seen = new Set();
-  const visit = (id) => {
-    if (seen.has(id)) return;
-    seen.add(id);
-    childNodes(arena.nodes[id]).forEach(visit);
-    order.push(id);
-  };
-  arena.functions[i].body.forEach(visit);
-  return order;
 }
 
 // function i of the arena alone: its nodes, itself as function 0 and the

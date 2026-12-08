@@ -24,7 +24,8 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
 import { frontEnd } from "./front.mjs";
-import { bindingsOf, ownNodes, staticCallees, unitLoads, unitOf } from "./library.mjs";
+import { bindingsOf, staticCallees, unitLoads, unitOf } from "./library.mjs";
+import { ownNodes } from "./prelude.mjs";
 import { bodyValue, MODULE } from "./emit-lex.mjs";
 import { programText } from "./to-lex.mjs";
 
