@@ -203,7 +203,7 @@ without running on. The loop that answers is first-order and lives with the
 language (`UorXRust.Natives::runTurn`, `runRust`, on `stepFrame`'s held frame) or in the app, which
 dispatches by name prefix (`rust.*`, `js.*`). Core names no language's
 operations. Any core helper (`readPlace`, `placeOf`, `readAt`, `writeAt`,
-`assignValue`, `finishCall`, `allocate`, ...) may be used to answer.
+`finishCall`, `allocate`, ...) may be used to answer.
 
 ## Conventions
 
