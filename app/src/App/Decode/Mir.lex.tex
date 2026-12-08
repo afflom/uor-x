@@ -1162,30 +1162,39 @@ definition{
 }
 
 definition{
+  name: decodeAtActivation,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (UorXRust.Mir::Activation * Nat)),
+  body: (match (decodeAtBody source fuel offset)
+      | Option.none => (ctor Option.none [(UorXRust.Mir::Activation * Nat)])
+      | Option.some r0 => (match (decodeAtPlace source fuel (second r0))
+      | Option.none => (ctor Option.none [(UorXRust.Mir::Activation * Nat)])
+      | Option.some r1 => (match (decodeAtOptionNat source fuel (second r1))
+      | Option.none => (ctor Option.none [(UorXRust.Mir::Activation * Nat)])
+      | Option.some r2 => (match (decodeAtBool source (second r2))
+      | Option.none => (ctor Option.none [(UorXRust.Mir::Activation * Nat)])
+      | Option.some r3 => (match (decodeAtListGeneric source fuel (second r3))
+      | Option.none => (ctor Option.none [(UorXRust.Mir::Activation * Nat)])
+      | Option.some r4 => (match (decodeAtListValue source fuel (second r4))
+      | Option.none => (ctor Option.none [(UorXRust.Mir::Activation * Nat)])
+      | Option.some r5 => (match (decodeAtOptionSpan source fuel (second r5))
+      | Option.none => (ctor Option.none [(UorXRust.Mir::Activation * Nat)])
+      | Option.some r6 => (ctor Option.some [(UorXRust.Mir::Activation * Nat)] ((record UorXRust.Mir::Activation {body := (first r0), destination := (first r1), target := (first r2), pinned := (first r3), generics := (first r4), exposed := (first r5), caller := (first r6)}), (second r6))))))))))
+}
+
+definition{
   name: decodeAtFrame,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::Frame * Nat)),
-  body: (match (decodeAtBody source fuel offset)
+  body: (match (App.Decode.Packed::natAt source offset)
       | Option.none => (ctor Option.none [(UorXRust.Mir::Frame * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::natAt source (second r0))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Frame * Nat)])
-      | Option.some r1 => (match (App.Decode.Packed::natAt source (second r1))
+      | Option.some r1 => (match (decodeAtListValue source fuel (second r1))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Frame * Nat)])
-      | Option.some r2 => (match (decodeAtListValue source fuel (second r2))
+      | Option.some r2 => (match (decodeAtActivation source fuel (second r2))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Frame * Nat)])
-      | Option.some r3 => (match (decodeAtPlace source fuel (second r3))
-      | Option.none => (ctor Option.none [(UorXRust.Mir::Frame * Nat)])
-      | Option.some r4 => (match (decodeAtOptionNat source fuel (second r4))
-      | Option.none => (ctor Option.none [(UorXRust.Mir::Frame * Nat)])
-      | Option.some r5 => (match (decodeAtBool source (second r5))
-      | Option.none => (ctor Option.none [(UorXRust.Mir::Frame * Nat)])
-      | Option.some r6 => (match (decodeAtListGeneric source fuel (second r6))
-      | Option.none => (ctor Option.none [(UorXRust.Mir::Frame * Nat)])
-      | Option.some r7 => (match (decodeAtListValue source fuel (second r7))
-      | Option.none => (ctor Option.none [(UorXRust.Mir::Frame * Nat)])
-      | Option.some r8 => (match (decodeAtOptionSpan source fuel (second r8))
-      | Option.none => (ctor Option.none [(UorXRust.Mir::Frame * Nat)])
-      | Option.some r9 => (ctor Option.some [(UorXRust.Mir::Frame * Nat)] ((record UorXRust.Mir::Frame {body := (first r0), block := (first r1), statement := (first r2), locals := (first r3), destination := (first r4), target := (first r5), pinned := (first r6), generics := (first r7), exposed := (first r8), caller := (first r9)}), (second r9))))))))))))),
+      | Option.some r3 => (ctor Option.some [(UorXRust.Mir::Frame * Nat)] ((record UorXRust.Mir::Frame {block := (first r0), statement := (first r1), locals := (first r2), activation := (first r3)}), (second r3))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -1647,6 +1656,15 @@ definition{
     | Option.none => (ctor Option.none [UorXRust.Mir::Program])
     | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXRust.Mir::Program] (first read)) else (ctor Option.none [UorXRust.Mir::Program])))),
   axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeActivation,
+  parameters: [source : Bytes],
+  result: (Option UorXRust.Mir::Activation),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtActivation source (size + 1) 0)
+    | Option.none => (ctor Option.none [UorXRust.Mir::Activation])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXRust.Mir::Activation] (first read)) else (ctor Option.none [UorXRust.Mir::Activation]))))
 }
 
 definition{

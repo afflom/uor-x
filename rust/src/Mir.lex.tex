@@ -393,20 +393,29 @@ structure{
 }
 
 structure{
-  name: Frame,
+  name: Activation,
   type_parameters: [],
   parameters: [],
   fields: [
     {name: body, type: Body},
-    {name: block, type: Nat},
-    {name: statement, type: Nat},
-    {name: locals, type: (List Value)},
     {name: destination, type: Place},
     {name: target, type: (Option Nat)},
     {name: pinned, type: Bool},
     {name: generics, type: (List Generic)},
     {name: exposed, type: (List Value)},
     {name: caller, type: (Option Span)}
+  ]
+}
+
+structure{
+  name: Frame,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: block, type: Nat},
+    {name: statement, type: Nat},
+    {name: locals, type: (List Value)},
+    {name: activation, type: Activation}
   ]
 }
 
@@ -1039,8 +1048,7 @@ definition{
   name: countValues,
   parameters: [values : (List Value)],
   result: Nat,
-  body: (match values | List.nil => 0 | List.cons head rest => ((countValues rest) + 1)),
-  recursive_argument: values
+  body: (prim length values : Nat)
 }
 
 definition{
@@ -1173,7 +1181,7 @@ definition{
   name: withLocal,
   parameters: [frame : Frame, base : Nat, value : Value],
   result: Frame,
-  body: (record Frame {body := (project frame body), block := (project frame block), statement := (project frame statement), locals := (setValue (project frame locals) base value), destination := (project frame destination), target := (project frame target), pinned := (project frame pinned), generics := (project frame generics), exposed := (project frame exposed), caller := (project frame caller)})
+  body: (record Frame {block := (project frame block), statement := (project frame statement), locals := (setValue (project frame locals) base value), activation := (project frame activation)})
 }
 
 definition{
@@ -1438,7 +1446,7 @@ definition{
     | Generic.count count => generic
     | Generic.slot index => (match frames
       | List.nil => (ctor Generic.unknown "a generic argument with no frame")
-      | List.cons top rest => (nthGeneric (project top generics) index))
+      | List.cons top rest => (nthGeneric (project (project top activation) generics) index))
     | Generic.unknown text => generic)
 }
 
@@ -1650,40 +1658,39 @@ definition{
   name: countTys,
   parameters: [tys : (List Ty)],
   result: Nat,
-  body: (match tys | List.nil => 0 | List.cons head rest => ((countTys rest) + 1)),
-  recursive_argument: tys
+  body: (prim length tys : Nat)
 }
 
 definition{
   name: enterFrame,
   parameters: [callee : Body, args : (List Value), destination : Place, target : (Option Nat), pinned : Bool, generics : (List Generic), caller : (Option Span)],
   result: Frame,
-  body: (record Frame {body := callee, block := (project callee entry), statement := 0, locals := (cons (ctor Value.uninit) (appendValues args (uninits (prim subtract (countTys (project callee locals)) ((countValues args) + 1) : Nat)))), destination := destination, target := target, pinned := pinned, generics := generics, exposed := (nil Value), caller := caller})
+  body: (record Frame {block := (project callee entry), statement := 0, locals := (cons (ctor Value.uninit) (appendValues args (uninits (prim subtract (countTys (project callee locals)) ((countValues args) + 1) : Nat)))), activation := (record Activation {body := callee, destination := destination, target := target, pinned := pinned, generics := generics, exposed := (nil Value), caller := caller})})
 }
 
 definition{
   name: moveTo,
   parameters: [frame : Frame, block : Nat],
   result: Frame,
-  body: (record Frame {body := (project frame body), block := block, statement := 0, locals := (project frame locals), destination := (project frame destination), target := (project frame target), pinned := (project frame pinned), generics := (project frame generics), exposed := (project frame exposed), caller := (project frame caller)})
+  body: (record Frame {block := block, statement := 0, locals := (project frame locals), activation := (project frame activation)})
 }
 
 definition{
   name: advanceFrame,
   parameters: [frame : Frame],
   result: Frame,
-  body: (record Frame {body := (project frame body), block := (project frame block), statement := ((project frame statement) + 1), locals := (project frame locals), destination := (project frame destination), target := (project frame target), pinned := (project frame pinned), generics := (project frame generics), exposed := (project frame exposed), caller := (project frame caller)})
+  body: (record Frame {block := (project frame block), statement := ((project frame statement) + 1), locals := (project frame locals), activation := (project frame activation)})
 }
 
 definition{
   name: movedFrame,
   parameters: [frame : Frame, locals : (List Value), target : (Option Nat)],
   result: Frame,
-  body: (record Frame {body := (project frame body), block := (match target
+  body: (record Frame {block := (match target
     | Option.none => (project frame block)
     | Option.some block => block), statement := (match target
     | Option.none => ((project frame statement) + 1)
-    | Option.some block => 0), locals := locals, destination := (project frame destination), target := (project frame target), pinned := (project frame pinned), generics := (project frame generics), exposed := (project frame exposed), caller := (project frame caller)})
+    | Option.some block => 0), locals := locals, activation := (project frame activation)})
 }
 
 definition{
@@ -1768,7 +1775,7 @@ definition{
   body: (match frames
     | List.nil => (nil Value)
     | List.cons head rest => (match rest
-      | List.nil => (project head exposed)
+      | List.nil => (project (project head activation) exposed)
       | List.cons below others => (rootExposed rest))),
   recursive_argument: frames
 }
@@ -1777,7 +1784,7 @@ definition{
   name: withExposed,
   parameters: [frame : Frame, exposed : (List Value)],
   result: Frame,
-  body: (record Frame {body := (project frame body), block := (project frame block), statement := (project frame statement), locals := (project frame locals), destination := (project frame destination), target := (project frame target), pinned := (project frame pinned), generics := (project frame generics), exposed := exposed, caller := (project frame caller)})
+  body: (let activation : Activation := (project frame activation); (record Frame {block := (project frame block), statement := (project frame statement), locals := (project frame locals), activation := (record Activation {body := (project activation body), destination := (project activation destination), target := (project activation target), pinned := (project activation pinned), generics := (project activation generics), exposed := exposed, caller := (project activation caller)})}))
 }
 
 definition{
@@ -1787,7 +1794,7 @@ definition{
   body: (match frames
     | List.nil => (nil Frame)
     | List.cons head rest => (match rest
-      | List.nil => (cons (withExposed head (appendValues (project head exposed) (cons pointer (nil Value)))) (nil Frame))
+      | List.nil => (cons (withExposed head (appendValues (project (project head activation) exposed) (cons pointer (nil Value)))) (nil Frame))
       | List.cons below others => (cons head (exposeAtRoot rest pointer)))),
   recursive_argument: frames
 }
@@ -1967,7 +1974,7 @@ definition{
   body: (match frames
     | List.nil => (ctor Option.none [Nat])
     | List.cons top rest => (match (project destination projection)
-      | List.nil => (match (nthTy (project (project top body) locals) (project destination base))
+      | List.nil => (match (nthTy (project (project (project top activation) body) locals) (project destination base))
         | Option.none => (ctor Option.none [Nat])
         | Option.some ty => (tyWidth ty))
       | List.cons step steps => (ctor Option.none [Nat])))
@@ -2626,8 +2633,7 @@ definition{
   name: countLayouts,
   parameters: [layouts : (List Layout)],
   result: Nat,
-  body: (match layouts | List.nil => 0 | List.cons head rest => ((countLayouts rest) + 1)),
-  recursive_argument: layouts
+  body: (prim length layouts : Nat)
 }
 
 definition{
@@ -2742,8 +2748,7 @@ definition{
   name: countBytes,
   parameters: [bytes : (List Byte)],
   result: Nat,
-  body: (match bytes | List.nil => 0 | List.cons head rest => ((countBytes rest) + 1)),
-  recursive_argument: bytes
+  body: (prim length bytes : Nat)
 }
 
 definition{
@@ -3465,9 +3470,9 @@ definition{
   name: passedCaller,
   parameters: [frame : Frame, site : (Option Span)],
   result: (Option Span),
-  body: (match (project (project frame body) tracked)
+  body: (let activation : Activation := (project frame activation); (match (project (project activation body) tracked)
     | Option.none => (ctor Option.none [Span])
-    | Option.some tracked => (if tracked then (project frame caller) else site))
+    | Option.some tracked => (if tracked then (project activation caller) else site)))
 }
 
 definition{
@@ -3665,15 +3670,15 @@ definition{
   result: Outcome,
   body: (match frames
     | List.nil => (ctor Outcome.ub "a return with no frame")
-    | List.cons top rest => (match (nthValue (project top locals) 0)
+    | List.cons top rest => (let activation : Activation := (project top activation); (match (nthValue (project top locals) 0)
       | Option.none => (ctor Outcome.ub "a return with no return place")
-      | Option.some returned => (match (if (project top pinned) then (pinWork (pinBound returned (project top locals)) (countFrames rest) frames (cons (ctor Pin.visit returned) (nil Pin)) (nil Value)) else (ctor Evaluated.found returned))
+      | Option.some returned => (match (if (project activation pinned) then (pinWork (pinBound returned (project top locals)) (countFrames rest) frames (cons (ctor Pin.visit returned) (nil Pin)) (nil Value)) else (ctor Evaluated.found returned))
       | Evaluated.stop outcome => outcome
       | Evaluated.found result => (match rest
         | List.nil => (ctor Outcome.returned result)
-        | List.cons caller below => (if (prim equal (project (project caller body) path) "" : Bool) then (ctor Outcome.returned result) else (match (project top target)
+        | List.cons caller below => (if (prim equal (project (project (project caller activation) body) path) "" : Bool) then (ctor Outcome.returned result) else (match (project activation target)
           | Option.none => (ctor Outcome.ub "a return from a call that does not return")
-          | Option.some block => (storeMoving rest (project top destination) result (ctor Option.some [Nat] block) "a return into a place that holds no value")))))))
+          | Option.some block => (storeMoving rest (project activation destination) result (ctor Option.some [Nat] block) "a return into a place that holds no value"))))))))
 }
 
 definition{
@@ -3785,7 +3790,7 @@ definition{
   result: Outcome,
   body: (match frames
     | List.nil => (ctor Outcome.ub "a step with no frame")
-    | List.cons frame rest => (match (nthBlock (project (project frame body) blocks) (project frame block))
+    | List.cons frame rest => (match (nthBlock (project (project (project frame activation) body) blocks) (project frame block))
       | Option.none => (ctor Outcome.ub "a jump to a block the body does not have")
       | Option.some block => (match (nthStatement (project block statements) (project frame statement))
         | Option.some statement => (evalStatement program frames frame statement)
@@ -3811,10 +3816,17 @@ definition{
 }
 
 definition{
+  name: globalsBody,
+  parameters: [],
+  result: Body,
+  body: (record Body {path := "", arity := 0, locals := (nil Ty), blocks := (nil Block), entry := 0, tracked := (ctor Option.some [Bool] false)})
+}
+
+definition{
   name: globalsFrame,
   parameters: [count : Nat],
   result: Frame,
-  body: (record Frame {body := (record Body {path := "", arity := 0, locals := (nil Ty), blocks := (nil Block), entry := 0, tracked := (ctor Option.some [Bool] false)}), block := 0, statement := 0, locals := (uninits count), destination := (record Place {base := 0, projection := (nil Proj)}), target := (ctor Option.none [Nat]), pinned := false, generics := (nil Generic), exposed := (nil Value), caller := (ctor Option.none [Span])})
+  body: (record Frame {block := 0, statement := 0, locals := (uninits count), activation := (record Activation {body := (globalsBody), destination := (record Place {base := 0, projection := (nil Proj)}), target := (ctor Option.none [Nat]), pinned := false, generics := (nil Generic), exposed := (nil Value), caller := (ctor Option.none [Span])})})
 }
 
 definition{

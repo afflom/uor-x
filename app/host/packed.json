@@ -4520,7 +4520,7 @@
     ]
    ]
   },
-  "UorXRust.Mir::Frame": {
+  "UorXRust.Mir::Activation": {
    "fields": [
     [
      "body",
@@ -4531,32 +4531,6 @@
        "name": "Body"
       },
       "arguments": []
-     }
-    ],
-    [
-     "block",
-     {
-      "kind": "nat"
-     }
-    ],
-    [
-     "statement",
-     {
-      "kind": "nat"
-     }
-    ],
-    [
-     "locals",
-     {
-      "kind": "list",
-      "element": {
-       "kind": "named",
-       "member": {
-        "module": "UorXRust.Mir",
-        "name": "Value"
-       },
-       "arguments": []
-      }
      }
     ],
     [
@@ -4625,6 +4599,47 @@
        },
        "arguments": []
       }
+     }
+    ]
+   ]
+  },
+  "UorXRust.Mir::Frame": {
+   "fields": [
+    [
+     "block",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "statement",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "locals",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Value"
+       },
+       "arguments": []
+      }
+     }
+    ],
+    [
+     "activation",
+     {
+      "kind": "named",
+      "member": {
+       "module": "UorXRust.Mir",
+       "name": "Activation"
+      },
+      "arguments": []
      }
     ]
    ]

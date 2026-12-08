@@ -11,7 +11,7 @@ definition{
   name: mirBodyOf,
   parameters: [mir : Mir::Program, path : String],
   result: Mir::Body,
-  body: (if (prim equal path "" : Bool) then (project (Mir::globalsFrame (project mir globals)) body) else (match (Mir::findBody (project mir bodies) path)
+  body: (if (prim equal path "" : Bool) then (Mir::globalsBody) else (match (Mir::findBody (project mir bodies) path)
     | Option.some found => found
     | Option.none => (record Mir::Body {path := path, arity := 0, locals := (nil Mir::Ty), blocks := (nil Mir::Block), entry := 0, tracked := (ctor Option.none [Bool])})))
 }
@@ -166,7 +166,7 @@ definition{
   name: frameBack,
   parameters: [mir : Mir::Program, exposed : (List Mir::Value), f : UorXCore.Syntax::Frame],
   result: Mir::Frame,
-  body: (let entered : UorXCore.Syntax::Activation := (project f activation); (record Mir::Frame {body := (mirBodyOf mir (project (project entered body) path)), block := (project f block), statement := (project f statement), locals := (Lower::valuesBack (UorXCore.Eval::cellsList (project f locals))), destination := (Lower::placeBack (project entered destination)), target := (project entered target), pinned := (isPin (project entered onReturn)), generics := (decodeGenerics mir (project entered context)), exposed := exposed, caller := (spanBack (project entered caller))}))
+  body: (let entered : UorXCore.Syntax::Activation := (project f activation); (record Mir::Frame {block := (project f block), statement := (project f statement), locals := (Lower::valuesBack (UorXCore.Eval::cellsList (project f locals))), activation := (record Mir::Activation {body := (mirBodyOf mir (project (project entered body) path)), destination := (Lower::placeBack (project entered destination)), target := (project entered target), pinned := (isPin (project entered onReturn)), generics := (decodeGenerics mir (project entered context)), exposed := exposed, caller := (spanBack (project entered caller))})}))
 }
 
 definition{
@@ -183,7 +183,7 @@ definition{
   name: frameTo,
   parameters: [program : UorXCore.Syntax::Program, old : (Option UorXCore.Syntax::Frame), f : Mir::Frame],
   result: UorXCore.Syntax::Frame,
-  body: (record UorXCore.Syntax::Frame {block := (project f block), statement := (project f statement), locals := (UorXCore.Eval::cellsOf (Lower::valuesTo (project f locals))), activation := (record UorXCore.Syntax::Activation {body := (coreBodyOf program (project (project f body) path)), destination := (Lower::placeTo (project f destination)), target := (project f target), unwind := (ctor Option.none [Nat]), onReturn := (if (project f pinned) then (ctor Option.some [String] "rust.pin") else (ctor Option.none [String])), context := (match old | Option.none => (nil UorXCore.Syntax::Value) | Option.some was => (project (project was activation) context)), caller := (Lower::spanTo (project f caller))})})
+  body: (let activation : Mir::Activation := (project f activation); (record UorXCore.Syntax::Frame {block := (project f block), statement := (project f statement), locals := (UorXCore.Eval::cellsOf (Lower::valuesTo (project f locals))), activation := (record UorXCore.Syntax::Activation {body := (coreBodyOf program (project (project activation body) path)), destination := (Lower::placeTo (project activation destination)), target := (project activation target), unwind := (ctor Option.none [Nat]), onReturn := (if (project activation pinned) then (ctor Option.some [String] "rust.pin") else (ctor Option.none [String])), context := (match old | Option.none => (nil UorXCore.Syntax::Value) | Option.some was => (project (project was activation) context)), caller := (Lower::spanTo (project activation caller))})}))
 }
 
 definition{
@@ -351,7 +351,7 @@ definition{
   result: UorXCore.Syntax::Native,
   body: (let store : UorXCore.Syntax::Store := (project call store); (let frames : (List Mir::Frame) := (framesBack mir (project store state) (project store frames)); (match frames
     | List.nil => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.ub "a step with no frame"))
-    | List.cons top rest => (match (Mir::nthBlock (project (project top body) blocks) (project top block))
+    | List.cons top rest => (match (Mir::nthBlock (project (project (project top activation) body) blocks) (project top block))
       | Option.none => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.ub "a jump to a block the body does not have"))
       | Option.some at => (nativeOf (project call program) store (match (Mir::nthStatement (project at statements) (project top statement))
         | Option.some statement => (Mir::evalStatement mir frames top statement)
