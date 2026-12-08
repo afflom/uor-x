@@ -621,6 +621,25 @@ fn text_units(text: &V, u: &Utf8) -> V {
     utf8_units(&int(bytes.len() as i128), bytes, &V::Num(0), u)
 }
 
+/// `list_put` (uor-x's jet of Rust's Mir putValue, app/host/program.mjs JETS): the list with the item at `index`
+/// replaced, its tail after the item shared, when the list holds `index`; none when it does not. Any list's items.
+fn list_put(values: &V, index: &V, value: &V) -> V {
+    let Some(at) = small(index).and_then(size) else { return option(None) };
+    let mut front = Vec::new();
+    let mut cell = values;
+    loop {
+        match cell {
+            V::Ctor(LIST_CONS, parts) if front.len() == at => return option(Some(before(&front, ctor(LIST_CONS, [value.clone(), parts[1].clone()])))),
+            V::Ctor(LIST_CONS, parts) => {
+                front.push(parts[0].clone());
+                cell = &parts[1];
+            }
+            V::Ctor(LIST_NIL, _) => return option(None),
+            _ => trap(),
+        }
+    }
+}
+
 /// A constructor tag the program passes as a natural: a program word.
 fn tag(v: &V) -> u32 {
     match small(v).and_then(|n| u32::try_from(n).ok()) {
@@ -2191,6 +2210,7 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         operation::CELLS_GET => cells_get(&v[0], &v[1]),
         operation::CELLS_SET => cells_set(&v[0], &v[1], &v[2], tag(&v[3])),
         operation::CELLS_PUT => cells_put(&v[0], &v[1], &v[2]),
+        operation::LIST_PUT => list_put(&v[0], &v[1], &v[2]),
         operation::PROP_ENTRY => prop_entry(&v[0], &v[1], &v[2..]),
         operation::BT_LIST => bt_list(&v[0], &v[1], &Shapes::of(&v[2..])),
         operation::BT_CONS => bt_cons(&v[0], &v[1], &v[2], &Shapes::of(&v[3..])),
