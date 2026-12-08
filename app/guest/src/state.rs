@@ -15,19 +15,27 @@
 //!   a truth value: 0 or 1;
 //!   a list (`List.nil`, or `List.cons` cells that end in one): its count of elements, and each element's position;
 //!   a constructor: its tag, its count of fields, and each field's position in the list;
-//!   a record: its count of fields, then each field's name and its value's position.
+//!   a record: its count of fields, then each field's name and its value's position;
+//!   a value held elsewhere (`kappa`): the κ of the fragment that holds it, its raw digest (format.json
+//!   `skeleton.bytes` of them).
 //! A list is one value, as it is one value to the program that reads it: a list of n elements is written in its n
 //! positions, not as n constructors of two fields each, and read back as the cells it was.
 //! Every count, length, tag and position is an unsigned LEB128 number. Anything else is a trap.
+//!
+//! A fragment is a state too, whose value is the one its κ names. Read, a `kappa` value is a lazy value
+//! (lib.rs `V::Lazy`), every one of a κ the same; written, a lazy value the host never supplied is a `kappa` value
+//! again, and one it supplied is the value it is. So a value and its parts held elsewhere are written differently
+//! from the same value whole: the host, which splits a state into fragments, splits every state it is given at the
+//! same places, and a state's κ stays a function of its content.
 
 use crate::int::Big;
-use crate::{ctor, norm, sha256, trap, Fields, Items, SHA256_BYTES, V};
+use crate::{ctor, lazy, norm, sha256, trap, Fields, Items, KAPPA_BYTES, SHA256_BYTES, V};
 use alloc::rc::Rc;
 use alloc::vec::Vec;
 
 /// The magic and a value's kinds (format.json `state`), which app/host/equations.mjs reads by it too.
 use crate::format::program::tag::{LIST_CONS, LIST_NIL};
-use crate::format::state::kind::{BYTES, CONSTRUCTOR, LIST, NUMBER, RECORD, STRING, TRUTH, UNIT};
+use crate::format::state::kind::{BYTES, CONSTRUCTOR, KAPPA, LIST, NUMBER, RECORD, STRING, TRUTH, UNIT};
 const MAGIC: &[u8] = &crate::format::state::MAGIC;
 
 /// LEB128: seven bits of a number to each byte, least significant first; the top bit says another byte follows.
@@ -159,7 +167,19 @@ fn shared(v: &V) -> Option<usize> {
         V::Rec(fields) => Some(Rc::as_ptr(fields) as *const u8 as usize),
         V::Bytes(b) | V::Str(b) => Some(Rc::as_ptr(b) as usize),
         V::Big(b) => Some(Rc::as_ptr(b) as usize),
+        V::Lazy(l) => Some(Rc::as_ptr(l) as usize),
         _ => None,
+    }
+}
+
+/// `v` as it is written: a lazy value the host supplied as the value supplied, any other as it is.
+fn as_written(v: &V) -> V {
+    match v {
+        V::Lazy(l) => match l.value.get() {
+            Some(supplied) => supplied.clone(),
+            None => v.clone(),
+        },
+        _ => v.clone(),
     }
 }
 
@@ -177,20 +197,22 @@ fn same_kind(table: &Table, position: u32, v: &V) -> bool {
         V::Bytes(_) => key[0] == BYTES,
         V::Str(_) => key[0] == STRING,
         V::Big(_) => key[0] == NUMBER,
+        V::Lazy(_) => key[0] == KAPPA,
         _ => false,
     }
 }
 
-/// The elements of `v` when it is a list: `List.nil`, or `List.cons` cells that end in one.
+/// The elements of `v` when it is a list: `List.nil`, or `List.cons` cells that end in one; a cell held elsewhere
+/// is in the list when it is supplied, and ends a list of constructors when it is not.
 fn listed(v: &V) -> Option<Vec<V>> {
     let mut elements = Vec::new();
-    let mut at = v.clone();
+    let mut at = as_written(v);
     loop {
         let next = match &at {
             V::Ctor(LIST_NIL, items) if items.is_empty() => return Some(elements),
             V::Ctor(LIST_CONS, items) if items.len() == 2 => {
                 elements.push(items[0].clone());
-                items[1].clone()
+                as_written(&items[1])
             }
             _ => return None,
         };
@@ -212,7 +234,8 @@ pub fn write(value: &V, program: &[u8; SHA256_BYTES]) -> Vec<u8> {
     let mut seen = Seen::new();
     // A walk with an explicit stack, as the evaluator's: (value, its elements when it is a list, its children's
     // positions so far).
-    let mut stack: Vec<(V, Option<Vec<V>>, Vec<u32>)> = alloc::vec![(value.clone(), listed(value), Vec::new())];
+    let value = as_written(value);
+    let mut stack: Vec<(V, Option<Vec<V>>, Vec<u32>)> = alloc::vec![(value.clone(), listed(&value), Vec::new())];
     let mut last = 0u32;
     let mut key = Vec::new();
     while let Some((v, elements, done)) = stack.pop() {
@@ -227,14 +250,14 @@ pub fn write(value: &V, program: &[u8; SHA256_BYTES]) -> Vec<u8> {
         };
         let total = children.len() + fields;
         if done.len() < total {
-            let next = if fields > 0 {
+            let next = as_written(if fields > 0 {
                 match &v {
-                    V::Rec(f) => f[done.len()].1.clone(),
+                    V::Rec(f) => &f[done.len()].1,
                     _ => trap(),
                 }
             } else {
-                children[done.len()].clone()
-            };
+                &children[done.len()]
+            });
             if let Some(position) = shared(&next).and_then(|a| seen.get(a)).filter(|p| same_kind(&table, *p, &next)) {
                 let mut done = done;
                 done.push(position);
@@ -282,6 +305,10 @@ pub fn write(value: &V, program: &[u8; SHA256_BYTES]) -> Vec<u8> {
                     leb(&mut key, field.0 as u64);
                     leb(&mut key, *p as u64);
                 }
+            }
+            V::Lazy(l) => {
+                key.push(KAPPA);
+                key.extend_from_slice(&l.kappa);
             }
         }
         let (position, _) = table.intern(&key);
@@ -421,6 +448,10 @@ pub fn read(bytes: &[u8], program: &[u8; SHA256_BYTES]) -> V {
                 }
                 V::Rec(Fields::of(fields.into()))
             }
+            KAPPA => match <[u8; KAPPA_BYTES]>::try_from(r.take(KAPPA_BYTES)) {
+                Ok(kappa) => lazy(kappa),
+                Err(_) => trap(),
+            },
             _ => trap(),
         };
         values.push(v);

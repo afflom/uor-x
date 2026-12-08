@@ -51,9 +51,15 @@ export const STATELESS_CONTRACT = "hologram:guest/core-wasm@1";
  * uor-x's own worlds, each a stock world whose guest is linked with a skeleton program and links its code on demand
  * (host/kappa.mjs openRoot): the stock world's exports, and `holo_link` (apply a link patch the host wrote),
  * `holo_wants` (the function a stopped call waits for, plus one, or 0) and `holo_resume` (continue the stopped call).
+ * A session's state is read on demand too (app/guest/format.json `state`, a value held elsewhere by κ), so the
+ * checkpoint world adds `holo_needs` (the place of the κ a stopped call waits for, or 0) and `holo_supply` (give it
+ * the fragment the κ names, which the host wrote).
  */
 export const ON_DEMAND = Object.freeze({ [STATELESS_CONTRACT]: "uor-x:guest/on-demand@1", [CHECKPOINT_CONTRACT]: "uor-x:guest/on-demand@3" });
-const LINKING = Object.freeze(["holo_link", "holo_wants", "holo_resume"]);
+const LINKING = Object.freeze({
+  [STATELESS_CONTRACT]: Object.freeze(["holo_link", "holo_wants", "holo_resume"]),
+  [CHECKPOINT_CONTRACT]: Object.freeze(["holo_link", "holo_wants", "holo_resume", "holo_needs", "holo_supply"]),
+});
 /** Each stock world's exports, as prism-code's runtime requires them (core.mjs, session.mjs CHECKPOINT_EXPORTS). */
 const STOCK_EXPORTS = Object.freeze({
   [STATELESS_CONTRACT]: Object.freeze(["memory", "holo_alloc", "holo_run"]),
@@ -62,7 +68,7 @@ const STOCK_EXPORTS = Object.freeze({
 /** Each world's exports: the stock worlds' and uor-x's on-demand ones (`ON_DEMAND`). */
 export const WORLD_EXPORTS = Object.freeze({
   ...STOCK_EXPORTS,
-  ...Object.fromEntries(Object.entries(ON_DEMAND).map(([stock, world]) => [world, Object.freeze([...STOCK_EXPORTS[stock], ...LINKING])])),
+  ...Object.fromEntries(Object.entries(ON_DEMAND).map(([stock, world]) => [world, Object.freeze([...STOCK_EXPORTS[stock], ...LINKING[stock]])])),
 });
 
 /**

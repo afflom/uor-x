@@ -6,6 +6,8 @@
 //!   `words`: where each part of a table's entry is among its words (`usize`), and `WORDS`, how many it takes;
 //!   `primitive`: which share of a primitive node's x each part is, and `PARTS`, how many shares it is cut into;
 //!   `numbers`: each name's number, in the format's own unit (a program's word, a state's byte).
+//! And `skeleton::BYTES`, how many bytes a κ's raw digest takes (format.json `skeleton.bytes`), which a state's
+//! `kappa` values are.
 //! A name's constant is its name in upper case, a `.` as `_` (`Option.none` is `OPTION_NONE`). The output is a
 //! function of `format.json` alone, written in its order, so the build stays reproducible (tools/guest.sh).
 use serde_json::Value;
@@ -17,6 +19,9 @@ const SOURCE: &str = "format.json";
 const FORMATS: [(&str, &str); 2] = [("program", "u32"), ("state", "u8")];
 /// The Rust type of a position among a table entry's words.
 const POSITION: &str = "usize";
+/// The section that says how many bytes a κ takes, and the Rust type of that count.
+const SKELETON: &str = "skeleton";
+const COUNT: &str = "usize";
 
 fn main() {
     println!("cargo:rerun-if-changed={SOURCE}");
@@ -40,6 +45,10 @@ fn main() {
         }
         writeln!(out, "}}").unwrap();
     }
+    let bytes = source[SKELETON]["bytes"].as_u64().unwrap_or_else(|| panic!("{SOURCE}: {SKELETON}.bytes is not a count"));
+    writeln!(out, "pub mod {SKELETON} {{").unwrap();
+    writeln!(out, "pub const BYTES: {COUNT} = {bytes};").unwrap();
+    writeln!(out, "}}").unwrap();
     let path = Path::new(&std::env::var("OUT_DIR").expect("cargo sets OUT_DIR")).join("format.rs");
     std::fs::write(&path, out).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
 }

@@ -56,7 +56,8 @@ These are the project's settled choices, and what prism-code and Verdant Engine 
   initial state when the model offers one, the snapshot's identity (`semantic_id`, compiler semantics), every
   source file by κ, and what linking them made: the evaluator guest's κ, the names', the skeleton's, and the
   κ of the evaluator linked with the skeleton for each on-demand world the root serves (`uor-x:guest/on-demand@1`
-  and `@3`: the stock worlds' exports and `holo_link`, `holo_wants`, `holo_resume`, `app/host/link.mjs`). The
+  and `@3`: the stock worlds' exports and `holo_link`, `holo_wants`, `holo_resume`, and for `@3` `holo_needs` and
+  `holo_supply`, `app/host/link.mjs`). The
   root is made after the link, so whatever code encodes or links, a change to what it makes is a new root, and
   nothing kept under the root or its guest is read for it.
 * **On demand** (`app/host/kappa.mjs` openRoot): a run calls its guest; when the guest stops at a function whose
@@ -259,6 +260,29 @@ principles:
   whole: 1,762 cells, most of them function objects and their prototype objects that a run never touches. Read
   on demand, as code is, it would be the next cut: a cell a κ object of its own that the guest links when a run
   first reads it.
+* **Values on demand** (the guest's half). A state may name a part of itself by κ (format.json `state`, magic
+  `UXS3`: a `kappa` value, the raw digest of a fragment, a state of the same program whose value is that part). The
+  guest reads one as a lazy value (`app/guest/src/lib.rs` `V::Lazy`), which it carries, stores, returns and drops
+  unread; every lazy value of one κ is one value, so two are equal unread. Every place that looks into a value
+  looks through a supplied one and stops at one that is not: a match, a field, `FIRST`/`SECOND`, equality, and each
+  primitive and jet that reads a constructor, record or list (`cells_get`, `cells_set`, `cells_put`, the Braun-tree,
+  crit-bit, property-store and prototype-chain walks, `pick`, `find_body`, the list primitives). The run stops before
+  that step with nothing changed, as at a call whose code is not linked, and the host supplies the fragment
+  (`holo_needs`, the place of the κ wanted; `holo_supply`, its bytes, checked against the program's digest) and
+  resumes; a jet that stopped part-way runs whole again, as it is pure. `holo_state` writes a lazy value it was
+  never given as its κ again and one it was given as the value it is. With no lazy value a run costs what it did
+  (8 Dec, minimum of 25 runs each, from the whole checkpoint: unicode/04 336 to 344 ms before, 342 to 357 after;
+  Walk, JsTrue and the corpus programs tried within their noise). `app/host/fragments.mjs` splits a state at the
+  values a predicate picks and joins one again, and `app/host/fragments-test.mjs` checks that a session restored
+  from a split checkpoint answers, and leaves its state, byte-identical to one restored whole, cut at the realm's
+  heap cells (`UorXCore.Syntax::Cells.node`) and at every constructor, record and list. Cut at the heap's cells, the
+  JavaScript checkpoint's root fragment is 3,646 bytes and 1,736 cells; the corpus's 181 programs agree from it
+  (and five tried from the cut at every value). A program reads 238 of the cells on average (median 160, from 45
+  to 1,647; functions/01 175, arrays/11 354, unicode/04 1,194), as a cell allocated at a fresh address rebuilds the
+  Braun tree's path to it through the heap's oldest cells; and 284,740 bytes of them where it read the checkpoint's
+  324,365, since the fragments hold 1,259,347 bytes together, each repeating the values it shares with others
+  (strings, shapes, prototypes) that the whole state writes once. A cut that leaves those shared values whole, and
+  a heap whose fresh cells do not pass through old ones, are what would make the reads small.
 * **Measured** (7 Dec, `app/host/profile.mjs`, which counts each function's own steps on a profiling build
   of the guest, `tools/guest.sh profile`). The js-true unit went from 20 rounds and 20.0 billion steps
   (18 min) to 2 rounds and 0.39 billion steps (22 s). Two changes did this: reach, and folding constant

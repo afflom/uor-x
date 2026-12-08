@@ -41,7 +41,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:961bcc9bc583334e292b86077694b583261bc722fe0b97828da7d3efc3c3290e",
+  kappa: "blake3:4e950b2a84678fcd99133a9e6e69b744293bd16ed56cc9b76ce3768988733233",
 });
 
 let admitted = null;
@@ -666,14 +666,16 @@ export function encodeProgram({ codes, entry, session }) {
 
 // A skeleton's pool (format.json `skeleton`): each function's code κ, the raw digest of the hash a κ label names, as
 // many bytes as that hash gives. prism-code's `kappa` writes a label as the hash's name, a colon and the digest in hex;
-// a label made here from a digest (`labelOf`) is checked to be the one it writes. A trie node (host/trie.mjs) names
-// κ objects the same way.
-export const DIGEST = Object.freeze({ hash: FORMAT.skeleton.digest, of: blake3, bytes: blake3(new Uint8Array()).length });
+// a label made here from a digest (`labelOf`) is checked to be the one it writes, and the hash's digest to be as many
+// bytes as format.json `skeleton.bytes` says, which the guest reads a state's κ by (app/guest/src/state.rs). A trie
+// node (host/trie.mjs) and a state's values held elsewhere name κ objects the same way.
+export const DIGEST = Object.freeze({ hash: FORMAT.skeleton.digest, of: blake3, bytes: FORMAT.skeleton.bytes });
 /** The κ label of the bytes whose raw digest (format.json `skeleton.digest`) is `digest`. */
 export const labelOf = (digest) => `${DIGEST.hash}:${Buffer.from(digest.buffer, digest.byteOffset, digest.byteLength).toString("hex")}`;
 {
   const probe = new Uint8Array();
   if (labelOf(DIGEST.of(probe)) !== kappa(probe)) throw new Error(`prism-code's κ label is not one of app/guest/format.json skeleton.digest ${DIGEST.hash}`);
+  if (DIGEST.of(probe).length !== DIGEST.bytes) throw new Error(`app/guest/format.json skeleton.bytes is ${DIGEST.bytes}, and ${DIGEST.hash} gives ${DIGEST.of(probe).length}`);
 }
 
 /**

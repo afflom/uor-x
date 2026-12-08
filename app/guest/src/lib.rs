@@ -22,15 +22,18 @@ mod int;
 mod state;
 
 /// The program and state formats' numbers, made by build.rs from format.json, which app/host/program.mjs reads too:
-/// `format::program` and `format::state`, each its magic and a module of numbers for each of its lists.
+/// `format::program` and `format::state`, each its magic and a module of numbers for each of its lists, and
+/// `format::skeleton::BYTES`, how many bytes a κ's raw digest takes.
 #[allow(dead_code)]
 mod format {
     include!(concat!(env!("OUT_DIR"), "/format.rs"));
 }
 
-use alloc::rc::Rc;
+use alloc::collections::BTreeMap;
+use alloc::rc::{Rc, Weak};
 use alloc::vec::Vec;
 use core::alloc::{GlobalAlloc, Layout};
+use core::cell::OnceCell;
 use core::cmp::Ordering;
 use core::mem::ManuallyDrop;
 use int::Big;
@@ -163,6 +166,65 @@ enum V {
     Str(Rc<Vec<u8>>),
     Ctor(u32, Rc<Items>),
     Rec(Rc<Fields>),
+    /// A constructor, record or list held elsewhere, named by its κ (`Lazy`): carried, stored, returned and dropped
+    /// as it is, and read only when a run looks into it.
+    Lazy(Rc<Lazy>),
+}
+
+// ---- Values held elsewhere. A state may name a part of itself by κ (format.json `state`, a `kappa` value), a
+// fragment the host keeps apart, so a session restored from a checkpoint reads only the parts its runs look into, as
+// it links only the code they call. Reading a state makes each such part a lazy value. Every place that looks into a
+// value (a match, a field, a primitive or jet that reads a constructor, record or list, equality) looks through a
+// lazy value the host has supplied, and stops at one it has not: the run stops before that step, with nothing
+// changed, as it stops at a call whose code is not linked, and goes on once the host supplies the fragment
+// (`holo_needs`, `holo_supply`, `holo_resume`). A primitive is pure, so one that stops part-way is run whole again.
+
+/// How many bytes a κ takes: its raw digest's (format.json `skeleton.bytes`).
+const KAPPA_BYTES: usize = format::skeleton::BYTES;
+
+/// A value held elsewhere: the κ of the fragment that holds it, and the value, once the host has supplied it.
+/// Every lazy value of one κ is one `Lazy` (`lazy`), so supplying it supplies every reference to it.
+pub struct Lazy {
+    kappa: [u8; KAPPA_BYTES],
+    value: OnceCell<V>,
+}
+
+/// What a run stopped for: a value held elsewhere that it looks into before the host has supplied it.
+pub struct Wanted(Rc<Lazy>);
+
+/// The value `lazy` stands for, once supplied; else what the run waits for. Out of line, as every place that looks
+/// into a value reaches it only for a lazy one: a run that holds none pays for no more than the check.
+#[cold]
+#[inline(never)]
+fn supplied(lazy: &Rc<Lazy>) -> Result<&V, Wanted> {
+    match lazy.value.get() {
+        Some(v) => Ok(v),
+        None => Err(Wanted(lazy.clone())),
+    }
+}
+
+/// `v` looked into: a lazy value as the value supplied for it, any other as it is.
+#[inline(always)]
+fn look(v: &V) -> Result<&V, Wanted> {
+    match v {
+        V::Lazy(lazy) => supplied(lazy),
+        _ => Ok(v),
+    }
+}
+
+/// The lazy value of each κ a state has named, while a value holds it.
+static mut LAZIES: BTreeMap<[u8; KAPPA_BYTES], Weak<Lazy>> = BTreeMap::new();
+
+/// The value held elsewhere under `kappa`: the one already named so, or a new one, not yet supplied.
+fn lazy(kappa: [u8; KAPPA_BYTES]) -> V {
+    // SAFETY: a guest is single-threaded, and no reference to the table is held across a call.
+    let lazies = unsafe { &mut *core::ptr::addr_of_mut!(LAZIES) };
+    if let Some(held) = lazies.get(&kappa).and_then(Weak::upgrade) {
+        return V::Lazy(held);
+    }
+    let made = Rc::new(Lazy { kappa, value: OnceCell::new() });
+    lazies.insert(kappa, Rc::downgrade(&made));
+    V::Lazy(made)
 }
 
 /// The constructors the guest knows (format.json `program.numbers.tag`); a model's own are numbered after them.
@@ -176,12 +238,13 @@ fn ctor(tag: u32, args: impl Into<Rc<[V]>>) -> V {
     V::Ctor(tag, Items::of(args.into()))
 }
 
-/// Structural equality, with a worklist rather than recursion: a list a hundred thousand long is as deep.
-fn equal(a: &V, b: &V) -> bool {
+/// Structural equality, with a worklist rather than recursion: a list a hundred thousand long is as deep. Two lazy
+/// values of one κ are equal unread; a lazy value is otherwise compared by what is supplied for it.
+fn equal(a: &V, b: &V) -> Result<bool, Wanted> {
     match (a, b) {
-        (V::Num(p), V::Num(q)) => return p == q,
-        (V::Bool(p), V::Bool(q)) => return p == q,
-        (V::Bytes(p), V::Bytes(q)) | (V::Str(p), V::Str(q)) => return p == q,
+        (V::Num(p), V::Num(q)) => return Ok(p == q),
+        (V::Bool(p), V::Bool(q)) => return Ok(p == q),
+        (V::Bytes(p), V::Bytes(q)) | (V::Str(p), V::Str(q)) => return Ok(p == q),
         _ => {}
     }
     let mut pending: Vec<(V, V)> = alloc::vec![(a.clone(), b.clone())];
@@ -206,13 +269,30 @@ fn equal(a: &V, b: &V) -> bool {
                 }
                 shape
             }
+            (V::Lazy(p), V::Lazy(q)) if p.kappa == q.kappa => true,
+            (V::Lazy(p), _) => {
+                pending.push((supplied(p)?.clone(), y.clone()));
+                true
+            }
+            (_, V::Lazy(q)) => {
+                pending.push((x.clone(), supplied(q)?.clone()));
+                true
+            }
             _ => false,
         };
         if !same {
-            return false;
+            return Ok(false);
         }
     }
-    true
+    Ok(true)
+}
+
+/// Whether two numbers (or other values that are never held elsewhere) are equal.
+fn same(a: &V, b: &V) -> bool {
+    match equal(a, b) {
+        Ok(same) => same,
+        Err(_) => trap(),
+    }
 }
 
 /// A constructor's items, in the one block their `Rc` holds with its counts. They drop their own children with a
@@ -483,17 +563,21 @@ const CELL_FIELDS: usize = 3;
 /// `cells_get` (uor-x's jet of core's Eval.cellsGet, app/host/program.mjs JETS): the value at `index` of a Braun tree
 /// of cells, a node holding its value and its two subtrees and an empty tree holding nothing. Its steps are
 /// `branch_of`'s, as JavaScript's trees take them.
-fn cells_get(cells: &V, index: &V) -> V {
+fn cells_get(cells: &V, index: &V) -> Result<V, Wanted> {
     let mut here = cells.clone();
     let mut at = index.clone();
     loop {
         let fields = match &here {
             V::Ctor(_, fields) if fields.len() == CELL_FIELDS => fields.clone(),
-            V::Ctor(_, fields) if fields.is_empty() => return option(None),
+            V::Ctor(_, fields) if fields.is_empty() => return Ok(option(None)),
+            V::Lazy(lazy) => {
+                here = supplied(lazy)?.clone();
+                continue;
+            }
             _ => trap(),
         };
         let (side, next) = match branch_of(&at) {
-            Branch::Here => return option(Some(fields[CELL_VALUE].clone())),
+            Branch::Here => return Ok(option(Some(fields[CELL_VALUE].clone()))),
             Branch::Odd(next) => (CELL_LEFT, next),
             Branch::Even(next) => (CELL_RIGHT, next),
         };
@@ -505,52 +589,61 @@ fn cells_get(cells: &V, index: &V) -> V {
 /// `cells_set` (uor-x's jet of core's Eval.cellsSet): the tree with the value at `index` replaced, or placed when
 /// `index` is the empty tree it reaches at position 0; any other empty tree is left as it is. `node` is the tag of a
 /// node, which the program passes because an empty tree cannot say it.
-fn cells_set(cells: &V, index: &V, value: &V, node: u32) -> V {
-    match cells {
+fn cells_set(cells: &V, index: &V, value: &V, node: u32) -> Result<V, Wanted> {
+    Ok(match cells {
         V::Ctor(tag, fields) if fields.len() == CELL_FIELDS => {
             match branch_of(index) {
                 Branch::Here => ctor(*tag, [value.clone(), fields[CELL_LEFT].clone(), fields[CELL_RIGHT].clone()]),
-                Branch::Odd(next) => ctor(*tag, [fields[CELL_VALUE].clone(), cells_set(&fields[CELL_LEFT], &next, value, node), fields[CELL_RIGHT].clone()]),
-                Branch::Even(next) => ctor(*tag, [fields[CELL_VALUE].clone(), fields[CELL_LEFT].clone(), cells_set(&fields[CELL_RIGHT], &next, value, node)]),
+                Branch::Odd(next) => ctor(*tag, [fields[CELL_VALUE].clone(), cells_set(&fields[CELL_LEFT], &next, value, node)?, fields[CELL_RIGHT].clone()]),
+                Branch::Even(next) => ctor(*tag, [fields[CELL_VALUE].clone(), fields[CELL_LEFT].clone(), cells_set(&fields[CELL_RIGHT], &next, value, node)?]),
             }
         }
         V::Ctor(_, fields) if fields.is_empty() => {
             if is_zero(index) { ctor(node, [value.clone(), cells.clone(), cells.clone()]) } else { cells.clone() }
         }
+        V::Lazy(lazy) => return cells_set(supplied(lazy)?, index, value, node),
         _ => trap(),
-    }
+    })
 }
 
 /// `cells_put` (uor-x's jet of core's Eval.cellsPut): the tree with the value at `index` replaced when the tree holds
 /// `index`, none when it does not (an empty tree reached).
-fn cells_put(cells: &V, index: &V, value: &V) -> V {
-    fn put(cells: &V, index: &V, value: &V) -> Option<V> {
-        match cells {
+fn cells_put(cells: &V, index: &V, value: &V) -> Result<V, Wanted> {
+    fn put(cells: &V, index: &V, value: &V) -> Result<Option<V>, Wanted> {
+        let put_in = |subtree: &V, next: &V| -> Result<Option<V>, Wanted> { put(subtree, next, value) };
+        Ok(match cells {
             V::Ctor(tag, fields) if fields.len() == CELL_FIELDS => Some(match branch_of(index) {
                 Branch::Here => ctor(*tag, [value.clone(), fields[CELL_LEFT].clone(), fields[CELL_RIGHT].clone()]),
-                Branch::Odd(next) => ctor(*tag, [fields[CELL_VALUE].clone(), put(&fields[CELL_LEFT], &next, value)?, fields[CELL_RIGHT].clone()]),
-                Branch::Even(next) => ctor(*tag, [fields[CELL_VALUE].clone(), fields[CELL_LEFT].clone(), put(&fields[CELL_RIGHT], &next, value)?]),
+                Branch::Odd(next) => match put_in(&fields[CELL_LEFT], &next)? {
+                    Some(left) => ctor(*tag, [fields[CELL_VALUE].clone(), left, fields[CELL_RIGHT].clone()]),
+                    None => return Ok(None),
+                },
+                Branch::Even(next) => match put_in(&fields[CELL_RIGHT], &next)? {
+                    Some(right) => ctor(*tag, [fields[CELL_VALUE].clone(), fields[CELL_LEFT].clone(), right]),
+                    None => return Ok(None),
+                },
             }),
             V::Ctor(_, fields) if fields.is_empty() => None,
+            V::Lazy(lazy) => return put(supplied(lazy)?, index, value),
             _ => trap(),
-        }
+        })
     }
-    option(put(cells, index, value))
+    Ok(option(put(cells, index, value)?))
 }
 
 /// `pick` (uor-x's jet of Js.Runtime nativeOpOf and builtinOf, a dispatch's choice by a name): the item of `items` at
 /// the place of the first of `names` equal to `name`, or the constructor `missing` (no fields) when no name is, or
 /// `items` ends first.
-fn pick(name: &V, names: &V, items: &V, missing: u32) -> V {
+fn pick(name: &V, names: &V, items: &V, missing: u32) -> Result<V, Wanted> {
     let (mut names, mut items) = (names.clone(), items.clone());
     loop {
-        let (n, i) = match (&names, &items) {
+        let (n, i) = match (look(&names)?, look(&items)?) {
             (V::Ctor(LIST_CONS, n), V::Ctor(LIST_CONS, i)) => (n.clone(), i.clone()),
-            (V::Ctor(LIST_NIL | LIST_CONS, _), V::Ctor(LIST_NIL | LIST_CONS, _)) => return ctor(missing, []),
+            (V::Ctor(LIST_NIL | LIST_CONS, _), V::Ctor(LIST_NIL | LIST_CONS, _)) => return Ok(ctor(missing, [])),
             _ => trap(),
         };
-        if equal(&n[0], name) {
-            return i[0].clone();
+        if equal(&n[0], name)? {
+            return Ok(i[0].clone());
         }
         names = n[1].clone();
         items = i[1].clone();
@@ -570,29 +663,29 @@ const ENTRY_SETTER: usize = 4;
 const PROP_GOT_UNIT: usize = 1;
 const PROP_GOT_MISSING: usize = 7;
 
-fn prop_got(ps: &V, key: &V, receiver: &V, given: &[V]) -> V {
+fn prop_got(ps: &V, key: &V, receiver: &V, given: &[V]) -> Result<V, Wanted> {
     const ENTRY_SHAPES: usize = 5;
     let (shapes, got) = match given {
         [tuple, unit, _, _, _, value, getter, missing, ..] => (Shapes { tuple: tag(tuple), unit: tag(unit) }, [tag(value), tag(getter), tag(missing)]),
         _ => trap(),
     };
     let [value, getter, missing] = got;
-    let entry = match prop_entry(ps, key, &given[..ENTRY_SHAPES]) {
+    let entry = match prop_entry(ps, key, &given[..ENTRY_SHAPES])? {
         V::Ctor(OPTION_SOME, found) => found[0].clone(),
-        _ => return ctor(missing, []),
+        _ => return Ok(ctor(missing, [])),
     };
-    let fields = match shapes.fields(&entry) {
+    let fields = match shapes.fields(&entry)? {
         Some(fields) => fields.clone(),
         None => list(&[]),
     };
     let read = |at| shapes.field(&fields, at);
-    let is_unit = |v: &V| matches!(v, V::Ctor(tag, _) if *tag == shapes.unit);
-    let (get, set) = (read(ENTRY_GETTER), read(ENTRY_SETTER));
-    if is_unit(&get) && is_unit(&set) {
-        ctor(value, [read(ENTRY_VALUE)])
+    let is_unit = |v: &V| -> Result<bool, Wanted> { Ok(matches!(look(v)?, V::Ctor(tag, _) if *tag == shapes.unit)) };
+    let (get, set) = (read(ENTRY_GETTER)?, read(ENTRY_SETTER)?);
+    Ok(if is_unit(&get)? && is_unit(&set)? {
+        ctor(value, [read(ENTRY_VALUE)?])
     } else {
         ctor(getter, [get, receiver.clone()])
-    }
+    })
 }
 
 /// The tags, constants and fields a walk up a prototype chain reads, which the program passes after the call's own
@@ -616,30 +709,30 @@ impl Heap {
     }
 
     /// core's heapGet: the cell at `addr` of the store's heap, if it holds one.
-    fn get(&self, store: &V, addr: &V) -> Option<V> {
-        match cells_get(&field(&field(store, self.heap), self.cells), addr) {
+    fn get(&self, store: &V, addr: &V) -> Result<Option<V>, Wanted> {
+        Ok(match cells_get(&field(&field(store, self.heap)?, self.cells)?, addr)? {
             V::Ctor(OPTION_SOME, found) => Some(found[0].clone()),
             _ => None,
-        }
+        })
     }
 
     /// A heap object's fields as `Value.adt` keeps them (its discriminant, then its fields), if `cell` is one.
-    fn object<'a>(&self, cell: &'a V) -> Option<(&'a V, &'a V)> {
-        match cell {
+    fn object<'a>(&self, cell: &'a V) -> Result<Option<(&'a V, &'a V)>, Wanted> {
+        Ok(match look(cell)? {
             V::Ctor(tag, parts) if *tag == self.adt => Some((&parts[1], &parts[2])),
             _ => None,
-        }
+        })
     }
 
     /// The address a value points to in the heap (`Value.pointer (Root.heap a) _`), if it does.
-    fn address(&self, v: &V) -> Option<V> {
-        match v {
-            V::Ctor(tag, parts) if *tag == self.pointer => match &parts[0] {
+    fn address(&self, v: &V) -> Result<Option<V>, Wanted> {
+        Ok(match look(v)? {
+            V::Ctor(tag, parts) if *tag == self.pointer => match look(&parts[0])? {
                 V::Ctor(root, at) if *root == self.root_heap => Some(at[0].clone()),
                 _ => None,
             },
             _ => None,
-        }
+        })
     }
 }
 
@@ -692,45 +785,57 @@ impl Chain {
 
     /// Js.Runtime elementish: whether `key` is the key `length` or its first unit is a decimal digit, from `zero` to
     /// `nine` (Js.Constants codeZero and codeNine), as every array index's is.
-    fn elementish(&self, key: &V, zero: &V, nine: &V) -> bool {
-        equal(key, &self.length_key)
-            || match key {
+    fn elementish(&self, key: &V, zero: &V, nine: &V) -> Result<bool, Wanted> {
+        Ok(equal(key, &self.length_key)?
+            || match look(key)? {
                 V::Ctor(LIST_CONS, unit) => at_most(zero, &unit[0]) && at_most(&unit[0], nine),
                 _ => false,
-            }
+            })
     }
 
     /// The walk from the object at `addr`, one unit of `fuel` an object: what `found` gives for the first object's
     /// property store (the unit when its cell lacks one) that gives something, an arrayish object's own property read
     /// where `own` says from its cell's fields.
-    fn walk(&self, fuel: &V, store: &V, addr: &V, unit: u32, own: impl Fn(&V) -> Own, found: impl Fn(&V) -> Option<V>) -> Walked {
+    fn walk(
+        &self,
+        fuel: &V,
+        store: &V,
+        addr: &V,
+        unit: u32,
+        own: impl Fn(&V) -> Result<Own, Wanted>,
+        found: impl Fn(&V) -> Result<Option<V>, Wanted>,
+    ) -> Result<Walked, Wanted> {
         let (mut fuel, mut addr) = (fuel.clone(), addr.clone());
         loop {
             fuel = match spend(&fuel) {
                 Some(rest) => rest,
-                None => return Walked::Missing,
+                None => return Ok(Walked::Missing),
             };
-            let cell = match self.heap.get(store, &addr) {
+            let cell = match self.heap.get(store, &addr)? {
                 Some(cell) => cell,
-                None => return Walked::Missing,
+                None => return Ok(Walked::Missing),
             };
-            let (discriminant, fields) = match self.heap.object(&cell) {
+            let (discriminant, fields) = match self.heap.object(&cell)? {
                 Some(object) => object,
-                None => return Walked::Missing,
+                None => return Ok(Walked::Missing),
             };
-            let read = if at_most(&self.class_array, &field(discriminant, self.magnitude)) { own(fields) } else { Own::Store };
+            let read = if at_most(&self.class_array, &field(discriminant, self.magnitude)?) { own(fields)? } else { Own::Store };
             match read {
-                Own::Stop => return Walked::Arrayish(addr),
+                Own::Stop => return Ok(Walked::Arrayish(addr)),
                 Own::Store => {
-                    if let Some(v) = found(&item(fields, OBJECT_PROPS).unwrap_or_else(|| ctor(unit, []))) {
-                        return Walked::Found(v);
+                    if let Some(v) = found(&item(fields, OBJECT_PROPS)?.unwrap_or_else(|| ctor(unit, [])))? {
+                        return Ok(Walked::Found(v));
                     }
                 }
                 Own::Skip => {}
             }
-            addr = match item(fields, OBJECT_PROTO).and_then(|proto| self.heap.address(&proto)) {
+            let next = match item(fields, OBJECT_PROTO)? {
+                Some(proto) => self.heap.address(&proto)?,
+                None => None,
+            };
+            addr = match next {
                 Some(next) => next,
-                None => return Walked::Missing,
+                None => return Ok(Walked::Missing),
             };
         }
     }
@@ -742,11 +847,11 @@ impl Chain {
 /// `Got.missing`; `Walk.arrayish` of the address where it stopped. `given` is `Chain`'s, then Js.Constants codeZero
 /// and codeNine, then `prop_got`'s tags after adt and magnitude (a tuple, the unit, `Value.int`, `Got.value`,
 /// `Got.getter` and `Got.missing`), then those of `Walk.got` and `Walk.arrayish`.
-fn walk_chain(fuel: &V, store: &V, addr: &V, key: &V, receiver: &V, given: &[V]) -> V {
+fn walk_chain(fuel: &V, store: &V, addr: &V, key: &V, receiver: &V, given: &[V]) -> Result<V, Wanted> {
     let chain = Chain::of(given);
     let (elementish, prop, walk_got, walk_arrayish) = match (&given[..CHAIN_GIVEN], &given[CHAIN_GIVEN..]) {
         ([_, _, adt, _, _, magnitude, ..], [zero, nine, tuple, unit, int, value, getter, missing, walk_got, walk_arrayish, ..]) => (
-            chain.elementish(key, zero, nine),
+            chain.elementish(key, zero, nine)?,
             [tuple.clone(), unit.clone(), int.clone(), adt.clone(), magnitude.clone(), value.clone(), getter.clone(), missing.clone()],
             tag(walk_got),
             tag(walk_arrayish),
@@ -754,24 +859,24 @@ fn walk_chain(fuel: &V, store: &V, addr: &V, key: &V, receiver: &V, given: &[V])
         _ => trap(),
     };
     let missing = tag(&prop[PROP_GOT_MISSING]);
-    let own = |_: &V| if elementish { Own::Stop } else { Own::Store };
+    let own = |_: &V| Ok(if elementish { Own::Stop } else { Own::Store });
     let walked = chain.walk(fuel, store, addr, tag(&prop[PROP_GOT_UNIT]), own, |props| {
-        let got = prop_got(props, key, receiver, &prop);
-        if matches!(&got, V::Ctor(tag, _) if *tag == missing) { None } else { Some(got) }
-    });
-    match walked {
+        let got = prop_got(props, key, receiver, &prop)?;
+        Ok(if matches!(&got, V::Ctor(tag, _) if *tag == missing) { None } else { Some(got) })
+    })?;
+    Ok(match walked {
         Walked::Found(got) => ctor(walk_got, [got]),
         Walked::Missing => ctor(walk_got, [ctor(missing, [])]),
         Walked::Arrayish(at) => ctor(walk_arrayish, [at]),
-    }
+    })
 }
 
 /// The entry of `key` a property store keeps (`prop_entry`, whose tags `shapes` are), if it keeps one.
-fn entry_of(props: &V, key: &V, shapes: &[V]) -> Option<V> {
-    match prop_entry(props, key, shapes) {
+fn entry_of(props: &V, key: &V, shapes: &[V]) -> Result<Option<V>, Wanted> {
+    Ok(match prop_entry(props, key, shapes)? {
         V::Ctor(OPTION_SOME, found) => Some(found[0].clone()),
         _ => None,
-    }
+    })
 }
 
 /// What a `Found` is made of: its tags (`Found.entry`, `Found.missing`, `Found.arrayish`) after `prop_entry`'s.
@@ -789,16 +894,16 @@ fn found_of(walked: Walked, tags: &[V]) -> V {
 /// as a `Found`: `Found.entry` of it, `Found.missing`, or `Found.arrayish` of the address where the walk stopped.
 /// `given` is `Chain`'s, then Js.Constants codeZero and codeNine, then the tags of a tuple, the unit and `Value.int`
 /// (`prop_entry`'s, with adt and magnitude), then those of `Found.entry`, `Found.missing` and `Found.arrayish`.
-fn walk_entry(fuel: &V, store: &V, addr: &V, key: &V, given: &[V]) -> V {
+fn walk_entry(fuel: &V, store: &V, addr: &V, key: &V, given: &[V]) -> Result<V, Wanted> {
     let chain = Chain::of(given);
     let (elementish, shapes, tags) = match (&given[..CHAIN_GIVEN], &given[CHAIN_GIVEN..]) {
         ([_, _, adt, _, _, magnitude, ..], [zero, nine, tuple, unit, int, tags @ ..]) => {
-            (chain.elementish(key, zero, nine), [tuple.clone(), unit.clone(), int.clone(), adt.clone(), magnitude.clone()], tags)
+            (chain.elementish(key, zero, nine)?, [tuple.clone(), unit.clone(), int.clone(), adt.clone(), magnitude.clone()], tags)
         }
         _ => trap(),
     };
-    let own = |_: &V| if elementish { Own::Stop } else { Own::Store };
-    found_of(chain.walk(fuel, store, addr, tag(&shapes[PROP_GOT_UNIT]), own, |props| entry_of(props, key, &shapes)), tags)
+    let own = |_: &V| Ok(if elementish { Own::Stop } else { Own::Store });
+    Ok(found_of(chain.walk(fuel, store, addr, tag(&shapes[PROP_GOT_UNIT]), own, |props| entry_of(props, key, &shapes))?, tags))
 }
 
 /// `walk_entry_at` (uor-x's jet of Js.Runtime walkEntryAt): `walk_entry` for a key whose array index is `index` (an
@@ -807,7 +912,7 @@ fn walk_entry(fuel: &V, store: &V, addr: &V, key: &V, given: &[V]) -> V {
 /// none. An object's elements are `[count, tree]` (Js.Runtime elemsGet: a natural, as natOf reads it, and a Braun
 /// tree, `bt_get`). `given` is `Chain`'s, then the tags of a tuple, the unit and `Value.int`, of `Value.uninit` (a
 /// hole), and of `Found.entry`, `Found.missing` and `Found.arrayish`.
-fn walk_entry_at(fuel: &V, store: &V, addr: &V, key: &V, index: &V, given: &[V]) -> V {
+fn walk_entry_at(fuel: &V, store: &V, addr: &V, key: &V, index: &V, given: &[V]) -> Result<V, Wanted> {
     let chain = Chain::of(given);
     let (shapes, hole, tags) = match (&given[..CHAIN_GIVEN], &given[CHAIN_GIVEN..]) {
         ([_, _, adt, _, _, magnitude, ..], [tuple, unit, int, hole, tags @ ..]) => {
@@ -816,38 +921,38 @@ fn walk_entry_at(fuel: &V, store: &V, addr: &V, key: &V, index: &V, given: &[V])
         _ => trap(),
     };
     let trees = Shapes::of(&shapes);
-    let index = match index {
+    let index = match look(index)? {
         V::Ctor(OPTION_SOME, i) => Some(i[0].clone()),
         _ => None,
     };
-    let is_length = equal(key, &chain.length_key);
+    let is_length = equal(key, &chain.length_key)?;
     let own = |fields: &V| {
         if is_length {
-            return Own::Stop;
+            return Ok(Own::Stop);
         }
         let i = match &index {
             Some(i) => i,
-            None => return Own::Store,
+            None => return Ok(Own::Store),
         };
-        let elements = item(fields, OBJECT_ELEMENTS).unwrap_or_else(|| ctor(trees.unit, []));
-        let parts = match trees.fields(&elements) {
+        let elements = item(fields, OBJECT_ELEMENTS)?.unwrap_or_else(|| ctor(trees.unit, []));
+        let parts = match trees.fields(&elements)? {
             Some(parts) => parts.clone(),
             None => list(&[]),
         };
-        let count = match item(&parts, ELEMENTS_COUNT) {
-            Some(V::Ctor(tag, n)) if tag == chain.heap.adt => field(&n[1], chain.magnitude),
+        let count = match item(&parts, ELEMENTS_COUNT)?.as_ref().map(look).transpose()? {
+            Some(V::Ctor(tag, n)) if *tag == chain.heap.adt => field(&n[1], chain.magnitude)?,
             _ => V::Num(0),
         };
         if !below(i, &count) {
-            return Own::Store;
+            return Ok(Own::Store);
         }
-        match bt_get(&plus(i, &V::Num(1)), &trees.field(&parts, ELEMENTS_TREE), i, &trees) {
-            V::Ctor(OPTION_SOME, v) if matches!(&v[0], V::Ctor(tag, _) if *tag == hole) => Own::Skip,
+        Ok(match bt_get(&plus(i, &V::Num(1)), &trees.field(&parts, ELEMENTS_TREE)?, i, &trees)? {
+            V::Ctor(OPTION_SOME, v) if matches!(look(&v[0])?, V::Ctor(tag, _) if *tag == hole) => Own::Skip,
             V::Ctor(OPTION_SOME, _) => Own::Stop,
             _ => Own::Store,
-        }
+        })
     };
-    found_of(chain.walk(fuel, store, addr, trees.unit, own, |props| entry_of(props, key, &shapes)), tags)
+    Ok(found_of(chain.walk(fuel, store, addr, trees.unit, own, |props| entry_of(props, key, &shapes))?, tags))
 }
 
 /// Where an array's elements `[count, tree]` keep their count and their Braun tree (Js.Runtime mkElems).
@@ -857,20 +962,28 @@ const ELEMENTS_TREE: usize = 1;
 /// `callee_of` (uor-x's jet of Js.Runtime calleeOf): what calling `v` calls: the closure an object keeps in its field
 /// Js.Constants objectCallField, when it keeps a `Value.closure` there, and `v` itself otherwise. `given` is `Heap`'s
 /// fields and tags, then objectCallField and the tag of `Value.closure`.
-fn callee_of(store: &V, v: &V, given: &[V]) -> V {
+fn callee_of(store: &V, v: &V, given: &[V]) -> Result<V, Wanted> {
     let heap = Heap::of(given);
     let (call_field, closure) = match given {
         [_, _, _, _, _, call_field, closure, ..] => (call_field, tag(closure)),
         _ => trap(),
     };
-    let target = heap.address(v).and_then(|addr| heap.get(store, &addr)).and_then(|cell| {
-        let (_, fields) = heap.object(&cell)?;
-        small(call_field).and_then(|at| usize::try_from(at).ok()).and_then(|at| item(fields, at))
-    });
-    match target {
-        Some(target @ V::Ctor(tag, _)) if tag == closure => target,
+    let cell = match heap.address(v)? {
+        Some(addr) => heap.get(store, &addr)?,
+        None => None,
+    };
+    let target = match cell.as_ref().map(|cell| heap.object(cell)).transpose()?.flatten() {
+        Some((_, fields)) => match small(call_field).and_then(|at| usize::try_from(at).ok()) {
+            Some(at) => item(fields, at)?,
+            None => None,
+        },
+        None => None,
+    };
+    let is_closure = matches!(target.as_ref().map(look).transpose()?, Some(V::Ctor(tag, _)) if *tag == closure);
+    Ok(match target {
+        Some(target) if is_closure => target,
         _ => v.clone(),
-    }
+    })
 }
 
 /// `number_index` (uor-x's jet of Js.Runtime numberIndex): the array index a number's bit pattern `x` is, if it is
@@ -882,7 +995,7 @@ fn number_index(x: &V, given: &[V]) -> V {
         [sign_bit, max_index_bits, two_pow52, bias, integral, ..] => (sign_bit, max_index_bits, two_pow52, bias, integral),
         _ => trap(),
     };
-    if is_zero(x) || equal(x, sign_bit) {
+    if is_zero(x) || same(x, sign_bit) {
         return option(Some(V::Num(0)));
     }
     if !below(x, max_index_bits) {
@@ -898,8 +1011,8 @@ fn number_index(x: &V, given: &[V]) -> V {
 }
 
 /// `codes_eq` (uor-x's jet of Js.Values codesEq): whether two lists of naturals are the same, item by item.
-fn codes_eq(a: &V, b: &V) -> V {
-    V::Bool(equal(a, b))
+fn codes_eq(a: &V, b: &V) -> Result<V, Wanted> {
+    Ok(V::Bool(equal(a, b)?))
 }
 
 /// `string_of` (uor-x's jet of Js.Values stringOf): the JavaScript string of the code units `units`, as stringOf
@@ -908,18 +1021,18 @@ fn codes_eq(a: &V, b: &V) -> V {
 /// count) of the units as values (`unit_values`). `given` is the tag of `Value.int` and Js.Constants unitBits
 /// (`unit_values`), the tags of a tuple and of the unit (`Shapes`), the tag of `Value.adt` and Js.Values stringName
 /// (the name it carries), and the numbers of the fields `negative` and `magnitude`.
-fn string_of(units: &V, given: &[V]) -> V {
+fn string_of(units: &V, given: &[V]) -> Result<V, Wanted> {
     let (int_tag, unit_bits, shapes, adt, name, negative, magnitude) = match given {
         [int_tag, unit_bits, tuple, unit, adt, name, negative, magnitude, ..] => {
             (tag(int_tag), unit_bits, Shapes { tuple: tag(tuple), unit: tag(unit) }, tag(adt), name.clone(), tag(negative), tag(magnitude))
         }
         _ => trap(),
     };
-    let values = unit_values(units, int_tag, unit_bits);
-    let count = int(items(&values).len() as i128);
-    let tree = bt_of(&plus(&count, &V::Num(1)), &values, &shapes);
+    let values = unit_values(units, int_tag, unit_bits)?;
+    let count = int(items(&values)?.len() as i128);
+    let tree = bt_of(&plus(&count, &V::Num(1)), &values, &shapes)?;
     let length = V::Rec(Fields::of(Rc::from([(negative, V::Bool(false)), (magnitude, count)])));
-    ctor(adt, [name, length, list(&[tree])])
+    Ok(ctor(adt, [name, length, list(&[tree])]))
 }
 
 /// `text_units` (uor-x's jet of Js.Values textUnits): the UTF-16 code units of a text, its UTF-8 bytes read by
@@ -934,18 +1047,18 @@ fn text_units(text: &V, u: &Utf8) -> V {
 
 /// `list_put` (uor-x's jet of Rust's Mir putValue, app/host/program.mjs JETS): the list with the item at `index`
 /// replaced, its tail after the item shared, when the list holds `index`; none when it does not. Any list's items.
-fn list_put(values: &V, index: &V, value: &V) -> V {
-    let Some(at) = small(index).and_then(size) else { return option(None) };
+fn list_put(values: &V, index: &V, value: &V) -> Result<V, Wanted> {
+    let Some(at) = small(index).and_then(size) else { return Ok(option(None)) };
     let mut front = Vec::new();
     let mut cell = values;
     loop {
-        match cell {
-            V::Ctor(LIST_CONS, parts) if front.len() == at => return option(Some(before(&front, ctor(LIST_CONS, [value.clone(), parts[1].clone()])))),
+        match look(cell)? {
+            V::Ctor(LIST_CONS, parts) if front.len() == at => return Ok(option(Some(before(&front, ctor(LIST_CONS, [value.clone(), parts[1].clone()]))))),
             V::Ctor(LIST_CONS, parts) => {
                 front.push(parts[0].clone());
                 cell = &parts[1];
             }
-            V::Ctor(LIST_NIL, _) => return option(None),
+            V::Ctor(LIST_NIL, _) => return Ok(option(None)),
             _ => trap(),
         }
     }
@@ -987,16 +1100,17 @@ impl Shapes {
     }
 
     /// The fields of a node, the list its `Value.tuple` holds; none for a leaf.
-    fn fields<'a>(&self, t: &'a V) -> Option<&'a V> {
+    fn fields<'a>(&self, t: &'a V) -> Result<Option<&'a V>, Wanted> {
         match t {
-            V::Ctor(tag, parts) if *tag == self.tuple => parts.first(),
-            _ => None,
+            V::Ctor(tag, parts) if *tag == self.tuple => Ok(parts.first()),
+            V::Lazy(lazy) => self.fields(supplied(lazy)?),
+            _ => Ok(None),
         }
     }
 
     /// Js.Values field: the item at `at` of a node's fields, `Value.unit` when they are shorter.
-    fn field(&self, fields: &V, at: usize) -> V {
-        item(fields, at).unwrap_or_else(|| ctor(self.unit, []))
+    fn field(&self, fields: &V, at: usize) -> Result<V, Wanted> {
+        Ok(item(fields, at)?.unwrap_or_else(|| ctor(self.unit, [])))
     }
 
     /// Js.Values btNode.
@@ -1006,11 +1120,11 @@ impl Shapes {
 }
 
 /// The item at `at` of a list, as `prim index` gives it.
-fn item(list: &V, at: usize) -> Option<V> {
-    match from(list, at) {
+fn item(list: &V, at: usize) -> Result<Option<V>, Wanted> {
+    Ok(match from(list, at)? {
         Some(V::Ctor(LIST_CONS, parts)) => Some(parts[0].clone()),
         _ => None,
-    }
+    })
 }
 
 /// Where a Braun-tree index leads from a node: to the node itself, or to an index in its odd or even subtree.
@@ -1036,26 +1150,26 @@ fn spend(fuel: &V) -> Option<V> {
 
 /// `bt_get` (uor-x's jet of Js.Values btGet): the value at `index` of the tree `t`, an option; none when the fuel
 /// runs out or the index reaches a leaf.
-fn bt_get(fuel: &V, t: &V, index: &V, shapes: &Shapes) -> V {
+fn bt_get(fuel: &V, t: &V, index: &V, shapes: &Shapes) -> Result<V, Wanted> {
     let (mut fuel, mut t, mut index) = (fuel.clone(), t.clone(), index.clone());
     loop {
         fuel = match spend(&fuel) {
             Some(rest) => rest,
-            None => return option(None),
+            None => return Ok(option(None)),
         };
-        let fields = match shapes.fields(&t) {
+        let fields = match shapes.fields(&t)? {
             Some(fields) => fields.clone(),
-            None => return option(None),
+            None => return Ok(option(None)),
         };
         // A missing subtree is `Value.unit`, a leaf, where the walk ends in none whatever fuel is left.
         let (at, next) = match branch_of(&index) {
-            Branch::Here => return option(item(&fields, BT_VALUE)),
+            Branch::Here => return Ok(option(item(&fields, BT_VALUE)?)),
             Branch::Odd(next) => (BT_ODD, next),
             Branch::Even(next) => (BT_EVEN, next),
         };
-        t = match item(&fields, at) {
+        t = match item(&fields, at)? {
             Some(subtree) => subtree,
-            None => return option(None),
+            None => return Ok(option(None)),
         };
         index = next;
     }
@@ -1064,7 +1178,7 @@ fn bt_get(fuel: &V, t: &V, index: &V, shapes: &Shapes) -> V {
 /// `bt_set` (uor-x's jet of Js.Values btSet): the tree `t` with `value` at `index`. A leaf at index 0 becomes a node
 /// holding `value`; a leaf elsewhere, or the tree where the fuel runs out, is kept as it is, and every node on the way
 /// to it is built again, as the model builds it.
-fn bt_set(fuel: &V, t: &V, index: &V, value: &V, shapes: &Shapes) -> V {
+fn bt_set(fuel: &V, t: &V, index: &V, value: &V, shapes: &Shapes) -> Result<V, Wanted> {
     let (mut fuel, mut t, mut index) = (fuel.clone(), t.clone(), index.clone());
     // The nodes walked through, each its value, the subtree not taken, and whether the odd one was taken.
     let mut path: Vec<(V, V, bool)> = Vec::new();
@@ -1073,12 +1187,12 @@ fn bt_set(fuel: &V, t: &V, index: &V, value: &V, shapes: &Shapes) -> V {
             Some(rest) => rest,
             None => break t,
         };
-        let fields = match shapes.fields(&t) {
+        let fields = match shapes.fields(&t)? {
             Some(fields) => fields.clone(),
             None if is_zero(&index) => break shapes.node(value.clone(), ctor(shapes.unit, []), ctor(shapes.unit, [])),
             None => break t,
         };
-        let (here, odd, even) = (shapes.field(&fields, BT_VALUE), shapes.field(&fields, BT_ODD), shapes.field(&fields, BT_EVEN));
+        let (here, odd, even) = (shapes.field(&fields, BT_VALUE)?, shapes.field(&fields, BT_ODD)?, shapes.field(&fields, BT_EVEN)?);
         match branch_of(&index) {
             Branch::Here => break shapes.node(value.clone(), odd, even),
             Branch::Odd(next) => {
@@ -1096,14 +1210,14 @@ fn bt_set(fuel: &V, t: &V, index: &V, value: &V, shapes: &Shapes) -> V {
     while let Some((here, other, odd)) = path.pop() {
         built = if odd { shapes.node(here, built, other) } else { shapes.node(here, other, built) };
     }
-    built
+    Ok(built)
 }
 
 /// `bt_list` (uor-x's jet of Js.Values btList): the items of the tree `t` as btList lists them, one unit of fuel a
 /// level: a node's value, then its odd and its even subtree's lists interleaved (interleave: one of each in turn, then
 /// what is left of the longer); a leaf, or a level the fuel does not reach, lists nothing. The walk keeps its own
 /// stack: each node's subtrees are listed before the node joins them.
-fn bt_list(fuel: &V, t: &V, shapes: &Shapes) -> V {
+fn bt_list(fuel: &V, t: &V, shapes: &Shapes) -> Result<V, Wanted> {
     enum Task {
         Visit(V, V),
         Join(V),
@@ -1112,13 +1226,16 @@ fn bt_list(fuel: &V, t: &V, shapes: &Shapes) -> V {
     let mut listed: Vec<Vec<V>> = Vec::new();
     while let Some(task) = tasks.pop() {
         match task {
-            Task::Visit(t, fuel) => match (spend(&fuel), shapes.fields(&t)) {
-                (Some(rest), Some(fields)) => {
-                    tasks.push(Task::Join(shapes.field(fields, BT_VALUE)));
-                    tasks.push(Task::Visit(shapes.field(fields, BT_EVEN), rest.clone()));
-                    tasks.push(Task::Visit(shapes.field(fields, BT_ODD), rest));
-                }
-                _ => listed.push(Vec::new()),
+            Task::Visit(t, fuel) => match spend(&fuel) {
+                Some(rest) => match shapes.fields(&t)? {
+                    Some(fields) => {
+                        tasks.push(Task::Join(shapes.field(fields, BT_VALUE)?));
+                        tasks.push(Task::Visit(shapes.field(fields, BT_EVEN)?, rest.clone()));
+                        tasks.push(Task::Visit(shapes.field(fields, BT_ODD)?, rest));
+                    }
+                    None => listed.push(Vec::new()),
+                },
+                None => listed.push(Vec::new()),
             },
             Task::Join(here) => {
                 let even = listed.pop().unwrap_or_else(|| trap());
@@ -1146,14 +1263,14 @@ fn bt_list(fuel: &V, t: &V, shapes: &Shapes) -> V {
             }
         }
     }
-    list(&listed.pop().unwrap_or_else(|| trap()))
+    Ok(list(&listed.pop().unwrap_or_else(|| trap())))
 }
 
 /// `bt_cons` (uor-x's jet of Js.Values btCons): the tree `t` with `value` at index 0 and every item one index up, one
 /// unit of fuel a level: a node takes the new value, its old value goes in front of its old even subtree, which becomes
 /// the odd one, and its old odd subtree becomes the even one; a leaf becomes a node of the value alone, and a level the
 /// fuel does not reach stays as it is.
-fn bt_cons(fuel: &V, value: &V, t: &V, shapes: &Shapes) -> V {
+fn bt_cons(fuel: &V, value: &V, t: &V, shapes: &Shapes) -> Result<V, Wanted> {
     let (mut fuel, mut value, mut t) = (fuel.clone(), value.clone(), t.clone());
     // The values put at the nodes walked through, each with the subtree that becomes its even one.
     let mut path: Vec<(V, V)> = Vec::new();
@@ -1162,18 +1279,18 @@ fn bt_cons(fuel: &V, value: &V, t: &V, shapes: &Shapes) -> V {
             Some(rest) => rest,
             None => break t,
         };
-        let fields = match shapes.fields(&t) {
+        let fields = match shapes.fields(&t)? {
             Some(fields) => fields.clone(),
             None => break shapes.node(value, ctor(shapes.unit, []), ctor(shapes.unit, [])),
         };
-        path.push((value, shapes.field(&fields, BT_ODD)));
-        value = shapes.field(&fields, BT_VALUE);
-        t = shapes.field(&fields, BT_EVEN);
+        path.push((value, shapes.field(&fields, BT_ODD)?));
+        value = shapes.field(&fields, BT_VALUE)?;
+        t = shapes.field(&fields, BT_EVEN)?;
     };
     while let Some((here, even)) = path.pop() {
         built = shapes.node(here, built, even);
     }
-    built
+    Ok(built)
 }
 
 /// `bt_of` (uor-x's jet of Js.Values btOf): the Braun tree of the list `values`, as btOf builds it: the first item at
@@ -1181,8 +1298,8 @@ fn bt_cons(fuel: &V, value: &V, t: &V, shapes: &Shapes) -> V {
 /// fuel does not reach a leaf. The subtree at depth d holds the items from its start on, 2^d apart, and the starts at
 /// depth d are 2^d - 1 ... 2^(d + 1) - 2, so the tree is built level by level from the deepest, each node's subtrees
 /// starting 2^d and 2^(d + 1) past it.
-fn bt_of(fuel: &V, values: &V, shapes: &Shapes) -> V {
-    let items = items(values);
+fn bt_of(fuel: &V, values: &V, shapes: &Shapes) -> Result<V, Wanted> {
+    let items = items(values)?;
     let reach = small(fuel).and_then(size).unwrap_or(usize::MAX);
     let starts = |depth: u32| 1usize.checked_shl(depth).map(|width| (width - 1, width));
     // the levels that hold an item and that the fuel reaches
@@ -1199,7 +1316,7 @@ fn bt_of(fuel: &V, values: &V, shapes: &Shapes) -> V {
             .collect();
         below = level;
     }
-    below.into_iter().next().unwrap_or_else(|| ctor(shapes.unit, []))
+    Ok(below.into_iter().next().unwrap_or_else(|| ctor(shapes.unit, [])))
 }
 
 /// Facets.Text's constants lexString reads, in the order the guest's `lex_string` takes them: quote, backslash,
@@ -1295,24 +1412,24 @@ fn lex_string(value: &[u8], lexical: &Lexical) -> V {
 
 /// `find_body` (uor-x's jet of core's Eval.findBody, app/host/program.mjs JETS): the first body of the list whose
 /// `path` field, numbered `field` by the program, is `path`; none when no body has it.
-fn find_body(bodies: &V, path: &V, field: u32) -> V {
+fn find_body(bodies: &V, path: &V, field: u32) -> Result<V, Wanted> {
     let mut rest = bodies.clone();
     loop {
-        let next = match &rest {
+        let next = match look(&rest)? {
             V::Ctor(LIST_CONS, parts) => {
-                let found = match &parts[0] {
+                let found = match look(&parts[0])? {
                     V::Rec(fields) => match fields.iter().find(|f| f.0 == field) {
-                        Some(f) => equal(&f.1, path),
+                        Some(f) => equal(&f.1, path)?,
                         None => trap(),
                     },
                     _ => trap(),
                 };
                 if found {
-                    return option(Some(parts[0].clone()));
+                    return Ok(option(Some(parts[0].clone())));
                 }
                 parts[1].clone()
             }
-            V::Ctor(LIST_NIL, _) => return option(None),
+            V::Ctor(LIST_NIL, _) => return Ok(option(None)),
             _ => trap(),
         };
         rest = next;
@@ -1414,8 +1531,8 @@ fn pow2(ex: &V) -> V {
 fn round_half_even(num: &V, den: &V) -> V {
     let qq = over(num, den, false);
     let twice = times(&over(num, den, true), &V::Num(2));
-    let odd = equal(&over(&qq, &V::Num(2), true), &V::Num(1));
-    if below(den, &twice) || (equal(&twice, den) && odd) { plus(&qq, &V::Num(1)) } else { qq }
+    let odd = same(&over(&qq, &V::Num(2), true), &V::Num(1));
+    if below(den, &twice) || (same(&twice, den) && odd) { plus(&qq, &V::Num(1)) } else { qq }
 }
 
 /// Js.Number ratioLevel: `lp`, the bit length of `p`, when `p / q` reaches two to `lp - lq`, else one less.
@@ -1457,7 +1574,7 @@ fn round_ratio(negative: &V, p: &V, q: &V, f: &Binary64) -> V {
     } else {
         round_half_even(p, &times(q, &pow2(&monus(&level, &top))))
     };
-    let carry = equal(&m0, &f.two_pow53);
+    let carry = same(&m0, &f.two_pow53);
     let m = if carry { f.two_pow52.clone() } else { m0 };
     let be = plus(&plus(&k, &one), &V::Num(if carry { 1 } else { 0 }));
     if at_most(&f.max_biased_exponent, &be) {
@@ -1468,19 +1585,19 @@ fn round_ratio(negative: &V, p: &V, q: &V, f: &Binary64) -> V {
 
 /// `key_matches` (uor-x's jet of Js.Runtime keyMatches): whether the values `vs` are, one by one, `Value.int`s whose
 /// magnitudes are the codes of `key`, and as many. `int` is the tag of `Value.int`, whose magnitude is its third field.
-fn key_matches(vs: &V, key: &V, int: u32) -> V {
+fn key_matches(vs: &V, key: &V, int: u32) -> Result<V, Wanted> {
     const MAGNITUDE: usize = 2;
     let (mut vs, mut key) = (vs.clone(), key.clone());
     loop {
-        let (v, k) = match (&vs, &key) {
-            (V::Ctor(LIST_NIL, _), V::Ctor(LIST_NIL, _)) => return V::Bool(true),
+        let (v, k) = match (look(&vs)?, look(&key)?) {
+            (V::Ctor(LIST_NIL, _), V::Ctor(LIST_NIL, _)) => return Ok(V::Bool(true)),
             (V::Ctor(LIST_CONS, v), V::Ctor(LIST_CONS, k)) => (v.clone(), k.clone()),
-            (V::Ctor(LIST_NIL | LIST_CONS, _), V::Ctor(LIST_NIL | LIST_CONS, _)) => return V::Bool(false),
+            (V::Ctor(LIST_NIL | LIST_CONS, _), V::Ctor(LIST_NIL | LIST_CONS, _)) => return Ok(V::Bool(false)),
             _ => trap(),
         };
-        match &v[0] {
-            V::Ctor(tag, fields) if *tag == int && equal(&fields[MAGNITUDE], &k[0]) => {}
-            _ => return V::Bool(false),
+        match look(&v[0])? {
+            V::Ctor(tag, fields) if *tag == int && same(&fields[MAGNITUDE], &k[0]) => {}
+            _ => return Ok(V::Bool(false)),
         }
         vs = v[1].clone();
         key = k[1].clone();
@@ -1488,11 +1605,15 @@ fn key_matches(vs: &V, key: &V, int: u32) -> V {
 }
 
 /// A key's unit at `place` as the crit-bit trie reads it: its code plus one, zero past the key's end.
-fn crit_unit(key: &V, place: &V) -> V {
-    match small(place).and_then(|at| usize::try_from(at).ok()).and_then(|at| item(key, at)) {
+fn crit_unit(key: &V, place: &V) -> Result<V, Wanted> {
+    let code = match small(place).and_then(|at| usize::try_from(at).ok()) {
+        Some(at) => item(key, at)?,
+        None => None,
+    };
+    Ok(match code {
         Some(code) => plus(&code, &V::Num(1)),
         None => V::Num(0),
-    }
+    })
 }
 
 /// An inner node of the crit-bit trie, as Js.Runtime reads it: a `Value.tuple` whose fields begin
@@ -1508,15 +1629,15 @@ struct Inner {
 
 impl Inner {
     /// The inner node `t` is, or none; `tuple` and `int` are the tags of `Value.tuple` and `Value.int`.
-    fn of(t: &V, tuple: u32, int: u32) -> Option<Inner> {
+    fn of(t: &V, tuple: u32, int: u32) -> Result<Option<Inner>, Wanted> {
         const PLACE: usize = 0;
-        let fields = match t {
+        let fields = match look(t)? {
             V::Ctor(tag, parts) if *tag == tuple => &parts[0],
-            _ => return None,
+            _ => return Ok(None),
         };
-        match fields {
-            V::Ctor(LIST_CONS, head) => match (&head[0], &head[1]) {
-                (V::Ctor(tag, bit), V::Ctor(LIST_CONS, zero)) if *tag == int => match &zero[1] {
+        Ok(match look(fields)? {
+            V::Ctor(LIST_CONS, head) => match (look(&head[0])?, look(&head[1])?) {
+                (V::Ctor(tag, bit), V::Ctor(LIST_CONS, zero)) if *tag == int => match look(&zero[1])? {
                     V::Ctor(LIST_CONS, one) => Some(Inner {
                         head: head[0].clone(),
                         place: bit[PLACE].clone(),
@@ -1530,7 +1651,7 @@ impl Inner {
                 _ => None,
             },
             _ => None,
-        }
+        })
     }
 
     /// The node again with children `zero` and `one`, its head and the fields after them as they were.
@@ -1539,8 +1660,8 @@ impl Inner {
     }
 
     /// Whether `key` takes the one side here: its unit at the node's place is at least the threshold.
-    fn one_side(&self, key: &V) -> bool {
-        at_most(&self.threshold, &crit_unit(key, &self.place))
+    fn one_side(&self, key: &V) -> Result<bool, Wanted> {
+        Ok(at_most(&self.threshold, &crit_unit(key, &self.place)?))
     }
 }
 
@@ -1548,17 +1669,17 @@ impl Inner {
 /// most `fuel` inner nodes down (Inner): it leads to the one child when the key's unit at the node's place is at
 /// least its threshold. Any other value, or the node where the fuel runs out, is where the walk ends. `tuple` and
 /// `int` are the tags of `Value.tuple` and `Value.int`.
-fn crit_leaf(fuel: &V, t: &V, key: &V, tuple: u32, int: u32) -> V {
+fn crit_leaf(fuel: &V, t: &V, key: &V, tuple: u32, int: u32) -> Result<V, Wanted> {
     let (mut fuel, mut t) = (fuel.clone(), t.clone());
     loop {
         fuel = match spend(&fuel) {
             Some(rest) => rest,
-            None => return t,
+            None => return Ok(t),
         };
-        t = match Inner::of(&t, tuple, int) {
-            Some(inner) if inner.one_side(key) => inner.one,
+        t = match Inner::of(&t, tuple, int)? {
+            Some(inner) if inner.one_side(key)? => inner.one,
             Some(inner) => inner.zero,
-            None => return t,
+            None => return Ok(t),
         };
     }
 }
@@ -1582,10 +1703,10 @@ impl CritShapes {
     }
 
     /// Js.Runtime natOf: a `Value.adt`'s discriminant's magnitude, zero for any other value or none.
-    fn nat_of(&self, v: Option<V>) -> V {
-        match v {
-            Some(V::Ctor(tag, parts)) if tag == self.adt => field(&parts[1], self.magnitude),
-            _ => V::Num(0),
+    fn nat_of(&self, v: Option<V>) -> Result<V, Wanted> {
+        match v.as_ref().map(look).transpose()? {
+            Some(V::Ctor(tag, parts)) if *tag == self.adt => field(&parts[1], self.magnitude),
+            _ => Ok(V::Num(0)),
         }
     }
 }
@@ -1597,7 +1718,7 @@ impl CritShapes {
 /// false threshold`, then that and the leaf on the sides the key's unit at `place` gives, then `mask_value`. Where
 /// the fuel runs out the subtree stays as it is. Each node on the way is built again with the new child, its head
 /// and the fields after its children as they were. A node's mask is its fourth field read as natOf reads it.
-fn crit_insert(fuel: &V, t: &V, key: &V, place: &V, mask: &V, threshold: &V, mask_value: &V, leaf: &V, shapes: &CritShapes) -> V {
+fn crit_insert(fuel: &V, t: &V, key: &V, place: &V, mask: &V, threshold: &V, mask_value: &V, leaf: &V, shapes: &CritShapes) -> Result<V, Wanted> {
     const MASK: usize = 3;
     let (mut fuel, mut t) = (fuel.clone(), t.clone());
     // The nodes walked through, each with whether the walk took its one child.
@@ -1607,25 +1728,25 @@ fn crit_insert(fuel: &V, t: &V, key: &V, place: &V, mask: &V, threshold: &V, mas
             Some(rest) => rest,
             None => break t,
         };
-        let inner = match Inner::of(&t, shapes.tuple, shapes.int) {
+        let inner = match Inner::of(&t, shapes.tuple, shapes.int)? {
             Some(inner) => inner,
-            None => break crit_split(t, key, place, threshold, mask_value, leaf, shapes),
+            None => break crit_split(t, key, place, threshold, mask_value, leaf, shapes)?,
         };
-        let node_mask = match &t {
-            V::Ctor(_, parts) => shapes.nat_of(item(&parts[0], MASK)),
+        let node_mask = match look(&t)? {
+            V::Ctor(_, parts) => shapes.nat_of(item(&parts[0], MASK)?)?,
             _ => trap(),
         };
-        if below(place, &inner.place) || (equal(place, &inner.place) && below(&node_mask, mask)) {
-            break crit_split(t, key, place, threshold, mask_value, leaf, shapes);
+        if below(place, &inner.place) || (same(place, &inner.place) && below(&node_mask, mask)) {
+            break crit_split(t, key, place, threshold, mask_value, leaf, shapes)?;
         }
-        let one = inner.one_side(key);
+        let one = inner.one_side(key)?;
         t = if one { inner.one.clone() } else { inner.zero.clone() };
         path.push((inner, one));
     };
     while let Some((inner, one)) = path.pop() {
         built = if one { inner.with(inner.zero.clone(), built, shapes.tuple) } else { inner.with(built, inner.one.clone(), shapes.tuple) };
     }
-    built
+    Ok(built)
 }
 
 /// A property store's fields (Js.Runtime mkProps), each where `prop_entry` reads it: the next insertion number, the
@@ -1644,7 +1765,7 @@ const LEAF_UNITS: usize = 2;
 /// entries' tree (btGet). A store's missing field reads as unit, as nthOr reads it. `shapes` are the tags of
 /// `Value.tuple` and the unit (`Shapes`), then `Value.int` and `Value.adt` (`CritShapes`' order) and the number of
 /// the field `magnitude`.
-fn prop_entry(ps: &V, key: &V, given: &[V]) -> V {
+fn prop_entry(ps: &V, key: &V, given: &[V]) -> Result<V, Wanted> {
     let (shapes, crit) = match given {
         [tuple, unit, int, adt, magnitude, ..] => (
             Shapes { tuple: tag(tuple), unit: tag(unit) },
@@ -1652,27 +1773,27 @@ fn prop_entry(ps: &V, key: &V, given: &[V]) -> V {
         ),
         _ => trap(),
     };
-    let fields = match shapes.fields(ps) {
+    let fields = match shapes.fields(ps)? {
         Some(fields) => fields.clone(),
         None => list(&[]),
     };
-    let next = crit.nat_of(item(&fields, PROPS_NEXT));
-    let leaf = crit_leaf(&plus(&next, &V::Num(1)), &shapes.field(&fields, PROPS_INDEX), key, crit.tuple, crit.int);
-    match &leaf {
-        V::Ctor(tag, parts) if *tag == crit.adt && truth(&key_matches(&parts[LEAF_UNITS], key, crit.int)) => {
-            let number = field(&parts[LEAF_NUMBER], crit.magnitude);
-            bt_get(&plus(&number, &V::Num(1)), &shapes.field(&fields, PROPS_ENTRIES), &number, &shapes)
+    let next = crit.nat_of(item(&fields, PROPS_NEXT)?)?;
+    let leaf = crit_leaf(&plus(&next, &V::Num(1)), &shapes.field(&fields, PROPS_INDEX)?, key, crit.tuple, crit.int)?;
+    match look(&leaf)? {
+        V::Ctor(tag, parts) if *tag == crit.adt && truth(&key_matches(&parts[LEAF_UNITS], key, crit.int)?) => {
+            let number = field(&parts[LEAF_NUMBER], crit.magnitude)?;
+            bt_get(&plus(&number, &V::Num(1)), &shapes.field(&fields, PROPS_ENTRIES)?, &number, &shapes)
         }
-        _ => option(None),
+        _ => Ok(option(None)),
     }
 }
 
 /// Js.Runtime critSplit: the inner node of the bit of `place` and `threshold` that holds `t` and `leaf`, the leaf on
 /// the side of `key`'s own bit there, then `mask_value`.
-fn crit_split(t: V, key: &V, place: &V, threshold: &V, mask_value: &V, leaf: &V, shapes: &CritShapes) -> V {
+fn crit_split(t: V, key: &V, place: &V, threshold: &V, mask_value: &V, leaf: &V, shapes: &CritShapes) -> Result<V, Wanted> {
     let head = ctor(shapes.int, [place.clone(), V::Bool(false), threshold.clone()]);
-    let (zero, one) = if at_most(threshold, &crit_unit(key, place)) { (t, leaf.clone()) } else { (leaf.clone(), t) };
-    ctor(shapes.tuple, [list(&[head, zero, one, mask_value.clone()])])
+    let (zero, one) = if at_most(threshold, &crit_unit(key, place)?) { (t, leaf.clone()) } else { (leaf.clone(), t) };
+    Ok(ctor(shapes.tuple, [list(&[head, zero, one, mask_value.clone()])]))
 }
 
 /// The constructor tags, constant and field numbers Js.Runtime critOf reads and builds, which the program passes after
@@ -1703,12 +1824,12 @@ impl CritOfShapes {
     }
 
     /// Js.Runtime bitsOf: a `Value.int`'s magnitude, a `Value.boolean`'s one or zero, nanBits for any other value.
-    fn bits_of(&self, v: &V) -> V {
-        match v {
+    fn bits_of(&self, v: &V) -> Result<V, Wanted> {
+        Ok(match look(v)? {
             V::Ctor(tag, parts) if *tag == self.int => parts[INT_MAGNITUDE].clone(),
             V::Ctor(tag, parts) if *tag == self.boolean => V::Num(if truth(&parts[0]) { 1 } else { 0 }),
             _ => self.nan_bits.clone(),
-        }
+        })
     }
 }
 
@@ -1717,15 +1838,15 @@ impl CritOfShapes {
 /// read plus one (bitsOf, critUnit), zero past an end; at the first place the two differ (or the leaf's end) the mask
 /// is half the span critSpan finds, the doubling that brings both units to one value, and the threshold is the
 /// larger unit's multiple of the span plus the mask (critAt).
-fn crit_of(vs: &V, key: &V, i: &V, shapes: &CritOfShapes) -> V {
+fn crit_of(vs: &V, key: &V, i: &V, shapes: &CritOfShapes) -> Result<V, Wanted> {
     let (mut vs, mut i) = (vs.clone(), i.clone());
     let (a, span) = loop {
-        let b = crit_unit(key, &i);
-        let next = match &vs {
+        let b = crit_unit(key, &i)?;
+        let next = match look(&vs)? {
             V::Ctor(LIST_NIL, _) => break (b.clone(), crit_span(&b, &V::Num(0), &b)),
             V::Ctor(LIST_CONS, parts) => {
-                let a = plus(&shapes.bits_of(&parts[0]), &V::Num(1));
-                if !equal(&a, &b) {
+                let a = plus(&shapes.bits_of(&parts[0])?, &V::Num(1));
+                if !same(&a, &b) {
                     break (a.clone(), crit_span(&plus(&a, &b), &a, &b));
                 }
                 parts[1].clone()
@@ -1738,7 +1859,7 @@ fn crit_of(vs: &V, key: &V, i: &V, shapes: &CritOfShapes) -> V {
     let two = V::Num(2);
     let mask = over(&span, &two, false);
     let threshold = plus(&times(&over(&a, &span, false), &span), &mask);
-    V::Rec(Fields::of(Rc::from([(shapes.place, i), (shapes.mask, mask), (shapes.threshold, threshold)])))
+    Ok(V::Rec(Fields::of(Rc::from([(shapes.place, i), (shapes.mask, mask), (shapes.threshold, threshold)]))))
 }
 
 /// Js.Runtime critSpan from a span of one: the span doubled, and `a` and `b` halved, until they are equal or the
@@ -1751,7 +1872,7 @@ fn crit_span(fuel: &V, a: &V, b: &V) -> V {
             Some(rest) => rest,
             None => return span,
         };
-        if equal(&a, &b) {
+        if same(&a, &b) {
             return span;
         }
         a = over(&a, &two, false);
@@ -1762,16 +1883,16 @@ fn crit_span(fuel: &V, a: &V, b: &V) -> V {
 
 /// `unit_values` (uor-x's jet of Js.Values unitValues): each code unit of `units` as `Value.int unitBits false unit`,
 /// in order; `int` is the tag of `Value.int` and `unit_bits` Js.Constants unitBits.
-fn unit_values(units: &V, int: u32, unit_bits: &V) -> V {
+fn unit_values(units: &V, int: u32, unit_bits: &V) -> Result<V, Wanted> {
     let mut values = Vec::new();
     let mut cell = units.clone();
     loop {
-        let next = match &cell {
+        let next = match look(&cell)? {
             V::Ctor(LIST_CONS, parts) => {
                 values.push(ctor(int, [unit_bits.clone(), V::Bool(false), parts[0].clone()]));
                 parts[1].clone()
             }
-            V::Ctor(LIST_NIL, _) => return list(&values),
+            V::Ctor(LIST_NIL, _) => return Ok(list(&values)),
             _ => trap(),
         };
         cell = next;
@@ -1792,16 +1913,16 @@ fn text(v: &V) -> &Rc<Vec<u8>> {
 
 /// `glue` (uor-x's jet of core's Census glue): the strings of `parts` one after another. glue joins their UTF-8
 /// encodings pairwise (joinRounds) and decodes the whole, which, every part being a string, always decodes.
-fn glue(parts: &V) -> V {
+fn glue(parts: &V) -> Result<V, Wanted> {
     let mut out = Vec::new();
     let mut cell = parts;
     loop {
-        match cell {
+        match look(cell)? {
             V::Ctor(LIST_CONS, cons) => {
                 out.extend_from_slice(text(&cons[0]));
                 cell = &cons[1];
             }
-            V::Ctor(LIST_NIL, _) => return V::Str(Rc::new(out)),
+            V::Ctor(LIST_NIL, _) => return Ok(V::Str(Rc::new(out))),
             _ => trap(),
         }
     }
@@ -1810,8 +1931,8 @@ fn glue(parts: &V) -> V {
 /// `decimal` (uor-x's jet of core's Census decimal): the digits of `n` in `base` (Bits decimalBase), most significant
 /// first, each its glyph of `glyphs` (Bits decimalGlyphs; glyphAt gives none past the list), as decimalDigits finds
 /// them with `n + 1` units of fuel and glue joins them.
-fn decimal(n: &V, base: &V, glyphs: &V) -> V {
-    let glyphs = items(glyphs);
+fn decimal(n: &V, base: &V, glyphs: &V) -> Result<V, Wanted> {
+    let glyphs = items(glyphs)?;
     let glyph = |d: &V| -> Rc<Vec<u8>> {
         match small(d).and_then(|d| usize::try_from(d).ok()).and_then(|d| glyphs.get(d)) {
             Some(g) => text(g).clone(),
@@ -1834,7 +1955,7 @@ fn decimal(n: &V, base: &V, glyphs: &V) -> V {
     for digit in digits.iter().rev() {
         out.extend_from_slice(digit);
     }
-    V::Str(Rc::new(out))
+    Ok(V::Str(Rc::new(out)))
 }
 
 /// Bits bitsAnd, bitsOr and bitsXor: each of `width` places of `a` and `b` in `radix` (Bits binaryRadix) is one when
@@ -1858,9 +1979,9 @@ fn bitwise(op: BitOp, width: &V, a: &V, b: &V, radix: &V) -> V {
         rest = fewer;
         let (x, y) = (over(&a, radix, true), over(&b, radix, true));
         let set = match op {
-            BitOp::And => equal(&x, &one) && equal(&y, &one),
-            BitOp::Or => equal(&x, &one) || equal(&y, &one),
-            BitOp::Xor => !equal(&x, &y),
+            BitOp::And => same(&x, &one) && same(&y, &one),
+            BitOp::Or => same(&x, &one) || same(&y, &one),
+            BitOp::Xor => !same(&x, &y),
         };
         if set {
             out = plus(&out, &place);
@@ -1990,7 +2111,7 @@ impl Decimal {
         } else {
             round_ratio(&V::Bool(false), s, &self.pow10(&monus(&self.offset, j_off)), &self.binary64)
         };
-        equal(&read, bits)
+        same(&read, bits)
     }
 
     /// Js.Number normalizeDigits: `k` digits `s` that rounded up to `k + 1` lose their last, a zero.
@@ -2022,7 +2143,7 @@ fn shortest_go(fuel: &V, k: &V, bits: &V, num: &V, den: &V, n_off: &V, d: &Decim
         if d.round_trips(bits, &near, &j_off) {
             return d.normalize(&k, &near, &j_off);
         }
-        let other = if equal(&near, &fl) { plus(&fl, &V::Num(1)) } else { fl };
+        let other = if same(&near, &fl) { plus(&fl, &V::Num(1)) } else { fl };
         if !is_zero(&over(&sn, &sd, true)) && d.round_trips(bits, &other, &j_off) {
             return d.normalize(&k, &other, &j_off);
         }
@@ -2054,28 +2175,28 @@ const INT_MAGNITUDE: usize = 2;
 
 /// The first index of a Braun tree no walk reaches: two to the number of its levels, less one (a node at level `l`,
 /// from one, has an index below two to `l`, less one). It walks every node once, with a worklist, not the Rust stack.
-fn unreached(t: &V, shapes: &Shapes) -> V {
+fn unreached(t: &V, shapes: &Shapes) -> Result<V, Wanted> {
     let mut levels: usize = 0;
     let mut work = Vec::from([(t.clone(), 1usize)]);
     while let Some((node, level)) = work.pop() {
-        if let Some(fields) = shapes.fields(&node) {
+        if let Some(fields) = shapes.fields(&node)? {
             levels = levels.max(level);
             for at in [BT_ODD, BT_EVEN] {
-                if let Some(subtree) = item(fields, at) {
+                if let Some(subtree) = item(fields, at)? {
                     work.push((subtree, level + 1));
                 }
             }
         }
     }
     let levels = int(levels as i128);
-    minus(&power(&V::Num(2), &levels, &plus(&levels, &V::Num(1))), &V::Num(1))
+    Ok(minus(&power(&V::Num(2), &levels, &plus(&levels, &V::Num(1))), &V::Num(1)))
 }
 
 /// The items at indices `lo` .. `lo + count - 1` of the tree `t` that `keep` keeps, in order, each as `keep` gives it.
 /// Each index is walked as btGet walks it (with one more unit of fuel than the index); once one is missing the walk
 /// stops at the first index none reaches, which every later index is past, so a count past the tree costs no more
 /// than it.
-fn tree_items(count: &V, t: &V, lo: &V, shapes: &Shapes, keep: impl Fn(&V) -> Option<V>) -> Vec<V> {
+fn tree_items(count: &V, t: &V, lo: &V, shapes: &Shapes, keep: impl Fn(&V) -> Result<Option<V>, Wanted>) -> Result<Vec<V>, Wanted> {
     let mut kept = Vec::new();
     let (mut rest, mut i) = (count.clone(), lo.clone());
     let mut reach: Option<V> = None;
@@ -2087,34 +2208,36 @@ fn tree_items(count: &V, t: &V, lo: &V, shapes: &Shapes, keep: impl Fn(&V) -> Op
         if matches!(&reach, Some(end) if !below(&i, end)) {
             break;
         }
-        match bt_get(&plus(&i, &V::Num(1)), t, &i, shapes) {
-            V::Ctor(OPTION_SOME, found) => kept.extend(keep(&found[0])),
+        match bt_get(&plus(&i, &V::Num(1)), t, &i, shapes)? {
+            V::Ctor(OPTION_SOME, found) => kept.extend(keep(&found[0])?),
             _ => {
                 if reach.is_none() {
-                    reach = Some(unreached(t, shapes));
+                    reach = Some(unreached(t, shapes)?);
                 }
             }
         }
         i = plus(&i, &V::Num(1));
     }
-    kept
+    Ok(kept)
 }
 
 /// `units_in` (uor-x's jet of Js.Values unitsIn): the magnitudes of the `Value.int`s at indices `lo` ..
 /// `lo + count - 1` of the tree `t`, in order, in front of `acc`; an index unitAt finds no `Value.int` at gives none
 /// (`tree_items`).
-fn units_in(count: &V, t: &V, lo: &V, acc: &V, shapes: &Shapes, int_tag: u32) -> V {
-    let units = tree_items(count, t, lo, shapes, |found| match found {
-        V::Ctor(tag, fields) if *tag == int_tag => Some(fields[INT_MAGNITUDE].clone()),
-        _ => None,
-    });
-    before(&units, acc.clone())
+fn units_in(count: &V, t: &V, lo: &V, acc: &V, shapes: &Shapes, int_tag: u32) -> Result<V, Wanted> {
+    let units = tree_items(count, t, lo, shapes, |found| {
+        Ok(match look(found)? {
+            V::Ctor(tag, fields) if *tag == int_tag => Some(fields[INT_MAGNITUDE].clone()),
+            _ => None,
+        })
+    })?;
+    Ok(before(&units, acc.clone()))
 }
 
 /// `values_in` (uor-x's jet of Js.Values valuesIn): the values at indices `lo` .. `lo + count - 1` of the tree `t`, in
 /// order, in front of `acc`; an index btGet finds nothing at gives none (`tree_items`).
-fn values_in(count: &V, t: &V, lo: &V, acc: &V, shapes: &Shapes) -> V {
-    before(&tree_items(count, t, lo, shapes, |found| Some(found.clone())), acc.clone())
+fn values_in(count: &V, t: &V, lo: &V, acc: &V, shapes: &Shapes) -> Result<V, Wanted> {
+    Ok(before(&tree_items(count, t, lo, shapes, |found| Ok(Some(found.clone())))?, acc.clone()))
 }
 
 fn is_zero(v: &V) -> bool {
@@ -2583,62 +2706,62 @@ fn at(kind: u32, value: i128) -> V {
     int(if fixed(kind).is_some() { wrap(kind, value) } else { value })
 }
 
-fn items(v: &V) -> Vec<V> {
+fn items(v: &V) -> Result<Vec<V>, Wanted> {
     let mut out = Vec::new();
-    let mut cell = v.clone();
+    let mut cell = v;
     loop {
-        let next = match &cell {
-            V::Ctor(LIST_CONS, parts) => {
-                out.push(parts[0].clone());
-                parts[1].clone()
-            }
-            V::Ctor(LIST_NIL, _) => return out,
-            _ => trap(),
-        };
-        cell = next;
-    }
-}
-
-/// The cells of a list from position `start` on, read in place: a list is walked only as far as it is read.
-fn from(v: &V, start: usize) -> Option<&V> {
-    let mut cell = v;
-    for _ in 0..start {
-        match cell {
-            V::Ctor(LIST_CONS, parts) => cell = &parts[1],
-            V::Ctor(LIST_NIL, _) => return None,
-            _ => trap(),
-        }
-    }
-    Some(cell)
-}
-
-/// The first `count` items of the list `v`, or none when it is shorter.
-fn take(v: &V, count: usize) -> Option<Vec<V>> {
-    let mut out = Vec::new();
-    let mut cell = v;
-    while out.len() < count {
-        match cell {
+        match look(cell)? {
             V::Ctor(LIST_CONS, parts) => {
                 out.push(parts[0].clone());
                 cell = &parts[1];
             }
-            V::Ctor(LIST_NIL, _) => return None,
+            V::Ctor(LIST_NIL, _) => return Ok(out),
             _ => trap(),
         }
     }
-    Some(out)
 }
 
-fn count(v: &V) -> usize {
+/// The cells of a list from position `start` on, read in place: a list is walked only as far as it is read. The cell
+/// it gives is looked into.
+fn from(v: &V, start: usize) -> Result<Option<&V>, Wanted> {
+    let mut cell = look(v)?;
+    for _ in 0..start {
+        match cell {
+            V::Ctor(LIST_CONS, parts) => cell = look(&parts[1])?,
+            V::Ctor(LIST_NIL, _) => return Ok(None),
+            _ => trap(),
+        }
+    }
+    Ok(Some(cell))
+}
+
+/// The first `count` items of the list `v`, or none when it is shorter.
+fn take(v: &V, count: usize) -> Result<Option<Vec<V>>, Wanted> {
+    let mut out = Vec::new();
+    let mut cell = v;
+    while out.len() < count {
+        match look(cell)? {
+            V::Ctor(LIST_CONS, parts) => {
+                out.push(parts[0].clone());
+                cell = &parts[1];
+            }
+            V::Ctor(LIST_NIL, _) => return Ok(None),
+            _ => trap(),
+        }
+    }
+    Ok(Some(out))
+}
+
+fn count(v: &V) -> Result<usize, Wanted> {
     let mut n = 0;
     let mut cell = v;
     loop {
-        match cell {
+        match look(cell)? {
             V::Ctor(LIST_CONS, parts) => {
                 n += 1;
                 cell = &parts[1];
             }
-            V::Ctor(LIST_NIL, _) => return n,
+            V::Ctor(LIST_NIL, _) => return Ok(n),
             _ => trap(),
         }
     }
@@ -2673,8 +2796,8 @@ const UTF8_TAIL: u8 = 0b1000_0000;
 
 use format::program::operation;
 
-fn primitive(op: u32, kind: u32, v: &[V]) -> V {
-    match op {
+fn primitive(op: u32, kind: u32, v: &[V]) -> Result<V, Wanted> {
+    Ok(match op {
         // subtract: Nat stops at zero, Int does not, a fixed width wraps.
         operation::SUBTRACT => {
             if fixed(kind).is_some() {
@@ -2696,39 +2819,42 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         operation::QUOTIENT => if is_zero(&v[1]) { v[2].clone() } else { divide(&v[0], &v[1], false) },
         operation::REMAINDER => if is_zero(&v[1]) { v[2].clone() } else { divide(&v[0], &v[1], true) },
         operation::TO_NAT | operation::TO_INT => v[0].clone(),
-        operation::EQUAL => V::Bool(equal(&v[0], &v[1])),
+        operation::EQUAL => V::Bool(equal(&v[0], &v[1])?),
         operation::APPEND => match &v[0] {
             V::Bytes(left) => {
                 let mut out = (**left).clone();
                 out.extend_from_slice(bytes(&v[1]));
                 V::Bytes(Rc::new(out))
             }
-            _ => before(&items(&v[0]), v[1].clone()),
+            _ => before(&items(&v[0])?, v[1].clone()),
         },
         operation::LENGTH => int(match &v[0] {
             V::Bytes(b) => b.len() as i128,
             // String.length counts characters: every byte that does not continue one.
             V::Str(text) => text.iter().filter(|byte| (**byte & UTF8_TAIL_MASK) != UTF8_TAIL).count() as i128,
-            _ => count(&v[0]) as i128,
+            _ => count(&v[0])? as i128,
         }),
         operation::INDEX => {
             let i = small(&v[1]).unwrap_or(-1);
             match &v[0] {
                 V::Bytes(b) => option(if i >= 0 && i < b.len() as i128 { Some(V::Num(i64::from(b[i as usize]))) } else { None }),
-                _ => option(match usize::try_from(i).ok().and_then(|i| from(&v[0], i)) {
-                    Some(V::Ctor(LIST_CONS, parts)) => Some(parts[0].clone()),
-                    _ => None,
+                _ => option(match usize::try_from(i).ok() {
+                    Some(i) => match from(&v[0], i)? {
+                        Some(V::Ctor(LIST_CONS, parts)) => Some(parts[0].clone()),
+                        _ => None,
+                    },
+                    None => None,
                 }),
             }
         }
         operation::SLICE => {
             let (start, count) = match (small(&v[1]), small(&v[2])) {
                 (Some(s), Some(c)) => (s, c),
-                _ => return option(None),
+                _ => return Ok(option(None)),
             };
             let end = match start.checked_add(count) {
                 Some(end) => end,
-                None => return option(None),
+                None => return Ok(option(None)),
             };
             match &v[0] {
                 V::Bytes(b) => option(match (size(start), size(count), size(end)) {
@@ -2736,7 +2862,10 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
                     _ => None,
                 }),
                 _ => option(match (size(start), size(count)) {
-                    (Some(s), Some(c)) => from(&v[0], s).and_then(|rest| take(rest, c)).map(|part| list(&part)),
+                    (Some(s), Some(c)) => match from(&v[0], s)? {
+                        Some(rest) => take(rest, c)?.map(|part| list(&part)),
+                        None => None,
+                    },
                     _ => None,
                 }),
             }
@@ -2787,29 +2916,29 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         operation::SHA512 => V::Bytes(Rc::new(sha512(bytes(&v[0])).to_vec())),
         operation::POWER => power(&v[0], &v[1], &v[2]),
         operation::BITS => bits(&v[0], &v[1]),
-        operation::CELLS_GET => cells_get(&v[0], &v[1]),
-        operation::CELLS_SET => cells_set(&v[0], &v[1], &v[2], tag(&v[3])),
-        operation::CELLS_PUT => cells_put(&v[0], &v[1], &v[2]),
-        operation::LIST_PUT => list_put(&v[0], &v[1], &v[2]),
-        operation::PROP_ENTRY => prop_entry(&v[0], &v[1], &v[2..]),
-        operation::BT_LIST => bt_list(&v[0], &v[1], &Shapes::of(&v[2..])),
-        operation::BT_CONS => bt_cons(&v[0], &v[1], &v[2], &Shapes::of(&v[3..])),
-        operation::VALUES_IN => values_in(&v[0], &v[1], &v[2], &v[3], &Shapes::of(&v[4..])),
-        operation::PROP_GOT => prop_got(&v[0], &v[1], &v[2], &v[3..]),
+        operation::CELLS_GET => cells_get(&v[0], &v[1])?,
+        operation::CELLS_SET => cells_set(&v[0], &v[1], &v[2], tag(&v[3]))?,
+        operation::CELLS_PUT => cells_put(&v[0], &v[1], &v[2])?,
+        operation::LIST_PUT => list_put(&v[0], &v[1], &v[2])?,
+        operation::PROP_ENTRY => prop_entry(&v[0], &v[1], &v[2..])?,
+        operation::BT_LIST => bt_list(&v[0], &v[1], &Shapes::of(&v[2..]))?,
+        operation::BT_CONS => bt_cons(&v[0], &v[1], &v[2], &Shapes::of(&v[3..]))?,
+        operation::VALUES_IN => values_in(&v[0], &v[1], &v[2], &v[3], &Shapes::of(&v[4..]))?,
+        operation::PROP_GOT => prop_got(&v[0], &v[1], &v[2], &v[3..])?,
         operation::TEXT_UNITS => text_units(&v[0], &Utf8::of(&v[1..])),
-        operation::STRING_OF => string_of(&v[0], &v[1..]),
-        operation::CODES_EQ => codes_eq(&v[0], &v[1]),
-        operation::WALK_CHAIN => walk_chain(&v[0], &v[1], &v[2], &v[3], &v[4], &v[5..]),
-        operation::WALK_ENTRY => walk_entry(&v[0], &v[1], &v[2], &v[3], &v[4..]),
-        operation::WALK_ENTRY_AT => walk_entry_at(&v[0], &v[1], &v[2], &v[3], &v[4], &v[5..]),
-        operation::CALLEE_OF => callee_of(&v[0], &v[1], &v[2..]),
+        operation::STRING_OF => string_of(&v[0], &v[1..])?,
+        operation::CODES_EQ => codes_eq(&v[0], &v[1])?,
+        operation::WALK_CHAIN => walk_chain(&v[0], &v[1], &v[2], &v[3], &v[4], &v[5..])?,
+        operation::WALK_ENTRY => walk_entry(&v[0], &v[1], &v[2], &v[3], &v[4..])?,
+        operation::WALK_ENTRY_AT => walk_entry_at(&v[0], &v[1], &v[2], &v[3], &v[4], &v[5..])?,
+        operation::CALLEE_OF => callee_of(&v[0], &v[1], &v[2..])?,
         operation::NUMBER_INDEX => number_index(&v[0], &v[1..]),
-        operation::PICK => pick(&v[0], &v[1], &v[2], tag(&given(v, 3))),
-        operation::BT_GET => bt_get(&v[0], &v[1], &v[2], &Shapes::of(&v[3..])),
-        operation::BT_SET => bt_set(&v[0], &v[1], &v[2], &v[3], &Shapes::of(&v[4..])),
-        operation::BT_OF => bt_of(&v[0], &v[1], &Shapes::of(&v[2..])),
+        operation::PICK => pick(&v[0], &v[1], &v[2], tag(&given(v, 3)))?,
+        operation::BT_GET => bt_get(&v[0], &v[1], &v[2], &Shapes::of(&v[3..]))?,
+        operation::BT_SET => bt_set(&v[0], &v[1], &v[2], &v[3], &Shapes::of(&v[4..]))?,
+        operation::BT_OF => bt_of(&v[0], &v[1], &Shapes::of(&v[2..]))?,
         operation::LEX_STRING => lex_string(bytes(&v[0]), &Lexical::of(&v[1..])),
-        operation::FIND_BODY => find_body(&v[0], &v[1], tag(&v[2])),
+        operation::FIND_BODY => find_body(&v[0], &v[1], tag(&v[2]))?,
         operation::FLOAT_ADD => float::arithmetic(float::Arithmetic::Add, v),
         operation::FLOAT_SUB => float::arithmetic(float::Arithmetic::Sub, v),
         operation::FLOAT_MUL => float::arithmetic(float::Arithmetic::Mul, v),
@@ -2823,16 +2952,16 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         operation::FLOAT_FIELD => float::field(&v[0], &v[1], &v[2]),
         operation::ROUND_RATIO => round_ratio(&v[0], &v[1], &v[2], &Binary64::of(&v[3..])),
         operation::UTF8_UNITS => utf8_units(&v[0], bytes(&v[1]), &v[2], &Utf8::of(&v[3..])),
-        operation::KEY_MATCHES => key_matches(&v[0], &v[1], tag(&given(v, 2))),
+        operation::KEY_MATCHES => key_matches(&v[0], &v[1], tag(&given(v, 2)))?,
         operation::SHORTEST_GO => shortest_go(&v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &Decimal::of(&v[6..])),
-        operation::CRIT_LEAF => crit_leaf(&v[0], &v[1], &v[2], tag(&given(v, 3)), tag(&given(v, 4))),
-        operation::CRIT_INSERT => crit_insert(&v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &CritShapes::of(&v[8..])),
-        operation::UNITS_IN => units_in(&v[0], &v[1], &v[2], &v[3], &Shapes::of(&v[4..]), tag(&given(v, 6))),
-        operation::CRIT_OF => crit_of(&v[0], &v[1], &v[2], &CritOfShapes::of(&v[3..])),
-        operation::UNIT_VALUES => unit_values(&v[0], tag(&given(v, 1)), &given(v, 2)),
+        operation::CRIT_LEAF => crit_leaf(&v[0], &v[1], &v[2], tag(&given(v, 3)), tag(&given(v, 4)))?,
+        operation::CRIT_INSERT => crit_insert(&v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &CritShapes::of(&v[8..]))?,
+        operation::UNITS_IN => units_in(&v[0], &v[1], &v[2], &v[3], &Shapes::of(&v[4..]), tag(&given(v, 6)))?,
+        operation::CRIT_OF => crit_of(&v[0], &v[1], &v[2], &CritOfShapes::of(&v[3..]))?,
+        operation::UNIT_VALUES => unit_values(&v[0], tag(&given(v, 1)), &given(v, 2))?,
         operation::NAT_AT => nat_at(&v[0], &v[1], &given(v, 2)),
-        operation::GLUE => glue(&v[0]),
-        operation::DECIMAL => decimal(&v[0], &given(v, 1), &given(v, 2)),
+        operation::GLUE => glue(&v[0])?,
+        operation::DECIMAL => decimal(&v[0], &given(v, 1), &given(v, 2))?,
         operation::DECIMAL_CODES => decimal_codes(&v[0], &given(v, 1), &given(v, 2)),
         operation::BITS_AND => bitwise(BitOp::And, &v[0], &v[1], &v[2], &given(v, 3)),
         operation::BITS_OR => bitwise(BitOp::Or, &v[0], &v[1], &v[2], &given(v, 3)),
@@ -2844,7 +2973,7 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         operation::FLOAT_NEGATIVE => V::Bool(float::negative(&v[0], &v[1], &v[2])),
         operation::FLOAT_KEY => float::key(&v[0], &v[1], &v[2]),
         _ => trap(),
-    }
+    })
 }
 
 // ---- FIPS 180-4 (August 2015): SHA-256 (6.2) and SHA-512 (6.4), the message padded as 5.1.1 and 5.1.2 say.
@@ -3005,26 +3134,28 @@ fn sha512(message: &[u8]) -> [u8; SHA512_BYTES] {
 }
 
 /// The field numbered `name` of the record `v`.
-fn field(v: &V, name: u32) -> V {
+fn field(v: &V, name: u32) -> Result<V, Wanted> {
     match v {
         V::Rec(fields) => match fields.iter().find(|f| f.0 == name) {
-            Some(f) => f.1.clone(),
+            Some(f) => Ok(f.1.clone()),
             None => trap(),
         },
+        V::Lazy(lazy) => field(supplied(lazy)?, name),
         _ => trap(),
     }
 }
 
-/// The value of a strict node whose parts are `values` from `from` on, which it takes off.
-fn finish(n: &Node, values: &mut Vec<V>, from: usize) -> V {
+/// The value of a strict node whose parts are `values` from `from` on, which it takes off; or, with nothing taken
+/// off, the value held elsewhere it looks into first.
+fn finish(n: &Node, values: &mut Vec<V>, from: usize) -> Result<V, Wanted> {
     match n.kind {
-        CONSTRUCTOR => return V::Ctor(n.x, Items::of(values.drain(from..).collect())),
-        RECORD => return V::Rec(Fields::of(values.drain(from..).enumerate().map(|(i, value)| (aux(n.x + (field::WORDS * i + field::NAME) as u32), value)).collect())),
+        CONSTRUCTOR => return Ok(V::Ctor(n.x, Items::of(values.drain(from..).collect()))),
+        RECORD => return Ok(V::Rec(Fields::of(values.drain(from..).enumerate().map(|(i, value)| (aux(n.x + (field::WORDS * i + field::NAME) as u32), value)).collect()))),
         _ => {}
     }
-    let value = operate(n, &values[from..]);
+    let value = operate(n, &values[from..])?;
     values.truncate(from);
-    value
+    Ok(value)
 }
 
 /// The part `part` of a primitive node's x (format.json `program.primitive`): its x is cut into `primitive::PARTS`
@@ -3035,26 +3166,27 @@ fn share(x: u32, part: u32) -> u32 {
 }
 
 /// The value of a strict node that neither builds a constructor nor a record, from its parts.
-fn operate(n: &Node, v: &[V]) -> V {
-    match n.kind {
-        PROJECT => field(&v[0], n.x),
-        FIRST | SECOND => match &v[0] {
+fn operate(n: &Node, v: &[V]) -> Result<V, Wanted> {
+    Ok(match n.kind {
+        PROJECT => field(&v[0], n.x)?,
+        FIRST | SECOND => match look(&v[0])? {
             V::Ctor(PROD_MK, items) => items[(n.kind - FIRST) as usize].clone(),
             _ => trap(),
         },
         NOT => V::Bool(!truth(&v[0])),
         ADD => plus(&v[0], &v[1]),
-        BEQ => V::Bool(equal(&v[0], &v[1])),
+        BEQ => V::Bool(equal(&v[0], &v[1])?),
         BLE => V::Bool(order(&v[0], &v[1]) != Ordering::Greater),
         BLT => V::Bool(order(&v[0], &v[1]) == Ordering::Less),
-        PRIMITIVE => primitive(share(n.x, primitive::OPERATION), share(n.x, primitive::RESULT), v),
+        PRIMITIVE => primitive(share(n.x, primitive::OPERATION), share(n.x, primitive::RESULT), v)?,
         _ => trap(),
-    }
+    })
 }
 
 /// The branch of a match that takes `value`: its body, with its binders set in `here`, the slots of the call it is
-/// in. A constructor's items move into their binders when nothing else holds them.
-fn branch(n: &Node, value: V, here: &mut [V]) -> u32 {
+/// in. A constructor's items move into their binders when nothing else holds them. A lazy value is matched as the
+/// value supplied for it; one not supplied yet is given back, with nothing set, with what the match waits for.
+fn branch(n: &Node, value: V, here: &mut [V]) -> Result<u32, (Wanted, V)> {
     for i in 0..n.z {
         let at = n.y + branch::WORDS as u32 * i;
         let part = |p: usize| aux(at + p as u32);
@@ -3064,6 +3196,12 @@ fn branch(n: &Node, value: V, here: &mut [V]) -> u32 {
             V::Big(k) => tag == NAT_SUCC && !k.neg,
             V::Bool(b) => tag == if *b { BOOL_TRUE } else { BOOL_FALSE },
             V::Ctor(t, _) => *t == tag,
+            V::Lazy(lazy) => {
+                return match supplied(lazy) {
+                    Ok(supplied) => branch(n, supplied.clone(), here),
+                    Err(wanted) => Err((wanted, value)),
+                }
+            }
             _ => false,
         };
         if !taken {
@@ -3081,7 +3219,7 @@ fn branch(n: &Node, value: V, here: &mut [V]) -> u32 {
             },
             _ => trap(),
         }
-        return body;
+        return Ok(body);
     }
     trap()
 }
@@ -3100,7 +3238,8 @@ enum Frame {
 }
 
 /// The value of node `index` when it is a leaf, which needs no frame: a variable of `here`, the slots of the call it
-/// is in, a field of one (read in place, with no copy of the record), or a constant.
+/// is in, a field of one (read in place, with no copy of the record), or a constant. A field of a value held
+/// elsewhere and not supplied yet is not a leaf: the machine evaluates it as a node, and stops there.
 fn leaf(index: u32, here: &mut [V]) -> Option<V> {
     let n = node(index);
     let value = match n.kind {
@@ -3108,7 +3247,7 @@ fn leaf(index: u32, here: &mut [V]) -> Option<V> {
         NUM | BYTES | STRING => constant(index, &n),
         BOOL => V::Bool(n.x != 0),
         UNIT => V::Unit,
-        PROJECT => field_of_variable(&n, here)?,
+        PROJECT => field_of_variable(&n, here)?.ok()?,
         _ => return None,
     };
     #[cfg(feature = "profile")]
@@ -3124,7 +3263,7 @@ fn read(n: &Node, here: &mut [V]) -> V {
 
 /// The value of the PROJECT node `n` when it reads a field of a variable of `here`, in place; none for a field of
 /// any other part.
-fn field_of_variable(n: &Node, here: &[V]) -> Option<V> {
+fn field_of_variable(n: &Node, here: &[V]) -> Option<Result<V, Wanted>> {
     let record = node(n.y);
     if record.kind != VAR {
         return None;
@@ -3134,10 +3273,12 @@ fn field_of_variable(n: &Node, here: &[V]) -> Option<V> {
     Some(field(&here[record.x as usize], n.x))
 }
 
-/// What runs after a deciding node's first part: the node to evaluate next, or the node's value.
+/// What runs after a deciding node's first part: the node to evaluate next, or the node's value; or, for a match on
+/// a value held elsewhere and not supplied yet, that value, given back, and what the match waits for.
 enum Next {
     Eval(u32),
     Done(V),
+    Wait(Wanted, V),
 }
 
 /// The deciding node `n` (IF, LET, MATCH, AND, OR) once its first part is `value`, in `here`.
@@ -3152,7 +3293,10 @@ fn decide(n: &Node, value: V, here: &mut [V]) -> Next {
             here[n.x as usize] = value;
             Next::Eval(n.z)
         }
-        _ => Next::Eval(branch(n, value, here)),
+        _ => match branch(n, value, here) {
+            Ok(body) => Next::Eval(body),
+            Err((wanted, value)) => Next::Wait(wanted, value),
+        },
     }
 }
 
@@ -3170,35 +3314,59 @@ fn leaves(parts: &Parts, mut done: u32, here: &mut [V], values: &mut Vec<V>) -> 
     done
 }
 
-/// A machine between runs: one about to enter its first call, or one stopped at a call of a function whose code is
-/// not linked yet. It holds `run`'s stacks and the call it enters next, which is all it needs to go on: a machine
-/// stops only on entering a call, so the node it evaluates next is the callee's body, which it reads then, and it
-/// holds no value yet.
+/// A machine between runs: one about to enter its first call, or one stopped before a step it cannot take yet, with
+/// nothing of that step done: a call of a function whose code is not linked yet, or a look into a value held
+/// elsewhere that the host has not supplied yet. It holds `run`'s stacks and the step it takes next (`Resume`), which
+/// is all it needs to go on.
 struct Machine {
     /// What is left to do once each node in progress has its value (`Frame`).
     stack: Vec<Frame>,
     /// The slots of every call in progress, each call's from its base on.
     slots: Vec<V>,
-    /// The values of the parts strict nodes have evaluated; the call's arguments lie on it from `call.1` on.
+    /// The values of the parts strict nodes have evaluated.
     values: Vec<V>,
     /// Where the slots of the call in progress begin.
     base: usize,
-    /// The call it enters next: the function, and where its arguments begin on `values`.
-    call: (u32, usize),
+    /// The step it takes next.
+    next: Resume,
+}
+
+/// The step a machine takes when it runs again.
+enum Resume {
+    /// Enter function `f` on the arguments on `values` from `from` on: the node it evaluates next is the callee's
+    /// body, which it reads then.
+    Enter(u32, usize),
+    /// Finish the strict node `index`, whose parts lie on `values` from `from` on (`finish`).
+    Finish(u32, u32),
+    /// Give `value`, the value of the node just evaluated, to the frame on top of the stack (a match waiting on it,
+    /// `Frame::After`), or end the run with it when there is none.
+    Give(V),
 }
 
 impl Machine {
     /// A machine that calls `f` on `args` first.
     fn calling(f: u32, args: Vec<V>) -> Machine {
-        Machine { stack: Vec::new(), slots: Vec::new(), values: args, base: 0, call: (f, 0) }
+        Machine { stack: Vec::new(), slots: Vec::new(), values: args, base: 0, next: Resume::Enter(f, 0) }
     }
 }
 
-/// What a run comes to: the value of the machine's first call, or the machine, stopped at a call of a function whose
-/// code is not linked yet (`Machine::call`).
+/// What a stopped machine waits for: the code of a function, or the value of a κ.
+enum Missing {
+    Code(u32),
+    Value(Wanted),
+}
+
+/// What a run comes to: the value of the machine's first call, or the machine, stopped for what it is missing.
 enum Ran {
     Done(V),
-    Stopped(Machine),
+    Stopped(Machine, Missing),
+}
+
+/// A machine stopped for what is `missing`: out of line, so the loop's steps carry none of it.
+#[cold]
+#[inline(never)]
+fn stopped(machine: Machine, missing: Missing) -> Ran {
+    Ran::Stopped(machine, missing)
 }
 
 /// The machine: a loop over an explicit stack, as the reference evaluator's is, so a model's recursion depth is
@@ -3208,7 +3376,13 @@ enum Ran {
 /// from its base on (`enter`), so a frame holds no scope of its own. The loop works on its own locals, taken out of
 /// `machine` and put back in it only when it stops, so a step costs what it would with no machine to stop.
 fn run(machine: Machine) -> Ran {
-    let Machine { mut stack, mut slots, mut values, mut base, call } = machine;
+    let Machine { mut stack, mut slots, mut values, mut base, next } = machine;
+    // Stop, to take the step `$next` when the machine is resumed, for what is `$missing`.
+    macro_rules! stop {
+        ($next:expr, $missing:expr) => {
+            return stopped(Machine { stack, slots, values, base, next: $next }, $missing)
+        };
+    }
     // Enter function `$f` on the arguments on `values` from `$from` on, giving its body; or stop before it, with
     // nothing changed, when its code is not linked yet, to enter it when the machine is resumed.
     macro_rules! enter_or_stop {
@@ -3216,16 +3390,29 @@ fn run(machine: Machine) -> Ran {
             let (f, from) = ($f, $from);
             match enter(f, &mut values, from, &mut slots, &mut base, &mut stack) {
                 Some(body) => body,
-                None => return Ran::Stopped(Machine { stack, slots, values, base, call: (f, from) }),
+                None => stop!(Resume::Enter(f, from), Missing::Code(f)),
             }
         }};
     }
-    let mut index = enter_or_stop!(call.0, call.1);
-    let mut value = V::Unit;
-    let mut down = true;
+    // Finish the strict node `$at`, `$n`, whose parts lie on `values` from `$from` on, giving its value; or stop
+    // before it, with nothing changed, when it looks into a value not supplied yet, to finish it when resumed.
+    macro_rules! finish_or_stop {
+        ($at:expr, $n:expr, $from:expr) => {{
+            let (at, from) = ($at, $from);
+            match finish($n, &mut values, from as usize) {
+                Ok(value) => value,
+                Err(wanted) => stop!(Resume::Finish(at, from), Missing::Value(wanted)),
+            }
+        }};
+    }
+    let (mut index, mut value, mut down) = match next {
+        Resume::Enter(f, from) => (enter_or_stop!(f, from), V::Unit, true),
+        Resume::Finish(at, from) => (at, finish_or_stop!(at, &node(at), from), false),
+        Resume::Give(value) => (0, value, false),
+    };
     loop {
-        // A strict node whose parts are all on the value stack, from `from` on.
-        let mut complete: Option<(Node, u32)> = None;
+        // A strict node whose parts are all on the value stack, from `from` on: its index, the node and `from`.
+        let mut complete: Option<(u32, Node, u32)> = None;
         if down {
             down = false;
             #[cfg(feature = "profile")]
@@ -3246,6 +3433,10 @@ fn run(machine: Machine) -> Ran {
                                 down = true;
                             }
                             Next::Done(v) => value = v,
+                            Next::Wait(wanted, v) => {
+                                stack.push(Frame::After { index });
+                                stop!(Resume::Give(v), Missing::Value(wanted));
+                            }
                         },
                         None => {
                             stack.push(Frame::After { index });
@@ -3254,8 +3445,17 @@ fn run(machine: Machine) -> Ran {
                         }
                     }
                 }
-                // A field of a variable's record is read in place, with no frame and no copy of the record.
-                PROJECT if node(n.y).kind == VAR => value = field_of_variable(&n, &slots[base..]).unwrap_or_else(|| trap()),
+                // A field of a variable's record is read in place, with no frame and no copy of the record. A record
+                // held elsewhere and not supplied yet is the node's one part, on the value stack, until it is.
+                PROJECT if node(n.y).kind == VAR => match field_of_variable(&n, &slots[base..]) {
+                    Some(Ok(v)) => value = v,
+                    Some(Err(wanted)) => {
+                        let from = values.len() as u32;
+                        values.push(slots[base + node(n.y).x as usize].clone());
+                        stop!(Resume::Finish(index, from), Missing::Value(wanted));
+                    }
+                    None => trap(),
+                },
                 _ => {
                     let parts = Parts::of(&n);
                     let from = values.len() as u32;
@@ -3274,7 +3474,7 @@ fn run(machine: Machine) -> Ran {
                             }
                         }
                     } else {
-                        complete = Some((n, from));
+                        complete = Some((index, n, from));
                     }
                 }
             }
@@ -3294,7 +3494,7 @@ fn run(machine: Machine) -> Ran {
                         stack.push(Frame::Parts { index: at, from });
                         down = true;
                     } else {
-                        complete = Some((n, from));
+                        complete = Some((at, n, from));
                     }
                 }
                 Frame::Keep { function } => kept().results[function as usize] = Some(value.clone()),
@@ -3310,17 +3510,21 @@ fn run(machine: Machine) -> Ran {
                             down = true;
                         }
                         Next::Done(v) => value = v,
+                        Next::Wait(wanted, v) => {
+                            stack.push(Frame::After { index: at });
+                            stop!(Resume::Give(v), Missing::Value(wanted));
+                        }
                     }
                 }
             }
         }
-        if let Some((n, from)) = complete {
+        if let Some((at, n, from)) = complete {
             if n.kind == CALL {
                 // A call runs the definition's body on its own slots.
                 index = enter_or_stop!(n.x, from as usize);
                 down = true;
             } else {
-                value = finish(&n, &mut values, from as usize);
+                value = finish_or_stop!(at, &n, from);
             }
         }
     }
@@ -3363,14 +3567,19 @@ fn start(f: u32, args: Vec<V>) -> Ran {
 /// Bytes handed to the host: they stay where they are, and their place is `offset << 32 | length`, two wasm32
 /// addresses in one u64 (the `hologram:guest/core-wasm` ABI).
 fn hand(bytes: Vec<u8>) -> u64 {
-    let at = bytes.as_ptr() as u32;
-    let len = bytes.len() as u32;
+    let at = place(&bytes);
     core::mem::forget(bytes);
-    ((at as u64) << u32::BITS) | len as u64
+    at
 }
 
-// ---- Code on demand: a run stops at a call of a function whose code is not linked yet, and the host links it and
-// resumes the run (`holo_wants`, `holo_link`, `holo_resume`).
+/// The place of `bytes` in this guest's memory, as `hand` gives it.
+fn place(bytes: &[u8]) -> u64 {
+    ((bytes.as_ptr() as u32 as u64) << u32::BITS) | bytes.len() as u32 as u64
+}
+
+// ---- Code and values on demand: a run stops at a call of a function whose code is not linked yet, or before it
+// looks into a value held elsewhere that is not supplied yet, and the host links the code or supplies the value and
+// resumes the run (`holo_wants`, `holo_link`, `holo_needs`, `holo_supply`, `holo_resume`).
 
 /// What the export that started a run does with the value of the run's first call once it has it: `holo_run`
 /// answers with it; `holo_step` holds it as the session's initial state and then runs the step on it and the
@@ -3383,22 +3592,36 @@ enum Then {
     State,
 }
 
-/// The run that stopped for code and what is to be done with its value, until `holo_resume` takes it.
-static mut STOPPED: Option<(Machine, Then)> = None;
+/// The run that stopped, what it waits for, and what is to be done with its value, until `holo_resume` takes it.
+static mut STOPPED: Option<(Machine, Missing, Then)> = None;
 
-/// What `holo_run`, `holo_step`, `holo_state` and `holo_resume` return when the run stops for code: no place, as `holo_wants`
-/// then says.
-const STOPPED_FOR_CODE: u64 = 0;
+/// What `holo_run`, `holo_step`, `holo_state` and `holo_resume` return when the run stops: no place, as
+/// `holo_wants` or `holo_needs` then says.
+const STOPPED_RUN: u64 = 0;
+
+/// What the stopped run waits for, if a run is stopped.
+fn missing() -> Option<&'static Missing> {
+    // SAFETY: a guest is single-threaded, and `STOPPED` changes only in `settle` and `holo_resume`.
+    unsafe { (*core::ptr::addr_of!(STOPPED)).as_ref().map(|(_, missing, _)| missing) }
+}
 
 /// Go on with the run `ran` of an export: when it has its value, do with it what `then` says and return what the
-/// export returns; when it stopped for code, keep it to resume and return `STOPPED_FOR_CODE`.
+/// export returns; when it stopped, keep it to resume and return `STOPPED_RUN`. A value that is held elsewhere and
+/// not supplied yet is waited for as a stopped run's.
 fn settle(ran: Ran, then: Then) -> u64 {
     let value = match ran {
+        Ran::Done(V::Lazy(lazy)) => match supplied(&lazy) {
+            Ok(value) => value.clone(),
+            Err(wanted) => {
+                let giving = Machine { stack: Vec::new(), slots: Vec::new(), values: Vec::new(), base: 0, next: Resume::Give(V::Lazy(lazy)) };
+                return settle(Ran::Stopped(giving, Missing::Value(wanted)), then);
+            }
+        },
         Ran::Done(value) => value,
-        Ran::Stopped(machine) => {
+        Ran::Stopped(machine, missing) => {
             // SAFETY: a guest is single-threaded.
-            unsafe { STOPPED = Some((machine, then)) };
-            return STOPPED_FOR_CODE;
+            unsafe { STOPPED = Some((machine, missing, then)) };
+            return STOPPED_RUN;
         }
     };
     match then {
@@ -3415,22 +3638,49 @@ fn settle(ran: Ran, then: Then) -> u64 {
     }
 }
 
-/// Refuse to start a run while another is stopped for code: the host links and resumes it first.
+/// Refuse to start a run while another is stopped: the host links or supplies what it waits for and resumes it first.
 fn idle() {
-    // SAFETY: a guest is single-threaded.
-    if unsafe { (*core::ptr::addr_of!(STOPPED)).is_some() } {
+    if missing().is_some() {
         trap();
     }
 }
 
-/// The function a stopped run waits for, as its index plus one; 0 when no run is stopped, and the last call of
-/// `holo_run`, `holo_step`, `holo_state` or `holo_resume` returned the run's result.
+/// The function a stopped run waits for, as its index plus one; 0 when no run is stopped for code, and when the last
+/// call of `holo_run`, `holo_step`, `holo_state` or `holo_resume` returned the run's result.
 #[no_mangle]
 pub extern "C" fn holo_wants() -> u32 {
-    // SAFETY: a guest is single-threaded.
-    match unsafe { &*core::ptr::addr_of!(STOPPED) } {
-        Some((machine, _)) => machine.call.0 + 1,
-        None => 0,
+    match missing() {
+        Some(Missing::Code(f)) => f + 1,
+        _ => 0,
+    }
+}
+
+/// The κ of the value a stopped run waits for: `offset << 32 | length` of its raw digest (format.json
+/// `skeleton.bytes` of them) in this guest's memory; 0 when no run is stopped for a value. At most one of
+/// `holo_wants` and `holo_needs` is not 0.
+#[no_mangle]
+pub extern "C" fn holo_needs() -> u64 {
+    match missing() {
+        Some(Missing::Value(Wanted(lazy))) => place(&lazy.kappa),
+        _ => 0,
+    }
+}
+
+/// Supply the value a stopped run waits for (`holo_needs`): the fragment of `length` bytes the host wrote at `offset`
+/// (which `holo_alloc` gave it), a state of this program (`state.rs`; one of another program is a trap) whose value,
+/// a constructor, a record or a list, is the one the κ names. Every lazy value of that κ is that value from then on.
+/// The host checks the fragment against its κ; `holo_resume` then goes on with the run. A trap when no run waits for
+/// a value.
+#[no_mangle]
+pub extern "C" fn holo_supply(offset: u32, length: u32) {
+    program();
+    let lazy = match missing() {
+        Some(Missing::Value(Wanted(lazy))) => lazy.clone(),
+        _ => trap(),
+    };
+    let value = state::read(&written(offset, length), &program_digest());
+    if !matches!(value, V::Ctor(..) | V::Rec(..)) || lazy.value.set(value).is_err() {
+        trap();
     }
 }
 
@@ -3442,20 +3692,19 @@ pub extern "C" fn holo_link(offset: u32, length: u32) {
     apply(&written(offset, length));
 }
 
-/// Resume the run stopped for code: returns what the call that started it (`holo_run`, `holo_step` or `holo_state`)
-/// would have, or `STOPPED_FOR_CODE` again when it stops at another function whose code is not linked. A trap when no
-/// run is stopped.
+/// Resume the stopped run: returns what the call that started it (`holo_run`, `holo_step` or `holo_state`) would
+/// have, or `STOPPED_RUN` again when it stops for more code or another value. A trap when no run is stopped.
 #[no_mangle]
 pub extern "C" fn holo_resume() -> u64 {
     // SAFETY: a guest is single-threaded.
     match unsafe { (*core::ptr::addr_of_mut!(STOPPED)).take() } {
-        Some((machine, then)) => settle(run(machine), then),
+        Some((machine, _, then)) => settle(run(machine), then),
         None => trap(),
     }
 }
 
 /// Run the request at `offset` (`hologram:guest/core-wasm@1`). Returns `offset << 32 | length` of the response, or
-/// `STOPPED_FOR_CODE` when the run stops for code.
+/// `STOPPED_RUN` when the run stops.
 #[no_mangle]
 pub extern "C" fn holo_run(offset: u32, length: u32) -> u64 {
     program();
@@ -3494,9 +3743,12 @@ fn session_function(at: usize) -> u32 {
 }
 
 /// The digest of the program a state belongs to: SHA-256 of the program's words and pool, as the linker placed them
-/// (a program's link patches do not change it).
+/// (a program's link patches do not change it). Worked out once: every fragment a run is supplied is checked by it.
 fn program_digest() -> [u8; SHA256_BYTES] {
-    state::program_digest(program_bytes())
+    static mut DIGEST: Option<[u8; SHA256_BYTES]> = None;
+    // SAFETY: a guest is single-threaded, and no reference to `DIGEST` outlives this call.
+    let digest = unsafe { &mut *core::ptr::addr_of_mut!(DIGEST) };
+    *digest.get_or_insert_with(|| state::program_digest(program_bytes()))
 }
 
 /// Hold `v` as the session's state.
@@ -3528,7 +3780,7 @@ fn stepped(state: V, request: Vec<u8>) -> Ran {
 /// Run one step of the session on the request at `offset`: the step function takes the resident state (the initial
 /// state, worked out first, when the session is fresh) and the request to the next state, which stays resident, and
 /// one response. Returns `offset << 32 | length` of the responses frame: a big-endian u32 count, then each response as
-/// a big-endian u32 length and its bytes; or `STOPPED_FOR_CODE` when the initial state or the step stops for code.
+/// a big-endian u32 length and its bytes; or `STOPPED_RUN` when the initial state or the step stops.
 #[no_mangle]
 pub extern "C" fn holo_step(offset: u32, length: u32) -> u64 {
     program();
@@ -3567,7 +3819,7 @@ fn answer(value: V) -> u64 {
     }
 }
 
-/// The resident state as bytes (`state.rs`). Returns `offset << 32 | length`; or `STOPPED_FOR_CODE` when a fresh
+/// The resident state as bytes (`state.rs`). Returns `offset << 32 | length`; or `STOPPED_RUN` when a fresh
 /// session's initial state, worked out first, stops for code, and `holo_resume` then returns the state's place.
 #[no_mangle]
 pub extern "C" fn holo_state() -> u64 {

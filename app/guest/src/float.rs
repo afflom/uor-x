@@ -11,7 +11,7 @@
 //! model's value. A format too wide for the guest's memory is a trap, as it is for the model's own evaluation.
 
 use crate::int::Big;
-use crate::{bits, divide, equal, int, minus, norm, order, plus, small, times, trap, truth, V};
+use crate::{bits, divide, int, minus, norm, order, plus, same, small, times, trap, truth, V};
 use core::cmp::Ordering;
 
 
@@ -64,7 +64,7 @@ fn lt(a: &V, b: &V) -> bool {
 }
 
 fn eq(a: &V, b: &V) -> bool {
-    equal(a, b)
+    same(a, b)
 }
 
 fn odd(v: &V) -> bool {

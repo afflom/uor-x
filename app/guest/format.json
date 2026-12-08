@@ -38,8 +38,9 @@
     "numbers": { "reference": ["none", "node", "aux", "pool"] }
   },
   "skeleton": {
-    "about": "A skeleton program, which an on-demand guest is linked with and which only the host writes and reads (app/host/program.mjs skeletonProgram): a program (program.words) whose every function is unlinked and has no body, with no auxiliary words or nodes, and as its pool each function's code κ in function order, each the raw digest of the hash `digest` names (the hash of a κ label), as many bytes as it gives. The host links a function's code object by it (app/host/kappa.mjs openRoot), and the program's digest, which a guest's state is bound to, names all the code.",
-    "digest": "blake3"
+    "about": "A skeleton program, which an on-demand guest is linked with and which only the host writes and reads (app/host/program.mjs skeletonProgram): a program (program.words) whose every function is unlinked and has no body, with no auxiliary words or nodes, and as its pool each function's code κ in function order, each the raw digest of the hash `digest` names (the hash of a κ label), as many bytes as it gives (`bytes`, which app/host/program.mjs checks against the hash). The host links a function's code object by it (app/host/kappa.mjs openRoot), and the program's digest, which a guest's state is bound to, names all the code.",
+    "digest": "blake3",
+    "bytes": 32
   },
   "trie": {
     "about": "A node of a path trie, which only the host writes and reads (app/host/trie.mjs): a path-compressed trie over the UTF-8 bytes of paths, each node its own κ object, so a lookup reads only the nodes on its path's way down. A node is its magic; its prefix, the bytes every path below it continues with, as a count and the bytes; whether a path ends here (numbers.value), and when one does, the κ of the object that path names and the paths it names, in byte order (a count, then each as a count and its bytes); then its children, in byte order (a count, then each as the byte a path continues with after the prefix and the child's κ). Every κ is the raw digest of skeleton.digest's hash, as many bytes as it gives; every count is unsigned LEB128.",
@@ -47,9 +48,10 @@
     "numbers": { "value": ["absent", "present"] }
   },
   "state": {
-    "magic": "UXS2",
+    "about": "A value as bytes (app/guest/src/state.rs, which says how each kind is written): the magic, the SHA-256 of the program the state belongs to, the count of values, then each value, its kind first (`numbers.kind`). A `kappa` value is a value held elsewhere, read when a run first looks into it: its payload is the κ of a fragment, the raw digest of skeleton.digest's hash, skeleton.bytes of them. A fragment is a state of the same program whose last value is a constructor, a record or a list, the value the κ names; a state's kappa values name fragments, and a fragment's may name more.",
+    "magic": "UXS3",
     "numbers": {
-      "kind": ["number", "bytes", "string", "truth", "unit", "constructor", "record", "list"]
+      "kind": ["number", "bytes", "string", "truth", "unit", "constructor", "record", "list", "kappa"]
     }
   }
 }

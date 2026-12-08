@@ -21,7 +21,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { CHECKPOINT_CONTRACT, canonicalJson, decodeResponses, kappa, restoreState } from "prism-code";
 import { journey } from "./prism.mjs";
-import { compileProgram, encodeProgram, EVALUATOR, evaluatorBytes, linkPatch, sessionOf, skeletonOf, skeletonProgram } from "./program.mjs";
+import { compileProgram, encodeProgram, EVALUATOR, evaluatorBytes, labelOf, linkPatch, sessionOf, skeletonOf, skeletonProgram } from "./program.mjs";
 import { compileWorld, linkGuest, ON_DEMAND, programOf, STATELESS_CONTRACT } from "./link.mjs";
 
 export const OBJECT_SCHEMA = "uor-x/kappa-object/1";
@@ -394,33 +394,48 @@ export function stockGuest(label, store, contract = STATELESS_CONTRACT) {
  * instance first calls it, so an instance holds only the code its runs reached. A function is linked alone, not with
  * the rest of its κ object (its strongly connected group of calls): measured on the checks' and the Rust fixtures'
  * units (8 Dec), the groups a run reaches are almost all one definition, and linking whole groups saved 0 to 3% of
- * the stops while linking up to 1% more functions. `told(run)`, when given, is told of each call: `{ linked, read }`,
- * `linked` the functions it linked, each `{ index, nodes }` (`nodes` the range of node indices its code took, [first,
- * after)), and `read` the code objects it read, `{ objects, bytes }`.
+ * the stops while linking up to 1% more functions. A session's state is read on demand the same way: while the guest
+ * has stopped for a value held elsewhere (`holo_needs`, app/guest/format.json `state`), the host reads the fragment
+ * its κ names (`fragmentOf(label)`, checked against it), writes it and supplies it (`holo_alloc`, `holo_supply`) and
+ * resumes. `told(run)`, when given, is told of each call: `{ linked, read, fragments }`, `linked` the functions it
+ * linked, each `{ index, nodes }` (`nodes` the range of node indices its code took, [first, after)), `read` the code
+ * objects it read, `{ objects, bytes }`, and `fragments` the κ of each fragment it supplied, in order.
  */
-function onDemand(instance, { codes, ends, codeOf, told }) {
+function onDemand(instance, { codes, ends, codeOf, fragmentOf, told }) {
   const { exports } = instance;
   const write = (bytes) => {
     const at = exports.holo_alloc(bytes.length) >>> 0;
     new Uint8Array(exports.memory.buffer, at, bytes.length).set(bytes);
     return at;
   };
+  // The place of the κ a stopped call waits for, or 0 (a stateless world's guest holds no value elsewhere).
+  const needs = () => (exports.holo_needs ? BigInt.asUintN(64, exports.holo_needs()) : 0n);
   const call = (run) => {
-    const linked = [];
+    const linked = [], fragments = [];
     let bytes = 0;
     let packed = run();
-    for (let wants = exports.holo_wants(); wants > 0; wants = exports.holo_wants()) {
-      const index = wants - 1;
-      if (index >= codes.length) throw new Error(`the guest wants function ${index}, and its skeleton has ${codes.length}`);
-      const code = codeOf(codes[index], index);
-      const patch = linkPatch([{ index, code }], ends);
-      exports.holo_link(write(patch.bytes), patch.bytes.length);
-      linked.push({ index, nodes: [ends.nodes, patch.at.nodes] });
-      bytes += code.length;
-      ends = patch.at;
+    for (;;) {
+      const wants = exports.holo_wants();
+      if (wants > 0) {
+        const index = wants - 1;
+        if (index >= codes.length) throw new Error(`the guest wants function ${index}, and its skeleton has ${codes.length}`);
+        const code = codeOf(codes[index], index);
+        const patch = linkPatch([{ index, code }], ends);
+        exports.holo_link(write(patch.bytes), patch.bytes.length);
+        linked.push({ index, nodes: [ends.nodes, patch.at.nodes] });
+        bytes += code.length;
+        ends = patch.at;
+      } else {
+        const place = needs();
+        if (place === 0n) break;
+        const label = labelOf(given(place, "wanted κ").bytes());
+        const fragment = fragmentOf(label);
+        exports.holo_supply(write(fragment), fragment.length);
+        fragments.push(label);
+      }
       packed = exports.holo_resume();
     }
-    told?.({ linked, read: { objects: linked.length, bytes } });
+    told?.({ linked, read: { objects: linked.length, bytes }, fragments });
     return BigInt.asUintN(64, packed);
   };
   // The bytes a call gave, at the offset and of the length its packed result names (prism-code's ABI).
@@ -440,7 +455,8 @@ const RESULT_MASK = (1n << RESULT_SHIFT) - 1n;
  * needs it. A guest carries its skeleton program (host/link.mjs programOf), which names every function's code by κ, so
  * nothing else is read for it. Returns `{ root, name, session, guests, dispatch(request), acceptance(), open(state) }`, `guests` the κ of the
  * guest of each world it serves, by contract. Every run links the code it calls on demand (`onDemand`): a function's
- * code object is read from `store` the first time a run of this opening calls it. When the root has a session
+ * code object is read from `store` the first time a run of this opening calls it, and a state fragment the first time
+ * a run of this opening looks into a value it holds (app/guest/format.json `state`). When the root has a session
  * (hologram:guest/core-wasm@3), `open(state)` starts one on a fresh instance, empty or holding the state bytes
  * `state`: `{ step(request), state() }`, `step` answering a request with the model's step and `state` giving the
  * resident state's bytes. `told` is told of every call of a guest (`onDemand`); `evaluator`, bytes of an evaluator
@@ -452,6 +468,10 @@ export async function openRoot(label, store, { told = null, evaluator = null } =
   const codeOf = (code, index) => {
     if (!read.has(code)) read.set(code, held(store, code, `code of function ${index}`));
     return read.get(code);
+  };
+  const fragmentOf = (label) => {
+    if (!read.has(label)) read.set(label, held(store, label, "state fragment"));
+    return read.get(label);
   };
   // Each world's guest is compiled when the first run needs it: a root run only in sessions (an equation's) never
   // compiles its stateless one.
@@ -465,7 +485,7 @@ export async function openRoot(label, store, { told = null, evaluator = null } =
       modules.set(contract, { module: compileWorld(guest, contract), codes, ends });
     }
     const { module, codes, ends } = modules.get(contract);
-    return onDemand(new WebAssembly.Instance(await module, {}), { codes, ends, codeOf, told });
+    return onDemand(new WebAssembly.Instance(await module, {}), { codes, ends, codeOf, fragmentOf, told });
   };
   const dispatch = async (request) => {
     const guest = await instanceOf(STATELESS);
