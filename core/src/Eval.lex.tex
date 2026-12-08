@@ -320,28 +320,126 @@ definition{
 }
 
 definition{
+  name: mixedOperands,
+  parameters: [],
+  result: Syntax::Outcome,
+  body: (ctor Syntax::Outcome.ub "a binary operator on values of two types")
+}
+
+definition{
+  name: unaryMismatch,
+  parameters: [],
+  result: Syntax::Outcome,
+  body: (ctor Syntax::Outcome.ub "a unary operator on a value it does not apply to")
+}
+
+definition{
+  name: notIntegers,
+  parameters: [],
+  result: Syntax::Outcome,
+  body: (ctor Syntax::Outcome.ub "an arithmetic operator on values that are not integers")
+}
+
+definition{
+  name: floatOpUnread,
+  parameters: [],
+  result: Syntax::Outcome,
+  body: (ctor Syntax::Outcome.undefined "BinOp on floats other than arithmetic or a comparison")
+}
+
+definition{
+  name: castUnread,
+  parameters: [],
+  result: Syntax::Outcome,
+  body: (ctor Syntax::Outcome.undefined "a numeric cast the embedding does not read")
+}
+
+definition{
+  name: uninitRead,
+  parameters: [],
+  result: Syntax::Outcome,
+  body: (ctor Syntax::Outcome.ub "a read of an uninitialized value")
+}
+
+definition{
+  name: notScalarOperand,
+  parameters: [],
+  result: Syntax::Outcome,
+  body: (ctor Syntax::Outcome.undefined "BinOp on a value that is not a scalar")
+}
+
+definition{
+  name: derefNotPointer,
+  parameters: [],
+  result: Syntax::Outcome,
+  body: (ctor Syntax::Outcome.ub "a dereference of a value that is not a pointer")
+}
+
+definition{
+  name: derefNotReference,
+  parameters: [],
+  result: Syntax::Outcome,
+  body: (ctor Syntax::Outcome.undefined "ProjectionElem::Deref of a value that is not a reference")
+}
+
+definition{
+  name: offsetUnread,
+  parameters: [],
+  result: Syntax::Outcome,
+  body: (ctor Syntax::Outcome.undefined "BinOp::Offset")
+}
+
+definition{
+  name: shiftTooWide,
+  parameters: [],
+  result: Syntax::Outcome,
+  body: (ctor Syntax::Outcome.ub "an unchecked shift by the width or more")
+}
+
+definition{
+  name: pointerOperand,
+  parameters: [],
+  result: Syntax::Outcome,
+  body: (ctor Syntax::Outcome.undefined "BinOp on a pointer")
+}
+
+definition{
+  name: castNotScalar,
+  parameters: [],
+  result: Syntax::Outcome,
+  body: (ctor Syntax::Outcome.ub "an integer cast of a value that is not a scalar")
+}
+
+definition{
+  name: castNotInteger,
+  parameters: [],
+  result: Syntax::Outcome,
+  body: (ctor Syntax::Outcome.undefined "CastKind::IntToInt to a type that is not an integer")
+}
+
+definition{
   name: evalCompare,
   parameters: [op : Syntax::BinOp, a : Syntax::Signed, b : Syntax::Signed],
   result: Evaluated,
   body: (match op
-    | Syntax::BinOp.add => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an arithmetic operator on values that are not integers"))
-    | Syntax::BinOp.addUnchecked => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an arithmetic operator on values that are not integers"))
-    | Syntax::BinOp.addWithOverflow => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an arithmetic operator on values that are not integers"))
-    | Syntax::BinOp.sub => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an arithmetic operator on values that are not integers"))
-    | Syntax::BinOp.subUnchecked => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an arithmetic operator on values that are not integers"))
-    | Syntax::BinOp.subWithOverflow => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an arithmetic operator on values that are not integers"))
-    | Syntax::BinOp.mul => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an arithmetic operator on values that are not integers"))
-    | Syntax::BinOp.mulUnchecked => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an arithmetic operator on values that are not integers"))
-    | Syntax::BinOp.mulWithOverflow => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an arithmetic operator on values that are not integers"))
-    | Syntax::BinOp.div => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an arithmetic operator on values that are not integers"))
-    | Syntax::BinOp.rem => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an arithmetic operator on values that are not integers"))
-    | Syntax::BinOp.bitXor => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an arithmetic operator on values that are not integers"))
-    | Syntax::BinOp.bitAnd => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an arithmetic operator on values that are not integers"))
-    | Syntax::BinOp.bitOr => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an arithmetic operator on values that are not integers"))
-    | Syntax::BinOp.shl => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an arithmetic operator on values that are not integers"))
-    | Syntax::BinOp.shlUnchecked => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an arithmetic operator on values that are not integers"))
-    | Syntax::BinOp.shr => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an arithmetic operator on values that are not integers"))
-    | Syntax::BinOp.shrUnchecked => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an arithmetic operator on values that are not integers"))
+    | Syntax::BinOp.add => (ctor Evaluated.stop (notIntegers))
+    | Syntax::BinOp.addUnchecked => (ctor Evaluated.stop (notIntegers))
+    | Syntax::BinOp.addWithOverflow => (ctor Evaluated.stop (notIntegers))
+    | Syntax::BinOp.sub => (ctor Evaluated.stop (notIntegers))
+    | Syntax::BinOp.subUnchecked => (ctor Evaluated.stop (notIntegers))
+    | Syntax::BinOp.subWithOverflow => (ctor Evaluated.stop (notIntegers))
+    | Syntax::BinOp.mul => (ctor Evaluated.stop (notIntegers))
+    | Syntax::BinOp.mulUnchecked => (ctor Evaluated.stop (notIntegers))
+    | Syntax::BinOp.mulWithOverflow => (ctor Evaluated.stop (notIntegers))
+    | Syntax::BinOp.div => (ctor Evaluated.stop (notIntegers))
+    | Syntax::BinOp.rem => (ctor Evaluated.stop (notIntegers))
+    | Syntax::BinOp.bitXor => (ctor Evaluated.stop (notIntegers))
+    | Syntax::BinOp.bitAnd => (ctor Evaluated.stop (notIntegers))
+    | Syntax::BinOp.bitOr => (ctor Evaluated.stop (notIntegers))
+    | Syntax::BinOp.shl => (ctor Evaluated.stop (notIntegers))
+    | Syntax::BinOp.shlUnchecked => (ctor Evaluated.stop (notIntegers))
+    | Syntax::BinOp.shr => (ctor Evaluated.stop (notIntegers))
+    | Syntax::BinOp.shrUnchecked => (ctor Evaluated.stop (notIntegers))
     | Syntax::BinOp.eq => (boolValue (Bits::signedEqual a b))
     | Syntax::BinOp.lt => (boolValue (Bits::signedLess a b))
     | Syntax::BinOp.le => (boolValue (Bits::signedAtMost a b))
@@ -349,7 +447,7 @@ definition{
     | Syntax::BinOp.ge => (boolValue (Bits::signedAtMost b a))
     | Syntax::BinOp.gt => (boolValue (Bits::signedLess b a))
     | Syntax::BinOp.cmp => (ctor Evaluated.found (orderingOf a b))
-    | Syntax::BinOp.offset => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp::Offset")))
+    | Syntax::BinOp.offset => (ctor Evaluated.stop (offsetUnread)))
 }
 
 definition{
@@ -433,9 +531,9 @@ definition{
     | Syntax::BinOp.bitAnd => (ctor Evaluated.found (ctor Syntax::Value.int bits signed (Bits::bitsAnd bits a b)))
     | Syntax::BinOp.bitOr => (ctor Evaluated.found (ctor Syntax::Value.int bits signed (Bits::bitsOr bits a b)))
     | Syntax::BinOp.shl => (ctor Evaluated.found (ctor Syntax::Value.int bits signed (Bits::wrapBits bits (prim multiply a (Bits::pow2 (prim remainder (Bits::reprOf bits amount) bits 0 : Nat)) : Nat))))
-    | Syntax::BinOp.shlUnchecked => (if ((not (project amount negative)) && (((project amount magnitude) + 1) <=? bits)) then (ctor Evaluated.found (ctor Syntax::Value.int bits signed (Bits::wrapBits bits (prim multiply a (Bits::pow2 (project amount magnitude)) : Nat)))) else (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an unchecked shift by the width or more")))
+    | Syntax::BinOp.shlUnchecked => (if ((not (project amount negative)) && (((project amount magnitude) + 1) <=? bits)) then (ctor Evaluated.found (ctor Syntax::Value.int bits signed (Bits::wrapBits bits (prim multiply a (Bits::pow2 (project amount magnitude)) : Nat)))) else (ctor Evaluated.stop (shiftTooWide)))
     | Syntax::BinOp.shr => (ctor Evaluated.found (ctor Syntax::Value.int bits signed (Bits::shiftRight bits signed a (prim remainder (Bits::reprOf bits amount) bits 0 : Nat))))
-    | Syntax::BinOp.shrUnchecked => (if ((not (project amount negative)) && (((project amount magnitude) + 1) <=? bits)) then (ctor Evaluated.found (ctor Syntax::Value.int bits signed (Bits::shiftRight bits signed a (project amount magnitude)))) else (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an unchecked shift by the width or more")))
+    | Syntax::BinOp.shrUnchecked => (if ((not (project amount negative)) && (((project amount magnitude) + 1) <=? bits)) then (ctor Evaluated.found (ctor Syntax::Value.int bits signed (Bits::shiftRight bits signed a (project amount magnitude)))) else (ctor Evaluated.stop (shiftTooWide)))
     | Syntax::BinOp.eq => (compareRepr op bits signed a b)
     | Syntax::BinOp.lt => (compareRepr op bits signed a b)
     | Syntax::BinOp.le => (compareRepr op bits signed a b)
@@ -443,7 +541,7 @@ definition{
     | Syntax::BinOp.ge => (compareRepr op bits signed a b)
     | Syntax::BinOp.gt => (compareRepr op bits signed a b)
     | Syntax::BinOp.cmp => (evalCompare op x y)
-    | Syntax::BinOp.offset => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp::Offset")))))
+    | Syntax::BinOp.offset => (ctor Evaluated.stop (offsetUnread)))))
 }
 
 definition{
@@ -476,7 +574,7 @@ definition{
     | Syntax::BinOp.ge => (boolValue (a || (not b)))
     | Syntax::BinOp.gt => (boolValue (a && (not b)))
     | Syntax::BinOp.cmp => (evalCompare op (record Syntax::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Syntax::Signed {negative := false, magnitude := (if b then 1 else 0)}))
-    | Syntax::BinOp.offset => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp::Offset")))
+    | Syntax::BinOp.offset => (ctor Evaluated.stop (offsetUnread)))
 }
 
 definition{
@@ -486,52 +584,52 @@ definition{
   body: (match a
     | Syntax::Value.int bits signed x => (match b
       | Syntax::Value.int bitsB signedB y => (evalArithmetic op bits signed x (if (bits =? bitsB) then y else (Bits::wrapBits bits y)) (Bits::signedOf bitsB signedB y))
-      | Syntax::Value.boolean q => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.character q => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.unit => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.tuple q => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.adt q r s => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.reference s => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.pointer q r => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.closure cp cq => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.function q => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.text q => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.uninit => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a read of an uninitialized value")))
+      | Syntax::Value.boolean q => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.character q => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.unit => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.tuple q => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.adt q r s => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.reference s => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.pointer q r => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.closure cp cq => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.function q => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.text q => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.uninit => (ctor Evaluated.stop (uninitRead)))
     | Syntax::Value.boolean p => (match b
       | Syntax::Value.boolean q => (evalLogic op p q)
-      | Syntax::Value.int q r s => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.character q => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.unit => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.tuple q => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.adt q r s => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.reference s => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.pointer q r => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.closure cp cq => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.function q => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.text q => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.uninit => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a read of an uninitialized value")))
+      | Syntax::Value.int q r s => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.character q => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.unit => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.tuple q => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.adt q r s => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.reference s => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.pointer q r => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.closure cp cq => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.function q => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.text q => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.uninit => (ctor Evaluated.stop (uninitRead)))
     | Syntax::Value.character p => (match b
       | Syntax::Value.character q => (evalCompare op (record Syntax::Signed {negative := false, magnitude := p}) (record Syntax::Signed {negative := false, magnitude := q}))
-      | Syntax::Value.int q r s => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.boolean q => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.unit => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.tuple q => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.adt q r s => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.reference s => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.pointer q r => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.closure cp cq => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.function q => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.text q => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a binary operator on values of two types"))
-      | Syntax::Value.uninit => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a read of an uninitialized value")))
-    | Syntax::Value.unit => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on a value that is not a scalar"))
-    | Syntax::Value.tuple p => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on a value that is not a scalar"))
-    | Syntax::Value.adt p q r => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on a value that is not a scalar"))
-    | Syntax::Value.reference r => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on a pointer"))
-    | Syntax::Value.pointer p q => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on a pointer"))
-    | Syntax::Value.closure cp cq => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on a value that is not a scalar"))
-    | Syntax::Value.function p => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on a value that is not a scalar"))
-    | Syntax::Value.text p => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on a value that is not a scalar"))
-    | Syntax::Value.uninit => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a read of an uninitialized value")))
+      | Syntax::Value.int q r s => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.boolean q => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.unit => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.tuple q => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.adt q r s => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.reference s => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.pointer q r => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.closure cp cq => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.function q => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.text q => (ctor Evaluated.stop (mixedOperands))
+      | Syntax::Value.uninit => (ctor Evaluated.stop (uninitRead)))
+    | Syntax::Value.unit => (ctor Evaluated.stop (notScalarOperand))
+    | Syntax::Value.tuple p => (ctor Evaluated.stop (notScalarOperand))
+    | Syntax::Value.adt p q r => (ctor Evaluated.stop (notScalarOperand))
+    | Syntax::Value.reference r => (ctor Evaluated.stop (pointerOperand))
+    | Syntax::Value.pointer p q => (ctor Evaluated.stop (pointerOperand))
+    | Syntax::Value.closure cp cq => (ctor Evaluated.stop (notScalarOperand))
+    | Syntax::Value.function p => (ctor Evaluated.stop (notScalarOperand))
+    | Syntax::Value.text p => (ctor Evaluated.stop (notScalarOperand))
+    | Syntax::Value.uninit => (ctor Evaluated.stop (uninitRead)))
 }
 
 definition{
@@ -542,29 +640,29 @@ definition{
     | Syntax::UnOp.not => (match a
       | Syntax::Value.int bits signed x => (ctor Evaluated.found (ctor Syntax::Value.int bits signed (prim subtract (prim subtract (Bits::pow2 bits) 1 : Nat) x : Nat)))
       | Syntax::Value.boolean p => (boolValue (not p))
-      | Syntax::Value.character p => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a unary operator on a value it does not apply to"))
-      | Syntax::Value.unit => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a unary operator on a value it does not apply to"))
-      | Syntax::Value.tuple p => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a unary operator on a value it does not apply to"))
-      | Syntax::Value.adt p q r => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a unary operator on a value it does not apply to"))
-      | Syntax::Value.reference r => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a unary operator on a value it does not apply to"))
-      | Syntax::Value.pointer p q => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a unary operator on a value it does not apply to"))
-      | Syntax::Value.closure cp cq => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a unary operator on a value it does not apply to"))
-      | Syntax::Value.function p => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a unary operator on a value it does not apply to"))
-      | Syntax::Value.text p => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a unary operator on a value it does not apply to"))
-      | Syntax::Value.uninit => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a read of an uninitialized value")))
+      | Syntax::Value.character p => (ctor Evaluated.stop (unaryMismatch))
+      | Syntax::Value.unit => (ctor Evaluated.stop (unaryMismatch))
+      | Syntax::Value.tuple p => (ctor Evaluated.stop (unaryMismatch))
+      | Syntax::Value.adt p q r => (ctor Evaluated.stop (unaryMismatch))
+      | Syntax::Value.reference r => (ctor Evaluated.stop (unaryMismatch))
+      | Syntax::Value.pointer p q => (ctor Evaluated.stop (unaryMismatch))
+      | Syntax::Value.closure cp cq => (ctor Evaluated.stop (unaryMismatch))
+      | Syntax::Value.function p => (ctor Evaluated.stop (unaryMismatch))
+      | Syntax::Value.text p => (ctor Evaluated.stop (unaryMismatch))
+      | Syntax::Value.uninit => (ctor Evaluated.stop (uninitRead)))
     | Syntax::UnOp.neg => (match a
       | Syntax::Value.int bits signed x => (ctor Evaluated.found (intValue bits signed (Bits::signedNegate (Bits::signedOf bits signed x))))
-      | Syntax::Value.boolean p => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a unary operator on a value it does not apply to"))
-      | Syntax::Value.character p => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a unary operator on a value it does not apply to"))
-      | Syntax::Value.unit => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a unary operator on a value it does not apply to"))
-      | Syntax::Value.tuple p => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a unary operator on a value it does not apply to"))
-      | Syntax::Value.adt p q r => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a unary operator on a value it does not apply to"))
-      | Syntax::Value.reference r => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a unary operator on a value it does not apply to"))
-      | Syntax::Value.pointer p q => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a unary operator on a value it does not apply to"))
-      | Syntax::Value.closure cp cq => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a unary operator on a value it does not apply to"))
-      | Syntax::Value.function p => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a unary operator on a value it does not apply to"))
-      | Syntax::Value.text p => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a unary operator on a value it does not apply to"))
-      | Syntax::Value.uninit => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a read of an uninitialized value"))))
+      | Syntax::Value.boolean p => (ctor Evaluated.stop (unaryMismatch))
+      | Syntax::Value.character p => (ctor Evaluated.stop (unaryMismatch))
+      | Syntax::Value.unit => (ctor Evaluated.stop (unaryMismatch))
+      | Syntax::Value.tuple p => (ctor Evaluated.stop (unaryMismatch))
+      | Syntax::Value.adt p q r => (ctor Evaluated.stop (unaryMismatch))
+      | Syntax::Value.reference r => (ctor Evaluated.stop (unaryMismatch))
+      | Syntax::Value.pointer p q => (ctor Evaluated.stop (unaryMismatch))
+      | Syntax::Value.closure cp cq => (ctor Evaluated.stop (unaryMismatch))
+      | Syntax::Value.function p => (ctor Evaluated.stop (unaryMismatch))
+      | Syntax::Value.text p => (ctor Evaluated.stop (unaryMismatch))
+      | Syntax::Value.uninit => (ctor Evaluated.stop (uninitRead))))
 }
 
 definition{
@@ -574,14 +672,14 @@ definition{
   body: (match target
     | Syntax::Ty.int bits signed => (match (scalarOf a)
       | Option.some value => (ctor Evaluated.found (intValue bits signed value))
-      | Option.none => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an integer cast of a value that is not a scalar")))
+      | Option.none => (ctor Evaluated.stop (castNotScalar)))
     | Syntax::Ty.character => (match (scalarOf a)
       | Option.some value => (ctor Evaluated.found (ctor Syntax::Value.character (project value magnitude)))
-      | Option.none => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an integer cast of a value that is not a scalar")))
+      | Option.none => (ctor Evaluated.stop (castNotScalar)))
     | Syntax::Ty.boolean => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an integer cast to bool"))
     | Syntax::Ty.unit => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an integer cast to ()"))
-    | Syntax::Ty.float e m => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "CastKind::IntToInt to a type that is not an integer"))
-    | Syntax::Ty.other printed => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "CastKind::IntToInt to a type that is not an integer")))
+    | Syntax::Ty.float e m => (ctor Evaluated.stop (castNotInteger))
+    | Syntax::Ty.other printed => (ctor Evaluated.stop (castNotInteger)))
 }
 
 definition{
@@ -616,31 +714,31 @@ definition{
   result: Evaluated,
   body: (match op
     | Syntax::BinOp.add => (ctor Evaluated.found (floatValue e m (Float::floatAdd e m x y)))
-    | Syntax::BinOp.addUnchecked => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
-    | Syntax::BinOp.addWithOverflow => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
+    | Syntax::BinOp.addUnchecked => (ctor Evaluated.stop (floatOpUnread))
+    | Syntax::BinOp.addWithOverflow => (ctor Evaluated.stop (floatOpUnread))
     | Syntax::BinOp.sub => (ctor Evaluated.found (floatValue e m (Float::floatSub e m x y)))
-    | Syntax::BinOp.subUnchecked => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
-    | Syntax::BinOp.subWithOverflow => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
+    | Syntax::BinOp.subUnchecked => (ctor Evaluated.stop (floatOpUnread))
+    | Syntax::BinOp.subWithOverflow => (ctor Evaluated.stop (floatOpUnread))
     | Syntax::BinOp.mul => (ctor Evaluated.found (floatValue e m (Float::floatMul e m x y)))
-    | Syntax::BinOp.mulUnchecked => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
-    | Syntax::BinOp.mulWithOverflow => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
+    | Syntax::BinOp.mulUnchecked => (ctor Evaluated.stop (floatOpUnread))
+    | Syntax::BinOp.mulWithOverflow => (ctor Evaluated.stop (floatOpUnread))
     | Syntax::BinOp.div => (ctor Evaluated.found (floatValue e m (Float::floatDiv e m x y)))
     | Syntax::BinOp.rem => (ctor Evaluated.found (floatValue e m (Float::floatRem e m x y)))
-    | Syntax::BinOp.bitXor => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
-    | Syntax::BinOp.bitAnd => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
-    | Syntax::BinOp.bitOr => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
-    | Syntax::BinOp.shl => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
-    | Syntax::BinOp.shlUnchecked => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
-    | Syntax::BinOp.shr => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
-    | Syntax::BinOp.shrUnchecked => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
+    | Syntax::BinOp.bitXor => (ctor Evaluated.stop (floatOpUnread))
+    | Syntax::BinOp.bitAnd => (ctor Evaluated.stop (floatOpUnread))
+    | Syntax::BinOp.bitOr => (ctor Evaluated.stop (floatOpUnread))
+    | Syntax::BinOp.shl => (ctor Evaluated.stop (floatOpUnread))
+    | Syntax::BinOp.shlUnchecked => (ctor Evaluated.stop (floatOpUnread))
+    | Syntax::BinOp.shr => (ctor Evaluated.stop (floatOpUnread))
+    | Syntax::BinOp.shrUnchecked => (ctor Evaluated.stop (floatOpUnread))
     | Syntax::BinOp.eq => (ctor Evaluated.found (ctor Syntax::Value.boolean (Float::floatEq e m x y)))
     | Syntax::BinOp.lt => (ctor Evaluated.found (ctor Syntax::Value.boolean (Float::floatLt e m x y)))
     | Syntax::BinOp.le => (ctor Evaluated.found (ctor Syntax::Value.boolean (Float::floatLe e m x y)))
     | Syntax::BinOp.ne => (ctor Evaluated.found (ctor Syntax::Value.boolean (Float::floatNe e m x y)))
     | Syntax::BinOp.ge => (ctor Evaluated.found (ctor Syntax::Value.boolean (Float::floatGe e m x y)))
     | Syntax::BinOp.gt => (ctor Evaluated.found (ctor Syntax::Value.boolean (Float::floatGt e m x y)))
-    | Syntax::BinOp.cmp => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
-    | Syntax::BinOp.offset => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "BinOp on floats other than arithmetic or a comparison")))
+    | Syntax::BinOp.cmp => (ctor Evaluated.stop (floatOpUnread))
+    | Syntax::BinOp.offset => (ctor Evaluated.stop (floatOpUnread)))
 }
 
 definition{
@@ -651,23 +749,23 @@ definition{
     | Option.none => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a numeric cast of a value that is not a number"))
     | Option.some x => (match source
       | Syntax::Ty.int width sgn => (match target
-        | Syntax::Ty.int bits signed => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "a numeric cast the embedding does not read"))
-        | Syntax::Ty.boolean => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "a numeric cast the embedding does not read"))
-        | Syntax::Ty.character => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "a numeric cast the embedding does not read"))
-        | Syntax::Ty.unit => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "a numeric cast the embedding does not read"))
+        | Syntax::Ty.int bits signed => (ctor Evaluated.stop (castUnread))
+        | Syntax::Ty.boolean => (ctor Evaluated.stop (castUnread))
+        | Syntax::Ty.character => (ctor Evaluated.stop (castUnread))
+        | Syntax::Ty.unit => (ctor Evaluated.stop (castUnread))
         | Syntax::Ty.float e m => (ctor Evaluated.found (floatValue e m (if sgn then (Float::floatOfInt e m width x) else (Float::floatOfNat e m x))))
-        | Syntax::Ty.other printed => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "a numeric cast the embedding does not read")))
-      | Syntax::Ty.boolean => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "a numeric cast the embedding does not read"))
-      | Syntax::Ty.character => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "a numeric cast the embedding does not read"))
-      | Syntax::Ty.unit => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "a numeric cast the embedding does not read"))
+        | Syntax::Ty.other printed => (ctor Evaluated.stop (castUnread)))
+      | Syntax::Ty.boolean => (ctor Evaluated.stop (castUnread))
+      | Syntax::Ty.character => (ctor Evaluated.stop (castUnread))
+      | Syntax::Ty.unit => (ctor Evaluated.stop (castUnread))
       | Syntax::Ty.float se sm => (match target
         | Syntax::Ty.int bits signed => (ctor Evaluated.found (ctor Syntax::Value.int bits signed (if signed then (Float::floatToInt se sm bits x) else (Float::floatToNat se sm bits x))))
-        | Syntax::Ty.boolean => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "a numeric cast the embedding does not read"))
-        | Syntax::Ty.character => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "a numeric cast the embedding does not read"))
-        | Syntax::Ty.unit => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "a numeric cast the embedding does not read"))
+        | Syntax::Ty.boolean => (ctor Evaluated.stop (castUnread))
+        | Syntax::Ty.character => (ctor Evaluated.stop (castUnread))
+        | Syntax::Ty.unit => (ctor Evaluated.stop (castUnread))
         | Syntax::Ty.float e m => (ctor Evaluated.found (floatValue e m (Float::floatConvert e m se sm x)))
-        | Syntax::Ty.other printed => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "a numeric cast the embedding does not read")))
-      | Syntax::Ty.other printed => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "a numeric cast the embedding does not read"))))
+        | Syntax::Ty.other printed => (ctor Evaluated.stop (castUnread)))
+      | Syntax::Ty.other printed => (ctor Evaluated.stop (castUnread))))
 }
 
 definition{
@@ -1005,15 +1103,15 @@ definition{
         | Option.some value => (match value
           | Syntax::Value.pointer root steps => (locateSteps rest store here (locationOf root steps))
           | Syntax::Value.reference target => (locateSteps rest store here (pinnedAt target))
-          | Syntax::Value.int p q r => (ctor Located.stop (ctor Syntax::Outcome.undefined "ProjectionElem::Deref of a value that is not a reference"))
-          | Syntax::Value.boolean p => (ctor Located.stop (ctor Syntax::Outcome.ub "a dereference of a value that is not a pointer"))
-          | Syntax::Value.character p => (ctor Located.stop (ctor Syntax::Outcome.ub "a dereference of a value that is not a pointer"))
-          | Syntax::Value.unit => (ctor Located.stop (ctor Syntax::Outcome.ub "a dereference of a value that is not a pointer"))
-          | Syntax::Value.tuple p => (ctor Located.stop (ctor Syntax::Outcome.undefined "ProjectionElem::Deref of a value that is not a reference"))
-          | Syntax::Value.adt p q r => (ctor Located.stop (ctor Syntax::Outcome.undefined "ProjectionElem::Deref of a value that is not a reference"))
-          | Syntax::Value.function p => (ctor Located.stop (ctor Syntax::Outcome.ub "a dereference of a value that is not a pointer"))
-          | Syntax::Value.closure p q => (ctor Located.stop (ctor Syntax::Outcome.ub "a dereference of a value that is not a pointer"))
-          | Syntax::Value.text p => (ctor Located.stop (ctor Syntax::Outcome.undefined "ProjectionElem::Deref of a value that is not a reference"))
+          | Syntax::Value.int p q r => (ctor Located.stop (derefNotReference))
+          | Syntax::Value.boolean p => (ctor Located.stop (derefNotPointer))
+          | Syntax::Value.character p => (ctor Located.stop (derefNotPointer))
+          | Syntax::Value.unit => (ctor Located.stop (derefNotPointer))
+          | Syntax::Value.tuple p => (ctor Located.stop (derefNotReference))
+          | Syntax::Value.adt p q r => (ctor Located.stop (derefNotReference))
+          | Syntax::Value.function p => (ctor Located.stop (derefNotPointer))
+          | Syntax::Value.closure p q => (ctor Located.stop (derefNotPointer))
+          | Syntax::Value.text p => (ctor Located.stop (derefNotReference))
           | Syntax::Value.uninit => (ctor Located.stop (ctor Syntax::Outcome.ub "a dereference of an uninitialized pointer")))
         | Option.none => (ctor Located.stop (ctor Syntax::Outcome.ub "a dereference of a place that holds no value")))
       | Syntax::Proj.field index => (locateSteps rest store here (extendAt loc index))
@@ -1269,7 +1367,7 @@ definition{
         | Syntax::Value.function p => (notEnum)
         | Syntax::Value.closure p q => (notEnum)
         | Syntax::Value.text p => (notEnum)
-        | Syntax::Value.uninit => (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a read of an uninitialized value"))))
+        | Syntax::Value.uninit => (ctor Evaluated.stop (uninitRead))))
     | Syntax::Rvalue.aggregate kind ops => (match (evalOperands store frame ops)
       | EvaluatedList.stop outcome => (ctor Evaluated.stop outcome)
       | EvaluatedList.found values => (evalAggregate kind values))
@@ -1773,7 +1871,7 @@ definition{
         | Syntax::Value.function p => (notBool)
         | Syntax::Value.closure p q => (notBool)
         | Syntax::Value.text p => (notBool)
-        | Syntax::Value.uninit => (ctor Syntax::Outcome.ub "a read of an uninitialized value")))
+        | Syntax::Value.uninit => (uninitRead)))
     | Syntax::Terminator.raise op => (match (evalOperand store frame op)
       | Evaluated.stop outcome => outcome
       | Evaluated.found payload => (raiseFrom store payload))
