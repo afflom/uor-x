@@ -73,27 +73,24 @@ guest offers:
 
 ## Measured on the guest
 
-`harness/guest/run.mjs CATALOG STORE [--measure] [FILE...]` runs the corpus
-(or the programs named) through the javascript κ-root on uor-x's evaluator
-guest (unbounded integers), one `harness/guest/worker.mjs` per processor,
-answering `uor.load` from the κ store. A program is a unit
-(`app/host/unit.mjs`) whose one definition is its script term; its first round
-carries the bodies it names (`unitLoads`); its vectors answer is read back by
-LexLean (`app/host/model.mjs vectorsOf`) and compared with the response the
-expected outcome gives (node's observer text as a JS string value, or the
-refusal). The responses are written to `corpus/model.tsv`.
+`harness/guest/run.mjs CATALOG STORE [FILE...]` runs the corpus (or the
+programs named) through the javascript κ-root on uor-x's evaluator guest
+(unbounded integers), one `harness/guest/worker.mjs` per processor, answering
+`uor.load` from the κ store. A program is a unit (`app/host/unit.mjs`) whose
+one definition is its script term; its first round carries the bodies it
+names (`unitLoads`); its vectors answer is read back by LexLean
+(`app/host/model.mjs vectorsOf`) and compared with the response the expected
+outcome gives (node's observer text as a JS string value, or the refusal).
 
-Each program runs with its fuel (`corpus/fuel.tsv`), measured on the guest
-with `--measure`: the least fuel with which the program finishes (its response
-is not `exhausted`, nor a `native` or host `effect` call App.Drive's rounds
-stopped at), found by doubling from one step and then bisecting between the
-last fuel that stopped and the first that finished. A run that stops gives
-the same answer whatever its fuel, so LexLean reads each distinct answer once.
-The guest's fuel includes the prelude's realm: a run with less fuel than the
-root's checkpoint was made with (App.Drive `realmFor`) makes the realm again
-under its own fuel. So most programs need the same fuel, the
-prelude's: below the checkpoint's fuel each run makes the realm again, and
-the program itself takes less than the realm does.
+No fuel is stated. Each program runs with the least fuel, a power of two,
+with which it finishes, measured on the guest as `roots.sh` measures its own
+check units (`app/host/check.mjs fuelToFinish`): doubled from 1 while its
+response is still the one it gives with no fuel. The fuel is a pure function
+of the root, the library and the program, so the store keeps it under their
+κ beside the answers: a run again on the same roots reads both back, and a
+change to the lowering or to core measures again only the programs whose
+root it changes. LexLean reads each distinct answer once (runs that stop
+alike give the same answer whatever their fuel).
 
 - **All 181 programs agree on the guest**: 172 with node, and the 9 that use
   regular expressions are refused as expected.
@@ -172,7 +169,7 @@ Bounds are derived from the data instead of fixed:
 | date arithmetic | 86400000, 719468, 146097, ... | from named time units, the 400-year era and the March-based civil calendar |
 | guest trace header | first 60 bytes | the answer's first line |
 | observed results | depth 4, then `...` | in full; a cycle is observed as `<cycle>` |
-| corpus runs | 60 s wall clock, 4 jobs, fuel 2*10^7 | each program's measured fuel (`corpus/fuel.tsv`: the least with which it finishes on the guest, `harness/guest/run.mjs --measure`), one worker per processor |
+| corpus runs | 60 s wall clock, 4 jobs, fuel 2*10^7 | each program's least fuel that finishes, measured on the guest and kept by κ in the store (`app/host/check.mjs fuelToFinish`), one worker per processor |
 | node references | 5 s timeout | none |
 
 Kept, because a specification or the target fixes them (each named where
@@ -320,8 +317,7 @@ sh ../tools/verify.sh js syntax.lexlean.toml
 node harness/expected.mjs > corpus/expected.tsv   # regenerate node's outcomes
 node harness/node-es5.mjs $(cut -f1 corpus/expected.tsv) > corpus/node-es5.tsv
 sh ../tools/roots.sh STORE OUT javascript         # the javascript κ-root and its catalog
-node harness/guest/run.mjs OUT/catalog.json STORE --measure   # measure fuel on the guest, run, compare
-node harness/guest/run.mjs OUT/catalog.json STORE             # run with corpus/fuel.tsv, compare
+node harness/guest/run.mjs OUT/catalog.json STORE  # run and compare (fuel measured, or read from STORE)
 node harness/guest/run.mjs OUT/catalog.json STORE corpus/control/01-*.js   # some programs
 ```
 

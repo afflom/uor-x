@@ -36,8 +36,8 @@ export function folderStore(dir) {
 }
 
 /**
- * Open the κ-root `label` from `store`. Returns `{ root, dispatch(request), answer(request, options), acceptance(),
- * open(state), session }`: `dispatch` answers one request (bytes) with the root's stateless answer (bytes), from the
+ * Open the κ-root `label` from `store`. Returns `{ root, checkpoint, library, dispatch(request), answer(request,
+ * options), acceptance(), open(state), session }` (`library` the label of its library's index): `dispatch` answers one request (bytes) with the root's stateless answer (bytes), from the
  * store when the same request was answered; `answer` answers a unit's request with the bodies of `library` it asks
  * for (host/library.mjs withLibrary), in a session from the state the checkpoint κ `checkpoint` names when the root
  * has sessions, and keeps the answer by κ. Every object is checked against its κ as it is read; an altered one is
@@ -81,7 +81,7 @@ export async function openKappa(label, store, { library = null, checkpoint = nul
     store.bind(key, store.put(got));
     return got;
   };
-  return { root: label, session: app.session, dispatch, answer, acceptance: app.acceptance, open: app.open };
+  return { root: label, checkpoint, library: library?.label ?? null, session: app.session, dispatch, answer, acceptance: app.acceptance, open: app.open };
 }
 
 // The root a unit's language needs, where it is not the language's own: a unit of no language reads with core's.

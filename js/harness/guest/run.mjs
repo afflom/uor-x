@@ -1,16 +1,14 @@
 // Run the differential corpus on Verdant: every program (or the FILEs named)
 // runs on uor-x's evaluator guest through the javascript κ-root
-// (harness/guest/worker.mjs, one process per processor), and its response is
-// compared with the one node's outcome gives (corpus/expected.tsv, refusals
-// from corpus/refused.tsv).
-//   node harness/guest/run.mjs CATALOG STORE [--measure] [FILE...]   (from js/)
-// CATALOG and STORE are what tools/roots.sh STORE OUT javascript writes.
-// Each program runs with its fuel (corpus/fuel.tsv); with --measure, its fuel
-// is measured on the guest first (the least with which it finishes) and
-// written to corpus/fuel.tsv. Each program's response is written to
-// corpus/model.tsv; a FILE run updates its own rows. Both tables are written
-// as each program finishes, and answers are kept by κ in STORE, so a run
-// started again after an interruption reads back what was answered. Prints
+// (harness/guest/worker.mjs, one process per processor), with the least fuel
+// with which it finishes, and its response is compared with the one node's
+// outcome gives (corpus/expected.tsv, refusals from corpus/refused.tsv).
+//   node harness/guest/run.mjs CATALOG STORE [FILE...]   (from js/)
+// CATALOG and STORE are what tools/roots.sh STORE OUT javascript writes. A
+// program's fuel is measured on the guest the first time its root, library
+// and program are seen, and kept by κ in STORE with the answers
+// (app/host/check.mjs fuelToFinish), so a run again on the same roots reads
+// both back, and an interrupted run resumes. Prints
 // path<TAB>agrees|DIFFERS<TAB>fuel<TAB>milliseconds per program, then a
 // summary. A program whose response differs must be listed, with its
 // explanation, in corpus/differences.tsv (path<TAB>explanation); the run exits
@@ -21,41 +19,27 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { CORPUS, escape, unescape } from "../expected.mjs";
+import { CORPUS, unescape } from "../expected.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const args = process.argv.slice(2);
-const measuring = args.includes("--measure");
-const [catalogFile, storeDir, ...named] = args.filter((a) => a !== "--measure");
+const [catalogFile, storeDir, ...named] = process.argv.slice(2);
 
-/** A table this harness writes: path<TAB>value per line, values escaped (harness/expected.mjs). */
-const tableAt = (name) => path.join(CORPUS, name);
+/** A table of the corpus: path<TAB>value per line, values escaped (harness/expected.mjs). */
 function readTable(name) {
-  const file = tableAt(name);
+  const file = path.join(CORPUS, name);
   if (!fs.existsSync(file)) return new Map();
   return new Map(fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map((l) => {
     const at = l.indexOf("\t");
     return [l.slice(0, at), unescape(l.slice(at + 1))];
   }));
 }
-function writeTable(name, rows) {
-  const sorted = [...rows].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  // written beside the table and renamed over it, so an interrupted run leaves the table whole
-  const partial = `${tableAt(name)}.partial`;
-  fs.writeFileSync(partial, sorted.map(([p, v]) => `${p}\t${escape(String(v))}\n`).join(""));
-  fs.renameSync(partial, tableAt(name));
-}
 
 const expected = readTable("expected.tsv");
 const refused = readTable("refused.tsv");
 const explained = readTable("differences.tsv");
 const es5 = readTable("node-es5.tsv");
-const fuels = readTable("fuel.tsv");
 const files = named.length ? named.map((f) => path.relative(CORPUS, path.resolve(f))) : [...expected.keys()];
-for (const f of files) {
-  if (!expected.has(f)) throw new Error(`${f} has no expected outcome: run harness/expected.mjs`);
-  if (!measuring && !fuels.has(f)) throw new Error(`${f} has no fuel: run with --measure`);
-}
+for (const f of files) if (!expected.has(f)) throw new Error(`${f} has no expected outcome: run harness/expected.mjs`);
 
 // The response a vector carries for a node outcome: "pass" and the core
 // outcome Census::renderOutcome writes when the observer returned its text, a
@@ -74,7 +58,7 @@ const observedResponse = (text) => {
 const responseFor = (file) => (refused.has(file) ? `fail undefined ${refused.get(file)}` : observedResponse(expected.get(file)));
 
 // one worker per processor, each taking the next program when it is free
-const model = readTable("model.tsv");
+const model = new Map();
 const queue = [...files];
 const workers = Array.from({ length: Math.min(os.availableParallelism(), queue.length) }, () =>
   new Promise((resolve, reject) => {
@@ -83,17 +67,13 @@ const workers = Array.from({ length: Math.min(os.availableParallelism(), queue.l
     const next = () => {
       const file = (running = queue.shift());
       if (file === undefined) return worker.disconnect();
-      worker.send(measuring ? { file: path.join(CORPUS, file) } : { file: path.join(CORPUS, file), fuel: Number(fuels.get(file)) });
+      worker.send({ file: path.join(CORPUS, file) });
     };
     worker.on("message", (got) => {
       if (!got.ready) {
         const file = path.relative(CORPUS, got.file);
-        fuels.set(file, got.fuel);
         model.set(file, got.response);
         console.log(`${file}\t${got.response === responseFor(file) ? "agrees" : "DIFFERS"}\t${got.fuel}\t${got.ms}`);
-        // written as each program finishes, so an interrupted run keeps what it ran
-        if (measuring) writeTable("fuel.tsv", fuels);
-        writeTable("model.tsv", model);
       }
       next();
     });

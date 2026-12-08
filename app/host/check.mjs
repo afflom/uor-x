@@ -60,37 +60,49 @@ const responsesOf = (answer, name) => vectorsOf(answer, name).map((v) => v.respo
 const passes = (responses) => responses.length > 0 && responses.every((r) => r.startsWith(PASS));
 
 /**
- * The least fuel, a power of two, with which the "pass" `unit` (its paths relative to `base`) passes on the root
- * `root` with `library`, when `run(u)` answers its variant `u`: the fuel it is checked with, measured rather than
- * stated. A test's response with no fuel at all is that of a run that stopped for want of fuel, and more fuel never
- * changes a finished outcome (core's fuel law), so the fuel is doubled from 1 while some test still gives that
- * response; a test that finishes without passing is refused. A test that never finishes is not: no fuel shows that
- * it never will, so a "pass" unit must finish. The fuel is a pure function of the root, the library
- * and the unit, so `store` keeps it under their κ, and a unit measured before is run once, with it. Returns
- * { fuel, got }, `got` what `run` gave for that fuel.
+ * The least fuel, a power of two, with which a request finishes on the root `root` with `library`: `attempt(fuel)`
+ * runs the request with that fuel and gives { got, responses }, its vectors' responses. A response with no fuel at
+ * all is that of a run that stopped for want of fuel, and more fuel never changes a finished outcome (core's fuel
+ * law), so the fuel is doubled from 1 while some response is still the one it gives with none. A request that never
+ * finishes is not refused: no fuel shows that it never will. The fuel is a pure function of the root, the state a
+ * session starts from (`checkpoint`: a realm is reused only by a run of at least its fuel, App.Drive realmFor), the
+ * library and the request, so `store` keeps it under their κ (`unfuelled` is the request with fuel 0), and a request
+ * measured before is run once, with it. Returns { fuel, got, responses }, what `attempt` gave for that fuel.
  */
-export async function leastFuel(unit, base, { root, library, store }, run) {
-  const unfuelled = kappa(requestOf({ ...unit, fuel: 0 }, base, library).request);
-  const key = kappa(new TextEncoder().encode(`uor-x/least-fuel/1\n${root.root}\n${library?.label ?? ""}\n${unfuelled}`));
+export async function fuelToFinish({ root, checkpoint = null, library, unfuelled }, store, attempt) {
+  const key = kappa(new TextEncoder().encode(`uor-x/least-fuel/2\n${root}\n${checkpoint ?? ""}\n${library ?? ""}\n${kappa(unfuelled)}`));
   const kept = store.bound(key) && store.get(store.bound(key));
   if (kept && kappa(kept) === store.bound(key)) {
     const fuel = Number(new TextDecoder().decode(kept));
-    const got = await run({ ...unit, fuel });
-    if (!passes(responsesOf(got.answer, unit.name))) throw new Error(`the unit ${unit.name} does not pass with the fuel measured for it, ${fuel}`);
-    return { fuel, got };
+    return { fuel, ...(await attempt(fuel)) };
   }
-  const starved = responsesOf((await run({ ...unit, fuel: 0 })).answer, unit.name);
+  const starved = (await attempt(0)).responses;
   for (let fuel = 1; ; fuel *= 2) {
-    const got = await run({ ...unit, fuel });
-    const responses = responsesOf(got.answer, unit.name);
-    if (passes(responses)) {
+    const tried = await attempt(fuel);
+    if (tried.responses.length !== starved.length) throw new Error(`${tried.responses.length} responses with fuel ${fuel}, ${starved.length} with none`);
+    if (tried.responses.every((r, i) => r !== starved[i])) {
       store.bind(key, store.put(new TextEncoder().encode(String(fuel))));
-      return { fuel, got };
+      return { fuel, ...tried };
     }
-    const failed = responses.find((r, i) => !r.startsWith(PASS) && r !== starved[i]);
-    if (responses.length !== starved.length) throw new Error(`the unit ${unit.name} gives ${responses.length} responses with fuel ${fuel}, ${starved.length} with none`);
-    if (failed !== undefined) throw new Error(`the unit ${unit.name} does not pass: ${failed}`);
   }
+}
+
+/**
+ * The least fuel, a power of two, with which the "pass" `unit` (its paths relative to `base`) finishes on the root
+ * `root` with `library`, when `run(u)` answers its variant `u` (`fuelToFinish`): the fuel it is checked with,
+ * measured rather than stated. A unit that finishes without passing is refused. Returns { fuel, got }, `got` what
+ * `run` gave for that fuel.
+ */
+export async function leastFuel(unit, base, { root, library, store }, run) {
+  const unfuelled = requestOf({ ...unit, fuel: 0 }, base, library).request;
+  const attempt = async (fuel) => {
+    const got = await run({ ...unit, fuel });
+    return { got, responses: responsesOf(got.answer, unit.name) };
+  };
+  const { fuel, got, responses } = await fuelToFinish({ root: root.root, library: library?.label, unfuelled }, store, attempt);
+  const failed = responses.find((r) => !r.startsWith(PASS));
+  if (!passes(responses)) throw new Error(`the unit ${unit.name} does not pass with fuel ${fuel}: ${failed ?? "no tests"}`);
+  return { fuel, got };
 }
 
 /**

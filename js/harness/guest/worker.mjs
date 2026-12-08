@@ -5,13 +5,12 @@
 // loads the prelude bodies a run calls from the library's κ objects
 // (app/host/library.mjs), in a session from the catalog's JavaScript
 // checkpoint (the prelude's realm already made). The first round carries the
-// bodies the program names (frontend/library.mjs unitLoads). Answers are kept
-// by κ in STORE, so a program answered before is read back.
+// bodies the program names (frontend/library.mjs unitLoads). Each program runs
+// with the least fuel with which it finishes (app/host/check.mjs fuelToFinish):
+// measured on the guest the first time, then kept by κ in STORE with the
+// answers, so a program answered before is read back.
 //   node harness/guest/worker.mjs CATALOG STORE   (forked by run.mjs)
-// Each message { file, fuel } is answered with { file, fuel, response, ms }:
-// the response of the unit's one vector, run with that fuel. A message
-// { file } with no fuel is answered the same way, with the least fuel with
-// which the run finishes, measured on the guest.
+// Each message { file } is answered with { file, fuel, response, ms }.
 // UORX_TRACE=1 prints each request round; UORX_REQUESTS=DIR writes each
 // program's request to DIR/<name>.request, for
 // app/host/profile.mjs CATALOG STORE PROFILE_GUEST javascript FILE.
@@ -26,13 +25,14 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const host = path.join(here, "../../../app/host");
 const load = (m) => import(pathToFileURL(path.join(host, m)).href);
 const { container } = await load("unit.mjs");
-const { VECTORS } = await load("check.mjs");
+const { VECTORS, fuelToFinish } = await load("check.mjs");
 const { folderStore, openCatalog } = await load("verdant.mjs");
 const { vectorsOf } = await load("model.mjs");
 
 // the root, library and checkpoint the catalog names for JavaScript
 const [catalogFile, storeDir] = process.argv.slice(2);
-const root = await openCatalog(catalogFile, folderStore(storeDir)).rootFor("javascript");
+const store = folderStore(storeDir);
+const root = await openCatalog(catalogFile, store).rootFor("javascript");
 const round = process.env.UORX_TRACE
   ? (request, answer, ms) => console.error(`  ${request.length} bytes in ${ms} ms -> ${new TextDecoder().decode(answer).split("\n", 1)[0]}`)
   : null;
@@ -57,43 +57,31 @@ function responseOf(answer) {
   return read.get(key);
 }
 
-/** The response of `file`'s one vector, run with `fuel`. */
-async function respond(file, arena, fuel) {
+/** The request of `file`'s unit, run with `fuel`. */
+function requestOf(arena, fuel) {
   const bytes = container({ name: UNIT, language: "javascript", defines: [{ name: "program", text: scriptTerm(arena) }], program: "program", testList: TESTS, fuel });
-  const request = Buffer.concat([Buffer.from(VECTORS + "\n"), bytes]);
-  if (process.env.UORX_REQUESTS) fs.writeFileSync(path.join(process.env.UORX_REQUESTS, path.basename(file) + ".request"), request);
-  return responseOf(await root.answer(request, { preload: unitLoads(arena), round }));
+  return Buffer.concat([Buffer.from(VECTORS + "\n"), bytes]);
 }
-
-// A run that stopped short of its outcome. Facets.Vectors writes a response as
-// "fail " for a test that did not pass, then Census::renderOutcome of the
-// outcome, whose first word is the outcome's constructor: `exhausted` (the
-// steps ran out), or, when App.Drive's rounds ran out first, the `native` or
-// host `effect` call it stopped at.
-const STOPS = ["exhausted", "native", "effect"].map((kind) => `fail ${kind}`);
-const stopped = (response) => STOPS.some((s) => response === s || response.startsWith(`${s} `));
 
 /**
- * The least fuel with which `file` finishes, and its response: the fuel is
- * doubled from one step until the run finishes, then bisected between the
- * last fuel that stopped and the first that finished.
+ * `file`'s response with the least fuel with which it finishes (app/host/check.mjs fuelToFinish), measured on the
+ * guest the first time the root, library and program are seen and then read back from the store.
  */
-async function measure(file, arena) {
-  let short = 0, enough = 1, response;
-  while (stopped((response = await respond(file, arena, enough)))) [short, enough] = [enough, enough * 2];
-  while (enough - short > 1) {
-    const mid = short + Math.floor((enough - short) / 2);
-    const got = await respond(file, arena, mid);
-    if (stopped(got)) short = mid;
-    else [enough, response] = [mid, got];
-  }
-  return { fuel: enough, response };
+async function run(file) {
+  const arena = arenaOf(file, true);
+  const preload = unitLoads(arena);
+  const attempt = async (fuel) => {
+    const request = requestOf(arena, fuel);
+    if (process.env.UORX_REQUESTS) fs.writeFileSync(path.join(process.env.UORX_REQUESTS, path.basename(file) + ".request"), request);
+    const response = responseOf(await root.answer(request, { preload, round }));
+    return { got: response, responses: [response] };
+  };
+  const { fuel, got } = await fuelToFinish({ root: root.root, checkpoint: root.checkpoint, library: root.library, unfuelled: requestOf(arena, 0) }, store, attempt);
+  return { fuel, response: got };
 }
 
-process.on("message", async ({ file, fuel }) => {
+process.on("message", async ({ file }) => {
   const started = Date.now();
-  const arena = arenaOf(file, true);
-  const got = fuel === undefined ? await measure(file, arena) : { fuel, response: await respond(file, arena, fuel) };
-  process.send({ file, ...got, ms: Date.now() - started });
+  process.send({ file, ...(await run(file)), ms: Date.now() - started });
 });
 process.send({ ready: true });
