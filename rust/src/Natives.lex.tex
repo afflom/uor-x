@@ -583,7 +583,7 @@ definition{
       | Turn.stop outcome => outcome)
     | Nat.succ rest => (match moved
       | UorXCore.Eval::Moved.advanced store frame => (runAfter rest mir program block (UorXCore.Eval::stepFrame (unreadFuel) program store frame block))
-      | UorXCore.Eval::Moved.jumped store frame => (match (turnAfter mir program block moved)
+      | UorXCore.Eval::Moved.jumped store frame => (match (turnAt program store frame)
         | Turn.step next after top target => (runAfter rest mir next target (UorXCore.Eval::stepFrame (unreadFuel) next after top target))
         | Turn.spend outcome => outcome
         | Turn.stop outcome => outcome)

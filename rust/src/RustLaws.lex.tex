@@ -41,7 +41,7 @@ theorem{
         proof: cases{
           branches: [
             {proof: simplify{definitions: [Natives::runAfter, Natives::runTurn, Natives::turnAfter]}, binders: [store, frame], constructor: advanced},
-            {proof: term_cases{scrutinee: (Natives::turnAfter mir program block (ctor UorXCore.Eval::Moved.jumped store frame)), definitions: [Natives::runAfter, Natives::runTurn, UorXCore.Eval::spend]}, binders: [store, frame], constructor: jumped},
+            {proof: term_cases{scrutinee: (Natives::turnAt program store frame), definitions: [Natives::runAfter, Natives::runTurn, Natives::turnAfter, UorXCore.Eval::spend]}, binders: [store, frame], constructor: jumped},
             {proof: term_cases{scrutinee: (Natives::turnAfter mir program block (ctor UorXCore.Eval::Moved.stop outcome)), definitions: [Natives::runAfter, Natives::runTurn, UorXCore.Eval::spend]}, binders: [outcome], constructor: stop}
           ],
           scrutinee: moved
