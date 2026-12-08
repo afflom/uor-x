@@ -20,7 +20,7 @@ structure{
   name: Realm,
   type_parameters: [],
   parameters: [],
-  fields: [{name: fuel, type: Nat}, {name: store, type: UorXCore.Syntax::Store}, {name: answer, type: UorXCore.Syntax::Value}, {name: loaded, type: (List UorXCore.Syntax::Body)}]
+  fields: [{name: fuel, type: Nat}, {name: store, type: UorXCore.Syntax::Store}, {name: answer, type: UorXCore.Syntax::Value}]
 }
 
 structure{
@@ -34,7 +34,7 @@ structure{
   name: Prelude,
   type_parameters: [],
   parameters: [],
-  fields: [{name: rounds, type: Nat}, {name: program, type: UorXCore.Syntax::Program}, {name: loaded, type: (List UorXCore.Syntax::Body)}, {name: outcome, type: UorXCore.Syntax::Outcome}]
+  fields: [{name: rounds, type: Nat}, {name: program, type: UorXCore.Syntax::Program}, {name: outcome, type: UorXCore.Syntax::Outcome}]
 }
 
 structure{
@@ -111,6 +111,13 @@ definition{
   parameters: [cache : Cache, realm : Realm],
   result: Cache,
   body: (record Cache {decoded := (project cache decoded), bodies := (project cache bodies), realm := (ctor Option.some [Realm] realm), waiting := (project cache waiting)})
+}
+
+definition{
+  name: answered,
+  parameters: [cache : Cache],
+  result: Cache,
+  body: (record Cache {decoded := (ctor Shelf.empty), bodies := (ctor Shelf.empty), realm := (project cache realm), waiting := (ctor Option.none [Waiting])})
 }
 
 definition{

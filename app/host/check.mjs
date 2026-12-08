@@ -160,9 +160,9 @@ export async function leastFuel(unit, base, { runFor, library, store }, run) {
 /**
  * The state a session of the opened root `root` (host/kappa.mjs openRoot) holds after the "pass" `units`, run in
  * order in that one session: its checkpoint, and each unit's fuel (`leastFuel`). A
- * session keeps what a unit leaves for the next (App.Session: the library bodies its runs reached, decoded, and the realm
- * its language's prelude leaves), so the checkpoint holds what the warm-up reached, not the whole library: a later unit
- * fetches the bodies it reaches as its runs ask for them (host/library.mjs withLibrary). A realm is kept with the fuel
+ * session keeps what a unit leaves for the next (App.Session: the realm its language's prelude leaves, and no library
+ * body once a request is answered), so the checkpoint holds the realm and no body: a later unit fetches the bodies
+ * it reaches as its runs ask for them (host/library.mjs withLibrary). A realm is kept with the fuel
  * of the unit that made it and reused by a unit of that fuel or more, so each unit is run with the least fuel under
  * which it passes, and the state of that run is kept.
  */

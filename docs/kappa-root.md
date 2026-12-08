@@ -74,8 +74,8 @@ These are the project's settled choices, and what prism-code and Verdant Engine 
   binding the digests into the skeleton is the smaller read, and nothing is read twice. `stockGuest` makes a guest with every function linked, from the same code objects, for a stock Verdant
   runtime (`hologram:guest/core-wasm@1` or `@3`).
 * **Checkpoint**: the state a session of a root holds after its warm-up units (`app/host/check.mjs`
-  warmState), as the guest writes it (`app/guest/src/state.rs`), stored by κ: the library bodies the warm-up
-  reached and the realm its language's prelude leaves, never the whole library.
+  warmState), as the guest writes it (`app/guest/src/state.rs`), stored by κ: the realm its language's prelude
+  leaves, and no library body: a run reads the body objects it reaches.
 * **Catalog** (`uor-x/kappa-catalog/1`): language to root κ, library language to its index κ, and session
   root's language to its checkpoint κ.
 * `tools/roots.sh STORE OUT`: LexLean takes the semantic snapshot of app/ (every member it imports
@@ -193,6 +193,20 @@ principles:
   evaluation is the same as in one round (`unicode/04-normalize`: 6.26 million steps in 9 rounds, 6.25
   million in 1); what a load adds is decoding and lowering the bodies fetched, once per session (1.4 of its
   10.8 million steps). Every answer is byte-identical.
+* **A checkpoint holds no body.** Decoded by part (`App.Session::Cache` as state.rs writes it), the 940,760 bytes
+  were 334 KB of lowered core bodies the realm kept for every later run (`Realm.loaded`: the 31 bodies the
+  prelude's top level called, its own top level `js/pf0` among them), 124 KB of the session's decoded bodies
+  (keyed by their payloads, 96 KB of packed bytes) and 480 KB of the realm's heap (1,762 cells: 590 function
+  objects, 515 prototype objects, the global object's 455 properties, 4,205 properties in all). A lowered body
+  is 3.5 times the bytes of the packed object it is lowered from, and every unit read all 40 whether its runs
+  reached them or not. So a body is a κ object and nothing else: the realm is its store, the answer it stops with
+  and its fuel (`App.Session::Realm`), and a run that calls a prelude function loads its body as it loads any
+  library body. A session keeps the bodies it decodes while a request's rounds continue, which every round
+  sends again, and once the request is answered keeps only the realm (`App.Session::answered`, from
+  `App.Export::tested`): what is kept across requests is what no request carries. The JavaScript checkpoint is
+  449,011 bytes, the realm's heap alone, and a unit's guest evaluation is as it was (`json/01`: 2.44 million
+  steps either way; `unicode/04`: 10.87 million where it took 10.78; `arrays/11`, which reaches the bodies of
+  the prelude's sort, 2.78 million in 5 rounds where it took 2.25 million in 3).
 * **Measured** (7 Dec, `app/host/profile.mjs`, which counts each function's own steps on a profiling build
   of the guest, `tools/guest.sh profile`). The js-true unit went from 20 rounds and 20.0 billion steps
   (18 min) to 2 rounds and 0.39 billion steps (22 s). Two changes did this: reach, and folding constant

@@ -41,9 +41,10 @@ any other path.
      continues the runs the last one stopped.
    * **Sessions and checkpoints.** A root whose model offers a session (`App.Holo` step and initial) is
      also linked for Verdant's checkpoint world (`hologram:guest/core-wasm@3`, `app/host/link.mjs`). The
-     session state is `App.Session`'s cache: the library bodies its runs reached, decoded, keyed by payload
-     and by path; the realm the language's prelude leaves (JavaScript's, up to its `js.prelude` checkpoint);
-     and, while a request waits on library bodies, each of its runs where it stopped. The guest
+     session state is `App.Session`'s cache: the realm the language's prelude leaves (JavaScript's, up to its
+     `js.prelude` checkpoint, without a body: a run loads the bodies it calls); and, while a request's rounds
+     continue, the library bodies its runs reached, decoded, keyed by payload and by path, and each of its runs
+     where it stopped. The guest
      writes the state canonically (`app/guest/src/state.rs`), so a state has one κ. `app/host/roots.mjs`
      warms one session per root on its checks, and the catalog names that checkpoint; every unit starts
      from it and fetches the bodies it reaches beyond it from the store. A load round continues the runs it

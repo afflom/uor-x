@@ -71,9 +71,9 @@ definition{
   name: tested,
   parameters: [language : App.Language::Language, cache : App.Session::Cache, request : Bytes, entries : (List (Bytes * Bytes)), ask : Bytes, unit : App.Model::Source, tests : (List UorXCore.Structure::Test)],
   result: (App.Session::Cache * Bytes),
-  body: (let kept : (Option App.Session::Waiting) := (resumed (project cache waiting) request entries); (let warmed : (App.Session::Cache * App.Drive::Phase) := (App.Drive::warm language cache (project unit fuel) (project unit program) (keptPrelude kept)); (let done : (List App.Drive::Ran) := (App.Drive::runTests language (first warmed) (project unit fuel) (project unit program) (second warmed) tests (keptRuns kept)); (let runs : (List UorXCore.Census::TestRun) := (App.Drive::settled (project unit absent) (App.Drive::runsOf done)); ((App.Session::withWaiting (first warmed) (match (App.Drive::loads runs)
-      | List.nil => (ctor Option.none [App.Session::Waiting])
-      | List.cons path paths => (ctor Option.some [App.Session::Waiting] (record App.Session::Waiting {asked := request, entries := (recordCount entries), prelude := (App.Drive::waitingPrelude (second warmed)), runs := (App.Drive::keptOf done)})))), (App.Generate::answer ask unit runs)))))),
+  body: (let kept : (Option App.Session::Waiting) := (resumed (project cache waiting) request entries); (let warmed : (App.Session::Cache * App.Drive::Phase) := (App.Drive::warm language cache (project unit fuel) (project unit program) (keptPrelude kept)); (let done : (List App.Drive::Ran) := (App.Drive::runTests language (first warmed) (project unit fuel) (project unit program) (second warmed) tests (keptRuns kept)); (let runs : (List UorXCore.Census::TestRun) := (App.Drive::settled (project unit absent) (App.Drive::runsOf done)); ((match (App.Drive::loads runs)
+      | List.nil => (App.Session::answered (first warmed))
+      | List.cons path paths => (App.Session::withWaiting (first warmed) (ctor Option.some [App.Session::Waiting] (record App.Session::Waiting {asked := request, entries := (recordCount entries), prelude := (App.Drive::waitingPrelude (second warmed)), runs := (App.Drive::keptOf done)})))), (App.Generate::answer ask unit runs)))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -86,7 +86,7 @@ definition{
     | Option.some ready => (match (App.Language::load ready)
       | Option.none => (cache, (App.Container::refusedLanguage ready))
       | Option.some loaded => (let unit : App.Model::Source := (project loaded unit); (match (App.Generate::testsOf ask unit)
-        | List.nil => ((project loaded cache), (App.Generate::answer ask unit (nil UorXCore.Census::TestRun)))
+        | List.nil => ((App.Session::answered (project loaded cache)), (App.Generate::answer ask unit (nil UorXCore.Census::TestRun)))
         | List.cons head rest => (tested (project loaded runtime) (project loaded cache) request (project ready entries) ask unit (cons head rest)))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }

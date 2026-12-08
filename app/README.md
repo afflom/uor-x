@@ -78,7 +78,7 @@ read is refused with `refused: this uor-x holo does not read a <language> progra
 | `App.Generate` | `generate mediaType unit runs`, the dispatcher, `testsOf` (the tests a request runs) and `answer` |
 | `App.Bundle.*` | CRC-32, SHA-256/512, stored ZIP and the BagIt bag |
 | `App.Decode.Packed` | reads a packed natural number, bytes and string; `Core`, `Structure`, `Mir`, `Js` are the generated typed decoders |
-| `App.Export` | `run`: a request to its answer; `step`, the same in a session, which keeps the runs a request stopped at a load and continues them in the round that brings the bodies (`resumed`) |
+| `App.Export` | `run`: a request to its answer; `step`, the same in a session, which keeps the runs a request stopped at a load and continues them in the round that brings the bodies (`resumed`), and once the request is answered keeps only the realm (`App.Session::answered`) |
 | `App.Holo` | the text application: `dispatch` and its acceptance vectors; it states no request, response or allocation bound |
 
 ## Building and running
