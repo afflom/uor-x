@@ -125,6 +125,32 @@ principles:
   work. A byte-class table would make the reader cheaper on the guest, but the kernel runs out of memory
   building one in the reader's theorems, so the reader keeps its comparisons.
 
+## Module graph
+
+A program is not one unit of source: it is modules that import each other, its own and its dependencies'. Each
+module compiles to κ objects of its own, and a linker resolves the imports by κ (`app/host/modules.mjs`). Decided from
+the principles above:
+
+* **A module is what one front end run compiles**: a Rust crate, a JavaScript file. Its bodies are κ objects exactly as
+  library bodies are (the packed bytes `App.Decode.*::decodeBody` reads), and one module object names them:
+  `uor-x/kappa-module/1` {language, name, bodies: {path: κ}, loads: {path: [path]}, imports: [name]}. `loads` is what each
+  body calls by a name its source fixes; `imports` names the modules it needs, by the name the front end resolved
+  them to.
+* **A module names no other module's κ.** Its bodies are the same bytes whatever the modules it imports hold, so a
+  change to a dependency re-addresses only the dependency, two programs that share a module share its objects, and
+  modules may import each other (cycles) without breaking the Merkle order of κ.
+* **The link names every module by κ.** `linkModules` takes the modules and an entry and writes a
+  `uor-x/kappa-graph/1` {language, entry, modules: {name: κ}, symbols: {path: name}, base, unresolved}: each import resolved to
+  the κ of the module of that name, only the modules the entry reaches, each path defined once (a path two modules
+  define, or a module and the base, is refused, as an import no module answers is). `base` is the κ of what the modules
+  link against: the language's library index, or another graph, so a dependency set linked once is the base of every
+  program that uses it. `unresolved` records the paths a body loads that nothing defines: a run that reaches one reads it
+  as `unlinked path`, as core does.
+* **A graph is a library.** `openModuleGraph` gives the shape `openLibrary` gives ({label, paths, has, body, reach}),
+  so a run loads module bodies through `uor.load` exactly as it loads library bodies (`withLibrary`), and the request's
+  answer is kept under the graph's κ. It reads the graph object when opened, a module object the first time one of its
+  paths is asked for and the base the first time a path falls through to it: a run reads only the objects it reaches.
+
 ## Next
 
 * **Proofs.** Each member proves its theorems with `lexlean verify`. Keyed by declaration κ, a verdict
