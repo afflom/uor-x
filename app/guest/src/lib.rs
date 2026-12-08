@@ -643,18 +643,31 @@ impl Heap {
     }
 }
 
-/// Where an object's heap cell keeps its property store and its prototype (Js.Constants OBJECT_FIELDS).
+/// Where an object's heap cell keeps its property store, its prototype and its elements (Js.Constants OBJECT_FIELDS).
 const OBJECT_PROPS: usize = 0;
 const OBJECT_PROTO: usize = 1;
+const OBJECT_ELEMENTS: usize = 3;
 
-/// The constants a walk up a prototype chain reads after `Heap`'s (app/host/program.mjs JETS `extra`): the number of
-/// the field `magnitude` (an object's class), Js.Constants classArray, codeZero and codeNine, and Js.Runtime
-/// lengthKey, whereby it knows an arrayish object that may answer a key from its elements or length.
+/// What a walk up a prototype chain reads after `Heap`'s (app/host/program.mjs JETS `extra`): the number of the field
+/// `magnitude` (an object's class), Js.Constants classArray (the least arrayish class), and Js.Runtime lengthKey.
 struct Chain {
     heap: Heap,
     magnitude: u32,
     class_array: V,
-    elementish: bool,
+    length_key: V,
+}
+
+/// The number of the constants `Chain` reads, with `Heap`'s.
+const CHAIN_GIVEN: usize = 8;
+
+/// Where a walk reads an arrayish object's own property.
+enum Own {
+    /// Its caller reads it: the walk stops there.
+    Stop,
+    /// Its property store gives it, as an ordinary object's does.
+    Store,
+    /// It has none (a hole at the index): the walk goes on from its prototype.
+    Skip,
 }
 
 /// How a walk up a prototype chain ends.
@@ -663,32 +676,34 @@ enum Walked {
     Found(V),
     /// The fuel ran out, an address holds no object, or a prototype is not one.
     Missing,
-    /// An arrayish object, at this address, that may answer the key from its elements or length.
+    /// An arrayish object, at this address, whose own property the walk's caller reads.
     Arrayish(V),
 }
 
 impl Chain {
-    /// The walk's constants, from `given` (`Heap`'s, then this one's), for `key`: elementish when it is the key
-    /// `length` or its first unit is a decimal digit (as every array index's is).
-    fn of(given: &[V], key: &V) -> Chain {
+    fn of(given: &[V]) -> Chain {
         match given {
-            [_, _, _, _, _, magnitude, class_array, zero, nine, length_key, ..] => Chain {
-                heap: Heap::of(given),
-                magnitude: tag(magnitude),
-                class_array: class_array.clone(),
-                elementish: equal(key, length_key)
-                    || match key {
-                        V::Ctor(LIST_CONS, unit) => at_most(zero, &unit[0]) && at_most(&unit[0], nine),
-                        _ => false,
-                    },
-            },
+            [_, _, _, _, _, magnitude, class_array, length_key, ..] => {
+                Chain { heap: Heap::of(given), magnitude: tag(magnitude), class_array: class_array.clone(), length_key: length_key.clone() }
+            }
             _ => trap(),
         }
     }
 
+    /// Js.Runtime elementish: whether `key` is the key `length` or its first unit is a decimal digit, from `zero` to
+    /// `nine` (Js.Constants codeZero and codeNine), as every array index's is.
+    fn elementish(&self, key: &V, zero: &V, nine: &V) -> bool {
+        equal(key, &self.length_key)
+            || match key {
+                V::Ctor(LIST_CONS, unit) => at_most(zero, &unit[0]) && at_most(&unit[0], nine),
+                _ => false,
+            }
+    }
+
     /// The walk from the object at `addr`, one unit of `fuel` an object: what `found` gives for the first object's
-    /// property store (the unit when its cell lacks one) that gives something, unless an arrayish object stops it.
-    fn walk(&self, fuel: &V, store: &V, addr: &V, unit: u32, found: impl Fn(&V) -> Option<V>) -> Walked {
+    /// property store (the unit when its cell lacks one) that gives something, an arrayish object's own property read
+    /// where `own` says from its cell's fields.
+    fn walk(&self, fuel: &V, store: &V, addr: &V, unit: u32, own: impl Fn(&V) -> Own, found: impl Fn(&V) -> Option<V>) -> Walked {
         let (mut fuel, mut addr) = (fuel.clone(), addr.clone());
         loop {
             fuel = match spend(&fuel) {
@@ -703,11 +718,15 @@ impl Chain {
                 Some(object) => object,
                 None => return Walked::Missing,
             };
-            if self.elementish && at_most(&self.class_array, &field(discriminant, self.magnitude)) {
-                return Walked::Arrayish(addr);
-            }
-            if let Some(v) = found(&item(fields, OBJECT_PROPS).unwrap_or_else(|| ctor(unit, []))) {
-                return Walked::Found(v);
+            let read = if at_most(&self.class_array, &field(discriminant, self.magnitude)) { own(fields) } else { Own::Store };
+            match read {
+                Own::Stop => return Walked::Arrayish(addr),
+                Own::Store => {
+                    if let Some(v) = found(&item(fields, OBJECT_PROPS).unwrap_or_else(|| ctor(unit, []))) {
+                        return Walked::Found(v);
+                    }
+                }
+                Own::Skip => {}
             }
             addr = match item(fields, OBJECT_PROTO).and_then(|proto| self.heap.address(&proto)) {
                 Some(next) => next,
@@ -717,18 +736,17 @@ impl Chain {
     }
 }
 
-/// The number of the constants `Chain` reads, with `Heap`'s: where a walk's own tags begin.
-const CHAIN_GIVEN: usize = 10;
-
 /// `walk_chain` (uor-x's jet of Js.Runtime walkChain): what a get of `key` finds from the object at `addr` up its
-/// prototype chain (`Chain::walk`), as a `Walk`: `Walk.got` of what a property store gives (`prop_got`, with
-/// `receiver`) that is not `Got.missing`, or of `Got.missing`; `Walk.arrayish` of the address where it stopped.
-/// `given` is `Chain`'s, then `prop_got`'s tags after adt and magnitude (a tuple, the unit, `Value.int`, `Got.value`,
+/// prototype chain (`Chain::walk`, stopping at an arrayish object when the key is elementish), as a `Walk`:
+/// `Walk.got` of what a property store gives (`prop_got`, with `receiver`) that is not `Got.missing`, or of
+/// `Got.missing`; `Walk.arrayish` of the address where it stopped. `given` is `Chain`'s, then Js.Constants codeZero
+/// and codeNine, then `prop_got`'s tags after adt and magnitude (a tuple, the unit, `Value.int`, `Got.value`,
 /// `Got.getter` and `Got.missing`), then those of `Walk.got` and `Walk.arrayish`.
 fn walk_chain(fuel: &V, store: &V, addr: &V, key: &V, receiver: &V, given: &[V]) -> V {
-    let chain = Chain::of(given, key);
-    let (prop, walk_got, walk_arrayish) = match (&given[..CHAIN_GIVEN], &given[CHAIN_GIVEN..]) {
-        ([_, _, adt, _, _, magnitude, ..], [tuple, unit, int, value, getter, missing, walk_got, walk_arrayish, ..]) => (
+    let chain = Chain::of(given);
+    let (elementish, prop, walk_got, walk_arrayish) = match (&given[..CHAIN_GIVEN], &given[CHAIN_GIVEN..]) {
+        ([_, _, adt, _, _, magnitude, ..], [zero, nine, tuple, unit, int, value, getter, missing, walk_got, walk_arrayish, ..]) => (
+            chain.elementish(key, zero, nine),
             [tuple.clone(), unit.clone(), int.clone(), adt.clone(), magnitude.clone(), value.clone(), getter.clone(), missing.clone()],
             tag(walk_got),
             tag(walk_arrayish),
@@ -736,7 +754,8 @@ fn walk_chain(fuel: &V, store: &V, addr: &V, key: &V, receiver: &V, given: &[V])
         _ => trap(),
     };
     let missing = tag(&prop[PROP_GOT_MISSING]);
-    let walked = chain.walk(fuel, store, addr, tag(&prop[PROP_GOT_UNIT]), |props| {
+    let own = |_: &V| if elementish { Own::Stop } else { Own::Store };
+    let walked = chain.walk(fuel, store, addr, tag(&prop[PROP_GOT_UNIT]), own, |props| {
         let got = prop_got(props, key, receiver, &prop);
         if matches!(&got, V::Ctor(tag, _) if *tag == missing) { None } else { Some(got) }
     });
@@ -747,29 +766,93 @@ fn walk_chain(fuel: &V, store: &V, addr: &V, key: &V, receiver: &V, given: &[V])
     }
 }
 
+/// The entry of `key` a property store keeps (`prop_entry`, whose tags `shapes` are), if it keeps one.
+fn entry_of(props: &V, key: &V, shapes: &[V]) -> Option<V> {
+    match prop_entry(props, key, shapes) {
+        V::Ctor(OPTION_SOME, found) => Some(found[0].clone()),
+        _ => None,
+    }
+}
+
+/// What a `Found` is made of: its tags (`Found.entry`, `Found.missing`, `Found.arrayish`) after `prop_entry`'s.
+fn found_of(walked: Walked, tags: &[V]) -> V {
+    match (walked, tags) {
+        (Walked::Found(e), [entry, ..]) => ctor(tag(entry), [e]),
+        (Walked::Missing, [_, missing, ..]) => ctor(tag(missing), []),
+        (Walked::Arrayish(at), [_, _, arrayish, ..]) => ctor(tag(arrayish), [at]),
+        _ => trap(),
+    }
+}
+
 /// `walk_entry` (uor-x's jet of Js.Runtime walkEntry): the entry of `key` the first property store up the prototype
-/// chain from the object at `addr` keeps (`Chain::walk`, `prop_entry`), as a `Found`: `Found.entry` of it,
-/// `Found.missing`, or `Found.arrayish` of the address where the walk stopped. `given` is `Chain`'s, then the tags of
-/// a tuple, the unit and `Value.int` (`prop_entry`'s, with adt and magnitude), then those of `Found.entry`,
-/// `Found.missing` and `Found.arrayish`.
+/// chain from the object at `addr` keeps (`Chain::walk`, stopping at an arrayish object when the key is elementish),
+/// as a `Found`: `Found.entry` of it, `Found.missing`, or `Found.arrayish` of the address where the walk stopped.
+/// `given` is `Chain`'s, then Js.Constants codeZero and codeNine, then the tags of a tuple, the unit and `Value.int`
+/// (`prop_entry`'s, with adt and magnitude), then those of `Found.entry`, `Found.missing` and `Found.arrayish`.
 fn walk_entry(fuel: &V, store: &V, addr: &V, key: &V, given: &[V]) -> V {
-    let chain = Chain::of(given, key);
-    let (shapes, entry, missing, arrayish) = match (&given[..CHAIN_GIVEN], &given[CHAIN_GIVEN..]) {
-        ([_, _, adt, _, _, magnitude, ..], [tuple, unit, int, entry, missing, arrayish, ..]) => {
-            ([tuple.clone(), unit.clone(), int.clone(), adt.clone(), magnitude.clone()], tag(entry), tag(missing), tag(arrayish))
+    let chain = Chain::of(given);
+    let (elementish, shapes, tags) = match (&given[..CHAIN_GIVEN], &given[CHAIN_GIVEN..]) {
+        ([_, _, adt, _, _, magnitude, ..], [zero, nine, tuple, unit, int, tags @ ..]) => {
+            (chain.elementish(key, zero, nine), [tuple.clone(), unit.clone(), int.clone(), adt.clone(), magnitude.clone()], tags)
         }
         _ => trap(),
     };
-    let walked = chain.walk(fuel, store, addr, tag(&shapes[PROP_GOT_UNIT]), |props| match prop_entry(props, key, &shapes) {
-        V::Ctor(OPTION_SOME, found) => Some(found[0].clone()),
-        _ => None,
-    });
-    match walked {
-        Walked::Found(e) => ctor(entry, [e]),
-        Walked::Missing => ctor(missing, []),
-        Walked::Arrayish(at) => ctor(arrayish, [at]),
-    }
+    let own = |_: &V| if elementish { Own::Stop } else { Own::Store };
+    found_of(chain.walk(fuel, store, addr, tag(&shapes[PROP_GOT_UNIT]), own, |props| entry_of(props, key, &shapes)), tags)
 }
+
+/// `walk_entry_at` (uor-x's jet of Js.Runtime walkEntryAt): `walk_entry` for a key whose array index is `index` (an
+/// option), as an arrayish object answers it (ownPropAt): it stops there for the key `length` or an element it
+/// holds, goes on from its prototype for a hole, and reads its property store for an index past its elements or
+/// none. An object's elements are `[count, tree]` (Js.Runtime elemsGet: a natural, as natOf reads it, and a Braun
+/// tree, `bt_get`). `given` is `Chain`'s, then the tags of a tuple, the unit and `Value.int`, of `Value.uninit` (a
+/// hole), and of `Found.entry`, `Found.missing` and `Found.arrayish`.
+fn walk_entry_at(fuel: &V, store: &V, addr: &V, key: &V, index: &V, given: &[V]) -> V {
+    let chain = Chain::of(given);
+    let (shapes, hole, tags) = match (&given[..CHAIN_GIVEN], &given[CHAIN_GIVEN..]) {
+        ([_, _, adt, _, _, magnitude, ..], [tuple, unit, int, hole, tags @ ..]) => {
+            ([tuple.clone(), unit.clone(), int.clone(), adt.clone(), magnitude.clone()], tag(hole), tags)
+        }
+        _ => trap(),
+    };
+    let trees = Shapes::of(&shapes);
+    let index = match index {
+        V::Ctor(OPTION_SOME, i) => Some(i[0].clone()),
+        _ => None,
+    };
+    let is_length = equal(key, &chain.length_key);
+    let own = |fields: &V| {
+        if is_length {
+            return Own::Stop;
+        }
+        let i = match &index {
+            Some(i) => i,
+            None => return Own::Store,
+        };
+        let elements = item(fields, OBJECT_ELEMENTS).unwrap_or_else(|| ctor(trees.unit, []));
+        let parts = match trees.fields(&elements) {
+            Some(parts) => parts.clone(),
+            None => list(&[]),
+        };
+        let count = match item(&parts, ELEMENTS_COUNT) {
+            Some(V::Ctor(tag, n)) if tag == chain.heap.adt => field(&n[1], chain.magnitude),
+            _ => V::Num(0),
+        };
+        if !below(i, &count) {
+            return Own::Store;
+        }
+        match bt_get(&plus(i, &V::Num(1)), &trees.field(&parts, ELEMENTS_TREE), i, &trees) {
+            V::Ctor(OPTION_SOME, v) if matches!(&v[0], V::Ctor(tag, _) if *tag == hole) => Own::Skip,
+            V::Ctor(OPTION_SOME, _) => Own::Stop,
+            _ => Own::Store,
+        }
+    };
+    found_of(chain.walk(fuel, store, addr, trees.unit, own, |props| entry_of(props, key, &shapes)), tags)
+}
+
+/// Where an array's elements `[count, tree]` keep their count and their Braun tree (Js.Runtime mkElems).
+const ELEMENTS_COUNT: usize = 0;
+const ELEMENTS_TREE: usize = 1;
 
 /// `callee_of` (uor-x's jet of Js.Runtime calleeOf): what calling `v` calls: the closure an object keeps in its field
 /// Js.Constants objectCallField, when it keeps a `Value.closure` there, and `v` itself otherwise. `given` is `Heap`'s
@@ -2718,6 +2801,7 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         operation::CODES_EQ => codes_eq(&v[0], &v[1]),
         operation::WALK_CHAIN => walk_chain(&v[0], &v[1], &v[2], &v[3], &v[4], &v[5..]),
         operation::WALK_ENTRY => walk_entry(&v[0], &v[1], &v[2], &v[3], &v[4..]),
+        operation::WALK_ENTRY_AT => walk_entry_at(&v[0], &v[1], &v[2], &v[3], &v[4], &v[5..]),
         operation::CALLEE_OF => callee_of(&v[0], &v[1], &v[2..]),
         operation::NUMBER_INDEX => number_index(&v[0], &v[1..]),
         operation::PICK => pick(&v[0], &v[1], &v[2], tag(&given(v, 3))),

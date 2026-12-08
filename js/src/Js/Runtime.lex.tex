@@ -921,7 +921,7 @@ definition{
   name: objAt,
   parameters: [store : UorXCore.Syntax::Store, addr : Nat],
   result: Obj,
-  body: (match (UorXCore.Eval::heapGet store addr)
+  body: (match (UorXCore.Eval::cellsGet (project (project store heap) cells) addr)
     | Option.none => (emptyObj (Js.Constants::classOrdinary) (jsNull))
     | Option.some cell => (match cell
     | UorXCore.Syntax::Value.int u263 u264 u265 => (emptyObj (Js.Constants::classOrdinary) (jsNull))
@@ -1361,13 +1361,6 @@ definition{
 }
 
 definition{
-  name: chainBound,
-  parameters: [store : UorXCore.Syntax::Store],
-  result: Nat,
-  body: ((UorXCore.Eval::heapSize store) + 1)
-}
-
-definition{
   name: elementish,
   parameters: [key : (List Nat)],
   result: Bool,
@@ -1474,6 +1467,245 @@ definition{
 }
 
 definition{
+  name: walkEntryAt,
+  parameters: [fuel : Nat, store : UorXCore.Syntax::Store, addr : Nat, key : (List Nat), idx : (Option Nat)],
+  result: Found,
+  body: (match fuel
+    | Nat.zero => (ctor Found.missing)
+    | Nat.succ r => (match (UorXCore.Eval::heapGet store addr)
+    | Option.none => (ctor Found.missing)
+    | Option.some cell => (match cell
+    | UorXCore.Syntax::Value.int u417 u418 u419 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.boolean u420 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.character u421 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.unit => (ctor Found.missing)
+    | UorXCore.Syntax::Value.tuple u422 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.adt nm d fs => (if ((Js.Constants::classArray) <=? (project d magnitude)) then (if (Js.Values::codesEq key (lengthKey)) then (ctor Found.arrayish addr) else (match idx
+    | Option.none => (match fs
+    | List.nil => (match (propEntry (match (prim index fs 0 : (Option UorXCore.Syntax::Value))
+    | Option.none => (ctor UorXCore.Syntax::Value.unit)
+    | Option.some field => field) key)
+    | Option.none => (match (match (prim index fs 1 : (Option UorXCore.Syntax::Value))
+    | Option.none => (ctor UorXCore.Syntax::Value.unit)
+    | Option.some field => field)
+    | UorXCore.Syntax::Value.int u371 u372 u373 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.boolean u374 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.character u375 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.unit => (ctor Found.missing)
+    | UorXCore.Syntax::Value.tuple u376 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.adt u377 u378 u379 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.pointer root steps => (match root
+    | UorXCore.Syntax::Root.local u369 u370 => (ctor Found.missing)
+    | UorXCore.Syntax::Root.heap a => (walkEntryAt r store a key idx))
+    | UorXCore.Syntax::Value.reference u380 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.function u381 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.closure u382 u383 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.text u384 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.uninit => (ctor Found.missing))
+    | Option.some e => (ctor Found.entry e))
+    | List.cons props propsRest => (match propsRest
+    | List.nil => (match (propEntry (match (prim index fs 0 : (Option UorXCore.Syntax::Value))
+    | Option.none => (ctor UorXCore.Syntax::Value.unit)
+    | Option.some field => field) key)
+    | Option.none => (match (match (prim index fs 1 : (Option UorXCore.Syntax::Value))
+    | Option.none => (ctor UorXCore.Syntax::Value.unit)
+    | Option.some field => field)
+    | UorXCore.Syntax::Value.int u371 u372 u373 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.boolean u374 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.character u375 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.unit => (ctor Found.missing)
+    | UorXCore.Syntax::Value.tuple u376 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.adt u377 u378 u379 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.pointer root steps => (match root
+    | UorXCore.Syntax::Root.local u369 u370 => (ctor Found.missing)
+    | UorXCore.Syntax::Root.heap a => (walkEntryAt r store a key idx))
+    | UorXCore.Syntax::Value.reference u380 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.function u381 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.closure u382 u383 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.text u384 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.uninit => (ctor Found.missing))
+    | Option.some e => (ctor Found.entry e))
+    | List.cons proto protoRest => (match (propEntry props key)
+    | Option.none => (match proto
+    | UorXCore.Syntax::Value.int u355 u356 u357 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.boolean u358 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.character u359 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.unit => (ctor Found.missing)
+    | UorXCore.Syntax::Value.tuple u360 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.adt u361 u362 u363 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.pointer root steps => (match root
+    | UorXCore.Syntax::Root.local u353 u354 => (ctor Found.missing)
+    | UorXCore.Syntax::Root.heap a => (walkEntryAt r store a key idx))
+    | UorXCore.Syntax::Value.reference u364 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.function u365 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.closure u366 u367 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.text u368 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.uninit => (ctor Found.missing))
+    | Option.some e => (ctor Found.entry e))))
+    | Option.some i => (match (elemsGet (match (prim index fs 3 : (Option UorXCore.Syntax::Value))
+    | Option.none => (ctor UorXCore.Syntax::Value.unit)
+    | Option.some field => field) i)
+    | Option.none => (match fs
+    | List.nil => (match (propEntry (match (prim index fs 0 : (Option UorXCore.Syntax::Value))
+    | Option.none => (ctor UorXCore.Syntax::Value.unit)
+    | Option.some field => field) key)
+    | Option.none => (match (match (prim index fs 1 : (Option UorXCore.Syntax::Value))
+    | Option.none => (ctor UorXCore.Syntax::Value.unit)
+    | Option.some field => field)
+    | UorXCore.Syntax::Value.int u371 u372 u373 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.boolean u374 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.character u375 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.unit => (ctor Found.missing)
+    | UorXCore.Syntax::Value.tuple u376 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.adt u377 u378 u379 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.pointer root steps => (match root
+    | UorXCore.Syntax::Root.local u369 u370 => (ctor Found.missing)
+    | UorXCore.Syntax::Root.heap a => (walkEntryAt r store a key idx))
+    | UorXCore.Syntax::Value.reference u380 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.function u381 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.closure u382 u383 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.text u384 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.uninit => (ctor Found.missing))
+    | Option.some e => (ctor Found.entry e))
+    | List.cons props propsRest => (match propsRest
+    | List.nil => (match (propEntry (match (prim index fs 0 : (Option UorXCore.Syntax::Value))
+    | Option.none => (ctor UorXCore.Syntax::Value.unit)
+    | Option.some field => field) key)
+    | Option.none => (match (match (prim index fs 1 : (Option UorXCore.Syntax::Value))
+    | Option.none => (ctor UorXCore.Syntax::Value.unit)
+    | Option.some field => field)
+    | UorXCore.Syntax::Value.int u371 u372 u373 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.boolean u374 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.character u375 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.unit => (ctor Found.missing)
+    | UorXCore.Syntax::Value.tuple u376 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.adt u377 u378 u379 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.pointer root steps => (match root
+    | UorXCore.Syntax::Root.local u369 u370 => (ctor Found.missing)
+    | UorXCore.Syntax::Root.heap a => (walkEntryAt r store a key idx))
+    | UorXCore.Syntax::Value.reference u380 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.function u381 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.closure u382 u383 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.text u384 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.uninit => (ctor Found.missing))
+    | Option.some e => (ctor Found.entry e))
+    | List.cons proto protoRest => (match (propEntry props key)
+    | Option.none => (match proto
+    | UorXCore.Syntax::Value.int u355 u356 u357 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.boolean u358 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.character u359 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.unit => (ctor Found.missing)
+    | UorXCore.Syntax::Value.tuple u360 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.adt u361 u362 u363 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.pointer root steps => (match root
+    | UorXCore.Syntax::Root.local u353 u354 => (ctor Found.missing)
+    | UorXCore.Syntax::Root.heap a => (walkEntryAt r store a key idx))
+    | UorXCore.Syntax::Value.reference u364 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.function u365 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.closure u366 u367 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.text u368 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.uninit => (ctor Found.missing))
+    | Option.some e => (ctor Found.entry e))))
+    | Option.some v => (match v
+    | UorXCore.Syntax::Value.int u401 u402 u403 => (ctor Found.arrayish addr)
+    | UorXCore.Syntax::Value.boolean u404 => (ctor Found.arrayish addr)
+    | UorXCore.Syntax::Value.character u405 => (ctor Found.arrayish addr)
+    | UorXCore.Syntax::Value.unit => (ctor Found.arrayish addr)
+    | UorXCore.Syntax::Value.tuple u406 => (ctor Found.arrayish addr)
+    | UorXCore.Syntax::Value.adt u407 u408 u409 => (ctor Found.arrayish addr)
+    | UorXCore.Syntax::Value.pointer u410 u411 => (ctor Found.arrayish addr)
+    | UorXCore.Syntax::Value.reference u412 => (ctor Found.arrayish addr)
+    | UorXCore.Syntax::Value.function u413 => (ctor Found.arrayish addr)
+    | UorXCore.Syntax::Value.closure u414 u415 => (ctor Found.arrayish addr)
+    | UorXCore.Syntax::Value.text u416 => (ctor Found.arrayish addr)
+    | UorXCore.Syntax::Value.uninit => (match (match (prim index fs 1 : (Option UorXCore.Syntax::Value))
+    | Option.none => (ctor UorXCore.Syntax::Value.unit)
+    | Option.some field => field)
+    | UorXCore.Syntax::Value.int u387 u388 u389 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.boolean u390 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.character u391 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.unit => (ctor Found.missing)
+    | UorXCore.Syntax::Value.tuple u392 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.adt u393 u394 u395 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.pointer root steps => (match root
+    | UorXCore.Syntax::Root.local u385 u386 => (ctor Found.missing)
+    | UorXCore.Syntax::Root.heap a => (walkEntryAt r store a key idx))
+    | UorXCore.Syntax::Value.reference u396 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.function u397 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.closure u398 u399 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.text u400 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.uninit => (ctor Found.missing)))))) else (match fs
+    | List.nil => (match (propEntry (match (prim index fs 0 : (Option UorXCore.Syntax::Value))
+    | Option.none => (ctor UorXCore.Syntax::Value.unit)
+    | Option.some field => field) key)
+    | Option.none => (match (match (prim index fs 1 : (Option UorXCore.Syntax::Value))
+    | Option.none => (ctor UorXCore.Syntax::Value.unit)
+    | Option.some field => field)
+    | UorXCore.Syntax::Value.int u371 u372 u373 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.boolean u374 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.character u375 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.unit => (ctor Found.missing)
+    | UorXCore.Syntax::Value.tuple u376 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.adt u377 u378 u379 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.pointer root steps => (match root
+    | UorXCore.Syntax::Root.local u369 u370 => (ctor Found.missing)
+    | UorXCore.Syntax::Root.heap a => (walkEntryAt r store a key idx))
+    | UorXCore.Syntax::Value.reference u380 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.function u381 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.closure u382 u383 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.text u384 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.uninit => (ctor Found.missing))
+    | Option.some e => (ctor Found.entry e))
+    | List.cons props propsRest => (match propsRest
+    | List.nil => (match (propEntry (match (prim index fs 0 : (Option UorXCore.Syntax::Value))
+    | Option.none => (ctor UorXCore.Syntax::Value.unit)
+    | Option.some field => field) key)
+    | Option.none => (match (match (prim index fs 1 : (Option UorXCore.Syntax::Value))
+    | Option.none => (ctor UorXCore.Syntax::Value.unit)
+    | Option.some field => field)
+    | UorXCore.Syntax::Value.int u371 u372 u373 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.boolean u374 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.character u375 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.unit => (ctor Found.missing)
+    | UorXCore.Syntax::Value.tuple u376 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.adt u377 u378 u379 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.pointer root steps => (match root
+    | UorXCore.Syntax::Root.local u369 u370 => (ctor Found.missing)
+    | UorXCore.Syntax::Root.heap a => (walkEntryAt r store a key idx))
+    | UorXCore.Syntax::Value.reference u380 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.function u381 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.closure u382 u383 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.text u384 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.uninit => (ctor Found.missing))
+    | Option.some e => (ctor Found.entry e))
+    | List.cons proto protoRest => (match (propEntry props key)
+    | Option.none => (match proto
+    | UorXCore.Syntax::Value.int u355 u356 u357 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.boolean u358 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.character u359 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.unit => (ctor Found.missing)
+    | UorXCore.Syntax::Value.tuple u360 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.adt u361 u362 u363 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.pointer root steps => (match root
+    | UorXCore.Syntax::Root.local u353 u354 => (ctor Found.missing)
+    | UorXCore.Syntax::Root.heap a => (walkEntryAt r store a key idx))
+    | UorXCore.Syntax::Value.reference u364 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.function u365 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.closure u366 u367 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.text u368 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.uninit => (ctor Found.missing))
+    | Option.some e => (ctor Found.entry e)))))
+    | UorXCore.Syntax::Value.pointer u423 u424 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.reference u425 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.function u426 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.closure u427 u428 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.text u429 => (ctor Found.missing)
+    | UorXCore.Syntax::Value.uninit => (ctor Found.missing)))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
   name: lookup,
   parameters: [fuel : Nat, store : UorXCore.Syntax::Store, addr : Nat, key : (List Nat)],
   result: (Option JsProp),
@@ -1495,7 +1727,7 @@ definition{
   result: (Option JsProp),
   body: (match fuel
     | Nat.zero => (ctor Option.none [JsProp])
-    | Nat.succ r => (match (walkEntry r store addr key)
+    | Nat.succ r => (match (walkEntryAt r store addr key idx)
     | Found.entry e => (ctor Option.some [JsProp] (decodeEntry e key))
     | Found.missing => (ctor Option.none [JsProp])
     | Found.arrayish here => (let o : Obj := (objAt store here); (match (ownPropAt o key idx)
@@ -1559,80 +1791,80 @@ definition{
     | Nat.succ r => (match (UorXCore.Eval::heapGet store addr)
     | Option.none => (ctor Walk.got (ctor Got.missing))
     | Option.some cell => (match cell
-    | UorXCore.Syntax::Value.int u391 u392 u393 => (ctor Walk.got (ctor Got.missing))
-    | UorXCore.Syntax::Value.boolean u394 => (ctor Walk.got (ctor Got.missing))
-    | UorXCore.Syntax::Value.character u395 => (ctor Walk.got (ctor Got.missing))
+    | UorXCore.Syntax::Value.int u468 u469 u470 => (ctor Walk.got (ctor Got.missing))
+    | UorXCore.Syntax::Value.boolean u471 => (ctor Walk.got (ctor Got.missing))
+    | UorXCore.Syntax::Value.character u472 => (ctor Walk.got (ctor Got.missing))
     | UorXCore.Syntax::Value.unit => (ctor Walk.got (ctor Got.missing))
-    | UorXCore.Syntax::Value.tuple u396 => (ctor Walk.got (ctor Got.missing))
+    | UorXCore.Syntax::Value.tuple u473 => (ctor Walk.got (ctor Got.missing))
     | UorXCore.Syntax::Value.adt nm d fs => (if (((Js.Constants::classArray) <=? (project d magnitude)) && (elementish key)) then (ctor Walk.arrayish addr) else (match fs
     | List.nil => (let got : Got := (propGot (match (prim index fs 0 : (Option UorXCore.Syntax::Value))
     | Option.none => (ctor UorXCore.Syntax::Value.unit)
     | Option.some field => field) key receiver); (match got
-    | Got.value u388 => (ctor Walk.got got)
-    | Got.getter u389 u390 => (ctor Walk.got got)
+    | Got.value u465 => (ctor Walk.got got)
+    | Got.getter u466 u467 => (ctor Walk.got got)
     | Got.missing => (match (match (prim index fs 1 : (Option UorXCore.Syntax::Value))
     | Option.none => (ctor UorXCore.Syntax::Value.unit)
     | Option.some field => field)
-    | UorXCore.Syntax::Value.int u374 u375 u376 => (ctor Walk.got got)
-    | UorXCore.Syntax::Value.boolean u377 => (ctor Walk.got got)
-    | UorXCore.Syntax::Value.character u378 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.int u451 u452 u453 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.boolean u454 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.character u455 => (ctor Walk.got got)
     | UorXCore.Syntax::Value.unit => (ctor Walk.got got)
-    | UorXCore.Syntax::Value.tuple u379 => (ctor Walk.got got)
-    | UorXCore.Syntax::Value.adt u380 u381 u382 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.tuple u456 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.adt u457 u458 u459 => (ctor Walk.got got)
     | UorXCore.Syntax::Value.pointer root steps => (match root
-    | UorXCore.Syntax::Root.local u372 u373 => (ctor Walk.got got)
+    | UorXCore.Syntax::Root.local u449 u450 => (ctor Walk.got got)
     | UorXCore.Syntax::Root.heap a => (walkChain r store a key receiver))
-    | UorXCore.Syntax::Value.reference u383 => (ctor Walk.got got)
-    | UorXCore.Syntax::Value.function u384 => (ctor Walk.got got)
-    | UorXCore.Syntax::Value.closure u385 u386 => (ctor Walk.got got)
-    | UorXCore.Syntax::Value.text u387 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.reference u460 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.function u461 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.closure u462 u463 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.text u464 => (ctor Walk.got got)
     | UorXCore.Syntax::Value.uninit => (ctor Walk.got got))))
     | List.cons props propsRest => (match propsRest
     | List.nil => (let got : Got := (propGot (match (prim index fs 0 : (Option UorXCore.Syntax::Value))
     | Option.none => (ctor UorXCore.Syntax::Value.unit)
     | Option.some field => field) key receiver); (match got
-    | Got.value u388 => (ctor Walk.got got)
-    | Got.getter u389 u390 => (ctor Walk.got got)
+    | Got.value u465 => (ctor Walk.got got)
+    | Got.getter u466 u467 => (ctor Walk.got got)
     | Got.missing => (match (match (prim index fs 1 : (Option UorXCore.Syntax::Value))
     | Option.none => (ctor UorXCore.Syntax::Value.unit)
     | Option.some field => field)
-    | UorXCore.Syntax::Value.int u374 u375 u376 => (ctor Walk.got got)
-    | UorXCore.Syntax::Value.boolean u377 => (ctor Walk.got got)
-    | UorXCore.Syntax::Value.character u378 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.int u451 u452 u453 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.boolean u454 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.character u455 => (ctor Walk.got got)
     | UorXCore.Syntax::Value.unit => (ctor Walk.got got)
-    | UorXCore.Syntax::Value.tuple u379 => (ctor Walk.got got)
-    | UorXCore.Syntax::Value.adt u380 u381 u382 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.tuple u456 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.adt u457 u458 u459 => (ctor Walk.got got)
     | UorXCore.Syntax::Value.pointer root steps => (match root
-    | UorXCore.Syntax::Root.local u372 u373 => (ctor Walk.got got)
+    | UorXCore.Syntax::Root.local u449 u450 => (ctor Walk.got got)
     | UorXCore.Syntax::Root.heap a => (walkChain r store a key receiver))
-    | UorXCore.Syntax::Value.reference u383 => (ctor Walk.got got)
-    | UorXCore.Syntax::Value.function u384 => (ctor Walk.got got)
-    | UorXCore.Syntax::Value.closure u385 u386 => (ctor Walk.got got)
-    | UorXCore.Syntax::Value.text u387 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.reference u460 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.function u461 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.closure u462 u463 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.text u464 => (ctor Walk.got got)
     | UorXCore.Syntax::Value.uninit => (ctor Walk.got got))))
     | List.cons proto protoRest => (let got : Got := (propGot props key receiver); (match got
-    | Got.value u369 => (ctor Walk.got got)
-    | Got.getter u370 u371 => (ctor Walk.got got)
+    | Got.value u446 => (ctor Walk.got got)
+    | Got.getter u447 u448 => (ctor Walk.got got)
     | Got.missing => (match proto
-    | UorXCore.Syntax::Value.int u355 u356 u357 => (ctor Walk.got got)
-    | UorXCore.Syntax::Value.boolean u358 => (ctor Walk.got got)
-    | UorXCore.Syntax::Value.character u359 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.int u432 u433 u434 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.boolean u435 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.character u436 => (ctor Walk.got got)
     | UorXCore.Syntax::Value.unit => (ctor Walk.got got)
-    | UorXCore.Syntax::Value.tuple u360 => (ctor Walk.got got)
-    | UorXCore.Syntax::Value.adt u361 u362 u363 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.tuple u437 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.adt u438 u439 u440 => (ctor Walk.got got)
     | UorXCore.Syntax::Value.pointer root steps => (match root
-    | UorXCore.Syntax::Root.local u353 u354 => (ctor Walk.got got)
+    | UorXCore.Syntax::Root.local u430 u431 => (ctor Walk.got got)
     | UorXCore.Syntax::Root.heap a => (walkChain r store a key receiver))
-    | UorXCore.Syntax::Value.reference u364 => (ctor Walk.got got)
-    | UorXCore.Syntax::Value.function u365 => (ctor Walk.got got)
-    | UorXCore.Syntax::Value.closure u366 u367 => (ctor Walk.got got)
-    | UorXCore.Syntax::Value.text u368 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.reference u441 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.function u442 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.closure u443 u444 => (ctor Walk.got got)
+    | UorXCore.Syntax::Value.text u445 => (ctor Walk.got got)
     | UorXCore.Syntax::Value.uninit => (ctor Walk.got got)))))))
-    | UorXCore.Syntax::Value.pointer u397 u398 => (ctor Walk.got (ctor Got.missing))
-    | UorXCore.Syntax::Value.reference u399 => (ctor Walk.got (ctor Got.missing))
-    | UorXCore.Syntax::Value.function u400 => (ctor Walk.got (ctor Got.missing))
-    | UorXCore.Syntax::Value.closure u401 u402 => (ctor Walk.got (ctor Got.missing))
-    | UorXCore.Syntax::Value.text u403 => (ctor Walk.got (ctor Got.missing))
+    | UorXCore.Syntax::Value.pointer u474 u475 => (ctor Walk.got (ctor Got.missing))
+    | UorXCore.Syntax::Value.reference u476 => (ctor Walk.got (ctor Got.missing))
+    | UorXCore.Syntax::Value.function u477 => (ctor Walk.got (ctor Got.missing))
+    | UorXCore.Syntax::Value.closure u478 u479 => (ctor Walk.got (ctor Got.missing))
+    | UorXCore.Syntax::Value.text u480 => (ctor Walk.got (ctor Got.missing))
     | UorXCore.Syntax::Value.uninit => (ctor Walk.got (ctor Got.missing))))),
   recursive_argument: fuel,
   axioms: [Quot.sound, propext]
@@ -1657,11 +1889,11 @@ definition{
   name: getFrom,
   parameters: [store : UorXCore.Syntax::Store, base : UorXCore.Syntax::Value, key : (List Nat)],
   result: Got,
-  body: (let k : Nat := (kindOf base); (if (k =? (Js.Constants::kindObject)) then (getChain (chainBound store) store (addrOf base) key base) else (if (k =? (Js.Constants::kindString)) then (if (Js.Values::codesEq key (lengthKey)) then (ctor Got.value (jsNumber (Js.Number::fromNat (Js.Values::stringLength base)))) else (match (arrayIndex key)
-    | Option.none => (getChain (chainBound store) store (addrOf (stringProto store)) key base)
+  body: (let k : Nat := (kindOf base); (if (k =? (Js.Constants::kindObject)) then (getChain ((project (project store heap) size) + 1) store (addrOf base) key base) else (if (k =? (Js.Constants::kindString)) then (if (Js.Values::codesEq key (lengthKey)) then (ctor Got.value (jsNumber (Js.Number::fromNat (Js.Values::stringLength base)))) else (match (arrayIndex key)
+    | Option.none => (getChain ((project (project store heap) size) + 1) store (addrOf (stringProto store)) key base)
     | Option.some i => (match (Js.Values::stringUnit base i)
-    | Option.none => (getChain (chainBound store) store (addrOf (stringProto store)) key base)
-    | Option.some u => (ctor Got.value (jsString (cons u (nil Nat))))))) else (if (k =? (Js.Constants::kindNumber)) then (getChain (chainBound store) store (addrOf (numberProto store)) key base) else (if (k =? (Js.Constants::kindBoolean)) then (getChain (chainBound store) store (addrOf (booleanProto store)) key base) else (if ((k =? (Js.Constants::kindSymbol)) && ((kindOf (symbolProto store)) =? (Js.Constants::kindObject))) then (getChain (chainBound store) store (addrOf (symbolProto store)) key base) else (ctor Got.missing))))))),
+    | Option.none => (getChain ((project (project store heap) size) + 1) store (addrOf (stringProto store)) key base)
+    | Option.some u => (ctor Got.value (jsString (cons u (nil Nat))))))) else (if (k =? (Js.Constants::kindNumber)) then (getChain ((project (project store heap) size) + 1) store (addrOf (numberProto store)) key base) else (if (k =? (Js.Constants::kindBoolean)) then (getChain ((project (project store heap) size) + 1) store (addrOf (booleanProto store)) key base) else (if ((k =? (Js.Constants::kindSymbol)) && ((kindOf (symbolProto store)) =? (Js.Constants::kindObject))) then (getChain ((project (project store heap) size) + 1) store (addrOf (symbolProto store)) key base) else (ctor Got.missing))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -1708,19 +1940,19 @@ definition{
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, fnv : UorXCore.Syntax::Value, this : UorXCore.Syntax::Value, args : (List UorXCore.Syntax::Value)],
   result: UorXCore.Syntax::Native,
   body: (let o : Obj := (objAt store (addrOf fnv)); (match (project o call)
-    | UorXCore.Syntax::Value.int u404 u405 u406 => (typeError store (Js.Values::textUnits "is not a function"))
-    | UorXCore.Syntax::Value.boolean u407 => (typeError store (Js.Values::textUnits "is not a function"))
-    | UorXCore.Syntax::Value.character u408 => (typeError store (Js.Values::textUnits "is not a function"))
+    | UorXCore.Syntax::Value.int u481 u482 u483 => (typeError store (Js.Values::textUnits "is not a function"))
+    | UorXCore.Syntax::Value.boolean u484 => (typeError store (Js.Values::textUnits "is not a function"))
+    | UorXCore.Syntax::Value.character u485 => (typeError store (Js.Values::textUnits "is not a function"))
     | UorXCore.Syntax::Value.unit => (typeError store (Js.Values::textUnits "is not a function"))
-    | UorXCore.Syntax::Value.tuple u409 => (typeError store (Js.Values::textUnits "is not a function"))
-    | UorXCore.Syntax::Value.adt u410 u411 u412 => (typeError store (Js.Values::textUnits "is not a function"))
-    | UorXCore.Syntax::Value.pointer u413 u414 => (typeError store (Js.Values::textUnits "is not a function"))
-    | UorXCore.Syntax::Value.reference u415 => (typeError store (Js.Values::textUnits "is not a function"))
-    | UorXCore.Syntax::Value.function u416 => (typeError store (Js.Values::textUnits "is not a function"))
+    | UorXCore.Syntax::Value.tuple u486 => (typeError store (Js.Values::textUnits "is not a function"))
+    | UorXCore.Syntax::Value.adt u487 u488 u489 => (typeError store (Js.Values::textUnits "is not a function"))
+    | UorXCore.Syntax::Value.pointer u490 u491 => (typeError store (Js.Values::textUnits "is not a function"))
+    | UorXCore.Syntax::Value.reference u492 => (typeError store (Js.Values::textUnits "is not a function"))
+    | UorXCore.Syntax::Value.function u493 => (typeError store (Js.Values::textUnits "is not a function"))
     | UorXCore.Syntax::Value.closure path caps => (match (UorXCore.Eval::findBody (project (project call program) bodies) path)
     | Option.none => (ctor UorXCore.Syntax::Native.stop (UorXCore.Eval::loadBody path (project call store)))
     | Option.some body => (ctor UorXCore.Syntax::Native.resume (UorXCore.Eval::pushFrame store (UorXCore.Eval::enterFrame body (frameArgs caps this args) (project call destination) (project call target) (project call unwind) (ctor Option.none [String]) (nil UorXCore.Syntax::Value) (project call site)))))
-    | UorXCore.Syntax::Value.text u417 => (typeError store (Js.Values::textUnits "is not a function"))
+    | UorXCore.Syntax::Value.text u494 => (typeError store (Js.Values::textUnits "is not a function"))
     | UorXCore.Syntax::Value.uninit => (typeError store (Js.Values::textUnits "is not a function")))),
   axioms: [Quot.sound, propext]
 }
@@ -1730,35 +1962,35 @@ definition{
   parameters: [store : UorXCore.Syntax::Store, v : UorXCore.Syntax::Value],
   result: UorXCore.Syntax::Value,
   body: (match v
-    | UorXCore.Syntax::Value.int u433 u434 u435 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.boolean u436 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.character u437 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.int u510 u511 u512 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.boolean u513 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.character u514 => (ctor UorXCore.Syntax::Value.unit)
     | UorXCore.Syntax::Value.unit => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.tuple u438 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.adt u439 u440 u441 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.tuple u515 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.adt u516 u517 u518 => (ctor UorXCore.Syntax::Value.unit)
     | UorXCore.Syntax::Value.pointer root steps => (match root
-    | UorXCore.Syntax::Root.local u431 u432 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Root.heap addr => (match (UorXCore.Eval::heapGet store addr)
+    | UorXCore.Syntax::Root.local u508 u509 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Root.heap addr => (match (UorXCore.Eval::cellsGet (project (project store heap) cells) addr)
     | Option.none => (ctor UorXCore.Syntax::Value.unit)
     | Option.some cell => (match cell
-    | UorXCore.Syntax::Value.int u418 u419 u420 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.boolean u421 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.character u422 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.int u495 u496 u497 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.boolean u498 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.character u499 => (ctor UorXCore.Syntax::Value.unit)
     | UorXCore.Syntax::Value.unit => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.tuple u423 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.tuple u500 => (ctor UorXCore.Syntax::Value.unit)
     | UorXCore.Syntax::Value.adt nm d fs => (match (prim index fs (Js.Constants::objectCallField) : (Option UorXCore.Syntax::Value))
     | Option.none => (ctor UorXCore.Syntax::Value.unit)
     | Option.some field => field)
-    | UorXCore.Syntax::Value.pointer u424 u425 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.reference u426 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.function u427 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.closure u428 u429 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.text u430 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.pointer u501 u502 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.reference u503 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.function u504 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.closure u505 u506 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.text u507 => (ctor UorXCore.Syntax::Value.unit)
     | UorXCore.Syntax::Value.uninit => (ctor UorXCore.Syntax::Value.unit))))
-    | UorXCore.Syntax::Value.reference u442 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.function u443 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.closure u444 u445 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.text u446 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.reference u519 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.function u520 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.closure u521 u522 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.text u523 => (ctor UorXCore.Syntax::Value.unit)
     | UorXCore.Syntax::Value.uninit => (ctor UorXCore.Syntax::Value.unit))
 }
 
@@ -1803,17 +2035,17 @@ definition{
   parameters: [store : UorXCore.Syntax::Store, v : UorXCore.Syntax::Value],
   result: Bool,
   body: (match (project (objAt store (addrOf v)) call)
-    | UorXCore.Syntax::Value.int u447 u448 u449 => true
-    | UorXCore.Syntax::Value.boolean u450 => true
-    | UorXCore.Syntax::Value.character u451 => true
+    | UorXCore.Syntax::Value.int u524 u525 u526 => true
+    | UorXCore.Syntax::Value.boolean u527 => true
+    | UorXCore.Syntax::Value.character u528 => true
     | UorXCore.Syntax::Value.unit => true
-    | UorXCore.Syntax::Value.tuple u452 => true
-    | UorXCore.Syntax::Value.adt u453 u454 u455 => true
-    | UorXCore.Syntax::Value.pointer u456 u457 => true
-    | UorXCore.Syntax::Value.reference u458 => true
-    | UorXCore.Syntax::Value.function u459 => true
+    | UorXCore.Syntax::Value.tuple u529 => true
+    | UorXCore.Syntax::Value.adt u530 u531 u532 => true
+    | UorXCore.Syntax::Value.pointer u533 u534 => true
+    | UorXCore.Syntax::Value.reference u535 => true
+    | UorXCore.Syntax::Value.function u536 => true
     | UorXCore.Syntax::Value.closure path caps => (prim equal path "js/native" : Bool)
-    | UorXCore.Syntax::Value.text u460 => true
+    | UorXCore.Syntax::Value.text u537 => true
     | UorXCore.Syntax::Value.uninit => true)
 }
 
@@ -1822,17 +2054,17 @@ definition{
   parameters: [v : UorXCore.Syntax::Value],
   result: Nat,
   body: (match v
-    | UorXCore.Syntax::Value.int u461 u462 u463 => 0
-    | UorXCore.Syntax::Value.boolean u464 => 0
-    | UorXCore.Syntax::Value.character u465 => 0
+    | UorXCore.Syntax::Value.int u538 u539 u540 => 0
+    | UorXCore.Syntax::Value.boolean u541 => 0
+    | UorXCore.Syntax::Value.character u542 => 0
     | UorXCore.Syntax::Value.unit => 0
-    | UorXCore.Syntax::Value.tuple u466 => 0
+    | UorXCore.Syntax::Value.tuple u543 => 0
     | UorXCore.Syntax::Value.adt name d fs => (project d magnitude)
-    | UorXCore.Syntax::Value.pointer u467 u468 => 0
-    | UorXCore.Syntax::Value.reference u469 => 0
-    | UorXCore.Syntax::Value.function u470 => 0
-    | UorXCore.Syntax::Value.closure u471 u472 => 0
-    | UorXCore.Syntax::Value.text u473 => 0
+    | UorXCore.Syntax::Value.pointer u544 u545 => 0
+    | UorXCore.Syntax::Value.reference u546 => 0
+    | UorXCore.Syntax::Value.function u547 => 0
+    | UorXCore.Syntax::Value.closure u548 u549 => 0
+    | UorXCore.Syntax::Value.text u550 => 0
     | UorXCore.Syntax::Value.uninit => 0)
 }
 
@@ -1841,19 +2073,19 @@ definition{
   parameters: [v : UorXCore.Syntax::Value],
   result: UorXCore.Syntax::Value,
   body: (match v
-    | UorXCore.Syntax::Value.int u474 u475 u476 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.boolean u477 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.character u478 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.int u551 u552 u553 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.boolean u554 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.character u555 => (ctor UorXCore.Syntax::Value.unit)
     | UorXCore.Syntax::Value.unit => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.tuple u479 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.tuple u556 => (ctor UorXCore.Syntax::Value.unit)
     | UorXCore.Syntax::Value.adt name d fs => (match (prim index fs 0 : (Option UorXCore.Syntax::Value))
     | Option.none => (ctor UorXCore.Syntax::Value.unit)
     | Option.some field => field)
-    | UorXCore.Syntax::Value.pointer u480 u481 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.reference u482 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.function u483 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.closure u484 u485 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.text u486 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.pointer u557 u558 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.reference u559 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.function u560 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.closure u561 u562 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.text u563 => (ctor UorXCore.Syntax::Value.unit)
     | UorXCore.Syntax::Value.uninit => (ctor UorXCore.Syntax::Value.unit))
 }
 
@@ -1922,10 +2154,10 @@ definition{
   name: errorText,
   parameters: [store : UorXCore.Syntax::Store, v : UorXCore.Syntax::Value],
   result: (List Nat),
-  body: (let nm : (List Nat) := (match (gotOf (lookup (chainBound store) store (addrOf v) (Js.Values::textUnits "name")) v)
+  body: (let nm : (List Nat) := (match (gotOf (lookup ((project (project store heap) size) + 1) store (addrOf v) (Js.Values::textUnits "name")) v)
       | Got.value x => (if ((kindOf x) =? (Js.Constants::kindUndefined)) then (Js.Values::textUnits "Error") else (primString x))
       | Got.getter g x => (Js.Values::textUnits "Error")
-      | Got.missing => (Js.Values::textUnits "Error")); (let msg : (List Nat) := (match (gotOf (lookup (chainBound store) store (addrOf v) (Js.Values::textUnits "message")) v)
+      | Got.missing => (Js.Values::textUnits "Error")); (let msg : (List Nat) := (match (gotOf (lookup ((project (project store heap) size) + 1) store (addrOf v) (Js.Values::textUnits "message")) v)
       | Got.value x => (if ((kindOf x) =? (Js.Constants::kindUndefined)) then (nil Nat) else (primString x))
       | Got.getter g x => (nil Nat)
       | Got.missing => (nil Nat)); (if ((Js.Values::countCodes msg) =? 0) then nm else (if ((Js.Values::countCodes nm) =? 0) then msg else (join2 nm (join2 (Js.Values::textUnits ": ") msg)))))),
@@ -1936,7 +2168,7 @@ definition{
   name: hasSymbolProp,
   parameters: [store : UorXCore.Syntax::Store, v : UorXCore.Syntax::Value, n : Nat],
   result: Bool,
-  body: (match (lookup (chainBound store) store (addrOf v) (cons ((Js.Constants::symbolKeyBase) + n) (nil Nat)))
+  body: (match (lookup ((project (project store heap) size) + 1) store (addrOf v) (cons ((Js.Constants::symbolKeyBase) + n) (nil Nat)))
     | Option.none => false
     | Option.some p => (if (isAccessor p) then true else (not ((kindOf (project p value)) <=? (Js.Constants::kindNull))))),
   axioms: [Quot.sound, propext]
@@ -1946,7 +2178,7 @@ definition{
   name: stringTag,
   parameters: [store : UorXCore.Syntax::Store, v : UorXCore.Syntax::Value],
   result: (Option (List Nat)),
-  body: (match (lookup (chainBound store) store (addrOf v) (cons ((Js.Constants::symbolKeyBase) + (Js.Constants::symbolToStringTag)) (nil Nat)))
+  body: (match (lookup ((project (project store heap) size) + 1) store (addrOf v) (cons ((Js.Constants::symbolKeyBase) + (Js.Constants::symbolToStringTag)) (nil Nat)))
     | Option.none => (match (findProp (project (objAt store (addrOf v)) props) (cons ((Js.Constants::symbolKeyBase) + (Js.Constants::symbolBuiltinTag)) (nil Nat)))
       | Option.none => (ctor Option.none [(List Nat)])
       | Option.some q => (ctor Option.some [(List Nat)] (codesOf (project q value))))
@@ -1958,9 +2190,9 @@ definition{
   name: userConversion,
   parameters: [store : UorXCore.Syntax::Store, v : UorXCore.Syntax::Value],
   result: Bool,
-  body: (let userVal : Bool := (match (lookup (chainBound store) store (addrOf v) (Js.Values::textUnits "valueOf"))
+  body: (let userVal : Bool := (match (lookup ((project (project store heap) size) + 1) store (addrOf v) (Js.Values::textUnits "valueOf"))
       | Option.none => false
-      | Option.some p => (if (isAccessor p) then true else (if ((kindOf (project p value)) =? (Js.Constants::kindObject)) then (not (isBuiltinFn store (project p value))) else false))); (let userStr : Bool := (match (lookup (chainBound store) store (addrOf v) (Js.Values::textUnits "toString"))
+      | Option.some p => (if (isAccessor p) then true else (if ((kindOf (project p value)) =? (Js.Constants::kindObject)) then (not (isBuiltinFn store (project p value))) else false))); (let userStr : Bool := (match (lookup ((project (project store heap) size) + 1) store (addrOf v) (Js.Values::textUnits "toString"))
       | Option.none => false
       | Option.some p => (if (isAccessor p) then true else (if ((kindOf (project p value)) =? (Js.Constants::kindObject)) then (not (isBuiltinFn store (project p value))) else false))); (userVal || (userStr || (hasSymbolProp store v (Js.Constants::symbolToPrimitive)))))),
   axioms: [Quot.sound, propext]
@@ -2031,8 +2263,8 @@ definition{
   body: (setSlot store 0 (match mark
     | List.nil => (match cache
     | List.nil => (ctor UorXCore.Syntax::Value.unit)
-    | List.cons u487 u488 => (conversionOf mark cache))
-    | List.cons u489 u490 => (conversionOf mark cache)))
+    | List.cons u564 u565 => (conversionOf mark cache))
+    | List.cons u566 u567 => (conversionOf mark cache)))
 }
 
 definition{
@@ -2114,31 +2346,31 @@ definition{
   parameters: [store : UorXCore.Syntax::Store, f : UorXCore.Syntax::Value],
   result: String,
   body: (if ((kindOf f) =? (Js.Constants::kindObject)) then (match (project (objAt store (addrOf f)) call)
-    | UorXCore.Syntax::Value.int u506 u507 u508 => ""
-    | UorXCore.Syntax::Value.boolean u509 => ""
-    | UorXCore.Syntax::Value.character u510 => ""
+    | UorXCore.Syntax::Value.int u583 u584 u585 => ""
+    | UorXCore.Syntax::Value.boolean u586 => ""
+    | UorXCore.Syntax::Value.character u587 => ""
     | UorXCore.Syntax::Value.unit => ""
-    | UorXCore.Syntax::Value.tuple u511 => ""
-    | UorXCore.Syntax::Value.adt u512 u513 u514 => ""
-    | UorXCore.Syntax::Value.pointer u515 u516 => ""
-    | UorXCore.Syntax::Value.reference u517 => ""
-    | UorXCore.Syntax::Value.function u518 => ""
+    | UorXCore.Syntax::Value.tuple u588 => ""
+    | UorXCore.Syntax::Value.adt u589 u590 u591 => ""
+    | UorXCore.Syntax::Value.pointer u592 u593 => ""
+    | UorXCore.Syntax::Value.reference u594 => ""
+    | UorXCore.Syntax::Value.function u595 => ""
     | UorXCore.Syntax::Value.closure path caps => (match caps
     | List.nil => ""
     | List.cons h t => (match h
-    | UorXCore.Syntax::Value.int u491 u492 u493 => ""
-    | UorXCore.Syntax::Value.boolean u494 => ""
-    | UorXCore.Syntax::Value.character u495 => ""
+    | UorXCore.Syntax::Value.int u568 u569 u570 => ""
+    | UorXCore.Syntax::Value.boolean u571 => ""
+    | UorXCore.Syntax::Value.character u572 => ""
     | UorXCore.Syntax::Value.unit => ""
-    | UorXCore.Syntax::Value.tuple u496 => ""
-    | UorXCore.Syntax::Value.adt u497 u498 u499 => ""
-    | UorXCore.Syntax::Value.pointer u500 u501 => ""
-    | UorXCore.Syntax::Value.reference u502 => ""
-    | UorXCore.Syntax::Value.function u503 => ""
-    | UorXCore.Syntax::Value.closure u504 u505 => ""
+    | UorXCore.Syntax::Value.tuple u573 => ""
+    | UorXCore.Syntax::Value.adt u574 u575 u576 => ""
+    | UorXCore.Syntax::Value.pointer u577 u578 => ""
+    | UorXCore.Syntax::Value.reference u579 => ""
+    | UorXCore.Syntax::Value.function u580 => ""
+    | UorXCore.Syntax::Value.closure u581 u582 => ""
     | UorXCore.Syntax::Value.text nm => nm
     | UorXCore.Syntax::Value.uninit => ""))
-    | UorXCore.Syntax::Value.text u519 => ""
+    | UorXCore.Syntax::Value.text u596 => ""
     | UorXCore.Syntax::Value.uninit => "") else "")
 }
 
@@ -2146,7 +2378,7 @@ definition{
   name: methodName,
   parameters: [store : UorXCore.Syntax::Store, v : UorXCore.Syntax::Value, key : (List Nat)],
   result: String,
-  body: (match (lookup (chainBound store) store (addrOf v) key)
+  body: (match (lookup ((project (project store heap) size) + 1) store (addrOf v) key)
     | Option.none => ""
     | Option.some p => (if (isAccessor p) then "" else (builtinName store (project p value)))),
   axioms: [Quot.sound, propext]
@@ -2228,34 +2460,34 @@ definition{
   result: Prim,
   body: (match v
     | UorXCore.Syntax::Value.int w sg x => (ctor Prim.value (jsNumber x))
-    | UorXCore.Syntax::Value.boolean u520 => (match (toPrimitive store v (Js.Constants::hintNumber))
+    | UorXCore.Syntax::Value.boolean u597 => (match (toPrimitive store v (Js.Constants::hintNumber))
     | Prim.value p => (if ((kindOf p) =? (Js.Constants::kindSymbol)) then (ctor Prim.failed (typeError store (Js.Values::textUnits "Cannot convert a Symbol value to a number"))) else (ctor Prim.value (jsNumber (primNumber p))))
     | Prim.failed n => (ctor Prim.failed n))
-    | UorXCore.Syntax::Value.character u521 => (match (toPrimitive store v (Js.Constants::hintNumber))
+    | UorXCore.Syntax::Value.character u598 => (match (toPrimitive store v (Js.Constants::hintNumber))
     | Prim.value p => (if ((kindOf p) =? (Js.Constants::kindSymbol)) then (ctor Prim.failed (typeError store (Js.Values::textUnits "Cannot convert a Symbol value to a number"))) else (ctor Prim.value (jsNumber (primNumber p))))
     | Prim.failed n => (ctor Prim.failed n))
     | UorXCore.Syntax::Value.unit => (match (toPrimitive store v (Js.Constants::hintNumber))
     | Prim.value p => (if ((kindOf p) =? (Js.Constants::kindSymbol)) then (ctor Prim.failed (typeError store (Js.Values::textUnits "Cannot convert a Symbol value to a number"))) else (ctor Prim.value (jsNumber (primNumber p))))
     | Prim.failed n => (ctor Prim.failed n))
-    | UorXCore.Syntax::Value.tuple u522 => (match (toPrimitive store v (Js.Constants::hintNumber))
+    | UorXCore.Syntax::Value.tuple u599 => (match (toPrimitive store v (Js.Constants::hintNumber))
     | Prim.value p => (if ((kindOf p) =? (Js.Constants::kindSymbol)) then (ctor Prim.failed (typeError store (Js.Values::textUnits "Cannot convert a Symbol value to a number"))) else (ctor Prim.value (jsNumber (primNumber p))))
     | Prim.failed n => (ctor Prim.failed n))
-    | UorXCore.Syntax::Value.adt u523 u524 u525 => (match (toPrimitive store v (Js.Constants::hintNumber))
+    | UorXCore.Syntax::Value.adt u600 u601 u602 => (match (toPrimitive store v (Js.Constants::hintNumber))
     | Prim.value p => (if ((kindOf p) =? (Js.Constants::kindSymbol)) then (ctor Prim.failed (typeError store (Js.Values::textUnits "Cannot convert a Symbol value to a number"))) else (ctor Prim.value (jsNumber (primNumber p))))
     | Prim.failed n => (ctor Prim.failed n))
-    | UorXCore.Syntax::Value.pointer u526 u527 => (match (toPrimitive store v (Js.Constants::hintNumber))
+    | UorXCore.Syntax::Value.pointer u603 u604 => (match (toPrimitive store v (Js.Constants::hintNumber))
     | Prim.value p => (if ((kindOf p) =? (Js.Constants::kindSymbol)) then (ctor Prim.failed (typeError store (Js.Values::textUnits "Cannot convert a Symbol value to a number"))) else (ctor Prim.value (jsNumber (primNumber p))))
     | Prim.failed n => (ctor Prim.failed n))
-    | UorXCore.Syntax::Value.reference u528 => (match (toPrimitive store v (Js.Constants::hintNumber))
+    | UorXCore.Syntax::Value.reference u605 => (match (toPrimitive store v (Js.Constants::hintNumber))
     | Prim.value p => (if ((kindOf p) =? (Js.Constants::kindSymbol)) then (ctor Prim.failed (typeError store (Js.Values::textUnits "Cannot convert a Symbol value to a number"))) else (ctor Prim.value (jsNumber (primNumber p))))
     | Prim.failed n => (ctor Prim.failed n))
-    | UorXCore.Syntax::Value.function u529 => (match (toPrimitive store v (Js.Constants::hintNumber))
+    | UorXCore.Syntax::Value.function u606 => (match (toPrimitive store v (Js.Constants::hintNumber))
     | Prim.value p => (if ((kindOf p) =? (Js.Constants::kindSymbol)) then (ctor Prim.failed (typeError store (Js.Values::textUnits "Cannot convert a Symbol value to a number"))) else (ctor Prim.value (jsNumber (primNumber p))))
     | Prim.failed n => (ctor Prim.failed n))
-    | UorXCore.Syntax::Value.closure u530 u531 => (match (toPrimitive store v (Js.Constants::hintNumber))
+    | UorXCore.Syntax::Value.closure u607 u608 => (match (toPrimitive store v (Js.Constants::hintNumber))
     | Prim.value p => (if ((kindOf p) =? (Js.Constants::kindSymbol)) then (ctor Prim.failed (typeError store (Js.Values::textUnits "Cannot convert a Symbol value to a number"))) else (ctor Prim.value (jsNumber (primNumber p))))
     | Prim.failed n => (ctor Prim.failed n))
-    | UorXCore.Syntax::Value.text u532 => (match (toPrimitive store v (Js.Constants::hintNumber))
+    | UorXCore.Syntax::Value.text u609 => (match (toPrimitive store v (Js.Constants::hintNumber))
     | Prim.value p => (if ((kindOf p) =? (Js.Constants::kindSymbol)) then (ctor Prim.failed (typeError store (Js.Values::textUnits "Cannot convert a Symbol value to a number"))) else (ctor Prim.value (jsNumber (primNumber p))))
     | Prim.failed n => (ctor Prim.failed n))
     | UorXCore.Syntax::Value.uninit => (match (toPrimitive store v (Js.Constants::hintNumber))
@@ -2272,7 +2504,7 @@ definition{
       | Prim.failed n => n
       | Prim.value pa => (match (toPrimitive store b (Js.Constants::hintDefault))
       | Prim.failed n => n
-      | Prim.value pb => (let kpa : Nat := (kindOf pa); (let kpb : Nat := (kindOf pb); (let anyString : Bool := ((kpa =? (Js.Constants::kindString)) || (kpb =? (Js.Constants::kindString))); (if ((kpa =? (Js.Constants::kindNumber)) && (kpb =? (Js.Constants::kindNumber))) then (ctor UorXCore.Syntax::Native.done (jsNumber (UorXCore.Float::floatAdd (Js.Constants::exponentBits) (Js.Constants::fractionBits) (bitsOf pa) (bitsOf pb))) store) else (if ((kpa =? (Js.Constants::kindSymbol)) || (kpb =? (Js.Constants::kindSymbol))) then (typeError store (if anyString then (Js.Values::textUnits "Cannot convert a Symbol value to a string") else (Js.Values::textUnits "Cannot convert a Symbol value to a number"))) else (if anyString then (ctor UorXCore.Syntax::Native.done (Js.Values::stringConcat (primStringValue pa) (primStringValue pb)) store) else (ctor UorXCore.Syntax::Native.done (jsNumber (UorXCore.Float::floatAdd (Js.Constants::exponentBits) (Js.Constants::fractionBits) (primNumber pa) (primNumber pb))) store))))))))) else (let anyString : Bool := ((ka =? (Js.Constants::kindString)) || (kb =? (Js.Constants::kindString))); (if ((ka =? (Js.Constants::kindNumber)) && (kb =? (Js.Constants::kindNumber))) then (ctor UorXCore.Syntax::Native.done (jsNumber (UorXCore.Float::floatAdd (Js.Constants::exponentBits) (Js.Constants::fractionBits) (bitsOf a) (bitsOf b))) store) else (if ((ka =? (Js.Constants::kindSymbol)) || (kb =? (Js.Constants::kindSymbol))) then (typeError store (if anyString then (Js.Values::textUnits "Cannot convert a Symbol value to a string") else (Js.Values::textUnits "Cannot convert a Symbol value to a number"))) else (if anyString then (ctor UorXCore.Syntax::Native.done (Js.Values::stringConcat (primStringValue a) (primStringValue b)) store) else (ctor UorXCore.Syntax::Native.done (jsNumber (UorXCore.Float::floatAdd (Js.Constants::exponentBits) (Js.Constants::fractionBits) (primNumber a) (primNumber b))) store)))))))),
+      | Prim.value pb => (let kpa : Nat := (kindOf pa); (let kpb : Nat := (kindOf pb); (let anyString : Bool := ((kpa =? (Js.Constants::kindString)) || (kpb =? (Js.Constants::kindString))); (if ((kpa =? (Js.Constants::kindNumber)) && (kpb =? (Js.Constants::kindNumber))) then (ctor UorXCore.Syntax::Native.done (jsNumber (UorXCore.Float::floatAdd (Js.Constants::exponentBits) (Js.Constants::fractionBits) (bitsOf pa) (bitsOf pb))) store) else (if ((kpa =? (Js.Constants::kindSymbol)) || (kpb =? (Js.Constants::kindSymbol))) then (typeError store (if anyString then (Js.Values::textUnits "Cannot convert a Symbol value to a string") else (Js.Values::textUnits "Cannot convert a Symbol value to a number"))) else (if anyString then (ctor UorXCore.Syntax::Native.done (Js.Values::stringConcat (if (kpa =? (Js.Constants::kindString)) then pa else (jsString (primString pa))) (if (kpb =? (Js.Constants::kindString)) then pb else (jsString (primString pb)))) store) else (ctor UorXCore.Syntax::Native.done (jsNumber (UorXCore.Float::floatAdd (Js.Constants::exponentBits) (Js.Constants::fractionBits) (primNumber pa) (primNumber pb))) store))))))))) else (let anyString : Bool := ((ka =? (Js.Constants::kindString)) || (kb =? (Js.Constants::kindString))); (if ((ka =? (Js.Constants::kindNumber)) && (kb =? (Js.Constants::kindNumber))) then (ctor UorXCore.Syntax::Native.done (jsNumber (UorXCore.Float::floatAdd (Js.Constants::exponentBits) (Js.Constants::fractionBits) (bitsOf a) (bitsOf b))) store) else (if ((ka =? (Js.Constants::kindSymbol)) || (kb =? (Js.Constants::kindSymbol))) then (typeError store (if anyString then (Js.Values::textUnits "Cannot convert a Symbol value to a string") else (Js.Values::textUnits "Cannot convert a Symbol value to a number"))) else (if anyString then (ctor UorXCore.Syntax::Native.done (Js.Values::stringConcat (if (ka =? (Js.Constants::kindString)) then a else (jsString (primString a))) (if (kb =? (Js.Constants::kindString)) then b else (jsString (primString b)))) store) else (ctor UorXCore.Syntax::Native.done (jsNumber (UorXCore.Float::floatAdd (Js.Constants::exponentBits) (Js.Constants::fractionBits) (primNumber a) (primNumber b))) store)))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -2639,16 +2871,16 @@ definition{
     | UorXCore.Syntax::Value.int w sg x => (match (numberIndex x)
     | Option.none => (toStringCodes store k)
     | Option.some i => (ctor Codes.found (Js.Number::decimalCodes i)))
-    | UorXCore.Syntax::Value.boolean u533 => (toStringCodes store k)
-    | UorXCore.Syntax::Value.character u534 => (toStringCodes store k)
+    | UorXCore.Syntax::Value.boolean u610 => (toStringCodes store k)
+    | UorXCore.Syntax::Value.character u611 => (toStringCodes store k)
     | UorXCore.Syntax::Value.unit => (toStringCodes store k)
-    | UorXCore.Syntax::Value.tuple u535 => (toStringCodes store k)
-    | UorXCore.Syntax::Value.adt u536 u537 u538 => (toStringCodes store k)
-    | UorXCore.Syntax::Value.pointer u539 u540 => (toStringCodes store k)
-    | UorXCore.Syntax::Value.reference u541 => (toStringCodes store k)
-    | UorXCore.Syntax::Value.function u542 => (toStringCodes store k)
-    | UorXCore.Syntax::Value.closure u543 u544 => (toStringCodes store k)
-    | UorXCore.Syntax::Value.text u545 => (toStringCodes store k)
+    | UorXCore.Syntax::Value.tuple u612 => (toStringCodes store k)
+    | UorXCore.Syntax::Value.adt u613 u614 u615 => (toStringCodes store k)
+    | UorXCore.Syntax::Value.pointer u616 u617 => (toStringCodes store k)
+    | UorXCore.Syntax::Value.reference u618 => (toStringCodes store k)
+    | UorXCore.Syntax::Value.function u619 => (toStringCodes store k)
+    | UorXCore.Syntax::Value.closure u620 u621 => (toStringCodes store k)
+    | UorXCore.Syntax::Value.text u622 => (toStringCodes store k)
     | UorXCore.Syntax::Value.uninit => (toStringCodes store k))))),
   axioms: [Quot.sound, propext]
 }
@@ -2666,47 +2898,47 @@ definition{
   parameters: [store : UorXCore.Syntax::Store, v : UorXCore.Syntax::Value],
   result: UorXCore.Syntax::Value,
   body: (match v
-    | UorXCore.Syntax::Value.int u575 u576 u577 => v
-    | UorXCore.Syntax::Value.boolean u578 => v
-    | UorXCore.Syntax::Value.character u579 => v
+    | UorXCore.Syntax::Value.int u652 u653 u654 => v
+    | UorXCore.Syntax::Value.boolean u655 => v
+    | UorXCore.Syntax::Value.character u656 => v
     | UorXCore.Syntax::Value.unit => v
-    | UorXCore.Syntax::Value.tuple u580 => v
-    | UorXCore.Syntax::Value.adt u581 u582 u583 => v
+    | UorXCore.Syntax::Value.tuple u657 => v
+    | UorXCore.Syntax::Value.adt u658 u659 u660 => v
     | UorXCore.Syntax::Value.pointer root steps => (match root
-    | UorXCore.Syntax::Root.local u573 u574 => v
+    | UorXCore.Syntax::Root.local u650 u651 => v
     | UorXCore.Syntax::Root.heap addr => (match (UorXCore.Eval::heapGet store addr)
     | Option.none => v
     | Option.some cell => (match cell
-    | UorXCore.Syntax::Value.int u560 u561 u562 => v
-    | UorXCore.Syntax::Value.boolean u563 => v
-    | UorXCore.Syntax::Value.character u564 => v
+    | UorXCore.Syntax::Value.int u637 u638 u639 => v
+    | UorXCore.Syntax::Value.boolean u640 => v
+    | UorXCore.Syntax::Value.character u641 => v
     | UorXCore.Syntax::Value.unit => v
-    | UorXCore.Syntax::Value.tuple u565 => v
+    | UorXCore.Syntax::Value.tuple u642 => v
     | UorXCore.Syntax::Value.adt nm d fs => (match (prim index fs (Js.Constants::objectCallField) : (Option UorXCore.Syntax::Value))
     | Option.none => v
     | Option.some target => (match target
-    | UorXCore.Syntax::Value.int u546 u547 u548 => v
-    | UorXCore.Syntax::Value.boolean u549 => v
-    | UorXCore.Syntax::Value.character u550 => v
+    | UorXCore.Syntax::Value.int u623 u624 u625 => v
+    | UorXCore.Syntax::Value.boolean u626 => v
+    | UorXCore.Syntax::Value.character u627 => v
     | UorXCore.Syntax::Value.unit => v
-    | UorXCore.Syntax::Value.tuple u551 => v
-    | UorXCore.Syntax::Value.adt u552 u553 u554 => v
-    | UorXCore.Syntax::Value.pointer u555 u556 => v
-    | UorXCore.Syntax::Value.reference u557 => v
-    | UorXCore.Syntax::Value.function u558 => v
+    | UorXCore.Syntax::Value.tuple u628 => v
+    | UorXCore.Syntax::Value.adt u629 u630 u631 => v
+    | UorXCore.Syntax::Value.pointer u632 u633 => v
+    | UorXCore.Syntax::Value.reference u634 => v
+    | UorXCore.Syntax::Value.function u635 => v
     | UorXCore.Syntax::Value.closure path caps => target
-    | UorXCore.Syntax::Value.text u559 => v
+    | UorXCore.Syntax::Value.text u636 => v
     | UorXCore.Syntax::Value.uninit => v))
-    | UorXCore.Syntax::Value.pointer u566 u567 => v
-    | UorXCore.Syntax::Value.reference u568 => v
-    | UorXCore.Syntax::Value.function u569 => v
-    | UorXCore.Syntax::Value.closure u570 u571 => v
-    | UorXCore.Syntax::Value.text u572 => v
+    | UorXCore.Syntax::Value.pointer u643 u644 => v
+    | UorXCore.Syntax::Value.reference u645 => v
+    | UorXCore.Syntax::Value.function u646 => v
+    | UorXCore.Syntax::Value.closure u647 u648 => v
+    | UorXCore.Syntax::Value.text u649 => v
     | UorXCore.Syntax::Value.uninit => v)))
-    | UorXCore.Syntax::Value.reference u584 => v
-    | UorXCore.Syntax::Value.function u585 => v
-    | UorXCore.Syntax::Value.closure u586 u587 => v
-    | UorXCore.Syntax::Value.text u588 => v
+    | UorXCore.Syntax::Value.reference u661 => v
+    | UorXCore.Syntax::Value.function u662 => v
+    | UorXCore.Syntax::Value.closure u663 u664 => v
+    | UorXCore.Syntax::Value.text u665 => v
     | UorXCore.Syntax::Value.uninit => v)
 }
 
@@ -2715,49 +2947,49 @@ definition{
   parameters: [store : UorXCore.Syntax::Store, a : UorXCore.Syntax::Value, i : Nat],
   result: (Option UorXCore.Syntax::Value),
   body: (match a
-    | UorXCore.Syntax::Value.int u620 u621 u622 => (ctor Option.none [UorXCore.Syntax::Value])
-    | UorXCore.Syntax::Value.boolean u623 => (ctor Option.none [UorXCore.Syntax::Value])
-    | UorXCore.Syntax::Value.character u624 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.int u697 u698 u699 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.boolean u700 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.character u701 => (ctor Option.none [UorXCore.Syntax::Value])
     | UorXCore.Syntax::Value.unit => (ctor Option.none [UorXCore.Syntax::Value])
-    | UorXCore.Syntax::Value.tuple u625 => (ctor Option.none [UorXCore.Syntax::Value])
-    | UorXCore.Syntax::Value.adt u626 u627 u628 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.tuple u702 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.adt u703 u704 u705 => (ctor Option.none [UorXCore.Syntax::Value])
     | UorXCore.Syntax::Value.pointer root steps => (match root
-    | UorXCore.Syntax::Root.local u618 u619 => (ctor Option.none [UorXCore.Syntax::Value])
-    | UorXCore.Syntax::Root.heap addr => (match (UorXCore.Eval::heapGet store addr)
+    | UorXCore.Syntax::Root.local u695 u696 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Root.heap addr => (match (UorXCore.Eval::cellsGet (project (project store heap) cells) addr)
     | Option.none => (ctor Option.none [UorXCore.Syntax::Value])
     | Option.some cell => (match cell
-    | UorXCore.Syntax::Value.int u605 u606 u607 => (ctor Option.none [UorXCore.Syntax::Value])
-    | UorXCore.Syntax::Value.boolean u608 => (ctor Option.none [UorXCore.Syntax::Value])
-    | UorXCore.Syntax::Value.character u609 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.int u682 u683 u684 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.boolean u685 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.character u686 => (ctor Option.none [UorXCore.Syntax::Value])
     | UorXCore.Syntax::Value.unit => (ctor Option.none [UorXCore.Syntax::Value])
-    | UorXCore.Syntax::Value.tuple u610 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.tuple u687 => (ctor Option.none [UorXCore.Syntax::Value])
     | UorXCore.Syntax::Value.adt nm d fs => (if ((Js.Constants::classArray) <=? (project d magnitude)) then (match (elemsGet (match (prim index fs 3 : (Option UorXCore.Syntax::Value))
     | Option.none => (ctor UorXCore.Syntax::Value.unit)
     | Option.some field => field) i)
     | Option.none => (ctor Option.none [UorXCore.Syntax::Value])
     | Option.some v => (match v
-    | UorXCore.Syntax::Value.int u589 u590 u591 => (ctor Option.some [UorXCore.Syntax::Value] v)
-    | UorXCore.Syntax::Value.boolean u592 => (ctor Option.some [UorXCore.Syntax::Value] v)
-    | UorXCore.Syntax::Value.character u593 => (ctor Option.some [UorXCore.Syntax::Value] v)
+    | UorXCore.Syntax::Value.int u666 u667 u668 => (ctor Option.some [UorXCore.Syntax::Value] v)
+    | UorXCore.Syntax::Value.boolean u669 => (ctor Option.some [UorXCore.Syntax::Value] v)
+    | UorXCore.Syntax::Value.character u670 => (ctor Option.some [UorXCore.Syntax::Value] v)
     | UorXCore.Syntax::Value.unit => (ctor Option.some [UorXCore.Syntax::Value] v)
-    | UorXCore.Syntax::Value.tuple u594 => (ctor Option.some [UorXCore.Syntax::Value] v)
-    | UorXCore.Syntax::Value.adt u595 u596 u597 => (ctor Option.some [UorXCore.Syntax::Value] v)
-    | UorXCore.Syntax::Value.pointer u598 u599 => (ctor Option.some [UorXCore.Syntax::Value] v)
-    | UorXCore.Syntax::Value.reference u600 => (ctor Option.some [UorXCore.Syntax::Value] v)
-    | UorXCore.Syntax::Value.function u601 => (ctor Option.some [UorXCore.Syntax::Value] v)
-    | UorXCore.Syntax::Value.closure u602 u603 => (ctor Option.some [UorXCore.Syntax::Value] v)
-    | UorXCore.Syntax::Value.text u604 => (ctor Option.some [UorXCore.Syntax::Value] v)
+    | UorXCore.Syntax::Value.tuple u671 => (ctor Option.some [UorXCore.Syntax::Value] v)
+    | UorXCore.Syntax::Value.adt u672 u673 u674 => (ctor Option.some [UorXCore.Syntax::Value] v)
+    | UorXCore.Syntax::Value.pointer u675 u676 => (ctor Option.some [UorXCore.Syntax::Value] v)
+    | UorXCore.Syntax::Value.reference u677 => (ctor Option.some [UorXCore.Syntax::Value] v)
+    | UorXCore.Syntax::Value.function u678 => (ctor Option.some [UorXCore.Syntax::Value] v)
+    | UorXCore.Syntax::Value.closure u679 u680 => (ctor Option.some [UorXCore.Syntax::Value] v)
+    | UorXCore.Syntax::Value.text u681 => (ctor Option.some [UorXCore.Syntax::Value] v)
     | UorXCore.Syntax::Value.uninit => (ctor Option.none [UorXCore.Syntax::Value]))) else (ctor Option.none [UorXCore.Syntax::Value]))
-    | UorXCore.Syntax::Value.pointer u611 u612 => (ctor Option.none [UorXCore.Syntax::Value])
-    | UorXCore.Syntax::Value.reference u613 => (ctor Option.none [UorXCore.Syntax::Value])
-    | UorXCore.Syntax::Value.function u614 => (ctor Option.none [UorXCore.Syntax::Value])
-    | UorXCore.Syntax::Value.closure u615 u616 => (ctor Option.none [UorXCore.Syntax::Value])
-    | UorXCore.Syntax::Value.text u617 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.pointer u688 u689 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.reference u690 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.function u691 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.closure u692 u693 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.text u694 => (ctor Option.none [UorXCore.Syntax::Value])
     | UorXCore.Syntax::Value.uninit => (ctor Option.none [UorXCore.Syntax::Value]))))
-    | UorXCore.Syntax::Value.reference u629 => (ctor Option.none [UorXCore.Syntax::Value])
-    | UorXCore.Syntax::Value.function u630 => (ctor Option.none [UorXCore.Syntax::Value])
-    | UorXCore.Syntax::Value.closure u631 u632 => (ctor Option.none [UorXCore.Syntax::Value])
-    | UorXCore.Syntax::Value.text u633 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.reference u706 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.function u707 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.closure u708 u709 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.text u710 => (ctor Option.none [UorXCore.Syntax::Value])
     | UorXCore.Syntax::Value.uninit => (ctor Option.none [UorXCore.Syntax::Value]))
 }
 
@@ -2779,13 +3011,13 @@ definition{
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
     | Option.some v => (ctor UorXCore.Syntax::Native.done v store)))
-    | UorXCore.Syntax::Value.boolean u650 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.boolean u727 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done v store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.character u651 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.character u728 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done v store)
@@ -2797,26 +3029,26 @@ definition{
     | Got.value v => (ctor UorXCore.Syntax::Native.done v store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.tuple u652 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.tuple u729 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done v store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
     | UorXCore.Syntax::Value.adt bn bd bf => (if (prim equal bn (Js.Values::stringName) : Bool) then (match a
-    | UorXCore.Syntax::Value.int u636 u637 u638 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.int u713 u714 u715 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done v store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.boolean u639 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.boolean u716 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done v store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.character u640 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.character u717 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done v store)
@@ -2828,48 +3060,48 @@ definition{
     | Got.value v => (ctor UorXCore.Syntax::Native.done v store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.tuple u641 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.tuple u718 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done v store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.adt u642 u643 u644 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.adt u719 u720 u721 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done v store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
     | UorXCore.Syntax::Value.pointer root steps => (match root
-    | UorXCore.Syntax::Root.local u634 u635 => (match (keyCodes store b)
+    | UorXCore.Syntax::Root.local u711 u712 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done v store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Root.heap addr => (let key : (List Nat) := (Js.Values::stringUnits b); (match (getChain (chainBound store) store addr key a)
+    | UorXCore.Syntax::Root.heap addr => (let key : (List Nat) := (Js.Values::stringUnits b); (match (getChain ((project (project store heap) size) + 1) store addr key a)
     | Got.value v => (ctor UorXCore.Syntax::Native.done v store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.reference u645 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.reference u722 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done v store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.function u646 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.function u723 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done v store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.closure u647 u648 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.closure u724 u725 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done v store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.text u649 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.text u726 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done v store)
@@ -2886,31 +3118,31 @@ definition{
     | Got.value v => (ctor UorXCore.Syntax::Native.done v store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store)))))
-    | UorXCore.Syntax::Value.pointer u653 u654 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.pointer u730 u731 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done v store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.reference u655 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.reference u732 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done v store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.function u656 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.function u733 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done v store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.closure u657 u658 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.closure u734 u735 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done v store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.text u659 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.text u736 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done v store)
@@ -2943,13 +3175,13 @@ definition{
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
     | Option.some v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)))
-    | UorXCore.Syntax::Value.boolean u676 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.boolean u753 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.character u677 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.character u754 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)
@@ -2961,26 +3193,26 @@ definition{
     | Got.value v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.tuple u678 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.tuple u755 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
     | UorXCore.Syntax::Value.adt bn bd bf => (if (prim equal bn (Js.Values::stringName) : Bool) then (match a
-    | UorXCore.Syntax::Value.int u662 u663 u664 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.int u739 u740 u741 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.boolean u665 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.boolean u742 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.character u666 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.character u743 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)
@@ -2992,48 +3224,48 @@ definition{
     | Got.value v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.tuple u667 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.tuple u744 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.adt u668 u669 u670 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.adt u745 u746 u747 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
     | UorXCore.Syntax::Value.pointer root steps => (match root
-    | UorXCore.Syntax::Root.local u660 u661 => (match (keyCodes store b)
+    | UorXCore.Syntax::Root.local u737 u738 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Root.heap addr => (let key : (List Nat) := (Js.Values::stringUnits b); (match (getChain (chainBound store) store addr key a)
+    | UorXCore.Syntax::Root.heap addr => (let key : (List Nat) := (Js.Values::stringUnits b); (match (getChain ((project (project store heap) size) + 1) store addr key a)
     | Got.value v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.reference u671 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.reference u748 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.function u672 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.function u749 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.closure u673 u674 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.closure u750 u751 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.text u675 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.text u752 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)
@@ -3050,31 +3282,31 @@ definition{
     | Got.value v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store)))))
-    | UorXCore.Syntax::Value.pointer u679 u680 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.pointer u756 u757 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.reference u681 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.reference u758 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.function u682 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.function u759 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.closure u683 u684 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.closure u760 u761 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store))))
-    | UorXCore.Syntax::Value.text u685 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.text u762 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)
@@ -3103,7 +3335,7 @@ definition{
   name: ctorName,
   parameters: [store : UorXCore.Syntax::Store, addr : Nat],
   result: (List Nat),
-  body: (match (lookup (chainBound store) store addr (Js.Values::textUnits "constructor"))
+  body: (match (lookup ((project (project store heap) size) + 1) store addr (Js.Values::textUnits "constructor"))
     | Option.none => (Js.Values::textUnits "Object")
     | Option.some p => (if ((kindOf (project p value)) =? (Js.Constants::kindObject)) then (let n : (List Nat) := (codesOf (getOwnData store (addrOf (project p value)) (Js.Values::textUnits "name"))); (if ((Js.Values::countCodes n) =? 0) then (Js.Values::textUnits "Object") else n)) else (Js.Values::textUnits "Object"))),
   axioms: [Quot.sound, propext]
@@ -3149,7 +3381,7 @@ definition{
   name: putValue,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, a : UorXCore.Syntax::Value, key : (List Nat), v : UorXCore.Syntax::Value],
   result: UorXCore.Syntax::Native,
-  body: (let addr : Nat := (addrOf a); (let o : Obj := (objAt store addr); (match (lookup (chainBound store) store addr key)
+  body: (let addr : Nat := (addrOf a); (let o : Obj := (objAt store addr); (match (lookup ((project (project store heap) size) + 1) store addr key)
     | Option.none => (plainPut store addr o key v)
     | Option.some p => (if (isAccessor p) then (if ((kindOf (project p setter)) =? (Js.Constants::kindUndefined)) then (typeError store (join2 (Js.Values::textUnits "Cannot set property ") (join2 key (Js.Values::textUnits " which has only a getter")))) else (pushCall call store (project p setter) a (cons v (nil UorXCore.Syntax::Value)))) else (if (project p writable) then (plainPut store addr o key v) else (typeError store (join2 (Js.Values::textUnits "Cannot assign to read only property '") (join2 key (join2 (Js.Values::textUnits "' of object '") (join2 (objectLabel store addr) (Js.Values::textUnits "'"))))))))))),
   axioms: [Quot.sound, propext]
@@ -3159,7 +3391,7 @@ definition{
   name: putValueAt,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, a : UorXCore.Syntax::Value, key : (List Nat), idx : (Option Nat), v : UorXCore.Syntax::Value],
   result: UorXCore.Syntax::Native,
-  body: (let addr : Nat := (addrOf a); (let o : Obj := (objAt store addr); (match (lookupAt (chainBound store) store addr key idx)
+  body: (let addr : Nat := (addrOf a); (let o : Obj := (objAt store addr); (match (lookupAt ((project (project store heap) size) + 1) store addr key idx)
     | Option.none => (plainPutAt store addr o key idx v)
     | Option.some p => (if (isAccessor p) then (if ((kindOf (project p setter)) =? (Js.Constants::kindUndefined)) then (typeError store (join2 (Js.Values::textUnits "Cannot set property ") (join2 key (Js.Values::textUnits " which has only a getter")))) else (pushCall call store (project p setter) a (cons v (nil UorXCore.Syntax::Value)))) else (if (project p writable) then (plainPutAt store addr o key idx v) else (typeError store (join2 (Js.Values::textUnits "Cannot assign to read only property '") (join2 key (join2 (Js.Values::textUnits "' of object '") (join2 (objectLabel store addr) (Js.Values::textUnits "'"))))))))))),
   axioms: [Quot.sound, propext]
@@ -3177,34 +3409,34 @@ definition{
     | Option.some i => (match (elementAt store a i)
     | Option.none => (let key : (List Nat) := (Js.Number::decimalCodes i); (if ((kindOf a) =? (Js.Constants::kindObject)) then (putValueAt call store a key (ctor Option.some [Nat] i) c) else (typeError store (readFailure a key (Js.Values::textUnits "set")))))
     | Option.some old => (let addr : Nat := (addrOf a); (let o : Obj := (objAt store addr); (if ((integrity o) <? (Js.Constants::integrityFrozen)) then (ctor UorXCore.Syntax::Native.done c (putObj store addr (withElems o (elemsSet (project o elements) i c)))) else (let key : (List Nat) := (Js.Number::decimalCodes i); (if ((kindOf a) =? (Js.Constants::kindObject)) then (putValueAt call store a key (ctor Option.some [Nat] i) c) else (typeError store (readFailure a key (Js.Values::textUnits "set"))))))))))
-    | UorXCore.Syntax::Value.boolean u686 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.boolean u763 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) =? (Js.Constants::kindObject)) then (putValue call store a key c) else (typeError store (readFailure a key (Js.Values::textUnits "set")))))
-    | UorXCore.Syntax::Value.character u687 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.character u764 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) =? (Js.Constants::kindObject)) then (putValue call store a key c) else (typeError store (readFailure a key (Js.Values::textUnits "set")))))
     | UorXCore.Syntax::Value.unit => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) =? (Js.Constants::kindObject)) then (putValue call store a key c) else (typeError store (readFailure a key (Js.Values::textUnits "set")))))
-    | UorXCore.Syntax::Value.tuple u688 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.tuple u765 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) =? (Js.Constants::kindObject)) then (putValue call store a key c) else (typeError store (readFailure a key (Js.Values::textUnits "set")))))
-    | UorXCore.Syntax::Value.adt u689 u690 u691 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.adt u766 u767 u768 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) =? (Js.Constants::kindObject)) then (putValue call store a key c) else (typeError store (readFailure a key (Js.Values::textUnits "set")))))
-    | UorXCore.Syntax::Value.pointer u692 u693 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.pointer u769 u770 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) =? (Js.Constants::kindObject)) then (putValue call store a key c) else (typeError store (readFailure a key (Js.Values::textUnits "set")))))
-    | UorXCore.Syntax::Value.reference u694 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.reference u771 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) =? (Js.Constants::kindObject)) then (putValue call store a key c) else (typeError store (readFailure a key (Js.Values::textUnits "set")))))
-    | UorXCore.Syntax::Value.function u695 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.function u772 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) =? (Js.Constants::kindObject)) then (putValue call store a key c) else (typeError store (readFailure a key (Js.Values::textUnits "set")))))
-    | UorXCore.Syntax::Value.closure u696 u697 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.closure u773 u774 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) =? (Js.Constants::kindObject)) then (putValue call store a key c) else (typeError store (readFailure a key (Js.Values::textUnits "set")))))
-    | UorXCore.Syntax::Value.text u698 => (match (keyCodes store b)
+    | UorXCore.Syntax::Value.text u775 => (match (keyCodes store b)
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) =? (Js.Constants::kindObject)) then (putValue call store a key c) else (typeError store (readFailure a key (Js.Values::textUnits "set")))))
     | UorXCore.Syntax::Value.uninit => (match (keyCodes store b)
@@ -3240,7 +3472,7 @@ definition{
   name: nGetGlobal,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, a : UorXCore.Syntax::Value, b : UorXCore.Syntax::Value, c : UorXCore.Syntax::Value],
   result: UorXCore.Syntax::Native,
-  body: (let key : (List Nat) := (Js.Values::textUnits (textOf a)); (let glob : UorXCore.Syntax::Value := (global store); (match (getChain (chainBound store) store (addrOf glob) key glob)
+  body: (let key : (List Nat) := (Js.Values::textUnits (textOf a)); (let glob : UorXCore.Syntax::Value := (global store); (match (getChain ((project (project store heap) size) + 1) store (addrOf glob) key glob)
     | Got.value v => (ctor UorXCore.Syntax::Native.done v store)
     | Got.getter g recv => (pushCall call store g recv (nil UorXCore.Syntax::Value))
     | Got.missing => (throwError store (referenceErrorProto store) (join2 key (Js.Values::textUnits " is not defined")))))),
@@ -3251,7 +3483,7 @@ definition{
   name: nGlobalCallee,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, a : UorXCore.Syntax::Value, b : UorXCore.Syntax::Value, c : UorXCore.Syntax::Value],
   result: UorXCore.Syntax::Native,
-  body: (let key : (List Nat) := (Js.Values::textUnits (textOf a)); (let glob : UorXCore.Syntax::Value := (global store); (match (getChain (chainBound store) store (addrOf glob) key glob)
+  body: (let key : (List Nat) := (Js.Values::textUnits (textOf a)); (let glob : UorXCore.Syntax::Value := (global store); (match (getChain ((project (project store heap) size) + 1) store (addrOf glob) key glob)
     | Got.value v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)
     | Got.getter g recv => (pushCall call store g recv (nil UorXCore.Syntax::Value))
     | Got.missing => (throwError store (referenceErrorProto store) (join2 key (Js.Values::textUnits " is not defined")))))),
@@ -3262,7 +3494,7 @@ definition{
   name: nSetGlobal,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, a : UorXCore.Syntax::Value, b : UorXCore.Syntax::Value, c : UorXCore.Syntax::Value],
   result: UorXCore.Syntax::Native,
-  body: (let key : (List Nat) := (Js.Values::textUnits (textOf a)); (match (lookup (chainBound store) store (globalAddr store) key)
+  body: (let key : (List Nat) := (Js.Values::textUnits (textOf a)); (match (lookup ((project (project store heap) size) + 1) store (globalAddr store) key)
     | Option.none => (throwError store (referenceErrorProto store) (join2 key (Js.Values::textUnits " is not defined")))
     | Option.some p => (putValue call store (global store) key b))),
   axioms: [Quot.sound, propext]
@@ -3272,7 +3504,7 @@ definition{
   name: nTypeofGlobal,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, a : UorXCore.Syntax::Value, b : UorXCore.Syntax::Value, c : UorXCore.Syntax::Value],
   result: UorXCore.Syntax::Native,
-  body: (let key : (List Nat) := (Js.Values::textUnits (textOf a)); (match (lookup (chainBound store) store (globalAddr store) key)
+  body: (let key : (List Nat) := (Js.Values::textUnits (textOf a)); (match (lookup ((project (project store heap) size) + 1) store (globalAddr store) key)
     | Option.none => (ctor UorXCore.Syntax::Native.done (jsString (Js.Values::textUnits "undefined")) store)
     | Option.some p => (ctor UorXCore.Syntax::Native.done (jsString (typeofCodes store (project p value))) store))),
   axioms: [Quot.sound, propext]
@@ -3342,16 +3574,16 @@ definition{
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, a : UorXCore.Syntax::Value, b : UorXCore.Syntax::Value, c : UorXCore.Syntax::Value],
   result: UorXCore.Syntax::Native,
   body: (match a
-    | UorXCore.Syntax::Value.int u699 u700 u701 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined "an unsupported construct"))
-    | UorXCore.Syntax::Value.boolean u702 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined "an unsupported construct"))
-    | UorXCore.Syntax::Value.character u703 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined "an unsupported construct"))
+    | UorXCore.Syntax::Value.int u776 u777 u778 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined "an unsupported construct"))
+    | UorXCore.Syntax::Value.boolean u779 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined "an unsupported construct"))
+    | UorXCore.Syntax::Value.character u780 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined "an unsupported construct"))
     | UorXCore.Syntax::Value.unit => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined "an unsupported construct"))
-    | UorXCore.Syntax::Value.tuple u704 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined "an unsupported construct"))
-    | UorXCore.Syntax::Value.adt u705 u706 u707 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined "an unsupported construct"))
-    | UorXCore.Syntax::Value.pointer u708 u709 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined "an unsupported construct"))
-    | UorXCore.Syntax::Value.reference u710 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined "an unsupported construct"))
-    | UorXCore.Syntax::Value.function u711 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined "an unsupported construct"))
-    | UorXCore.Syntax::Value.closure u712 u713 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined "an unsupported construct"))
+    | UorXCore.Syntax::Value.tuple u781 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined "an unsupported construct"))
+    | UorXCore.Syntax::Value.adt u782 u783 u784 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined "an unsupported construct"))
+    | UorXCore.Syntax::Value.pointer u785 u786 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined "an unsupported construct"))
+    | UorXCore.Syntax::Value.reference u787 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined "an unsupported construct"))
+    | UorXCore.Syntax::Value.function u788 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined "an unsupported construct"))
+    | UorXCore.Syntax::Value.closure u789 u790 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined "an unsupported construct"))
     | UorXCore.Syntax::Value.text what => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined what))
     | UorXCore.Syntax::Value.uninit => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined "an unsupported construct")))
 }
@@ -3430,17 +3662,17 @@ definition{
   body: (match es
     | List.nil => (nil UorXCore.Syntax::Value)
     | List.cons h t => (let rest : (List UorXCore.Syntax::Value) := (presentIndexKeys t (i + 1)); (match h
-    | UorXCore.Syntax::Value.int u714 u715 u716 => (cons (jsString (Js.Number::decimalCodes i)) rest)
-    | UorXCore.Syntax::Value.boolean u717 => (cons (jsString (Js.Number::decimalCodes i)) rest)
-    | UorXCore.Syntax::Value.character u718 => (cons (jsString (Js.Number::decimalCodes i)) rest)
+    | UorXCore.Syntax::Value.int u791 u792 u793 => (cons (jsString (Js.Number::decimalCodes i)) rest)
+    | UorXCore.Syntax::Value.boolean u794 => (cons (jsString (Js.Number::decimalCodes i)) rest)
+    | UorXCore.Syntax::Value.character u795 => (cons (jsString (Js.Number::decimalCodes i)) rest)
     | UorXCore.Syntax::Value.unit => (cons (jsString (Js.Number::decimalCodes i)) rest)
-    | UorXCore.Syntax::Value.tuple u719 => (cons (jsString (Js.Number::decimalCodes i)) rest)
-    | UorXCore.Syntax::Value.adt u720 u721 u722 => (cons (jsString (Js.Number::decimalCodes i)) rest)
-    | UorXCore.Syntax::Value.pointer u723 u724 => (cons (jsString (Js.Number::decimalCodes i)) rest)
-    | UorXCore.Syntax::Value.reference u725 => (cons (jsString (Js.Number::decimalCodes i)) rest)
-    | UorXCore.Syntax::Value.function u726 => (cons (jsString (Js.Number::decimalCodes i)) rest)
-    | UorXCore.Syntax::Value.closure u727 u728 => (cons (jsString (Js.Number::decimalCodes i)) rest)
-    | UorXCore.Syntax::Value.text u729 => (cons (jsString (Js.Number::decimalCodes i)) rest)
+    | UorXCore.Syntax::Value.tuple u796 => (cons (jsString (Js.Number::decimalCodes i)) rest)
+    | UorXCore.Syntax::Value.adt u797 u798 u799 => (cons (jsString (Js.Number::decimalCodes i)) rest)
+    | UorXCore.Syntax::Value.pointer u800 u801 => (cons (jsString (Js.Number::decimalCodes i)) rest)
+    | UorXCore.Syntax::Value.reference u802 => (cons (jsString (Js.Number::decimalCodes i)) rest)
+    | UorXCore.Syntax::Value.function u803 => (cons (jsString (Js.Number::decimalCodes i)) rest)
+    | UorXCore.Syntax::Value.closure u804 u805 => (cons (jsString (Js.Number::decimalCodes i)) rest)
+    | UorXCore.Syntax::Value.text u806 => (cons (jsString (Js.Number::decimalCodes i)) rest)
     | UorXCore.Syntax::Value.uninit => rest))),
   recursive_argument: es
 }
@@ -3512,7 +3744,7 @@ definition{
   result: (List UorXCore.Syntax::Value),
   body: (match ks
     | List.nil => (nil UorXCore.Syntax::Value)
-    | List.cons h t => (if ((kindOf obj) =? (Js.Constants::kindObject)) then (match (lookup (chainBound store) store (addrOf obj) (codesOf h))
+    | List.cons h t => (if ((kindOf obj) =? (Js.Constants::kindObject)) then (match (lookup ((project (project store heap) size) + 1) store (addrOf obj) (codesOf h))
       | Option.none => (liveKeys store obj t)
       | Option.some p => (cons h t)) else (cons h t))),
   recursive_argument: ks,
@@ -3523,24 +3755,24 @@ definition{
   name: iterCell,
   parameters: [store : UorXCore.Syntax::Store, it : UorXCore.Syntax::Value],
   result: (List UorXCore.Syntax::Value),
-  body: (match (UorXCore.Eval::heapGet store (addrOf it))
+  body: (match (UorXCore.Eval::cellsGet (project (project store heap) cells) (addrOf it))
     | Option.none => (nil UorXCore.Syntax::Value)
     | Option.some cell => (match cell
-    | UorXCore.Syntax::Value.int u730 u731 u732 => (nil UorXCore.Syntax::Value)
-    | UorXCore.Syntax::Value.boolean u733 => (nil UorXCore.Syntax::Value)
-    | UorXCore.Syntax::Value.character u734 => (nil UorXCore.Syntax::Value)
+    | UorXCore.Syntax::Value.int u807 u808 u809 => (nil UorXCore.Syntax::Value)
+    | UorXCore.Syntax::Value.boolean u810 => (nil UorXCore.Syntax::Value)
+    | UorXCore.Syntax::Value.character u811 => (nil UorXCore.Syntax::Value)
     | UorXCore.Syntax::Value.unit => (nil UorXCore.Syntax::Value)
     | UorXCore.Syntax::Value.tuple fs => (liveKeys store (match (prim index fs 0 : (Option UorXCore.Syntax::Value))
     | Option.none => (ctor UorXCore.Syntax::Value.unit)
     | Option.some field => field) (tupleOf (match (prim index fs 1 : (Option UorXCore.Syntax::Value))
     | Option.none => (ctor UorXCore.Syntax::Value.unit)
     | Option.some field => field)))
-    | UorXCore.Syntax::Value.adt u735 u736 u737 => (nil UorXCore.Syntax::Value)
-    | UorXCore.Syntax::Value.pointer u738 u739 => (nil UorXCore.Syntax::Value)
-    | UorXCore.Syntax::Value.reference u740 => (nil UorXCore.Syntax::Value)
-    | UorXCore.Syntax::Value.function u741 => (nil UorXCore.Syntax::Value)
-    | UorXCore.Syntax::Value.closure u742 u743 => (nil UorXCore.Syntax::Value)
-    | UorXCore.Syntax::Value.text u744 => (nil UorXCore.Syntax::Value)
+    | UorXCore.Syntax::Value.adt u812 u813 u814 => (nil UorXCore.Syntax::Value)
+    | UorXCore.Syntax::Value.pointer u815 u816 => (nil UorXCore.Syntax::Value)
+    | UorXCore.Syntax::Value.reference u817 => (nil UorXCore.Syntax::Value)
+    | UorXCore.Syntax::Value.function u818 => (nil UorXCore.Syntax::Value)
+    | UorXCore.Syntax::Value.closure u819 u820 => (nil UorXCore.Syntax::Value)
+    | UorXCore.Syntax::Value.text u821 => (nil UorXCore.Syntax::Value)
     | UorXCore.Syntax::Value.uninit => (nil UorXCore.Syntax::Value))),
   axioms: [Quot.sound, propext]
 }
@@ -3549,22 +3781,22 @@ definition{
   name: setIter,
   parameters: [store : UorXCore.Syntax::Store, it : UorXCore.Syntax::Value, ks : (List UorXCore.Syntax::Value)],
   result: UorXCore.Syntax::Store,
-  body: (let obj : UorXCore.Syntax::Value := (match (UorXCore.Eval::heapGet store (addrOf it))
+  body: (let obj : UorXCore.Syntax::Value := (match (UorXCore.Eval::cellsGet (project (project store heap) cells) (addrOf it))
     | Option.none => (ctor UorXCore.Syntax::Value.unit)
     | Option.some cell => (match cell
-    | UorXCore.Syntax::Value.int u745 u746 u747 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.boolean u748 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.character u749 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.int u822 u823 u824 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.boolean u825 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.character u826 => (ctor UorXCore.Syntax::Value.unit)
     | UorXCore.Syntax::Value.unit => (ctor UorXCore.Syntax::Value.unit)
     | UorXCore.Syntax::Value.tuple fs => (match (prim index fs 0 : (Option UorXCore.Syntax::Value))
     | Option.none => (ctor UorXCore.Syntax::Value.unit)
     | Option.some field => field)
-    | UorXCore.Syntax::Value.adt u750 u751 u752 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.pointer u753 u754 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.reference u755 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.function u756 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.closure u757 u758 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.text u759 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.adt u827 u828 u829 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.pointer u830 u831 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.reference u832 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.function u833 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.closure u834 u835 => (ctor UorXCore.Syntax::Value.unit)
+    | UorXCore.Syntax::Value.text u836 => (ctor UorXCore.Syntax::Value.unit)
     | UorXCore.Syntax::Value.uninit => (ctor UorXCore.Syntax::Value.unit))); (UorXCore.Eval::heapSet store (addrOf it) (ctor UorXCore.Syntax::Value.tuple (cons obj (cons (ctor UorXCore.Syntax::Value.tuple ks) (nil UorXCore.Syntax::Value))))))
 }
 
@@ -3572,7 +3804,7 @@ definition{
   name: nForInKeys,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, a : UorXCore.Syntax::Value, b : UorXCore.Syntax::Value, c : UorXCore.Syntax::Value],
   result: UorXCore.Syntax::Native,
-  body: (let ks : (List UorXCore.Syntax::Value) := (if ((kindOf a) =? (Js.Constants::kindString)) then (indexKeys (Js.Values::stringLength a) 0) else (chainKeys (chainBound store) store a (nil UorXCore.Syntax::Value))); (ctor UorXCore.Syntax::Native.done (jsObject (UorXCore.Eval::heapSize store)) (UorXCore.Eval::allocate store (ctor UorXCore.Syntax::Value.tuple (cons a (cons (ctor UorXCore.Syntax::Value.tuple ks) (nil UorXCore.Syntax::Value)))))))
+  body: (let ks : (List UorXCore.Syntax::Value) := (if ((kindOf a) =? (Js.Constants::kindString)) then (indexKeys (Js.Values::stringLength a) 0) else (chainKeys ((project (project store heap) size) + 1) store a (nil UorXCore.Syntax::Value))); (ctor UorXCore.Syntax::Native.done (jsObject (UorXCore.Eval::heapSize store)) (UorXCore.Eval::allocate store (ctor UorXCore.Syntax::Value.tuple (cons a (cons (ctor UorXCore.Syntax::Value.tuple ks) (nil UorXCore.Syntax::Value)))))))
 }
 
 definition{
@@ -3610,7 +3842,7 @@ definition{
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, a : UorXCore.Syntax::Value, b : UorXCore.Syntax::Value, c : UorXCore.Syntax::Value],
   result: UorXCore.Syntax::Native,
   body: (if (not (isCallable store b)) then (typeError store (Js.Values::textUnits "Right-hand side of 'instanceof' is not callable")) else (if (not ((kindOf a) =? (Js.Constants::kindObject))) then (ctor UorXCore.Syntax::Native.done (jsBool false) store) else (match (getFrom store b (Js.Values::textUnits "prototype"))
-      | Got.value p => (ctor UorXCore.Syntax::Native.done (jsBool (protoChainHas (chainBound store) store (project (objAt store (addrOf a)) proto) p)) store)
+      | Got.value p => (ctor UorXCore.Syntax::Native.done (jsBool (protoChainHas ((project (project store heap) size) + 1) store (project (objAt store (addrOf a)) proto) p)) store)
       | Got.getter g r => (ctor UorXCore.Syntax::Native.done (jsBool false) store)
       | Got.missing => (ctor UorXCore.Syntax::Native.done (jsBool false) store)))),
   axioms: [Quot.sound, propext]
@@ -3622,7 +3854,7 @@ definition{
   result: UorXCore.Syntax::Native,
   body: (if (not ((kindOf b) =? (Js.Constants::kindObject))) then (typeError store (Js.Values::textUnits "Cannot use 'in' operator to search for a key in a non-object")) else (match (keyCodes store a)
       | Codes.failed n => n
-      | Codes.found key => (match (lookup (chainBound store) store (addrOf b) key)
+      | Codes.found key => (match (lookup ((project (project store heap) size) + 1) store (addrOf b) key)
     | Option.none => (ctor UorXCore.Syntax::Native.done (jsBool false) store)
     | Option.some p => (ctor UorXCore.Syntax::Native.done (jsBool true) store)))),
   axioms: [Quot.sound, propext]
@@ -4261,7 +4493,7 @@ definition{
     | Option.none => (ctor UorXCore.Syntax::Value.unit)
     | Option.some field => field) store) else (if (not ((integrity o) =? (Js.Constants::integrityExtensible))) then (typeError store (join2 (objectLabel store (addrOf (match (prim index args 0 : (Option UorXCore.Syntax::Value))
     | Option.none => (ctor UorXCore.Syntax::Value.unit)
-    | Option.some field => field))) (Js.Values::textUnits " is not extensible"))) else (if (protoChainHas (chainBound store) store (match (prim index args 1 : (Option UorXCore.Syntax::Value))
+    | Option.some field => field))) (Js.Values::textUnits " is not extensible"))) else (if (protoChainHas ((project (project store heap) size) + 1) store (match (prim index args 1 : (Option UorXCore.Syntax::Value))
     | Option.none => (ctor UorXCore.Syntax::Value.unit)
     | Option.some field => field) (match (prim index args 0 : (Option UorXCore.Syntax::Value))
     | Option.none => (ctor UorXCore.Syntax::Value.unit)
@@ -5490,20 +5722,20 @@ definition{
   name: globalClosure,
   parameters: [store : UorXCore.Syntax::Store, fname : String],
   result: (Option UorXCore.Syntax::Value),
-  body: (match (lookup (chainBound store) store (globalAddr store) (Js.Values::textUnits fname))
+  body: (match (lookup ((project (project store heap) size) + 1) store (globalAddr store) (Js.Values::textUnits fname))
     | Option.none => (ctor Option.none [UorXCore.Syntax::Value])
     | Option.some p => (if ((kindOf (project p value)) =? (Js.Constants::kindObject)) then (match (project (objAt store (addrOf (project p value))) call)
-    | UorXCore.Syntax::Value.int u760 u761 u762 => (ctor Option.none [UorXCore.Syntax::Value])
-    | UorXCore.Syntax::Value.boolean u763 => (ctor Option.none [UorXCore.Syntax::Value])
-    | UorXCore.Syntax::Value.character u764 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.int u837 u838 u839 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.boolean u840 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.character u841 => (ctor Option.none [UorXCore.Syntax::Value])
     | UorXCore.Syntax::Value.unit => (ctor Option.none [UorXCore.Syntax::Value])
-    | UorXCore.Syntax::Value.tuple u765 => (ctor Option.none [UorXCore.Syntax::Value])
-    | UorXCore.Syntax::Value.adt u766 u767 u768 => (ctor Option.none [UorXCore.Syntax::Value])
-    | UorXCore.Syntax::Value.pointer u769 u770 => (ctor Option.none [UorXCore.Syntax::Value])
-    | UorXCore.Syntax::Value.reference u771 => (ctor Option.none [UorXCore.Syntax::Value])
-    | UorXCore.Syntax::Value.function u772 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.tuple u842 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.adt u843 u844 u845 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.pointer u846 u847 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.reference u848 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.function u849 => (ctor Option.none [UorXCore.Syntax::Value])
     | UorXCore.Syntax::Value.closure path caps => (ctor Option.some [UorXCore.Syntax::Value] (ctor UorXCore.Syntax::Value.closure path caps))
-    | UorXCore.Syntax::Value.text u773 => (ctor Option.none [UorXCore.Syntax::Value])
+    | UorXCore.Syntax::Value.text u850 => (ctor Option.none [UorXCore.Syntax::Value])
     | UorXCore.Syntax::Value.uninit => (ctor Option.none [UorXCore.Syntax::Value])) else (ctor Option.none [UorXCore.Syntax::Value]))),
   axioms: [Quot.sound, propext]
 }
@@ -5515,19 +5747,19 @@ definition{
   body: (match (globalClosure store fname)
     | Option.none => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname)))
     | Option.some clo => (match clo
-    | UorXCore.Syntax::Value.int u774 u775 u776 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname)))
-    | UorXCore.Syntax::Value.boolean u777 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname)))
-    | UorXCore.Syntax::Value.character u778 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname)))
+    | UorXCore.Syntax::Value.int u851 u852 u853 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname)))
+    | UorXCore.Syntax::Value.boolean u854 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname)))
+    | UorXCore.Syntax::Value.character u855 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname)))
     | UorXCore.Syntax::Value.unit => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname)))
-    | UorXCore.Syntax::Value.tuple u779 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname)))
-    | UorXCore.Syntax::Value.adt u780 u781 u782 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname)))
-    | UorXCore.Syntax::Value.pointer u783 u784 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname)))
-    | UorXCore.Syntax::Value.reference u785 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname)))
-    | UorXCore.Syntax::Value.function u786 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname)))
+    | UorXCore.Syntax::Value.tuple u856 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname)))
+    | UorXCore.Syntax::Value.adt u857 u858 u859 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname)))
+    | UorXCore.Syntax::Value.pointer u860 u861 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname)))
+    | UorXCore.Syntax::Value.reference u862 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname)))
+    | UorXCore.Syntax::Value.function u863 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname)))
     | UorXCore.Syntax::Value.closure path caps => (match (UorXCore.Eval::findBody (project (project call program) bodies) path)
     | Option.none => (ctor UorXCore.Syntax::Native.stop (UorXCore.Eval::loadBody path (project call store)))
     | Option.some body => (ctor UorXCore.Syntax::Native.resume (UorXCore.Eval::pushFrame store (UorXCore.Eval::enterFrame body (frameArgs caps this args) (project call destination) target (project call unwind) onReturn ctx (project call site)))))
-    | UorXCore.Syntax::Value.text u787 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname)))
+    | UorXCore.Syntax::Value.text u864 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname)))
     | UorXCore.Syntax::Value.uninit => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
@@ -5537,17 +5769,17 @@ definition{
   parameters: [call : UorXCore.Syntax::NativeCall, store0 : UorXCore.Syntax::Store, p : UorXCore.Syntax::Value, s : UorXCore.Syntax::Store],
   result: UorXCore.Syntax::Native,
   body: (match p
-    | UorXCore.Syntax::Value.int u788 u789 u790 => (ctor UorXCore.Syntax::Native.raised p s)
-    | UorXCore.Syntax::Value.boolean u791 => (ctor UorXCore.Syntax::Native.raised p s)
-    | UorXCore.Syntax::Value.character u792 => (ctor UorXCore.Syntax::Native.raised p s)
+    | UorXCore.Syntax::Value.int u865 u866 u867 => (ctor UorXCore.Syntax::Native.raised p s)
+    | UorXCore.Syntax::Value.boolean u868 => (ctor UorXCore.Syntax::Native.raised p s)
+    | UorXCore.Syntax::Value.character u869 => (ctor UorXCore.Syntax::Native.raised p s)
     | UorXCore.Syntax::Value.unit => (ctor UorXCore.Syntax::Native.raised p s)
-    | UorXCore.Syntax::Value.tuple u793 => (ctor UorXCore.Syntax::Native.raised p s)
+    | UorXCore.Syntax::Value.tuple u870 => (ctor UorXCore.Syntax::Native.raised p s)
     | UorXCore.Syntax::Value.adt tag sg fs => (if (prim equal tag "convert" : Bool) then (let d : Nat := (frameDepth store0); (let b : Nat := (topBlock store0); (enterJs call s "__toPrimitive" (ctor UorXCore.Syntax::Value.unit) (cons (nthOr fs 0) (cons (nthOr (cons (jsString (Js.Values::textUnits "default")) (cons (jsString (Js.Values::textUnits "number")) (cons (jsString (Js.Values::textUnits "string")) (nil UorXCore.Syntax::Value)))) (natOf (nthOr fs 1))) (nil UorXCore.Syntax::Value))) (ctor Option.some [Nat] b) (ctor Option.some [String] "js.memo") (cons (rawNat d) (cons (rawNat b) (cons (nthOr fs 0) (cons (nthOr fs 1) (nil UorXCore.Syntax::Value)))))))) else (if (prim equal tag "callJs" : Bool) then (enterJs call s (textOf (nthOr fs 0)) (nthOr fs 1) (tupleOf (nthOr fs 2)) (project call target) (ctor Option.none [String]) (nil UorXCore.Syntax::Value)) else (ctor UorXCore.Syntax::Native.raised p s)))
-    | UorXCore.Syntax::Value.pointer u794 u795 => (ctor UorXCore.Syntax::Native.raised p s)
-    | UorXCore.Syntax::Value.reference u796 => (ctor UorXCore.Syntax::Native.raised p s)
-    | UorXCore.Syntax::Value.function u797 => (ctor UorXCore.Syntax::Native.raised p s)
-    | UorXCore.Syntax::Value.closure u798 u799 => (ctor UorXCore.Syntax::Native.raised p s)
-    | UorXCore.Syntax::Value.text u800 => (ctor UorXCore.Syntax::Native.raised p s)
+    | UorXCore.Syntax::Value.pointer u871 u872 => (ctor UorXCore.Syntax::Native.raised p s)
+    | UorXCore.Syntax::Value.reference u873 => (ctor UorXCore.Syntax::Native.raised p s)
+    | UorXCore.Syntax::Value.function u874 => (ctor UorXCore.Syntax::Native.raised p s)
+    | UorXCore.Syntax::Value.closure u875 u876 => (ctor UorXCore.Syntax::Native.raised p s)
+    | UorXCore.Syntax::Value.text u877 => (ctor UorXCore.Syntax::Native.raised p s)
     | UorXCore.Syntax::Value.uninit => (ctor UorXCore.Syntax::Native.raised p s)),
   axioms: [Classical.choice, Quot.sound, propext]
 }
@@ -5660,17 +5892,17 @@ definition{
   body: (let store0 : UorXCore.Syntax::Store := (project call store); (let s1 : UorXCore.Syntax::Store := (match (project store0 state)
     | List.nil => store0
     | List.cons slot slots => (match slot
-    | UorXCore.Syntax::Value.int u801 u802 u803 => (retryOrDrop store0)
-    | UorXCore.Syntax::Value.boolean u804 => (retryOrDrop store0)
-    | UorXCore.Syntax::Value.character u805 => (retryOrDrop store0)
+    | UorXCore.Syntax::Value.int u878 u879 u880 => (retryOrDrop store0)
+    | UorXCore.Syntax::Value.boolean u881 => (retryOrDrop store0)
+    | UorXCore.Syntax::Value.character u882 => (retryOrDrop store0)
     | UorXCore.Syntax::Value.unit => store0
-    | UorXCore.Syntax::Value.tuple u806 => (retryOrDrop store0)
-    | UorXCore.Syntax::Value.adt u807 u808 u809 => (retryOrDrop store0)
-    | UorXCore.Syntax::Value.pointer u810 u811 => (retryOrDrop store0)
-    | UorXCore.Syntax::Value.reference u812 => (retryOrDrop store0)
-    | UorXCore.Syntax::Value.function u813 => (retryOrDrop store0)
-    | UorXCore.Syntax::Value.closure u814 u815 => (retryOrDrop store0)
-    | UorXCore.Syntax::Value.text u816 => (retryOrDrop store0)
+    | UorXCore.Syntax::Value.tuple u883 => (retryOrDrop store0)
+    | UorXCore.Syntax::Value.adt u884 u885 u886 => (retryOrDrop store0)
+    | UorXCore.Syntax::Value.pointer u887 u888 => (retryOrDrop store0)
+    | UorXCore.Syntax::Value.reference u889 => (retryOrDrop store0)
+    | UorXCore.Syntax::Value.function u890 => (retryOrDrop store0)
+    | UorXCore.Syntax::Value.closure u891 u892 => (retryOrDrop store0)
+    | UorXCore.Syntax::Value.text u893 => (retryOrDrop store0)
     | UorXCore.Syntax::Value.uninit => (retryOrDrop store0))); (let r : UorXCore.Syntax::Native := (match (project call args)
     | List.nil => (match (nativeOpOf (project call name) (nativeOpNames) (nativeOpItems))
     | NativeOp.nAdd => (nAdd call s1 (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit) (ctor UorXCore.Syntax::Value.unit))
@@ -5902,10 +6134,10 @@ definition{
     | NativeOp.nRealm => (nRealm call s1 a b c)
     | NativeOp.nMemo => (nMemo call s1 a b c)
     | NativeOp.unlinked => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked (project call name))))))); (match r
-    | UorXCore.Syntax::Native.done u817 u818 => r
-    | UorXCore.Syntax::Native.resume u819 => r
+    | UorXCore.Syntax::Native.done u894 u895 => r
+    | UorXCore.Syntax::Native.resume u896 => r
     | UorXCore.Syntax::Native.raised p s => (afterRaised call store0 p s)
-    | UorXCore.Syntax::Native.stop u820 => r)))),
+    | UorXCore.Syntax::Native.stop u897 => r)))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 \end{semanticmodule}
