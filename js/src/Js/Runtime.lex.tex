@@ -1289,7 +1289,7 @@ definition{
   name: objAt,
   parameters: [store : UorXCore.Syntax::Store, addr : Nat],
   result: Obj,
-  body: (match (UorXCore.Eval::cellsGet (project (project store heap) cells) addr)
+  body: (match (let held : UorXCore.Syntax::Heap := (project store heap); (if (addr <? (project held base)) then (UorXCore.Eval::cellsGet (project held old) addr) else (UorXCore.Eval::cellsGet (project held young) (prim subtract addr (project held base) : Nat))))
     | Option.none => (emptyObj (Js.Constants::classOrdinary) (jsNull))
     | Option.some cell => (match cell
     | UorXCore.Syntax::Value.int u442 u443 u444 => (emptyObj (Js.Constants::classOrdinary) (jsNull))
@@ -2376,7 +2376,7 @@ definition{
     | UorXCore.Syntax::Value.adt u746 u747 u748 => (ctor UorXCore.Syntax::Value.unit)
     | UorXCore.Syntax::Value.pointer root steps => (match root
     | UorXCore.Syntax::Root.local u738 u739 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Root.heap addr => (match (UorXCore.Eval::cellsGet (project (project store heap) cells) addr)
+    | UorXCore.Syntax::Root.heap addr => (match (let held : UorXCore.Syntax::Heap := (project store heap); (if (addr <? (project held base)) then (UorXCore.Eval::cellsGet (project held old) addr) else (UorXCore.Eval::cellsGet (project held young) (prim subtract addr (project held base) : Nat))))
     | Option.none => (ctor UorXCore.Syntax::Value.unit)
     | Option.some cell => (match cell
     | UorXCore.Syntax::Value.int u725 u726 u727 => (ctor UorXCore.Syntax::Value.unit)
@@ -3500,7 +3500,7 @@ definition{
     | UorXCore.Syntax::Value.adt u1050 u1051 u1052 => (ctor Option.none [UorXCore.Syntax::Value])
     | UorXCore.Syntax::Value.pointer root steps => (match root
     | UorXCore.Syntax::Root.local u1042 u1043 => (ctor Option.none [UorXCore.Syntax::Value])
-    | UorXCore.Syntax::Root.heap addr => (match (UorXCore.Eval::cellsGet (project (project store heap) cells) addr)
+    | UorXCore.Syntax::Root.heap addr => (match (let held : UorXCore.Syntax::Heap := (project store heap); (if (addr <? (project held base)) then (UorXCore.Eval::cellsGet (project held old) addr) else (UorXCore.Eval::cellsGet (project held young) (prim subtract addr (project held base) : Nat))))
     | Option.none => (ctor Option.none [UorXCore.Syntax::Value])
     | Option.some cell => (match cell
     | UorXCore.Syntax::Value.int u1029 u1030 u1031 => (ctor Option.none [UorXCore.Syntax::Value])
@@ -4384,7 +4384,7 @@ definition{
   name: iterCell,
   parameters: [store : UorXCore.Syntax::Store, it : UorXCore.Syntax::Value],
   result: (List UorXCore.Syntax::Value),
-  body: (match (UorXCore.Eval::cellsGet (project (project store heap) cells) (addrOf it))
+  body: (let addr : Nat := (addrOf it); (match (let held : UorXCore.Syntax::Heap := (project store heap); (if (addr <? (project held base)) then (UorXCore.Eval::cellsGet (project held old) addr) else (UorXCore.Eval::cellsGet (project held young) (prim subtract addr (project held base) : Nat))))
     | Option.none => (nil UorXCore.Syntax::Value)
     | Option.some cell => (match cell
     | UorXCore.Syntax::Value.int u1268 u1269 u1270 => (nil UorXCore.Syntax::Value)
@@ -4402,7 +4402,7 @@ definition{
     | UorXCore.Syntax::Value.function u1279 => (nil UorXCore.Syntax::Value)
     | UorXCore.Syntax::Value.closure u1280 u1281 => (nil UorXCore.Syntax::Value)
     | UorXCore.Syntax::Value.text u1282 => (nil UorXCore.Syntax::Value)
-    | UorXCore.Syntax::Value.uninit => (nil UorXCore.Syntax::Value))),
+    | UorXCore.Syntax::Value.uninit => (nil UorXCore.Syntax::Value)))),
   axioms: [Quot.sound, propext]
 }
 
@@ -4410,7 +4410,7 @@ definition{
   name: setIter,
   parameters: [store : UorXCore.Syntax::Store, it : UorXCore.Syntax::Value, ks : (List UorXCore.Syntax::Value)],
   result: UorXCore.Syntax::Store,
-  body: (let obj : UorXCore.Syntax::Value := (match (UorXCore.Eval::cellsGet (project (project store heap) cells) (addrOf it))
+  body: (let addr : Nat := (addrOf it); (let obj : UorXCore.Syntax::Value := (match (let held : UorXCore.Syntax::Heap := (project store heap); (if (addr <? (project held base)) then (UorXCore.Eval::cellsGet (project held old) addr) else (UorXCore.Eval::cellsGet (project held young) (prim subtract addr (project held base) : Nat))))
     | Option.none => (ctor UorXCore.Syntax::Value.unit)
     | Option.some cell => (match cell
     | UorXCore.Syntax::Value.int u1283 u1284 u1285 => (ctor UorXCore.Syntax::Value.unit)
@@ -4426,7 +4426,7 @@ definition{
     | UorXCore.Syntax::Value.function u1294 => (ctor UorXCore.Syntax::Value.unit)
     | UorXCore.Syntax::Value.closure u1295 u1296 => (ctor UorXCore.Syntax::Value.unit)
     | UorXCore.Syntax::Value.text u1297 => (ctor UorXCore.Syntax::Value.unit)
-    | UorXCore.Syntax::Value.uninit => (ctor UorXCore.Syntax::Value.unit))); (UorXCore.Eval::heapSet store (addrOf it) (ctor UorXCore.Syntax::Value.tuple (cons obj (cons (ctor UorXCore.Syntax::Value.tuple ks) (nil UorXCore.Syntax::Value))))))
+    | UorXCore.Syntax::Value.uninit => (ctor UorXCore.Syntax::Value.unit))); (UorXCore.Eval::heapSet store addr (ctor UorXCore.Syntax::Value.tuple (cons obj (cons (ctor UorXCore.Syntax::Value.tuple ks) (nil UorXCore.Syntax::Value)))))))
 }
 
 definition{

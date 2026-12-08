@@ -400,7 +400,7 @@ structure{
   name: Heap,
   type_parameters: [],
   parameters: [],
-  fields: [{name: cells, type: Cells}, {name: size, type: Nat}]
+  fields: [{name: old, type: Cells}, {name: base, type: Nat}, {name: young, type: Cells}, {name: size, type: Nat}]
 }
 
 structure{

@@ -690,28 +690,49 @@ fn prop_got(ps: &V, key: &V, receiver: &V, given: &[V]) -> Result<V, Wanted> {
 }
 
 /// The tags, constants and fields a walk up a prototype chain reads, which the program passes after the call's own
-/// arguments (app/host/program.mjs JETS `extra`): the numbers of the fields `heap` (a store's) and `cells` (a heap's),
-/// whereby a heap cell is found (core's heapGet), and the tags of `Value.adt`, `Value.pointer` and `Root.heap`, whereby
-/// an object and its prototype's address are read.
+/// arguments (app/host/program.mjs JETS `extra`): the numbers of the fields `heap` (a store's) and `old`, `base` and
+/// `young` (a heap's), whereby a heap cell is found (core's heapGet), and the tags of `Value.adt`, `Value.pointer` and
+/// `Root.heap`, whereby an object and its prototype's address are read.
 struct Heap {
     heap: u32,
-    cells: u32,
+    old: u32,
+    base: u32,
+    young: u32,
     adt: u32,
     pointer: u32,
     root_heap: u32,
 }
 
+/// The number of the constants `Heap` reads.
+const HEAP_GIVEN: usize = 7;
+
 impl Heap {
     fn of(given: &[V]) -> Heap {
         match given {
-            [heap, cells, adt, pointer, root_heap, ..] => Heap { heap: tag(heap), cells: tag(cells), adt: tag(adt), pointer: tag(pointer), root_heap: tag(root_heap) },
+            [heap, old, base, young, adt, pointer, root_heap, ..] => Heap {
+                heap: tag(heap),
+                old: tag(old),
+                base: tag(base),
+                young: tag(young),
+                adt: tag(adt),
+                pointer: tag(pointer),
+                root_heap: tag(root_heap),
+            },
             _ => trap(),
         }
     }
 
-    /// core's heapGet: the cell at `addr` of the store's heap, if it holds one.
+    /// core's heapGet (arrayGet): the cell at `addr` of the store's heap, if it holds one: in its old cells below its
+    /// base, in its young cells, from the base on, above.
     fn get(&self, store: &V, addr: &V) -> Result<Option<V>, Wanted> {
-        Ok(match cells_get(&field(&field(store, self.heap)?, self.cells)?, addr)? {
+        let heap = field(store, self.heap)?;
+        let base = field(&heap, self.base)?;
+        let found = if below(addr, &base) {
+            cells_get(&field(&heap, self.old)?, addr)?
+        } else {
+            cells_get(&field(&heap, self.young)?, &minus(addr, &base))?
+        };
+        Ok(match found {
             V::Ctor(OPTION_SOME, found) => Some(found[0].clone()),
             _ => None,
         })
@@ -752,7 +773,7 @@ struct Chain {
 }
 
 /// The number of the constants `Chain` reads, with `Heap`'s.
-const CHAIN_GIVEN: usize = 8;
+const CHAIN_GIVEN: usize = HEAP_GIVEN + 3;
 
 /// Where a walk reads an arrayish object's own property.
 enum Own {
@@ -776,8 +797,8 @@ enum Walked {
 
 impl Chain {
     fn of(given: &[V]) -> Chain {
-        match given {
-            [_, _, _, _, _, magnitude, class_array, length_key, ..] => {
+        match &given[HEAP_GIVEN..] {
+            [magnitude, class_array, length_key, ..] => {
                 Chain { heap: Heap::of(given), magnitude: tag(magnitude), class_array: class_array.clone(), length_key: length_key.clone() }
             }
             _ => trap(),
@@ -851,7 +872,7 @@ impl Chain {
 fn walk_chain(fuel: &V, store: &V, addr: &V, key: &V, receiver: &V, given: &[V]) -> Result<V, Wanted> {
     let chain = Chain::of(given);
     let (elementish, prop, walk_got, walk_arrayish) = match (&given[..CHAIN_GIVEN], &given[CHAIN_GIVEN..]) {
-        ([_, _, adt, _, _, magnitude, ..], [zero, nine, tuple, unit, int, value, getter, missing, walk_got, walk_arrayish, ..]) => (
+        ([_, _, _, _, adt, _, _, magnitude, ..], [zero, nine, tuple, unit, int, value, getter, missing, walk_got, walk_arrayish, ..]) => (
             chain.elementish(key, zero, nine)?,
             [tuple.clone(), unit.clone(), int.clone(), adt.clone(), magnitude.clone(), value.clone(), getter.clone(), missing.clone()],
             tag(walk_got),
@@ -898,7 +919,7 @@ fn found_of(walked: Walked, tags: &[V]) -> V {
 fn walk_entry(fuel: &V, store: &V, addr: &V, key: &V, given: &[V]) -> Result<V, Wanted> {
     let chain = Chain::of(given);
     let (elementish, shapes, tags) = match (&given[..CHAIN_GIVEN], &given[CHAIN_GIVEN..]) {
-        ([_, _, adt, _, _, magnitude, ..], [zero, nine, tuple, unit, int, tags @ ..]) => {
+        ([_, _, _, _, adt, _, _, magnitude, ..], [zero, nine, tuple, unit, int, tags @ ..]) => {
             (chain.elementish(key, zero, nine)?, [tuple.clone(), unit.clone(), int.clone(), adt.clone(), magnitude.clone()], tags)
         }
         _ => trap(),
@@ -916,7 +937,7 @@ fn walk_entry(fuel: &V, store: &V, addr: &V, key: &V, given: &[V]) -> Result<V, 
 fn walk_entry_at(fuel: &V, store: &V, addr: &V, key: &V, index: &V, given: &[V]) -> Result<V, Wanted> {
     let chain = Chain::of(given);
     let (shapes, hole, tags) = match (&given[..CHAIN_GIVEN], &given[CHAIN_GIVEN..]) {
-        ([_, _, adt, _, _, magnitude, ..], [tuple, unit, int, hole, tags @ ..]) => {
+        ([_, _, _, _, adt, _, _, magnitude, ..], [tuple, unit, int, hole, tags @ ..]) => {
             ([tuple.clone(), unit.clone(), int.clone(), adt.clone(), magnitude.clone()], tag(hole), tags)
         }
         _ => trap(),
@@ -965,8 +986,8 @@ const ELEMENTS_TREE: usize = 1;
 /// fields and tags, then objectCallField and the tag of `Value.closure`.
 fn callee_of(store: &V, v: &V, given: &[V]) -> Result<V, Wanted> {
     let heap = Heap::of(given);
-    let (call_field, closure) = match given {
-        [_, _, _, _, _, call_field, closure, ..] => (call_field, tag(closure)),
+    let (call_field, closure) = match &given[HEAP_GIVEN..] {
+        [call_field, closure, ..] => (call_field, tag(closure)),
         _ => trap(),
     };
     let cell = match heap.address(v)? {

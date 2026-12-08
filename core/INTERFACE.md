@@ -103,21 +103,31 @@ sh tools/verify.sh core          # the kernel scope, then the equation scope on 
 
 ## Heap
 
-`Store.heap : Heap {cells : Cells, size : Nat}`; `Cells` is a Braun tree
-indexed by address (0 at the root; odd `i` goes left to `i/2`, even `i > 0`
-right to `i/2 - 1`), so reads, writes and allocation are O(log n). Use the
-helpers in `UorXCore.Eval`, never the tree: `heapGet store addr : Option
-Value`, `heapSet store addr v : Store` (no-op past the end), `heapAlloc store
-v : Allocated {address, store}` (the address is the old size), `heapSize
-store`, `emptyHeap`. `Root.heap n` addresses are unchanged.
+`Store.heap : Heap {old : Cells, base : Nat, young : Cells, size : Nat}`;
+`Cells` is a Braun tree indexed by address (0 at the root; odd `i` goes left
+to `i/2`, even `i > 0` right to `i/2 - 1`), so reads, writes and allocation
+are O(log n). A heap is two generations: the cells below `base` are `old`'s,
+at their addresses, and those from `base` on are `young`'s, at their address
+less `base`. An allocation (`arrayPush`) places its cell in `young` alone, so
+its path never crosses the old tree: a run from a checkpoint read on first
+touch reads only the old cells it uses, never those a Braun tree's path to a
+fresh address passes. `heapSettled` (and `settled store`) folds `young` into
+`old` (`base` becomes `size`), as App.Drive does for the store a realm is
+checkpointed with: the old tree it gives is `cellsOf` the heap's cells
+whatever the generations were (check `settledIsLaidOut`), so a checkpoint's
+κ is a function of its cells. Use the helpers in `UorXCore.Eval`, never the
+trees: `heapGet store addr : Option Value`, `heapSet store addr v : Store`
+(no-op past the end), `heapAlloc store v : Allocated {address, store}` (the
+address is the old size), `heapSize store`, `emptyHeap`. `Root.heap n`
+addresses are unchanged.
 
 A frame's locals are the same tree without the size, `Frame.locals : Cells`:
 a frame never grows, so a local write is `cellsSet` once `cellsGet` found the
 slot, and no size is rebuilt with it. `cellsOf (List Value)` lays a list out,
 `cellsList cells` reads it back in index order and `cellsCount cells` is its
 size (from the tree's shape, O(log² n)); the `Heap` helpers (`arrayGet`,
-`arraySet` (no-op past the end), `arrayPush`, `arrayOf`, `arrayList`) work on
-any `Heap`. Locals are read and written in O(log n). A called body's locals
+`arraySet` (no-op past the end), `arrayPush`, `arrayOf`, `arrayList`,
+`heapSettled`) work on any `Heap`. Locals are read and written in O(log n). A called body's locals
 start from its `blank` (`blankCells n`: the tree of `n` uninits shares its
 equal subtrees, so it takes O(log n) nodes, laid out once when the body is
 built; a call given more arguments than the body has locals lays out one of

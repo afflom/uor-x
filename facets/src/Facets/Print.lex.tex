@@ -450,7 +450,7 @@ definition{
   name: piecesHeap,
   parameters: [value : UorXCore.Syntax::Heap, after : (List Bytes)],
   result: (List Bytes),
-  body: (cons (UorXCore.Bits::bytes "(record UorXCore.Syntax::Heap {") (cons (UorXCore.Bits::bytes "cells := ") (piecesCells (project value cells) (cons (UorXCore.Bits::bytes ", size := ") (cons (Facets.Text::decimal (project value size)) (cons (UorXCore.Bits::bytes "})") after)))))),
+  body: (cons (UorXCore.Bits::bytes "(record UorXCore.Syntax::Heap {") (cons (UorXCore.Bits::bytes "old := ") (piecesCells (project value old) (cons (UorXCore.Bits::bytes ", base := ") (cons (Facets.Text::decimal (project value base)) (cons (UorXCore.Bits::bytes ", young := ") (piecesCells (project value young) (cons (UorXCore.Bits::bytes ", size := ") (cons (Facets.Text::decimal (project value size)) (cons (UorXCore.Bits::bytes "})") after)))))))))),
   axioms: [Quot.sound, propext]
 }
 

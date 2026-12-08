@@ -41,7 +41,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:438e5148a4f5f1204fca7bd50a7b56d115d1857ddd365dae85819b7bfc021fcf",
+  kappa: "blake3:2b1c3e2a4a30061a6fa336be843d454dc4e911dd11a05df34b4979100f6e34ee",
 });
 
 let admitted = null;
@@ -142,10 +142,10 @@ const bitsConstants = (...names) => names.map((name) => ({ constant: { module: "
 /** The Js.Constants roundRatio reads, in the order the guest's `round_ratio` takes them. */
 const BINARY64 = jsConstants("signBit", "infinityBits", "integralExponent", "fractionBits", "integerBits", "twoPow52", "twoPow53", "maxBiasedExponent");
 /**
- * Where a jet finds a heap object (Js.Runtime walkChain, walkEntry and calleeOf): a store's heap and a heap's cells
- * (core's heapGet), an object's cell and a pointer to one.
+ * Where a jet finds a heap object (Js.Runtime walkChain, walkEntry and calleeOf): a store's heap and a heap's old
+ * cells, base and young cells (core's heapGet), an object's cell and a pointer to one.
  */
-const HEAP = [{ field: "heap" }, { field: "cells" }, ...["Value.adt", "Value.pointer", "Root.heap"].map((name) => ({ module: "UorXCore.Syntax", name }))];
+const HEAP = [{ field: "heap" }, ...["old", "base", "young"].map((field) => ({ field })), ...["Value.adt", "Value.pointer", "Root.heap"].map((name) => ({ module: "UorXCore.Syntax", name }))];
 /**
  * What a walk up a prototype chain reads after HEAP's, in the order the guest's `Chain` takes it: where an object keeps
  * its class, the least arrayish class, and the key `length`.
@@ -332,10 +332,10 @@ export const JETS = Object.freeze({
   "blake3:c3287f5ed06c15120f07afd1414eb3f1dd4e09961f7e567e75d4db2bd07a4d17": { op: "bt_prepend", order: [0, 1, 2], extra: BRAUN, name: "UorXJs.Js.Values::btPrepend" },
   "blake3:0c2d3c2102c52d39dad8ccf071480b7190ef4dec6f86d4b1943a6eb5a1f33a39": { op: "values_in", order: [0, 1, 2, 3], extra: BRAUN, name: "UorXJs.Js.Values::valuesIn" },
   "blake3:3e54e42dc9363943c2d4d65600ced150313851bc97fe6ac99d0276736703d433": { op: "codes_eq", order: [0, 1], name: "UorXJs.Js.Values::codesEq" },
-  "blake3:2db87d0e528e7ee73cc1fc197028382eab4d339db939e5acd83c6bcf3d70d33d": { op: "walk_chain", order: [0, 1, 2, 3, 4], extra: [...CHAIN, ...DIGITS, ...TUPLE_UNIT_INT, ...["Got.value", "Got.getter", "Got.missing", "Walk.got", "Walk.arrayish"].map((name) => ({ module: "UorXJs.Js.Runtime", name }))], name: "UorXJs.Js.Runtime::walkChain" },
-  "blake3:83375a53118a09339442a8980518032f65c01277c0b851990470bfd2f4e632ac": { op: "walk_entry", order: [0, 1, 2, 3], extra: [...CHAIN, ...DIGITS, ...TUPLE_UNIT_INT, ...FOUND], name: "UorXJs.Js.Runtime::walkEntry" },
-  "blake3:b9eaf240fd9d380d04f8ed39dc2bc6de076e72e8048ac4a1ab148b1b6149f009": { op: "walk_entry_at", order: [0, 1, 2, 3, 4], extra: [...CHAIN, ...TUPLE_UNIT_INT, { module: "UorXCore.Syntax", name: "Value.uninit" }, ...FOUND], name: "UorXJs.Js.Runtime::walkEntryAt" },
-  "blake3:26d3fcbce37f3b5370fcba92fc69689c6f3ea5ce149141e05b35554b966bad8c": { op: "callee_of", order: [0, 1], extra: [...HEAP, ...jsConstants("objectCallField"), { module: "UorXCore.Syntax", name: "Value.closure" }], name: "UorXJs.Js.Runtime::calleeOf" },
+  "blake3:e1eea38237fd12953cd649cdf27aa99d23f3c86810b90799ed6d59827865a651": { op: "walk_chain", order: [0, 1, 2, 3, 4], extra: [...CHAIN, ...DIGITS, ...TUPLE_UNIT_INT, ...["Got.value", "Got.getter", "Got.missing", "Walk.got", "Walk.arrayish"].map((name) => ({ module: "UorXJs.Js.Runtime", name }))], name: "UorXJs.Js.Runtime::walkChain" },
+  "blake3:2e94ab370079b061fc8d52a6a99e7f19af134ceb8576ae5adf280bc7fa56b509": { op: "walk_entry", order: [0, 1, 2, 3], extra: [...CHAIN, ...DIGITS, ...TUPLE_UNIT_INT, ...FOUND], name: "UorXJs.Js.Runtime::walkEntry" },
+  "blake3:313848f494d07ae88eb61c33a18ae77f35e3965f3f8d43edea0b97a7cc3eba06": { op: "walk_entry_at", order: [0, 1, 2, 3, 4], extra: [...CHAIN, ...TUPLE_UNIT_INT, { module: "UorXCore.Syntax", name: "Value.uninit" }, ...FOUND], name: "UorXJs.Js.Runtime::walkEntryAt" },
+  "blake3:d8efae03957a741b5262ae5cb459ec55f25854bfed322a2dd4141993a32e4ff5": { op: "callee_of", order: [0, 1], extra: [...HEAP, ...jsConstants("objectCallField"), { module: "UorXCore.Syntax", name: "Value.closure" }], name: "UorXJs.Js.Runtime::calleeOf" },
   "blake3:d4576c3c18d49b4270516de5b4f46d1eb495edcbfebb9d333fcbf5a7e8770d0b": { op: "number_index", order: [0], extra: jsConstants("signBit", "maxIndexBits", "twoPow52", "exponentBias", "integralExponent"), name: "UorXJs.Js.Runtime::numberIndex" },
   "blake3:057c10dfa27508cfb512f577ee0157460c8418be3df35796794dfc8c7b4c058b": { op: "props_put", order: [0, 1, 2], extra: [...PROP_ENTRY, { field: "negative" }, { module: "UorXCore.Syntax", name: "Value.boolean" }, ...jsConstants("nanBits"), { constant: { module: "UorXJs.Js.Values", name: "natName" } }, { constant: { module: "UorXJs.Js.Runtime", name: "leafName" } }, ...jsConstants("unitBits")], name: "UorXJs.Js.Runtime::propsPut" },
 });

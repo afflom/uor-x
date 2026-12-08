@@ -179,6 +179,41 @@ theorem{
 }
 
 definition{
+  name: twoGenerations,
+  parameters: [],
+  result: Syntax::Store,
+  body: (Eval::heapSet (Eval::heapSet (project (Eval::heapAlloc (project (Eval::heapAlloc (Eval::settled (fiveCells)) (ctor Syntax::Value.int 8 false 15)) store) (ctor Syntax::Value.int 8 false 16)) store) 1 (ctor Syntax::Value.boolean true)) 6 (ctor Syntax::Value.boolean false))
+}
+
+theorem{
+  name: heapReadsBothGenerations,
+  parameters: [],
+  statement: ((Eval::arrayList (project (twoGenerations) heap)) = (cons (ctor Syntax::Value.int 8 false 10) (cons (ctor Syntax::Value.boolean true) (cons (ctor Syntax::Value.int 8 false 12) (cons (ctor Syntax::Value.int 8 false 13) (cons (ctor Syntax::Value.int 8 false 14) (cons (ctor Syntax::Value.int 8 false 15) (cons (ctor Syntax::Value.boolean false) (nil Syntax::Value))))))))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: heapAllocLeavesTheOldCells,
+  parameters: [],
+  statement: ((project (project (project (Eval::heapAlloc (Eval::settled (fiveCells)) (ctor Syntax::Value.unit)) store) heap) old) = (project (project (Eval::settled (fiveCells)) heap) old)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: settledReadsTheSame,
+  parameters: [],
+  statement: ((Eval::arrayList (project (Eval::settled (twoGenerations)) heap)) = (Eval::arrayList (project (twoGenerations) heap))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: settledIsLaidOut,
+  parameters: [],
+  statement: ((project (project (Eval::settled (twoGenerations)) heap) old) = (Eval::cellsOf (Eval::arrayList (project (twoGenerations) heap)))),
+  proof: reflexivity{}
+}
+
+definition{
   name: timed,
   parameters: [],
   result: Syntax::Program,

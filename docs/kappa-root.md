@@ -364,6 +364,17 @@ principles:
   every object, not only those a cell holds, writes 175 KB fewer values twice, but costs 1,871 more heads and 4,473
   more references. Answers byte-identical and least fuels unchanged (181/181 corpus, 9/9 modules, 208 Rust cases,
   the shapes graph, every root's checks, ondemand-test, fragments-test, the equations).
+* **A run's fresh cells are its own** (8 Dec). A Braun tree branches on an address's low bit, so a cell allocated at
+  a fresh address rebuilt the path to it through the oldest cells, a different path for each: a run read old nodes
+  only because it allocated. A heap is now two generations (core/INTERFACE.md, Heap): the cells below its base are an
+  old tree and those a run allocates a young one, so an allocation's path never crosses an old cell. The realm's
+  store is settled when it is checkpointed (App.Drive: its young cells folded into the old tree, which is then
+  `cellsOf` its cells, so the checkpoint's κ is a function of its cells however they were allocated), and the jets
+  that read a heap cell (walkChain, walkEntry, walkEntryAt, calleeOf) route as `arrayGet` does. Measured as above
+  (the corpus's 181 programs once each at their least fuel, the cut by `Value.adt`): a program reads 594 fragments,
+  109,515 bytes (was 748, 129,768); json/01 885, 171,013 (was 1,239, 218,475); arrays/11 493 (was 775); unicode/04
+  6,301 (was 7,347); 197.9 million guest steps (was 196.9: each heap read compares the address with the base).
+  Answers byte-identical.
 * **Measured** (7 Dec, `app/host/profile.mjs`, which counts each function's own steps on a profiling build
   of the guest, `tools/guest.sh profile`). The js-true unit went from 20 rounds and 20.0 billion steps
   (18 min) to 2 rounds and 0.39 billion steps (22 s). Two changes did this: reach, and folding constant

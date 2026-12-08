@@ -125,7 +125,7 @@ definition{
       | UorXCore.Syntax::Outcome.raised value => (ctor Phase.stopped reached)
       | UorXCore.Syntax::Outcome.effect operation args store => (if (App.Language::checkpoint language operation) then (match (App.Language::host language operation)
         | Option.none => (ctor Phase.stopped reached)
-        | Option.some answer => (ctor Phase.ready (record App.Session::Realm {fuel := fuel, store := store, answer := answer}))) else (ctor Phase.stopped reached))
+        | Option.some answer => (ctor Phase.ready (record App.Session::Realm {fuel := fuel, store := (UorXCore.Eval::settled store), answer := answer}))) else (ctor Phase.stopped reached))
       | UorXCore.Syntax::Outcome.native resumption call => (ctor Phase.stopped reached)
       | UorXCore.Syntax::Outcome.ub reason => (ctor Phase.stopped reached)
       | UorXCore.Syntax::Outcome.undefined reason => (ctor Phase.stopped reached)
@@ -355,7 +355,7 @@ theorem{
 theorem{
   name: reads_the_path_a_load_names,
   parameters: [],
-  statement: ((loadOf (ctor UorXCore.Syntax::Outcome.effect "uor.load" (cons (ctor UorXCore.Syntax::Value.text "f") (nil UorXCore.Syntax::Value)) (record UorXCore.Syntax::Store {frames := (nil UorXCore.Syntax::Frame), height := 0, heap := (record UorXCore.Syntax::Heap {cells := (ctor UorXCore.Syntax::Cells.empty), size := 0}), state := (nil UorXCore.Syntax::Value)}))) = (ctor Option.some [String] "f")),
+  statement: ((loadOf (ctor UorXCore.Syntax::Outcome.effect "uor.load" (cons (ctor UorXCore.Syntax::Value.text "f") (nil UorXCore.Syntax::Value)) (record UorXCore.Syntax::Store {frames := (nil UorXCore.Syntax::Frame), height := 0, heap := (UorXCore.Eval::emptyHeap), state := (nil UorXCore.Syntax::Value)}))) = (ctor Option.some [String] "f")),
   proof: reflexivity{}
 }
 

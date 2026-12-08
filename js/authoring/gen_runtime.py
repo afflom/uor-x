@@ -358,8 +358,11 @@ D(definition("decodeProps", [("vs", LV)], "(List JsProp)",
              match("vs", "List", {"nil": ([], "(nil JsProp)"), "cons": (["h", "t"], "(cons (decodeProp h) (decodeProps t))")}), recursive="vs"))
 D(definition("propList", [("ps", V)], "(List JsProp)", "(decodeProps (propsEntryList ps))"))
 def heap_get(store, addr):
-    """core's heapGet in place: the cell at addr of the store's heap, as cellsGet reads its cells"""
-    return f"({E}cellsGet (project (project {store} heap) cells) {addr})"
+    """core's heapGet in place: the cell at the address named addr of the store's heap, as arrayGet routes it to the
+    old cells below the heap's base and to the young ones above it, and cellsGet reads them"""
+    return lets([("held", f"{C}Heap", f"(project {store} heap)")],
+                f"(if ({addr} <? (project held base)) then ({E}cellsGet (project held old) {addr}) "
+                f"else ({E}cellsGet (project held young) (prim subtract {addr} (project held base) : Nat)))")
 
 
 D(definition("encodeObj", [("o", "Obj")], V,
@@ -1120,14 +1123,14 @@ D(definition("liveKeys", [("store", Store), ("obj", V), ("ks", LV)], LV,
                                    "cons": (["h", "t"], f"(if ((kindOf obj) =? (Js.Constants::kindObject)) then (match (lookup {CHAIN_BOUND} store (addrOf obj) (codesOf h))\n      | Option.none => (liveKeys store obj t)\n      | Option.some p => (cons h t)) else (cons h t))")}),
              recursive="ks"))
 D(definition("iterCell", [("store", Store), ("it", V)], LV,
-             match(heap_get("store", "(addrOf it)"), "Option", {
+             lets([("addr", "Nat", "(addrOf it)")], match(heap_get("store", "addr"), "Option", {
                  "none": ([], f"(nil {V})"),
-                 "some": (["cell"], match("cell", V, {"tuple": (["fs"], f"(liveKeys store {at('fs', 0)} (tupleOf {at('fs', 1)}))")}, default=f"(nil {V})"))})))
+                 "some": (["cell"], match("cell", V, {"tuple": (["fs"], f"(liveKeys store {at('fs', 0)} (tupleOf {at('fs', 1)}))")}, default=f"(nil {V})"))}))))
 D(definition("setIter", [("store", Store), ("it", V), ("ks", LV)], Store,
-             lets([("obj", V, match(heap_get("store", "(addrOf it)"), "Option", {
+             lets([("addr", "Nat", "(addrOf it)"), ("obj", V, match(heap_get("store", "addr"), "Option", {
                  "none": ([], UNDEF),
                  "some": (["cell"], match("cell", V, {"tuple": (["fs"], at("fs", 0))}, default=UNDEF))}))],
-                  f"({E}heapSet store (addrOf it) (ctor {V}.tuple (cons obj (cons (ctor {V}.tuple ks) (nil {V})))))")))
+                  f"({E}heapSet store addr (ctor {V}.tuple (cons obj (cons (ctor {V}.tuple ks) (nil {V})))))")))
 native("js.forInKeys", f"(let ks : {LV} := (if ((kindOf a) =? (Js.Constants::kindString)) then (indexKeys (Js.Values::stringLength a) 0) else (chainKeys {CHAIN_BOUND} store a (nil {V}))); "
        f"{done('(jsObject (' + E + 'heapSize store))', '(' + E + 'allocate store (ctor ' + V + '.tuple (cons a (cons (ctor ' + V + '.tuple ks) (nil ' + V + ')))))')})")
 native("js.keysHas", lets([("ks", LV, "(iterCell store a)")], f"(match ks\n      | List.nil => {done('(jsBool false)', '(setIter store a ks)')}\n      | List.cons h t => {done('(jsBool true)', '(setIter store a ks)')})"))

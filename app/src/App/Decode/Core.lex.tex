@@ -861,7 +861,11 @@ definition{
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Heap * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::natAt source (second r0))
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Heap * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXCore.Syntax::Heap * Nat)] ((record UorXCore.Syntax::Heap {cells := (first r0), size := (first r1)}), (second r1))))),
+      | Option.some r1 => (match (decodeAtCells source fuel (second r1))
+      | Option.none => (ctor Option.none [(UorXCore.Syntax::Heap * Nat)])
+      | Option.some r2 => (match (App.Decode.Packed::natAt source (second r2))
+      | Option.none => (ctor Option.none [(UorXCore.Syntax::Heap * Nat)])
+      | Option.some r3 => (ctor Option.some [(UorXCore.Syntax::Heap * Nat)] ((record UorXCore.Syntax::Heap {old := (first r0), base := (first r1), young := (first r2), size := (first r3)}), (second r3))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 

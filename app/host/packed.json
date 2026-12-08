@@ -1485,7 +1485,24 @@
   "UorXCore.Syntax::Heap": {
    "fields": [
     [
-     "cells",
+     "old",
+     {
+      "kind": "named",
+      "member": {
+       "module": "UorXCore.Syntax",
+       "name": "Cells"
+      },
+      "arguments": []
+     }
+    ],
+    [
+     "base",
+     {
+      "kind": "nat"
+     }
+    ],
+    [
+     "young",
      {
       "kind": "named",
       "member": {

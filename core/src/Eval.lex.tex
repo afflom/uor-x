@@ -821,24 +821,31 @@ definition{
 }
 
 definition{
+  name: emptyHeap,
+  parameters: [],
+  result: Syntax::Heap,
+  body: (record Syntax::Heap {old := (ctor Syntax::Cells.empty), base := 0, young := (ctor Syntax::Cells.empty), size := 0})
+}
+
+definition{
   name: arrayGet,
   parameters: [array : Syntax::Heap, index : Nat],
   result: (Option Syntax::Value),
-  body: (cellsGet (project array cells) index)
+  body: (if (index <? (project array base)) then (cellsGet (project array old) index) else (cellsGet (project array young) (prim subtract index (project array base) : Nat)))
 }
 
 definition{
   name: arraySet,
   parameters: [array : Syntax::Heap, index : Nat, value : Syntax::Value],
   result: Syntax::Heap,
-  body: (if (index <? (project array size)) then (record Syntax::Heap {cells := (cellsSet (project array cells) index value), size := (project array size)}) else array)
+  body: (if (index <? (project array base)) then (record Syntax::Heap {old := (cellsSet (project array old) index value), base := (project array base), young := (project array young), size := (project array size)}) else (if (index <? (project array size)) then (record Syntax::Heap {old := (project array old), base := (project array base), young := (cellsSet (project array young) (prim subtract index (project array base) : Nat) value), size := (project array size)}) else array))
 }
 
 definition{
   name: arrayPush,
   parameters: [array : Syntax::Heap, value : Syntax::Value],
   result: Syntax::Heap,
-  body: (record Syntax::Heap {cells := (cellsSet (project array cells) (project array size) value), size := ((project array size) + 1)})
+  body: (record Syntax::Heap {old := (project array old), base := (project array base), young := (cellsSet (project array young) (prim subtract (project array size) (project array base) : Nat) value), size := ((project array size) + 1)})
 }
 
 definition{
@@ -903,26 +910,40 @@ definition{
   name: arrayOf,
   parameters: [values : (List Syntax::Value)],
   result: Syntax::Heap,
-  body: (arrayFrom (record Syntax::Heap {cells := (ctor Syntax::Cells.empty), size := 0}) values)
+  body: (arrayFrom (emptyHeap) values)
 }
 
 definition{
-  name: arrayTake,
-  parameters: [count : Nat, array : Syntax::Heap, index : Nat],
+  name: cellsTake,
+  parameters: [count : Nat, cells : Syntax::Cells, index : Nat],
   result: (List Syntax::Value),
   body: (match count
     | Nat.zero => (nil Syntax::Value)
-    | Nat.succ rest => (match (arrayGet array index)
+    | Nat.succ rest => (match (cellsGet cells index)
       | Option.none => (nil Syntax::Value)
-      | Option.some value => (cons value (arrayTake rest array (index + 1))))),
+      | Option.some value => (cons value (cellsTake rest cells (index + 1))))),
   recursive_argument: count
+}
+
+definition{
+  name: youngList,
+  parameters: [array : Syntax::Heap],
+  result: (List Syntax::Value),
+  body: (cellsTake (prim subtract (project array size) (project array base) : Nat) (project array young) 0)
 }
 
 definition{
   name: arrayList,
   parameters: [array : Syntax::Heap],
   result: (List Syntax::Value),
-  body: (arrayTake (project array size) array 0)
+  body: (prim append (cellsTake (project array base) (project array old) 0) (youngList array) : (List Syntax::Value))
+}
+
+definition{
+  name: heapSettled,
+  parameters: [array : Syntax::Heap],
+  result: Syntax::Heap,
+  body: (record Syntax::Heap {old := (if ((project array base) =? 0) then (project array young) else (placeValues (project array old) (youngList array) (project array base))), base := (project array size), young := (ctor Syntax::Cells.empty), size := (project array size)})
 }
 
 definition{
@@ -941,14 +962,14 @@ definition{
   name: cellsOf,
   parameters: [values : (List Syntax::Value)],
   result: Syntax::Cells,
-  body: (project (arrayOf values) cells)
+  body: (placeValues (ctor Syntax::Cells.empty) values 0)
 }
 
 definition{
   name: cellsList,
   parameters: [cells : Syntax::Cells],
   result: (List Syntax::Value),
-  body: (arrayList (record Syntax::Heap {cells := cells, size := (cellsCount cells)}))
+  body: (cellsTake (cellsCount cells) cells 0)
 }
 
 definition{
@@ -1054,10 +1075,10 @@ definition{
 }
 
 definition{
-  name: emptyHeap,
-  parameters: [],
-  result: Syntax::Heap,
-  body: (record Syntax::Heap {cells := (ctor Syntax::Cells.empty), size := 0})
+  name: settled,
+  parameters: [store : Syntax::Store],
+  result: Syntax::Store,
+  body: (withHeap store (heapSettled (project store heap)))
 }
 
 definition{
