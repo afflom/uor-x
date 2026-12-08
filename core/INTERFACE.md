@@ -297,14 +297,17 @@ is `floatGuardRoundBits` or more above the value's top bit; `floatRem` and
 `floatToNat` answer at once when the scale between operands is
 `floatPrecision m` bits or more, and `floatIntegral` scales by at most
 `floatPrecision m + 1` bits, whose half is above every significand. The pointer
-width and byte order are the program's (`Program.pointerWidth`, `bigEndian`). Heap and locals grow with
-their contents. Fuel is always the caller's. The decimal base is the length of
+width and byte order are the program's (`Program.pointerWidth`,
+`bigEndian`). Heap and locals grow with their contents. Fuel is always the caller's. The decimal base is the length of
 `Bits::decimalGlyphs`, and a digit is its place there (`renderOutcome`,
 `Float::floatPowTen`). `Float::floatIntegral` takes a `Rounding` mode
 (`towardZero`, `down`, `up`, `halfAway`, `tiesEven`), not a numeric code.
 Census's residue worklist is bounded by the program's body count (each
 body is marked at most once), its merge sort and `glue`'s append rounds
 by the count of what they combine, a byte comparison by its left key's
-length, and `decimal` by its argument. The kernel checks run each example with its
-measured fuel: the fewest steps that finish it, with one fewer shown to
-exhaust (`Checks::fuelRunsOut`).
+length, and `decimal` by its argument. The kernel checks run each example with
+its measured fuel: the fewest steps that finish it. A fuel above one is a named
+definition (`mainSteps`, `guardedSteps`, `asksSteps`, `loadedSteps`) with one
+fewer shown to exhaust (`fuelRunsOut`, `guardedFuelRunsOut`,
+`asksFuelRunsOut`, `loadedFuelRunsOut`); a fuel of one is the fewest there is,
+since no fuel exhausts at once.

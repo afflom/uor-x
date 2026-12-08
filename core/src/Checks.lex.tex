@@ -121,10 +121,24 @@ definition{
     | Syntax::Outcome.exhausted => outcome)
 }
 
+definition{
+  name: guardedSteps,
+  parameters: [],
+  result: Nat,
+  body: 2
+}
+
 theorem{
   name: nativeRaiseLandsInCallUnwind,
   parameters: [],
-  statement: ((boomAnswer (Eval::run 2 (guarded) "guarded" (nil Syntax::Value))) = (ctor Syntax::Outcome.returned (ctor Syntax::Value.int 32 false 9))),
+  statement: ((boomAnswer (Eval::run (guardedSteps) (guarded) "guarded" (nil Syntax::Value))) = (ctor Syntax::Outcome.returned (ctor Syntax::Value.int 32 false 9))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: guardedFuelRunsOut,
+  parameters: [],
+  statement: ((boomAnswer (Eval::run (prim subtract (guardedSteps) 1 : Nat) (guarded) "guarded" (nil Syntax::Value))) = (ctor Syntax::Outcome.exhausted)),
   proof: reflexivity{}
 }
 
@@ -225,10 +239,24 @@ definition{
     | Syntax::Outcome.exhausted => outcome)
 }
 
+definition{
+  name: asksSteps,
+  parameters: [],
+  result: Nat,
+  body: 2
+}
+
 theorem{
   name: nativeCallResumes,
   parameters: [],
-  statement: ((answerNative (Eval::run 2 (asksNative) "asks" (nil Syntax::Value)) (ctor Syntax::Value.int 64 false 42)) = (ctor Syntax::Outcome.returned (ctor Syntax::Value.int 64 false 42))),
+  statement: ((answerNative (Eval::run (asksSteps) (asksNative) "asks" (nil Syntax::Value)) (ctor Syntax::Value.int 64 false 42)) = (ctor Syntax::Outcome.returned (ctor Syntax::Value.int 64 false 42))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: asksFuelRunsOut,
+  parameters: [],
+  statement: ((answerNative (Eval::run (prim subtract (asksSteps) 1 : Nat) (asksNative) "asks" (nil Syntax::Value)) (ctor Syntax::Value.int 64 false 42)) = (ctor Syntax::Outcome.exhausted)),
   proof: reflexivity{}
 }
 
@@ -272,10 +300,10 @@ definition{
 
 definition{
   name: supplyBody,
-  parameters: [outcome : Syntax::Outcome],
+  parameters: [fuel : Nat, outcome : Syntax::Outcome],
   result: Syntax::Outcome,
   body: (match outcome
-    | Syntax::Outcome.effect operation args waiting => (if (prim equal operation "uor.load" : Bool) then (Eval::continueWith 4 (Eval::withBody (callsElsewhere) (elsewhere)) waiting) else outcome)
+    | Syntax::Outcome.effect operation args waiting => (if (prim equal operation "uor.load" : Bool) then (Eval::continueWith fuel (Eval::withBody (callsElsewhere) (elsewhere)) waiting) else outcome)
     | Syntax::Outcome.native resumption call => outcome
     | Syntax::Outcome.running s => outcome
     | Syntax::Outcome.returned v => outcome
@@ -287,10 +315,24 @@ definition{
     | Syntax::Outcome.exhausted => outcome)
 }
 
+definition{
+  name: loadedSteps,
+  parameters: [],
+  result: Nat,
+  body: 4
+}
+
 theorem{
   name: missingBodyIsLoaded,
   parameters: [],
-  statement: ((supplyBody (Eval::run 1 (callsElsewhere) "outer" (nil Syntax::Value))) = (ctor Syntax::Outcome.returned (ctor Syntax::Value.int 32 false 9))),
+  statement: ((supplyBody (loadedSteps) (Eval::run 1 (callsElsewhere) "outer" (nil Syntax::Value))) = (ctor Syntax::Outcome.returned (ctor Syntax::Value.int 32 false 9))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: loadedFuelRunsOut,
+  parameters: [],
+  statement: ((supplyBody (prim subtract (loadedSteps) 1 : Nat) (Eval::run 1 (callsElsewhere) "outer" (nil Syntax::Value))) = (ctor Syntax::Outcome.exhausted)),
   proof: reflexivity{}
 }
 
