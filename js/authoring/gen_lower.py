@@ -834,8 +834,25 @@ D(definition("fillBlocks", [("tree", "BlockTree"), ("done", "(List Emitted)")], 
 D(definition("listBlocks", [("count", "Nat"), ("i", "Nat"), ("tree", "BlockTree")], f"(List {Block})",
              f"(match count\n    | Nat.zero => (nil {Block})\n    | Nat.succ r => (cons (getBlock tree i) (listBlocks r (i + 1) tree)))",
              recursive="count"))
+# A block that ends in a jump to a block whose terminator is not a call takes
+# that block's statements and terminator in place of the jump (a call keeps a
+# block of its own, see callWith): a join, a loop's test, runs one step sooner.
+# Each block is threaded from the blocks as emitted, so a block is copied at
+# most once into each jump to it.
+D(definition("appendStatements", [("front", f"(List {Statement})"), ("back", f"(List {Statement})")], f"(List {Statement})",
+             match("front", "List", {"nil": ([], "back"), "cons": (["h", "t"], "(cons h (appendStatements t back))")}),
+             recursive="front"))
+THREADED = f"(record {Block} {{statements := (appendStatements (project b statements) (project next statements)), terminator := (project next terminator), catch := (project b catch)}})"
+D(definition("threadBlock", [("tree", "BlockTree"), ("b", Block)], Block,
+             match("(project b terminator)", Term, {
+                 "jump": (["j"], lets([("next", Block, "(getBlock tree j)")],
+                                      match("(project next terminator)", Term, {"call": (["c"], "b")}, default=THREADED)))},
+                   default="b")))
+D(definition("threadBlocks", [("tree", "BlockTree"), ("bs", f"(List {Block})")], f"(List {Block})",
+             match("bs", "List", {"nil": ([], f"(nil {Block})"), "cons": (["h", "t"], "(cons (threadBlock tree h) (threadBlocks tree t))")}),
+             recursive="bs"))
 D(definition("assembleBlocks", [("count", "Nat"), ("i", "Nat"), ("done", "(List Emitted)")], f"(List {Block})",
-             "(listBlocks count i (fillBlocks (emptyBlocks count count) done))"))
+             lets([("tree", "BlockTree", "(fillBlocks (emptyBlocks count count) done)")], "(threadBlocks tree (listBlocks count i tree))")))
 D(definition("localTypes", [("count", "Nat")], f"(List {C}Ty)",
              f"(match count\n    | Nat.zero => (nil {C}Ty)\n    | Nat.succ r => (cons (ctor {C}Ty.other \"js\") (localTypes r)))",
              recursive="count"))

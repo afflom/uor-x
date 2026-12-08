@@ -1347,10 +1347,55 @@ definition{
 }
 
 definition{
+  name: appendStatements,
+  parameters: [front : (List UorXCore.Syntax::Statement), back : (List UorXCore.Syntax::Statement)],
+  result: (List UorXCore.Syntax::Statement),
+  body: (match front
+    | List.nil => back
+    | List.cons h t => (cons h (appendStatements t back))),
+  recursive_argument: front
+}
+
+definition{
+  name: threadBlock,
+  parameters: [tree : BlockTree, b : UorXCore.Syntax::Block],
+  result: UorXCore.Syntax::Block,
+  body: (match (project b terminator)
+    | UorXCore.Syntax::Terminator.jump j => (let next : UorXCore.Syntax::Block := (getBlock tree j); (match (project next terminator)
+    | UorXCore.Syntax::Terminator.jump u243 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (project next terminator), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.switch u244 u245 u246 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (project next terminator), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.whenKind u247 u248 u249 u250 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (project next terminator), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.exit => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (project next terminator), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.unreachable => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (project next terminator), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.call c => b
+    | UorXCore.Syntax::Terminator.check u251 u252 u253 u254 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (project next terminator), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.raise u255 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (project next terminator), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.other u256 u257 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (project next terminator), catch := (project b catch)})))
+    | UorXCore.Syntax::Terminator.switch u258 u259 u260 => b
+    | UorXCore.Syntax::Terminator.whenKind u261 u262 u263 u264 => b
+    | UorXCore.Syntax::Terminator.exit => b
+    | UorXCore.Syntax::Terminator.unreachable => b
+    | UorXCore.Syntax::Terminator.call u265 => b
+    | UorXCore.Syntax::Terminator.check u266 u267 u268 u269 => b
+    | UorXCore.Syntax::Terminator.raise u270 => b
+    | UorXCore.Syntax::Terminator.other u271 u272 => b)
+}
+
+definition{
+  name: threadBlocks,
+  parameters: [tree : BlockTree, bs : (List UorXCore.Syntax::Block)],
+  result: (List UorXCore.Syntax::Block),
+  body: (match bs
+    | List.nil => (nil UorXCore.Syntax::Block)
+    | List.cons h t => (cons (threadBlock tree h) (threadBlocks tree t))),
+  recursive_argument: bs
+}
+
+definition{
   name: assembleBlocks,
   parameters: [count : Nat, i : Nat, done : (List Emitted)],
   result: (List UorXCore.Syntax::Block),
-  body: (listBlocks count i (fillBlocks (emptyBlocks count count) done))
+  body: (let tree : BlockTree := (fillBlocks (emptyBlocks count count) done); (threadBlocks tree (listBlocks count i tree)))
 }
 
 definition{
