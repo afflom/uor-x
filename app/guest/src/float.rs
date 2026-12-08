@@ -14,13 +14,6 @@ use crate::int::Big;
 use crate::{bits, divide, equal, int, minus, norm, order, plus, small, times, trap, truth, V};
 use core::cmp::Ordering;
 
-/// The model's own widths: floatAdd aligns exactly within `m + 3` bits and keeps 2 guard bits past them,
-/// floatDiv carries `2m + 3` bits past the point, and floatRound gives zero when the rounding point is 2 or more
-/// bits above the value's top bit.
-const SUM_GUARD: i128 = 3;
-const SUM_SHIFT: i128 = 2;
-const DIV_EXTRA: i128 = 3;
-const UNDERFLOW: i128 = 2;
 
 /// Float floatPow2: two to the natural `k`.
 pub fn pow2(k: &V) -> V {
@@ -117,10 +110,36 @@ struct Format {
     inf: V,
     /// floatQuietBit: the bit that makes a NaN quiet.
     quiet: V,
+    /// The widths rounding works in, the model's own (Float floatPrecision, floatGuardRoundBits,
+    /// floatRoundingWidth and floatQuotientShift), which the program passes after a jet's arguments.
+    widths: Widths,
+}
+
+/// The widths rounding works in, as the program passes them (app/host/program.mjs FLOAT_WIDTHS): the precision
+/// `m + 1`, the guard and round bits kept past it, the width a sum aligns within, and the bits a quotient carries.
+struct Widths {
+    precision: V,
+    guard_round: V,
+    rounding: V,
+    quotient: V,
+}
+
+impl Widths {
+    fn of(v: &[V]) -> Widths {
+        match v {
+            [precision, guard_round, rounding, quotient] => Widths {
+                precision: precision.clone(),
+                guard_round: guard_round.clone(),
+                rounding: rounding.clone(),
+                quotient: quotient.clone(),
+            },
+            _ => trap(),
+        }
+    }
 }
 
 impl Format {
-    fn of(e: &V, m: &V) -> Format {
+    fn of(e: &V, m: &V, widths: Widths) -> Format {
         let unit = pow2(m);
         let emax = emax(e);
         Format {
@@ -131,6 +150,7 @@ impl Format {
             m: m.clone(),
             unit,
             emax,
+            widths,
         }
     }
 
@@ -195,7 +215,7 @@ impl Format {
     /// below `n0` was dropped already (a sticky bit).
     fn round(&self, s: bool, n0: &V, tp: &V, tn0: &V, st: bool) -> V {
         let one = nat(1);
-        let p = plus(&self.m, &one);
+        let p = self.widths.precision.clone();
         let l0 = bits(n0, n0);
         let w = sub(&p, &l0);
         let n = times(n0, &pow2(&w));
@@ -204,7 +224,7 @@ impl Format {
         let k1 = sub(&l, &p);
         let k2 = sub(&plus(&one, &tn), tp);
         let k = if le(&k2, &k1) { k1 } else { k2 };
-        if le(&plus(&l, &nat(UNDERFLOW)), &k) {
+        if le(&plus(&l, &self.widths.guard_round), &k) {
             return self.signed(s, &nat(0));
         }
         let pk = pow2(&k);
@@ -281,8 +301,8 @@ impl Format {
             return a.clone();
         }
         let (ga, gb, ea, eb) = (self.sig(a), self.sig(b), self.exp(a), self.exp(b));
-        let guard = plus(&self.m, &nat(SUM_GUARD));
-        let (shift, tn) = (nat(SUM_SHIFT), nat(0));
+        let guard = self.widths.rounding.clone();
+        let (shift, tn) = (self.widths.guard_round.clone(), nat(0));
         if le(&eb, &ea) {
             self.sum(&guard, &shift, &tn, sa, &ga, &ea, sb, &gb, &eb)
         } else {
@@ -342,7 +362,7 @@ impl Format {
         if a_zero {
             return self.signed(s, &nat(0));
         }
-        let shift = plus(&times(&nat(2), &self.m), &nat(DIV_EXTRA));
+        let shift = self.widths.quotient.clone();
         let gb = self.sig(b);
         let num = times(&self.sig(a), &pow2(&shift));
         let tp = plus(&self.exp(a), &self.bm());
@@ -354,7 +374,7 @@ impl Format {
 /// `float_add`, `float_sub`, `float_mul` and `float_div` (Float floatAdd, floatSub, floatMul, floatDiv): `op` names
 /// the operation, the arguments are `e`, `m`, `a`, `b`.
 pub fn arithmetic(op: Arithmetic, v: &[V]) -> V {
-    let f = Format::of(&v[0], &v[1]);
+    let f = Format::of(&v[0], &v[1], Widths::of(&v[4..]));
     match op {
         Arithmetic::Add => f.add(&v[2], &v[3]),
         Arithmetic::Sub => f.sub(&v[2], &v[3]),
@@ -374,5 +394,5 @@ pub enum Arithmetic {
 /// `float_round` (Float floatRound): the arguments are `e`, `m`, `s`, `n0`, `tp`, `tn0`, `st`, as the definition
 /// takes them.
 pub fn round(v: &[V]) -> V {
-    Format::of(&v[0], &v[1]).round(truth(&v[2]), &v[3], &v[4], &v[5], truth(&v[6]))
+    Format::of(&v[0], &v[1], Widths::of(&v[7..])).round(truth(&v[2]), &v[3], &v[4], &v[5], truth(&v[6]))
 }

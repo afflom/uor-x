@@ -31,7 +31,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:3bf81e73d606cf22ae5c80304726dbb2fc580b2e7d95a51b19a52fd63e178f9b",
+  kappa: "blake3:fa29783e6581e10d97e5277f7f9091a4cd9c6922f5f59963a2e5b3edda147ee7",
 });
 
 /** The evaluator guest's bytes, admitted only when they have the pinned κ. */
@@ -61,6 +61,19 @@ const refuse = (code, message) => { throw new ModelEvalRefused(code, message); }
 // The guest's primitives: prism-code's, then uor-x's own, numbered on from them.
 const OWN_PRIMITIVES = ["power", "bits", "cells_get", "cells_set", "bt_get", "bt_set", "find_body", "float_add", "float_sub", "float_mul", "float_div", "float_round", "pow2", "float_sign", "float_emax", "float_inf", "float_mag", "float_field", "round_ratio", "utf8_units", "key_matches"];
 const GUEST_PRIMITIVES = Object.freeze({ ...PRISM_PRIMITIVES, ...Object.fromEntries(OWN_PRIMITIVES.map((name, i) => [name, Object.keys(PRISM_PRIMITIVES).length + i])) });
+
+/**
+ * The widths core's IEEE rounding works in, as the model defines them (Float floatPrecision m, floatGuardRoundBits,
+ * floatRoundingWidth m, floatQuotientShift m), passed after a float jet's arguments: `{ apply, to }` calls the
+ * definition on the jetted call's arguments at `to` (its `m`), so the guest holds none of the model's widths.
+ */
+const floatWidths = (m) => [
+  { apply: { module: "UorXCore.Float", name: "floatPrecision" }, to: [m] },
+  { constant: { module: "UorXCore.Float", name: "floatGuardRoundBits" } },
+  { apply: { module: "UorXCore.Float", name: "floatRoundingWidth" }, to: [m] },
+  { apply: { module: "UorXCore.Float", name: "floatQuotientShift" }, to: [m] },
+];
+const FLOAT_WIDTHS = floatWidths(1);
 
 /** `extra` entries `{ constant }` naming JavaScript's constants (Js.Constants), each by its name there. */
 const jsConstants = (...names) => names.map((name) => ({ constant: { module: "UorXJs.Js.Constants", name } }));
@@ -101,11 +114,11 @@ export const JETS = Object.freeze({
   "blake3:e82cd0edbe6b3461f0ff54cf4be561bdd1f3aa8e871a85cf3486c77a9f10adc0": { op: "bt_get", order: [0, 1, 2], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::btGet" },
   "blake3:263025126dc173b57fc95e7d975f71b4d64d70716b51f445d95142fad03391fe": { op: "bt_set", order: [0, 1, 2, 3], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::btSet" },
   "blake3:2046a9546be5b6fd2572b724c5ef1bea17b65575236ec5c80c52b3044a52071b": { op: "find_body", order: [0, 1], extra: [{ field: "path" }], name: "UorXCore.Eval::findBody" },
-  "blake3:3d879717b8e043af348c1eeb37e462c3f4ae6426deeb5f600e77afec9cd5aa0b": { op: "float_add", order: [0, 1, 2, 3], name: "UorXCore.Float::floatAdd" },
-  "blake3:b662bf522b3c6cbf8303129eb4a718de70cb8210483e252cd9bfc263da60906b": { op: "float_sub", order: [0, 1, 2, 3], name: "UorXCore.Float::floatSub" },
-  "blake3:8040de011aabbfdb01a9e9f9f6327e0256bf2ae994d537584d7179b1f0519b14": { op: "float_mul", order: [0, 1, 2, 3], name: "UorXCore.Float::floatMul" },
-  "blake3:04d6f429a5e648e6b28ac5f7df2566abc44c2a94288442403b88aab40b704751": { op: "float_div", order: [0, 1, 2, 3], name: "UorXCore.Float::floatDiv" },
-  "blake3:a758133adea35d94eed91d7941fb69e8b6aa06466262d83b5b7e6642e8e4c82b": { op: "float_round", order: [0, 1, 2, 3, 4, 5, 6], name: "UorXCore.Float::floatRound" },
+  "blake3:3d879717b8e043af348c1eeb37e462c3f4ae6426deeb5f600e77afec9cd5aa0b": { op: "float_add", order: [0, 1, 2, 3], extra: FLOAT_WIDTHS, name: "UorXCore.Float::floatAdd" },
+  "blake3:b662bf522b3c6cbf8303129eb4a718de70cb8210483e252cd9bfc263da60906b": { op: "float_sub", order: [0, 1, 2, 3], extra: FLOAT_WIDTHS, name: "UorXCore.Float::floatSub" },
+  "blake3:8040de011aabbfdb01a9e9f9f6327e0256bf2ae994d537584d7179b1f0519b14": { op: "float_mul", order: [0, 1, 2, 3], extra: FLOAT_WIDTHS, name: "UorXCore.Float::floatMul" },
+  "blake3:04d6f429a5e648e6b28ac5f7df2566abc44c2a94288442403b88aab40b704751": { op: "float_div", order: [0, 1, 2, 3], extra: FLOAT_WIDTHS, name: "UorXCore.Float::floatDiv" },
+  "blake3:a758133adea35d94eed91d7941fb69e8b6aa06466262d83b5b7e6642e8e4c82b": { op: "float_round", order: [0, 1, 2, 3, 4, 5, 6], extra: FLOAT_WIDTHS, name: "UorXCore.Float::floatRound" },
   "blake3:d8fa14c84dea3a9754cdcb8906e5004ea78f6706636bfa69b354e449171e32cb": { op: "pow2", order: [0], name: "UorXCore.Float::floatPow2" },
   "blake3:fc55d0f0a6dda3ef65f42b477cf510b8222b06ad00f9472c5ea4c0f6da53fadd": { op: "pow2", order: [0], name: "UorXCore.Float::floatUnit" },
   "blake3:fb0f4b1a8de2a313fe09505a4412213c9819cd8fa4dd1017e4d37af0c58911c6": { op: "float_sign", order: [0, 1], name: "UorXCore.Float::floatSign" },
@@ -171,7 +184,15 @@ export function encodeProgram(snapshot, { jets = JETS, fold = true } = {}) {
     if (t.kind === "call" && constantOf(t, here) !== undefined) return;
     if (t.kind === "call") {
       const name = resolve(here, t.function);
-      if (jetted(name) !== undefined) { for (const a of t.arguments) visit(a, here); return; }
+      const jet = jetted(name);
+      if (jet !== undefined) {
+        for (const a of t.arguments) visit(a, here);
+        for (const c of jet.extra ?? []) if (c.apply !== undefined) {
+          const applied = resolve(declared.get(name).module, c.apply);
+          if (!indexOf.has(applied)) { indexOf.set(applied, order.length); order.push(applied); }
+        }
+        return;
+      }
       if (!indexOf.has(name)) { indexOf.set(name, order.length); order.push(name); }
     }
     if (t.kind === "primitive") {
@@ -260,6 +281,11 @@ export function encodeProgram(snapshot, { jets = JETS, fold = true } = {}) {
           if (jet !== undefined) {
             const extra = (jet.extra ?? []).map((c) => {
               if (c.constant !== undefined) return constantNamed(c.constant, declared.get(callee).module);
+              if (c.apply !== undefined) {
+                // The arguments compiled again, as nodes of their own: a node read twice would be its slot's last read twice.
+                const applied = c.to.map((i) => go(t.arguments[i]));
+                return emit(KIND.call, indexOf.get(resolve(declared.get(callee).module, c.apply)), list(applied), applied.length);
+              }
               return number(String(c.field !== undefined ? fieldId(c.field) : tagOf(constructorName(declared.get(callee).module, c))));
             });
             const args = [...jet.order.map((i) => parts[i]), ...extra];
