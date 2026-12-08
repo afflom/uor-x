@@ -143,8 +143,11 @@ function __arrayJoin(sep) {
     __joining.pop();
   }
 }
-// a stable merge sort (bottom-up, O(n log n) comparisons); holes dropped,
-// undefined last, the default order by string
+// a stable sort; holes dropped, undefined last. The default order is by the
+// elements' strings, which __sortedOrder (native) sorts stably by their code
+// units, giving the elements' order; a comparison function is called by a
+// bottom-up merge sort (O(n log n) comparisons) of the elements, whose merge
+// takes the second run's element only when the first's compares after it.
 __define(Array.prototype, "sort", function (compare) {
   if (compare !== undefined && typeof compare !== "function")
     throw new TypeError("The comparison function must be either a function or undefined: " +
@@ -155,31 +158,36 @@ __define(Array.prototype, "sort", function (compare) {
     if (this[i] === undefined) undefs++;
     else items.push(this[i]);
   }
-  var keys = items;
+  var count = items.length, src = items;
   if (compare === undefined) {
-    keys = [];
-    for (var q = 0; q < items.length; q++) keys.push(String(items[q]));
-  }
-  // sort indices; ties keep their order
-  var idx = [], tmp = [];
-  for (var w = 0; w < items.length; w++) idx.push(w);
-  for (var width = 1; width < idx.length; width *= 2) {
-    for (var lo = 0; lo < idx.length; lo += 2 * width) {
-      var mid = Math.min(lo + width, idx.length), hi = Math.min(lo + 2 * width, idx.length), a = lo, b = mid, t = lo;
-      while (a < mid && b < hi) {
-        var after = compare === undefined ? keys[idx[a]] > keys[idx[b]] : compare(items[idx[a]], items[idx[b]]) > 0;
-        tmp[t++] = after ? idx[b++] : idx[a++];
+    var keys = [];
+    for (var q = 0; q < count; q++) keys.push(String(items[q]));
+    var order = __sortedOrder(keys);
+    src = [];
+    for (var z = 0; z < count; z++) src.push(items[order[z]]);
+  } else {
+    var dst = [];
+    for (var width = 1; width < count; width *= 2) {
+      for (var lo = 0; lo < count; lo += 2 * width) {
+        var mid = Math.min(lo + width, count), hi = Math.min(lo + 2 * width, count), a = lo, b = mid, t = lo;
+        while (a < mid && b < hi) {
+          var x = src[a], y = src[b];
+          if (compare(x, y) > 0) {
+            dst[t++] = y;
+            b++;
+          } else {
+            dst[t++] = x;
+            a++;
+          }
+        }
+        while (a < mid) dst[t++] = src[a++];
+        while (b < hi) dst[t++] = src[b++];
       }
-      while (a < mid) tmp[t++] = idx[a++];
-      while (b < hi) tmp[t++] = idx[b++];
+      var sw = src; src = dst; dst = sw;
     }
-    var sw = idx; idx = tmp; tmp = sw;
   }
-  var sorted = [];
-  for (var z = 0; z < idx.length; z++) sorted.push(items[idx[z]]);
-  items = sorted;
   var m = 0;
-  for (; m < items.length; m++) this[m] = items[m];
+  for (; m < count; m++) this[m] = src[m];
   for (var u = 0; u < undefs; u++) this[m++] = undefined;
   for (; m < n; m++) delete this[m];
   return this;

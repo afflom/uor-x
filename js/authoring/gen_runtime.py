@@ -1100,6 +1100,98 @@ builtin("__radixString", lets([
                    f"(let z : (Nat * Nat) := (radixZeros (Js.Constants::integerBits) integer rb 0); (radixInteger (Js.Constants::integerBits) (first z) rb ({N}zeroCodes (second z)))))"),
     ("body", LN, "(join2 digits (match frac\n      | Option.none => (nil Nat)\n      | Option.some f => f))")],
     done(f"(jsString (if (((Js.Constants::signBit) <=? v) && (0 <? mag)) then (cons (Js.Constants::codeMinus) body) else body))")))
+# V8's DateStringTokenizer, for the prelude's date parser (prelude/lib/date.js __date_tokens): a date string's tokens
+# as objects { tag, length, value }, in order, the last the end's. The units read are the string's, then a code 0,
+# which ends the input as V8's does. A numeral keeps its first maxDigits digits; a word is told by its first prefix
+# units, each with ASCII's case bit set (zero past its end), the key of the short table's keywords, or of the long
+# table's when the word is longer; a keyword is [tag, value]. The tags and the two lengths are the prelude's,
+# passed with the string (DateLex); a token whose value is none has -1.
+D(structure("DateLex", [("short", V), ("long", V), ("prefix", "Nat"), ("digits", "Nat"), ("number", V), ("symbol", V),
+                        ("space", V), ("unknown", V), ("end", V), ("invalid", V)]))
+D(structure("DateToken", [("tag", V), ("length", "Nat"), ("value", V)]))
+D(structure("DateScan", [("value", "Nat"), ("length", "Nat"), ("rest", LN)]))
+D(structure("DateWord", [("key", LN), ("length", "Nat"), ("rest", LN)]))
+DT = "(List DateToken)"
+D(definition("isDigitCode", [("c", "Nat")], "Bool", "(((Js.Constants::codeZero) <=? c) && (c <=? (Js.Constants::codeNine)))"))
+D(definition("isDateSymbol", [("c", "Nat")], "Bool",
+             "((c =? (Js.Constants::codeColon)) || ((c =? (Js.Constants::codeMinus)) || ((c =? (Js.Constants::codePlus)) || ((c =? (Js.Constants::codeDot)) || (c =? (Js.Constants::codeRightParen))))))"))
+# from "A" up, and no ECMA-262 WhiteSpace but the line terminators LS and PS (ASCII's white space is below "A")
+D(definition("isWordUnit", [("c", "Nat")], "Bool",
+             f"(((Js.Constants::codeUpperA) <=? c) && ((c <? (Js.Constants::asciiLimit)) || ((not ({N}isSpaceCode c)) || ((c =? (Js.Constants::codeLineSeparator)) || (c =? (Js.Constants::codeParagraphSeparator))))))"))
+D(definition("dateDigits", [("cs", LN), ("n", "Nat"), ("digits", "Nat"), ("length", "Nat"), ("most", "Nat")], "DateScan",
+             match("cs", "List", {"nil": ([], "(record DateScan {value := n, length := length, rest := (nil Nat)})"),
+                                  "cons": (["h", "t"], "(if (isDigitCode h) then (dateDigits t (if (digits <? most) then ((prim multiply n (Js.Constants::decimalBase) : Nat) + (prim subtract h (Js.Constants::codeZero) : Nat)) else n) (digits + 1) (length + 1) most) "
+                                                       "else (record DateScan {value := n, length := length, rest := (cons h t)}))")}), recursive="cs"))
+D(definition("dateZeros", [("cs", LN), ("length", "Nat"), ("most", "Nat")], "DateScan",
+             match("cs", "List", {"nil": ([], "(dateDigits (nil Nat) 0 0 length most)"),
+                                  "cons": (["h", "t"], "(if (h =? (Js.Constants::codeZero)) then (dateZeros t (length + 1) most) else (dateDigits (cons h t) 0 0 length most))")}), recursive="cs"))
+D(definition("zeroUnits", [("n", "Nat")], LN, "(match n\n    | Nat.zero => (nil Nat)\n    | Nat.succ r => (cons 0 (zeroUnits r)))", recursive="n"))
+D(definition("reverseCodes", [("cs", LN), ("acc", LN)], LN,
+             match("cs", "List", {"nil": ([], "acc"), "cons": (["h", "t"], "(reverseCodes t (cons h acc))")}), recursive="cs"))
+D(definition("dateWord", [("cs", LN), ("slots", "Nat"), ("key", LN), ("length", "Nat")], "DateWord",
+             match("cs", "List", {"nil": ([], "(record DateWord {key := (reverseCodes key (zeroUnits slots)), length := length, rest := (nil Nat)})"),
+                                  "cons": (["h", "t"], "(if (isWordUnit h) then (if (slots =? 0) then (dateWord t 0 key (length + 1)) else (dateWord t (prim subtract slots 1 : Nat) (cons (UorXCore.Bits::bitsOr (Js.Constants::int32Bits) h (Js.Constants::caseOffset)) key) (length + 1))) "
+                                                       "else (record DateWord {key := (reverseCodes key (zeroUnits slots)), length := length, rest := (cons h t)}))")}), recursive="cs"))
+# a parenthesized comment, its "(" read: units up to its balancing ")" or the end
+D(definition("dateComment", [("cs", LN), ("balance", "Nat")], LN,
+             match("cs", "List", {"nil": ([], "(nil Nat)"),
+                 "cons": (["h", "t"], "(if ((balance =? 0) || (h =? 0)) then (cons h t) else (dateComment t (if (h =? (Js.Constants::codeRightParen)) then (prim subtract balance 1 : Nat) else (if (h =? (Js.Constants::codeLeftParen)) then (balance + 1) else balance))))")}),
+             recursive="cs"))
+NONE_VALUE = "(jsNumber (Js.Constants::minusOneBits))"
+D(definition("dateKeyword", [("store", Store), ("lx", "DateLex"), ("w", "DateWord")], "DateToken",
+             lets([("table", V, f"(if ((project w length) <=? (project lx prefix)) then (project lx short) else (project lx long))")],
+                  match("(findProp (project (objAt store (addrOf table)) props) (project w key))", "Option", {
+                      "none": ([], "(record DateToken {tag := (project lx invalid), length := (project w length), value := (jsNumber 0)})"),
+                      "some": (["p"], "(let kw : %s := (project (objAt store (addrOf (project p value))) elements); (record DateToken {tag := (elemAt kw 0), length := (project w length), value := (elemAt kw 1)}))" % V)}))))
+D(definition("dateTokens", [("fuel", "Nat"), ("store", Store), ("lx", "DateLex"), ("cs", LN)], DT,
+             f"(match fuel\n    | Nat.zero => (nil DateToken)\n    | Nat.succ r => " + match("cs", "List", {
+                 "nil": ([], f"(cons (record DateToken {{tag := (project lx end), length := 0, value := {NONE_VALUE}}}) (nil DateToken))"),
+                 "cons": (["h", "t"],
+                     f"(if (h =? 0) then (cons (record DateToken {{tag := (project lx end), length := 0, value := {NONE_VALUE}}}) (nil DateToken)) else "
+                     "(if (isDigitCode h) then (let d : DateScan := (dateZeros (cons h t) 0 (project lx digits)); (cons (record DateToken {tag := (project lx number), length := (project d length), value := (jsNumber (%sfromNat (project d value)))}) (dateTokens r store lx (project d rest)))) else " % N
+                     + f"(if (isDateSymbol h) then (cons (record DateToken {{tag := (project lx symbol), length := 1, value := (jsNumber ({N}fromNat h))}}) (dateTokens r store lx t)) else "
+                     "(if (isWordUnit h) then (let w : DateWord := (dateWord (cons h t) (project lx prefix) (nil Nat) 0); (cons (dateKeyword store lx w) (dateTokens r store lx (project w rest)))) else "
+                     f"(if ({N}isSpaceCode h) then (cons (record DateToken {{tag := (project lx space), length := 1, value := {NONE_VALUE}}}) (dateTokens r store lx t)) else "
+                     f"(cons (record DateToken {{tag := (project lx unknown), length := 1, value := {NONE_VALUE}}}) (dateTokens r store lx (if (h =? (Js.Constants::codeLeftParen)) then (dateComment t 1) else t))))))))")}) + ")",
+             recursive="fuel"))
+D(structure("Made", [("values", LV), ("store", Store)]))
+D(definition("dateTokenObjects", [("store", Store), ("ts", DT)], "Made",
+             match("ts", "List", {"nil": ([], f"(record Made {{values := (nil {V}), store := store}})"),
+                 "cons": (["t", "rest"], lets([
+                     ("o", "Obj", f"(withProps (emptyObj (Js.Constants::classOrdinary) (objectProto store)) (propsOf (cons (dataProp {units('tag')} (project t tag) true) (cons (dataProp {units('length')} (jsNumber ({N}fromNat (project t length))) true) (cons (dataProp {units('value')} (project t value) true) (nil JsProp))))))"),
+                     ("a", "Alloc", "(newObj store o)"),
+                     ("m", "Made", "(dateTokenObjects (project a store) rest)")],
+                     "(record Made {values := (cons (jsObject (project a addr)) (project m values)), store := (project m store)})"))}), recursive="ts"))
+builtin("__dateTokens", lets([
+    ("cs", LN, f"(join2 (codesOf {ARG(0)}) (cons 0 (nil Nat)))"),
+    ("lx", "DateLex", "(record DateLex {short := %s, long := %s, prefix := %s, digits := %s, number := %s, symbol := %s, space := %s, unknown := %s, end := %s, invalid := %s})"
+     % (ARG(1), ARG(2), NAT_OF(f"(primNumber {ARG(3)})"), NAT_OF(f"(primNumber {ARG(4)})"), ARG(5), ARG(6), ARG(7), ARG(8), ARG(9), ARG(10))),
+    ("m", "Made", "(dateTokenObjects store (dateTokens (Js.Values::countCodes cs) store lx cs))")],
+    "(makeArrayFrom (project m store) (project m values))"))
+# the order of a stable sort of an array of strings by their code units, as the indices of its elements, for the
+# prelude's default Array.prototype.sort (prelude/runtime.js), which sorts its elements' strings: a merge sort, the
+# halves' merge taking the second's first only when it is less, so ties keep their order; a level of halving for
+# each bit of the count at most
+KL = "(List Keyed)"
+D(structure("Keyed", [("key", V), ("index", "Nat")]))
+D(definition("keyedOf", [("vs", LV), ("i", "Nat")], KL,
+             match("vs", "List", {"nil": ([], "(nil Keyed)"), "cons": (["h", "t"], "(cons (record Keyed {key := h, index := i}) (keyedOf t (i + 1)))")}), recursive="vs"))
+D(definition("takeKeyed", [("xs", KL), ("n", "Nat")], KL,
+             match("xs", "List", {"nil": ([], "(nil Keyed)"), "cons": (["h", "t"], "(if (n =? 0) then (nil Keyed) else (cons h (takeKeyed t (prim subtract n 1 : Nat))))")}), recursive="xs"))
+D(definition("dropKeyed", [("xs", KL), ("n", "Nat")], KL,
+             match("xs", "List", {"nil": ([], "(nil Keyed)"), "cons": (["h", "t"], "(if (n =? 0) then (cons h t) else (dropKeyed t (prim subtract n 1 : Nat)))")}), recursive="xs"))
+D(definition("mergeKeyed", [("fuel", "Nat"), ("xs", KL), ("ys", KL)], KL,
+             "(match fuel\n    | Nat.zero => xs\n    | Nat.succ r => " + match("xs", "List", {"nil": ([], "ys"), "cons": (["x", "xt"], match("ys", "List", {"nil": ([], "xs"),
+                 "cons": (["y", "yt"], "(if (Js.Values::stringLess (project y key) (project x key)) then (cons y (mergeKeyed r xs yt)) else (cons x (mergeKeyed r xt ys)))")}))}) + ")",
+             recursive="fuel"))
+D(definition("sortKeyed", [("fuel", "Nat"), ("n", "Nat"), ("xs", KL)], KL,
+             "(match fuel\n    | Nat.zero => xs\n    | Nat.succ r => (if (n <? 2) then xs else (let h : Nat := (prim quotient n 2 0 : Nat); "
+             "(mergeKeyed (n + 1) (sortKeyed r h (takeKeyed xs h)) (sortKeyed r (prim subtract n h : Nat) (dropKeyed xs h))))))",
+             recursive="fuel"))
+D(definition("keyedIndices", [("xs", KL)], LV,
+             match("xs", "List", {"nil": ([], f"(nil {V})"), "cons": (["h", "t"], f"(cons (jsNumber ({N}fromNat (project h index))) (keyedIndices t))")}), recursive="xs"))
+builtin("__sortedOrder", f"(if ((kindOf {ARG(0)}) =? (Js.Constants::kindObject)) then (let es : {LV} := (elemsList (project (objAt store (addrOf {ARG(0)})) elements)); "
+        f"(let n : Nat := (countVals es); (makeArrayFrom store (keyedIndices (sortKeyed (({N}bitLength n) + 1) n (keyedOf es 0)))))) else (makeArrayFrom store (nil {V})))")
 # the last index of a sorted array of numbers whose element is at most x, or -1: a binary search over the indices lo
 # to hi - 1, for the prelude's Unicode tables (prelude/lib/unicode.js); one halving for each bit of the count at most
 D(definition("atMost", [("a", "Nat"), ("x", "Nat")], "Bool",

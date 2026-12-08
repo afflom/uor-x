@@ -64,7 +64,10 @@ Rules for prelude code:
   `__isSpace(c)`, whether the code unit c is ECMA-262 WhiteSpace or
   LineTerminator; `__lastAtMost(a, x)`, the last index of the sorted array
   of numbers a whose element is at most x, or -1 (a binary search);
-  `__codeUnits(s)`, the code units of the string s as an array of numbers.
+  `__codeUnits(s)`, the code units of the string s as an array of numbers;
+  `__sortedOrder(keys)`, the indices of the array of strings keys in a
+  stable sort by their code units; `__dateTokens(s, ...)`, V8's
+  DateStringTokenizer (prelude/lib/date.js __date_tokens).
 - Programs and the prelude must be deterministic. Anything that reads the
   clock, randomness, or the environment is a host call:
   `__host("name", args...)` (native; it stops the run with an effect naming

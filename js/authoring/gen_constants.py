@@ -188,7 +188,7 @@ CHARS = {"codeZero": "0", "codeNine": "9", "codeLowerA": "a", "codeLowerF": "f",
          "codeDot": ".", "codeLowerE": "e", "codeLowerX": "x", "codeUpperX": "X", "codeLowerO": "o",
          "codeUpperO": "O", "codeLowerB": "b", "codeUpperB": "B", "codeSpace": " ", "codeComma": ",",
          "codeUpperE": "E", "codeUpperN": "N", "codeUpperI": "I", "codeLowerN": "n", "codeLowerI": "i",
-         "codeLowerT": "t", "codeLowerY": "y"}
+         "codeLowerT": "t", "codeLowerY": "y", "codeColon": ":", "codeLeftParen": "(", "codeRightParen": ")"}
 for name, ch in CHARS.items():
     CONSTANTS.append((name, ord(ch), repr(ch)))
 CONSTANTS.append(("caseOffset", ord("a") - ord("A"), "ASCII lower case less upper case"))

@@ -82,6 +82,62 @@ function __lastAtMost(a, x) {
   }
   return lo - 1;
 }
+// V8's DateStringTokenizer (the model's dateTokens): s's tokens { tag, length, value }, the last the end's; a word is
+// looked up by its first `prefix` units with ASCII's case bit set (zero past its end) in `short`, or in `long` when
+// it is longer, each keyword its [tag, value]; a numeral keeps its first `digits` digits
+function __dateTokens(s, short, long, prefix, digits, NUMBER, SYMBOL, WS, UNKNOWN, END, INVALID) {
+  var units = __codeUnits(s + "\u0000"), tokens = [], i = 0, ch = units[0];
+  var word = function (c) {
+    return c >= "A".charCodeAt(0) && (c < "\u0080".charCodeAt(0) || !__isSpace(c) || c === "\u2028".charCodeAt(0) || c === "\u2029".charCodeAt(0));
+  };
+  while (ch !== 0) {
+    var pre = i;
+    if (ch >= "0".charCodeAt(0) && ch <= "9".charCodeAt(0)) {
+      var n = 0, count = 0;
+      while (ch === "0".charCodeAt(0)) ch = units[++i];
+      while (ch >= "0".charCodeAt(0) && ch <= "9".charCodeAt(0)) {
+        if (count < digits) n = n * 10 + ch - "0".charCodeAt(0);
+        count++;
+        ch = units[++i];
+      }
+      tokens.push({ tag: NUMBER, length: i - pre, value: n });
+    } else if (ch === ":".charCodeAt(0) || ch === "-".charCodeAt(0) || ch === "+".charCodeAt(0) || ch === ".".charCodeAt(0) || ch === ")".charCodeAt(0)) {
+      tokens.push({ tag: SYMBOL, length: 1, value: ch });
+      ch = units[++i];
+    } else if (word(ch)) {
+      var key = "";
+      while (word(ch)) {
+        if (key.length < prefix) key += String.fromCharCode(ch | ("a".charCodeAt(0) - "A".charCodeAt(0)));
+        ch = units[++i];
+      }
+      while (key.length < prefix) key += "\u0000";
+      var len = i - pre, kw = (len <= prefix ? short : long)[key];
+      tokens.push(kw !== undefined ? { tag: kw[0], length: len, value: kw[1] } : { tag: INVALID, length: len, value: 0 });
+    } else if (__isSpace(ch)) {
+      tokens.push({ tag: WS, length: 1, value: -1 });
+      ch = units[++i];
+    } else if (ch === "(".charCodeAt(0)) {
+      var balance = 0;
+      do {
+        if (ch === ")".charCodeAt(0)) --balance;
+        else if (ch === "(".charCodeAt(0)) ++balance;
+        ch = units[++i];
+      } while (balance > 0 && ch !== 0);
+      tokens.push({ tag: UNKNOWN, length: 1, value: -1 });
+    } else {
+      tokens.push({ tag: UNKNOWN, length: 1, value: -1 });
+      ch = units[++i];
+    }
+  }
+  tokens.push({ tag: END, length: 0, value: -1 });
+  return tokens;
+}
+// the indices of an array of strings in a stable sort by their code units (the model's sortKeyed)
+function __sortedOrder(keys) {
+  var order = [];
+  for (var i = 0; i < keys.length; i++) order.push(i);
+  return order.sort(function (a, b) { return keys[a] < keys[b] ? -1 : keys[b] < keys[a] ? 1 : 0; });
+}
 // a string's code units as an array of numbers (the model's unitNumbers)
 function __codeUnits(s) {
   var out = [];

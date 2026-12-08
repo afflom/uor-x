@@ -192,15 +192,6 @@ function __date_breakDown(t) {
 // A port of V8's DateParser. Characters are read as code units; code 0
 // (and the end) is the end of input, as in V8.
 
-// A unit of a word: from "A" up, and no ECMA-262 WhiteSpace, which is
-// __isSpace (native) but LineTerminator; from "A" up those are LS and PS.
-// Below U+0080 every unit from "A" up is a word's (ASCII's white space is
-// below "A"), so only a unit from U+0080 up asks __isSpace.
-const __date_ASCII_END = "\u0080".charCodeAt(0);
-function __date_isWordUnit(c) {
-  return c >= "A".charCodeAt(0) && (c < __date_ASCII_END || !__isSpace(c) || c === " ".charCodeAt(0) || c === " ".charCodeAt(0));
-}
-
 var __date_kNone = __date_kSmiMax; // V8's kNone
 // token tags (keyword tags are the keyword types, >= 0)
 const __date_T_INVALID = -6, __date_T_UNKNOWN = -5, __date_T_WS = -4, __date_T_NUMBER = -3, __date_T_SYMBOL = -2, __date_T_END = -1;
@@ -217,19 +208,19 @@ var __date_KEYWORDS = __date_MONTHS.map((m, i) => [m.toLowerCase(), __date_K_MON
   ["t", __date_K_TSEP, 0],
 ]);
 // V8's KeywordTable::Lookup compares a word's first kPrefixLength code units
-// (lowered, zero past its end); a longer word matches only a month. The table
-// is keyed by those units, so a word finds its keyword in one lookup.
+// (lowered, zero past its end); a longer word matches only a month. A word's
+// keyword is looked up by those units, as a string, in the table of the
+// keywords (KEYWORD_OF) or, for a longer word, of the months (MONTH_OF), each
+// its [tag, value].
 const __date_kPrefixLength = 3;
-function __date_prefixKey(p0, p1, p2) {
-  return String.fromCharCode(p0, p1, p2);
-}
-var __date_KEYWORD_OF = (function () {
-  var t = Object.create(null);
+var __date_KEYWORD_OF = Object.create(null), __date_MONTH_OF = Object.create(null);
+(function () {
   for (var k = 0; k < __date_KEYWORDS.length; k++) {
-    var w = __date_KEYWORDS[k][0];
-    t[__date_prefixKey(w.charCodeAt(0), w.length > 1 ? w.charCodeAt(1) : 0, w.length > 2 ? w.charCodeAt(2) : 0)] = __date_KEYWORDS[k];
+    var w = __date_KEYWORDS[k][0], key = "";
+    for (var u = 0; u < __date_kPrefixLength; u++) key += String.fromCharCode(u < w.length ? w.charCodeAt(u) : 0);
+    __date_KEYWORD_OF[key] = [__date_KEYWORDS[k][1], __date_KEYWORDS[k][2]];
+    if (__date_KEYWORDS[k][1] === __date_K_MONTH) __date_MONTH_OF[key] = __date_KEYWORD_OF[key];
   }
-  return t;
 })();
 
 // V8's DateParser: a numeral keeps its first kMaxSignificantDigits digits
@@ -237,69 +228,22 @@ const __date_kMaxSignificantDigits = 9;
 // a field of two digits, as a number of four is read as two: its scale
 var __date_FieldScale = __intPow(10, __date_FieldDigits);
 
-// V8's DateStringTokenizer, run over the whole string at once: a token
-// depends on the text alone, never on the parser, so the parser reads the
-// same tokens from the list. Code 0 is the end of input, as in V8, and so is
-// the end of the string: the units read are the string's, then a code 0. A
-// token is { tag, length, value }.
+// V8's DateStringTokenizer, run over the whole string at once (__dateTokens,
+// native): a token depends on the text alone, never on the parser, so the
+// parser reads the same tokens from the list. A token is { tag, length,
+// value }; the last is the end's.
 function __date_tokens(s) {
-  var units = __codeUnits(s + "\u0000"), tokens = [], i = 0, ch = units[0];
-  while (ch !== 0) {
-    var pre = i;
-    if (ch >= "0".charCodeAt(0) && ch <= "9".charCodeAt(0)) {
-      var n = 0, digits = 0;
-      while (ch === "0".charCodeAt(0)) ch = units[++i];
-      while (ch >= "0".charCodeAt(0) && ch <= "9".charCodeAt(0)) {
-        if (digits < __date_kMaxSignificantDigits) n = n * 10 + ch - "0".charCodeAt(0);
-        digits++;
-        ch = units[++i];
-      }
-      tokens.push({ tag: __date_T_NUMBER, length: i - pre, value: n });
-    } else if (ch === ":".charCodeAt(0) || ch === "-".charCodeAt(0) || ch === "+".charCodeAt(0) || ch === ".".charCodeAt(0) || ch === ")".charCodeAt(0)) {
-      tokens.push({ tag: __date_T_SYMBOL, length: 1, value: ch });
-      ch = units[++i];
-    } else if (__date_isWordUnit(ch)) {
-      // V8 lowers a unit by ch | 32, ASCII's case bit
-      var p0 = ch | ("a".charCodeAt(0) - "A".charCodeAt(0)), p1 = 0, p2 = 0;
-      ch = units[++i];
-      if (__date_isWordUnit(ch)) {
-        p1 = ch | ("a".charCodeAt(0) - "A".charCodeAt(0));
-        ch = units[++i];
-        if (__date_isWordUnit(ch)) {
-          p2 = ch | ("a".charCodeAt(0) - "A".charCodeAt(0));
-          ch = units[++i];
-          while (__date_isWordUnit(ch)) ch = units[++i];
-        }
-      }
-      var len = i - pre, kw = __date_KEYWORD_OF[__date_prefixKey(p0, p1, p2)];
-      if (kw !== undefined && (len <= __date_kPrefixLength || kw[1] === __date_K_MONTH)) tokens.push({ tag: kw[1], length: len, value: kw[2] });
-      else tokens.push({ tag: __date_K_INVALID, length: len, value: 0 });
-    } else if (__isSpace(ch)) {
-      tokens.push({ tag: __date_T_WS, length: 1, value: -1 });
-      ch = units[++i];
-    } else if (ch === "(".charCodeAt(0)) {
-      var balance = 0;
-      do {
-        if (ch === ")".charCodeAt(0)) --balance;
-        else if (ch === "(".charCodeAt(0)) ++balance;
-        ch = units[++i];
-      } while (balance > 0 && ch !== 0);
-      tokens.push({ tag: __date_T_UNKNOWN, length: 1, value: -1 });
-    } else {
-      tokens.push({ tag: __date_T_UNKNOWN, length: 1, value: -1 });
-      ch = units[++i];
-    }
-  }
-  tokens.push({ tag: __date_T_END, length: 0, value: -1 });
-  return tokens;
+  return __dateTokens(s, __date_KEYWORD_OF, __date_MONTH_OF, __date_kPrefixLength, __date_kMaxSignificantDigits,
+    __date_T_NUMBER, __date_T_SYMBOL, __date_T_WS, __date_T_UNKNOWN, __date_T_END, __date_K_INVALID);
 }
 
-// The parser's place in the tokens, t.at: reading the token there (tok =
-// t.tokens[t.at]) and taking it (t.at++), except the end of input, which
-// stays. The parser reads its tokens' fields in place.
-function __date_tnext(t) {
-  var tok = t.tokens[t.at];
-  if (tok.tag !== __date_T_END) t.at++;
+// The parser's place in the tokens, t.at. Taking the token at `at` gives it
+// and moves past it, except past the end of input, which stays. The parser
+// keeps its place, and the fields of the token it reads, in locals, and
+// writes the place back where another reads it.
+function __date_take(t, at) {
+  var tok = t.tokens[at];
+  t.at = tok.tag !== __date_T_END ? at + 1 : at;
   return tok;
 }
 
@@ -351,91 +295,113 @@ function __date_dayAdd(day, n) {
 
 // The ES5 format: its composers are empty, so each field goes in its place.
 function __date_parseES5(t, day, time, tz) {
-  var toks = t.tokens, tok = toks[t.at];
-  if (tok.tag === __date_T_SYMBOL && (tok.value === "-".charCodeAt(0) || tok.value === "+".charCodeAt(0))) {
+  var toks = t.tokens, at = t.at, tok = toks[at], tag = tok.tag, value = tok.value;
+  if (tag === __date_T_SYMBOL && (value === "-".charCodeAt(0) || value === "+".charCodeAt(0))) {
     var signTok = tok;
-    tok = toks[++t.at];
-    if (tok.tag !== __date_T_NUMBER || tok.length !== __date_ExpandedYearDigits) return signTok;
-    t.at++;
-    if (signTok.value === "-".charCodeAt(0) && tok.value === 0) return signTok;
-    day.comp[day.index++] = signTok.value === "-".charCodeAt(0) ? -tok.value : tok.value;
-  } else if (tok.tag === __date_T_NUMBER && tok.length === __date_YearDigits) {
-    t.at++;
-    day.comp[day.index++] = tok.value;
+    tok = toks[++at];
+    if (tok.tag !== __date_T_NUMBER || tok.length !== __date_ExpandedYearDigits) {
+      t.at = at;
+      return signTok;
+    }
+    at++;
+    var year = tok.value;
+    if (value === "-".charCodeAt(0) && year === 0) {
+      t.at = at;
+      return signTok;
+    }
+    day.comp[day.index++] = value === "-".charCodeAt(0) ? -year : year;
+  } else if (tag === __date_T_NUMBER && tok.length === __date_YearDigits) {
+    at++;
+    day.comp[day.index++] = value;
   } else {
-    return __date_tnext(t);
+    return __date_take(t, at);
   }
-  tok = toks[t.at];
-  if (tok.tag === __date_T_SYMBOL && tok.value === "-".charCodeAt(0)) {
-    tok = toks[++t.at];
-    if (tok.tag !== __date_T_NUMBER || tok.length !== __date_FieldDigits || tok.value < 1 || tok.value > __date_MonthsPerYear) return __date_tnext(t);
-    t.at++;
-    day.comp[day.index++] = tok.value;
-    tok = toks[t.at];
-    if (tok.tag === __date_T_SYMBOL && tok.value === "-".charCodeAt(0)) {
-      tok = toks[++t.at];
-      if (tok.tag !== __date_T_NUMBER || tok.length !== __date_FieldDigits || tok.value < 1 || tok.value > __date_MaxDaysInMonth) return __date_tnext(t);
-      t.at++;
-      day.comp[day.index++] = tok.value;
-      tok = toks[t.at];
+  tok = toks[at];
+  tag = tok.tag;
+  if (tag === __date_T_SYMBOL && tok.value === "-".charCodeAt(0)) {
+    tok = toks[++at];
+    value = tok.value;
+    if (tok.tag !== __date_T_NUMBER || tok.length !== __date_FieldDigits || value < 1 || value > __date_MonthsPerYear) return __date_take(t, at);
+    at++;
+    day.comp[day.index++] = value;
+    tok = toks[at];
+    tag = tok.tag;
+    if (tag === __date_T_SYMBOL && tok.value === "-".charCodeAt(0)) {
+      tok = toks[++at];
+      value = tok.value;
+      if (tok.tag !== __date_T_NUMBER || tok.length !== __date_FieldDigits || value < 1 || value > __date_MaxDaysInMonth) return __date_take(t, at);
+      at++;
+      day.comp[day.index++] = value;
+      tok = toks[at];
+      tag = tok.tag;
     }
   }
-  if (tok.tag !== __date_K_TSEP) {
-    if (tok.tag !== __date_T_END) return __date_tnext(t);
+  if (tag !== __date_K_TSEP) {
+    if (tag !== __date_T_END) return __date_take(t, at);
   } else {
     var INVALID = { tag: __date_T_INVALID, length: 0, value: -1 };
-    tok = toks[++t.at];
-    if (tok.tag !== __date_T_NUMBER || tok.length !== __date_FieldDigits || tok.value > __date_HoursPerDay) return INVALID;
-    var hourIs24 = tok.value === __date_HoursPerDay;
-    t.at++;
-    time.comp[time.index++] = tok.value;
-    tok = toks[t.at];
+    tok = toks[++at];
+    value = tok.value;
+    if (tok.tag !== __date_T_NUMBER || tok.length !== __date_FieldDigits || value > __date_HoursPerDay) return INVALID;
+    var hourIs24 = value === __date_HoursPerDay;
+    at++;
+    time.comp[time.index++] = value;
+    tok = toks[at];
     if (tok.tag !== __date_T_SYMBOL || tok.value !== ":".charCodeAt(0)) return INVALID;
-    tok = toks[++t.at];
-    if (tok.tag !== __date_T_NUMBER || tok.length !== __date_FieldDigits || tok.value >= __date_MinutesPerHour || (hourIs24 && tok.value > 0)) return INVALID;
-    t.at++;
-    time.comp[time.index++] = tok.value;
-    tok = toks[t.at];
-    if (tok.tag === __date_T_SYMBOL && tok.value === ":".charCodeAt(0)) {
-      tok = toks[++t.at];
-      if (tok.tag !== __date_T_NUMBER || tok.length !== __date_FieldDigits || tok.value >= __date_SecondsPerMinute || (hourIs24 && tok.value > 0)) return INVALID;
-      t.at++;
-      time.comp[time.index++] = tok.value;
-      tok = toks[t.at];
-      if (tok.tag === __date_T_SYMBOL && tok.value === ".".charCodeAt(0)) {
-        tok = toks[++t.at];
+    tok = toks[++at];
+    value = tok.value;
+    if (tok.tag !== __date_T_NUMBER || tok.length !== __date_FieldDigits || value >= __date_MinutesPerHour || (hourIs24 && value > 0)) return INVALID;
+    at++;
+    time.comp[time.index++] = value;
+    tok = toks[at];
+    tag = tok.tag;
+    if (tag === __date_T_SYMBOL && tok.value === ":".charCodeAt(0)) {
+      tok = toks[++at];
+      value = tok.value;
+      if (tok.tag !== __date_T_NUMBER || tok.length !== __date_FieldDigits || value >= __date_SecondsPerMinute || (hourIs24 && value > 0)) return INVALID;
+      at++;
+      time.comp[time.index++] = value;
+      tok = toks[at];
+      tag = tok.tag;
+      if (tag === __date_T_SYMBOL && tok.value === ".".charCodeAt(0)) {
+        tok = toks[++at];
         if (tok.tag !== __date_T_NUMBER || (hourIs24 && tok.value > 0)) return INVALID;
-        t.at++;
+        at++;
         time.comp[time.index++] = __date_readMilliseconds(tok);
-        tok = toks[t.at];
+        tok = toks[at];
+        tag = tok.tag;
       }
     }
-    if (tok.tag === __date_K_TZ && tok.length === 1 && tok.value === 0) {
-      t.at++;
+    value = tok.value;
+    if (tag === __date_K_TZ && tok.length === 1 && value === 0) {
+      at++;
       __date_tzSet(tz, 0);
-    } else if (tok.tag === __date_T_SYMBOL && (tok.value === "+".charCodeAt(0) || tok.value === "-".charCodeAt(0))) {
-      tz.sign = tok.value === "+".charCodeAt(0) ? 1 : -1;
-      tok = toks[++t.at];
+    } else if (tag === __date_T_SYMBOL && (value === "+".charCodeAt(0) || value === "-".charCodeAt(0))) {
+      tz.sign = value === "+".charCodeAt(0) ? 1 : -1;
+      tok = toks[++at];
+      value = tok.value;
       if (tok.tag === __date_T_NUMBER && tok.length === 2 * __date_FieldDigits) {
-        t.at++;
-        var min = tok.value % __date_FieldScale, hour = (tok.value - min) / __date_FieldScale;
+        at++;
+        var min = value % __date_FieldScale, hour = (value - min) / __date_FieldScale;
         if (hour >= __date_HoursPerDay || min >= __date_MinutesPerHour) return INVALID;
         tz.hour = hour;
         tz.minute = min;
       } else {
-        if (tok.tag !== __date_T_NUMBER || tok.length !== __date_FieldDigits || tok.value >= __date_HoursPerDay) return INVALID;
-        t.at++;
-        tz.hour = tok.value;
-        tok = toks[t.at];
+        if (tok.tag !== __date_T_NUMBER || tok.length !== __date_FieldDigits || value >= __date_HoursPerDay) return INVALID;
+        at++;
+        tz.hour = value;
+        tok = toks[at];
         if (tok.tag !== __date_T_SYMBOL || tok.value !== ":".charCodeAt(0)) return INVALID;
-        tok = toks[++t.at];
-        if (tok.tag !== __date_T_NUMBER || tok.length !== __date_FieldDigits || tok.value >= __date_MinutesPerHour) return INVALID;
-        t.at++;
-        tz.minute = tok.value;
+        tok = toks[++at];
+        value = tok.value;
+        if (tok.tag !== __date_T_NUMBER || tok.length !== __date_FieldDigits || value >= __date_MinutesPerHour) return INVALID;
+        at++;
+        tz.minute = value;
       }
     }
-    if (toks[t.at].tag !== __date_T_END) return INVALID;
+    if (toks[at].tag !== __date_T_END) return INVALID;
   }
+  t.at = at;
   if (tz.hour === __date_kNone && time.index === 0) __date_tzSet(tz, 0);
   day.iso = true;
   return { tag: __date_T_END, length: 0, value: -1 };
@@ -450,66 +416,70 @@ function __date_parseFields(s) {
   var day = { comp: [0, 0, 0], index: 0, namedMonth: __date_kNone, iso: false };
   var token = __date_parseES5(t, day, time, tz);
   if (token.tag === __date_T_INVALID) return null;
-  var hasReadNumber = day.index !== 0;
-  while (token.tag !== __date_T_END) {
-    var next = toks[t.at];
-    if (token.tag === __date_T_NUMBER) {
+  var hasReadNumber = day.index !== 0, at = t.at, tag = token.tag;
+  while (tag !== __date_T_END) {
+    var value = token.value, next = toks[at], nextTag = next.tag, nextValue = next.value;
+    if (tag === __date_T_NUMBER) {
       hasReadNumber = true;
-      var n = token.value;
-      var colon = next.tag === __date_T_SYMBOL && next.value === ":".charCodeAt(0);
-      var dot = next.tag === __date_T_SYMBOL && next.value === ".".charCodeAt(0);
-      if (colon || dot) next = toks[++t.at];
+      var colon = nextTag === __date_T_SYMBOL && nextValue === ":".charCodeAt(0);
+      var dot = nextTag === __date_T_SYMBOL && nextValue === ".".charCodeAt(0);
+      if (colon || dot) {
+        next = toks[++at];
+        nextTag = next.tag;
+        nextValue = next.value;
+      }
       if (colon) {
-        if (next.tag === __date_T_SYMBOL && next.value === ":".charCodeAt(0)) {
-          t.at++;
+        if (nextTag === __date_T_SYMBOL && nextValue === ":".charCodeAt(0)) {
+          at++;
           if (time.index !== 0) return null;
-          __date_timeAdd(time, n);
+          __date_timeAdd(time, value);
           __date_timeAdd(time, 0);
         } else {
-          if (!__date_timeAdd(time, n)) return null;
-          if (next.tag === __date_T_SYMBOL && next.value === ".".charCodeAt(0)) t.at++;
+          if (!__date_timeAdd(time, value)) return null;
+          if (nextTag === __date_T_SYMBOL && nextValue === ".".charCodeAt(0)) at++;
         }
-      } else if (dot && __date_timeExpecting(time, n)) {
-        __date_timeAdd(time, n);
-        if (next.tag !== __date_T_NUMBER) return null;
-        t.at++;
+      } else if (dot && __date_timeExpecting(time, value)) {
+        __date_timeAdd(time, value);
+        if (nextTag !== __date_T_NUMBER) return null;
+        at++;
         var ms = __date_readMilliseconds(next);
         if (ms < 0) return null;
         __date_timeAddFinal(time, ms);
-      } else if (tz.hour !== __date_kNone && tz.minute === __date_kNone && n >= 0 && n < __date_MinutesPerHour) {
-        tz.minute = n;
-      } else if (__date_timeExpecting(time, n)) {
-        __date_timeAddFinal(time, n);
-        if (next.tag !== __date_T_END && next.tag !== __date_T_WS && !(next.tag === __date_K_TZ && next.length === 1 && next.value === 0) &&
-          !(next.tag === __date_T_SYMBOL && (next.value === "-".charCodeAt(0) || next.value === "+".charCodeAt(0)))) return null;
+      } else if (tz.hour !== __date_kNone && tz.minute === __date_kNone && value >= 0 && value < __date_MinutesPerHour) {
+        tz.minute = value;
+      } else if (__date_timeExpecting(time, value)) {
+        __date_timeAddFinal(time, value);
+        if (nextTag !== __date_T_END && nextTag !== __date_T_WS && !(nextTag === __date_K_TZ && next.length === 1 && nextValue === 0) &&
+          !(nextTag === __date_T_SYMBOL && (nextValue === "-".charCodeAt(0) || nextValue === "+".charCodeAt(0)))) return null;
       } else {
-        if (!__date_dayAdd(day, n)) return null;
-        if (next.tag === __date_T_SYMBOL && next.value === "-".charCodeAt(0)) t.at++;
+        if (!__date_dayAdd(day, value)) return null;
+        if (nextTag === __date_T_SYMBOL && nextValue === "-".charCodeAt(0)) at++;
       }
-    } else if (token.tag >= 0) {
-      var type = token.tag, value = token.value;
-      if (type === __date_K_AMPM && time.index !== 0) {
+    } else if (tag >= 0) {
+      if (tag === __date_K_AMPM && time.index !== 0) {
         time.hourOffset = value;
-      } else if (type === __date_K_MONTH) {
+      } else if (tag === __date_K_MONTH) {
         day.namedMonth = value;
-        if (next.tag === __date_T_SYMBOL && next.value === "-".charCodeAt(0)) t.at++;
-      } else if (type === __date_K_TZ && hasReadNumber) {
+        if (nextTag === __date_T_SYMBOL && nextValue === "-".charCodeAt(0)) at++;
+      } else if (tag === __date_K_TZ && hasReadNumber) {
         __date_tzSet(tz, value);
       } else {
         if (hasReadNumber) return null;
-        if (next.tag === __date_T_NUMBER) return null;
+        if (nextTag === __date_T_NUMBER) return null;
       }
-    } else if (token.tag === __date_T_SYMBOL && (token.value === "-".charCodeAt(0) || token.value === "+".charCodeAt(0)) &&
+    } else if (tag === __date_T_SYMBOL && (value === "-".charCodeAt(0) || value === "+".charCodeAt(0)) &&
       ((tz.hour === 0 && tz.minute === 0) || time.index !== 0)) {
-      tz.sign = token.value === "-".charCodeAt(0) ? -1 : 1;
+      tz.sign = value === "-".charCodeAt(0) ? -1 : 1;
       var num = 0, length = 0;
-      if (next.tag === __date_T_NUMBER) {
+      if (nextTag === __date_T_NUMBER) {
         length = next.length;
-        num = next.value;
-        next = toks[++t.at];
+        num = nextValue;
+        next = toks[++at];
+        nextTag = next.tag;
+        nextValue = next.value;
       }
       hasReadNumber = true;
-      if (next.tag === __date_T_SYMBOL && next.value === ":".charCodeAt(0)) {
+      if (nextTag === __date_T_SYMBOL && nextValue === ":".charCodeAt(0)) {
         tz.hour = num;
         tz.minute = __date_kNone;
       } else if (length >= 1 && length <= __date_FieldDigits) {
@@ -521,10 +491,12 @@ function __date_parseFields(s) {
       } else {
         return null;
       }
-    } else if (token.tag === __date_T_SYMBOL && (token.value === "-".charCodeAt(0) || token.value === "+".charCodeAt(0) || token.value === ")".charCodeAt(0)) && hasReadNumber) {
+    } else if (tag === __date_T_SYMBOL && (value === "-".charCodeAt(0) || value === "+".charCodeAt(0) || value === ")".charCodeAt(0)) && hasReadNumber) {
       return null;
     }
-    token = __date_tnext(t);
+    token = toks[at];
+    tag = token.tag;
+    if (tag !== __date_T_END) at++;
   }
   var out = [0, 0, 0, 0, 0, 0, 0, 0];
   if (!__date_dayWrite(day, out) || !__date_timeWrite(time, out) || !__date_tzWrite(tz, out)) return null;
