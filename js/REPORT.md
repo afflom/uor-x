@@ -103,8 +103,9 @@ alike give the same answer whatever their fuel).
 - **Tables are loaded only when used.** The Unicode tables are
   functions that return their text, so the prelude's top level neither
   decodes them nor builds their strings. A table keyed by code point is cut
-  into chunks of the square root of its record count (the size that makes one
-  lookup's decoding least) and a chunk is decoded when a lookup first reaches it.
+  into chunks of the square root of its count of numbers (the size that makes one
+  lookup's decoding least), a chunk is decoded when a lookup first reaches it,
+  and a lookup's binary search over sorted starts is native (`__lastAtMost`).
 - **Times.** Every program starts from the JavaScript root's checkpoint (the
   prelude's realm and the whole library decoded), and a library body loads in
   place, so a program is one request. All 181 agree; the median program takes
@@ -112,8 +113,8 @@ alike give the same answer whatever their fuel).
   are `numberformat/03` (8.2 s; 144 s on the morning of 7 Dec), `numberformat/04`
   (7.7 s) and `unicode/04` (6.3 s; 22 minutes before sessions). The heap, the arrays'
   and strings' Braun trees, core's body lookup and IEEE arithmetic, and
-  JavaScript's ratio rounding, UTF-8 decoding and key matching, shortest digits, string slices, property-trie leaves
-  and Braun trees built from lists, and the answer's string literals run as guest jets (`docs/runtime.md`).
+  JavaScript's ratio rounding, UTF-8 decoding and key matching, shortest digits, string slices, property-trie walks and
+  insertions and Braun trees built from lists, and the answer's string literals run as guest jets (`docs/runtime.md`).
 
 ## No linear structures on the hot paths
 

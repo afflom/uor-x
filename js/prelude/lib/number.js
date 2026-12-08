@@ -185,9 +185,10 @@ function __number_toRadix(value, radix) {
   if (negative) value = -value;
   var integer = Math.floor(value);
   var fraction = value - integer;
-  var delta = 0.5 * (__number_nextDouble(value) - value);
-  if (!(delta >= __number_MIN_VALUE)) delta = __number_MIN_VALUE;
   var frac = "";
+  // a fraction below delta has no digits, and delta is at least MIN_VALUE: an integer's needs no nextDouble
+  var delta = fraction > 0 ? 0.5 * (__number_nextDouble(value) - value) : __number_MIN_VALUE;
+  if (!(delta >= __number_MIN_VALUE)) delta = __number_MIN_VALUE;
   if (fraction >= delta) {
     frac = ".";
     do {
@@ -210,6 +211,8 @@ function __number_toRadix(value, radix) {
       }
     } while (fraction >= delta);
   }
+  // below 2^53 the division is exact: the integer's own digits
+  if (integer < __number_TWO_P) return (negative ? "-" : "") + __radixDigits(integer, radix) + frac;
   var zeros = 0;
   for (var quotient = integer / radix; quotient >= __number_TWO_P; quotient = integer / radix) {
     integer = quotient;

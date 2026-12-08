@@ -56,7 +56,14 @@ Rules for prelude code:
 - Exact decimal conversion (native, on the model's naturals; the shim
   defines them on BigInts): `__decimalExponent(x)` gives floor(log10(x))
   for x finite and > 0; `__decimalDigits(x, s)` gives the decimal digits of
-  x * 10^s rounded half up, for an integer s.
+  x * 10^s rounded half up, for an integer s. `__radixDigits(n, radix)`
+  gives the digits of a safe integer n >= 0 in a radix from 2 to 36
+  (0-9, then a-z).
+- Natives for the prelude's hot loops (the shim defines them in JavaScript):
+  `__isSpace(c)`, whether the code unit c is ECMA-262 WhiteSpace or
+  LineTerminator; `__lastAtMost(a, x)`, the last index of the sorted array
+  of numbers a whose element is at most x, or -1 (a binary search);
+  `__codeUnits(s)`, the code units of the string s as an array of numbers.
 - Programs and the prelude must be deterministic. Anything that reads the
   clock, randomness, or the environment is a host call:
   `__host("name", args...)` (native; it stops the run with an effect naming

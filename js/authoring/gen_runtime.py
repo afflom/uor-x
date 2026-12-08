@@ -191,12 +191,18 @@ D(definition("keyMatches", [("vs", LV), ("key", LN)], "Bool",
              recursive="vs"))
 
 
+def crit_fields(head, z, o, rest):
+    """an inner node of head (its place and threshold), children z and o, then the fields rest (its mask)"""
+    return f"(ctor {V}.tuple (cons {head} (cons {z} (cons {o} {rest}))))"
+
+
 def crit_node(j, th, z, o, m):
-    return f"(ctor {V}.tuple (cons (ctor {V}.int {j} false {th}) (cons {z} (cons {o} (cons {nat_value(m)} (nil {V}))))))"
+    """the inner node branching on bit mask m of unit j, at threshold th"""
+    return crit_fields(f"(ctor {V}.int {j} false {th})", z, o, f"(cons {nat_value(m)} (nil {V}))")
 
 
 def crit_inner(t, body, default):
-    """body with j, th, z, o bound to the fields of inner node t (fs3 its mask); default otherwise"""
+    """body with j, th, z, o bound to the fields of inner node t (p its head, fs3 the fields after o); default otherwise"""
     return match(t, V, {"tuple": (["fs"], match("fs", "List", {"cons": (["p", "fs1"], match("p", V, {"int": (["j", "sg", "th"],
                  match("fs1", "List", {"cons": (["z", "fs2"], match("fs2", "List", {"cons": (["o", "fs3"], body)}, default=default))}, default=default))}, default=default))}, default=default))}, default=default)
 
@@ -227,16 +233,21 @@ D(definition("critOf", [("vs", LV), ("key", LN), ("i", "Nat")], "Crit",
              match("vs", "List", {"nil": ([], "(let b : Nat := (critUnit key i); (critAt i b (critSpan b 0 b 1)))"),
                                    "cons": (["h", "t"], "(let a : Nat := ((bitsOf h) + 1); (let b : Nat := (critUnit key i); (if (a =? b) then (critOf t key (i + 1)) else (critAt i a (critSpan (a + b) a b 1)))))")}),
              recursive="vs"))
-# the new key's leaf hangs off at bit c, on the side of its own bit there
-D(definition("critSplit", [("t", V), ("key", LN), ("c", "Crit"), ("leaf", V)], V,
-             f"(let j : Nat := (project c place); (let th : Nat := (project c threshold); (if {crit_side('key', 'j', 'th')} then {crit_node('j', 'th', 't', 'leaf', '(project c mask)')} else {crit_node('j', 'th', 'leaf', 't', '(project c mask)')})))"))
-# insert below the nodes whose bit comes before c (they are ordered along a path)
-D(definition("critInsert", [("fuel", "Nat"), ("t", V), ("key", LN), ("c", "Crit"), ("leaf", V)], V,
+# the new key's leaf hangs off at bit (place, threshold) of the node maskValue
+# marks, on the side of the key's own bit there, t on the other
+D(definition("critSplit", [("t", V), ("key", LN), ("place", "Nat"), ("threshold", "Nat"), ("maskValue", V), ("leaf", V)], V,
+             f"(let head : {V} := (ctor {V}.int place false threshold); (if {crit_side('key', 'place', 'threshold')} then {crit_fields('head', 't', 'leaf', '(cons maskValue (nil %s))' % V)} else {crit_fields('head', 'leaf', 't', '(cons maskValue (nil %s))' % V)}))"))
+# insert below the nodes whose bit comes before (place, mask) (they are
+# ordered along a path); a node on the way keeps its other fields as they are
+D(definition("critInsert", [("fuel", "Nat"), ("t", V), ("key", LN), ("place", "Nat"), ("mask", "Nat"), ("threshold", "Nat"), ("maskValue", V), ("leaf", V)], V,
              "(match fuel\n    | Nat.zero => t\n    | Nat.succ r => "
-             + crit_inner("t", "(let m : Nat := (natOf (nthOr fs 3)); (if (((project c place) <? j) || (((project c place) =? j) && (m <? (project c mask)))) then (critSplit t key c leaf) else "
-                          f"(if {crit_side('key', 'j', 'th')} then {crit_node('j', 'th', 'z', '(critInsert r o key c leaf)', 'm')} else {crit_node('j', 'th', '(critInsert r z key c leaf)', 'o', 'm')})))",
-                          "(critSplit t key c leaf)")
+             + crit_inner("t", "(let m : Nat := (natOf (nthOr fs 3)); (if ((place <? j) || ((place =? j) && (m <? mask))) then (critSplit t key place threshold maskValue leaf) else "
+                          f"(if {crit_side('key', 'j', 'th')} then {crit_fields('p', 'z', '(critInsert r o key place mask threshold maskValue leaf)', 'fs3')} else {crit_fields('p', '(critInsert r z key place mask threshold maskValue leaf)', 'o', 'fs3')})))",
+                          "(critSplit t key place threshold maskValue leaf)")
              + ")", recursive="fuel"))
+# the new key's leaf in t at bit c
+D(definition("critAdd", [("fuel", "Nat"), ("t", V), ("key", LN), ("c", "Crit"), ("leaf", V)], V,
+             f"(critInsert fuel t key (project c place) (project c mask) (project c threshold) {nat_value('(project c mask)')} leaf)"))
 # drop a key that is in t: its leaf's parent gives way to the sibling
 D(definition("trieDrop", [("fuel", "Nat"), ("t", V), ("key", LN)], V,
              "(match fuel\n    | Nat.zero => t\n    | Nat.succ r => "
@@ -266,7 +277,7 @@ D(definition("propsAdd", [("ps", V), ("e", V), ("index", V)], V,
              "(let n : Nat := (propsNext ps); (mkProps (n + 1) ((propsLive ps) + 1) (Js.Values::btSet (n + 1) (propsEntries ps) n e) index))"))
 D(definition("propsPut", [("ps", V), ("key", LN), ("e", V)], V,
              match("(propLeaf ps key)", V, {"adt": (["tag", "d", "fs"], "(if (keyMatches fs key) then (let i : Nat := (project d magnitude); (mkProps (propsNext ps) (propsLive ps) (Js.Values::btSet (i + 1) (propsEntries ps) i e) (propsIndex ps))) "
-                                                    "else (propsAdd ps e (critInsert ((propsNext ps) + 1) (propsIndex ps) key (critOf fs key 0) (critLeafOf key (propsNext ps)))))")},
+                                                    "else (propsAdd ps e (critAdd ((propsNext ps) + 1) (propsIndex ps) key (critOf fs key 0) (critLeafOf key (propsNext ps)))))")},
                    default="(propsAdd ps e (critLeafOf key (propsNext ps)))")))
 # the live entries in insertion order
 D(definition("liveEntries", [("vs", LV)], LV,
@@ -995,6 +1006,36 @@ builtin("__decimalDigits", lets([("s", "Nat", f"(primNumber {ARG(1)})"),
                                  ("k", "Nat", f"({F}floatToNat (Js.Constants::exponentBits) (Js.Constants::fractionBits) (Js.Constants::integerBits) ({F}floatAbs (Js.Constants::exponentBits) (Js.Constants::fractionBits) s))"),
                                  ("down", "Bool", f"({F}floatNegative (Js.Constants::exponentBits) (Js.Constants::fractionBits) s)")],
         done(f"(jsString ({N}scaledDigits (primNumber {ARG(0)}) (if down then 0 else k) (if down then k else 0)))")))
+# a safe integer's digits in a radix from 2 to 36, for the prelude's toString(radix) (prelude/lib/number.js): its
+# glyphs, 0-9 then a-z, as V8's DoubleToRadixCString writes an integer below 2^53, on the model's naturals; one
+# digit for each bit at most
+D(definition("digitGlyph", [("d", "Nat")], "Nat",
+             "(if (d <? (Js.Constants::decimalBase)) then ((Js.Constants::codeZero) + d) else ((Js.Constants::codeLowerA) + (prim subtract d (Js.Constants::decimalBase) : Nat)))"))
+D(definition("radixGlyphs", [("fuel", "Nat"), ("n", "Nat"), ("radix", "Nat"), ("acc", LN)], LN,
+             f"(match fuel\n    | Nat.zero => acc\n    | Nat.succ r => (let digit : {LN} := (cons (digitGlyph (prim remainder n radix 0 : Nat)) acc); (if (n <? radix) then digit else (radixGlyphs r (prim quotient n radix 0 : Nat) radix digit))))",
+             recursive="fuel"))
+NAT_OF = lambda bits: f"({F}floatToNat (Js.Constants::exponentBits) (Js.Constants::fractionBits) (Js.Constants::integerBits) {bits})"
+builtin("__radixDigits", lets([("n", "Nat", NAT_OF(f"(primNumber {ARG(0)})"))], done(f"(jsString (radixGlyphs (({N}bitLength n) + 1) n {NAT_OF(f'(primNumber {ARG(1)})')} (nil Nat)))")))
+# the last index of a sorted array of numbers whose element is at most x, or -1: a binary search over the indices lo
+# to hi - 1, for the prelude's Unicode tables (prelude/lib/unicode.js); one halving for each bit of the count at most
+D(definition("atMost", [("a", "Nat"), ("x", "Nat")], "Bool",
+             match(f"({N}numberLess x a)", "Option", {"none": ([], "false"), "some": (["below"], "(not below)")})))
+D(definition("lastAtMost", [("fuel", "Nat"), ("es", V), ("lo", "Nat"), ("hi", "Nat"), ("x", "Nat"), ("found", V)], V,
+             "(match fuel\n    | Nat.zero => found\n    | Nat.succ r => (if (hi <=? lo) then found else (let mid : Nat := (prim quotient (lo + hi) 2 0 : Nat); "
+             f"(if (atMost (primNumber (elemAt es mid)) x) then (lastAtMost r es (mid + 1) hi x (jsNumber ({N}fromNat mid))) else (lastAtMost r es lo mid x found)))))",
+             recursive="fuel"))
+builtin("__lastAtMost", done(f"(if ((kindOf {ARG(0)}) =? (Js.Constants::kindObject)) then "
+                             f"(let es : {V} := (project (objAt store (addrOf {ARG(0)})) elements); (let n : Nat := (elemsCount es); "
+                             f"(lastAtMost (({N}bitLength n) + 1) es 0 n (primNumber {ARG(1)}) (jsNumber (Js.Constants::minusOneBits))))) "
+                             "else (jsNumber (Js.Constants::minusOneBits)))"))
+# a string's code units as an array of numbers, for the prelude's scanners (prelude/lib/date.js), which read them
+# by index rather than by a charCodeAt call each
+D(definition("unitNumbers", [("cs", LN)], LV,
+             match("cs", "List", {"nil": ([], f"(nil {V})"), "cons": (["h", "t"], f"(cons (jsNumber ({N}fromNat h)) (unitNumbers t))")}), recursive="cs"))
+builtin("__codeUnits", f"(makeArrayFrom store (unitNumbers (codesOf {ARG(0)})))")
+# whether a code unit is ECMA-262 WhiteSpace or LineTerminator (Js.Number::isSpaceCode), for the prelude's trimming
+# and parsing; a number that is not a code unit is not
+builtin("__isSpace", lets([("bits", "Nat", f"(primNumber {ARG(0)})"), ("k", "Nat", NAT_OF("bits"))], done(f"(jsBool ((({N}fromNat k) =? bits) && ({N}isSpaceCode k)))")))
 # a host operation (clock, randomness, environment): __host is a function
 # object over the body js/host (Js.Lower), whose Callee.host call stops the
 # run with Outcome.effect "js" for Verdant to answer; it has no native body

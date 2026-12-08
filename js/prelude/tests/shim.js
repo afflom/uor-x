@@ -59,3 +59,30 @@ function __decimalExponent(x) {
   while (atLeast(e + 1)) e++;
   return e;
 }
+// ECMA-262 WhiteSpace and LineTerminator (the model's Js.Number::isSpaceCode): TAB, LF, VT, FF, CR, SPACE, the
+// other Space_Separator code points (U+00A0, U+1680, U+2000..U+200A, U+202F, U+205F, U+3000), LS, PS and ZWNBSP
+function __isSpace(c) {
+  return (c >= "\t".charCodeAt(0) && c <= "\r".charCodeAt(0)) || c === " ".charCodeAt(0) || c === "\u00a0".charCodeAt(0) ||
+    c === "\u1680".charCodeAt(0) || (c >= "\u2000".charCodeAt(0) && c <= "\u200a".charCodeAt(0)) || c === "\u2028".charCodeAt(0) ||
+    c === "\u2029".charCodeAt(0) || c === "\u202f".charCodeAt(0) || c === "\u205f".charCodeAt(0) || c === "\u3000".charCodeAt(0) ||
+    c === "\ufeff".charCodeAt(0);
+}
+// a safe integer's digits in a radix from 2 to 36 (the model's radixGlyphs)
+var __shim_toString = Number.prototype.toString;
+function __radixDigits(n, radix) { return __shim_toString.call(n, radix); }
+// the last index of a sorted array of numbers whose element is at most x, or -1 (the model's lastAtMost)
+function __lastAtMost(a, x) {
+  var lo = 0, hi = a.length;
+  while (lo < hi) {
+    var mid = Math.floor((lo + hi) / 2);
+    if (a[mid] <= x) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo - 1;
+}
+// a string's code units as an array of numbers (the model's unitNumbers)
+function __codeUnits(s) {
+  var out = [];
+  for (var i = 0; i < s.length; i++) out.push(s.charCodeAt(i));
+  return out;
+}

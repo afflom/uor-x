@@ -17,36 +17,38 @@
 var __date_SLOT = __symbolPrivate("DateValue");
 var __date_hasOwn = Object.prototype.hasOwnProperty;
 // ECMA-262 21.4.1.3: msPerSecond, SecondsPerMinute, MinutesPerHour, HoursPerDay
-var __date_msPerSecond = 1000, __date_SecondsPerMinute = 60, __date_MinutesPerHour = 60, __date_HoursPerDay = 24;
-var __date_SecondsPerHour = __date_SecondsPerMinute * __date_MinutesPerHour;
-var __date_msPerMinute = __date_msPerSecond * __date_SecondsPerMinute;
-var __date_msPerHour = __date_msPerMinute * __date_MinutesPerHour;
-var __date_kMsPerDay = __date_msPerHour * __date_HoursPerDay;
+const __date_msPerSecond = 1000, __date_SecondsPerMinute = 60, __date_MinutesPerHour = 60, __date_HoursPerDay = 24;
+const __date_SecondsPerHour = __date_SecondsPerMinute * __date_MinutesPerHour;
+const __date_msPerMinute = __date_msPerSecond * __date_SecondsPerMinute;
+const __date_msPerHour = __date_msPerMinute * __date_MinutesPerHour;
+const __date_kMsPerDay = __date_msPerHour * __date_HoursPerDay;
 // ECMA-262 21.4.1.1: a time value is within 10^8 days of the epoch
-var __date_kMaxTimeInMs = 100000000 * __date_kMsPerDay;
+const __date_kMaxTimeInMs = 100000000 * __date_kMsPerDay;
 // V8: a local time may be up to 30 days further out before ToUTC
-var __date_kMaxTimeBeforeUTCInMs = __date_kMaxTimeInMs + 30 * __date_kMsPerDay;
+const __date_kMaxTimeBeforeUTCInMs = __date_kMaxTimeInMs + 30 * __date_kMsPerDay;
 // V8's Smi::kMaxValue (31-bit Smis)
 var __date_kSmiMax = __intPow(2, 31) - 1;
 // V8's DateCache::MakeDay: outside these a day is NaN; kYearDelta shifts years
 // to a positive range whose start is a 400-year cycle boundary
-var __date_kMinYear = -1000000, __date_kMaxYear = 1000000;
-var __date_kMinMonth = -10000000, __date_kMaxMonth = 10000000;
-var __date_kYearDelta = 399999;
+const __date_kMinYear = -1000000, __date_kMaxYear = 1000000;
+const __date_kMinMonth = -10000000, __date_kMaxMonth = 10000000;
+const __date_kYearDelta = 399999;
 var __date_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 var __date_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 var __date_TZNAME = "Coordinated Universal Time";
 // the proleptic Gregorian calendar: 365 days a year, a leap day every 4
 // years but every 100, yet every 400; the epoch is 1970-01-01, a Thursday
-var __date_DaysPerYear = 365, __date_LeapCycle = 4, __date_Century = 100, __date_Era = 400;
-var __date_EpochYear = 1970, __date_EpochWeekday = __date_WEEKDAYS.indexOf("Thu");
+const __date_DaysPerYear = 365, __date_LeapCycle = 4, __date_Century = 100, __date_Era = 400;
+const __date_EpochYear = 1970;
+var __date_EpochWeekday = __date_WEEKDAYS.indexOf("Thu");
 var __date_MonthsPerYear = __date_MONTHS.length, __date_DaysPerWeek = __date_WEEKDAYS.length;
 // ECMA-262 MakeFullYear: years 0 to 99 are 1900 to 1999; a parsed date's
 // two-digit year below half a century is the next century's (V8's DayComposer)
-var __date_TwoDigitYearBase = 1900, __date_TwoDigitYearLast = 99, __date_TwoDigitYearPivot = __date_Century / 2;
+const __date_TwoDigitYearBase = 1900, __date_TwoDigitYearLast = 99;
+var __date_TwoDigitYearPivot = __date_Century / 2;
 // fields as the formats write them (ECMA-262 21.4.4.41, 21.4.1.32): two
 // digits, years four (six when expanded), milliseconds three
-var __date_FieldDigits = 2, __date_YearDigits = 4, __date_ExpandedYearDigits = 6;
+const __date_FieldDigits = 2, __date_YearDigits = 4, __date_ExpandedYearDigits = 6;
 var __date_MsDigits = String(__date_msPerSecond - 1).length;
 
 // ------------------------------------------------------------ arithmetic --
@@ -78,6 +80,13 @@ var __date_DaysPer4Years = __date_LeapCycle * __date_DaysPerYear + 1;
 var __date_DaysPerCentury = __date_Century * __date_DaysPerYear + __date_Century / __date_LeapCycle - 1;
 var __date_DaysPerEra = __date_Era * __date_DaysPerYear + __date_Era / __date_LeapCycle - __date_Era / __date_Century + 1;
 
+// the days before a year shifted by kYearDelta, from the shifted year 0; the
+// epoch's year's is kBaseDay
+function __date_daysFromShiftedYear(yd) {
+  return __date_DaysPerYear * yd + __date_idiv(yd, __date_LeapCycle) - __date_idiv(yd, __date_Century) + __date_idiv(yd, __date_Era);
+}
+var __date_kBaseDay = __date_daysFromShiftedYear(__date_EpochYear + __date_kYearDelta);
+
 // V8's MakeDay
 function __date_makeDay(year, month, date) {
   if (__date_kMinYear <= year && year <= __date_kMaxYear && __date_kMinMonth <= month && month <= __date_kMaxMonth && __date_isFinite(date)) {
@@ -88,9 +97,8 @@ function __date_makeDay(year, month, date) {
       m += __date_MonthsPerYear;
       y -= 1;
     }
-    var yd = y + __date_kYearDelta, base = __date_EpochYear + __date_kYearDelta;
-    var kBaseDay = __date_DaysPerYear * base + __date_idiv(base, __date_LeapCycle) - __date_idiv(base, __date_Century) + __date_idiv(base, __date_Era);
-    var dayFromYear = __date_DaysPerYear * yd + __date_idiv(yd, __date_LeapCycle) - __date_idiv(yd, __date_Century) + __date_idiv(yd, __date_Era) - kBaseDay;
+    var yd = y + __date_kYearDelta;
+    var dayFromYear = __date_daysFromShiftedYear(yd) - __date_kBaseDay;
     if (__date_irem(y, __date_LeapCycle) !== 0 || (__date_irem(y, __date_Century) === 0 && __date_irem(y, __date_Era) !== 0)) dayFromYear += __date_DAY_FROM_MONTH[m];
     else dayFromYear += __date_DAY_FROM_MONTH_LEAP[m];
     return dayFromYear - 1 + __date_toInteger(date);
@@ -171,16 +179,10 @@ function __date_breakDown(t) {
 // A port of V8's DateParser. Characters are read as code units; code 0
 // (and the end) is the end of input, as in V8.
 
-// ECMA-262 WhiteSpace (TAB, VT, FF, SPACE, NBSP, ZWNBSP and the other
-// Space_Separator code points) and LineTerminator (LF, CR, LS, PS)
-function __date_isWhiteSpace(c) {
-  return c === "\t".charCodeAt(0) || c === "\v".charCodeAt(0) || c === "\f".charCodeAt(0) || c === " ".charCodeAt(0) ||
-    c === "\u00a0".charCodeAt(0) || c === "\u1680".charCodeAt(0) || (c >= "\u2000".charCodeAt(0) && c <= "\u200a".charCodeAt(0)) ||
-    c === "\u202f".charCodeAt(0) || c === "\u205f".charCodeAt(0) || c === "\u3000".charCodeAt(0) || c === "\ufeff".charCodeAt(0);
-}
-
-function __date_isWhiteSpaceOrLT(c) {
-  return __date_isWhiteSpace(c) || c === "\n".charCodeAt(0) || c === "\r".charCodeAt(0) || c === "\u2028".charCodeAt(0) || c === "\u2029".charCodeAt(0);
+// a unit of a word: from "A" up, and no ECMA-262 WhiteSpace, which is
+// __isSpace (native) but LineTerminator; from "A" up those are LS and PS
+function __date_isWordUnit(c) {
+  return c >= "A".charCodeAt(0) && (!__isSpace(c) || c === "\u2028".charCodeAt(0) || c === "\u2029".charCodeAt(0));
 }
 
 var __date_kNone = __date_kSmiMax; // V8's kNone
@@ -201,7 +203,7 @@ var __date_KEYWORDS = __date_MONTHS.map((m, i) => [m.toLowerCase(), __date_K_MON
 // V8's KeywordTable::Lookup compares a word's first kPrefixLength code units
 // (lowered, zero past its end); a longer word matches only a month. The table
 // is keyed by those units, so a word finds its keyword in one lookup.
-var __date_kPrefixLength = 3;
+const __date_kPrefixLength = 3;
 function __date_prefixKey(p0, p1, p2) {
   return String.fromCharCode(p0, p1, p2);
 }
@@ -218,90 +220,80 @@ function __date_token(tag, length, value) {
   return { tag: tag, length: length, value: value };
 }
 
-function __date_reader(s) {
-  var r = { s: s, index: 0, ch: 0 };
-  __date_next(r);
-  return r;
-}
-
-function __date_next(r) {
-  r.ch = r.index < r.s.length ? r.s.charCodeAt(r.index) : 0;
-  r.index++;
-}
-
-function __date_isDigit(c) {
-  return c >= "0".charCodeAt(0) && c <= "9".charCodeAt(0);
-}
 // V8's DateParser: a numeral keeps its first kMaxSignificantDigits digits
-var __date_kMaxSignificantDigits = 9;
+const __date_kMaxSignificantDigits = 9;
 
-function __date_scan(r) {
-  var pre = r.index;
-  var ch = r.ch;
-  if (ch === 0) return __date_token(__date_T_END, 0, -1);
-  if (__date_isDigit(ch)) {
-    var n = 0, i = 0;
-    while (r.ch === "0".charCodeAt(0)) __date_next(r);
-    while (__date_isDigit(r.ch)) {
-      if (i < __date_kMaxSignificantDigits) n = n * 10 + r.ch - "0".charCodeAt(0);
-      i++;
-      __date_next(r);
+// V8's DateStringTokenizer, run over the whole string at once: a token
+// depends on the text alone, never on the parser, so the parser reads the
+// same tokens from the list. Code 0 is the end of input, as in V8, and so is
+// the end of the string: the units read are the string's, then a code 0.
+function __date_tokens(s) {
+  var units = __codeUnits(s + "\u0000"), tokens = [], i = 0, ch = units[0];
+  while (ch !== 0) {
+    var pre = i;
+    if (ch >= "0".charCodeAt(0) && ch <= "9".charCodeAt(0)) {
+      var n = 0, digits = 0;
+      while (ch === "0".charCodeAt(0)) ch = units[++i];
+      while (ch >= "0".charCodeAt(0) && ch <= "9".charCodeAt(0)) {
+        if (digits < __date_kMaxSignificantDigits) n = n * 10 + ch - "0".charCodeAt(0);
+        digits++;
+        ch = units[++i];
+      }
+      tokens.push(__date_token(__date_T_NUMBER, i - pre, n));
+    } else if (ch === ":".charCodeAt(0) || ch === "-".charCodeAt(0) || ch === "+".charCodeAt(0) || ch === ".".charCodeAt(0) || ch === ")".charCodeAt(0)) {
+      tokens.push(__date_token(__date_T_SYMBOL, 1, ch));
+      ch = units[++i];
+    } else if (__date_isWordUnit(ch)) {
+      var p0 = 0, p1 = 0, p2 = 0;
+      while (__date_isWordUnit(ch)) {
+        var lower = ch | ("a".charCodeAt(0) - "A".charCodeAt(0)); // V8: ch | 32, ASCII's case bit
+        if (i === pre) p0 = lower;
+        else if (i === pre + 1) p1 = lower;
+        else if (i === pre + 2) p2 = lower;
+        ch = units[++i];
+      }
+      var len = i - pre, kw = __date_KEYWORD_OF[__date_prefixKey(p0, p1, p2)];
+      if (kw !== undefined && (len <= __date_kPrefixLength || kw[1] === __date_K_MONTH)) tokens.push(__date_token(kw[1], len, kw[2]));
+      else tokens.push(__date_token(__date_K_INVALID, len, 0));
+    } else if (__isSpace(ch)) {
+      tokens.push(__date_token(__date_T_WS, 1, -1));
+      ch = units[++i];
+    } else if (ch === "(".charCodeAt(0)) {
+      var balance = 0;
+      do {
+        if (ch === ")".charCodeAt(0)) --balance;
+        else if (ch === "(".charCodeAt(0)) ++balance;
+        ch = units[++i];
+      } while (balance > 0 && ch !== 0);
+      tokens.push(__date_token(__date_T_UNKNOWN, 1, -1));
+    } else {
+      tokens.push(__date_token(__date_T_UNKNOWN, 1, -1));
+      ch = units[++i];
     }
-    return __date_token(__date_T_NUMBER, r.index - pre, n);
   }
-  if (ch === ":".charCodeAt(0) || ch === "-".charCodeAt(0) || ch === "+".charCodeAt(0) || ch === ".".charCodeAt(0) || ch === ")".charCodeAt(0)) {
-    __date_next(r);
-    return __date_token(__date_T_SYMBOL, 1, ch);
-  }
-  if (ch >= "A".charCodeAt(0) && !__date_isWhiteSpace(ch)) {
-    var len = 0, p0 = 0, p1 = 0, p2 = 0;
-    while (r.ch >= "A".charCodeAt(0) && !__date_isWhiteSpace(r.ch)) {
-      var lower = r.ch | ("a".charCodeAt(0) - "A".charCodeAt(0)); // V8: ch | 32, ASCII's case bit
-      if (len === 0) p0 = lower;
-      else if (len === 1) p1 = lower;
-      else if (len === 2) p2 = lower;
-      len++;
-      __date_next(r);
-    }
-    var kw = __date_KEYWORD_OF[__date_prefixKey(p0, p1, p2)];
-    if (kw !== undefined && (len <= __date_kPrefixLength || kw[1] === __date_K_MONTH)) return __date_token(kw[1], len, kw[2]);
-    return __date_token(__date_K_INVALID, len, 0);
-  }
-  if (__date_isWhiteSpaceOrLT(ch)) {
-    __date_next(r);
-    return __date_token(__date_T_WS, r.index - pre, -1);
-  }
-  if (ch === "(".charCodeAt(0)) {
-    var balance = 0;
-    do {
-      if (r.ch === ")".charCodeAt(0)) --balance;
-      else if (r.ch === "(".charCodeAt(0)) ++balance;
-      __date_next(r);
-    } while (balance > 0 && r.ch !== 0);
-    return __date_token(__date_T_UNKNOWN, 1, -1);
-  }
-  __date_next(r);
-  return __date_token(__date_T_UNKNOWN, 1, -1);
+  tokens.push(__date_token(__date_T_END, 0, -1));
+  return tokens;
 }
 
+// the parser's place in the tokens: past the last, the end of input again
 function __date_tokenizer(s) {
-  var r = __date_reader(s);
-  return { r: r, nextTok: __date_scan(r) };
+  return { tokens: __date_tokens(s), at: 0 };
 }
 function __date_tnext(t) {
-  var result = t.nextTok;
-  t.nextTok = __date_scan(t.r);
-  return result;
+  var tok = t.tokens[t.at];
+  if (tok.tag !== __date_T_END) t.at++;
+  return tok;
 }
 function __date_tpeek(t) {
-  return t.nextTok;
+  return t.tokens[t.at];
 }
 function __date_isSymbol(tok, c) {
   return tok.tag === __date_T_SYMBOL && tok.value === c;
 }
 function __date_tskip(t, c) {
-  if (__date_isSymbol(t.nextTok, c)) {
-    t.nextTok = __date_scan(t.r);
+  var tok = t.tokens[t.at];
+  if (tok.tag === __date_T_SYMBOL && tok.value === c) {
+    t.at++;
     return true;
   }
   return false;

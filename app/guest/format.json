@@ -20,7 +20,7 @@
       ],
       "operation": [
         { "group": "prism-code", "names": ["subtract", "multiply", "quotient", "remainder", "to_nat", "to_int", "equal", "append", "length", "index", "slice", "compare_bytes", "negate", "checked_add", "checked_subtract", "checked_multiply", "checked_negate", "checked_quotient", "checked_convert", "bit_and", "bit_or", "bit_xor", "bit_not", "shift_left", "shift_right", "utf8_encode", "utf8_decode", "sha256", "sha512"] },
-        { "group": "uor-x", "names": ["power", "bits", "cells_get", "cells_set", "bt_get", "bt_set", "find_body", "float_add", "float_sub", "float_mul", "float_div", "float_round", "pow2", "float_sign", "float_emax", "float_inf", "float_mag", "float_field", "round_ratio", "utf8_units", "key_matches", "shortest_go", "units_in", "crit_leaf", "bt_of", "lex_string"] }
+        { "group": "uor-x", "names": ["power", "bits", "cells_get", "cells_set", "bt_get", "bt_set", "find_body", "float_add", "float_sub", "float_mul", "float_div", "float_round", "pow2", "float_sign", "float_emax", "float_inf", "float_mag", "float_field", "round_ratio", "utf8_units", "key_matches", "shortest_go", "units_in", "crit_leaf", "bt_of", "lex_string", "crit_insert"] }
       ]
     }
   },

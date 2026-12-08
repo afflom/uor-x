@@ -7,7 +7,8 @@
 // The data is in prelude/lib/unicode-tables.js (global __unicode_data),
 // generated from node by prelude/tools/gen-unicode-tables.mjs; load it
 // BEFORE this file. Tables are decoded lazily, on first use, and a table
-// keyed by code point a chunk at a time: the chunk a lookup reaches.
+// keyed by code point a chunk at a time: the chunk a lookup reaches. A
+// lookup finds its run or chunk among sorted starts with __lastAtMost (native).
 
 // ------------------------------------------------------------ decoding --
 
@@ -54,18 +55,6 @@ function __unicode_ranges(s) {
   }
   return t;
 }
-// index of the last start <= c, or -1
-function __unicode_find(starts, c) {
-  var lo = 0, hi = starts.length - 1, r = -1;
-  while (lo <= hi) {
-    var mid = Math.floor((lo + hi) / 2);
-    if (starts[mid] <= c) {
-      r = mid;
-      lo = mid + 1;
-    } else hi = mid - 1;
-  }
-  return r;
-}
 // a table in chunks (gen-unicode-tables.mjs): the function of
 // __unicode_data that gives its text, the gaps between the chunks' first
 // keys and then each chunk's text, which decode reads as a whole table. The
@@ -82,7 +71,7 @@ function __unicode_chunk(T, k) {
     for (var j = 0; j < start.length; j++) start[j] = prev = prev + +start[j];
     T.start = start;
   }
-  var i = __unicode_find(T.start, k);
+  var i = __lastAtMost(T.start, k);
   if (i < 0) return null;
   if (T.decoded[i] === undefined) T.decoded[i] = T.decode(T.text[i + 1]);
   return T.decoded[i];
@@ -96,7 +85,7 @@ function __unicode_entry(T, k) {
 function __unicode_inRanges(T, c) {
   var t = __unicode_chunk(T, c);
   if (t === null) return false;
-  var i = __unicode_find(t.start, c);
+  var i = __lastAtMost(t.start, c);
   return i >= 0 && c <= t.end[i];
 }
 
@@ -130,7 +119,7 @@ function __unicode_mapCp(runTable, multi, c) {
   if (m !== undefined) return m;
   var runs = __unicode_chunk(runTable, c);
   if (runs === null) return null;
-  var i = __unicode_find(runs.start, c);
+  var i = __lastAtMost(runs.start, c);
   if (i >= 0 && c <= runs.end[i] && (c - runs.start[i]) % runs.stride[i] === 0) return __unicode_fromCp(c + runs.delta[i]);
   return null;
 }
@@ -405,7 +394,7 @@ function __unicode_norm() {
 function __unicode_ccc(N, c) {
   var t = __unicode_chunk(N.ccc, c);
   if (t === null) return 0;
-  var i = __unicode_find(t.start, c);
+  var i = __lastAtMost(t.start, c);
   return i >= 0 && c <= t.end[i] ? t.rank[i] : 0;
 }
 // Hangul syllables are composed and decomposed arithmetically, by the

@@ -48,8 +48,8 @@ any other path.
      powers and bit lengths, its heap (a Braun tree of cells) and its lookup of a body by path; core's IEEE
      arithmetic (`float_add`, `float_sub`, `float_mul`, `float_div`, `float_round` and the format's constants,
      generic in the format's `e` and `m`, `app/guest/src/float.rs`); JavaScript's arrays and strings (Braun
-     trees of tuples, and their building from a list), its ratio rounding, UTF-8 decoding and property-key
-     matching; and the facets' writing of a string literal (Facets.Text lexString). Each reproduces its
+     trees of tuples, and their building from a list), its ratio rounding, UTF-8 decoding, property-key
+     matching and the property trie's walk and insertion; and the facets' writing of a string literal (Facets.Text lexString). Each reproduces its
      definition's value for every input, and is checked against the model on random inputs. A jet may take, after
      the arguments, constructor tags, field numbers, the model's own constants, or the model's own definitions
      applied to its arguments (`extra`; the float jets take their rounding widths so), so the guest holds none of

@@ -954,35 +954,153 @@ fn key_matches(vs: &V, key: &V, int: u32) -> V {
     }
 }
 
+/// A key's unit at `place` as the crit-bit trie reads it: its code plus one, zero past the key's end.
+fn crit_unit(key: &V, place: &V) -> V {
+    match small(place).and_then(|at| usize::try_from(at).ok()).and_then(|at| item(key, at)) {
+        Some(code) => plus(&code, &V::Num(1)),
+        None => V::Num(0),
+    }
+}
+
+/// An inner node of the crit-bit trie, as Js.Runtime reads it: a `Value.tuple` whose fields begin
+/// `Value.int place _ threshold`, then the zero and the one child; the fields after them (the mask) follow.
+struct Inner {
+    head: V,
+    place: V,
+    threshold: V,
+    zero: V,
+    one: V,
+    rest: V,
+}
+
+impl Inner {
+    /// The inner node `t` is, or none; `tuple` and `int` are the tags of `Value.tuple` and `Value.int`.
+    fn of(t: &V, tuple: u32, int: u32) -> Option<Inner> {
+        const PLACE: usize = 0;
+        let fields = match t {
+            V::Ctor(tag, parts) if *tag == tuple => &parts[0],
+            _ => return None,
+        };
+        match fields {
+            V::Ctor(LIST_CONS, head) => match (&head[0], &head[1]) {
+                (V::Ctor(tag, bit), V::Ctor(LIST_CONS, zero)) if *tag == int => match &zero[1] {
+                    V::Ctor(LIST_CONS, one) => Some(Inner {
+                        head: head[0].clone(),
+                        place: bit[PLACE].clone(),
+                        threshold: bit[INT_MAGNITUDE].clone(),
+                        zero: zero[0].clone(),
+                        one: one[0].clone(),
+                        rest: one[1].clone(),
+                    }),
+                    _ => None,
+                },
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// The node again with children `zero` and `one`, its head and the fields after them as they were.
+    fn with(&self, zero: V, one: V, tuple: u32) -> V {
+        ctor(tuple, [before(&[self.head.clone(), zero, one], self.rest.clone())])
+    }
+
+    /// Whether `key` takes the one side here: its unit at the node's place is at least the threshold.
+    fn one_side(&self, key: &V) -> bool {
+        at_most(&self.threshold, &crit_unit(key, &self.place))
+    }
+}
+
 /// `crit_leaf` (uor-x's jet of Js.Runtime critLeaf): the node of the crit-bit trie `t` that `key`'s units lead to, at
-/// most `fuel` inner nodes down. An inner node is a `Value.tuple` whose fields begin `Value.int place _ threshold`,
-/// then the zero and the one child; it leads to the one child when the key's unit at `place` (its code plus one, zero
-/// past the key's end) is at least `threshold`. Any other value, or the node where the fuel runs out, is where the walk
-/// ends. `tuple` and `int` are the tags of `Value.tuple` and `Value.int`, whose first field is the place.
+/// most `fuel` inner nodes down (Inner): it leads to the one child when the key's unit at the node's place is at
+/// least its threshold. Any other value, or the node where the fuel runs out, is where the walk ends. `tuple` and
+/// `int` are the tags of `Value.tuple` and `Value.int`.
 fn crit_leaf(fuel: &V, t: &V, key: &V, tuple: u32, int: u32) -> V {
-    const PLACE: usize = 0;
     let (mut fuel, mut t) = (fuel.clone(), t.clone());
     loop {
         fuel = match spend(&fuel) {
             Some(rest) => rest,
             None => return t,
         };
-        let fields = match &t {
-            V::Ctor(tag, parts) if *tag == tuple => parts[0].clone(),
-            _ => return t,
+        t = match Inner::of(&t, tuple, int) {
+            Some(inner) if inner.one_side(key) => inner.one,
+            Some(inner) => inner.zero,
+            None => return t,
         };
-        let next = match (item(&fields, 0), item(&fields, 1), item(&fields, 2)) {
-            (Some(V::Ctor(tag, bit)), Some(zero), Some(one)) if tag == int => {
-                let unit = match small(&bit[PLACE]).and_then(|at| usize::try_from(at).ok()).and_then(|at| item(key, at)) {
-                    Some(code) => plus(&code, &V::Num(1)),
-                    None => V::Num(0),
-                };
-                if at_most(&bit[INT_MAGNITUDE], &unit) { one } else { zero }
-            }
-            _ => return t,
-        };
-        t = next;
     }
+}
+
+/// The constructor tags and the field a crit-bit insertion reads and builds, which the program passes after the
+/// call's own arguments (app/host/program.mjs JETS `extra`): `Value.tuple`, `Value.int` and `Value.adt`, and the
+/// number of `Signed`'s field `magnitude`.
+struct CritShapes {
+    tuple: u32,
+    int: u32,
+    adt: u32,
+    magnitude: u32,
+}
+
+impl CritShapes {
+    fn of(given: &[V]) -> CritShapes {
+        match given {
+            [tuple, int, adt, magnitude, ..] => CritShapes { tuple: tag(tuple), int: tag(int), adt: tag(adt), magnitude: tag(magnitude) },
+            _ => trap(),
+        }
+    }
+
+    /// Js.Runtime natOf: a `Value.adt`'s discriminant's magnitude, zero for any other value or none.
+    fn nat_of(&self, v: Option<V>) -> V {
+        match v {
+            Some(V::Ctor(tag, parts)) if tag == self.adt => field(&parts[1], self.magnitude),
+            _ => V::Num(0),
+        }
+    }
+}
+
+/// `crit_insert` (uor-x's jet of Js.Runtime critInsert): the crit-bit trie `t` with `leaf`, the new key `key`'s, hung
+/// off at the bit of `place` with mask `mask` and `threshold`. The walk goes down the inner nodes (Inner) whose bit
+/// comes first: a lower place, or the same place and a mask not below `mask`, to the side `key` takes. Where it stops
+/// (any other value, or a node of a later bit) the new node (critSplit) takes in what was there: `Value.int place
+/// false threshold`, then that and the leaf on the sides the key's unit at `place` gives, then `mask_value`. Where
+/// the fuel runs out the subtree stays as it is. Each node on the way is built again with the new child, its head
+/// and the fields after its children as they were. A node's mask is its fourth field read as natOf reads it.
+fn crit_insert(fuel: &V, t: &V, key: &V, place: &V, mask: &V, threshold: &V, mask_value: &V, leaf: &V, shapes: &CritShapes) -> V {
+    const MASK: usize = 3;
+    let (mut fuel, mut t) = (fuel.clone(), t.clone());
+    // The nodes walked through, each with whether the walk took its one child.
+    let mut path: Vec<(Inner, bool)> = Vec::new();
+    let mut built = loop {
+        fuel = match spend(&fuel) {
+            Some(rest) => rest,
+            None => break t,
+        };
+        let inner = match Inner::of(&t, shapes.tuple, shapes.int) {
+            Some(inner) => inner,
+            None => break crit_split(t, key, place, threshold, mask_value, leaf, shapes),
+        };
+        let node_mask = match &t {
+            V::Ctor(_, parts) => shapes.nat_of(item(&parts[0], MASK)),
+            _ => trap(),
+        };
+        if below(place, &inner.place) || (equal(place, &inner.place) && below(&node_mask, mask)) {
+            break crit_split(t, key, place, threshold, mask_value, leaf, shapes);
+        }
+        let one = inner.one_side(key);
+        t = if one { inner.one.clone() } else { inner.zero.clone() };
+        path.push((inner, one));
+    };
+    while let Some((inner, one)) = path.pop() {
+        built = if one { inner.with(inner.zero.clone(), built, shapes.tuple) } else { inner.with(built, inner.one.clone(), shapes.tuple) };
+    }
+    built
+}
+
+/// Js.Runtime critSplit: the inner node of the bit of `place` and `threshold` that holds `t` and `leaf`, the leaf on
+/// the side of `key`'s own bit there, then `mask_value`.
+fn crit_split(t: V, key: &V, place: &V, threshold: &V, mask_value: &V, leaf: &V, shapes: &CritShapes) -> V {
+    let head = ctor(shapes.int, [place.clone(), V::Bool(false), threshold.clone()]);
+    let (zero, one) = if at_most(threshold, &crit_unit(key, place)) { (t, leaf.clone()) } else { (leaf.clone(), t) };
+    ctor(shapes.tuple, [list(&[head, zero, one, mask_value.clone()])])
 }
 
 /// The UTF-8 constants Js.Values utf8Units reads, in the order JETS `extra` passes them.
@@ -1644,6 +1762,7 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         operation::KEY_MATCHES => key_matches(&v[0], &v[1], tag(&given(v, 2))),
         operation::SHORTEST_GO => shortest_go(&v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &Decimal::of(&v[6..])),
         operation::CRIT_LEAF => crit_leaf(&v[0], &v[1], &v[2], tag(&given(v, 3)), tag(&given(v, 4))),
+        operation::CRIT_INSERT => crit_insert(&v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &CritShapes::of(&v[8..])),
         operation::UNITS_IN => units_in(&v[0], &v[1], &v[2], &v[3], &Shapes::of(&v[4..]), tag(&given(v, 6))),
         _ => trap(),
     }

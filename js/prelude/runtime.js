@@ -213,15 +213,8 @@ __define(String.prototype, "repeat", function (n) {
   for (var i = 0; i < n; i++) out = out + this;
   return out;
 });
-// ECMA-262 WhiteSpace and LineTerminator: TAB, LF, VT, FF, CR, SPACE, the
-// other Space_Separator code points (U+00A0, U+1680, U+2000..U+200A, U+202F,
-// U+205F, U+3000), LS, PS and ZWNBSP, as Unicode writes them
-function __isSpace(c) {
-  return (c >= "\t".charCodeAt(0) && c <= "\r".charCodeAt(0)) || c === " ".charCodeAt(0) || c === "\u00a0".charCodeAt(0) ||
-    c === "\u1680".charCodeAt(0) || (c >= "\u2000".charCodeAt(0) && c <= "\u200a".charCodeAt(0)) || c === "\u2028".charCodeAt(0) ||
-    c === "\u2029".charCodeAt(0) || c === "\u202f".charCodeAt(0) || c === "\u205f".charCodeAt(0) || c === "\u3000".charCodeAt(0) ||
-    c === "\ufeff".charCodeAt(0);
-}
+// __isSpace(c), whether the code unit c is ECMA-262 WhiteSpace or
+// LineTerminator, is native (Js.Number::isSpaceCode)
 __define(String.prototype, "trim", function () {
   var lo = 0, hi = this.length;
   while (lo < hi && __isSpace(this.charCodeAt(lo))) lo++;

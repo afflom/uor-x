@@ -13,8 +13,10 @@
 // of each chunk (as gaps), then each chunk's text. A lookup decodes the
 // starts and the one chunk its key falls in, the first time it reaches it,
 // so a run decodes what it looks up, not the whole table. That is the
-// starts' numbers and one chunk's records, least when both are the square
-// root of the records' number: the size of a chunk. Each chunk is encoded
+// starts' numbers and one chunk's numbers, least when both are the square
+// root of the table's count of numbers: a chunk holds as many records as
+// give it that many numbers, at the table's numbers per record (the lookup
+// itself is a native binary search, __lastAtMost). Each chunk is encoded
 // on its own (gaps and deltas from zero), so a chunk decodes as a whole
 // table does.
 //
@@ -45,7 +47,8 @@ const isSur = (c) => c >= 0xd800 && c <= 0xdfff;
 // a table of records (in the order of their keys) as chunks: the gaps
 // between the chunks' first keys, then each chunk as encode writes it
 function chunked(records, keyOf, encode) {
-  const size = Math.ceil(Math.sqrt(records.length));
+  const numbers = records.length && encode(records).split(SEP).length - 1;
+  const size = Math.max(1, Math.round(Math.sqrt(numbers) * records.length / numbers));
   const chunks = [];
   for (let i = 0; i < records.length; i += size) chunks.push(records.slice(i, i + size));
   let starts = "", prev = 0;

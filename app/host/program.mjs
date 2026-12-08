@@ -34,7 +34,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:222c2c4c1c735bd2ece62484163420654c7408bd1ddff63a7ada63b8f23d1be4",
+  kappa: "blake3:ebf1be1b017358c4b82ecff9aba1ca63ca2b323994f3222799c05ff97984d039",
 });
 
 /** The evaluator guest's bytes, admitted only when they have the pinned κ. */
@@ -162,7 +162,10 @@ const LEXICAL = ["quote", "backslash", "percent", "deleteControl", "controlCount
  * to the leaf a key leads to, which takes the tags of a tuple and of `Value.int`. `bt_of` is Js.Values btOf, the
  * Braun tree of a list (every string and array the model builds from its items), which takes the tags of a tuple and
  * of the unit. `lex_string` is Facets.Text lexString, a byte string as a LexLean string literal (every answer's
- * text), escapeFrom's escapes and all, which takes the Facets.Text constants it reads.
+ * text), escapeFrom's escapes and all, which takes the Facets.Text constants it reads. `crit_insert` is Js.Runtime
+ * critInsert, a new key's leaf hung off a property store's crit-bit trie (critSplit) below the nodes whose bit comes
+ * first, which takes the tags of a tuple, of `Value.int` and of `Value.adt`, and the number of the field `magnitude`
+ * (a node's mask, as natOf reads it).
  */
 export const JETS = Object.freeze({
   ...Object.fromEntries(Object.entries(PRISM_JETS).map(([digest, op]) => [digest, { op, order: [0] }])),
@@ -193,6 +196,7 @@ export const JETS = Object.freeze({
   "blake3:eae4cdfae0b6329c0245f95b3dd1a4b65892173877dc9dbc7a96c6c222808021": { op: "crit_leaf", order: [0, 1, 2], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.int" }], name: "UorXJs.Js.Runtime::critLeaf" },
   "blake3:c8b526e06b9f3c727ea54f582320c0fec8f4052282b6ed44a8b0293f462cd4a0": { op: "bt_of", order: [0, 1], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::btOf" },
   "blake3:6b5fd44c0122affbd06918ddc8a38646cf359830c968a0fed43d0efa0ab26b9f": { op: "lex_string", order: [0], extra: LEXICAL, name: "UorXFacets.Facets.Text::lexString" },
+  "blake3:1be450410fb6bce31c2a78de07b84467d1d9b160203b1220e2f9331b65389dfc": { op: "crit_insert", order: [0, 1, 2, 3, 4, 5, 6, 7], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.int" }, { module: "UorXCore.Syntax", name: "Value.adt" }, { field: "magnitude" }], name: "UorXJs.Js.Runtime::critInsert" },
 });
 // The definitions uor-x's own jets name: a program that calls one whose closure no longer has its pinned digest is
 // refused, so a change to one is seen, held to `power`, and pinned again, never run slowly unnoticed.
