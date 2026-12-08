@@ -65,3 +65,21 @@ workspace root): `../examples/graph.mjs embed` makes that layout.
 `../fixtures/link.sh` writes the package's fixtures and module graphs; `../fixtures/check.sh`
 embeds core-bool and walk with `--uorust` and compares them with UORust's
 own output by `cmp`.
+
+    uorx-mir register [--markdown]
+    uorx-mir register-gen src/mir
+
+`register` (`src/register.rs`, docs/completeness.md C1) prints the Rust
+register: every construct a package's MIR can contain at the pinned
+toolchain, with its source and lowering status, as JSON, or with
+`--markdown` as `../REGISTER.md` is written (a test keeps that file
+current). The constructs are MIR's kinds (`src/mir/spec.rs`), core's
+intrinsics (`src/mir/intrinsics.rs`) and rustc's lang items
+(`src/mir/lang_items.rs`). Each enum is matched exhaustively, so a construct
+a new toolchain adds fails the build until it is registered.
+`register-gen` (`src/register_gen.rs`) writes the last two. It fetches
+`library/core/src/intrinsics/` (the root module and every module it
+declares) and `compiler/rustc_hir/src/lang_items.rs` from rust-lang/rust at
+the toolchain's tag with curl, records each file's SHA-256 in the generated
+header, and reads them with syn: the `#[rustc_intrinsic]` items, and
+`language_item_table!`'s rows by its matcher's grammar.

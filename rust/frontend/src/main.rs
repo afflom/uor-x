@@ -33,7 +33,16 @@ const USAGE: &str = "usage:
       linked with the --link libraries and the crates before it; the library
       bodies they reach as RustLibrary/B<hex>; and in <out-dir> modules.json
       (each crate's bodies, imports and library bodies, the program's
-      parameters, the entry's tests) and structure.json (the entry's).";
+      parameters, the entry's tests) and structure.json (the entry's).
+  uorx-mir register [--markdown]
+      Print the Rust register: every construct a package's MIR can contain
+      (MIR's kinds, core's intrinsics, rustc's lang items), each with its
+      source and lowering status, as JSON; with --markdown as
+      rust/REGISTER.md is written.
+  uorx-mir register-gen <dir>
+      Fetch rustc's intrinsics and lang item table at the pinned toolchain's
+      tag and write <dir>/intrinsics.rs and <dir>/lang_items.rs
+      (rust/frontend/src/mir).";
 
 /// The stack the embedding runs on: rustc's own (rustc_interface's
 /// `DEFAULT_STACK_SIZE`, the stack rustc compiles on). syn parses the
@@ -179,6 +188,25 @@ fn run(args: &[String]) -> Result<(), String> {
                 );
             }
             println!("modules: entry {}, {} tests; in {} and {}", graph.entry, graph.tests.len(), src.display(), out);
+            Ok(())
+        }
+        Some("register") => {
+            match &args[1..] {
+                [] => println!("{}", uorx_mir::register::json()),
+                [flag] if flag == "--markdown" => print!("{}", uorx_mir::register::markdown()),
+                _ => return Err(USAGE.into()),
+            }
+            Ok(())
+        }
+        Some("register-gen") => {
+            let [dir] = &args[1..] else {
+                return Err(USAGE.into());
+            };
+            let g = uorx_mir::register_gen::generate(&PathBuf::from(dir))?;
+            println!(
+                "register-gen: {} intrinsics from {} sources, {} lang items; in {dir}",
+                g.intrinsics, g.intrinsic_sources, g.lang_items
+            );
             Ok(())
         }
         _ => Err(USAGE.into()),

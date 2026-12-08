@@ -20,6 +20,8 @@ mod lift;
 mod mir;
 mod model;
 mod project;
+pub mod register;
+pub mod register_gen;
 pub mod structure;
 pub mod vectors;
 
