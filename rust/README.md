@@ -97,6 +97,19 @@ With `--uorust` the front end writes UORust's own form instead;
 `fixtures/check.sh` compares that with `uorust embed`'s output byte for
 byte.
 
+### Open work: running walk's bodies
+
+walk is UORust's mir-path crate, a fixture for lifting. Nothing in it calls
+its bodies with values, and the vectors give arguments to scalar parameters
+only, so its 17 bodies with a non-scalar parameter stop at their first read
+of an argument (the ub rows in `fixtures/REPORT.md`). Running them with real
+arguments needs three things the Rust model does not have yet:
+
+* slice and string arguments resident in memory, built in a caller's locals
+  and borrowed, so iterators and pointer offsets over them work;
+* a byte-level `&str`, so `str` methods (`trim`, `is_empty`) can read one;
+* values built by calls, such as a `BTreeSet<String>` with members.
+
 ## Proof scopes
 
 Like Verdant Engine's own split configs, the package has three LexLean

@@ -14,9 +14,11 @@ library body lowered when a run first calls it.
 
 * core-bool: UORust tests/fixtures/core (generic bool methods), which is
   core itself, run with no arguments.
-* walk: UORust tests/fixtures/mir-path, with core and alloc linked; bodies with
-  non-scalar parameters run with no arguments, so most stop at their first
-  read of an argument they were not given.
+* walk: UORust tests/fixtures/mir-path, with core and alloc linked. It is a
+  lifting fixture: nothing in the crate calls its bodies with values, so a
+  body with a non-scalar parameter is not run with arguments and stops at its
+  first read of one (the ub rows). What running them needs is open work; see
+  ../README.md, "Open work".
 * corpus: inputs/corpus/src/lib.rs, bodies written for this check, boundary-value inputs.
 * accept: inputs/accept, a unit with its own tests (below).
 
