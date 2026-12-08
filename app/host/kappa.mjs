@@ -15,9 +15,10 @@
 // by κ: what a run reads is named by the root, whatever code made it, so a change to the encoding or the link
 // re-addresses the root and everything kept under it. The guest is then run by prism-code's runtime
 // (`compileGuest`, `runGuest`), the runtime Verdant Engine vendors.
+import { readdirSync, readFileSync } from "node:fs";
 import { CHECKPOINT_CONTRACT, canonicalJson, compileGuest, grantOf, kappa, readState, restoreState, runGuest, runStep } from "prism-code";
 import { journey } from "./prism.mjs";
-import { encodeProgram, evaluatorBytes, sessionOf } from "./program.mjs";
+import { encodeProgram, EVALUATOR, evaluatorBytes, sessionOf } from "./program.mjs";
 import { linkGuest, STATELESS_CONTRACT } from "./link.mjs";
 
 export const OBJECT_SCHEMA = "uor-x/kappa-object/1";
@@ -58,6 +59,17 @@ export function remember(store, inputs, bytes) {
   store.bind(keyOf(inputs), store.put(bytes));
   return bytes;
 }
+
+// The code that makes a root's program and guests from its objects: every file of app/host and app/guest, by κ. That
+// is this module's readBack, host/program.mjs encodeProgram with what it reads (host/octet.mjs, app/guest/format.json),
+// host/link.mjs, and package-lock.json, which pins the prism-code whose model-eval.mjs and model-guest.mjs they call.
+// A program and a guest are kept under it (`link`), so a change to any of that code makes them again, and one that
+// leaves their bytes as they were leaves the root, and everything kept under its guests, as it was.
+const CODE_FOLDERS = ["./", "../guest/"];
+const CODE = kappa(json(Object.fromEntries(CODE_FOLDERS.flatMap((folder) => {
+  const at = new URL(folder, import.meta.url);
+  return readdirSync(at, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => [`${folder}${e.name}`, kappa(readFileSync(new URL(e.name, at)))]);
+}))));
 
 /**
  * What a unit's answer is a function of (host/verdant.mjs `answer`), and so its least fuel (host/check.mjs
@@ -135,10 +147,11 @@ function groups(names, edges) {
  * application. `sources` is the sources the root records, or a function from the names of the modules the root
  * reaches to them. The objects are read back and linked (`link`), and the root names the program and the guests
  * by κ. `fold: false` makes a root whose program folds no call at link (host/program.mjs encodeProgram),
- * so the guest evaluates every call: an equation's root (host/equations.mjs). Returns `{ root, objects, kappaOf }`:
+ * so the guest evaluates every call: an equation's root (host/equations.mjs). `worlds` names the worlds the root
+ * serves (`link`; `SESSION_ONLY` for a root run only in sessions). Returns `{ root, objects, kappaOf }`:
  * `root` the root's κ, `objects` how many objects the root reaches, `kappaOf` each definition's object κ by qualified name.
  */
-export function storeModel(snapshot, store, { name, sources = [], fold = true } = {}) {
+export function storeModel(snapshot, store, { name, sources = [], fold = true, worlds = null } = {}) {
   const program = modelProgram(snapshot);
   const { declared } = program.reach;
   const modules = new Map(snapshot.modules.map((m) => [m.name, m]));
@@ -191,11 +204,14 @@ export function storeModel(snapshot, store, { name, sources = [], fold = true } 
     schema: ROOT_SCHEMA,
     name,
     ...reaches,
-    ...link(reaches, store, fold),
+    ...link(reaches, store, { fold, worlds }),
     sources: Object.fromEntries(read.map(({ path, bytes }) => [path, store.put(bytes)])),
   };
   return { root: store.put(json(root)), objects: new Set(kappaOf.values()).size, kappaOf };
 }
+
+/** The worlds of a root run only in a session (`settledState`): storeModel links its checkpoint world's guest alone. */
+export const SESSION_ONLY = Object.freeze([CHECKPOINT_CONTRACT]);
 
 /** A LexLean list term of `items`, each of type `element`. */
 export const listTerm = (items, element) => items.reduceRight((tail, head) => ({ kind: "cons", head, tail }), { kind: "nil", element });
@@ -287,20 +303,34 @@ export function snapshotOf(label, store) {
 /**
  * Link what a root `reaches` (its snapshot, application, entry and session, by κ in `store`): its objects read back
  * (`readBack`), encoded as the evaluator guest's program (host/program.mjs encodeProgram, `fold` as storeModel takes
- * it) and attached to the pinned evaluator guest for each world the root serves (host/link.mjs linkGuest): the
- * stateless world, and the checkpoint world (hologram:guest/core-wasm@3) when it has a session. Everything is put
- * into `store`, and the root's parts that name it are returned: `{ evaluator, program: { bytes, tables }, guests }`,
- * `tables` encodeProgram's tables (what a value the guest gives back names) and `guests` each world's guest by contract.
+ * it) and attached to the pinned evaluator guest for each of `worlds` (host/link.mjs linkGuest): by default the
+ * stateless world, and the checkpoint world (hologram:guest/core-wasm@3) when it has a session; a root run only in
+ * sessions (an equation's) names the checkpoint world alone. Everything is put into `store`, and the root's parts that
+ * name it are returned: `{ evaluator, program: { bytes, tables }, guests }`, `tables` encodeProgram's tables (what a
+ * value the guest gives back names) and `guests` each world's guest by contract. The program is a pure function of
+ * what the root reaches, `fold` and the code (`CODE`), and a guest of the evaluator, the program, its world and the
+ * code, so each is kept under those and made only when the store lacks it.
  */
-function link(reaches, store, fold) {
-  const evaluator = evaluatorBytes();
-  const { bytes, ...tables } = encodeProgram(readBack(reaches, store).snapshot, { fold });
-  const worlds = [STATELESS_CONTRACT, ...(reaches.session ? [CHECKPOINT_CONTRACT] : [])];
-  return {
-    evaluator: store.put(evaluator),
-    program: { bytes: store.put(bytes), tables: store.put(json(tables)) },
-    guests: Object.fromEntries(worlds.map((contract) => [contract, store.put(linkGuest(evaluator, bytes, contract))])),
+function link(reaches, store, { fold, worlds }) {
+  const served = worlds ?? [STATELESS_CONTRACT, ...(reaches.session ? [CHECKPOINT_CONTRACT] : [])];
+  if (served.includes(CHECKPOINT_CONTRACT) && !reaches.session) throw new Error(`a root with no session serves no world ${CHECKPOINT_CONTRACT}`);
+  const encoding = { of: "program", code: CODE, reaches, fold };
+  const kept = recall(store, encoding);
+  let program = kept && parse(kept);
+  if (!program) {
+    const { bytes, ...tables } = encodeProgram(readBack(reaches, store).snapshot, { fold });
+    program = { bytes: store.put(bytes), tables: store.put(json(tables)) };
+    remember(store, encoding, json(program));
+  }
+  const guestFor = (contract) => {
+    const linking = { of: "guest", code: CODE, evaluator: EVALUATOR.kappa, program: program.bytes, contract };
+    if (!recall(store, linking)) {
+      store.put(evaluatorBytes());
+      remember(store, linking, linkGuest(evaluatorBytes(), held(store, program.bytes, "program"), contract));
+    }
+    return store.bound(keyOf(linking));
   };
+  return { evaluator: EVALUATOR.kappa, program, guests: Object.fromEntries(served.map((contract) => [contract, guestFor(contract)])) };
 }
 
 /**

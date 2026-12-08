@@ -37,11 +37,15 @@ export const EVALUATOR = Object.freeze({
   kappa: "blake3:15c497fbb26c2542e988f9571b88eacfb925bd988968d7e3952e86d46fcd753c",
 });
 
-/** The evaluator guest's bytes, admitted only when they have the pinned κ. */
+let admitted = null;
+/** The evaluator guest's bytes, admitted only when they have the pinned κ: read and checked once. */
 export function evaluatorBytes() {
-  const bytes = new Uint8Array(readFileSync(EVALUATOR.file));
-  if (kappa(bytes) !== EVALUATOR.kappa) throw new Error(`${EVALUATOR.file.pathname} is not the pinned evaluator guest ${EVALUATOR.kappa}: run tools/guest.sh`);
-  return bytes;
+  if (!admitted) {
+    const bytes = new Uint8Array(readFileSync(EVALUATOR.file));
+    if (kappa(bytes) !== EVALUATOR.kappa) throw new Error(`${EVALUATOR.file.pathname} is not the pinned evaluator guest ${EVALUATOR.kappa}: run tools/guest.sh`);
+    admitted = bytes;
+  }
+  return admitted;
 }
 
 /**

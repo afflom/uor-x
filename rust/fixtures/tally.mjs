@@ -22,7 +22,7 @@
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { programOf, sessionModule, settledState, storeModel } from "../../app/host/kappa.mjs";
+import { programOf, sessionModule, SESSION_ONLY, settledState, storeModel } from "../../app/host/kappa.mjs";
 import { snapshot, WORKSPACE } from "../../app/host/model.mjs";
 import { stateValues } from "../../app/host/equations.mjs";
 import { folderStore } from "../../app/host/verdant.mjs";
@@ -55,7 +55,8 @@ const own = sessionModule({
   step: leanName(MEASURE),
 });
 const started = Date.now();
-const { root } = storeModel({ ...model, modules: [...model.modules, own] }, store, { name: TALLY });
+// The tally's root is only run in a session (settledState).
+const { root } = storeModel({ ...model, modules: [...model.modules, own] }, store, { name: TALLY, worlds: SESSION_ONLY });
 
 const state = await settledState(root, store);
 

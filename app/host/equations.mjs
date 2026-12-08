@@ -20,7 +20,7 @@
 // The state's bytes (app/guest/src/state.rs) write each distinct value once, so an equation holds exactly when its
 // two sides are written at one position: the guest's own equality of values. Every equation whose sides differ is
 // listed with both values (host/term.mjs value), and the command exits 1.
-import { listTerm, programOf, sessionModule, settledState, storeModel } from "./kappa.mjs";
+import { listTerm, programOf, sessionModule, settledState, SESSION_ONLY, storeModel } from "./kappa.mjs";
 import { snapshot } from "./model.mjs";
 import { BYTE_BITS } from "./octet.mjs";
 import { FORMAT, magicOf, numbered } from "./program.mjs";
@@ -145,7 +145,8 @@ export async function checkEquations(model, root, store) {
     if (byName.has(own.name)) { out.push({ ...t, refused: `the model has a module ${own.name}, the name its check takes` }); continue; }
     let root;
     try {
-      root = storeModel({ ...model, modules: [...modules, own] }, store, { name: `${t.module}::${t.name}`, fold: false }).root;
+      // The root is run only in a session (settledState).
+      root = storeModel({ ...model, modules: [...modules, own] }, store, { name: `${t.module}::${t.name}`, fold: false, worlds: SESSION_ONLY }).root;
     } catch (error) {
       out.push({ ...t, refused: `it does not link: ${error.message}` });
       continue;
