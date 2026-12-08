@@ -639,8 +639,6 @@ native("js.ushr", with_num("(toNumberBits store a)", "x", with_num("(toNumberBit
 native("js.neg", with_num("(toNumberBits store a)", "x", done(f"(jsNumber ({F}floatNeg (Js.Constants::exponentBits) (Js.Constants::fractionBits) x))")))
 native("js.toNumber", with_num("(toNumberBits store a)", "x", done("(jsNumber x)")))
 native("js.toNumeric", with_num("(toNumberBits store a)", "x", done("(jsNumber x)")))
-native("js.increment", done(f"(jsNumber ({F}floatAdd (Js.Constants::exponentBits) (Js.Constants::fractionBits) (bitsOf a) (Js.Constants::oneBits)))"))
-native("js.decrement", done(f"(jsNumber ({F}floatSub (Js.Constants::exponentBits) (Js.Constants::fractionBits) (bitsOf a) (Js.Constants::oneBits)))"))
 native("js.bitNot", with_num("(toNumberBits store a)", "x", done(f"(jsNumber ({N}int32Value (prim subtract (Js.Constants::maxIndex) ({N}toInt32 x) : Nat)))")))
 native("js.not", done("(jsBool (not (truthy a)))"))
 native("js.void", done(UNDEF))

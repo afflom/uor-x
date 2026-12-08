@@ -83,6 +83,8 @@ def rv_value(op):
 
 
 UNDEF = ctor(C + "Value.unit")
+# a binary64 operation of core (Float's), its operator and operands to follow
+FLOAT_BINARY = f"(ctor {C}Rvalue.floatBinary (Js.Constants::exponentBits) (Js.Constants::fractionBits)"
 D(inductive("Task", [
     ("expr", ["Nat", "Nat"]),               # node, destination local
     ("each", ["(List Nat)", "Nat"]),         # nodes evaluated in order into one destination
@@ -212,14 +214,20 @@ D(definition("handlerOf", [("stack", "(List Frame)")], "(Option Nat)",
 D(definition("handlerLocal", [("stack", "(List Frame)")], "(Option Nat)",
              "(match stack\n    | List.nil => (ctor Option.none [Nat])\n    | List.cons f rest => (match f\n      | Frame.target a b c d => (handlerLocal rest)\n      | Frame.finalizer a => (handlerLocal rest)\n      | Frame.handler b e => (ctor Option.some [Nat] e)))",
              recursive="stack"))
+D(definition("callTo", [("st", LState), ("stack", "(List Frame)"), ("callee", C + "Callee"), ("args", f"(List {Operand})"), ("dest", Place), ("target", "Nat")], LState,
+             f"(seal st (ctor {C}Terminator.call (record {C}Call {{destination := dest, callee := callee, args := args, context := (nil {Operand}), target := (ctor Option.some [Nat] target), unwind := (handlerOf stack), onReturn := (ctor Option.none [String]), site := (ctor Option.none [{C}Span])}})))"))
 D(definition("callWith", [("st", LState), ("stack", "(List Frame)"), ("callee", C + "Callee"), ("args", f"(List {Operand})"), ("dest", Place)], LState,
              # every call starts a block of its own, so that a native can have the call run
 # again (after it has called back into JS to convert a value): re-entering the
 # block re-runs only the call
              f"(let st0 : LState := (match (project st stmts)\n      | List.nil => st\n      | List.cons sh srest => (open (jump (blocks st 1) (project st nextBlock)) (project st nextBlock))); "
-             f"(let nb : Nat := (project st0 nextBlock); (open (seal (blocks st0 1) (ctor {C}Terminator.call (record {C}Call {{destination := dest, callee := callee, args := args, context := (nil {Operand}), target := (ctor Option.some [Nat] nb), unwind := (handlerOf stack), onReturn := (ctor Option.none [String]), site := (ctor Option.none [{C}Span])}}))) nb)))"))
+             "(let nb : Nat := (project st0 nextBlock); (open (callTo (blocks st0 1) stack callee args dest nb) nb)))"))
 D(definition("native", [("st", LState), ("stack", "(List Frame)"), ("name", "String"), ("args", f"(List {Operand})"), ("dest", "Nat")], LState,
              f"(callWith st stack (ctor {C}Callee.native name) args (place dest))"))
+# a native call that ends the open block (which holds no statement, so that
+# re-entering it re-runs only the call) and returns to block `target`
+D(definition("nativeTo", [("st", LState), ("stack", "(List Frame)"), ("name", "String"), ("args", f"(List {Operand})"), ("dest", "Nat"), ("target", "Nat")], LState,
+             f"(callTo st stack (ctor {C}Callee.native name) args (place dest) target)"))
 # a construct the model refuses (an unsupported node, a regular expression,
 # an invalid location): the run stops there with Outcome.undefined naming it
 # (Js.Runtime's js.unsupported)
@@ -400,12 +408,14 @@ EXPR["unary"] = (["op", "a"], lets([("ta", "Nat", "(project st nextTemp)"),
 EXPR["binary"] = (["op", "a", "b"], lets([("ta", "Nat", "(project st nextTemp)"), ("tb", "Nat", "((project st nextTemp) + 1)"),
                                           ("s1", LState, G(T("expr", "a", "ta"), "(temps st 2)")),
                                           ("s2", LState, G(T("expr", "b", "tb"), "s1"))],
-                                         "(native s2 stack (binaryName op) %s dest)" % ops(copy(place("ta")), copy(place("tb")))))
+                                         "(binaryInto s2 stack op ta tb (isNumberNode script a) (isNumberNode script b) dest)"))
+# tt := ToBoolean(dest), a copy for a node that always evaluates to a boolean
+LOGICAL_TEST = f"(if (isBooleanNode script a) then (assign s1 (place tt) {rv_value(copy(place('dest')))}) else {nat('s1', 'js.truthy', ops(copy(place('dest'))), 'tt')})"
 EXPR["logical"] = (["op", "a", "b"], lets([
     ("tt", "Nat", "(project st nextTemp)"),
     ("s1", LState, G(T("expr", "a", "dest"), "(temps st 1)")),
-    ("test", "String", match("op", J + "LogicalOp", {"conjunction": ([], '"js.truthy"'), "disjunction": ([], '"js.truthy"'), "coalesce": ([], '"js.isNullish"')})),
-    ("s2", LState, f"(native s1 stack test {ops(copy(place('dest')))} tt)"),
+    ("s2", LState, match("op", J + "LogicalOp", {"conjunction": ([], LOGICAL_TEST), "disjunction": ([], LOGICAL_TEST),
+                                                  "coalesce": ([], nat("s1", "js.isNullish", ops(copy(place("dest"))), "tt"))})),
     ("bRight", "Nat", "(project s2 nextBlock)"), ("bJoin", "Nat", "((project s2 nextBlock) + 1)"),
     ("s3", LState, match("op", J + "LogicalOp", {"conjunction": ([], "(branch (blocks s2 2) tt bRight bJoin)"),
                                                   "disjunction": ([], "(branch (blocks s2 2) tt bJoin bRight)"),
@@ -415,7 +425,7 @@ EXPR["logical"] = (["op", "a", "b"], lets([
 EXPR["conditional"] = (["c", "a", "b"], lets([
     ("tc", "Nat", "(project st nextTemp)"),
     ("s1", LState, G(T("expr", "c", "tc"), "(temps st 1)")),
-    ("s2", LState, nat("s1", "js.truthy", ops(copy(place("tc"))), "tc")),
+    ("s2", LState, "(truthyIn s1 stack script c tc)"),
     ("bYes", "Nat", "(project s2 nextBlock)"), ("bNo", "Nat", "((project s2 nextBlock) + 1)"), ("bJoin", "Nat", "((project s2 nextBlock) + 2)"),
     ("s3", LState, G(T("expr", "a", "dest"), "(open (branch (blocks s2 3) tc bYes bNo) bYes)")),
     ("s4", LState, G(T("expr", "b", "dest"), "(open (jump s3 bJoin) bNo)"))],
@@ -436,13 +446,14 @@ EXPR["assign"] = (["op", "target", "v"], with_target("target", lambda loc, sp: m
     "some": (["o"], lets([("told", "Nat", f"(project {sp} nextTemp)"), ("tv", "Nat", f"((project {sp} nextTemp) + 1)"),
                           ("s1", LState, f"(readLoc (temps {sp} 2) stack {loc} told)"),
                           ("s2", LState, G(T("expr", "v", "tv"), "s1")),
-                          ("s3", LState, "(native s2 stack (binaryName o) %s dest)" % ops(copy(place("told")), copy(place("tv"))))],
+                          ("s3", LState, "(binaryInto s2 stack o told tv false (isNumberNode script v) dest)")],
                          f"(writeLoc s3 stack {loc} dest)"))})))
 EXPR["update"] = (["op", "prefix", "target"], with_target("target", lambda loc, sp: lets([
     ("told", "Nat", f"(project {sp} nextTemp)"), ("tnew", "Nat", f"((project {sp} nextTemp) + 1)"),
     ("s1", LState, f"(readLoc (temps {sp} 2) stack {loc} told)"),
-    ("s2", LState, nat("s1", "js.toNumeric", ops(copy(place("told"))), "told")),
-    ("s3", LState, "(native s2 stack %s %s tnew)" % (match("op", J + "UpdateOp", {"increment": ([], '"js.increment"'), "decrement": ([], '"js.decrement"')}), ops(copy(place("told"))))),
+    # told := ToNumeric(told) (a number is kept as it is), then tnew := told +/- 1 in core
+    ("s3", LState, f"(assign (numberIn s1 stack told) (place tnew) {FLOAT_BINARY} %s {copy(place('told'))} {const('(numberValue (Js.Constants::oneBits))')}))"
+     % match("op", J + "UpdateOp", {"increment": ([], ctor(C + "BinOp.add")), "decrement": ([], ctor(C + "BinOp.sub"))})),
     ("s4", LState, f"(writeLoc s3 stack {loc} tnew)")],
     f"(assign s4 (place dest) {rv_value(copy(place('(if prefix then tnew else told)')))})")))
 EXPR["deleteProp"] = (["target"], with_target("target", lambda loc, sp:
@@ -501,7 +512,7 @@ STMT["emptyStmt"] = ([], "st")
 STMT["ifStmt"] = (["c", "a", "b"], lets([
     ("tc", "Nat", "(project st nextTemp)"),
     ("s1", LState, G(T("expr", "c", "tc"), "(temps st 1)")),
-    ("s2", LState, nat("s1", "js.truthy", ops(copy(place("tc"))), "tc")),
+    ("s2", LState, "(truthyIn s1 stack script c tc)"),
     ("bYes", "Nat", "(project s2 nextBlock)"), ("bNo", "Nat", "((project s2 nextBlock) + 1)"), ("bJoin", "Nat", "((project s2 nextBlock) + 2)"),
     ("s3", LState, G(T("stmt", "a", "(nil String)"), "(open (branch (blocks s2 3) tc bYes bNo) bYes)")),
     ("s4", LState, "(open (jump s3 bJoin) bNo)"),
@@ -517,7 +528,7 @@ STMT["whileStmt"] = (["c", "body"], lets([
     ("bHead", "Nat", "(project st nextBlock)"), ("bBody", "Nat", "((project st nextBlock) + 1)"), ("bExit", "Nat", "((project st nextBlock) + 2)"),
     ("tc", "Nat", "(project st nextTemp)"),
     ("s1", LState, G(T("expr", "c", "tc"), "(open (jump (temps (blocks st 3) 1) bHead) bHead)")),
-    ("s2", LState, nat("s1", "js.truthy", ops(copy(place("tc"))), "tc")),
+    ("s2", LState, "(truthyIn s1 stack script c tc)"),
     ("s3", LState, G(T("stmt", "body", "(nil String)"), "(open (branch s2 tc bBody bExit) bBody)", stack=loop_frame("bExit", "bHead")))],
     "(open (jump s3 bHead) bExit)"))
 STMT["doWhileStmt"] = (["body", "c"], lets([
@@ -525,7 +536,7 @@ STMT["doWhileStmt"] = (["body", "c"], lets([
     ("tc", "Nat", "(project st nextTemp)"),
     ("s1", LState, G(T("stmt", "body", "(nil String)"), "(open (jump (temps (blocks st 3) 1) bBody) bBody)", stack=loop_frame("bExit", "bTest"))),
     ("s2", LState, G(T("expr", "c", "tc"), "(open (jump s1 bTest) bTest)")),
-    ("s3", LState, nat("s2", "js.truthy", ops(copy(place("tc"))), "tc"))],
+    ("s3", LState, "(truthyIn s2 stack script c tc)")],
     "(open (branch s3 tc bBody bExit) bExit)"))
 STMT["forStmt"] = (["init", "test", "update", "body"], lets([
     ("s0", LState, match("init", "Option", {"none": ([], "st"), "some": (["i"], G(T("stmt", "i", "(nil String)"), "st"))})),
@@ -535,7 +546,7 @@ STMT["forStmt"] = (["init", "test", "update", "body"], lets([
     ("s1", LState, "(open (jump (temps (blocks s0 4) 1) bHead) bHead)"),
     ("s2", LState, match("test", "Option", {
         "none": ([], "(jump s1 bBody)"),
-        "some": (["t"], f"(branch {nat(G(T('expr', 't', 'tc'), 's1'), 'js.truthy', ops(copy(place('tc'))), 'tc')} tc bBody bExit)")})),
+        "some": (["t"], f"(branch (truthyIn {G(T('expr', 't', 'tc'), 's1')} stack script t tc) tc bBody bExit)")})),
     ("s3", LState, G(T("stmt", "body", "(nil String)"), "(open s2 bBody)", stack=loop_frame("bExit", "bCont"))),
     ("s4", LState, "(open (jump s3 bCont) bCont)"),
     ("s5", LState, match("update", "Option", {"none": ([], "s4"),
@@ -681,6 +692,76 @@ D(definition("unaryName", [("op", J + "UnaryOp")], "String",
              match("op", J + "UnaryOp", {k: ([], string(v)) for k, v in UN.items()})))
 D(definition("binaryName", [("op", J + "BinaryOp")], "String",
              match("op", J + "BinaryOp", {k: ([], string("js." + k)) for k in BIN})))
+
+# Number operators in core. A JS number is the one JS value that is a core
+# Value.int (Js.Runtime's kindOf), and an operator on two numbers is core's
+# floatBinary, the same binary64 operation (Float's) its native applies to
+# them. A core statement costs about a third of a native call, so an operator
+# runs in core only where few tests decide it: an operand the lowering knows
+# to be a number (a literal, or an operator whose every result is one) needs
+# none, and an operand of an arithmetic-only operator (whose native is
+# ToNumeric of each operand, then the float operation) needs one kind test,
+# which a value other than a number fails into js.toNumeric. Any other
+# operator or operands take the operator's native (a string's +, a
+# comparison's conversions, a symbol's TypeError).
+NUMBER_OPS = {"add": "add", "sub": "sub", "mul": "mul", "div": "div", "rem": "rem",
+              "lt": "lt", "le": "le", "gt": "gt", "ge": "ge",
+              "strictEq": "eq", "strictNe": "ne", "looseEq": "eq", "looseNe": "ne"}
+ARITHMETIC_OPS = ["sub", "mul", "div", "rem"]
+# the operators whose every result is a number, and those whose every result is a boolean
+NUMBER_RESULTS = ARITHMETIC_OPS + "exp bitAnd bitOr bitXor shl shr ushr".split()
+BOOLEAN_RESULTS = "lt le gt ge looseEq looseNe strictEq strictNe hasIn".split()
+assert set(NUMBER_OPS) | set(NUMBER_RESULTS) | set(BOOLEAN_RESULTS) <= set(BIN) and set(ARITHMETIC_OPS) <= set(NUMBER_OPS)
+
+
+def ops_test(name, members):
+    D(definition(name, [("op", J + "BinaryOp")], "Bool", match("op", J + "BinaryOp", {k: ([], "true") for k in members}, default="false")))
+
+
+ops_test("isArithmetic", ARITHMETIC_OPS)
+ops_test("givesNumber", NUMBER_RESULTS)
+ops_test("givesBoolean", BOOLEAN_RESULTS)
+D(definition("numberOp", [("op", J + "BinaryOp")], f"(Option {C}BinOp)",
+             match("op", J + "BinaryOp", {k: ([], some(C + "BinOp", ctor(C + "BinOp." + v))) for k, v in NUMBER_OPS.items()},
+                   default=none(C + "BinOp"))))
+# whether node `index` of the script always evaluates to a number, or to a boolean
+D(definition("isNumberNode", [("script", "Arena"), ("index", "Nat")], "Bool",
+             match("(treeNode (project script nodes) index)", "Option", {"none": ([], "false"), "some": (["node"], match("node", J + "Node", {
+                 "numberLit": (["bits"], "true"),
+                 "binary": (["op", "a", "b"], "(givesNumber op)"),
+                 "unary": (["op", "a"], match("op", J + "UnaryOp", {"neg": ([], "true"), "plus": ([], "true"), "bitNot": ([], "true")}, default="false")),
+                 "update": (["op", "prefix", "target"], "true"),
+                 "assign": (["op", "target", "v"], match("op", "Option", {"none": ([], "false"), "some": (["o"], "(givesNumber o)")}))},
+                 default="false"))})))
+D(definition("isBooleanNode", [("script", "Arena"), ("index", "Nat")], "Bool",
+             match("(treeNode (project script nodes) index)", "Option", {"none": ([], "false"), "some": (["node"], match("node", J + "Node", {
+                 "boolLit": (["b"], "true"),
+                 "binary": (["op", "a", "b"], "(givesBoolean op)"),
+                 "unary": (["op", "a"], match("op", J + "UnaryOp", {"logicalNot": ([], "true")}, default="false"))},
+                 default="false"))})))
+# local t := ToNumeric(t), a number kept as it is: a kind test (the kind in a
+# temporary the statement drops, read as an unsigned integer of a number's
+# width), and js.toNumeric for any other value
+D(definition("numberIn", [("st", LState), ("stack", "(List Frame)"), ("t", "Nat")], LState,
+             lets([("bNumber", "Nat", "(project st nextBlock)"), ("bNative", "Nat", "((project st nextBlock) + 1)"),
+                   ("tk", "Nat", "(project st nextTemp)"),
+                   ("s1", LState, f"(assign (temps (blocks st 2) 1) (place tk) (ctor {C}Rvalue.kind {copy(place('t'))} (ctor {C}Ty.int (Js.Constants::numberBits) false)))"),
+                   ("s2", LState, f"(withTemp (seal s1 (ctor {C}Terminator.switch {copy(place('tk'))} (cons (record {C}Arm {{value := ({C}intKind), target := bNumber}}) (nil {C}Arm)) bNative)) tk)"),
+                   ("s3", LState, "(nativeTo (open s2 bNative) stack \"js.toNumeric\" %s t bNumber)" % ops(copy(place("t"))))],
+                  "(open s3 bNumber)")))
+BINARY_NATIVE = "(native st stack (binaryName op) %s dest)" % ops(copy(place("a")), copy(place("b")))
+# dest := a op b, where aNumber and bNumber tell an operand the lowering knows to be a number
+D(definition("binaryInto", [("st", LState), ("stack", "(List Frame)"), ("op", J + "BinaryOp"), ("a", "Nat"), ("b", "Nat"),
+                            ("aNumber", "Bool"), ("bNumber", "Bool"), ("dest", "Nat")], LState,
+             match("(numberOp op)", "Option", {
+                 "none": ([], BINARY_NATIVE),
+                 "some": (["fop"], lets([("inCore", "Bool", "((aNumber && bNumber) || ((isArithmetic op) && (aNumber || bNumber)))")],
+                     "(if inCore then (assign (if bNumber then (if aNumber then st else (numberIn st stack a)) else (numberIn st stack b)) (place dest) %s fop %s %s)) else %s)"
+                     % (FLOAT_BINARY, copy(place("a")), copy(place("b")), BINARY_NATIVE)))})))
+# local t := ToBoolean(t), where node `index` evaluated into t: nothing to do
+# for a node that always evaluates to a boolean
+D(definition("truthyIn", [("st", LState), ("stack", "(List Frame)"), ("script", "Arena"), ("index", "Nat"), ("t", "Nat")], LState,
+             "(if (isBooleanNode script index) then st else %s)" % nat("st", "js.truthy", ops(copy(place("t"))), "t")))
 
 # prepareTarget and objectProps call go, so they are written as tasks of a
 # second function that takes go's fuel: they recurse only through `go`.

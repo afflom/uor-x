@@ -524,12 +524,19 @@ definition{
 }
 
 definition{
+  name: callTo,
+  parameters: [st : LState, stack : (List Frame), callee : UorXCore.Syntax::Callee, args : (List UorXCore.Syntax::Operand), dest : UorXCore.Syntax::Place, target : Nat],
+  result: LState,
+  body: (seal st (ctor UorXCore.Syntax::Terminator.call (record UorXCore.Syntax::Call {destination := dest, callee := callee, args := args, context := (nil UorXCore.Syntax::Operand), target := (ctor Option.some [Nat] target), unwind := (handlerOf stack), onReturn := (ctor Option.none [String]), site := (ctor Option.none [UorXCore.Syntax::Span])})))
+}
+
+definition{
   name: callWith,
   parameters: [st : LState, stack : (List Frame), callee : UorXCore.Syntax::Callee, args : (List UorXCore.Syntax::Operand), dest : UorXCore.Syntax::Place],
   result: LState,
   body: (let st0 : LState := (match (project st stmts)
       | List.nil => st
-      | List.cons sh srest => (open (jump (blocks st 1) (project st nextBlock)) (project st nextBlock))); (let nb : Nat := (project st0 nextBlock); (open (seal (blocks st0 1) (ctor UorXCore.Syntax::Terminator.call (record UorXCore.Syntax::Call {destination := dest, callee := callee, args := args, context := (nil UorXCore.Syntax::Operand), target := (ctor Option.some [Nat] nb), unwind := (handlerOf stack), onReturn := (ctor Option.none [String]), site := (ctor Option.none [UorXCore.Syntax::Span])}))) nb)))
+      | List.cons sh srest => (open (jump (blocks st 1) (project st nextBlock)) (project st nextBlock))); (let nb : Nat := (project st0 nextBlock); (open (callTo (blocks st0 1) stack callee args dest nb) nb)))
 }
 
 definition{
@@ -537,6 +544,13 @@ definition{
   parameters: [st : LState, stack : (List Frame), name : String, args : (List UorXCore.Syntax::Operand), dest : Nat],
   result: LState,
   body: (callWith st stack (ctor UorXCore.Syntax::Callee.native name) args (place dest))
+}
+
+definition{
+  name: nativeTo,
+  parameters: [st : LState, stack : (List Frame), name : String, args : (List UorXCore.Syntax::Operand), dest : Nat, target : Nat],
+  result: LState,
+  body: (callTo st stack (ctor UorXCore.Syntax::Callee.native name) args (place dest) target)
 }
 
 definition{
@@ -797,6 +811,257 @@ definition{
 }
 
 definition{
+  name: isArithmetic,
+  parameters: [op : Js.Syntax::BinaryOp],
+  result: Bool,
+  body: (match op
+    | Js.Syntax::BinaryOp.add => false
+    | Js.Syntax::BinaryOp.sub => true
+    | Js.Syntax::BinaryOp.mul => true
+    | Js.Syntax::BinaryOp.div => true
+    | Js.Syntax::BinaryOp.rem => true
+    | Js.Syntax::BinaryOp.exp => false
+    | Js.Syntax::BinaryOp.looseEq => false
+    | Js.Syntax::BinaryOp.looseNe => false
+    | Js.Syntax::BinaryOp.strictEq => false
+    | Js.Syntax::BinaryOp.strictNe => false
+    | Js.Syntax::BinaryOp.lt => false
+    | Js.Syntax::BinaryOp.le => false
+    | Js.Syntax::BinaryOp.gt => false
+    | Js.Syntax::BinaryOp.ge => false
+    | Js.Syntax::BinaryOp.bitAnd => false
+    | Js.Syntax::BinaryOp.bitOr => false
+    | Js.Syntax::BinaryOp.bitXor => false
+    | Js.Syntax::BinaryOp.shl => false
+    | Js.Syntax::BinaryOp.shr => false
+    | Js.Syntax::BinaryOp.ushr => false
+    | Js.Syntax::BinaryOp.instanceOf => false
+    | Js.Syntax::BinaryOp.hasIn => false)
+}
+
+definition{
+  name: givesNumber,
+  parameters: [op : Js.Syntax::BinaryOp],
+  result: Bool,
+  body: (match op
+    | Js.Syntax::BinaryOp.add => false
+    | Js.Syntax::BinaryOp.sub => true
+    | Js.Syntax::BinaryOp.mul => true
+    | Js.Syntax::BinaryOp.div => true
+    | Js.Syntax::BinaryOp.rem => true
+    | Js.Syntax::BinaryOp.exp => true
+    | Js.Syntax::BinaryOp.looseEq => false
+    | Js.Syntax::BinaryOp.looseNe => false
+    | Js.Syntax::BinaryOp.strictEq => false
+    | Js.Syntax::BinaryOp.strictNe => false
+    | Js.Syntax::BinaryOp.lt => false
+    | Js.Syntax::BinaryOp.le => false
+    | Js.Syntax::BinaryOp.gt => false
+    | Js.Syntax::BinaryOp.ge => false
+    | Js.Syntax::BinaryOp.bitAnd => true
+    | Js.Syntax::BinaryOp.bitOr => true
+    | Js.Syntax::BinaryOp.bitXor => true
+    | Js.Syntax::BinaryOp.shl => true
+    | Js.Syntax::BinaryOp.shr => true
+    | Js.Syntax::BinaryOp.ushr => true
+    | Js.Syntax::BinaryOp.instanceOf => false
+    | Js.Syntax::BinaryOp.hasIn => false)
+}
+
+definition{
+  name: givesBoolean,
+  parameters: [op : Js.Syntax::BinaryOp],
+  result: Bool,
+  body: (match op
+    | Js.Syntax::BinaryOp.add => false
+    | Js.Syntax::BinaryOp.sub => false
+    | Js.Syntax::BinaryOp.mul => false
+    | Js.Syntax::BinaryOp.div => false
+    | Js.Syntax::BinaryOp.rem => false
+    | Js.Syntax::BinaryOp.exp => false
+    | Js.Syntax::BinaryOp.looseEq => true
+    | Js.Syntax::BinaryOp.looseNe => true
+    | Js.Syntax::BinaryOp.strictEq => true
+    | Js.Syntax::BinaryOp.strictNe => true
+    | Js.Syntax::BinaryOp.lt => true
+    | Js.Syntax::BinaryOp.le => true
+    | Js.Syntax::BinaryOp.gt => true
+    | Js.Syntax::BinaryOp.ge => true
+    | Js.Syntax::BinaryOp.bitAnd => false
+    | Js.Syntax::BinaryOp.bitOr => false
+    | Js.Syntax::BinaryOp.bitXor => false
+    | Js.Syntax::BinaryOp.shl => false
+    | Js.Syntax::BinaryOp.shr => false
+    | Js.Syntax::BinaryOp.ushr => false
+    | Js.Syntax::BinaryOp.instanceOf => false
+    | Js.Syntax::BinaryOp.hasIn => true)
+}
+
+definition{
+  name: numberOp,
+  parameters: [op : Js.Syntax::BinaryOp],
+  result: (Option UorXCore.Syntax::BinOp),
+  body: (match op
+    | Js.Syntax::BinaryOp.add => (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.add))
+    | Js.Syntax::BinaryOp.sub => (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.sub))
+    | Js.Syntax::BinaryOp.mul => (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.mul))
+    | Js.Syntax::BinaryOp.div => (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.div))
+    | Js.Syntax::BinaryOp.rem => (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.rem))
+    | Js.Syntax::BinaryOp.exp => (ctor Option.none [UorXCore.Syntax::BinOp])
+    | Js.Syntax::BinaryOp.looseEq => (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.eq))
+    | Js.Syntax::BinaryOp.looseNe => (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.ne))
+    | Js.Syntax::BinaryOp.strictEq => (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.eq))
+    | Js.Syntax::BinaryOp.strictNe => (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.ne))
+    | Js.Syntax::BinaryOp.lt => (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.lt))
+    | Js.Syntax::BinaryOp.le => (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.le))
+    | Js.Syntax::BinaryOp.gt => (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.gt))
+    | Js.Syntax::BinaryOp.ge => (ctor Option.some [UorXCore.Syntax::BinOp] (ctor UorXCore.Syntax::BinOp.ge))
+    | Js.Syntax::BinaryOp.bitAnd => (ctor Option.none [UorXCore.Syntax::BinOp])
+    | Js.Syntax::BinaryOp.bitOr => (ctor Option.none [UorXCore.Syntax::BinOp])
+    | Js.Syntax::BinaryOp.bitXor => (ctor Option.none [UorXCore.Syntax::BinOp])
+    | Js.Syntax::BinaryOp.shl => (ctor Option.none [UorXCore.Syntax::BinOp])
+    | Js.Syntax::BinaryOp.shr => (ctor Option.none [UorXCore.Syntax::BinOp])
+    | Js.Syntax::BinaryOp.ushr => (ctor Option.none [UorXCore.Syntax::BinOp])
+    | Js.Syntax::BinaryOp.instanceOf => (ctor Option.none [UorXCore.Syntax::BinOp])
+    | Js.Syntax::BinaryOp.hasIn => (ctor Option.none [UorXCore.Syntax::BinOp]))
+}
+
+definition{
+  name: isNumberNode,
+  parameters: [script : Arena, index : Nat],
+  result: Bool,
+  body: (match (treeNode (project script nodes) index)
+    | Option.none => false
+    | Option.some node => (match node
+    | Js.Syntax::Node.numberLit bits => true
+    | Js.Syntax::Node.textLit u125 => false
+    | Js.Syntax::Node.stringLit u126 => false
+    | Js.Syntax::Node.boolLit u127 => false
+    | Js.Syntax::Node.nullLit => false
+    | Js.Syntax::Node.thisLit => false
+    | Js.Syntax::Node.read u128 => false
+    | Js.Syntax::Node.typeofGlobal u129 => false
+    | Js.Syntax::Node.arrayLit u130 => false
+    | Js.Syntax::Node.objectLit u131 => false
+    | Js.Syntax::Node.functionLit u132 => false
+    | Js.Syntax::Node.unary op a => (match op
+    | Js.Syntax::UnaryOp.neg => true
+    | Js.Syntax::UnaryOp.plus => true
+    | Js.Syntax::UnaryOp.logicalNot => false
+    | Js.Syntax::UnaryOp.bitNot => true
+    | Js.Syntax::UnaryOp.typeOf => false
+    | Js.Syntax::UnaryOp.void => false)
+    | Js.Syntax::Node.binary op a b => (givesNumber op)
+    | Js.Syntax::Node.logical u133 u134 u135 => false
+    | Js.Syntax::Node.conditional u136 u137 u138 => false
+    | Js.Syntax::Node.assign op target v => (match op
+    | Option.none => false
+    | Option.some o => (givesNumber o))
+    | Js.Syntax::Node.update op prefix target => true
+    | Js.Syntax::Node.deleteProp u139 => false
+    | Js.Syntax::Node.member u140 u141 => false
+    | Js.Syntax::Node.index u142 u143 => false
+    | Js.Syntax::Node.call u144 u145 => false
+    | Js.Syntax::Node.callMember u146 u147 u148 => false
+    | Js.Syntax::Node.construct u149 u150 => false
+    | Js.Syntax::Node.sequence u151 => false
+    | Js.Syntax::Node.exprStmt u152 => false
+    | Js.Syntax::Node.blockStmt u153 => false
+    | Js.Syntax::Node.emptyStmt => false
+    | Js.Syntax::Node.ifStmt u154 u155 u156 => false
+    | Js.Syntax::Node.whileStmt u157 u158 => false
+    | Js.Syntax::Node.doWhileStmt u159 u160 => false
+    | Js.Syntax::Node.forStmt u161 u162 u163 u164 => false
+    | Js.Syntax::Node.forInStmt u165 u166 u167 => false
+    | Js.Syntax::Node.returnStmt u168 => false
+    | Js.Syntax::Node.breakStmt u169 => false
+    | Js.Syntax::Node.continueStmt u170 => false
+    | Js.Syntax::Node.throwStmt u171 => false
+    | Js.Syntax::Node.tryStmt u172 u173 u174 u175 => false
+    | Js.Syntax::Node.switchStmt u176 u177 => false
+    | Js.Syntax::Node.labeledStmt u178 u179 => false
+    | Js.Syntax::Node.unsupported u180 => false))
+}
+
+definition{
+  name: isBooleanNode,
+  parameters: [script : Arena, index : Nat],
+  result: Bool,
+  body: (match (treeNode (project script nodes) index)
+    | Option.none => false
+    | Option.some node => (match node
+    | Js.Syntax::Node.numberLit u181 => false
+    | Js.Syntax::Node.textLit u182 => false
+    | Js.Syntax::Node.stringLit u183 => false
+    | Js.Syntax::Node.boolLit b => true
+    | Js.Syntax::Node.nullLit => false
+    | Js.Syntax::Node.thisLit => false
+    | Js.Syntax::Node.read u184 => false
+    | Js.Syntax::Node.typeofGlobal u185 => false
+    | Js.Syntax::Node.arrayLit u186 => false
+    | Js.Syntax::Node.objectLit u187 => false
+    | Js.Syntax::Node.functionLit u188 => false
+    | Js.Syntax::Node.unary op a => (match op
+    | Js.Syntax::UnaryOp.neg => false
+    | Js.Syntax::UnaryOp.plus => false
+    | Js.Syntax::UnaryOp.logicalNot => true
+    | Js.Syntax::UnaryOp.bitNot => false
+    | Js.Syntax::UnaryOp.typeOf => false
+    | Js.Syntax::UnaryOp.void => false)
+    | Js.Syntax::Node.binary op a b => (givesBoolean op)
+    | Js.Syntax::Node.logical u189 u190 u191 => false
+    | Js.Syntax::Node.conditional u192 u193 u194 => false
+    | Js.Syntax::Node.assign u195 u196 u197 => false
+    | Js.Syntax::Node.update u198 u199 u200 => false
+    | Js.Syntax::Node.deleteProp u201 => false
+    | Js.Syntax::Node.member u202 u203 => false
+    | Js.Syntax::Node.index u204 u205 => false
+    | Js.Syntax::Node.call u206 u207 => false
+    | Js.Syntax::Node.callMember u208 u209 u210 => false
+    | Js.Syntax::Node.construct u211 u212 => false
+    | Js.Syntax::Node.sequence u213 => false
+    | Js.Syntax::Node.exprStmt u214 => false
+    | Js.Syntax::Node.blockStmt u215 => false
+    | Js.Syntax::Node.emptyStmt => false
+    | Js.Syntax::Node.ifStmt u216 u217 u218 => false
+    | Js.Syntax::Node.whileStmt u219 u220 => false
+    | Js.Syntax::Node.doWhileStmt u221 u222 => false
+    | Js.Syntax::Node.forStmt u223 u224 u225 u226 => false
+    | Js.Syntax::Node.forInStmt u227 u228 u229 => false
+    | Js.Syntax::Node.returnStmt u230 => false
+    | Js.Syntax::Node.breakStmt u231 => false
+    | Js.Syntax::Node.continueStmt u232 => false
+    | Js.Syntax::Node.throwStmt u233 => false
+    | Js.Syntax::Node.tryStmt u234 u235 u236 u237 => false
+    | Js.Syntax::Node.switchStmt u238 u239 => false
+    | Js.Syntax::Node.labeledStmt u240 u241 => false
+    | Js.Syntax::Node.unsupported u242 => false))
+}
+
+definition{
+  name: numberIn,
+  parameters: [st : LState, stack : (List Frame), t : Nat],
+  result: LState,
+  body: (let bNumber : Nat := (project st nextBlock); (let bNative : Nat := ((project st nextBlock) + 1); (let tk : Nat := (project st nextTemp); (let s1 : LState := (assign (temps (blocks st 2) 1) (place tk) (ctor UorXCore.Syntax::Rvalue.kind (ctor UorXCore.Syntax::Operand.copy (place t)) (ctor UorXCore.Syntax::Ty.int (Js.Constants::numberBits) false))); (let s2 : LState := (withTemp (seal s1 (ctor UorXCore.Syntax::Terminator.switch (ctor UorXCore.Syntax::Operand.copy (place tk)) (cons (record UorXCore.Syntax::Arm {value := (UorXCore.Syntax::intKind), target := bNumber}) (nil UorXCore.Syntax::Arm)) bNative)) tk); (let s3 : LState := (nativeTo (open s2 bNative) stack "js.toNumeric" (cons (ctor UorXCore.Syntax::Operand.copy (place t)) (nil UorXCore.Syntax::Operand)) t bNumber); (open s3 bNumber)))))))
+}
+
+definition{
+  name: binaryInto,
+  parameters: [st : LState, stack : (List Frame), op : Js.Syntax::BinaryOp, a : Nat, b : Nat, aNumber : Bool, bNumber : Bool, dest : Nat],
+  result: LState,
+  body: (match (numberOp op)
+    | Option.none => (native st stack (binaryName op) (cons (ctor UorXCore.Syntax::Operand.copy (place a)) (cons (ctor UorXCore.Syntax::Operand.copy (place b)) (nil UorXCore.Syntax::Operand))) dest)
+    | Option.some fop => (let inCore : Bool := ((aNumber && bNumber) || ((isArithmetic op) && (aNumber || bNumber))); (if inCore then (assign (if bNumber then (if aNumber then st else (numberIn st stack a)) else (numberIn st stack b)) (place dest) (ctor UorXCore.Syntax::Rvalue.floatBinary (Js.Constants::exponentBits) (Js.Constants::fractionBits) fop (ctor UorXCore.Syntax::Operand.copy (place a)) (ctor UorXCore.Syntax::Operand.copy (place b)))) else (native st stack (binaryName op) (cons (ctor UorXCore.Syntax::Operand.copy (place a)) (cons (ctor UorXCore.Syntax::Operand.copy (place b)) (nil UorXCore.Syntax::Operand))) dest))))
+}
+
+definition{
+  name: truthyIn,
+  parameters: [st : LState, stack : (List Frame), script : Arena, index : Nat, t : Nat],
+  result: LState,
+  body: (if (isBooleanNode script index) then st else (native st stack "js.truthy" (cons (ctor UorXCore.Syntax::Operand.copy (place t)) (nil UorXCore.Syntax::Operand)) t))
+}
+
+definition{
   name: targetLoc,
   parameters: [fn : Js.Syntax::Function, target : Js.Syntax::Target, st : LState],
   result: Loc,
@@ -849,21 +1114,21 @@ definition{
     | Js.Syntax::Node.objectLit props => (let k : Nat := (countProps props); (let start : Nat := (project st nextTemp); (let s1 : LState := (go r script ns fn stack (ctor Task.props props start) (temps st k)); (native s1 stack "js.makeObject" (propOperands props start) dest))))
     | Js.Syntax::Node.functionLit index => (makeClosure st script ns index dest)
     | Js.Syntax::Node.unary op a => (let ta : Nat := (project st nextTemp); (let s1 : LState := (go r script ns fn stack (ctor Task.expr a ta) (temps st 1)); (native s1 stack (unaryName op) (cons (ctor UorXCore.Syntax::Operand.copy (place ta)) (nil UorXCore.Syntax::Operand)) dest)))
-    | Js.Syntax::Node.binary op a b => (let ta : Nat := (project st nextTemp); (let tb : Nat := ((project st nextTemp) + 1); (let s1 : LState := (go r script ns fn stack (ctor Task.expr a ta) (temps st 2)); (let s2 : LState := (go r script ns fn stack (ctor Task.expr b tb) s1); (native s2 stack (binaryName op) (cons (ctor UorXCore.Syntax::Operand.copy (place ta)) (cons (ctor UorXCore.Syntax::Operand.copy (place tb)) (nil UorXCore.Syntax::Operand))) dest)))))
-    | Js.Syntax::Node.logical op a b => (let tt : Nat := (project st nextTemp); (let s1 : LState := (go r script ns fn stack (ctor Task.expr a dest) (temps st 1)); (let test : String := (match op
-    | Js.Syntax::LogicalOp.conjunction => "js.truthy"
-    | Js.Syntax::LogicalOp.disjunction => "js.truthy"
-    | Js.Syntax::LogicalOp.coalesce => "js.isNullish"); (let s2 : LState := (native s1 stack test (cons (ctor UorXCore.Syntax::Operand.copy (place dest)) (nil UorXCore.Syntax::Operand)) tt); (let bRight : Nat := (project s2 nextBlock); (let bJoin : Nat := ((project s2 nextBlock) + 1); (let s3 : LState := (match op
+    | Js.Syntax::Node.binary op a b => (let ta : Nat := (project st nextTemp); (let tb : Nat := ((project st nextTemp) + 1); (let s1 : LState := (go r script ns fn stack (ctor Task.expr a ta) (temps st 2)); (let s2 : LState := (go r script ns fn stack (ctor Task.expr b tb) s1); (binaryInto s2 stack op ta tb (isNumberNode script a) (isNumberNode script b) dest)))))
+    | Js.Syntax::Node.logical op a b => (let tt : Nat := (project st nextTemp); (let s1 : LState := (go r script ns fn stack (ctor Task.expr a dest) (temps st 1)); (let s2 : LState := (match op
+    | Js.Syntax::LogicalOp.conjunction => (if (isBooleanNode script a) then (assign s1 (place tt) (ctor UorXCore.Syntax::Rvalue.value (ctor UorXCore.Syntax::Operand.copy (place dest)))) else (native s1 stack "js.truthy" (cons (ctor UorXCore.Syntax::Operand.copy (place dest)) (nil UorXCore.Syntax::Operand)) tt))
+    | Js.Syntax::LogicalOp.disjunction => (if (isBooleanNode script a) then (assign s1 (place tt) (ctor UorXCore.Syntax::Rvalue.value (ctor UorXCore.Syntax::Operand.copy (place dest)))) else (native s1 stack "js.truthy" (cons (ctor UorXCore.Syntax::Operand.copy (place dest)) (nil UorXCore.Syntax::Operand)) tt))
+    | Js.Syntax::LogicalOp.coalesce => (native s1 stack "js.isNullish" (cons (ctor UorXCore.Syntax::Operand.copy (place dest)) (nil UorXCore.Syntax::Operand)) tt)); (let bRight : Nat := (project s2 nextBlock); (let bJoin : Nat := ((project s2 nextBlock) + 1); (let s3 : LState := (match op
     | Js.Syntax::LogicalOp.conjunction => (branch (blocks s2 2) tt bRight bJoin)
     | Js.Syntax::LogicalOp.disjunction => (branch (blocks s2 2) tt bJoin bRight)
-    | Js.Syntax::LogicalOp.coalesce => (branch (blocks s2 2) tt bRight bJoin)); (let s4 : LState := (go r script ns fn stack (ctor Task.expr b dest) (open s3 bRight)); (open (jump s4 bJoin) bJoin)))))))))
-    | Js.Syntax::Node.conditional c a b => (let tc : Nat := (project st nextTemp); (let s1 : LState := (go r script ns fn stack (ctor Task.expr c tc) (temps st 1)); (let s2 : LState := (native s1 stack "js.truthy" (cons (ctor UorXCore.Syntax::Operand.copy (place tc)) (nil UorXCore.Syntax::Operand)) tc); (let bYes : Nat := (project s2 nextBlock); (let bNo : Nat := ((project s2 nextBlock) + 1); (let bJoin : Nat := ((project s2 nextBlock) + 2); (let s3 : LState := (go r script ns fn stack (ctor Task.expr a dest) (open (branch (blocks s2 3) tc bYes bNo) bYes)); (let s4 : LState := (go r script ns fn stack (ctor Task.expr b dest) (open (jump s3 bJoin) bNo)); (open (jump s4 bJoin) bJoin)))))))))
+    | Js.Syntax::LogicalOp.coalesce => (branch (blocks s2 2) tt bRight bJoin)); (let s4 : LState := (go r script ns fn stack (ctor Task.expr b dest) (open s3 bRight)); (open (jump s4 bJoin) bJoin))))))))
+    | Js.Syntax::Node.conditional c a b => (let tc : Nat := (project st nextTemp); (let s1 : LState := (go r script ns fn stack (ctor Task.expr c tc) (temps st 1)); (let s2 : LState := (truthyIn s1 stack script c tc); (let bYes : Nat := (project s2 nextBlock); (let bNo : Nat := ((project s2 nextBlock) + 1); (let bJoin : Nat := ((project s2 nextBlock) + 2); (let s3 : LState := (go r script ns fn stack (ctor Task.expr a dest) (open (branch (blocks s2 3) tc bYes bNo) bYes)); (let s4 : LState := (go r script ns fn stack (ctor Task.expr b dest) (open (jump s3 bJoin) bNo)); (open (jump s4 bJoin) bJoin)))))))))
     | Js.Syntax::Node.assign op target v => (let loc : Loc := (targetLoc fn target st); (let sp : LState := (go r script ns fn stack (ctor Task.prepare target) st); (match op
     | Option.none => (writeLoc (go r script ns fn stack (ctor Task.expr v dest) sp) stack loc dest)
-    | Option.some o => (let told : Nat := (project sp nextTemp); (let tv : Nat := ((project sp nextTemp) + 1); (let s1 : LState := (readLoc (temps sp 2) stack loc told); (let s2 : LState := (go r script ns fn stack (ctor Task.expr v tv) s1); (let s3 : LState := (native s2 stack (binaryName o) (cons (ctor UorXCore.Syntax::Operand.copy (place told)) (cons (ctor UorXCore.Syntax::Operand.copy (place tv)) (nil UorXCore.Syntax::Operand))) dest); (writeLoc s3 stack loc dest)))))))))
-    | Js.Syntax::Node.update op prefix target => (let loc : Loc := (targetLoc fn target st); (let sp : LState := (go r script ns fn stack (ctor Task.prepare target) st); (let told : Nat := (project sp nextTemp); (let tnew : Nat := ((project sp nextTemp) + 1); (let s1 : LState := (readLoc (temps sp 2) stack loc told); (let s2 : LState := (native s1 stack "js.toNumeric" (cons (ctor UorXCore.Syntax::Operand.copy (place told)) (nil UorXCore.Syntax::Operand)) told); (let s3 : LState := (native s2 stack (match op
-    | Js.Syntax::UpdateOp.increment => "js.increment"
-    | Js.Syntax::UpdateOp.decrement => "js.decrement") (cons (ctor UorXCore.Syntax::Operand.copy (place told)) (nil UorXCore.Syntax::Operand)) tnew); (let s4 : LState := (writeLoc s3 stack loc tnew); (assign s4 (place dest) (ctor UorXCore.Syntax::Rvalue.value (ctor UorXCore.Syntax::Operand.copy (place (if prefix then tnew else told)))))))))))))
+    | Option.some o => (let told : Nat := (project sp nextTemp); (let tv : Nat := ((project sp nextTemp) + 1); (let s1 : LState := (readLoc (temps sp 2) stack loc told); (let s2 : LState := (go r script ns fn stack (ctor Task.expr v tv) s1); (let s3 : LState := (binaryInto s2 stack o told tv false (isNumberNode script v) dest); (writeLoc s3 stack loc dest)))))))))
+    | Js.Syntax::Node.update op prefix target => (let loc : Loc := (targetLoc fn target st); (let sp : LState := (go r script ns fn stack (ctor Task.prepare target) st); (let told : Nat := (project sp nextTemp); (let tnew : Nat := ((project sp nextTemp) + 1); (let s1 : LState := (readLoc (temps sp 2) stack loc told); (let s3 : LState := (assign (numberIn s1 stack told) (place tnew) (ctor UorXCore.Syntax::Rvalue.floatBinary (Js.Constants::exponentBits) (Js.Constants::fractionBits) (match op
+    | Js.Syntax::UpdateOp.increment => (ctor UorXCore.Syntax::BinOp.add)
+    | Js.Syntax::UpdateOp.decrement => (ctor UorXCore.Syntax::BinOp.sub)) (ctor UorXCore.Syntax::Operand.copy (place told)) (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.value (numberValue (Js.Constants::oneBits)))))); (let s4 : LState := (writeLoc s3 stack loc tnew); (assign s4 (place dest) (ctor UorXCore.Syntax::Rvalue.value (ctor UorXCore.Syntax::Operand.copy (place (if prefix then tnew else told))))))))))))
     | Js.Syntax::Node.deleteProp target => (let loc : Loc := (targetLoc fn target st); (let sp : LState := (go r script ns fn stack (ctor Task.prepare target) st); (match loc
     | Loc.place p => (other sp "delete of a binding")
     | Loc.global n => (other sp "delete of a binding")
@@ -929,16 +1194,16 @@ definition{
     | Js.Syntax::Node.exprStmt e => (go r script ns fn stack (ctor Task.expr e (project st nextTemp)) (temps st 1))
     | Js.Syntax::Node.blockStmt ids => (go r script ns fn stack (ctor Task.stmts ids) st)
     | Js.Syntax::Node.emptyStmt => st
-    | Js.Syntax::Node.ifStmt c a b => (let tc : Nat := (project st nextTemp); (let s1 : LState := (go r script ns fn stack (ctor Task.expr c tc) (temps st 1)); (let s2 : LState := (native s1 stack "js.truthy" (cons (ctor UorXCore.Syntax::Operand.copy (place tc)) (nil UorXCore.Syntax::Operand)) tc); (let bYes : Nat := (project s2 nextBlock); (let bNo : Nat := ((project s2 nextBlock) + 1); (let bJoin : Nat := ((project s2 nextBlock) + 2); (let s3 : LState := (go r script ns fn stack (ctor Task.stmt a (nil String)) (open (branch (blocks s2 3) tc bYes bNo) bYes)); (let s4 : LState := (open (jump s3 bJoin) bNo); (let s5 : LState := (match b
+    | Js.Syntax::Node.ifStmt c a b => (let tc : Nat := (project st nextTemp); (let s1 : LState := (go r script ns fn stack (ctor Task.expr c tc) (temps st 1)); (let s2 : LState := (truthyIn s1 stack script c tc); (let bYes : Nat := (project s2 nextBlock); (let bNo : Nat := ((project s2 nextBlock) + 1); (let bJoin : Nat := ((project s2 nextBlock) + 2); (let s3 : LState := (go r script ns fn stack (ctor Task.stmt a (nil String)) (open (branch (blocks s2 3) tc bYes bNo) bYes)); (let s4 : LState := (open (jump s3 bJoin) bNo); (let s5 : LState := (match b
     | Option.none => s4
     | Option.some e => (go r script ns fn stack (ctor Task.stmt e (nil String)) s4)); (open (jump s5 bJoin) bJoin))))))))))
-    | Js.Syntax::Node.whileStmt c body => (let bHead : Nat := (project st nextBlock); (let bBody : Nat := ((project st nextBlock) + 1); (let bExit : Nat := ((project st nextBlock) + 2); (let tc : Nat := (project st nextTemp); (let s1 : LState := (go r script ns fn stack (ctor Task.expr c tc) (open (jump (temps (blocks st 3) 1) bHead) bHead)); (let s2 : LState := (native s1 stack "js.truthy" (cons (ctor UorXCore.Syntax::Operand.copy (place tc)) (nil UorXCore.Syntax::Operand)) tc); (let s3 : LState := (go r script ns fn (cons (ctor Frame.target labels bExit (ctor Option.some [Nat] bHead) true) stack) (ctor Task.stmt body (nil String)) (open (branch s2 tc bBody bExit) bBody)); (open (jump s3 bHead) bExit))))))))
-    | Js.Syntax::Node.doWhileStmt body c => (let bBody : Nat := (project st nextBlock); (let bTest : Nat := ((project st nextBlock) + 1); (let bExit : Nat := ((project st nextBlock) + 2); (let tc : Nat := (project st nextTemp); (let s1 : LState := (go r script ns fn (cons (ctor Frame.target labels bExit (ctor Option.some [Nat] bTest) true) stack) (ctor Task.stmt body (nil String)) (open (jump (temps (blocks st 3) 1) bBody) bBody)); (let s2 : LState := (go r script ns fn stack (ctor Task.expr c tc) (open (jump s1 bTest) bTest)); (let s3 : LState := (native s2 stack "js.truthy" (cons (ctor UorXCore.Syntax::Operand.copy (place tc)) (nil UorXCore.Syntax::Operand)) tc); (open (branch s3 tc bBody bExit) bExit))))))))
+    | Js.Syntax::Node.whileStmt c body => (let bHead : Nat := (project st nextBlock); (let bBody : Nat := ((project st nextBlock) + 1); (let bExit : Nat := ((project st nextBlock) + 2); (let tc : Nat := (project st nextTemp); (let s1 : LState := (go r script ns fn stack (ctor Task.expr c tc) (open (jump (temps (blocks st 3) 1) bHead) bHead)); (let s2 : LState := (truthyIn s1 stack script c tc); (let s3 : LState := (go r script ns fn (cons (ctor Frame.target labels bExit (ctor Option.some [Nat] bHead) true) stack) (ctor Task.stmt body (nil String)) (open (branch s2 tc bBody bExit) bBody)); (open (jump s3 bHead) bExit))))))))
+    | Js.Syntax::Node.doWhileStmt body c => (let bBody : Nat := (project st nextBlock); (let bTest : Nat := ((project st nextBlock) + 1); (let bExit : Nat := ((project st nextBlock) + 2); (let tc : Nat := (project st nextTemp); (let s1 : LState := (go r script ns fn (cons (ctor Frame.target labels bExit (ctor Option.some [Nat] bTest) true) stack) (ctor Task.stmt body (nil String)) (open (jump (temps (blocks st 3) 1) bBody) bBody)); (let s2 : LState := (go r script ns fn stack (ctor Task.expr c tc) (open (jump s1 bTest) bTest)); (let s3 : LState := (truthyIn s2 stack script c tc); (open (branch s3 tc bBody bExit) bExit))))))))
     | Js.Syntax::Node.forStmt init test update body => (let s0 : LState := (match init
     | Option.none => st
     | Option.some i => (go r script ns fn stack (ctor Task.stmt i (nil String)) st)); (let bHead : Nat := (project s0 nextBlock); (let bBody : Nat := ((project s0 nextBlock) + 1); (let bCont : Nat := ((project s0 nextBlock) + 2); (let bExit : Nat := ((project s0 nextBlock) + 3); (let tc : Nat := (project s0 nextTemp); (let s1 : LState := (open (jump (temps (blocks s0 4) 1) bHead) bHead); (let s2 : LState := (match test
     | Option.none => (jump s1 bBody)
-    | Option.some t => (branch (native (go r script ns fn stack (ctor Task.expr t tc) s1) stack "js.truthy" (cons (ctor UorXCore.Syntax::Operand.copy (place tc)) (nil UorXCore.Syntax::Operand)) tc) tc bBody bExit)); (let s3 : LState := (go r script ns fn (cons (ctor Frame.target labels bExit (ctor Option.some [Nat] bCont) true) stack) (ctor Task.stmt body (nil String)) (open s2 bBody)); (let s4 : LState := (open (jump s3 bCont) bCont); (let s5 : LState := (match update
+    | Option.some t => (branch (truthyIn (go r script ns fn stack (ctor Task.expr t tc) s1) stack script t tc) tc bBody bExit)); (let s3 : LState := (go r script ns fn (cons (ctor Frame.target labels bExit (ctor Option.some [Nat] bCont) true) stack) (ctor Task.stmt body (nil String)) (open s2 bBody)); (let s4 : LState := (open (jump s3 bCont) bCont); (let s5 : LState := (match update
     | Option.none => s4
     | Option.some u => (go r script ns fn stack (ctor Task.expr u (project s4 nextTemp)) (temps s4 1))); (open (jump s5 bHead) bExit))))))))))))
     | Js.Syntax::Node.forInStmt target o body => (let tobj : Nat := (project st nextTemp); (let tkeys : Nat := ((project st nextTemp) + 1); (let tc : Nat := ((project st nextTemp) + 2); (let tkey : Nat := ((project st nextTemp) + 3); (let s1 : LState := (go r script ns fn stack (ctor Task.expr o tobj) (temps st 4)); (let s2 : LState := (native s1 stack "js.forInKeys" (cons (ctor UorXCore.Syntax::Operand.copy (place tobj)) (nil UorXCore.Syntax::Operand)) tkeys); (let bHead : Nat := (project s2 nextBlock); (let bBody : Nat := ((project s2 nextBlock) + 1); (let bExit : Nat := ((project s2 nextBlock) + 2); (let s3 : LState := (native (open (jump (blocks s2 3) bHead) bHead) stack "js.keysHas" (cons (ctor UorXCore.Syntax::Operand.copy (place tkeys)) (nil UorXCore.Syntax::Operand)) tc); (let s4 : LState := (native (open (branch s3 tc bBody bExit) bBody) stack "js.keyAt" (cons (ctor UorXCore.Syntax::Operand.copy (place tkeys)) (nil UorXCore.Syntax::Operand)) tkey); (let s5 : LState := (writeLoc (go r script ns fn stack (ctor Task.prepare target) s4) stack (targetLoc fn target s4) tkey); (let s6 : LState := (go r script ns fn (cons (ctor Frame.target labels bExit (ctor Option.some [Nat] bHead) true) stack) (ctor Task.stmt body (nil String)) s5); (open (jump s6 bHead) bExit))))))))))))))

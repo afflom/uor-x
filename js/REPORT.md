@@ -178,6 +178,7 @@ in `date.js`, `unicode.js`, `number.js` and `json.js`, as node behaves.
 | `Value.closure path captures` | JS functions with their captured cells |
 | `Terminator.raise`, `Block.catch`, `Call.unwind` | `throw`, `try/catch/finally` |
 | `Outcome.native`, `Eval::resumeNative` | every JS operator and built-in lives in `Js.Runtime`, not in core |
+| `Rvalue.floatBinary`, `Rvalue.kind` | a number operator whose operands the lowering knows to be numbers (or, for `-` `*` `/` `%`, `++` and `--`, one kind test away from being one), and a condition that is always a boolean: no native call (`Js.Lower::binaryInto`, `numberIn`, `truthyIn`) |
 | `Native.resume` (push a frame and continue) | built-ins that call back into JS: getters, setters, `call/apply`, conversions |
 | `Native.raised value store`, `NativeCall.unwind` | built-ins that throw into a JS `catch` |
 | `Callee.host`, `Outcome.effect`, `Eval::resumeEffect` | host capabilities (randomness, clock) answered by Verdant |
