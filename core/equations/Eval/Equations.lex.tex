@@ -1,0 +1,100 @@
+\begin{lexlean}{Eval.Equations}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Checks}
+\importmodule{Eval}
+\importmodule{Syntax}
+\title{-}
+\begin{semanticmodule}
+definition{
+  name: answer,
+  parameters: [n : Nat],
+  result: Syntax::Block,
+  body: (Checks::block (cons (ctor Syntax::Statement.assign (Checks::place 0) (ctor Syntax::Rvalue.value (Checks::i32 n))) (nil Syntax::Statement)) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place]))
+}
+
+definition{
+  name: whenKindTaken,
+  parameters: [],
+  result: Nat,
+  body: 1
+}
+
+definition{
+  name: whenKindNotTaken,
+  parameters: [],
+  result: Nat,
+  body: 0
+}
+
+definition{
+  name: whenKindLocals,
+  parameters: [],
+  result: Nat,
+  body: 3
+}
+
+definition{
+  name: whenKindOf,
+  parameters: [ops : (List Syntax::Operand), kind : Nat],
+  result: Syntax::Program,
+  body: (record Syntax::Program {bodies := (cons (Checks::body "when" 2 (whenKindLocals) (cons (Checks::block (nil Syntax::Statement) (ctor Syntax::Terminator.whenKind ops kind 1 2) (ctor Option.none [Syntax::Place])) (cons (answer (whenKindTaken)) (cons (answer (whenKindNotTaken)) (nil Syntax::Block))))) (nil Syntax::Body)), dictionary := (nil Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0})
+}
+
+definition{
+  name: bothArguments,
+  parameters: [],
+  result: (List Syntax::Operand),
+  body: (cons (ctor Syntax::Operand.copy (Checks::place 1)) (cons (ctor Syntax::Operand.copy (Checks::place 2)) (nil Syntax::Operand)))
+}
+
+definition{
+  name: whenKindSteps,
+  parameters: [],
+  result: Nat,
+  body: 3
+}
+
+definition{
+  name: whenKindRun,
+  parameters: [ops : (List Syntax::Operand), kind : Nat, args : (List Syntax::Value)],
+  result: Syntax::Outcome,
+  body: (Eval::run (whenKindSteps) (whenKindOf ops kind) "when" args)
+}
+
+definition{
+  name: returnedAnswer,
+  parameters: [n : Nat],
+  result: Syntax::Outcome,
+  body: (ctor Syntax::Outcome.returned (ctor Syntax::Value.int 32 false n))
+}
+
+theorem{
+  name: whenKindTakesTargetWhenEveryOperandIsOfTheKind,
+  parameters: [],
+  statement: ((whenKindRun (bothArguments) (Syntax::intKind) (cons (ctor Syntax::Value.int 32 false 4) (cons (Eval::floatValue 11 52 0) (nil Syntax::Value)))) = (returnedAnswer (whenKindTaken))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: whenKindTakesOtherwiseWhenAnOperandIsNot,
+  parameters: [],
+  statement: ((whenKindRun (bothArguments) (Syntax::intKind) (cons (ctor Syntax::Value.int 32 false 4) (cons (ctor Syntax::Value.text "x") (nil Syntax::Value)))) = (returnedAnswer (whenKindNotTaken))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: whenKindStopsAtTheFirstOperandNotOfTheKind,
+  parameters: [],
+  statement: ((whenKindRun (cons (ctor Syntax::Operand.copy (Checks::place 1)) (cons (ctor Syntax::Operand.copy (Checks::place (whenKindLocals))) (nil Syntax::Operand))) (Syntax::intKind) (cons (ctor Syntax::Value.uninit) (cons (ctor Syntax::Value.int 32 false 4) (nil Syntax::Value)))) = (returnedAnswer (whenKindNotTaken))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: whenKindOfNoOperandsTakesTarget,
+  parameters: [],
+  statement: ((whenKindRun (nil Syntax::Operand) (Syntax::textKind) (cons (ctor Syntax::Value.uninit) (cons (ctor Syntax::Value.uninit) (nil Syntax::Value)))) = (returnedAnswer (whenKindTaken))),
+  proof: reflexivity{}
+}
+\end{semanticmodule}
+\end{lexlean}

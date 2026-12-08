@@ -321,6 +321,7 @@ definition{
   body: (match t
     | Syntax::Terminator.jump b => (nil Site)
     | Syntax::Terminator.switch op arms otherwise => (operandSites path op)
+    | Syntax::Terminator.whenKind ops kind target otherwise => (operandsSites path ops)
     | Syntax::Terminator.exit => (nil Site)
     | Syntax::Terminator.unreachable => (nil Site)
     | Syntax::Terminator.call call => (joinSites (placeSites path (project call destination)) (joinSites (match (project call callee)
@@ -402,6 +403,7 @@ definition{
       | Syntax::Callee.host name => (nil Call))
     | Syntax::Terminator.jump b => (nil Call)
     | Syntax::Terminator.switch op arms otherwise => (nil Call)
+    | Syntax::Terminator.whenKind ops kind target otherwise => (nil Call)
     | Syntax::Terminator.exit => (nil Call)
     | Syntax::Terminator.unreachable => (nil Call)
     | Syntax::Terminator.check c e p b => (nil Call)
@@ -619,6 +621,7 @@ definition{
         | Syntax::Callee.native p => (nil Structure::Effect))
       | Syntax::Terminator.jump b => (nil Structure::Effect)
       | Syntax::Terminator.switch op arms otherwise => (nil Structure::Effect)
+      | Syntax::Terminator.whenKind ops kind target otherwise => (nil Structure::Effect)
       | Syntax::Terminator.exit => (nil Structure::Effect)
       | Syntax::Terminator.unreachable => (nil Structure::Effect)
       | Syntax::Terminator.check c e p b => (nil Structure::Effect)

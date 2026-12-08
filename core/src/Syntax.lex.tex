@@ -343,6 +343,7 @@ inductive{
   constructors: [
     {name: jump, fields: [Nat]},
     {name: switch, fields: [Operand, (List Arm), Nat]},
+    {name: whenKind, fields: [(List Operand), Nat, Nat, Nat]},
     {name: exit, fields: []},
     {name: unreachable, fields: []},
     {name: call, fields: [Call]},

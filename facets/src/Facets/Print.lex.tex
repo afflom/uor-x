@@ -325,6 +325,7 @@ definition{
   body: (match value
     | UorXCore.Syntax::Terminator.jump a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Terminator.jump") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a0) (cons (UorXCore.Bits::bytes ")") after))))
     | UorXCore.Syntax::Terminator.switch a0 a1 a2 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Terminator.switch") (cons (UorXCore.Bits::bytes " ") (piecesOperand a0 (cons (UorXCore.Bits::bytes " ") (piecesListArm a1 (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a2) (cons (UorXCore.Bits::bytes ")") after))))))))
+    | UorXCore.Syntax::Terminator.whenKind a0 a1 a2 a3 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Terminator.whenKind") (cons (UorXCore.Bits::bytes " ") (piecesListOperand a0 (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a1) (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a2) (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a3) (cons (UorXCore.Bits::bytes ")") after))))))))))
     | UorXCore.Syntax::Terminator.exit => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Terminator.exit)") after)
     | UorXCore.Syntax::Terminator.unreachable => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Terminator.unreachable)") after)
     | UorXCore.Syntax::Terminator.call a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Terminator.call") (cons (UorXCore.Bits::bytes " ") (piecesCall a0 (cons (UorXCore.Bits::bytes ")") after))))

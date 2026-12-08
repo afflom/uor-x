@@ -1916,6 +1916,18 @@ definition{
 }
 
 definition{
+  name: jumpWhenKind,
+  parameters: [store : Syntax::Store, frame : Syntax::Frame, rest : (List Syntax::Frame), ops : (List Syntax::Operand), kind : Nat, target : Nat, otherwise : Nat],
+  result: Syntax::Outcome,
+  body: (match ops
+    | List.nil => (jumpTo store frame rest target)
+    | List.cons head others => (match (evalOperand store frame head)
+      | Evaluated.stop outcome => outcome
+      | Evaluated.found value => (if ((Syntax::valueKind value) =? kind) then (jumpWhenKind store frame rest others kind target otherwise) else (jumpTo store frame rest otherwise)))),
+  recursive_argument: ops
+}
+
+definition{
   name: evalTerminator,
   parameters: [program : Syntax::Program, store : Syntax::Store, frame : Syntax::Frame, rest : (List Syntax::Frame), terminator : Syntax::Terminator],
   result: Syntax::Outcome,
@@ -1926,6 +1938,7 @@ definition{
       | Evaluated.found value => (match (scalarOf value)
         | Option.none => (ctor Syntax::Outcome.ub "a switch on a value that is not a scalar")
         | Option.some number => (jumpTo store frame rest (switchTarget arms number (reprOfValue value) otherwise))))
+    | Syntax::Terminator.whenKind ops kind target otherwise => (jumpWhenKind store frame rest ops kind target otherwise)
     | Syntax::Terminator.exit => (evalReturn program store)
     | Syntax::Terminator.unreachable => (ctor Syntax::Outcome.ub "an unreachable terminator reached")
     | Syntax::Terminator.call call => (evalCall program store frame call (passedCaller frame (project call site)))
@@ -2054,6 +2067,7 @@ definition{
             | Syntax::Callee.native name => (ctor Option.none [Syntax::Call]))
           | Syntax::Terminator.jump b => (ctor Option.none [Syntax::Call])
           | Syntax::Terminator.switch op arms otherwise => (ctor Option.none [Syntax::Call])
+          | Syntax::Terminator.whenKind ops kind target otherwise => (ctor Option.none [Syntax::Call])
           | Syntax::Terminator.exit => (ctor Option.none [Syntax::Call])
           | Syntax::Terminator.unreachable => (ctor Option.none [Syntax::Call])
           | Syntax::Terminator.check c e p b => (ctor Option.none [Syntax::Call])

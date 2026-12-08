@@ -66,7 +66,9 @@ sh tools/verify.sh core          # the kernel scope, then the equation scope on 
   char), `floatBinary e m`, `floatNeg`, `numeric src dst` (int/float
   conversions), `repeat value count`, `allocate value` (heap cell, yields
   `pointer (heap n) []`), `native name operands`, `other kind text`.
-* `Terminator`: `jump`, `switch`, `exit`, `unreachable`, `call Call`,
+* `Terminator`: `jump`, `switch`, `whenKind operands kind target otherwise`
+  (jumps to `target` when every operand's value has `valueKind` `kind`, else
+  to `otherwise`), `exit`, `unreachable`, `call Call`,
   `check cond expected payload target` (raises `payload` when cond ≠
   expected), `raise operand`, `other kind text`.
 * `Call {destination, callee, args, context, target, unwind, onReturn, site}`.
@@ -190,6 +192,10 @@ operations. Any core helper (`readPlace`, `placeOf`, `readAt`, `writeAt`,
   a closure puts the captures tuple in local 1.
 * `switch` reads its operand as a scalar: ints by value, `boolean` true = 1 and
   false = 0, `character` by code; an arm matches by bit pattern or value.
+* `whenKind` reads its operands left to right and stops at the first whose
+  kind is not `kind` (the rest are not read); with no operand it jumps to
+  `target`. Compare with the named kinds (`intKind`, ...): one terminator
+  is a language's fast-path test on its operands' kinds.
 * The bottom frame is the globals frame (path ""), holding
   `Program.globals` locals; returning into it ends the run.
 
