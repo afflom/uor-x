@@ -35,12 +35,12 @@ check it.
 | L The lane rule language | 0 |
 | C Compiling packages to lane rules | 13 |
 | W Load-time width and backends | 8 |
-| B Blocks: κ, memory, transport | 8 |
+| B Blocks: κ, memory, transport | 1 |
 | P Prism and Verdant | 6 |
 | A Atlas operations that do real work | 3 |
 | X Retiring the scalar machinery | 8 |
-| T Tools and outputs | 5 |
-| **Total** | **51** |
+| T Tools and outputs | 4 |
+| **Total** | **43** |
 
 The audits of 8 December (MIR 164 rows, Rust types and library 155, ECMA-262 183, machine paths 129) remain
 the inventory of what a package can contain. Under this plan they are the rows of the registers in C1 and C2,
@@ -87,13 +87,13 @@ not separate work items: a construct lowers once, and every library that uses it
 
 ## B. Blocks: κ, memory, transport
 
-- [ ] B1 A canonical content form that is width-free: elements in index order, fixed-width fields per typed column, and variable-width data in its own column. κ is BLAKE3 over it, and BLAKE3's own chunk tree is the only tree. No block size enters κ.
-- [ ] B2 Physical blocks derived on each host: the alignment unit is the largest of the vector byte width, the cache line and the GPU coalescing unit, all queried, and padding lies outside κ.
-- [ ] B3 Memory channels are typed columns, aligned to the host's unit, with no tree heaps. Rules read and write channels whole, so there are no gathers or scatters.
-- [ ] B4 Checkpoints and session state are channels (they replace the tree-heap state in `app/host/state.mjs`).
-- [ ] B5 Transport frames are whole BLAKE3 subtrees of κ, checked as they arrive. A frame is the largest that fits the transport's own spec limit (RFC 8831's 16 KiB for WebRTC). This replaces verdant-x's 4,600-byte IPNS parts and Verdant's stitch literals (2,700-byte chunks, 4,096-byte wire frames).
-- [ ] B6 One content form everywhere, with no encode or decode between the κ store, memory and the wire. A receiver whose alignment unit differs from the sender's makes one aligned copy. This retires LEB128 packing (`packed.mjs`) for runtime data.
-- [ ] B7 Subtrees are loaded on demand by κ when a rule first reads them. This keeps the on-demand idea and drops per-value fragments.
+- [x] B1 A canonical content form that is width-free: elements in index order, fixed-width fields per typed column, and variable-width data in its own column. κ is BLAKE3 over it, and BLAKE3's own chunk tree is the only tree. No block size enters κ. Done: `blocks/src/Content` (LexLean, verified) and `app/host/blocks/content.mjs`: a b-bit element is ⌈b/8⌉ little-endian octets, variable data is `ends` plus data, a channel set is a manifest (`uor-x/channels/1`).
+- [x] B2 Physical blocks derived on each host: the alignment unit is the largest of the vector byte width, the cache line and the GPU coalescing unit, all queried, and padding lies outside κ. Done: `app/host/blocks/host.mjs` `hostUnits` (vector bytes per backend from `app/host/lanes/width.mjs`, the OS's cache line, WebGPU's `minStorageBufferOffsetAlignment`), `blocks/src/Layout` `largest`/`alignedLength`.
+- [x] B3 Memory channels are typed columns, aligned to the host's unit, with no tree heaps. Rules read and write channels whole, so there are no gathers or scatters. Done: `app/host/blocks/channel.mjs` (`Arena`, `Channel`, `layoutChannels`; an arena may be a `WebAssembly.Memory`), whole-column typed-array views, κ over content only.
+- [x] B4 Checkpoints and session state are channels (they replace the tree-heap state in `app/host/state.mjs`). Done: `app/host/blocks/shred.mjs`: any LexLean type as columns (struct of arrays; sparse arms on the lane axis, dense below; recursive types as post-order node tables), so a channel of lanes' `Rule::State`/`Rule::Cell` is a checkpoint. `state.mjs` retires with the evaluator (X6, X7).
+- [x] B5 Transport frames are whole BLAKE3 subtrees of κ, checked as they arrive. A frame is the largest that fits the transport's own spec limit (RFC 8831's 16 KiB for WebRTC). This replaces verdant-x's 4,600-byte IPNS parts and Verdant's stitch literals (2,700-byte chunks, 4,096-byte wire frames). Done: `app/host/blocks/tree.mjs` (BLAKE3's tree from its spec, held to prism-code's `blake3`), `frame.mjs` (transports and their spec limits; ordered streams carry no header, unordered ones the least index, addressed ones none), `blocks/src/Layout` `frameBytes`. verdant-x's adoption path is in `publish.mjs`'s header.
+- [x] B6 One content form everywhere, with no encode or decode between the κ store, memory and the wire. A receiver whose alignment unit differs from the sender's makes one aligned copy. This retires LEB128 packing (`packed.mjs`) for runtime data. Done: the one form above is what the κ store, channels and frames hold; a receiver copies each verified frame once into its aligned destination. `packed.mjs`'s remaining uses feed the evaluator guest and retire with it (X3, X7).
+- [x] B7 Subtrees are loaded on demand by κ when a rule first reads them. This keeps the on-demand idea and drops per-value fragments. Done: `app/host/blocks/slice.mjs` `openContent(κ, source).read(start, end)` fetches only the frames covering the range and the parent nodes on their paths, each checked against κ.
 - [ ] B8 Reduction trees: the left-balanced binary tree over element indices, the shape of BLAKE3's chunk tree, for every reduction and scan, floats included.
 
 ## P. Prism and Verdant
@@ -130,7 +130,7 @@ Order, from the dependencies: X1, X2, X3, then the rest.
 - [ ] T2 SPDX reads npm lockfile v1, yarn.lock, pnpm-lock.yaml and non-root Cargo licences, and reports a manifest that fails to parse instead of reading it as empty.
 - [ ] T3 LexLean ask 1, observed axiom sets in a failed verify's JSON (docs/lexlean-asks.md).
 - [ ] T4 LexLean ask 2, a titles glossary for source packages (docs/lexlean-asks.md).
-- [ ] T5 Publishing: catalog pins, verdant-x OPFS and IPNS (with B5).
+- [x] T5 Publishing: catalog pins, verdant-x OPFS and IPNS (with B5). Done: `app/host/blocks/publish.mjs` (raw BLAKE3-CID blocks, a `uor-x/published/1` manifest and CAR for IPFS; IPNS record room derived in `ipns.mjs` as 6,287 bytes, so 4 KiB frames; prism-code's `opfsStore`; catalog pins).
 
 ## Order
 
