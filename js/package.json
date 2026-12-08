@@ -6,6 +6,13 @@
     "typescript": "5.9.3"
   },
   "devDependencies": {
-    "left-pad": "1.3.0"
+    "ecmarkup": "21.2.0",
+    "grammarkdown": "3.3.2",
+    "left-pad": "1.3.0",
+    "parse5": "8.1.1"
+  },
+  "scripts": {
+    "register": "node register/gen.mjs",
+    "register:check": "node register/check.mjs"
   }
 }
