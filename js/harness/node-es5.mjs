@@ -7,7 +7,7 @@
 import fs from "node:fs";
 import vm from "node:vm";
 import { toES5 } from "../frontend/front.mjs";
-import { programText } from "../frontend/wire.mjs";
+import { programText } from "../frontend/to-lex.mjs";
 import { preludeText } from "../frontend/prelude.mjs";
 import { escape } from "./expected.mjs";
 import { NUMBER_BITS } from "./node-run.mjs";

@@ -4,13 +4,15 @@
 // expressions, so a program that uses them is refused where node runs it.
 //   node harness/expected.mjs > corpus/expected.tsv   (run from js/)
 // Tabs, newlines and backslashes in an outcome are escaped as \t \n \\,
-// as the model's runner escapes them.
+// as every table of the corpus is written (harness/guest/run.mjs reads them back).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runInNode } from "./node-run.mjs";
 
 export const escape = (s) => s.replaceAll("\\", "\\\\").replaceAll("\t", "\\t").replaceAll("\n", "\\n");
+/** The text `escape` was given: each escaped backslash splits it, and \t and \n are read in the parts between. */
+export const unescape = (s) => s.split("\\\\").map((part) => part.replaceAll("\\t", "\t").replaceAll("\\n", "\n")).join("\\");
 export const CORPUS = path.join(path.dirname(fileURLToPath(import.meta.url)), "../corpus");
 const refused = new Map(fs.readFileSync(path.join(CORPUS, "refused.tsv"), "utf8").split("\n").filter(Boolean).map((l) => l.split("\t")));
 

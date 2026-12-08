@@ -1,83 +1,110 @@
-// Run corpus programs as Verdant runs them: each one is a unit container
-// (app/host/unit.mjs) asked for its vectors facet and answered by the
-// JavaScript κ-root on uor-x's evaluator guest (app/host/verdant.mjs), which
-// loads the prelude bodies a run calls from the library's κ objects
-// (app/host/library.mjs), in a session from the catalog's JavaScript
-// checkpoint (the prelude's realm already made). The first round carries the
-// bodies the program names (frontend/library.mjs unitLoads). Answers are kept
-// by κ in STORE, so a program answered before is read back. Prints
-// path<TAB>agrees|DIFFERS<TAB>milliseconds, comparing the vector's response
-// with the one the expected outcome (harness/expected.mjs) gives.
-//   node harness/guest/run.mjs CATALOG STORE FILE...
+// Run the differential corpus on Verdant: every program (or the FILEs named)
+// runs on uor-x's evaluator guest through the javascript κ-root
+// (harness/guest/worker.mjs, one process per processor), and its response is
+// compared with the one node's outcome gives (corpus/expected.tsv, refusals
+// from corpus/refused.tsv).
+//   node harness/guest/run.mjs CATALOG STORE [--measure] [FILE...]   (from js/)
 // CATALOG and STORE are what tools/roots.sh STORE OUT javascript writes.
-// Each program is given its measured fuel (corpus/fuel.tsv,
-// harness/runner/measure-fuel.sh).
-// UORX_TRACE=1 prints each request round (its answer's first line: a load
-// round's, or the facet's header); UORX_REQUESTS=DIR writes each
-// program's request to DIR/<name>.request, for
-// app/host/profile.mjs CATALOG STORE PROFILE_GUEST javascript FILE.
+// Each program runs with its fuel (corpus/fuel.tsv); with --measure, its fuel
+// is measured on the guest first (the least with which it finishes) and
+// written to corpus/fuel.tsv. Each program's response is written to
+// corpus/model.tsv; a FILE run updates its own rows. Both tables are written
+// as each program finishes, and answers are kept by κ in STORE, so a run
+// started again after an interruption reads back what was answered. Prints
+// path<TAB>agrees|DIFFERS<TAB>fuel<TAB>milliseconds per program, then a
+// summary. A program whose response differs must be listed, with its
+// explanation, in corpus/differences.tsv (path<TAB>explanation); the run exits
+// 1 on any difference that is not. corpus/node-es5.tsv (harness/node-es5.mjs:
+// node on the ES5 text the model consumes) is shown beside each difference.
+import { fork } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { scriptTerm } from "../../frontend/emit-lex.mjs";
-import { unitLoads } from "../../frontend/library.mjs";
-import { arenaOf } from "../../frontend/to-lex.mjs";
-import { CORPUS, expectedOf } from "../expected.mjs";
+import { CORPUS, escape, unescape } from "../expected.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const host = path.join(here, "../../../app/host");
-const load = (m) => import(pathToFileURL(path.join(host, m)).href);
-const { container } = await load("unit.mjs");
-const { VECTORS } = await load("check.mjs");
-const { folderStore, openCatalog } = await load("verdant.mjs");
-const { vectorsOf } = await load("model.mjs");
+const args = process.argv.slice(2);
+const measuring = args.includes("--measure");
+const [catalogFile, storeDir, ...named] = args.filter((a) => a !== "--measure");
 
-// the root, library and checkpoint the catalog names for JavaScript
-const [catalogFile, storeDir, ...files] = process.argv.slice(2);
-const root = await openCatalog(catalogFile, folderStore(storeDir)).rootFor("javascript");
-const round = process.env.UORX_TRACE
-  ? (request, answer, ms) => console.error(`  ${request.length} bytes in ${ms} ms -> ${new TextDecoder().decode(answer).split("\n")[0]}`)
-  : null;
+/** A table this harness writes: path<TAB>value per line, values escaped (harness/expected.mjs). */
+const tableAt = (name) => path.join(CORPUS, name);
+function readTable(name) {
+  const file = tableAt(name);
+  if (!fs.existsSync(file)) return new Map();
+  return new Map(fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map((l) => {
+    const at = l.indexOf("\t");
+    return [l.slice(0, at), unescape(l.slice(at + 1))];
+  }));
+}
+function writeTable(name, rows) {
+  const sorted = [...rows].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  fs.writeFileSync(tableAt(name), sorted.map(([p, v]) => `${p}\t${escape(String(v))}\n`).join(""));
+}
 
-// The unit, in module form so that its vectors answer is the module
-// <UNIT>.Vectors; its program is the script, its one test js/main (the
-// program's main() under the observer).
-const UNIT = "Corpus";
-const TESTS = [{ name: "main", body: "js/main", expectsPanic: false }];
+const expected = readTable("expected.tsv");
+const refused = readTable("refused.tsv");
+const explained = readTable("differences.tsv");
+const es5 = readTable("node-es5.tsv");
+const fuels = readTable("fuel.tsv");
+const files = named.length ? named.map((f) => path.relative(CORPUS, path.resolve(f))) : [...expected.keys()];
+for (const f of files) {
+  if (!expected.has(f)) throw new Error(`${f} has no expected outcome: run harness/expected.mjs`);
+  if (!measuring && !fuels.has(f)) throw new Error(`${f} has no fuel: run with --measure`);
+}
 
-// The response a vector carries for the expected outcome: "pass" and the
-// core outcome Census::renderOutcome writes when the observer returned its
-// text, a JS string (Js.Values: adt "string", its length, a Braun tree of
-// its UTF-16 units, index 0 at the root, odd indices left, even right);
-// "fail" and `undefined <construct>` when the model refuses the program.
-const { BYTE_BITS } = await load("octet.mjs");
+// The response a vector carries for a node outcome: "pass" and the core
+// outcome Census::renderOutcome writes when the observer returned its text, a
+// JS string (Js.Values: adt "string", its length, a Braun tree of its UTF-16
+// units, index 0 at the root, odd indices left, even right); "fail" and
+// `undefined <construct>` when the model refuses the program.
+const { BYTE_BITS } = await import(pathToFileURL(path.join(here, "../../../app/host/octet.mjs")).href);
 const UNIT_TYPE = "u" + Uint16Array.BYTES_PER_ELEMENT * BYTE_BITS;
 const braun = (units) =>
   units.length === 0 ? "()"
     : `(tuple ${units[0]}${UNIT_TYPE} ${braun(units.filter((_, i) => i % 2 === 1))} ${braun(units.filter((_, i) => i > 0 && i % 2 === 0))})`;
-function responseFor(expected) {
-  if ("refused" in expected) return `fail undefined ${expected.refused}`;
-  const text = expected.observed;
+const observedResponse = (text) => {
   const units = Array.from({ length: text.length }, (_, i) => text.charCodeAt(i));
   return `pass returned (adt string ${units.length} ${braun(units)})`;
-}
+};
+const responseFor = (file) => (refused.has(file) ? `fail undefined ${refused.get(file)}` : observedResponse(expected.get(file)));
 
-// the fuel each corpus program needs, by its path under corpus/
-const fuels = new Map(fs.readFileSync(path.join(CORPUS, "fuel.tsv"), "utf8").split("\n").filter(Boolean).map((l) => l.split("\t")));
+// one worker per processor, each taking the next program when it is free
+const model = readTable("model.tsv");
+const queue = [...files];
+const workers = Array.from({ length: Math.min(os.availableParallelism(), queue.length) }, () =>
+  new Promise((resolve, reject) => {
+    const worker = fork(path.join(here, "worker.mjs"), [catalogFile, storeDir]);
+    const next = () => {
+      const file = queue.shift();
+      if (file === undefined) return worker.disconnect();
+      worker.send(measuring ? { file: path.join(CORPUS, file) } : { file: path.join(CORPUS, file), fuel: Number(fuels.get(file)) });
+    };
+    worker.on("message", (got) => {
+      if (!got.ready) {
+        const file = path.relative(CORPUS, got.file);
+        fuels.set(file, got.fuel);
+        model.set(file, got.response);
+        console.log(`${file}\t${got.response === responseFor(file) ? "agrees" : "DIFFERS"}\t${got.fuel}\t${got.ms}`);
+        // written as each program finishes, so an interrupted run keeps what it ran
+        if (measuring) writeTable("fuel.tsv", fuels);
+        writeTable("model.tsv", model);
+      }
+      next();
+    });
+    worker.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`a worker exited with ${code}`))));
+  }));
+await Promise.all(workers);
 
-for (const file of files) {
-  const name = path.relative(CORPUS, path.resolve(file));
-  const fuel = fuels.get(name);
-  if (fuel === undefined) throw new Error(`${file} has no fuel: run harness/runner/measure-fuel.sh`);
-  const arena = arenaOf(file, true);
-  const bytes = container({ name: UNIT, language: "javascript", defines: [{ name: "program", text: scriptTerm(arena) }], program: "program", testList: TESTS, fuel });
-  const request = Buffer.concat([Buffer.from(VECTORS + "\n"), bytes]);
-  if (process.env.UORX_REQUESTS) fs.writeFileSync(path.join(process.env.UORX_REQUESTS, path.basename(file) + ".request"), request);
-  const started = Date.now();
-  const answer = await root.answer(request, { preload: unitLoads(arena), round });
-  const vectors = vectorsOf(answer, UNIT);
-  const want = responseFor(expectedOf(name));
-  const agrees = vectors.length === 1 && vectors[0].response === want;
-  console.log(`${file}\t${agrees ? "agrees" : "DIFFERS"}\t${Date.now() - started}`);
-  if (!agrees) console.error(`${file}: expected ${want}\n  got ${JSON.stringify(vectors)}`);
+const differ = files.filter((f) => model.get(f) !== responseFor(f));
+const unexplained = differ.filter((f) => !explained.has(f));
+console.log(`${files.length - differ.length}/${files.length} agree (${files.filter((f) => refused.has(f) && model.get(f) === responseFor(f)).length} refused as expected), ${differ.length - unexplained.length} differ as explained, ${unexplained.length} unexplained`);
+for (const f of differ) {
+  console.log(`${explained.has(f) ? "explained" : "UNEXPLAINED"} ${f}\n   node:  ${expected.get(f)}\n   model: ${model.get(f)}`);
+  if (es5.has(f)) console.log(`   node on the ES5 emit: ${observedResponse(es5.get(f)) === model.get(f) ? "same as the model" : es5.get(f)}`);
+  if (explained.has(f)) console.log(`   why:   ${explained.get(f)}`);
 }
+if (es5.size) console.log(`node on the ES5 emit agrees with the model on ${files.filter((f) => es5.has(f) && observedResponse(es5.get(f)) === model.get(f)).length}/${files.length}`);
+for (const f of explained.keys()) if (files.includes(f) && !differ.includes(f)) console.log(`note: ${f} is listed in differences but now agrees`);
+process.exitCode = unexplained.length ? 1 : 0;

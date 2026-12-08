@@ -14,11 +14,16 @@ import { unitLoads } from "./library.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const OBSERVER = fs.readFileSync(path.join(here, "../prelude/observe.js"), "utf8");
 
+// A program's text with the observer after it, as the differential corpus runs it
+export function programText(src) {
+  return src + "\n" + OBSERVER;
+}
+
 // The syntax arena of the program in `file`, with the observer after it when
 // `observe` is set
 export function arenaOf(file, observe) {
   const src = fs.readFileSync(file, "utf8");
-  return frontEnd(observe ? src + "\n" + OBSERVER : src, path.basename(file));
+  return frontEnd(observe ? programText(src) : src, path.basename(file));
 }
 
 export function scriptName(file) {

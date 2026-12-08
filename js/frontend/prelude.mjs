@@ -2,14 +2,12 @@
 // prelude/runtime.js followed by the libraries listed in prelude/lib/ORDER.
 // No unit carries it: frontend/library.mjs makes each of its functions a
 // library object of Js.Library.
-//   node frontend/prelude.mjs OUT.wire       writes its wire form
 //   node frontend/prelude.mjs --strings FILE NAME   prints the strings of FILE's array NAME as JSON
 import fs from "node:fs";
 import ts from "typescript";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { frontEnd } from "./front.mjs";
-import { emitWire } from "./emit-wire.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "..");
@@ -58,9 +56,6 @@ export function preludeStrings(file, name) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  if (process.argv[2] === "--strings") console.log(JSON.stringify(preludeStrings(process.argv[3], process.argv[4])));
-  else {
-    fs.writeFileSync(process.argv[2], emitWire(preludeArena()) + "\n");
-    console.log("wrote", process.argv[2]);
-  }
+  if (process.argv[2] !== "--strings") throw new Error("usage: node frontend/prelude.mjs --strings FILE NAME");
+  console.log(JSON.stringify(preludeStrings(process.argv[3], process.argv[4])));
 }
