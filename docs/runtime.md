@@ -7,7 +7,7 @@ any other path.
 
 | Part | Role for uor-x |
 | --- | --- |
-| **prism-code** (npm) | The builder and the gate. LexLean and Lean's kernel run as WebAssembly, and each is admitted only by its BLAKE3 κ-label. `check` proves every theorem and caches each verdict under the κ of the declaration and everything it rests on, so a change re-proves only what it touches. `build` writes one holo: the model's semantic snapshot as data, the pinned evaluator guest (`guest/evaluator.wasm`, 27,916 B) and the acceptance vectors, which are replayed before the holo is accepted. |
+| **prism-code** (npm) | The builder and the gate. LexLean and Lean's kernel run as WebAssembly, and each is admitted only by its BLAKE3 κ-label. `check` proves every theorem and caches each verdict under the κ of the declaration and everything it rests on, so a change re-proves only what it touches. `build` writes one holo: the model's semantic snapshot as data, the pinned evaluator guest (`guest/evaluator.wasm`) and the acceptance vectors, which are replayed before the holo is accepted. |
 | **Verdant Engine** (afflom/verdant-engine) | The runtime. Its locked worker runtime (`site/worker-runtime`, prism-code's runtime vendored by SHA-256) verifies a holo, instantiates the guest and answers `dispatch` and `acceptance`; only identities and results cross the worker boundary (`site/guest-worker.mjs`). It adds stepping sessions (`hologram:guest/core-wasm@2`, `holo_step`), checkpoints named by κ (`core-wasm@3`), capsules and catalog pins named by κ, and a κ transition cache (`runtime_monoid.rs`). |
 | **verdant-x** (afflom/verdant-x) | The container on Verdant Engine: a helper's identity, its storage (IndexedDB, OPFS), its transport (IPNS) and the host effects a guest may not perform itself. |
 

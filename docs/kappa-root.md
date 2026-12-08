@@ -59,13 +59,10 @@ These are the project's settled choices, and what prism-code and Verdant Engine 
   The linked guest is kept under κ(root), so a root is linked once per store, and every answer is
   kept by κ.
 
-Measured on 6 Dec 2026, late: the core, rust and javascript roots reach 694, 1055 and 1572 objects
-(1.8, 3.3 and 4.1 MB). Together that is 1963 distinct objects (5.6 MB), and 679 of them (1.8 MB) are
-shared by all three. Opening a root takes about 0.15 s. The example bag is byte-identical to the one
-the holos made (3.3 s, and 0.5 s from the store). Each root passes 3 of 3 acceptance vectors. Before
-the catalog names a root, the root also runs the units in app/host/examples/checks.json end to end on
-the guest (app/host/check.mjs), and with rust, every Rust fixture case runs on the rust root and is
-compared with the tally (rust/fixtures/guest.mjs: 208 cases, 0 differ). All three roots pass.
+Roots share most of their objects, since each object is named by its κ. Before the catalog names a
+root, the root replays its acceptance vectors and runs the units in app/host/examples/checks.json end
+to end on the guest (app/host/check.mjs); with rust, every Rust fixture case also runs on the rust root
+and is compared with the tally (rust/fixtures/guest.mjs).
 
 ## Library bodies
 
