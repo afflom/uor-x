@@ -50,41 +50,52 @@ impl Format {
     }
 }
 
-/// The formats of the float types core defines: every `num/f<N>.rs` of
-/// `library/core/src` whose `impl` block states `BITS`, `MANTISSA_DIGITS`
-/// and `MAX_EXP` as literals.
+/// The formats of the float types core defines: every module of
+/// `library/core/src/num` whose inherent `impl` of the type it is named
+/// for states `BITS`, `MANTISSA_DIGITS` and `MAX_EXP` as literals.
 pub(crate) fn formats(library: &Path) -> BTreeMap<String, Format> {
     let dir = library.join("core").join("src").join("num");
     let mut out = BTreeMap::new();
     for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
         let path = entry.path();
-        let name = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
-        let float = name
-            .strip_prefix('f')
-            .is_some_and(|d| !d.is_empty() && d.chars().all(|c| c.is_ascii_digit()))
-            && path.extension().is_some_and(|e| e == "rs");
+        let Some(ty) = path.file_stem().and_then(|s| s.to_str()) else {
+            continue;
+        };
         let text = std::fs::read_to_string(&path).unwrap_or_default();
-        if let (true, Some(f)) = (float, format_of(&text)) {
-            out.insert(name.to_string(), f);
+        if let Some(f) = format_of(&text, ty) {
+            out.insert(ty.to_string(), f);
         }
     }
     out
 }
 
-/// The format a float module's source states.
-pub(crate) fn format_of(source: &str) -> Option<Format> {
-    let constant = |name: &str| -> Option<i64> {
-        source.lines().find_map(|l| {
-            let rest = l.trim().strip_prefix("pub const ")?.strip_prefix(name)?;
-            let (_, value) = rest.strip_prefix(':')?.split_once('=')?;
-            value
-                .trim()
-                .trim_end_matches(';')
-                .replace('_', "")
-                .parse()
-                .ok()
+/// The format the inherent `impl` block of float type `ty` states in a
+/// float module's source, by its constants' integer literals.
+pub(crate) fn format_of(source: &str, ty: &str) -> Option<Format> {
+    let file = crate::mir::core::parse_source(source)?;
+    let constants: BTreeMap<String, i64> = file
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            syn::Item::Impl(i) if i.trait_.is_none() => Some(i),
+            _ => None,
         })
-    };
+        .filter(|i| matches!(&*i.self_ty, syn::Type::Path(p) if p.path.is_ident(ty)))
+        .flat_map(|i| &i.items)
+        .filter_map(|item| match item {
+            syn::ImplItem::Const(syn::ImplItemConst {
+                ident,
+                expr:
+                    syn::Expr::Lit(syn::ExprLit {
+                        lit: syn::Lit::Int(n),
+                        ..
+                    }),
+                ..
+            }) => Some((ident.to_string(), n.base10_parse().ok()?)),
+            _ => None,
+        })
+        .collect();
+    let constant = |name: &str| constants.get(name).copied();
     let bits = u32::try_from(constant("BITS")?).ok()?;
     let digits = u32::try_from(constant("MANTISSA_DIGITS")?).ok()?;
     Format::from_core(bits, digits, constant("MAX_EXP")?)
@@ -273,9 +284,10 @@ mod tests {
     #[test]
     fn formats_are_read_from_cores_constants() {
         let src = "impl f32 {\n    pub const BITS: u32 = 32;\n    pub const MANTISSA_DIGITS: u32 = 24;\n    pub const MAX_EXP: i32 = 128;\n}";
-        assert_eq!(format_of(src), Some(F32));
-        let f128 = "pub const BITS: u32 = 128;\npub const MANTISSA_DIGITS: u32 = 113;\npub const MAX_EXP: i32 = 16_384;";
-        assert_eq!(format_of(f128), Some(F128));
+        assert_eq!(format_of(src, "f32"), Some(F32));
+        assert_eq!(format_of(src, "f64"), None);
+        let f128 = "impl f128 { pub const BITS: u32 = 128; pub const MANTISSA_DIGITS: u32 = 113; pub const MAX_EXP: i32 = 16_384; }";
+        assert_eq!(format_of(f128, "f128"), Some(F128));
         assert_eq!(Format::from_core(32, 24, 127), None);
     }
 

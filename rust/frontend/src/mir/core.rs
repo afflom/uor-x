@@ -748,10 +748,7 @@ pub(crate) fn library_decls(root: &Path, krates: &[&str]) -> CoreDecls {
         let Ok(text) = crate::embed::read_text(&file) else {
             continue;
         };
-        let Ok(parsed) = syn::parse_file(&text).or_else(|_| {
-            let tokens: proc_macro2::TokenStream = text.parse()?;
-            syn::parse2::<syn::File>(without_const_traits(tokens))
-        }) else {
+        let Some(parsed) = parse_source(&text) else {
             continue;
         };
         macros.collect(&parsed.items);
@@ -775,6 +772,17 @@ pub(crate) fn library_decls(root: &Path, krates: &[&str]) -> CoreDecls {
         items(&module, &macros.expand(parsed, &reread), &mut out);
     }
     out
+}
+
+/// A source of the library as syn reads it, with the const-trait syntax
+/// syn does not read taken out where it is written ([`without_const_traits`]).
+pub(crate) fn parse_source(text: &str) -> Option<syn::File> {
+    syn::parse_file(text)
+        .or_else(|_| {
+            let tokens: proc_macro2::TokenStream = text.parse()?;
+            syn::parse2::<syn::File>(without_const_traits(tokens))
+        })
+        .ok()
 }
 
 /// `tokens` without the const-trait syntax core is written in and syn does

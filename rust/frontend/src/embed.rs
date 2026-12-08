@@ -587,39 +587,61 @@ pub(crate) fn platform_intrinsics(library: &Path) -> BTreeSet<String> {
     out
 }
 
-/// Each function a source declares, with the doc comment above it (its
-/// attributes between), where it has one.
+/// Each function a source declares, with its doc comment, where it has
+/// one: free functions, methods, and the intrinsics core declares without
+/// a body.
 fn documented_fns(source: &str) -> Vec<(String, String)> {
-    let mut out = Vec::new();
-    let mut doc = String::new();
-    for line in source.lines() {
-        let l = line.trim();
-        if let Some(d) = l.strip_prefix("///") {
-            doc.push_str(d);
-            doc.push('\n');
-            continue;
-        }
-        if l.starts_with("#[") {
-            continue;
-        }
-        let head = [
-            "pub const unsafe fn ",
-            "pub unsafe fn ",
-            "pub const fn ",
-            "pub fn ",
-        ]
-        .iter()
-        .find_map(|k| l.strip_prefix(k));
-        if let Some(name) = head.and_then(|h| h.split(['(', '<']).next()) {
+    use syn::visit::Visit;
+    #[derive(Default)]
+    struct Fns(Vec<(String, String)>);
+    impl Fns {
+        fn add(&mut self, attrs: &[syn::Attribute], ident: &syn::Ident) {
+            let doc: String = attrs
+                .iter()
+                .filter(|a| a.path().is_ident("doc"))
+                .filter_map(|a| match &a.meta {
+                    syn::Meta::NameValue(syn::MetaNameValue {
+                        value:
+                            syn::Expr::Lit(syn::ExprLit {
+                                lit: syn::Lit::Str(s),
+                                ..
+                            }),
+                        ..
+                    }) => Some(s.value() + "\n"),
+                    _ => None,
+                })
+                .collect();
             if !doc.is_empty() {
-                out.push((name.to_string(), std::mem::take(&mut doc)));
+                self.0.push((ident.to_string(), doc));
             }
         }
-        doc.clear();
     }
-    out
+    impl<'ast> Visit<'ast> for Fns {
+        fn visit_item_fn(&mut self, f: &'ast syn::ItemFn) {
+            self.add(&f.attrs, &f.sig.ident);
+            syn::visit::visit_item_fn(self, f);
+        }
+        fn visit_impl_item_fn(&mut self, f: &'ast syn::ImplItemFn) {
+            self.add(&f.attrs, &f.sig.ident);
+            syn::visit::visit_impl_item_fn(self, f);
+        }
+        // A function declared without a body (`pub fn sqrtf32(x: f32) -> f32;`),
+        // which syn keeps as tokens: read as a foreign function's declaration.
+        fn visit_item(&mut self, item: &'ast syn::Item) {
+            if let syn::Item::Verbatim(tokens) = item {
+                if let Ok(f) = syn::parse2::<syn::ForeignItemFn>(tokens.clone()) {
+                    self.add(&f.attrs, &f.sig.ident);
+                }
+            }
+            syn::visit::visit_item(self, item);
+        }
+    }
+    let mut fns = Fns::default();
+    if let Some(file) = crate::mir::core::parse_source(source) {
+        fns.visit_file(&file);
+    }
+    fns.0
 }
-
 /// The constructs the evaluator answers `Outcome.undefined` with.
 pub(crate) fn undefined_constructs() -> &'static BTreeSet<String> {
     &evaluator().undefined
@@ -5200,3 +5222,4 @@ fn embed_linked(
     };
     Ok((modules, census, program, link))
 }
+
