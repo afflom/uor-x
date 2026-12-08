@@ -4,7 +4,28 @@ Audited 8 December 2026 against main `0f92e21`. This is a read-only audit: no co
 
 ## The definition
 
-uor-x is complete when each language it reads is modelled whole, by construction, in LexLean:
+UOR is the frame. uor-x maps programs onto the UOR Atlas, as vTensor maps GGML's backend contract and as
+any other domain (LCNF, a file format, a model) is mapped. In UOR's own terms (ADR-058, ADR-059, the
+morphism namespace and uor-addr's conformance rules), mapping a domain onto the Atlas means:
+
+1. **A grounding map** from the domain onto UOR data, total over the domain's own established standard,
+   which is the authority. For uor-x the authorities are rustc's MIR and ECMA-262 (groups R and J).
+2. **One canonical form and one κ-derivation.** κ is the hash of a canonical form a declared model produces,
+   not of raw bytes. At tier T2 two forms with one meaning share one κ, because the model's rules normalise
+   them to one form. The Atlas, inside E8, is the codomain that κ is read in.
+3. **Closure.** A route calls nothing outside the foundation vocabulary, so an unanswered host call or an
+   `unlinked` breaks conformance (group M).
+4. **A replayable trace and a projection back**, with round-trip coherence: the ontology's completeness
+   criterion.
+5. **Conformance is pass or fail:** the same κ on every conforming substrate.
+
+Groups R, J and M below are the grounding map's coverage and its closure. Group U is the rest of the
+mapping: the canonical form, κ, projection, trace and the register that proves coverage mechanically.
+uor-x's core is the model for one domain, programs, the one Rust and JS share. Like LCNF or GGML it is a
+domain on the Atlas, not the centre.
+
+The grounding map is complete when each language uor-x reads is modelled whole, by construction, in
+LexLean:
 
 * **Rust:** every construct rustc's MIR defines (`rustc_middle::mir`, rustc 1.97.1 as pinned in
   `rust/frontend/src/mir/spec.rs`) has a total semantics in `rust/src` and `core`, for every type it applies
@@ -53,11 +74,13 @@ What follows for this definition:
   monads. A user's Rust or JS program reaches LCNF only as data run by an interpreter (the interpreter's
   LCNF, the same for every program) or by functionalisation, which today (Aeneas) covers safe Rust and
   not std's own bodies. So user programs stay defined by rustc's MIR and ECMA-262, as above.
-* For κ naming meaning: LCNF is deterministic only for one Lean version, options and attribute set, its
-  passes are heuristic, its hash is not alpha-invariant, and `implemented_by`/`extern` make it an execution
-  class, not a kernel meaning. The normal form whose κ names meaning is core's, by `UorXCore.Laws`, built
-  on LCNF's design (A-normal form, join points, cases on variables, erased types, alpha-normal ids, the
-  pass list recorded in the κ). Proven equivalence edges remain the way to equate meanings beyond it.
+* For κ naming meaning: LCNF is one more domain to map onto the Atlas, with its own canonical form. It
+  cannot be the canonical form for programs: it is deterministic only for one Lean version, options and
+  attribute set, its passes are heuristic, its hash is not alpha-invariant, and `implemented_by`/`extern`
+  make it an execution class, not a kernel meaning. The program domain's canonical form is core's normal
+  form by `UorXCore.Laws` (group U), which can borrow LCNF's design: A-normal form, join points, cases on
+  variables, erased types and alpha-normal ids. Meanings across domains (a core program and its LCNF, say)
+  are joined by proven equivalence edges.
 
 ## Totals
 
@@ -66,7 +89,8 @@ What follows for this definition:
 | R Rust | 58 |
 | J JavaScript / TypeScript | 69 |
 | M The machine (core, linker, loading, app, proofs, tools) | 33 |
-| **Total** | **160** |
+| U The UOR mapping: canonical form, κ, projection, trace, register | 9 |
+| **Total** | **169** |
 
 Where the audit stands now, by row of each spec (n/a rows are MIR variants that cannot occur in the
 phase uor-x reads, or that rustc has removed):
@@ -78,7 +102,7 @@ phase uor-x reads, or that rustc has removed):
 | ECMA-262 + TS | 183 | 80 | 40 | 63 | 0 |
 | Machine paths | 129 | 74 | 29 | 26 | 0 |
 
-The 160 items below are those partial and missing rows merged by the work that closes them. Each group
+Of the 169 items below, the 160 in R, J and M are those partial and missing rows merged by the work that closes them; the 9 in U come from UOR's mapping requirements. Each group
 can go to its own thread. The dependencies between groups are noted where they exist.
 
 ---
@@ -333,9 +357,28 @@ These are what a host gives a program, not ECMA-262. They are listed because rea
 
 ---
 
+## U. The UOR mapping
+
+What makes the grounding map (R, J, M) a mapping onto the Atlas in UOR's sense.
+
+- [ ] U1 A register over every unit of each authority: every MIR variant, intrinsic, lang item and std system call, and every ECMA-262 clause, each with one status (live, n/a with its reason, retracted). Generated from the authority itself (as `spec.rs` is from rustc), not written by hand, with a drift check. This turns this document into an audit.
+- [ ] U2 A two-way audit, as LexLean's audit of its UOR Atlas example does: every live unit has exactly one declaration in the model, every declaration answers to a unit, and the build fails otherwise. Completeness is then the audit passing, not a reading of this list.
+- [ ] U3 The canonical form of the program domain: core's normal form, by rewriting with the laws in `UorXCore.Laws`, alpha-normal (no binder names or fresh ids), with the rule set named in the form. Each rewrite proved to keep meaning.
+- [ ] U4 κ at tier T2: the κ of a program is the hash of its canonical form, so programs equal under the laws share one κ. Today's κ (BLAKE3 over a definition's closure, docs/kappa-root.md) is tier T1, the form. Keep both, as form κ and meaning κ, with the hash and the model named in the κ, in uor-addr's prefixed form.
+- [ ] U5 Proven equivalence edges as κ objects: a proof that two canonical forms mean the same, addressed by κ, for meanings the normal form does not join (including edges to other domains' forms, such as LCNF).
+- [ ] U6 A projection back from the canonical form, with round-trip coherence proved: from a κ object to the source domain (MIR, JS) and back to the same κ.
+- [ ] U7 Closure: every route uor-x takes is expressed in the foundation vocabulary. core's constructors, the natives and the effect operations each registered as UOR terms (the fold of ADR-019), and no call leaves that vocabulary (with M2.1).
+- [ ] U8 A trace for each run that replays without uor-x's own checks (TC-05): the run's sequence of κ states on Verdant, replayable by any conforming substrate.
+- [ ] U9 Substrate independence: the κ of a form and of a run's result is the same on every conforming runtime, and nothing in it depends on the evaluator guest's encoding (state magic, packed layouts, jet digests).
+
+Not counted, because UOR defines it and uor-x consumes it: the reading of a κ in Atlas coordinates. ADR-059
+makes the Atlas the codomain of κ-derivation, and TR-22 records that its code is deferred. uor-x reads κ
+through uor-foundation's operations when that lands.
+
 ## How the groups depend on each other
 
 * R1 comes first for Rust. R2 needs it, R3 needs R2, and R7's library checks need R1 to R4.
 * M1 and M2 come first for the machine. J7.1, R7.2 and M4.8 rest on them.
 * J1 is the largest JS item and is independent of the rest. J5 (RegExp) and J6 (BigInt, binary data) are independent and can start at once.
 * M4 can run beside everything else, except M4.8 after M1.3.
+* U1 and U2 come first of all: they make the R and J lists mechanical. U3 needs M4.1 to M4.3, U4 needs U3, U5 and U6 need U4, and U7 needs M2.1.
