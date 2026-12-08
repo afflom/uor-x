@@ -290,8 +290,13 @@ reads below the last kept place, every lower bit folded into the sticky flag),
 `floatAdd` aligns exactly before the smaller operand is sticky alone), and
 `floatQuotientShift m` (`m + floatRoundingWidth m`: `floatDiv` scales the
 dividend by it so the quotient by a significand of at most `m + 1` bits keeps
-`floatRoundingWidth m` bits). `floatRound` gives zero once the rounding point
-is `floatGuardRoundBits` or more above the value's top bit. The pointer
+`floatRoundingWidth m` bits; `floatSqrt` and `floatOfDecimal` scale the same
+way). `floatFma` aligns exactly within two precisions (its product's width)
+and `floatRoundingWidth m`. `floatRound` gives zero once the rounding point
+is `floatGuardRoundBits` or more above the value's top bit; `floatRem` and
+`floatToNat` answer at once when the scale between operands is
+`floatPrecision m` bits or more, and `floatIntegral` scales by at most
+`floatPrecision m + 1` bits, whose half is above every significand. The pointer
 width and byte order are the program's (`Program.pointerWidth`, `bigEndian`). Heap and locals grow with
 their contents. Fuel is always the caller's. The decimal base is the length of
 `Bits::decimalGlyphs`, and a digit is its place there (`renderOutcome`,
