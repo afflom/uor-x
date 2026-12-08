@@ -198,6 +198,21 @@ var __date_KEYWORDS = __date_MONTHS.map((m, i) => [m.toLowerCase(), __date_K_MON
   ["mdt", __date_K_TZ, -6], ["mst", __date_K_TZ, -7], ["pdt", __date_K_TZ, -7], ["pst", __date_K_TZ, -8],
   ["t", __date_K_TSEP, 0],
 ]);
+// V8's KeywordTable::Lookup compares a word's first kPrefixLength code units
+// (lowered, zero past its end); a longer word matches only a month. The table
+// is keyed by those units, so a word finds its keyword in one lookup.
+var __date_kPrefixLength = 3;
+function __date_prefixKey(p0, p1, p2) {
+  return String.fromCharCode(p0, p1, p2);
+}
+var __date_KEYWORD_OF = (function () {
+  var t = Object.create(null);
+  for (var k = 0; k < __date_KEYWORDS.length; k++) {
+    var w = __date_KEYWORDS[k][0];
+    t[__date_prefixKey(w.charCodeAt(0), w.length > 1 ? w.charCodeAt(1) : 0, w.length > 2 ? w.charCodeAt(2) : 0)] = __date_KEYWORDS[k];
+  }
+  return t;
+})();
 
 function __date_token(tag, length, value) {
   return { tag: tag, length: length, value: value };
@@ -248,11 +263,8 @@ function __date_scan(r) {
       len++;
       __date_next(r);
     }
-    for (var k = 0; k < __date_KEYWORDS.length; k++) {
-      var kw = __date_KEYWORDS[k], w = kw[0];
-      var w0 = w.charCodeAt(0), w1 = w.length > 1 ? w.charCodeAt(1) : 0, w2 = w.length > 2 ? w.charCodeAt(2) : 0;
-      if (p0 === w0 && p1 === w1 && p2 === w2 && (len <= 3 || kw[1] === __date_K_MONTH)) return __date_token(kw[1], len, kw[2]);
-    }
+    var kw = __date_KEYWORD_OF[__date_prefixKey(p0, p1, p2)];
+    if (kw !== undefined && (len <= __date_kPrefixLength || kw[1] === __date_K_MONTH)) return __date_token(kw[1], len, kw[2]);
     return __date_token(__date_K_INVALID, len, 0);
   }
   if (__date_isWhiteSpaceOrLT(ch)) {

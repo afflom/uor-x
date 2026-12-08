@@ -3,7 +3,7 @@
 // points; nothing is read from the Unicode Character Database files.
 //   node prelude/tools/gen-unicode-tables.mjs
 // The output file defines one global, __unicode_data, whose fields are
-// functions returning compact strings, decoded lazily by
+// functions returning strings of numbers, decoded lazily by
 // prelude/lib/unicode.js (load the tables file first, then unicode.js). A
 // table's text is built only when it is decoded, and in the uor-x library it
 // is its own body, loaded only by a run that decodes it.
@@ -18,12 +18,10 @@
 // on its own (gaps and deltas from zero), so a chunk decodes as a whole
 // table does.
 //
-// Number encoding: the alphabet ALPH is printable ASCII past the quote
-// ('#' to '~') without the backslash, so a table is a JS string literal with
-// nothing to escape. A digit is a glyph's place in it; half the glyphs end a
-// number and the other half continue it (more digits follow), so numbers are
-// written in base BASE, half the alphabet. Signed numbers are zigzag encoded
-// (0, -1, 1, -2, ... -> 0, 1, 2, 3, ...).
+// Number encoding: a text is its numbers as decimal numerals (signed ones
+// with their minus sign) separated by SEP, so unicode.js splits it with
+// String.prototype.split (a native) and reads each part with ToNumber: no
+// text is scanned in JavaScript.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,20 +29,13 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(here, "../lib/unicode-tables.js");
 
-let ALPH = "";
-for (let c = "#".charCodeAt(0); c <= "~".charCodeAt(0); c++) if (c !== "\\".charCodeAt(0)) ALPH += String.fromCharCode(c);
-const BASE = Math.floor(ALPH.length / 2);
-
+const SEP = ","; // unicode.js's __unicode_SEP
+// a number, then the separator; a text drops its last separator (ended)
 function num(n) {
-  if (!(Number.isInteger(n) && n >= 0)) throw new Error("bad number " + n);
-  const digits = [];
-  do { digits.unshift(n % BASE); n = Math.floor(n / BASE); } while (n > 0);
-  let s = "";
-  for (let i = 0; i < digits.length; i++) s += ALPH[i === digits.length - 1 ? digits[i] : BASE + digits[i]];
-  return s;
+  if (!Number.isInteger(n)) throw new Error("bad number " + n);
+  return String(n) + SEP;
 }
-const zz = (n) => (n >= 0 ? 2 * n : -2 * n - 1);
-const snum = (n) => num(zz(n));
+const ended = (t) => t.slice(0, -SEP.length);
 
 const MAX = 0x10ffff; // the last code point (Unicode 2.4)
 const str = (c) => String.fromCodePoint(c);
@@ -62,7 +53,7 @@ function chunked(records, keyOf, encode) {
     starts += num(keyOf(chunk[0]) - prev);
     prev = keyOf(chunk[0]);
   }
-  return [starts, ...chunks.map(encode)];
+  return [ended(starts), ...chunks.map((chunk) => ended(encode(chunk)))];
 }
 
 // -------------------------------------------------------- case mapping --
@@ -90,7 +81,7 @@ function caseTable(method) {
   const runsOf = (rs) => {
     let out = "", prev = 0;
     for (const r of rs) {
-      out += num(r.s - prev) + num(r.n * 2 + (r.k - 1)) + snum(r.d);
+      out += num(r.s - prev) + num(r.n * 2 + (r.k - 1)) + num(r.d);
       prev = r.s + (r.n - 1) * r.k + 1;
     }
     return out;
@@ -99,7 +90,7 @@ function caseTable(method) {
     let out = "", prev = 0;
     for (const [c, rc] of ms) {
       out += num(c - prev) + num(rc.length);
-      for (const x of rc) out += snum(x - c);
+      for (const x of rc) out += num(x - c);
       prev = c + 1;
     }
     return out;
@@ -231,12 +222,12 @@ function seqTable(map) {
     let out = "", prev = 0, prevSeq = [];
     for (const { c, n, d, seq } of rs) {
       if (seq === undefined) {
-        out += num(c - prev) + num(0) + num(n) + snum(d);
+        out += num(c - prev) + num(0) + num(n) + num(d);
         prev = c + n; prevSeq = [c + n - 1 + d];
         continue;
       }
       out += num(c - prev) + num(seq.length);
-      for (let k = 0; k < seq.length; k++) out += snum(seq[k] - (k < prevSeq.length ? prevSeq[k] : c));
+      for (let k = 0; k < seq.length; k++) out += num(seq[k] - (k < prevSeq.length ? prevSeq[k] : c));
       prev = c + 1; prevSeq = seq;
     }
     return out;
@@ -268,7 +259,7 @@ pairs.sort((a, b) => pairKey(a) - pairKey(b));
 const pairOut = chunked(pairs, pairKey, (ps) => {
   let out = "", pc = 0, pf = 0, pm = 0;
   for (const [c, f, m] of ps) {
-    out += num(f - pf) + snum(m - pm) + snum(c - pc);
+    out += num(f - pf) + num(m - pm) + num(c - pc);
     pc = c; pf = f; pm = m;
   }
   return out;
@@ -315,7 +306,7 @@ const nfdOut = seqTable(nfd), nfkdOut = seqTable(nfkd);
 const fields = {
   upper: upper.runs, upperMulti: upper.multi, lower: lower.runs, lowerMulti: lower.multi,
   cased: casedT.s, ignorable: ignT.s, space: wsT.s,
-  ccc: cccOut, nfd: nfdOut, nfkd: nfkdOut, compose: pairOut, collate: collOut,
+  ccc: cccOut, nfd: nfdOut, nfkd: nfkdOut, compose: pairOut, collate: ended(collOut),
 };
 let text = `// GENERATED by prelude/tools/gen-unicode-tables.mjs from node ${process.version}
 // (ICU ${process.versions.icu}, Unicode ${process.versions.unicode}). Do not edit.

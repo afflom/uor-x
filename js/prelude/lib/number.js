@@ -1,7 +1,7 @@
 // Number formatting and parsing, bit-for-bit as node 22 (V8):
 // Number.prototype.toString(radix) (V8's DoubleToRadixCString),
 // toFixed, toExponential and toPrecision (exact, by the spec, on the
-// binary64 value, with a small arbitrary-precision integer), parseInt
+// binary64 value, which the model converts on its naturals), parseInt
 // (V8's algorithms: Strtod for radix 10, exact rounding for powers of two,
 // V8's 32-bit chunked double accumulation for the other radices),
 // parseFloat, Number.isInteger, isSafeInteger, isFinite, isNaN,
@@ -14,6 +14,7 @@ var __number_DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz";
 var __number_MIN_RADIX = 2, __number_MAX_RADIX = __number_DIGITS.length;
 var __number_DECIMAL = "0123456789".length, __number_HEX = "0123456789abcdef".length;
 var __number_NO_DIGIT = __number_MAX_RADIX; // the value of a code that is no digit: no radix admits it
+var __number_GLYPHS = __number_DIGITS.split(""); // each digit's glyph, at its value
 
 // -------------------------------------------------------------- binary64 --
 // A Number is an IEEE 754 binary64 (ECMA-262 6.1.6.1), given by its storage
@@ -23,17 +24,11 @@ var __number_STORAGE_BITS = 64, __number_PRECISION = 53;
 var __number_FRACTION_BITS = __number_PRECISION - 1;
 var __number_EXPONENT_BITS = __number_STORAGE_BITS - __number_PRECISION;
 var __number_BIAS = __intPow(2, __number_EXPONENT_BITS - 1) - 1;
-var __number_EXPONENT_MASK = __intPow(2, __number_EXPONENT_BITS) - 1;
 var __number_WORD = __intPow(2, __number_STORAGE_BITS / 2);
-var __number_HI_FRACTION_BITS = __number_FRACTION_BITS - __number_STORAGE_BITS / 2;
-var __number_HI_FRACTION = __intPow(2, __number_HI_FRACTION_BITS);
-var __number_IMPLICIT = __intPow(2, __number_FRACTION_BITS);
-// the exponent of the significand's last bit: a subnormal's, then a normal's from its biased exponent
-var __number_SUBNORMAL_EXPONENT = 1 - __number_BIAS - __number_FRACTION_BITS;
-var __number_EXPONENT_OFFSET = __number_BIAS + __number_FRACTION_BITS;
 var __number_MIN_VALUE = __fromBits(0, 1);
 var __number_EPSILON = __intPow(2, -__number_FRACTION_BITS);
-var __number_MAX_SAFE = __intPow(2, __number_PRECISION) - 1;
+var __number_TWO_P = __intPow(2, __number_PRECISION);
+var __number_MAX_SAFE = __number_TWO_P - 1;
 var __number_MAX_VALUE = (2 - __number_EPSILON) * __intPow(2, __number_BIAS);
 // ECMA-262: toFixed is plain below 10^21; toFixed, toExponential and
 // toPrecision take at most 100 digits; toPrecision is exponential below 10^-6
@@ -41,172 +36,10 @@ var __number_FIXED_LIMIT = __intPow(__number_DECIMAL, 21);
 var __number_MAX_FRACTION_DIGITS = 100;
 var __number_PRECISION_MIN_EXPONENT = -6;
 
-// --------------------------------------------- big unsigned integers --
-// Little-endian arrays of limbs of LIMB_DIGITS decimal digits, no high zero
-// limbs; 0 is []. A limb times a factor s with s * BASE < 2^p, plus a carry,
-// stays an exact integer: BASE is the largest power of ten whose square is
-// below 2^p (so any factor below BASE will do), and FACTOR the largest power
-// of two that will do, the step of a shift.
-
-var __number_BASE = 1, __number_LIMB_DIGITS = 0;
-while (__number_BASE * __number_DECIMAL * __number_BASE * __number_DECIMAL <= __number_MAX_SAFE) {
-  __number_BASE *= __number_DECIMAL;
-  __number_LIMB_DIGITS++;
-}
-var __number_FACTOR_BITS = 0;
-while (__number_BASE * __intPow(2, __number_FACTOR_BITS + 1) <= __number_MAX_SAFE) __number_FACTOR_BITS++;
-var __number_FACTOR = __intPow(2, __number_FACTOR_BITS);
-
-function __number_bnFrom(n) {
-  var a = [];
-  while (n > 0) {
-    var q = Math.floor(n / __number_BASE);
-    a.push(n - q * __number_BASE);
-    n = q;
-  }
-  return a;
-}
-
-// a * s for an integer s >= 0 with s * BASE < 2^p
-function __number_bnMulSmall(a, s) {
-  if (s === 0 || a.length === 0) return [];
-  var out = [], carry = 0;
-  for (var i = 0; i < a.length; i++) {
-    var t = a[i] * s + carry;
-    carry = Math.floor(t / __number_BASE);
-    out.push(t - carry * __number_BASE);
-  }
-  while (carry > 0) {
-    var q = Math.floor(carry / __number_BASE);
-    out.push(carry - q * __number_BASE);
-    carry = q;
-  }
-  return out;
-}
-
-// floor(a / s) and the remainder, for an integer s >= 1 with s * BASE < 2^p
-function __number_bnDivRem(a, s) {
-  var out = [], rem = 0;
-  for (var i = a.length - 1; i >= 0; i--) {
-    var t = rem * __number_BASE + a[i];
-    var q = Math.floor(t / s);
-    rem = t - q * s;
-    out[i] = q;
-  }
-  var n = out.length;
-  while (n > 0 && out[n - 1] === 0) n--;
-  return { q: n === out.length ? out : out.slice(0, n), r: rem };
-}
-
-function __number_bnMulPow2(a, k) {
-  while (k >= __number_FACTOR_BITS) {
-    a = __number_bnMulSmall(a, __number_FACTOR);
-    k -= __number_FACTOR_BITS;
-  }
-  return k > 0 ? __number_bnMulSmall(a, __intPow(2, k)) : a;
-}
-
-function __number_bnMulPow10(a, k) {
-  if (a.length === 0) return a;
-  var limbs = Math.floor(k / __number_LIMB_DIGITS);
-  if (limbs > 0) {
-    var z = [];
-    for (var i = 0; i < limbs; i++) z.push(0);
-    a = z.concat(a);
-  }
-  return __number_bnMulSmall(a, __intPow(__number_DECIMAL, k - limbs * __number_LIMB_DIGITS));
-}
-
-function __number_bnCmp(a, b) {
-  if (a.length !== b.length) return a.length < b.length ? -1 : 1;
-  for (var i = a.length - 1; i >= 0; i--) {
-    if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
-  }
-  return 0;
-}
-
-function __number_bnAddOne(a) {
-  var out = a.slice(0), i = 0;
-  for (;;) {
-    if (i === out.length) {
-      out.push(1);
-      return out;
-    }
-    if (out[i] + 1 < __number_BASE) {
-      out[i] = out[i] + 1;
-      return out;
-    }
-    out[i] = 0;
-    i++;
-  }
-}
-
-function __number_bnToDecimal(a) {
-  if (a.length === 0) return "0";
-  var s = __number_nativeToString.call(a[a.length - 1]);
-  for (var i = a.length - 2; i >= 0; i--) {
-    var d = __number_nativeToString.call(a[i]);
-    while (d.length < __number_LIMB_DIGITS) d = "0" + d;
-    s = s + d;
-  }
-  return s;
-}
-
-// A rational num/den with den = 2^p2 * 10^p10.
-// round-half-up(num / den): num is divided by 2^p2, FACTOR at a time, then
-// by 10^p10, whole limbs first. Every divisor is even (a power of two or of
-// ten) and the fraction the earlier divisions leave adds less than one to
-// the last remainder, so the quotient's fraction is at least a half exactly
-// when the last remainder is at least half the last divisor.
-function __number_roundDiv(num, p2, p10) {
-  var q = num, up = false;
-  function divide(s) {
-    var qr = __number_bnDivRem(q, s);
-    q = qr.q;
-    up = 2 * qr.r >= s;
-  }
-  while (p2 >= __number_FACTOR_BITS) {
-    divide(__number_FACTOR);
-    p2 -= __number_FACTOR_BITS;
-  }
-  if (p2 > 0) divide(__intPow(2, p2));
-  var limbs = Math.floor(p10 / __number_LIMB_DIGITS);
-  if (limbs > 0) {
-    up = q.length >= limbs && 2 * q[limbs - 1] >= __number_BASE;
-    q = q.slice(limbs);
-  }
-  if (p10 > limbs * __number_LIMB_DIGITS) divide(__intPow(__number_DECIMAL, p10 - limbs * __number_LIMB_DIGITS));
-  return up ? __number_bnAddOne(q) : q;
-}
-
-// x (finite, > 0) as m * 2^k with integer m
-function __number_decompose(x) {
-  var hi = __bitsHi(x), lo = __bitsLo(x);
-  var be = (hi >>> __number_HI_FRACTION_BITS) & __number_EXPONENT_MASK;
-  var m = (hi % __number_HI_FRACTION) * __number_WORD + lo;
-  if (be === 0) return { m: m, k: __number_SUBNORMAL_EXPONENT };
-  return { m: m + __number_IMPLICIT, k: be - __number_EXPONENT_OFFSET };
-}
-
-// The exact value x * 10^s (s may be negative) as a fraction
-// {num, p2, p10} = num / (2^p2 * 10^p10), num an integer.
-function __number_scaled(x, s) {
-  var d = __number_decompose(x);
-  var num = __number_bnFrom(d.m), p2 = 0, p10 = 0;
-  if (d.k >= 0) num = __number_bnMulPow2(num, d.k);
-  else p2 = -d.k;
-  if (s >= 0) num = __number_bnMulPow10(num, s);
-  else p10 = -s;
-  return { num: num, p2: p2, p10: p10 };
-}
-
-// Compare x (finite, > 0) with 10^e exactly.
-function __number_cmpPow10(x, e) {
-  var f = __number_scaled(x, -e);
-  // x / 10^e = num / (2^p2 10^p10) against 1
-  var den = __number_bnMulPow10(__number_bnMulPow2([1], f.p2), f.p10);
-  return __number_bnCmp(f.num, den);
-}
+// ------------------------------------------------------- decimal digits --
+// The model converts exactly, on its naturals (Js.Number): __decimalExponent(x)
+// is floor(log10(x)) for x finite and > 0, and __decimalDigits(x, s) the
+// decimal digits of x * 10^s rounded half up, for an integer s.
 
 // The decimal digits and exponent of String(x): x = 0.d1d2... * 10^(e+1),
 // i.e. d1.d2... * 10^e. For x finite and > 0.
@@ -226,22 +59,11 @@ function __number_shortest(x) {
   return { digits: digits.slice(0, end), e: e };
 }
 
-// floor(log10(x)) for x finite and > 0. String(x) is the fewest digits that
-// read back as x, the closest of them (ECMA-262 Number::toString), d1.d2...
-// times 10^e: no power of ten lies between it and x, as one would be one
-// digit and closer. So floor(log10(x)) is e, unless String(x) is 10^e itself
-// and x is below it.
-function __number_exponent(x) {
-  var sh = __number_shortest(x);
-  return sh.digits === "1" && __number_cmpPow10(x, sh.e) < 0 ? sh.e - 1 : sh.e;
-}
-
 // The p significant digits n (round half up) and exponent e of x (finite,
 // > 0): n has exactly p digits and n * 10^(e - p + 1) is closest to x.
 function __number_precision(x, p) {
-  var e = __number_exponent(x);
-  var f = __number_scaled(x, p - 1 - e);
-  var n = __number_bnToDecimal(__number_roundDiv(f.num, f.p2, f.p10));
+  var e = __decimalExponent(x);
+  var n = __decimalDigits(x, p - 1 - e);
   if (n.length > p) {
     // rounded up to 10^p
     n = n.slice(0, p);
@@ -250,9 +72,14 @@ function __number_precision(x, p) {
   return { digits: n, e: e };
 }
 
+// n zeros, by doubling: one concatenation per bit of n
 function __number_zeros(n) {
-  var s = "";
-  for (var i = 0; i < n; i++) s = s + "0";
+  var s = "", run = "0";
+  while (n > 0) {
+    if (n % 2 === 1) s = s + run;
+    run = run + run;
+    n = (n - n % 2) / 2;
+  }
   return s;
 }
 
@@ -276,12 +103,7 @@ function __number_toFixed(x, f) {
     x = -x;
   }
   if (x >= __number_FIXED_LIMIT) return s + __number_nativeToString.call(x);
-  var m;
-  if (x === 0) m = "0";
-  else {
-    var sc = __number_scaled(x, f);
-    m = __number_bnToDecimal(__number_roundDiv(sc.num, sc.p2, sc.p10));
-  }
+  var m = x === 0 ? "0" : __decimalDigits(x, f);
   if (f !== 0) {
     var k = m.length;
     if (k <= f) {
@@ -354,13 +176,10 @@ function __number_nextDouble(v) {
   return __fromBits(hi, lo + 1);
 }
 
-function __number_exponentOf(v) {
-  // V8's Double::Exponent: the binary exponent of the significand as an
-  // integer (denormals: -1074)
-  var be = (__bitsHi(v) >>> __number_HI_FRACTION_BITS) & __number_EXPONENT_MASK;
-  return be === 0 ? __number_SUBNORMAL_EXPONENT : be - __number_EXPONENT_OFFSET;
-}
-
+// V8's DoubleToRadixCString. Each digit is written as it is found; a digit
+// is the integer part of a fraction in [0, radix), which the remainder by one
+// leaves exactly. The integer part's low digits are zeros while its quotient
+// by the radix is at least 2^p: there its last bit weighs more than one.
 function __number_toRadix(value, radix) {
   var negative = value < 0;
   if (negative) value = -value;
@@ -370,44 +189,36 @@ function __number_toRadix(value, radix) {
   if (!(delta >= __number_MIN_VALUE)) delta = __number_MIN_VALUE;
   var frac = "";
   if (fraction >= delta) {
-    var digits = [];
+    frac = ".";
     do {
       fraction *= radix;
       delta *= radix;
-      var digit = Math.floor(fraction);
-      digits.push(digit);
-      fraction -= digit;
-      if (fraction > 0.5 || (fraction === 0.5 && (digit & 1) === 1)) {
-        if (fraction + delta > 1) {
-          // round up, carrying through the written digits
-          for (;;) {
-            if (digits.length === 0) {
-              integer += 1;
-              break;
-            }
-            var last = digits.pop();
-            if (last + 1 < radix) {
-              digits.push(last + 1);
-              break;
-            }
-          }
-          break;
-        }
+      var rest = fraction % 1, digit = fraction - rest;
+      frac = frac + __number_GLYPHS[digit];
+      fraction = rest;
+      // V8 tests fraction + delta > 1 second; it is the test that seldom holds
+      if (fraction + delta > 1 && (fraction > 0.5 || (fraction === 0.5 && (digit & 1) === 1))) {
+        // round up, carrying through the written digits (frac's first glyph
+        // is the point; a carry past it goes to the integer part)
+        var end = frac.length - 1;
+        while (end > 0 && __number_digitValue(frac.charCodeAt(end)) === radix - 1) end--;
+        if (end === 0) {
+          integer += 1;
+          frac = "";
+        } else frac = frac.slice(0, end) + __number_GLYPHS[__number_digitValue(frac.charCodeAt(end)) + 1];
+        break;
       }
     } while (fraction >= delta);
-    if (digits.length > 0) {
-      frac = ".";
-      for (var i = 0; i < digits.length; i++) frac = frac + __number_DIGITS.charAt(digits[i]);
-    }
   }
-  var intDigits = "";
-  while (__number_exponentOf(integer / radix) > 0) {
-    integer /= radix;
-    intDigits = "0" + intDigits;
+  var zeros = 0;
+  for (var quotient = integer / radix; quotient >= __number_TWO_P; quotient = integer / radix) {
+    integer = quotient;
+    zeros++;
   }
+  var intDigits = __number_zeros(zeros);
   do {
     var remainder = integer % radix;
-    intDigits = __number_DIGITS.charAt(Math.floor(remainder)) + intDigits;
+    intDigits = __number_GLYPHS[Math.floor(remainder)] + intDigits;
     integer = (integer - remainder) / radix;
   } while (integer > 0);
   return (negative ? "-" : "") + intDigits + frac;

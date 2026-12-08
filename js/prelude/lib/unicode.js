@@ -11,34 +11,22 @@
 
 // ------------------------------------------------------------ decoding --
 
-// numbers over the glyphs '#'..'~' without '\' (gen-unicode-tables.mjs): a
-// digit's value is its place among them; half of them end a number, the
-// other half continue it, so the base is half the glyphs
-var __unicode_BASE = Math.floor(("~".charCodeAt(0) - "#".charCodeAt(0) + 1 - "\\".length) / 2);
+// A table's text is its numbers as decimal numerals separated by commas
+// (gen-unicode-tables.mjs): split natively, each read with ToNumber (+) where
+// a decoder uses it.
+var __unicode_SEP = ",";
 function __unicode_nums(s) {
-  var out = [], n = 0, base = __unicode_BASE;
-  for (var i = 0; i < s.length; i++) {
-    var c = s.charCodeAt(i), d = c - "#".charCodeAt(0) - (c > "\\".charCodeAt(0) ? 1 : 0);
-    if (d >= base) n = n * base + (d - base);
-    else {
-      out.push(n * base + d);
-      n = 0;
-    }
-  }
-  return out;
-}
-function __unicode_signed(z) {
-  return z % 2 === 0 ? z / 2 : -(z + 1) / 2;
+  return s.split(__unicode_SEP);
 }
 // case runs: gap, count*2 + stride-1, delta
 function __unicode_caseRuns(s) {
   var a = __unicode_nums(s), t = { start: [], end: [], stride: [], delta: [] }, prev = 0;
   for (var i = 0; i < a.length; i += 3) {
-    var st = prev + a[i], k = (a[i + 1] % 2) + 1, n = (a[i + 1] - k + 1) / 2;
+    var st = prev + +a[i], code = +a[i + 1], k = (code % 2) + 1, n = (code - k + 1) / 2;
     t.start.push(st);
     t.end.push(st + (n - 1) * k);
     t.stride.push(k);
-    t.delta.push(__unicode_signed(a[i + 2]));
+    t.delta.push(+a[i + 2]);
     prev = st + (n - 1) * k + 1;
   }
   return t;
@@ -47,8 +35,8 @@ function __unicode_caseRuns(s) {
 function __unicode_caseMulti(s) {
   var a = __unicode_nums(s), t = Object.create(null), prev = 0, i = 0;
   while (i < a.length) {
-    var c = prev + a[i], n = a[i + 1], out = "";
-    for (var k = 0; k < n; k++) out += __unicode_fromCp(c + __unicode_signed(a[i + 2 + k]));
+    var c = prev + +a[i], n = +a[i + 1], out = "";
+    for (var k = 0; k < n; k++) out += __unicode_fromCp(c + +a[i + 2 + k]);
     t[c] = out;
     prev = c + 1;
     i += 2 + n;
@@ -59,9 +47,10 @@ function __unicode_caseMulti(s) {
 function __unicode_ranges(s) {
   var a = __unicode_nums(s), t = { start: [], end: [] }, prev = 0;
   for (var i = 0; i < a.length; i += 2) {
-    t.start.push(prev + a[i]);
-    t.end.push(prev + a[i] + a[i + 1] - 1);
-    prev = prev + a[i] + a[i + 1];
+    var st = prev + +a[i];
+    prev = st + +a[i + 1];
+    t.start.push(st);
+    t.end.push(prev - 1);
   }
   return t;
 }
@@ -90,7 +79,7 @@ function __unicode_chunk(T, k) {
   if (T.start === null) {
     T.text = T.data();
     var start = __unicode_nums(T.text[0]), prev = 0;
-    for (var j = 0; j < start.length; j++) start[j] = prev = prev + start[j];
+    for (var j = 0; j < start.length; j++) start[j] = prev = prev + +start[j];
     T.start = start;
   }
   var i = __unicode_find(T.start, k);
@@ -360,10 +349,11 @@ var __unicode_CODE_POINTS = __CODE_POINT_LAST + 1;
 function __unicode_cccRuns(s) {
   var a = __unicode_nums(s), t = { start: [], end: [], rank: [] }, prev = 0;
   for (var i = 0; i < a.length; i += 3) {
-    t.start.push(prev + a[i]);
-    t.end.push(prev + a[i] + a[i + 1] - 1);
-    t.rank.push(a[i + 2]);
-    prev = prev + a[i] + a[i + 1];
+    var st = prev + +a[i];
+    prev = st + +a[i + 1];
+    t.start.push(st);
+    t.end.push(prev - 1);
+    t.rank.push(+a[i + 2]);
   }
   return t;
 }
@@ -372,9 +362,9 @@ function __unicode_cccRuns(s) {
 function __unicode_pairs(s) {
   var p = __unicode_nums(s), t = Object.create(null), pc = 0, pf = 0, pm = 0;
   for (var j = 0; j < p.length; j += 3) {
-    pf = pf + p[j];
-    pm = pm + __unicode_signed(p[j + 1]);
-    pc = pc + __unicode_signed(p[j + 2]);
+    pf = pf + +p[j];
+    pm = pm + +p[j + 1];
+    pc = pc + +p[j + 2];
     t[pf * __unicode_CODE_POINTS + pm] = pc;
   }
   return t;
@@ -383,16 +373,16 @@ function __unicode_pairs(s) {
 function __unicode_seqTable(s) {
   var a = __unicode_nums(s), t = Object.create(null), prev = 0, prevSeq = [], i = 0;
   while (i < a.length) {
-    var c = prev + a[i], L = a[i + 1];
+    var c = prev + +a[i], L = +a[i + 1];
     if (L === 0) {
-      var n = a[i + 2], d = __unicode_signed(a[i + 3]);
+      var n = +a[i + 2], d = +a[i + 3];
       for (var k = 0; k < n; k++) t[c + k] = [c + k + d];
       prev = c + n;
       prevSeq = [c + n - 1 + d];
       i += 4;
     } else {
       var seq = [];
-      for (var k2 = 0; k2 < L; k2++) seq.push((k2 < prevSeq.length ? prevSeq[k2] : c) + __unicode_signed(a[i + 2 + k2]));
+      for (var k2 = 0; k2 < L; k2++) seq.push((k2 < prevSeq.length ? prevSeq[k2] : c) + +a[i + 2 + k2]);
       t[c] = seq;
       prev = c + 1;
       prevSeq = seq;
@@ -523,10 +513,10 @@ var __unicode_collData = null;
 function __unicode_collKeys(s) {
   var p = [], t = [];
   for (var i = 0; i < s.length; i++) {
-    var c = s.charCodeAt(i), primary = __unicode_collData[2 * c];
+    var c = s.charCodeAt(i), primary = +__unicode_collData[2 * c];
     if (primary !== 0) {
       p.push(primary);
-      t.push(__unicode_collData[2 * c + 1]);
+      t.push(+__unicode_collData[2 * c + 1]);
     }
   }
   return { p: p, t: t };

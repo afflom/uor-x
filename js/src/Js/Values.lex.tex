@@ -207,7 +207,7 @@ definition{
   name: stringOf,
   parameters: [units : (List Nat)],
   result: UorXCore.Syntax::Value,
-  body: (let n : Nat := (UorXCore.Eval::countValues (unitValues units)); (stringNode n (btOf (n + 1) (unitValues units))))
+  body: (let vs : (List UorXCore.Syntax::Value) := (unitValues units); (let n : Nat := (UorXCore.Eval::countValues vs); (stringNode n (btOf (n + 1) vs))))
 }
 
 definition{

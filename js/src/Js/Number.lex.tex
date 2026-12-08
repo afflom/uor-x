@@ -219,10 +219,45 @@ definition{
 }
 
 definition{
+  name: exactRatio,
+  parameters: [bits : Nat],
+  result: (Nat * Nat),
+  body: (let be : Nat := (prim quotient bits (Js.Constants::twoPow52) 0 : Nat); (let fr : Nat := (prim remainder bits (Js.Constants::twoPow52) 0 : Nat); (let sig : Nat := (if (be =? 0) then fr else ((Js.Constants::twoPow52) + fr)); (let eb : Nat := (if (be =? 0) then 1 else be); (if ((Js.Constants::integralExponent) <=? eb) then ((prim multiply sig (UorXCore.Bits::pow2 (prim subtract eb (Js.Constants::integralExponent) : Nat)) : Nat), 1) else (sig, (UorXCore.Bits::pow2 (prim subtract (Js.Constants::integralExponent) eb : Nat))))))))
+}
+
+definition{
+  name: decimalPlace,
+  parameters: [num : Nat, den : Nat],
+  result: Nat,
+  body: (let lOff : Nat := (prim subtract ((bitLength num) + (Js.Constants::integralExponent)) (bitLength den) : Nat); (let est : Nat := ((prim quotient ((prim multiply lOff (Js.Constants::log10TwoNumerator) : Nat) + (Js.Constants::decimalEstimateBias)) (Js.Constants::log10TwoDenominator) 0 : Nat) + 1); (adjustDigits (prim multiply 2 (Js.Constants::decimalOffset) : Nat) num den est)))
+}
+
+definition{
   name: positiveToString,
   parameters: [bits : Nat],
   result: (List Nat),
-  body: (let be : Nat := (prim quotient bits (Js.Constants::twoPow52) 0 : Nat); (let fr : Nat := (prim remainder bits (Js.Constants::twoPow52) 0 : Nat); (let sig : Nat := (if (be =? 0) then fr else ((Js.Constants::twoPow52) + fr)); (let eb : Nat := (if (be =? 0) then 1 else be); (let num : Nat := (if ((Js.Constants::integralExponent) <=? eb) then (prim multiply sig (UorXCore.Bits::pow2 (prim subtract eb (Js.Constants::integralExponent) : Nat)) : Nat) else sig); (let den : Nat := (if ((Js.Constants::integralExponent) <=? eb) then 1 else (UorXCore.Bits::pow2 (prim subtract (Js.Constants::integralExponent) eb : Nat))); (let lOff : Nat := ((prim subtract (bitLength sig) 1 : Nat) + eb); (let est : Nat := ((prim quotient ((prim multiply lOff (Js.Constants::log10TwoNumerator) : Nat) + (Js.Constants::decimalEstimateBias)) (Js.Constants::log10TwoDenominator) 0 : Nat) + 1); (let nOff : Nat := (adjustDigits (prim multiply 2 (Js.Constants::decimalOffset) : Nat) num den est); (let found : (Nat * Nat) := (shortestGo (Js.Constants::significantDigits) 1 bits num den nOff); (let ds : (List Nat) := (decimalCodes (first found)); (formatDecimal ds ((second found) + (codesLength ds))))))))))))))
+  body: (let r : (Nat * Nat) := (exactRatio bits); (let num : Nat := (first r); (let den : Nat := (second r); (let whole : Nat := (prim quotient num den 0 : Nat); (if (((prim remainder num den 0 : Nat) =? 0) && (whole <? (Js.Constants::twoPow53))) then (decimalCodes whole) else (let found : (Nat * Nat) := (shortestGo (Js.Constants::significantDigits) 1 bits num den (decimalPlace num den)); (let ds : (List Nat) := (decimalCodes (first found)); (formatDecimal ds ((second found) + (codesLength ds))))))))))
+}
+
+definition{
+  name: floorLog10,
+  parameters: [bits : Nat],
+  result: Nat,
+  body: (let r : (Nat * Nat) := (exactRatio (magnitude bits)); (let nOff : Nat := (decimalPlace (first r) (second r)); (if (((Js.Constants::decimalOffset) + 1) <=? nOff) then (fromNat (prim subtract nOff ((Js.Constants::decimalOffset) + 1) : Nat)) else (fromSigned true (prim subtract ((Js.Constants::decimalOffset) + 1) nOff : Nat)))))
+}
+
+definition{
+  name: roundHalfUp,
+  parameters: [num : Nat, den : Nat],
+  result: Nat,
+  body: (let q : Nat := (prim quotient num den 0 : Nat); (if (den <=? (prim multiply (prim remainder num den 0 : Nat) 2 : Nat)) then (q + 1) else q))
+}
+
+definition{
+  name: scaledDigits,
+  parameters: [bits : Nat, up : Nat, down : Nat],
+  result: (List Nat),
+  body: (let r : (Nat * Nat) := (exactRatio (magnitude bits)); (decimalCodes (roundHalfUp (prim multiply (first r) (pow10 up) : Nat) (prim multiply (second r) (pow10 down) : Nat))))
 }
 
 definition{

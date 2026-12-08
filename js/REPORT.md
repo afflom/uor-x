@@ -102,8 +102,8 @@ outcome gives (node's observer text as a JS string value, or the refusal).
   are `numberformat/03` (8.2 s; 144 s on the morning of 7 Dec), `numberformat/04`
   (7.7 s) and `unicode/04` (6.3 s; 22 minutes before sessions). The heap, the arrays'
   and strings' Braun trees, core's body lookup and IEEE arithmetic, and
-  JavaScript's ratio rounding, UTF-8 decoding and key matching, shortest digits, string slices and property-trie leaves run as guest
-  jets (`docs/runtime.md`).
+  JavaScript's ratio rounding, UTF-8 decoding and key matching, shortest digits, string slices, property-trie leaves
+  and Braun trees built from lists, and the answer's string literals run as guest jets (`docs/runtime.md`).
 
 ## No linear structures on the hot paths
 

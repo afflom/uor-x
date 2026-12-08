@@ -669,6 +669,123 @@ fn bt_set(fuel: &V, t: &V, index: &V, value: &V, shapes: &Shapes) -> V {
     built
 }
 
+/// `bt_of` (uor-x's jet of Js.Values btOf): the Braun tree of the list `values`, as btOf builds it: the first item at
+/// the root, the rest alternately in the odd and the even subtree (alternate), one unit of fuel a level, a level the
+/// fuel does not reach a leaf. The subtree at depth d holds the items from its start on, 2^d apart, and the starts at
+/// depth d are 2^d - 1 ... 2^(d + 1) - 2, so the tree is built level by level from the deepest, each node's subtrees
+/// starting 2^d and 2^(d + 1) past it.
+fn bt_of(fuel: &V, values: &V, shapes: &Shapes) -> V {
+    let items = items(values);
+    let reach = small(fuel).and_then(size).unwrap_or(usize::MAX);
+    let starts = |depth: u32| 1usize.checked_shl(depth).map(|width| (width - 1, width));
+    // the levels that hold an item and that the fuel reaches
+    let mut levels = 0;
+    while (levels as usize) < reach && matches!(starts(levels), Some((first, _)) if first < items.len()) {
+        levels += 1;
+    }
+    let mut below: Vec<V> = Vec::new();
+    for depth in (0..levels).rev() {
+        let (first, width) = starts(depth).unwrap_or_else(|| trap());
+        let child = |at: usize| if depth + 1 < levels && at < items.len() { below[at - (first + width)].clone() } else { ctor(shapes.unit, []) };
+        let level: Vec<V> = (first..items.len().min(first + width))
+            .map(|at| shapes.node(items[at].clone(), child(at + width), child(at + 2 * width)))
+            .collect();
+        below = level;
+    }
+    below.into_iter().next().unwrap_or_else(|| ctor(shapes.unit, []))
+}
+
+/// Facets.Text's constants lexString reads, in the order the guest's `lex_string` takes them: quote, backslash,
+/// percent, deleteControl, controlCount, asciiCount, c1Encoding, shortEscape, escapePrefix, hexGlyphs.
+struct Lexical {
+    quote: Rc<Vec<u8>>,
+    backslash: Rc<Vec<u8>>,
+    percent: u8,
+    delete: u8,
+    controls: usize,
+    ascii: usize,
+    c1: Rc<Vec<u8>>,
+    short: Rc<Vec<u8>>,
+    prefix: usize,
+    hex: Rc<Vec<u8>>,
+}
+
+impl Lexical {
+    fn of(constants: &[V]) -> Lexical {
+        let count = |at| small(&given(constants, at)).and_then(size).unwrap_or_else(|| trap());
+        let code = |at| *bytes(&given(constants, at)).first().unwrap_or_else(|| trap());
+        Lexical {
+            quote: bytes(&given(constants, 0)).clone(),
+            backslash: bytes(&given(constants, 1)).clone(),
+            percent: code(2),
+            delete: code(3),
+            controls: count(4),
+            ascii: count(5),
+            c1: bytes(&given(constants, 6)).clone(),
+            short: bytes(&given(constants, 7)).clone(),
+            prefix: count(8),
+            hex: bytes(&given(constants, 9)).clone(),
+        }
+    }
+
+    /// Facets.Text shortEscaped: the escape's prefix, then `point` in the escape's hex digits, padded with the first
+    /// glyph to its width (and never cut).
+    fn short_escaped(&self, point: usize, out: &mut Vec<u8>) {
+        let (prefix, width, base) = (self.short.get(..self.prefix).unwrap_or_else(|| trap()), self.short.len().saturating_sub(self.prefix), self.hex.len());
+        let mut written = Vec::new();
+        let mut rest = point;
+        loop {
+            written.push(self.hex[rest % base]);
+            rest /= base;
+            if rest == 0 {
+                break;
+            }
+        }
+        out.extend_from_slice(prefix);
+        out.extend(core::iter::repeat(self.hex[0]).take(width.saturating_sub(written.len())));
+        out.extend(written.iter().rev());
+    }
+}
+
+/// `lex_string` (uor-x's jet of Facets.Text lexString): `value` as a LexLean string literal, as escapeFrom writes it,
+/// between quotes: a quote or a backslash after a backslash, a control byte, percent or delete as a short escape,
+/// and so a C1 control (c1At: its UTF-8 encoding, whose last byte is within controlCount of c1Encoding's), whose
+/// bytes it then passes; every other byte as it is.
+fn lex_string(value: &[u8], lexical: &Lexical) -> V {
+    let l = lexical;
+    let (lead, floor) = match l.c1.split_last() {
+        Some((floor, lead)) => (lead, *floor as usize),
+        None => trap(),
+    };
+    let mut out = Vec::with_capacity(value.len() + 2 * l.quote.len());
+    out.extend_from_slice(&l.quote);
+    let mut at = 0;
+    while let Some(&byte) = value.get(at) {
+        let c1 = match value.get(at + lead.len()) {
+            Some(&last) if value[at..].starts_with(lead) && floor <= last as usize && (last as usize) - floor < l.controls => Some(l.ascii + (last as usize - floor)),
+            _ => None,
+        };
+        if l.quote.first() == Some(&byte) {
+            out.extend_from_slice(&l.backslash);
+            out.extend_from_slice(&l.quote);
+        } else if l.backslash.first() == Some(&byte) {
+            out.extend_from_slice(&l.backslash);
+            out.extend_from_slice(&l.backslash);
+        } else if (byte as usize) < l.controls || byte == l.percent || byte == l.delete {
+            l.short_escaped(byte as usize, &mut out);
+        } else if let Some(point) = c1 {
+            l.short_escaped(point, &mut out);
+            at += l.c1.len();
+            continue;
+        } else {
+            out.push(byte);
+        }
+        at += 1;
+    }
+    out.extend_from_slice(&l.quote);
+    V::Bytes(Rc::new(out))
+}
+
 /// `find_body` (uor-x's jet of core's Eval.findBody, app/host/program.mjs JETS): the first body of the list whose
 /// `path` field, numbered `field` by the program, is `path`; none when no body has it.
 fn find_body(bodies: &V, path: &V, field: u32) -> V {
@@ -1508,6 +1625,8 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         operation::CELLS_SET => cells_set(&v[0], &v[1], &v[2], tag(&v[3])),
         operation::BT_GET => bt_get(&v[0], &v[1], &v[2], &Shapes::of(&v[3..])),
         operation::BT_SET => bt_set(&v[0], &v[1], &v[2], &v[3], &Shapes::of(&v[4..])),
+        operation::BT_OF => bt_of(&v[0], &v[1], &Shapes::of(&v[2..])),
+        operation::LEX_STRING => lex_string(bytes(&v[0]), &Lexical::of(&v[1..])),
         operation::FIND_BODY => find_body(&v[0], &v[1], tag(&v[2])),
         operation::FLOAT_ADD => float::arithmetic(float::Arithmetic::Add, v),
         operation::FLOAT_SUB => float::arithmetic(float::Arithmetic::Sub, v),

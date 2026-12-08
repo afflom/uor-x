@@ -31,3 +31,31 @@ function __arrow(fn) {
   Object.defineProperty(arrow, "length", { value: fn.length, configurable: true });
   return arrow;
 }
+// exact decimal conversion (the model's Js.Number::floorLog10 and scaledDigits), on BigInts
+var __shim_BigInt = BigInt, __shim_log10 = Math.log10; // restricted.mjs deletes them later
+var __shim_BIG_TEN = __shim_BigInt(10), __shim_BIG_TWO = __shim_BigInt(2), __shim_BIG_ONE = __shim_BigInt(1);
+function __shim_bigPow(b, e) { var r = __shim_BIG_ONE; for (var i = 0; i < e; i++) r = r * b; return r; }
+// binary64: two words of 32 bits, 52 fraction bits and the exponent bias (IEEE 754 Table 3.5)
+var __shim_WORD_BITS = 32, __shim_FRACTION_BITS = 52, __shim_BIAS = 1023;
+// x (finite, > 0) as num / den: its significand over a power of two, or times one
+function __shim_ratio(x) {
+  var bits = __shim_BigInt(__bitsHi(Math.abs(x))) * __shim_bigPow(__shim_BIG_TWO, __shim_WORD_BITS) + __shim_BigInt(__bitsLo(Math.abs(x)));
+  var unit = __shim_bigPow(__shim_BIG_TWO, __shim_FRACTION_BITS), be = Number(bits / unit), sig = bits % unit;
+  if (be === 0) be = 1; else sig = sig + unit;
+  var k = be - __shim_BIAS - __shim_FRACTION_BITS; // the weight of the significand's last bit
+  return k >= 0 ? [sig * __shim_bigPow(__shim_BIG_TWO, k), __shim_BIG_ONE] : [sig, __shim_bigPow(__shim_BIG_TWO, -k)];
+}
+function __decimalDigits(x, s) {
+  var r = __shim_ratio(x), num = s >= 0 ? r[0] * __shim_bigPow(__shim_BIG_TEN, s) : r[0], den = s >= 0 ? r[1] : r[1] * __shim_bigPow(__shim_BIG_TEN, -s);
+  var q = num / den;
+  return String(__shim_BIG_TWO * (num % den) >= den ? q + __shim_BIG_ONE : q);
+}
+function __decimalExponent(x) {
+  var r = __shim_ratio(x);
+  // whether x >= 10^e
+  var atLeast = function (e) { return e >= 0 ? r[0] >= r[1] * __shim_bigPow(__shim_BIG_TEN, e) : r[0] * __shim_bigPow(__shim_BIG_TEN, -e) >= r[1]; };
+  var e = Math.floor(__shim_log10(Math.abs(x)));
+  while (!atLeast(e)) e--;
+  while (atLeast(e + 1)) e++;
+  return e;
+}

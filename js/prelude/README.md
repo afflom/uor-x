@@ -53,6 +53,10 @@ Rules for prelude code:
   `__bitsHi(x)` gives the high 32 bits of x's binary64 pattern as a
   number in [0, 2^32). `__bitsLo(x)` gives the low 32 bits.
   `__fromBits(hi, lo)` gives the double with those words.
+- Exact decimal conversion (native, on the model's naturals; the shim
+  defines them on BigInts): `__decimalExponent(x)` gives floor(log10(x))
+  for x finite and > 0; `__decimalDigits(x, s)` gives the decimal digits of
+  x * 10^s rounded half up, for an integer s.
 - Programs and the prelude must be deterministic. Anything that reads the
   clock, randomness, or the environment is a host call:
   `__host("name", args...)` (native; it stops the run with an effect naming

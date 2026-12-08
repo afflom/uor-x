@@ -286,5 +286,54 @@ theorem{
   statement: ((Js.Number::stringToNumber (Js.Values::textUnits "e5")) = 9221120237041090560),
   proof: reflexivity{}
 }
+
+theorem{
+  name: floorLog10Thousand,
+  parameters: [],
+  statement: ((Js.Number::floorLog10 4652007308841189376) = 4613937818241073152),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: floorLog10Tenth,
+  parameters: [],
+  statement: ((Js.Number::floorLog10 4591870180066957722) = 13830554455654793216),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: floorLog10BelowPower,
+  parameters: [],
+  statement: ((Js.Number::floorLog10 4502148214488346440) = 13844065254536904704),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: scaledDigitsSubnormal,
+  parameters: [],
+  statement: ((Js.Number::scaledDigits 1 324 0) = (Js.Values::textUnits "5")),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: scaledDigitsHalfUp,
+  parameters: [],
+  statement: ((Js.Number::scaledDigits 4602678819172646912 0 0) = (Js.Values::textUnits "1")),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: scaledDigitsFixed,
+  parameters: [],
+  statement: ((Js.Number::scaledDigits 4638387860618067575 2 0) = (Js.Values::textUnits "12346")),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: scaledDigitsDown,
+  parameters: [],
+  statement: ((Js.Number::scaledDigits 4653144203864309760 0 2) = (Js.Values::textUnits "12")),
+  proof: reflexivity{}
+}
 \end{semanticmodule}
 \end{lexlean}

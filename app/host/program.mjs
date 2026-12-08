@@ -34,7 +34,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:78b95cc39add12573bc4c34bf5a815d7f5e6a885b58444c54a97e150477789db",
+  kappa: "blake3:222c2c4c1c735bd2ece62484163420654c7408bd1ddff63a7ada63b8f23d1be4",
 });
 
 /** The evaluator guest's bytes, admitted only when they have the pinned κ. */
@@ -130,6 +130,9 @@ const BINARY64 = jsConstants("signBit", "infinityBits", "integralExponent", "fra
 const UTF8 = jsConstants("asciiLimit", "utf8TwoLead", "utf8ThreeLead", "utf8FourLead", "utf8TwoBytes", "utf8ThreeBytes", "utf8FourBytes", "supplementary", "highSurrogate", "lowSurrogate", "surrogateSpan");
 /** The Js.Constants shortestGo reads, in the order the guest's `shortest_go` takes them: its own, then roundRatio's. */
 const DECIMAL = [...jsConstants("decimalOffset", "decimalBase"), ...BINARY64];
+/** The Facets.Text constants lexString reads, in the order the guest's `lex_string` takes them. */
+const LEXICAL = ["quote", "backslash", "percent", "deleteControl", "controlCount", "asciiCount", "c1Encoding", "shortEscape", "escapePrefix", "hexGlyphs"]
+  .map((name) => ({ constant: { module: "UorXFacets.Facets.Text", name } }));
 
 /**
  * The jets the guest runs, by the closure digest of the definition as a κ-root's objects hold it (its calls
@@ -156,7 +159,10 @@ const DECIMAL = [...jsConstants("decimalOffset", "decimalBase"), ...BINARY64];
  * the whole of what it calls (roundHalfEven, decimalRoundTrips, normalizeDigits, pow10, roundRatio); `units_in` is
  * Js.Values unitsIn, a string's code units over a range of its Braun tree, unitAt by unitAt, which takes the tags of
  * a tuple, the unit and `Value.int`. `crit_leaf` is Js.Runtime critLeaf, the walk of a property store's crit-bit trie
- * to the leaf a key leads to, which takes the tags of a tuple and of `Value.int`.
+ * to the leaf a key leads to, which takes the tags of a tuple and of `Value.int`. `bt_of` is Js.Values btOf, the
+ * Braun tree of a list (every string and array the model builds from its items), which takes the tags of a tuple and
+ * of the unit. `lex_string` is Facets.Text lexString, a byte string as a LexLean string literal (every answer's
+ * text), escapeFrom's escapes and all, which takes the Facets.Text constants it reads.
  */
 export const JETS = Object.freeze({
   ...Object.fromEntries(Object.entries(PRISM_JETS).map(([digest, op]) => [digest, { op, order: [0] }])),
@@ -185,6 +191,8 @@ export const JETS = Object.freeze({
   "blake3:b2b3be786123ce8e342191aba887f470eb34999e5bd36c55e8af0bf66cd71fb3": { op: "shortest_go", order: [0, 1, 2, 3, 4, 5], extra: DECIMAL, name: "UorXJs.Js.Number::shortestGo" },
   "blake3:f342c0941420e52ef7789e3551cebe6f8e983598dd93dae8f60f1444a835a973": { op: "units_in", order: [0, 1, 2, 3], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }, { module: "UorXCore.Syntax", name: "Value.int" }], name: "UorXJs.Js.Values::unitsIn" },
   "blake3:eae4cdfae0b6329c0245f95b3dd1a4b65892173877dc9dbc7a96c6c222808021": { op: "crit_leaf", order: [0, 1, 2], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.int" }], name: "UorXJs.Js.Runtime::critLeaf" },
+  "blake3:c8b526e06b9f3c727ea54f582320c0fec8f4052282b6ed44a8b0293f462cd4a0": { op: "bt_of", order: [0, 1], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::btOf" },
+  "blake3:6b5fd44c0122affbd06918ddc8a38646cf359830c968a0fed43d0efa0ab26b9f": { op: "lex_string", order: [0], extra: LEXICAL, name: "UorXFacets.Facets.Text::lexString" },
 });
 // The definitions uor-x's own jets name: a program that calls one whose closure no longer has its pinned digest is
 // refused, so a change to one is seen, held to `power`, and pinned again, never run slowly unnoticed.

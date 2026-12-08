@@ -81,7 +81,7 @@ D(definition("unitValues", [("units", LN)], LV,
 D(definition("stringNode", [("n", "Nat"), ("tree", V)], V,
              f"(ctor {V}.adt \"string\" (record {C}Signed {{negative := false, magnitude := n}}) (cons tree (nil {V})))"))
 D(definition("stringOf", [("units", LN)], V,
-             f"(let n : Nat := ({E}countValues (unitValues units)); (stringNode n (btOf (n + 1) (unitValues units))))"))
+             f"(let vs : {LV} := (unitValues units); (let n : Nat := ({E}countValues vs); (stringNode n (btOf (n + 1) vs))))"))
 D(definition("stringLength", [("v", V)], "Nat", match("v", V, {"adt": (["name", "d", "fs"], "(project d magnitude)")}, default="0")))
 D(definition("stringTree", [("v", V)], V, match("v", V, {"adt": (["name", "d", "fs"], "(field fs 0)")}, default=f"(ctor {V}.unit)")))
 # A string is read where its units are, one btGet (a guest primitive) per

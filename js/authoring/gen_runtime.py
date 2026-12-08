@@ -987,6 +987,14 @@ builtin("__declareFunction", done(UNDEF, f"(declareGlobal store (codesOf {ARG(0)
 builtin("__bitsHi", done(f"(jsNumber ({N}fromNat (prim quotient (primNumber {ARG(0)}) (Js.Constants::twoPow32) 0 : Nat)))"))
 builtin("__bitsLo", done(f"(jsNumber ({N}fromNat (prim remainder (primNumber {ARG(0)}) (Js.Constants::twoPow32) 0 : Nat)))"))
 builtin("__fromBits", done(f"(jsNumber ((prim multiply ({N}toUint32 (primNumber {ARG(0)})) (Js.Constants::twoPow32) : Nat) + ({N}toUint32 (primNumber {ARG(1)}))))"))
+# exact decimal conversion, for the prelude's toFixed, toExponential and toPrecision (prelude/lib/number.js): the
+# floor of a finite non-zero number's decimal logarithm, and the decimal digits of round-half-up(|x| * 10^s), for an
+# integer s, on the model's naturals (Js.Number::floorLog10, scaledDigits)
+builtin("__decimalExponent", done(f"(jsNumber ({N}floorLog10 (primNumber {ARG(0)})))"))
+builtin("__decimalDigits", lets([("s", "Nat", f"(primNumber {ARG(1)})"),
+                                 ("k", "Nat", f"({F}floatToNat (Js.Constants::exponentBits) (Js.Constants::fractionBits) (Js.Constants::integerBits) ({F}floatAbs (Js.Constants::exponentBits) (Js.Constants::fractionBits) s))"),
+                                 ("down", "Bool", f"({F}floatNegative (Js.Constants::exponentBits) (Js.Constants::fractionBits) s)")],
+        done(f"(jsString ({N}scaledDigits (primNumber {ARG(0)}) (if down then 0 else k) (if down then k else 0)))")))
 # a host operation (clock, randomness, environment): __host is a function
 # object over the body js/host (Js.Lower), whose Callee.host call stops the
 # run with Outcome.effect "js" for Verdant to answer; it has no native body
