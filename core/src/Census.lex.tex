@@ -285,6 +285,7 @@ definition{
     | Syntax::Rvalue.binary op a b => (joinSites (operandSites path a) (operandSites path b))
     | Syntax::Rvalue.unary op a => (operandSites path a)
     | Syntax::Rvalue.discriminant p t => (placeSites path p)
+    | Syntax::Rvalue.kind a t => (operandSites path a)
     | Syntax::Rvalue.aggregate kind ops => (match kind
       | Syntax::Agg.other construct => (joinSites (siteOf path construct) (operandsSites path ops))
       | Syntax::Agg.tuple => (operandsSites path ops)

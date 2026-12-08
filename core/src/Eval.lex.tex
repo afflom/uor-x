@@ -1331,6 +1331,13 @@ definition{
 }
 
 definition{
+  name: notKindType,
+  parameters: [],
+  result: Evaluated,
+  body: (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a value's kind read at a type that is not an integer"))
+}
+
+definition{
   name: notFloat,
   parameters: [],
   result: Evaluated,
@@ -1377,6 +1384,15 @@ definition{
         | Syntax::Value.closure p q => (notEnum)
         | Syntax::Value.text p => (notEnum)
         | Syntax::Value.uninit => (ctor Evaluated.stop (uninitRead))))
+    | Syntax::Rvalue.kind inner target => (match (evalOperand store frame inner)
+      | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
+      | Evaluated.found a => (match target
+        | Syntax::Ty.int bits signed => (ctor Evaluated.found (ctor Syntax::Value.int bits signed (Syntax::valueKind a)))
+        | Syntax::Ty.boolean => (notKindType)
+        | Syntax::Ty.character => (notKindType)
+        | Syntax::Ty.unit => (notKindType)
+        | Syntax::Ty.float e m => (notKindType)
+        | Syntax::Ty.other printed => (notKindType)))
     | Syntax::Rvalue.aggregate kind ops => (match (evalOperands store frame ops)
       | EvaluatedList.stop outcome => (ctor Evaluated.stop outcome)
       | EvaluatedList.found values => (evalAggregate kind values))
@@ -1910,6 +1926,7 @@ definition{
     | Syntax::Rvalue.binary a b c => (assignEvaluated store frame rest target (evalRvalue store frame value))
     | Syntax::Rvalue.unary a b => (assignEvaluated store frame rest target (evalRvalue store frame value))
     | Syntax::Rvalue.discriminant a b => (assignEvaluated store frame rest target (evalRvalue store frame value))
+    | Syntax::Rvalue.kind a b => (assignEvaluated store frame rest target (evalRvalue store frame value))
     | Syntax::Rvalue.aggregate a b => (assignEvaluated store frame rest target (evalRvalue store frame value))
     | Syntax::Rvalue.convert a b => (assignEvaluated store frame rest target (evalRvalue store frame value))
     | Syntax::Rvalue.floatBinary a b c d f => (assignEvaluated store frame rest target (evalRvalue store frame value))

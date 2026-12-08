@@ -51,6 +51,109 @@ inductive{
   ]
 }
 
+definition{
+  name: valueKind,
+  parameters: [value : Value],
+  result: Nat,
+  body: (match value
+    | Value.int bits signed repr => 0
+    | Value.boolean b => 1
+    | Value.character code => 2
+    | Value.unit => 3
+    | Value.tuple fields => 4
+    | Value.adt variant discriminant fields => 5
+    | Value.pointer root steps => 6
+    | Value.reference target => 7
+    | Value.function path => 8
+    | Value.closure path captured => 9
+    | Value.text chars => 10
+    | Value.uninit => 11)
+}
+
+definition{
+  name: intKind,
+  parameters: [],
+  result: Nat,
+  body: (valueKind (ctor Value.int 0 false 0))
+}
+
+definition{
+  name: booleanKind,
+  parameters: [],
+  result: Nat,
+  body: (valueKind (ctor Value.boolean false))
+}
+
+definition{
+  name: characterKind,
+  parameters: [],
+  result: Nat,
+  body: (valueKind (ctor Value.character 0))
+}
+
+definition{
+  name: unitKind,
+  parameters: [],
+  result: Nat,
+  body: (valueKind (ctor Value.unit))
+}
+
+definition{
+  name: tupleKind,
+  parameters: [],
+  result: Nat,
+  body: (valueKind (ctor Value.tuple (nil Value)))
+}
+
+definition{
+  name: adtKind,
+  parameters: [],
+  result: Nat,
+  body: (valueKind (ctor Value.adt "" (record Signed {negative := false, magnitude := 0}) (nil Value)))
+}
+
+definition{
+  name: pointerKind,
+  parameters: [],
+  result: Nat,
+  body: (valueKind (ctor Value.pointer (ctor Root.heap 0) (nil Nat)))
+}
+
+definition{
+  name: referenceKind,
+  parameters: [],
+  result: Nat,
+  body: (valueKind (ctor Value.reference (ctor Value.unit)))
+}
+
+definition{
+  name: functionKind,
+  parameters: [],
+  result: Nat,
+  body: (valueKind (ctor Value.function ""))
+}
+
+definition{
+  name: closureKind,
+  parameters: [],
+  result: Nat,
+  body: (valueKind (ctor Value.closure "" (nil Value)))
+}
+
+definition{
+  name: textKind,
+  parameters: [],
+  result: Nat,
+  body: (valueKind (ctor Value.text ""))
+}
+
+definition{
+  name: uninitKind,
+  parameters: [],
+  result: Nat,
+  body: (valueKind (ctor Value.uninit))
+}
+
 inductive{
   name: Const,
   type_parameters: [],
@@ -166,6 +269,7 @@ inductive{
     {name: binary, fields: [BinOp, Operand, Operand]},
     {name: unary, fields: [UnOp, Operand]},
     {name: discriminant, fields: [Place, Ty]},
+    {name: kind, fields: [Operand, Ty]},
     {name: aggregate, fields: [Agg, (List Operand)]},
     {name: convert, fields: [Operand, Ty]},
     {name: floatBinary, fields: [Nat, Nat, BinOp, Operand, Operand]},

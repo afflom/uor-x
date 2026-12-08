@@ -434,5 +434,67 @@ theorem{
   statement: ((Eval::blankArray 13) = (Eval::arrayOf (Eval::uninits 13))),
   proof: reflexivity{}
 }
+
+definition{
+  name: kindNotIn,
+  parameters: [kind : Nat, kinds : (List Nat)],
+  result: Bool,
+  body: (match kinds
+    | List.nil => true
+    | List.cons head rest => (if (kind =? head) then false else (kindNotIn kind rest))),
+  recursive_argument: kinds
+}
+
+definition{
+  name: kindsDistinct,
+  parameters: [kinds : (List Nat)],
+  result: Bool,
+  body: (match kinds
+    | List.nil => true
+    | List.cons head rest => (if (kindNotIn head rest) then (kindsDistinct rest) else false)),
+  recursive_argument: kinds
+}
+
+theorem{
+  name: valueKindsAreDistinct,
+  parameters: [],
+  statement: ((kindsDistinct (cons (Syntax::intKind) (cons (Syntax::booleanKind) (cons (Syntax::characterKind) (cons (Syntax::unitKind) (cons (Syntax::tupleKind) (cons (Syntax::adtKind) (cons (Syntax::pointerKind) (cons (Syntax::referenceKind) (cons (Syntax::functionKind) (cons (Syntax::closureKind) (cons (Syntax::textKind) (cons (Syntax::uninitKind) (nil Nat)))))))))))))) = true),
+  proof: reflexivity{}
+}
+
+definition{
+  name: kindOfArgument,
+  parameters: [],
+  result: Syntax::Program,
+  body: (record Syntax::Program {bodies := (cons (body "kind" 1 2 (cons (block (cons (ctor Syntax::Statement.assign (place 0) (ctor Syntax::Rvalue.kind (ctor Syntax::Operand.copy (place 1)) (ctor Syntax::Ty.int 32 false))) (nil Syntax::Statement)) (ctor Syntax::Terminator.exit) (ctor Option.none [Syntax::Place])) (nil Syntax::Block))) (nil Syntax::Body)), dictionary := (nil Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0})
+}
+
+definition{
+  name: kindSteps,
+  parameters: [],
+  result: Nat,
+  body: 2
+}
+
+theorem{
+  name: kindOfAFloatIsIntKind,
+  parameters: [],
+  statement: ((Eval::run (kindSteps) (kindOfArgument) "kind" (cons (Eval::floatValue 11 52 0) (nil Syntax::Value))) = (ctor Syntax::Outcome.returned (ctor Syntax::Value.int 32 false (Syntax::intKind)))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: kindOfTextIsTextKind,
+  parameters: [],
+  statement: ((Eval::run (kindSteps) (kindOfArgument) "kind" (cons (ctor Syntax::Value.text "x") (nil Syntax::Value))) = (ctor Syntax::Outcome.returned (ctor Syntax::Value.int 32 false (Syntax::textKind)))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: kindOfUninitIsUninitKind,
+  parameters: [],
+  statement: ((Eval::run (kindSteps) (kindOfArgument) "kind" (cons (ctor Syntax::Value.uninit) (nil Syntax::Value))) = (ctor Syntax::Outcome.returned (ctor Syntax::Value.int 32 false (Syntax::uninitKind)))),
+  proof: reflexivity{}
+}
 \end{semanticmodule}
 \end{lexlean}
