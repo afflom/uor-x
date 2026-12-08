@@ -1,7 +1,7 @@
 // The JS syntax arena (front.mjs) as a LexLean term of `Js.Syntax::Script`:
 // a data term in LexLean's linked IR (scriptValue, which a unit packs:
 // app/host/packed.mjs), and its spelling (scriptTerm, app/host/term.mjs).
-import { build as b, string, term } from "../../app/host/term.mjs";
+import { build as b, term } from "../../app/host/term.mjs";
 
 export const MODULE = "Js.Syntax";
 
@@ -113,6 +113,9 @@ function fn(f) {
     body: nats(f.body),
     line: nat(f.line),
     refused: opt(b.stringType, f.unsupported, b.string),
+    // the path of the body the function's closures run, for a stub that
+    // names another's body (a library object's, another module's)
+    path: opt(b.stringType, f.path, b.string),
   });
 }
 
@@ -145,5 +148,11 @@ export function scriptValue(arena) {
 
 // ... and its spelling
 export const scriptTerm = (arena) => term(scriptValue(arena));
-export const natList = (xs) => term(nats(xs));
-export const lexString = string;
+
+// A library object, Js.Syntax::Body: the function 0 of `unit` (library.mjs
+// unitOf) under `path` (first: the host's index reads it there,
+// app/host/library.mjs), with the paths it `loads`
+export const bodyValue = (path, unit, loads) =>
+  b.record(MODULE, "Body", { path: b.string(path), script: scriptValue(unit), loads: list(b.stringType, loads.map(b.string)) });
+// ... and its spelling
+export const bodyTerm = (path, unit, loads) => term(bodyValue(path, unit, loads));

@@ -213,7 +213,8 @@ structure{
     {name: hoisted, type: (List Hoisted)},
     {name: body, type: (List Nat)},
     {name: line, type: Nat},
-    {name: refused, type: (Option String)}
+    {name: refused, type: (Option String)},
+    {name: path, type: (Option String)}
   ]
 }
 
@@ -237,7 +238,6 @@ structure{
   fields: [
     {name: path, type: String},
     {name: script, type: Script},
-    {name: paths, type: (List Nat)},
     {name: loads, type: (List String)}
   ]
 }

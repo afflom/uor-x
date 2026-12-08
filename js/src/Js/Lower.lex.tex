@@ -333,7 +333,6 @@ structure{
     {name: entry, type: Nat},
     {name: resultSlot, type: (Option Nat)},
     {name: size, type: Nat},
-    {name: paths, type: (List Nat)},
     {name: captured, type: Nat}
   ]
 }
@@ -779,20 +778,12 @@ definition{
 }
 
 definition{
-  name: nthIndex,
-  parameters: [ns : (List Nat), i : Nat],
-  result: Nat,
-  body: (match ns
-    | List.nil => i
-    | List.cons h t => (if (i =? 0) then h else (nthIndex t (prim subtract i 1 : Nat)))),
-  recursive_argument: ns
-}
-
-definition{
   name: pathOf,
-  parameters: [script : Arena, ns : String, index : Nat],
+  parameters: [ns : String, index : Nat, fn : Js.Syntax::Function],
   result: String,
-  body: (functionPath ns (nthIndex (project script paths) index)),
+  body: (match (project fn path)
+    | Option.none => (functionPath ns index)
+    | Option.some named => named),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -804,7 +795,7 @@ definition{
     | Option.none => (other st "function index")
     | Option.some inner => (let cell : Nat := (project st nextTemp); (let clo : Nat := ((project st nextTemp) + 1); (let s0 : LState := (temps st 2); (let self : Bool := (match (project inner selfSlot)
     | Option.none => false
-    | Option.some x => true); (let s1 : LState := (if self then (assign s0 (place cell) (ctor UorXCore.Syntax::Rvalue.allocate (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.unit)))) else s0); (let caps : (List UorXCore.Syntax::Operand) := (appendOperands (captureOperands (project inner captures)) (if self then (cons (ctor UorXCore.Syntax::Operand.local cell) (nil UorXCore.Syntax::Operand)) else (nil UorXCore.Syntax::Operand))); (let s2 : LState := (assign s1 (place clo) (ctor UorXCore.Syntax::Rvalue.aggregate (ctor UorXCore.Syntax::Agg.closure (pathOf script ns index)) caps)); (let s3 : LState := (nativeHere s2 "js.makeFunction" (cons (ctor UorXCore.Syntax::Operand.local clo) (cons (ctor UorXCore.Syntax::Operand.value (functionName inner)) (cons (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.adt "nat" (record UorXCore.Syntax::Signed {negative := false, magnitude := (countNats (project inner params))}) (nil UorXCore.Syntax::Value))) (nil UorXCore.Syntax::Operand)))) (place dest)); (if self then (assign s3 (derefPlace cell) (ctor UorXCore.Syntax::Rvalue.value (ctor UorXCore.Syntax::Operand.local dest))) else s3)))))))))),
+    | Option.some x => true); (let s1 : LState := (if self then (assign s0 (place cell) (ctor UorXCore.Syntax::Rvalue.allocate (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.unit)))) else s0); (let caps : (List UorXCore.Syntax::Operand) := (appendOperands (captureOperands (project inner captures)) (if self then (cons (ctor UorXCore.Syntax::Operand.local cell) (nil UorXCore.Syntax::Operand)) else (nil UorXCore.Syntax::Operand))); (let s2 : LState := (assign s1 (place clo) (ctor UorXCore.Syntax::Rvalue.aggregate (ctor UorXCore.Syntax::Agg.closure (pathOf ns index inner)) caps)); (let s3 : LState := (nativeHere s2 "js.makeFunction" (cons (ctor UorXCore.Syntax::Operand.local clo) (cons (ctor UorXCore.Syntax::Operand.value (functionName inner)) (cons (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.adt "nat" (record UorXCore.Syntax::Signed {negative := false, magnitude := (countNats (project inner params))}) (nil UorXCore.Syntax::Value))) (nil UorXCore.Syntax::Operand)))) (place dest)); (if self then (assign s3 (derefPlace cell) (ctor UorXCore.Syntax::Rvalue.value (ctor UorXCore.Syntax::Operand.local dest))) else s3)))))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -2480,9 +2471,9 @@ definition{
 
 definition{
   name: lowerFunction,
-  parameters: [arena : Arena, ns : String, index : Nat, fn : Js.Syntax::Function],
+  parameters: [arena : Arena, ns : String, path : String, index : Nat, fn : Js.Syntax::Function],
   result: UorXCore.Syntax::Body,
-  body: (let script : Arena := (record Arena {nodes := (project arena nodes), functions := (project arena functions), entry := (project arena entry), resultSlot := (project arena resultSlot), size := (project arena size), paths := (project arena paths), captured := (capturedSlots (project fn bindings) 0)}); (let st0 : LState := (record LState {done := (nil Emitted), cur := 0, stmts := (nil UorXCore.Syntax::Statement), catchAt := (ctor Option.none [UorXCore.Syntax::Place]), nextBlock := 1, nextTemp := (4 + (countBindings (project fn bindings))), maxTemp := (4 + (countBindings (project fn bindings)))}); (let s1 : LState := (initBindings st0 fn (project fn bindings) 0); (let s2 : LState := (enterParams s1 script fn); (let s3 : LState := (match (project fn argumentsSlot)
+  body: (let script : Arena := (record Arena {nodes := (project arena nodes), functions := (project arena functions), entry := (project arena entry), resultSlot := (project arena resultSlot), size := (project arena size), captured := (capturedSlots (project fn bindings) 0)}); (let st0 : LState := (record LState {done := (nil Emitted), cur := 0, stmts := (nil UorXCore.Syntax::Statement), catchAt := (ctor Option.none [UorXCore.Syntax::Place]), nextBlock := 1, nextTemp := (4 + (countBindings (project fn bindings))), maxTemp := (4 + (countBindings (project fn bindings)))}); (let s1 : LState := (initBindings st0 fn (project fn bindings) 0); (let s2 : LState := (enterParams s1 script fn); (let s3 : LState := (match (project fn argumentsSlot)
     | Option.none => s2
     | Option.some slot => (let ta : Nat := (project s2 nextTemp); (let a1 : LState := (nativeHere (temps s2 1) "js.makeArguments" (cons (ctor UorXCore.Syntax::Operand.local 3) (nil UorXCore.Syntax::Operand)) (place ta)); (assign a1 (slotPlace script slot) (ctor UorXCore.Syntax::Rvalue.value (ctor UorXCore.Syntax::Operand.local ta)))))); (let s4 : LState := (match (project fn selfSlot)
     | Option.none => s3
@@ -2490,7 +2481,7 @@ definition{
     | Option.none => (go (loweringFuel script) script ns fn (nil Frame) (ctor Task.stmts (project fn body)) s5)
     | Option.some what => (other s5 what)); (let isEntry : Bool := (index =? (project script entry)); (let result : UorXCore.Syntax::Operand := (match (project script resultSlot)
     | Option.none => (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.unit))
-    | Option.some slot => (if isEntry then (readOf (slotPlace script slot)) else (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.unit)))); (let s7 : LState := (seal (assign s6 (place 0) (ctor UorXCore.Syntax::Rvalue.value result)) (ctor UorXCore.Syntax::Terminator.exit)); (UorXCore.Eval::bodyOf (pathOf script ns index) 3 (localTypes (tempsUsed s7)) (assembleBlocks (project s7 nextBlock) (project s7 done)) 0 (ctor Option.none [Bool]))))))))))))),
+    | Option.some slot => (if isEntry then (readOf (slotPlace script slot)) else (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.unit)))); (let s7 : LState := (seal (assign s6 (place 0) (ctor UorXCore.Syntax::Rvalue.value result)) (ctor UorXCore.Syntax::Terminator.exit)); (UorXCore.Eval::bodyOf path 3 (localTypes (tempsUsed s7)) (assembleBlocks (project s7 nextBlock) (project s7 done)) 0 (ctor Option.none [Bool]))))))))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -2500,7 +2491,9 @@ definition{
   result: (List UorXCore.Syntax::Body),
   body: (match fns
     | List.nil => (nil UorXCore.Syntax::Body)
-    | List.cons h t => (cons (lowerFunction script ns index h) (lowerFunctions script ns t (index + 1)))),
+    | List.cons h t => (match (project h path)
+    | Option.none => (cons (lowerFunction script ns (functionPath ns index) index h) (lowerFunctions script ns t (index + 1)))
+    | Option.some named => (lowerFunctions script ns t (index + 1)))),
   recursive_argument: fns,
   axioms: [Classical.choice, Quot.sound, propext]
 }
@@ -2516,7 +2509,7 @@ definition{
   name: arenaOf,
   parameters: [script : Js.Syntax::Script],
   result: Arena,
-  body: (record Arena {nodes := (fillNodes (ctor NodeTree.leaf) (project script nodes) 0), functions := (fillFunctions (ctor FunctionTree.leaf) (project script functions) 0), entry := (project script entry), resultSlot := (project script resultSlot), size := (countNodes (project script nodes)), paths := (nil Nat), captured := 0})
+  body: (record Arena {nodes := (fillNodes (ctor NodeTree.leaf) (project script nodes) 0), functions := (fillFunctions (ctor FunctionTree.leaf) (project script functions) 0), entry := (project script entry), resultSlot := (project script resultSlot), size := (countNodes (project script nodes)), captured := 0})
 }
 
 definition{
@@ -2575,9 +2568,9 @@ definition{
   name: lowerLibrary,
   parameters: [body : Js.Syntax::Body],
   result: UorXCore.Syntax::Body,
-  body: (let unit : Js.Syntax::Script := (project body script); (let a : Arena := (arenaOf unit); (match (project unit functions)
+  body: (let unit : Js.Syntax::Script := (project body script); (match (project unit functions)
     | List.nil => (UorXCore.Eval::bodyOf (project body path) 3 (nil UorXCore.Syntax::Ty) (nil UorXCore.Syntax::Block) 0 (ctor Option.none [Bool]))
-    | List.cons f rest => (lowerFunction (record Arena {nodes := (project a nodes), functions := (project a functions), entry := (project a entry), resultSlot := (project a resultSlot), size := (project a size), paths := (project body paths), captured := 0}) "p" 0 f)))),
+    | List.cons f rest => (lowerFunction (arenaOf unit) "p" (project body path) 0 f))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 \end{semanticmodule}

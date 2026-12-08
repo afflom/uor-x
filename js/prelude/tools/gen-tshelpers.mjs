@@ -13,9 +13,10 @@ const require = createRequire(import.meta.url);
 const tsPath = require.resolve("typescript");
 const ts = require("typescript");
 const version = ts.version;
-// module interop helpers are left out: a script has no imports
-const KEEP = new Set(["__extends", "__createBinding", "__setModuleDefault", "__importStar", "__importDefault",
-  "__exportStar", "__rewriteRelativeImportExtension"]);
+// left out: __extends, which runtime.js defines, and the rewrite of a
+// relative import's extension, which only a dynamic import() emits (and
+// which matches a regular expression, which uor-x has none of)
+const KEEP = new Set(["__extends", "__rewriteRelativeImportExtension"]);
 // Each helper is an object literal in TypeScript's own source,
 // { name: "typescript:...", importName: "__x", ..., text: `...` }: read it
 // from the compiler's syntax tree, as TypeScript's parser gives it.

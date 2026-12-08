@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { preludeArena } from "./prelude.mjs";
-import { scriptTerm, natList, lexString, definition } from "./emit-lex.mjs";
+import { bodyTerm, definition } from "./emit-lex.mjs";
 import { header } from "./frame.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -111,7 +111,7 @@ function renumber(n, node, fn) {
 
 // the nodes of function i of the arena alone (not those of the functions it
 // creates), children first, as the front end writes them
-function ownNodes(arena, i) {
+export function ownNodes(arena, i) {
   const order = [];
   const seen = new Set();
   const visit = (id) => {
@@ -125,9 +125,10 @@ function ownNodes(arena, i) {
 }
 
 // function i of the arena alone: its nodes, itself as function 0 and the
-// functions it creates as 1...; paths gives each of those its index in the
-// prelude, which names its body
-export function unitOf(arena, i, order = ownNodes(arena, i)) {
+// functions it creates as 1..., each a stub that names its body's path:
+// pathOf(g) for the arena's function g, or the path a stub of the arena
+// already names (another module's function)
+export function unitOf(arena, i, pathOf, order = ownNodes(arena, i)) {
   const f = arena.functions[i];
   const index = new Map(order.map((id, k) => [id, k]));
   const inner = [];
@@ -140,8 +141,8 @@ export function unitOf(arena, i, order = ownNodes(arena, i)) {
   const nodes = order.map((id) => renumber(arena.nodes[id], node, fnIndex));
   const self = { ...f, body: f.body.map(node), hoisted: f.hoisted.map((h) => ({ ...h, fn: fnIndex(h.fn) })) };
   // a function this one creates needs only what a closure of it takes
-  const stub = (g) => ({ ...arena.functions[g], bindings: [], body: [], hoisted: [] });
-  return { nodes, functions: [self, ...inner.map(stub)], program: 0, paths: [i, ...inner] };
+  const stub = (g) => ({ ...arena.functions[g], bindings: [], body: [], hoisted: [], path: arena.functions[g].path ?? pathOf(g) });
+  return { nodes, functions: [self, ...inner.map(stub)], program: 0 };
 }
 
 const pathOf = (i) => `js/pf${i}`;
@@ -150,7 +151,7 @@ const globalName = (nodes, id) => (nodes[id].k === "read" && nodes[id].ref.k ===
 
 // what each function's slots, the globals and the members G.k of globals are
 // bound to: function indices, or null once anything else is stored there
-function bindingsOf(arena, owns) {
+export function bindingsOf(arena, owns) {
   const { nodes, functions } = arena;
   const text = (id) => (nodes[id].k === "text" ? unitsText(nodes[id].units) : null);
   const fnOf = (id) => (nodes[id].k === "function" ? nodes[id].fn : null);
@@ -206,7 +207,7 @@ function callsOf(nodes, ids, callee, member) {
 // them as its loads, so the host sends them with it: the closure a run needs
 // arrives in one round, not one round per call. A call through any other
 // value is still answered by uor.load when it is reached.
-function staticCallees(arena, owns, { parent, slots, globals, members }) {
+export function staticCallees(arena, owns, { parent, slots, globals, members }) {
   const { nodes, functions } = arena;
   // a slot of function f, or of the function that made it, through captures
   const slotOf = (f, ref) => {
@@ -232,28 +233,23 @@ function staticCallees(arena, owns, { parent, slots, globals, members }) {
   });
 }
 
-// The prelude bodies a program unit calls by the name of a prelude global
-// (G (...), G.k (...)), as paths, for the unit to name beside its script: a
-// host that sends the closure of every path a request names then answers a
-// run in one round.
+// The prelude bodies the nodes `ids` of an arena (by default all of them: a
+// program unit) call by the name of a prelude global (G (...), G.k (...)), as
+// paths, for the unit to name beside its script: a host that sends the
+// closure of every path a request names then answers a run in one round.
 let prelude = null;
-export function unitLoads(arena) {
+export function unitLoads(arena, ids = arena.nodes.keys()) {
   if (prelude === null) {
     const p = preludeArena();
     prelude = bindingsOf(p, p.functions.map((_, i) => ownNodes(p, i)));
   }
   const { globals, members } = prelude;
-  const called = callsOf(arena.nodes, arena.nodes.keys(),
+  const called = callsOf(arena.nodes, ids,
     (id) => (globalName(arena.nodes, id) !== null ? globals.get(globalName(arena.nodes, id)) || [] : []),
     (key) => members.get(key) || []);
   return [...called].sort((x, y) => x - y).map(pathOf);
 }
 
-// a library object's term: Js.Syntax::Body, its path first (the host's index
-// reads it there, app/host/library.mjs)
-const bodyTerm = (i, script, paths, loads) =>
-  `(record Js.Syntax::Body {path := ${lexString(pathOf(i))}, script := ${script}, paths := ${paths}, loads := ${loads}})`;
-const listTerm = (type, items) => items.reduceRight((acc, x) => `(cons ${x} ${acc})`, `(nil ${type})`);
 
 export function libraryModule() {
   const arena = preludeArena();
@@ -263,10 +259,9 @@ export function libraryModule() {
   const owns = arena.functions.map((_, i) => ownNodes(arena, i));
   const callees = staticCallees(arena, owns, bindingsOf(arena, owns));
   for (let i = 0; i < arena.functions.length; i++) {
-    const unit = unitOf(arena, i, owns[i]);
-    const loads = callees[i].map((g) => lexString(pathOf(g)));
+    const unit = unitOf(arena, i, pathOf, owns[i]);
     // the object's term, which Js.Library also declares as pf<i>Source
-    const text = bodyTerm(i, scriptTerm(unit), natList(unit.paths), listTerm("String", loads));
+    const text = bodyTerm(pathOf(i), unit, callees[i].map(pathOf));
     defs.push(definition(`pf${i}Source`, "Js.Syntax::Body", text, axioms[`pf${i}Source`]));
     defs.push(definition(`pf${i}`, "UorXCore.Syntax::Body", `(Js.Lower::lowerLibrary (pf${i}Source))`, axioms[`pf${i}`]));
     objects.push({ path: pathOf(i), text });

@@ -130,8 +130,8 @@ D(definition("natDecimalFrom", [("fuel", "Nat"), ("value", "Nat")], "String",
              "(match fuel\n    | Nat.zero => \"\"\n    | Nat.succ r => (if (value <? (Js.Constants::decimalBase)) then (natDigit value) else (Js.Syntax::textAppend (natDecimalFrom r (prim quotient value (Js.Constants::decimalBase) 0 : Nat)) (natDigit (prim remainder value (Js.Constants::decimalBase) 0 : Nat)))))",
              recursive="fuel"))
 D(definition("natDecimal", [("value", "Nat")], "String", "(natDecimalFrom (value + 1) value)"))
-# a script's functions are named js/<ns>f<i>: ns is "" for a program and "p"
-# for the prelude (see lowerScript and lowerLibrary)
+# a script's own functions are named js/<ns>f<i>: ns is "" for a program and
+# "p" for the prelude (see lowerScript and lowerLibrary)
 D(definition("functionPath", [("ns", "String"), ("index", "Nat")], "String",
              "(Js.Syntax::textAppend \"js/\" (Js.Syntax::textAppend ns (Js.Syntax::textAppend \"f\" (natDecimal index))))"))
 
@@ -194,12 +194,10 @@ def braun_tree(tree, item, get, set_, fill=None):
 # lowering a script is O(n log n), not O(n^2).
 braun_tree("NodeTree", J + "Node", "treeNode", "setNode", "fillNodes")
 braun_tree("FunctionTree", J + "Function", "treeFunction", "setFunction", "fillFunctions")
-# paths: for a library object (Js.Library), the prelude index of each of its
-# functions; empty for a script, whose functions are numbered as they stand.
 # captured: the bindings of the function being lowered that an inner function
 # captures, as a set of slots (capturedSlots), so that a binding's place is
 # found in one step, not a walk of the bindings
-D(structure("Arena", [("nodes", "NodeTree"), ("functions", "FunctionTree"), ("entry", "Nat"), ("resultSlot", "(Option Nat)"), ("size", "Nat"), ("paths", "(List Nat)"), ("captured", "Nat")]))
+D(structure("Arena", [("nodes", "NodeTree"), ("functions", "FunctionTree"), ("entry", "Nat"), ("resultSlot", "(Option Nat)"), ("size", "Nat"), ("captured", "Nat")]))
 for nm, T in (("countNats", "Nat"), ("countNodes", J + "Node"), ("countBindings", J + "Binding"),
               ("countCaptures", J + "Capture"), ("countFrames", "Frame"),
               ("countCases", J + "Case")):
@@ -393,11 +391,11 @@ D(definition("appendOperands", [("front", f"(List {Operand})"), ("back", f"(List
              recursive="front"))
 D(definition("functionName", [("fn", J + "Function")], Value,
              f"(ctor {C}Value.text (project fn name))"))
-# the path of a script's function `index`
-D(definition("nthIndex", [("ns", "(List Nat)"), ("i", "Nat")], "Nat",
-             match("ns", "List", {"nil": ([], "i"), "cons": (["h", "t"], "(if (i =? 0) then h else (nthIndex t (prim subtract i 1 : Nat)))")}), recursive="ns"))
-D(definition("pathOf", [("script", "Arena"), ("ns", "String"), ("index", "Nat")], "String",
-             "(functionPath ns (nthIndex (project script paths) index))"))
+# the path of the body function `index` (`fn`) of a script runs: the path the
+# function names, for a function that is not the script's own (a library
+# object's or another module's, Js.Syntax::Function path), else its own
+D(definition("pathOf", [("ns", "String"), ("index", "Nat"), ("fn", J + "Function")], "String",
+             match("(project fn path)", "Option", {"none": ([], "(functionPath ns index)"), "some": (["named"], "named")})))
 # makeClosure: dest := the function object of function `index`
 D(definition("makeClosure", [("st", LState), ("script", "Arena"), ("ns", "String"), ("index", "Nat"), ("dest", "Nat")], LState,
              match("(treeFunction (project script functions) index)", "Option", {
@@ -409,7 +407,7 @@ D(definition("makeClosure", [("st", LState), ("script", "Arena"), ("ns", "String
                      ("self", "Bool", match("(project inner selfSlot)", "Option", {"none": ([], "false"), "some": (["x"], "true")})),
                      ("s1", LState, f"(if self then (assign s0 (place cell) (ctor {C}Rvalue.allocate {const(UNDEF)})) else s0)"),
                      ("caps", f"(List {Operand})", f"(appendOperands (captureOperands (project inner captures)) (if self then (cons {local('cell')} (nil {Operand})) else (nil {Operand})))"),
-                     ("s2", LState, f"(assign s1 (place clo) (ctor {C}Rvalue.aggregate (ctor {C}Agg.closure (pathOf script ns index)) caps))"),
+                     ("s2", LState, f"(assign s1 (place clo) (ctor {C}Rvalue.aggregate (ctor {C}Agg.closure (pathOf ns index inner)) caps))"),
                      ("s3", LState, f"(nativeHere s2 \"js.makeFunction\" (cons {local('clo')} (cons {const('(functionName inner)')} (cons {nat_const('(countNats (project inner params))')} (nil {Operand})))) (place dest))")],
                      f"(if self then (assign s3 (derefPlace cell) {rv_value(local('dest'))}) else s3)"))})))
 D(definition("hoistFunctions", [("st", LState), ("script", "Arena"), ("ns", "String"), ("fn", J + "Function"), ("hs", f"(List {J}Hoisted)")], LState,
@@ -1329,8 +1327,8 @@ def call_term(dest, callee, args, target):
 
 
 EXIT = f"(ctor {C}Terminator.exit)"
-D(definition("lowerFunction", [("arena", "Arena"), ("ns", "String"), ("index", "Nat"), ("fn", J + "Function")], C + "Body", lets([
-    ("script", "Arena", "(record Arena {nodes := (project arena nodes), functions := (project arena functions), entry := (project arena entry), resultSlot := (project arena resultSlot), size := (project arena size), paths := (project arena paths), captured := (capturedSlots (project fn bindings) 0)})"),
+D(definition("lowerFunction", [("arena", "Arena"), ("ns", "String"), ("path", "String"), ("index", "Nat"), ("fn", J + "Function")], C + "Body", lets([
+    ("script", "Arena", "(record Arena {nodes := (project arena nodes), functions := (project arena functions), entry := (project arena entry), resultSlot := (project arena resultSlot), size := (project arena size), captured := (capturedSlots (project fn bindings) 0)})"),
     ("st0", LState, f"(record LState {{done := (nil Emitted), cur := 0, stmts := (nil {Statement}), catchAt := (ctor Option.none [{Place}]), nextBlock := 1, nextTemp := ({BASE} + (countBindings (project fn bindings))), maxTemp := ({BASE} + (countBindings (project fn bindings)))}})"),
     ("s1", LState, "(initBindings st0 fn (project fn bindings) 0)"),
     ("s2", LState, "(enterParams s1 script fn)"),
@@ -1349,11 +1347,14 @@ D(definition("lowerFunction", [("arena", "Arena"), ("ns", "String"), ("index", "
         "none": ([], const(UNDEF)),
         "some": (["slot"], f"(if isEntry then {read('(slotPlace script slot)')} else {const(UNDEF)})")})),
     ("s7", LState, f"(seal (assign s6 (place 0) (ctor {C}Rvalue.value result)) (ctor {C}Terminator.exit))")],
-    body_of("(pathOf script ns index)", 3, "(localTypes (tempsUsed s7))",
+    body_of("path", 3, "(localTypes (tempsUsed s7))",
                 "(assembleBlocks (project s7 nextBlock) (project s7 done))"))))
+# a script's own functions; one that names another's body (a stub) is not lowered
 D(definition("lowerFunctions", [("script", "Arena"), ("ns", "String"), ("fns", f"(List {J}Function)"), ("index", "Nat")], f"(List {C}Body)",
              match("fns", "List", {"nil": ([], f"(nil {C}Body)"),
-                                    "cons": (["h", "t"], "(cons (lowerFunction script ns index h) (lowerFunctions script ns t (index + 1)))")}),
+                                    "cons": (["h", "t"], match("(project h path)", "Option", {
+                                        "none": ([], "(cons (lowerFunction script ns (functionPath ns index) index h) (lowerFunctions script ns t (index + 1)))"),
+                                        "some": (["named"], "(lowerFunctions script ns t (index + 1))")}))}),
              recursive="fns"))
 # js/native: the body every built-in function object's closure names; the
 # closure's one capture names the built-in
@@ -1363,7 +1364,7 @@ D(definition("nativeBody", [], C + "Body", body_of(
                             [local(1), local(2), local(3)], 1)),
         block([], EXIT)]))))
 D(definition("arenaOf", [("script", J + "Script")], "Arena",
-             "(record Arena {nodes := (fillNodes (ctor NodeTree.leaf) (project script nodes) 0), functions := (fillFunctions (ctor FunctionTree.leaf) (project script functions) 0), entry := (project script entry), resultSlot := (project script resultSlot), size := (countNodes (project script nodes)), paths := (nil Nat), captured := 0})"))
+             "(record Arena {nodes := (fillNodes (ctor NodeTree.leaf) (project script nodes) 0), functions := (fillFunctions (ctor FunctionTree.leaf) (project script functions) 0), entry := (project script entry), resultSlot := (project script resultSlot), size := (countNodes (project script nodes)), captured := 0})"))
 # js/host: the body of the global __host(name, ...args). Its one host call
 # stops the run with Outcome.effect "js" [the arguments] and the store;
 # Verdant performs the capability the first argument names and resumes the
@@ -1402,14 +1403,14 @@ D(definition("realmMain", [], C + "Body",
              "(linkedMain (functionPath \"p\" (Js.Constants::topLevelFunction)) (functionPath \"\" 0))"))
 D(definition("lowerScript", [("script", J + "Script")], C + "Program",
              "(programOf (programMain script) (lowerFunctions (arenaOf script) \"\" (project script functions) 0))"))
-# A library object (Js.Syntax::Body, frontend/library.mjs): one prelude
-# function alone as the script's function 0, whose functions have the prelude
-# indices `paths`; its path is that of function 0
+# A library object (Js.Syntax::Body, frontend/library.mjs and modules.mjs):
+# one function alone as the script's function 0, lowered under the body's
+# path; each function it creates is a stub that names its own body's path
 D(definition("lowerLibrary", [("body", J + "Body")], C + "Body",
-             lets([("unit", J + "Script", "(project body script)"), ("a", "Arena", "(arenaOf unit)")],
+             lets([("unit", J + "Script", "(project body script)")],
                   match("(project unit functions)", "List", {
                       "nil": ([], body_of("(project body path)", 3, f"(nil {C}Ty)", f"(nil {Block})")),
-                      "cons": (["f", "rest"], f"(lowerFunction (record Arena {{nodes := (project a nodes), functions := (project a functions), entry := (project a entry), resultSlot := (project a resultSlot), size := (project a size), paths := (project body paths), captured := 0}}) \"p\" 0 f)")}))))
+                      "cons": (["f", "rest"], "(lowerFunction (arenaOf unit) \"p\" (project body path) 0 f)")}))))
 
 out = ROOT / "src/Js/Lower.lex.tex"
 out.write_text(module("Js.Lower", ["Js.Constants", "UorXCore.Syntax", "UorXCore.Bits", "UorXCore.Eval", "Js.Syntax", "Js.Values"], decls))

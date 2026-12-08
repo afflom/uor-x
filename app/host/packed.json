@@ -5900,6 +5900,15 @@
        "kind": "string"
       }
      }
+    ],
+    [
+     "path",
+     {
+      "kind": "option",
+      "value": {
+       "kind": "string"
+      }
+     }
     ]
    ]
   },
@@ -5976,15 +5985,6 @@
        "name": "Script"
       },
       "arguments": []
-     }
-    ],
-    [
-     "paths",
-     {
-      "kind": "list",
-      "element": {
-       "kind": "nat"
-      }
      }
     ],
     [

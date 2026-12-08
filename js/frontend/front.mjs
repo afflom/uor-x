@@ -14,6 +14,9 @@
 //    local slot of its function, a captured cell of an enclosing function, or
 //    a global name. Var and function declarations are hoisted to their
 //    function.
+//    A module (options.module, frontend/modules.mjs) is emitted as CommonJS
+//    and its top level is one function, node's module wrapper; a require of
+//    a module by a string literal is resolved when compiled (requireOf).
 // 3. The result is an arena: a list of nodes in post order, so every child
 //    has a smaller index than its parent, plus a table of functions. Anything
 //    outside the ES5 subset is an `unsupported` node naming the construct, so
@@ -111,11 +114,19 @@ function glyphCodes(context) {
   };
 }
 
+// A module is emitted as CommonJS: its imports are require calls and its
+// exports properties of `exports` (frontEnd lowers it as node's module
+// wrapper function).
+export const MODULE_OPTIONS = { module: ts.ModuleKind.CommonJS };
+// The parameters of node's module wrapper function (node's Module.wrapper),
+// in its order: what a CommonJS module's top level sees
+export const MODULE_PARAMETERS = ["exports", "require", "module", "__filename", "__dirname"];
+
 // A program's emit is made faithful (faithful.mjs); the prelude's is not: it
 // is written against ES5 and defines the helpers faithful.mjs calls.
-export function toES5(source, fileName, { program = true } = {}) {
+export function toES5(source, fileName, { program = true, module = null } = {}) {
   const out = ts.transpileModule(source, {
-    compilerOptions: { ...COMPILER_OPTIONS, allowJs: true },
+    compilerOptions: { ...COMPILER_OPTIONS, ...(module ? MODULE_OPTIONS : {}), allowJs: true },
     fileName,
     reportDiagnostics: true,
     transformers: program ? { after: [faithful] } : { before: [glyphCodes] },
@@ -168,6 +179,11 @@ class FnScope {
     const slot = this.bindings.length;
     this.bindings.push({ name, captured: false });
     return slot;
+  }
+  // the scope that binds `name` (null: a global), without capturing it
+  ownerOf(name) {
+    if (!this.parent) return null;
+    return this.lookupOwn(name) !== undefined ? this : this.parent.ownerOf(name);
   }
   lookupOwn(name) {
     for (let i = this.blockNames.length - 1; i >= 0; i--) {
@@ -240,7 +256,17 @@ const UNARY = new Map([
   [SK.MinusToken, "neg"], [SK.PlusToken, "plus"], [SK.ExclamationToken, "not"], [SK.TildeToken, "bitNot"],
 ]);
 
-export function frontEnd(source, fileName = "input.ts", options) {
+// options: { program } (false for the prelude, see toES5), and { module,
+// requireOf } for one file of a program of modules: with `module` the file is
+// a CommonJS module, lowered as one function, node's module wrapper
+// (MODULE_PARAMETERS), its function 0; without it a script whose global
+// `require` is the module system's. Each `require("<specifier>")` the
+// emit holds is `__require(name, wrapper)` (prelude/lib/modules.js), where
+// requireOf(specifier) gives { name, path }: the required module's name and
+// the path of its wrapper's body, which `wrapper`, a stub, names. A require
+// of anything but a string literal is an `unsupported` node.
+export function frontEnd(source, fileName = "input.ts", options = {}) {
+  const { module = false, requireOf = null } = options;
   const es5 = toES5(source, fileName, options);
   const sf = ts.createSourceFile(ts.removeFileExtension(fileName) + ".js", es5.text, ts.ScriptTarget.ES5, true, ts.ScriptKind.JS);
   const nodes = [];
@@ -252,6 +278,38 @@ export function frontEnd(source, fileName = "input.ts", options) {
     return nodes.length - 1;
   };
   const unsupported = (n, what) => push({ k: "unsupported", what: what || SK[n.kind] }, n);
+
+  // The modules the source requires, by name, in the order of their first
+  // require; and the stub of each required wrapper, by its body's path: a
+  // function of no body of its own, whose closures run that path's.
+  const requires = [];
+  const stubs = new Map();
+  const stubOf = (path, n) => {
+    if (!stubs.has(path)) {
+      functions.push({ name: "", params: MODULE_PARAMETERS.map((_, i) => i), bindings: [], captures: [], selfSlot: null,
+        argumentsSlot: null, hoisted: [], body: [], line: lineOf(n), unsupported: null, path });
+      stubs.set(path, functions.length - 1);
+    }
+    return stubs.get(path);
+  };
+  // the module wrapper's scope, whose `require` is the module system's
+  let moduleScope = null;
+  // a call of the module system's `require`: __require(name, wrapper), or
+  // null for any other call
+  function requireCall(fs, n) {
+    const callee = skipParens(n.expression);
+    if (!requireOf || !ts.isIdentifier(callee) || callee.text !== "require") return null;
+    if (module ? fs.ownerOf(callee.text) !== moduleScope : fs.ownerOf(callee.text) !== null) return null;
+    const [specifier] = n.arguments;
+    if (n.arguments.length !== 1 || !ts.isStringLiteral(specifier)) return unsupported(n, "dynamic require");
+    const target = requireOf(specifier.text);
+    if (target === null) return unsupported(n, `require of ${specifier.text}, which resolves to no module`);
+    if (!requires.includes(target.name)) requires.push(target.name);
+    const fn = push({ k: "read", ref: { k: "global", name: "__require" } }, n);
+    const name = push({ k: "text", units: unitsOf(target.name) }, specifier);
+    const wrapper = push({ k: "function", fn: stubOf(target.path, n) }, n);
+    return push({ k: "call", callee: fn, args: [name, wrapper] }, n);
+  }
 
   // Hoisting: collect var names and function declarations of a function body
   // (not descending into nested functions).
@@ -274,13 +332,19 @@ export function frontEnd(source, fileName = "input.ts", options) {
     return fns;
   }
 
-  function lowerFunction(scope, node, isProgram) {
+  // kind: "program" (a script's top level), "module" (a module's, as its
+  // wrapper function) or "function"
+  function lowerFunction(scope, node, kind = "function") {
+    const isProgram = kind === "program";
     const index = functions.length;
     functions.push(null); // reserve: functions are numbered in pre-order
     const fs = new FnScope(scope, index);
     const params = [];
     let defaultsOrRest = false;
-    if (!isProgram) {
+    if (kind === "module") {
+      moduleScope = fs;
+      for (const p of MODULE_PARAMETERS) params.push(fs.declare(p));
+    } else if (!isProgram) {
       for (const p of node.parameters) {
         if (!ts.isIdentifier(p.name) || p.initializer || p.dotDotDotToken) defaultsOrRest = true;
         params.push(ts.isIdentifier(p.name) ? fs.declare(p.name.text) : fs.fresh("%pattern"));
@@ -291,9 +355,9 @@ export function frontEnd(source, fileName = "input.ts", options) {
     if (!isProgram && ts.isFunctionExpression(node) && node.name) {
       selfSlot = fs.declare(node.name.text);
     }
-    const stmts = isProgram ? node.statements : node.body ? (ts.isBlock(node.body) ? node.body.statements : null) : [];
+    const stmts = kind !== "function" ? node.statements : node.body ? (ts.isBlock(node.body) ? node.body.statements : null) : [];
     const hoisted = stmts ? hoist(fs, stmts) : [];
-    let hoistedDecls = hoisted.map((f) => ({ slot: fs.lookupOwn(f.name.text), fn: lowerFunction(fs, f, false) }));
+    let hoistedDecls = hoisted.map((f) => ({ slot: fs.lookupOwn(f.name.text), fn: lowerFunction(fs, f) }));
     let body;
     if (stmts) body = stmts.map((s) => stmt(fs, s));
     else {
@@ -329,7 +393,7 @@ export function frontEnd(source, fileName = "input.ts", options) {
       }
     }
     const record = {
-      name: isProgram ? "%program" : node.name && ts.isIdentifier(node.name) ? node.name.text : "",
+      name: isProgram ? "%program" : kind === "module" ? "%module" : node.name && ts.isIdentifier(node.name) ? node.name.text : "",
       params,
       bindings: fs.bindings,
       captures: fs.captures,
@@ -339,6 +403,8 @@ export function frontEnd(source, fileName = "input.ts", options) {
       body,
       line: lineOf(node),
       unsupported: defaultsOrRest ? "parameter pattern" : null,
+      // the function's own body (a stub naming another's has its path)
+      path: null,
     };
     functions[index] = record;
     return index;
@@ -401,8 +467,8 @@ export function frontEnd(source, fileName = "input.ts", options) {
           ? push({ k: "read", ref: fs.resolve(e.data.name.text) }, e.data) : expr(fs, e.data.initializer);
         props.push({ key: unitsOf("value"), value }, { key: unitsOf("writable"), value: bool(true) });
       } else {
-        if (e.get) props.push({ key: unitsOf("get"), value: push({ k: "function", fn: lowerFunction(fs, e.get, false) }, e.get) });
-        if (e.set) props.push({ key: unitsOf("set"), value: push({ k: "function", fn: lowerFunction(fs, e.set, false) }, e.set) });
+        if (e.get) props.push({ key: unitsOf("get"), value: push({ k: "function", fn: lowerFunction(fs, e.get) }, e.get) });
+        if (e.set) props.push({ key: unitsOf("set"), value: push({ k: "function", fn: lowerFunction(fs, e.set) }, e.set) });
       }
       props.push({ key: unitsOf("enumerable"), value: bool(true) }, { key: unitsOf("configurable"), value: bool(true) });
       const desc = push({ k: "object", props }, n);
@@ -476,7 +542,7 @@ export function frontEnd(source, fileName = "input.ts", options) {
       case SK.ArrowFunction: {
         if (n.asteriskToken) return unsupported(n, "generator function");
         if (n.modifiers && n.modifiers.some((m) => m.kind === SK.AsyncKeyword)) return unsupported(n, "async function");
-        const index = lowerFunction(fs, n, false);
+        const index = lowerFunction(fs, n);
         return push({ k: "function", fn: index }, n);
       }
       case SK.PrefixUnaryExpression: {
@@ -568,6 +634,8 @@ export function frontEnd(source, fileName = "input.ts", options) {
         if (n.expression.kind === SK.SuperKeyword) return unsupported(n, "super call");
         const callee = skipParens(n.expression);
         for (const a of n.arguments) if (ts.isSpreadElement(a)) return unsupported(a, "SpreadElement");
+        const required = requireCall(fs, n);
+        if (required !== null) return required;
         // __unsupported("what"): the prelude refusing a construct the model lacks
         if (ts.isIdentifier(callee) && callee.text === "__unsupported" && fs.resolve(callee.text).k === "global" &&
             n.arguments.length === 1 && ts.isStringLiteral(n.arguments[0]))
@@ -723,9 +791,10 @@ export function frontEnd(source, fileName = "input.ts", options) {
     }
   }
 
-  const program = lowerFunction(null, sf, true);
+  // a module's wrapper sees the script's global scope around it
+  const program = module ? lowerFunction(new FnScope(null, null), sf, "module") : lowerFunction(null, sf, "program");
   // a "use strict" directive is an expression statement of a string: harmless
-  return { source: fileName, es5: es5.text, errors: es5.errors, program, nodes, functions };
+  return { source: fileName, es5: es5.text, errors: es5.errors, program, nodes, functions, requires };
 }
 
 // --------------------------------------------------------------- the CLI --

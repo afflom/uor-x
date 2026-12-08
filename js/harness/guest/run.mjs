@@ -22,6 +22,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { CORPUS, unescape } from "../expected.mjs";
+import { observedResponse, refusedResponse } from "./unit.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const host = path.join(here, "../../../app/host");
@@ -48,21 +49,7 @@ const es5 = readTable("node-es5.tsv");
 const files = named.length ? named.map((f) => path.relative(CORPUS, path.resolve(f))) : [...expected.keys()];
 for (const f of files) if (!expected.has(f)) throw new Error(`${f} has no expected outcome: run harness/expected.mjs`);
 
-// The response a vector carries for a node outcome: "pass" and the core
-// outcome Census::renderOutcome writes when the observer returned its text, a
-// JS string (Js.Values: adt "string", its length, a Braun tree of its UTF-16
-// units, index 0 at the root, odd indices left, even right); "fail" and
-// `undefined <construct>` when the model refuses the program.
-const { BYTE_BITS } = await load("octet.mjs");
-const UNIT_TYPE = "u" + Uint16Array.BYTES_PER_ELEMENT * BYTE_BITS;
-const braun = (units) =>
-  units.length === 0 ? "()"
-    : `(tuple ${units[0]}${UNIT_TYPE} ${braun(units.filter((_, i) => i % 2 === 1))} ${braun(units.filter((_, i) => i > 0 && i % 2 === 0))})`;
-const observedResponse = (text) => {
-  const units = Array.from({ length: text.length }, (_, i) => text.charCodeAt(i));
-  return `pass returned (adt string ${units.length} ${braun(units)})`;
-};
-const responseFor = (file) => (refused.has(file) ? `fail undefined ${refused.get(file)}` : observedResponse(expected.get(file)));
+const responseFor = (file) => (refused.has(file) ? refusedResponse(refused.get(file)) : observedResponse(expected.get(file)));
 
 // The answers come in from the workers, read in batches: whatever came in
 // while LexLean read the batch before is the next batch.

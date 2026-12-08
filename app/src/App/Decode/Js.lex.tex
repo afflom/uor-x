@@ -549,7 +549,9 @@ definition{
       | Option.none => (ctor Option.none [(UorXJs.Js.Syntax::Function * Nat)])
       | Option.some r8 => (match (decodeAtOptionString source fuel (second r8))
       | Option.none => (ctor Option.none [(UorXJs.Js.Syntax::Function * Nat)])
-      | Option.some r9 => (ctor Option.some [(UorXJs.Js.Syntax::Function * Nat)] ((record UorXJs.Js.Syntax::Function {name := (first r0), params := (first r1), bindings := (first r2), captures := (first r3), selfSlot := (first r4), argumentsSlot := (first r5), hoisted := (first r6), body := (first r7), line := (first r8), refused := (first r9)}), (second r9))))))))))))),
+      | Option.some r9 => (match (decodeAtOptionString source fuel (second r9))
+      | Option.none => (ctor Option.none [(UorXJs.Js.Syntax::Function * Nat)])
+      | Option.some r10 => (ctor Option.some [(UorXJs.Js.Syntax::Function * Nat)] ((record UorXJs.Js.Syntax::Function {name := (first r0), params := (first r1), bindings := (first r2), captures := (first r3), selfSlot := (first r4), argumentsSlot := (first r5), hoisted := (first r6), body := (first r7), line := (first r8), refused := (first r9), path := (first r10)}), (second r10)))))))))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -660,11 +662,9 @@ definition{
       | Option.none => (ctor Option.none [(UorXJs.Js.Syntax::Body * Nat)])
       | Option.some r0 => (match (decodeAtScript source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXJs.Js.Syntax::Body * Nat)])
-      | Option.some r1 => (match (decodeAtListNat source fuel (second r1))
+      | Option.some r1 => (match (decodeAtListString source fuel (second r1))
       | Option.none => (ctor Option.none [(UorXJs.Js.Syntax::Body * Nat)])
-      | Option.some r2 => (match (decodeAtListString source fuel (second r2))
-      | Option.none => (ctor Option.none [(UorXJs.Js.Syntax::Body * Nat)])
-      | Option.some r3 => (ctor Option.some [(UorXJs.Js.Syntax::Body * Nat)] ((record UorXJs.Js.Syntax::Body {path := (first r0), script := (first r1), paths := (first r2), loads := (first r3)}), (second r3))))))),
+      | Option.some r2 => (ctor Option.some [(UorXJs.Js.Syntax::Body * Nat)] ((record UorXJs.Js.Syntax::Body {path := (first r0), script := (first r1), loads := (first r2)}), (second r2)))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
