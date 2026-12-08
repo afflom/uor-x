@@ -162,7 +162,7 @@ float literal is its bit pattern, correctly rounded as IEEE 754 defines it,
 which the front end computes (`frontend/src/mir/float.rs`). It exits 1 when any case differs from the tally or a
 unit traps. A unit's own tests (`fixtures/<fx>/structure.json`) run with
 them, each expecting a panic or not, and each must pass exactly when the
-tally's does. All 208 identity cases and accept's 6 unit tests give the
+tally's does. All 209 identity cases and accept's 6 unit tests give the
 tally's outcome.
 
 ## Module graphs
@@ -219,6 +219,18 @@ resolves a method, itself or through an instance it calls; its generics
 are the open body's slots, so its callers supply what they would to the
 open body. The example's `times`, `larger` and measure's generic impl of
 `Measure` for `Pair<T>` run this way.
+A trait's provided method called at a type parameter (`<Self as
+PartialOrd>::lt` in `Ord::min`) is resolved per instance too, since an
+impl may define its own: `<u32 as Ord>::min` calls `Ord::min::<u32>`,
+whose `lt` is `u32`'s.
+
+Still open: associated constants at a parameter (`<T as Trait>::C`), a
+trait's method as a function value at a parameter, `dyn` calls through a
+vtable, instances shared across crates (types print per crate, so an
+instance's κ depends on its caller), a library type printed by a
+re-export (`std::slice::Iter` for `slice::iter::Iter`, which leaves
+`<&[u32] as IntoIterator>::into_iter` unlinked), and alloc's bodies
+(`BTreeSet::new`), which no fixture links.
 
 A static is named by its key, its crate's path for it
 (`Statement.global "measure::UNIT"`), so each crate's statics keep their

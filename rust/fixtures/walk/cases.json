@@ -280,21 +280,21 @@
   {
     "theorem": "same34x0",
     "arguments": "args34x0",
-    "body": "core::option::<impl at library/core/src/option.rs:2115:1: 2115:19>::copied",
+    "body": "core::num::<impl u32>::MIN",
     "args": [],
     "case": "uorx-case same34x0"
   },
   {
     "theorem": "same35x0",
     "arguments": "args35x0",
-    "body": "core::<T as mem::SizedTypeProperties>::SIZE",
+    "body": "core::option::<impl at library/core/src/option.rs:2115:1: 2115:19>::copied",
     "args": [],
     "case": "uorx-case same35x0"
   },
   {
     "theorem": "same36x0",
     "arguments": "args36x0",
-    "body": "core::cmp::Ord::min",
+    "body": "core::<T as mem::SizedTypeProperties>::SIZE",
     "args": [],
     "case": "uorx-case same36x0"
   },
@@ -315,169 +315,176 @@
   {
     "theorem": "same39x0",
     "arguments": "args39x0",
-    "body": "core::cmp::<impl at library/core/src/cmp.rs:417:1: 417:14>::as_raw",
+    "body": "core::option::<impl at library/core/src/option.rs:612:1: 612:18>::unwrap_or",
     "args": [],
     "case": "uorx-case same39x0"
   },
   {
     "theorem": "same40x0",
     "arguments": "args40x0",
-    "body": "core::option::<impl at library/core/src/option.rs:612:1: 612:18>::unwrap_or",
+    "body": "core::convert::num::<impl at library/core/src/convert/num.rs:76:9: 76:43>::from#b63164cfd9b567999bd0c518954e9db1b",
     "args": [],
     "case": "uorx-case same40x0"
   },
   {
     "theorem": "same41x0",
     "arguments": "args41x0",
-    "body": "core::cmp::PartialOrd::lt",
+    "body": "core::cmp::Ord::min::<u32>",
     "args": [],
     "case": "uorx-case same41x0"
   },
   {
     "theorem": "same42x0",
     "arguments": "args42x0",
-    "body": "core::convert::num::<impl at library/core/src/convert/num.rs:76:9: 76:43>::from#b63164cfd9b567999bd0c518954e9db1b",
+    "body": "core::num::<impl u32>::MAX",
     "args": [],
     "case": "uorx-case same42x0"
   },
   {
     "theorem": "same43x0",
     "arguments": "args43x0",
-    "body": "core::cmp::<impl at library/core/src/cmp.rs:417:1: 417:14>::is_lt",
+    "body": "core::option::<impl at library/core/src/option.rs:2764:1: 2764:37>::branch",
     "args": [],
     "case": "uorx-case same43x0"
   },
   {
     "theorem": "same44x0",
     "arguments": "args44x0",
-    "body": "core::option::<impl at library/core/src/option.rs:2764:1: 2764:37>::branch",
+    "body": "core::slice::<impl at library/core/src/slice/mod.rs:101:1: 101:12>::iter",
     "args": [],
     "case": "uorx-case same44x0"
   },
   {
     "theorem": "same45x0",
     "arguments": "args45x0",
-    "body": "core::slice::<impl at library/core/src/slice/mod.rs:101:1: 101:12>::iter",
+    "body": "core::slice::<impl at library/core/src/slice/mod.rs:101:1: 101:12>::first",
     "args": [],
     "case": "uorx-case same45x0"
   },
   {
     "theorem": "same46x0",
     "arguments": "args46x0",
-    "body": "core::slice::<impl at library/core/src/slice/mod.rs:101:1: 101:12>::first",
+    "body": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::chars",
     "args": [],
     "case": "uorx-case same46x0"
   },
   {
     "theorem": "same47x0",
     "arguments": "args47x0",
-    "body": "core::option::<impl at library/core/src/option.rs:612:1: 612:18>::is_some_and",
+    "body": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::trim_matches",
     "args": [],
     "case": "uorx-case same47x0"
   },
   {
     "theorem": "same48x0",
     "arguments": "args48x0",
-    "body": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::chars",
+    "body": "core::slice::iter::<impl at library/core/src/slice/iter.rs:92:1: 92:24>::new",
     "args": [],
     "case": "uorx-case same48x0"
   },
   {
     "theorem": "same49x0",
     "arguments": "args49x0",
-    "body": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::trim_matches",
+    "body": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::trim",
     "args": [],
     "case": "uorx-case same49x0"
   },
   {
     "theorem": "same50x0",
     "arguments": "args50x0",
-    "body": "core::slice::iter::<impl at library/core/src/slice/iter.rs:92:1: 92:24>::new",
+    "body": "core::num::<impl u8>::MIN",
     "args": [],
     "case": "uorx-case same50x0"
   },
   {
     "theorem": "same51x0",
     "arguments": "args51x0",
-    "body": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::trim",
+    "body": "core::mem::replace",
     "args": [],
     "case": "uorx-case same51x0"
   },
   {
     "theorem": "same52x0",
     "arguments": "args52x0",
-    "body": "core::mem::replace",
+    "body": "core::<T as mem::SizedTypeProperties>::IS_ZST",
     "args": [],
     "case": "uorx-case same52x0"
   },
   {
     "theorem": "same53x0",
     "arguments": "args53x0",
-    "body": "core::<T as mem::SizedTypeProperties>::IS_ZST",
+    "body": "core::cell::<impl at library/core/src/cell.rs:401:1: 401:16>::set",
     "args": [],
     "case": "uorx-case same53x0"
   },
   {
     "theorem": "same54x0",
     "arguments": "args54x0",
-    "body": "core::cell::<impl at library/core/src/cell.rs:401:1: 401:16>::set",
+    "body": "core::cell::<impl at library/core/src/cell.rs:536:1: 536:22>::get",
     "args": [],
     "case": "uorx-case same54x0"
   },
   {
     "theorem": "same55x0",
     "arguments": "args55x0",
-    "body": "core::cell::<impl at library/core/src/cell.rs:536:1: 536:22>::get",
+    "body": "core::pattern::<impl at library/core/src/str/pattern.rs:675:1: 675:55>::into_searcher",
     "args": [],
     "case": "uorx-case same55x0"
   },
   {
     "theorem": "same56x0",
     "arguments": "args56x0",
-    "body": "core::pattern::<impl at library/core/src/str/pattern.rs:675:1: 675:55>::into_searcher",
+    "body": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::is_empty",
     "args": [],
     "case": "uorx-case same56x0"
   },
   {
     "theorem": "same57x0",
     "arguments": "args57x0",
-    "body": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::is_empty",
+    "body": "core::cmp::impls::<impl at library/core/src/cmp.rs:2117:5: 2119:33>::eq",
     "args": [],
     "case": "uorx-case same57x0"
   },
   {
     "theorem": "same58x0",
     "arguments": "args58x0",
-    "body": "core::cmp::impls::<impl at library/core/src/cmp.rs:2117:5: 2119:33>::eq",
+    "body": "core::num::<impl u8>::MAX",
     "args": [],
     "case": "uorx-case same58x0"
   },
   {
     "theorem": "same59x0",
     "arguments": "args59x0",
-    "body": "core::non_null::<impl at library/core/src/ptr/non_null.rs:202:1: 202:33>::as_ptr",
+    "body": "core::cmp::impls::<impl at library/core/src/cmp.rs:1997:13: 1997:41>::lt#be8e5afa8d8451028872ce073605c200c",
     "args": [],
     "case": "uorx-case same59x0"
   },
   {
     "theorem": "same60x0",
     "arguments": "args60x0",
-    "body": "core::ptr::metadata::metadata",
+    "body": "core::non_null::<impl at library/core/src/ptr/non_null.rs:202:1: 202:33>::as_ptr",
     "args": [],
     "case": "uorx-case same60x0"
   },
   {
     "theorem": "same61x0",
     "arguments": "args61x0",
-    "body": "core::slice::<impl at library/core/src/slice/mod.rs:101:1: 101:12>::get",
+    "body": "core::ptr::metadata::metadata",
     "args": [],
     "case": "uorx-case same61x0"
   },
   {
     "theorem": "same62x0",
     "arguments": "args62x0",
-    "body": "core::non_null::<impl at library/core/src/ptr/non_null.rs:202:1: 202:33>::cast",
+    "body": "core::slice::<impl at library/core/src/slice/mod.rs:101:1: 101:12>::get",
     "args": [],
     "case": "uorx-case same62x0"
+  },
+  {
+    "theorem": "same63x0",
+    "arguments": "args63x0",
+    "body": "core::non_null::<impl at library/core/src/ptr/non_null.rs:202:1: 202:33>::cast",
+    "args": [],
+    "case": "uorx-case same63x0"
   }
 ]

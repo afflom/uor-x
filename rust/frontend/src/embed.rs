@@ -2025,7 +2025,8 @@ impl Cx<'_> {
     }
 
     /// The generic parameters a type as MIR prints it names: the words
-    /// that are no path's segment, no primitive and no type core declares.
+    /// that are no path's segment, no trait, no primitive and no type core
+    /// declares.
     /// MIR prints a declared type by its path and a parameter bare.
     fn parameters(&self, ty: &str) -> BTreeSet<String> {
         let chars: Vec<char> = ty.chars().collect();
@@ -2044,6 +2045,11 @@ impl Cx<'_> {
             let after_path = start >= 2 && chars[start - 1] == ':' && chars[start - 2] == ':';
             let before_path = chars.get(i) == Some(&':') && chars.get(i + 1) == Some(&':');
             let lifetime = start >= 1 && chars[start - 1] == '\'';
+            // A trait, as a qualified path (`<u32 as Ord>`), a trait object
+            // or an `impl Trait` names it, is no parameter.
+            let trait_position = ["as ", "dyn ", "impl ", "+ "]
+                .iter()
+                .any(|k| chars[..start].ends_with(&k.chars().collect::<Vec<char>>()));
             let primitive = int_ty(&word, self.width).is_some()
                 || self.float(&word).is_some()
                 || matches!(
@@ -2053,6 +2059,7 @@ impl Cx<'_> {
             if !after_path
                 && !before_path
                 && !lifetime
+                && !trait_position
                 && !primitive
                 && word.starts_with(|c: char| c.is_ascii_uppercase())
                 && !self.structs.contains_key(&word)
@@ -3619,6 +3626,10 @@ impl Cx<'_> {
         };
         let mut at = 0;
         for key in &items {
+            // Its call is the body's on entry, wherever the body reads it.
+            if !self.externs.contains(key) {
+                e.callees.insert(key.clone());
+            }
             let slots = self.slots(key);
             let value = b.locals.len() + at;
             at += slots;
@@ -5071,6 +5082,32 @@ fn monomorphize(
     Mono { open: opens, made: bodies, calls }
 }
 
+/// A body's callees once the calls `calls` names (by token) call instances:
+/// each such call's instance, and no longer the open body, where every
+/// call of it calls an instance.
+fn call_instances(e: &mut Embedded, calls: &BTreeMap<String, Call>) {
+    for site in &e.sites {
+        if let Some(call) = calls.get(&site.token) {
+            e.callees.insert(call.path.clone());
+        }
+    }
+    let left: BTreeSet<&str> = e
+        .sites
+        .iter()
+        .filter(|s| !calls.contains_key(&s.token))
+        .map(|s| s.callee.as_str())
+        .collect();
+    let gone: Vec<String> = e
+        .sites
+        .iter()
+        .filter(|s| calls.contains_key(&s.token) && !left.contains(s.callee.as_str()))
+        .map(|s| s.callee.clone())
+        .collect();
+    for g in gone {
+        e.callees.remove(&g);
+    }
+}
+
 /// Each module's embedded bodies, by κ.
 type Modules = Vec<(String, Vec<(String, Embedded)>)>;
 
@@ -5648,6 +5685,9 @@ fn embed_linked(
         // Each open body's instances that the calls reach, and the calls
         // that reach them.
         let mono = monomorphize(&cx, &link, &links, &every, &callees, &slots);
+        for (_, e) in every.values_mut().chain(modules.iter_mut().flat_map(|(_, b)| b.iter_mut())) {
+            call_instances(e, &mono.calls);
+        }
         callees.extend(mono.calls);
         for (k, (_, e)) in every.iter_mut() {
             e.open = mono.open.get(k).cloned();

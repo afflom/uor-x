@@ -24,9 +24,9 @@ are embedded with Rust's `core` library linked, so calls into `core` run
 | accept | 25 | 14 | 5 | 0 | 0 | 0 | 0 | 6 | 0 |
 | core-bool | 4 | 0 | 0 | 0 | 4 | 0 | 0 | 0 | 0 |
 | corpus | 118 | 105 | 9 | 0 | 4 | 0 | 0 | 0 | 0 |
-| walk | 67 | 8 | 0 | 0 | 41 | 10 | 8 | 0 | 0 |
+| walk | 68 | 12 | 0 | 0 | 42 | 10 | 4 | 0 | 0 |
 
-214 cases; 0 differ from UORust's evaluator.
+215 cases; 0 differ from UORust's evaluator.
 
 ## Outcomes other than returned, panicked or a passing test
 
@@ -35,18 +35,15 @@ are embedded with Rust's `core` library linked, so calls into `core` run
 * corpus, 1: ub: a dereference of an uninitialized pointer
 * corpus, 1: ub: a read of a place that holds no value
 * walk, 31: ub: a dereference of an uninitialized pointer
+* walk, 9: ub: a read of an uninitialized value
 * walk, 8: undefined: a generic argument whose layout the layout table does not hold
-* walk, 7: ub: a read of an uninitialized value
-* walk, 2: ub: a discriminant_value without a pointer to an enum and its result type
 * walk, 2: unlinked: <&[u32] as IntoIterator>::into_iter
-* walk, 2: unlinked: saturating_add
 * walk, 1: ub: a transmute to a pointer of uninitialized bytes
+* walk, 1: ub: an integer cast of a value that is not a scalar
 * walk, 1: undefined: UnOp::PtrMetadata of a value that is not a pointer to an array
 * walk, 1: undefined: an offset of a pointer the memory model does not place
 * walk, 1: unlinked: <&[u8] as IntoIterator>::into_iter
-* walk, 1: unlinked: <Self as cmp::PartialOrd<Rhs>>::partial_cmp
 * walk, 1: unlinked: BTreeSet::<String>::new
-* walk, 1: unlinked: core::num::<impl u32>::MIN
 
 ## accept: a unit's own tests
 

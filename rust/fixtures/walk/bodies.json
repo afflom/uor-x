@@ -449,6 +449,17 @@
     "bound": []
   },
   {
+    "path": "core::num::<impl u32>::MIN",
+    "kappa": "45751e8093ac03fdcae5bbcfd7ad274351d2ae363165457fb653cf2e9fdf88a9",
+    "name": "b45751e8093ac03fdcae5bbcfd7ad2743",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B45751e8093ac03fdcae5bbcfd7ad2743.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
     "path": "core::option::<impl at library/core/src/option.rs:2115:1: 2115:19>::copied",
     "kappa": "483f01df4f276596759863b30901df3f7dfe6dc6d1c8618d71f33ab148bd900f",
     "name": "b483f01df4f276596759863b30901df3f",
@@ -467,17 +478,6 @@
     "args": [],
     "result": "",
     "file": "RustLibrary/B4a8a1e7c349628f6b938b374e798742a.lex.tex",
-    "blocked": [],
-    "bound": []
-  },
-  {
-    "path": "core::cmp::Ord::min",
-    "kappa": "4d5b960e9a836cb7eff02f4d494831a5da31993e17c46079523b1be284e7ec63",
-    "name": "b4d5b960e9a836cb7eff02f4d494831a5",
-    "module": "core",
-    "args": [],
-    "result": "",
-    "file": "RustLibrary/B4d5b960e9a836cb7eff02f4d494831a5.lex.tex",
     "blocked": [],
     "bound": []
   },
@@ -504,17 +504,6 @@
     "bound": []
   },
   {
-    "path": "core::cmp::<impl at library/core/src/cmp.rs:417:1: 417:14>::as_raw",
-    "kappa": "5bd0bbbeb4dc6ae505a5a4d4400f9994cd14a1a45fad8530fc234bcb26091960",
-    "name": "b5bd0bbbeb4dc6ae505a5a4d4400f9994",
-    "module": "core",
-    "args": [],
-    "result": "",
-    "file": "RustLibrary/B5bd0bbbeb4dc6ae505a5a4d4400f9994.lex.tex",
-    "blocked": [],
-    "bound": []
-  },
-  {
     "path": "core::option::<impl at library/core/src/option.rs:612:1: 612:18>::unwrap_or",
     "kappa": "5d1c39b33d00137b4ede7ad2e39e333cff3462eee7da8dd35beb5d49288cf055",
     "name": "b5d1c39b33d00137b4ede7ad2e39e333c",
@@ -524,19 +513,6 @@
     "file": "RustLibrary/B5d1c39b33d00137b4ede7ad2e39e333c.lex.tex",
     "blocked": [],
     "bound": []
-  },
-  {
-    "path": "core::cmp::PartialOrd::lt",
-    "kappa": "5e88bde3fcd9f9bac6a40b30fcec2af11ba783fc0daeb908165a882f204c2bd9",
-    "name": "b5e88bde3fcd9f9bac6a40b30fcec2af1",
-    "module": "core",
-    "args": [],
-    "result": "",
-    "file": "RustLibrary/B5e88bde3fcd9f9bac6a40b30fcec2af1.lex.tex",
-    "blocked": [],
-    "bound": [
-      "<Self as cmp::PartialOrd<Rhs>>::partial_cmp"
-    ]
   },
   {
     "path": "core::convert::num::<impl at library/core/src/convert/num.rs:76:9: 76:43>::from#b63164cfd9b567999bd0c518954e9db1b",
@@ -550,13 +526,24 @@
     "bound": []
   },
   {
-    "path": "core::cmp::<impl at library/core/src/cmp.rs:417:1: 417:14>::is_lt",
-    "kappa": "68b3c9e5bce4f53f16199b4fc73bb719996d688db6c183cc2c51ef1901f713c9",
-    "name": "b68b3c9e5bce4f53f16199b4fc73bb719",
+    "path": "core::cmp::Ord::min::<u32>",
+    "kappa": "67f10763e726cb5c50771ab615f1fb5d9c91c7a58a8427411f2ed992087e327b",
+    "name": "b67f10763e726cb5c50771ab615f1fb5d",
     "module": "core",
     "args": [],
     "result": "",
-    "file": "RustLibrary/B68b3c9e5bce4f53f16199b4fc73bb719.lex.tex",
+    "file": "RustLibrary/B67f10763e726cb5c50771ab615f1fb5d.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::num::<impl u32>::MAX",
+    "kappa": "6d1e96f425173234a925ee4cd69d99e955ec4ee12e597cef04d20e420c99127e",
+    "name": "b6d1e96f425173234a925ee4cd69d99e9",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B6d1e96f425173234a925ee4cd69d99e9.lex.tex",
     "blocked": [],
     "bound": []
   },
@@ -592,19 +579,6 @@
     "file": "RustLibrary/B861831f6cbb5999dab33d39267b0591d.lex.tex",
     "blocked": [],
     "bound": []
-  },
-  {
-    "path": "core::option::<impl at library/core/src/option.rs:612:1: 612:18>::is_some_and",
-    "kappa": "9b54793384792b677c8842dea749a75eef55c6f1da040a162ca887befeff5bbf",
-    "name": "b9b54793384792b677c8842dea749a75e",
-    "module": "core",
-    "args": [],
-    "result": "",
-    "file": "RustLibrary/B9b54793384792b677c8842dea749a75e.lex.tex",
-    "blocked": [],
-    "bound": [
-      "<impl [const] FnOnce(T) -> bool + [const] Destruct as function::FnOnce<(T,)>>::call_once"
-    ]
   },
   {
     "path": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::chars",
@@ -654,6 +628,17 @@
     "bound": [
       "methods::<impl char>::is_whitespace"
     ]
+  },
+  {
+    "path": "core::num::<impl u8>::MIN",
+    "kappa": "a663c320456739acdc855a8cb4ada2061bebc049f87a16c67c03904b5a65927c",
+    "name": "ba663c320456739acdc855a8cb4ada206",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Ba663c320456739acdc855a8cb4ada206.lex.tex",
+    "blocked": [],
+    "bound": []
   },
   {
     "path": "core::mem::replace",
@@ -733,6 +718,28 @@
     "bound": [
       "<A as cmp::PartialEq<B>>::eq"
     ]
+  },
+  {
+    "path": "core::num::<impl u8>::MAX",
+    "kappa": "e0d8effd3ea1c252da9ca071790529e2de2bf392ee5fbc61a7d22669da35348d",
+    "name": "be0d8effd3ea1c252da9ca071790529e2",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Be0d8effd3ea1c252da9ca071790529e2.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::cmp::impls::<impl at library/core/src/cmp.rs:1997:13: 1997:41>::lt#be8e5afa8d8451028872ce073605c200c",
+    "kappa": "e8e5afa8d8451028872ce073605c200cf15a0a23ec79f14577b6074a6b5cdcf1",
+    "name": "be8e5afa8d8451028872ce073605c200c",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Be8e5afa8d8451028872ce073605c200c.lex.tex",
+    "blocked": [],
+    "bound": []
   },
   {
     "path": "core::non_null::<impl at library/core/src/ptr/non_null.rs:202:1: 202:33>::as_ptr",

@@ -1522,8 +1522,8 @@
   "fuel": 16,
   "loads": 1,
   "outcome": {
-   "detail": "saturating_add",
-   "kind": "unlinked"
+   "detail": "a read of an uninitialized value",
+   "kind": "ub"
   }
  },
  {
@@ -1789,8 +1789,8 @@
   "fuel": 8,
   "loads": 0,
   "outcome": {
-   "detail": "saturating_add",
-   "kind": "unlinked"
+   "detail": "a read of an uninitialized value",
+   "kind": "ub"
   }
  },
  {
@@ -1888,12 +1888,22 @@
   "fuel": 2,
   "loads": 0,
   "outcome": {
+   "kind": "returned"
+  }
+ },
+ {
+  "case": "same35x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 2,
+  "loads": 0,
+  "outcome": {
    "detail": "a read of an uninitialized value",
    "kind": "ub"
   }
  },
  {
-  "case": "same35x0",
+  "case": "same36x0",
   "differs": {},
   "fixture": "walk",
   "fuel": 1,
@@ -1901,17 +1911,6 @@
   "outcome": {
    "detail": "a generic argument whose layout the layout table does not hold",
    "kind": "undefined"
-  }
- },
- {
-  "case": "same36x0",
-  "differs": {},
-  "fixture": "walk",
-  "fuel": 16,
-  "loads": 1,
-  "outcome": {
-   "detail": "<Self as cmp::PartialOrd<Rhs>>::partial_cmp",
-   "kind": "unlinked"
   }
  },
  {
@@ -1940,17 +1939,6 @@
   "case": "same39x0",
   "differs": {},
   "fixture": "walk",
-  "fuel": 8,
-  "loads": 0,
-  "outcome": {
-   "detail": "a discriminant_value without a pointer to an enum and its result type",
-   "kind": "ub"
-  }
- },
- {
-  "case": "same40x0",
-  "differs": {},
-  "fixture": "walk",
   "fuel": 4,
   "loads": 0,
   "outcome": {
@@ -1959,13 +1947,24 @@
   }
  },
  {
+  "case": "same40x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 32,
+  "loads": 4,
+  "outcome": {
+   "detail": "an integer cast of a value that is not a scalar",
+   "kind": "ub"
+  }
+ },
+ {
   "case": "same41x0",
   "differs": {},
   "fixture": "walk",
-  "fuel": 4,
-  "loads": 0,
+  "fuel": 16,
+  "loads": 1,
   "outcome": {
-   "detail": "a dereference of an uninitialized pointer",
+   "detail": "a read of an uninitialized value",
    "kind": "ub"
   }
  },
@@ -1973,21 +1972,20 @@
   "case": "same42x0",
   "differs": {},
   "fixture": "walk",
-  "fuel": 1,
+  "fuel": 2,
   "loads": 0,
   "outcome": {
-   "detail": "core::num::<impl u32>::MIN",
-   "kind": "unlinked"
+   "kind": "returned"
   }
  },
  {
   "case": "same43x0",
   "differs": {},
   "fixture": "walk",
-  "fuel": 16,
-  "loads": 1,
+  "fuel": 2,
+  "loads": 0,
   "outcome": {
-   "detail": "a discriminant_value without a pointer to an enum and its result type",
+   "detail": "a read of an uninitialized value",
    "kind": "ub"
   }
  },
@@ -1998,7 +1996,7 @@
   "fuel": 2,
   "loads": 0,
   "outcome": {
-   "detail": "a read of an uninitialized value",
+   "detail": "a dereference of an uninitialized pointer",
    "kind": "ub"
   }
  },
@@ -2009,34 +2007,12 @@
   "fuel": 2,
   "loads": 0,
   "outcome": {
-   "detail": "a dereference of an uninitialized pointer",
-   "kind": "ub"
-  }
- },
- {
-  "case": "same46x0",
-  "differs": {},
-  "fixture": "walk",
-  "fuel": 2,
-  "loads": 0,
-  "outcome": {
    "detail": "UnOp::PtrMetadata of a value that is not a pointer to an array",
    "kind": "undefined"
   }
  },
  {
-  "case": "same47x0",
-  "differs": {},
-  "fixture": "walk",
-  "fuel": 4,
-  "loads": 0,
-  "outcome": {
-   "detail": "a read of an uninitialized value",
-   "kind": "ub"
-  }
- },
- {
-  "case": "same48x0",
+  "case": "same46x0",
   "differs": {},
   "fixture": "walk",
   "fuel": 8,
@@ -2047,7 +2023,7 @@
   }
  },
  {
-  "case": "same49x0",
+  "case": "same47x0",
   "differs": {},
   "fixture": "walk",
   "fuel": 16,
@@ -2058,7 +2034,7 @@
   }
  },
  {
-  "case": "same50x0",
+  "case": "same48x0",
   "differs": {},
   "fixture": "walk",
   "fuel": 4,
@@ -2066,6 +2042,27 @@
   "outcome": {
    "detail": "a generic argument whose layout the layout table does not hold",
    "kind": "undefined"
+  }
+ },
+ {
+  "case": "same49x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 4,
+  "loads": 0,
+  "outcome": {
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
+  }
+ },
+ {
+  "case": "same50x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 2,
+  "loads": 0,
+  "outcome": {
+   "kind": "returned"
   }
  },
  {
@@ -2083,22 +2080,22 @@
   "case": "same52x0",
   "differs": {},
   "fixture": "walk",
-  "fuel": 4,
-  "loads": 0,
+  "fuel": 2,
+  "loads": 1,
   "outcome": {
-   "detail": "a dereference of an uninitialized pointer",
-   "kind": "ub"
+   "detail": "a generic argument whose layout the layout table does not hold",
+   "kind": "undefined"
   }
  },
  {
   "case": "same53x0",
   "differs": {},
   "fixture": "walk",
-  "fuel": 2,
-  "loads": 1,
+  "fuel": 4,
+  "loads": 0,
   "outcome": {
-   "detail": "a generic argument whose layout the layout table does not hold",
-   "kind": "undefined"
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
   }
  },
  {
@@ -2116,7 +2113,7 @@
   "case": "same55x0",
   "differs": {},
   "fixture": "walk",
-  "fuel": 4,
+  "fuel": 2,
   "loads": 0,
   "outcome": {
    "detail": "a dereference of an uninitialized pointer",
@@ -2127,7 +2124,7 @@
   "case": "same56x0",
   "differs": {},
   "fixture": "walk",
-  "fuel": 2,
+  "fuel": 4,
   "loads": 0,
   "outcome": {
    "detail": "a dereference of an uninitialized pointer",
@@ -2138,7 +2135,7 @@
   "case": "same57x0",
   "differs": {},
   "fixture": "walk",
-  "fuel": 4,
+  "fuel": 2,
   "loads": 0,
   "outcome": {
    "detail": "a dereference of an uninitialized pointer",
@@ -2152,19 +2149,18 @@
   "fuel": 2,
   "loads": 0,
   "outcome": {
-   "detail": "a dereference of an uninitialized pointer",
-   "kind": "ub"
+   "kind": "returned"
   }
  },
  {
   "case": "same59x0",
   "differs": {},
   "fixture": "walk",
-  "fuel": 4,
+  "fuel": 2,
   "loads": 0,
   "outcome": {
-   "detail": "a generic argument whose layout the layout table does not hold",
-   "kind": "undefined"
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
   }
  },
  {
@@ -2185,12 +2181,23 @@
   "fuel": 4,
   "loads": 0,
   "outcome": {
+   "detail": "a generic argument whose layout the layout table does not hold",
+   "kind": "undefined"
+  }
+ },
+ {
+  "case": "same62x0",
+  "differs": {},
+  "fixture": "walk",
+  "fuel": 4,
+  "loads": 0,
+  "outcome": {
    "detail": "a dereference of an uninitialized pointer",
    "kind": "ub"
   }
  },
  {
-  "case": "same62x0",
+  "case": "same63x0",
   "differs": {},
   "fixture": "walk",
   "fuel": 16,

@@ -866,10 +866,13 @@ impl CoreLink {
                     found.retain(|p| !general(p));
                 }
                 // An impl that does not define `m` has the trait's provided
-                // body, its `Self` the impl's type.
+                // body, its `Self` the impl's type. A blanket impl, which is
+                // for a type parameter too, does not tell it: at a parameter
+                // the method is the instance's to resolve.
                 if let (true, Some((x, tr))) = (found.is_empty(), &qualified) {
                     let implemented = self.impls.iter().any(|(span, (t, ty))| {
                         matches!(t.as_deref(), Some(t) if t == tr || t == "_")
+                            && ty != "*"
                             && is_for(span, ty, &type_head(x))
                     });
                     if implemented {

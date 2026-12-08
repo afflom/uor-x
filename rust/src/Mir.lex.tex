@@ -2155,32 +2155,39 @@ definition{
 }
 
 definition{
+  name: saturated,
+  parameters: [subtract : Bool, a : Value, b : Value],
+  result: Evaluated,
+  body: (match a
+    | Value.int bits signed x => (match b
+      | Value.int width sign y => (ctor Evaluated.found (saturatedValue bits signed (signedAdd (signedOf bits signed x) (if subtract then (signedNegate (signedOf bits signed y)) else (signedOf bits signed y)))))
+      | Value.boolean p => (evalBinary (ctor BinOp.add) a b)
+      | Value.character p => (evalBinary (ctor BinOp.add) a b)
+      | Value.unit => (evalBinary (ctor BinOp.add) a b)
+      | Value.tuple p => (evalBinary (ctor BinOp.add) a b)
+      | Value.adt p q r => (evalBinary (ctor BinOp.add) a b)
+      | Value.reference r => (evalBinary (ctor BinOp.add) a b)
+      | Value.pointer p q r => (evalBinary (ctor BinOp.add) a b)
+      | Value.function p => (evalBinary (ctor BinOp.add) a b)
+      | Value.text p => (evalBinary (ctor BinOp.add) a b)
+      | Value.uninit => (evalBinary (ctor BinOp.add) a b))
+    | Value.boolean p => (evalBinary (ctor BinOp.add) a b)
+    | Value.character p => (evalBinary (ctor BinOp.add) a b)
+    | Value.unit => (evalBinary (ctor BinOp.add) a b)
+    | Value.tuple p => (evalBinary (ctor BinOp.add) a b)
+    | Value.adt p q r => (evalBinary (ctor BinOp.add) a b)
+    | Value.reference r => (evalBinary (ctor BinOp.add) a b)
+    | Value.pointer p q r => (evalBinary (ctor BinOp.add) a b)
+    | Value.function p => (evalBinary (ctor BinOp.add) a b)
+    | Value.text p => (evalBinary (ctor BinOp.add) a b)
+    | Value.uninit => (evalBinary (ctor BinOp.add) a b))
+}
+
+definition{
   name: saturatingIntrinsic,
   parameters: [name : String, a : Value, b : Value],
   result: (Option Evaluated),
-  body: (match a
-    | Value.int bits signed x => (match b
-      | Value.int width sign y => (if (prim equal name "saturating_add" : Bool) then (ctor Option.some [Evaluated] (ctor Evaluated.found (saturatedValue bits signed (signedAdd (signedOf bits signed x) (signedOf bits signed y))))) else (if (prim equal name "saturating_sub" : Bool) then (ctor Option.some [Evaluated] (ctor Evaluated.found (saturatedValue bits signed (signedAdd (signedOf bits signed x) (signedNegate (signedOf bits signed y)))))) else (ctor Option.none [Evaluated])))
-      | Value.boolean p => (ctor Option.none [Evaluated])
-      | Value.character p => (ctor Option.none [Evaluated])
-      | Value.unit => (ctor Option.none [Evaluated])
-      | Value.tuple p => (ctor Option.none [Evaluated])
-      | Value.adt p q r => (ctor Option.none [Evaluated])
-      | Value.reference r => (ctor Option.none [Evaluated])
-      | Value.pointer p q r => (ctor Option.none [Evaluated])
-      | Value.function p => (ctor Option.none [Evaluated])
-      | Value.text p => (ctor Option.none [Evaluated])
-      | Value.uninit => (ctor Option.none [Evaluated]))
-    | Value.boolean p => (ctor Option.none [Evaluated])
-    | Value.character p => (ctor Option.none [Evaluated])
-    | Value.unit => (ctor Option.none [Evaluated])
-    | Value.tuple p => (ctor Option.none [Evaluated])
-    | Value.adt p q r => (ctor Option.none [Evaluated])
-    | Value.reference r => (ctor Option.none [Evaluated])
-    | Value.pointer p q r => (ctor Option.none [Evaluated])
-    | Value.function p => (ctor Option.none [Evaluated])
-    | Value.text p => (ctor Option.none [Evaluated])
-    | Value.uninit => (ctor Option.none [Evaluated]))
+  body: (if (prim equal name "saturating_add" : Bool) then (ctor Option.some [Evaluated] (saturated false a b)) else (if (prim equal name "saturating_sub" : Bool) then (ctor Option.some [Evaluated] (saturated true a b)) else (ctor Option.none [Evaluated])))
 }
 
 definition{
