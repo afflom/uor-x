@@ -11,8 +11,9 @@
 // called) against every one its root's skeleton names (count and bytes), the library bodies it read against every body
 // its library holds (count and bytes), the objects of the library's index it read against every one the index holds
 // (its index or graph object, its module objects and the nodes of their path tries, host/trie.mjs: count, trie nodes
-// and bytes), and the rest of what it read by kind (the root's guest, the checkpoint's state, the JSON schema an object
-// names, or else `bytes`). A library is the catalog's `libraries[language]`: a library index or a module graph
+// and bytes), the fragments of the checkpoint's state it read against every one the checkpoint holds (host/state.mjs:
+// count and bytes), and the rest of what it read by kind (the root's guest, the JSON schema an object names, or else
+// `bytes`). A library is the catalog's `libraries[language]`: a library index or a module graph
 // (host/modules.mjs).
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -21,6 +22,7 @@ import { CHECKS, leastFuel, requestOf } from "./check.mjs";
 import { INDEX_SCHEMA } from "./library.mjs";
 import { skeletonOf } from "./program.mjs";
 import { GRAPH_SCHEMA, openModuleGraph, readModule } from "./modules.mjs";
+import { fragmentsOf } from "./state.mjs";
 import { isTrieNode, openTrie } from "./trie.mjs";
 import { folderStore, openKappa, rootOf } from "./verdant.mjs";
 
@@ -123,10 +125,13 @@ for (const unit of units) {
   const guests = new Set(Object.values(rootObject.guests));
   const codeLabels = new Set(skeletonOf(store.get(rootObject.skeleton)).codes);
   const readCodes = [...view.reads.keys()].filter((l) => codeLabels.has(l));
+  const checkpoint = catalog.checkpoints?.[name];
+  const fragments = checkpoint ? fragmentsOf(checkpoint, (l) => store.get(l)) : new Map();
+  const readFragments = [...view.reads.keys()].filter((l) => fragments.has(l));
   const kinds = new Map();
   for (const [label, length] of view.reads) {
-    if (bodyLabels.has(label) || codeLabels.has(label) || indexLabels.has(label)) continue;
-    const kind = guests.has(label) ? "guest" : label === catalog.checkpoints?.[name] ? "checkpoint state" : schemaOf(store.get(label)) ?? "bytes";
+    if (bodyLabels.has(label) || codeLabels.has(label) || indexLabels.has(label) || fragments.has(label)) continue;
+    const kind = guests.has(label) ? "guest" : schemaOf(store.get(label)) ?? "bytes";
     const k = kinds.get(kind) ?? { count: 0, bytes: 0 };
     kinds.set(kind, { count: k.count + 1, bytes: k.bytes + length });
   }
@@ -136,5 +141,6 @@ for (const unit of units) {
     console.log(`  library bodies: ${share(readBodies.length, bodyLabels.size)}, ${share(sizeOf(readBodies, store), sizeOf(bodyLabels, store))} bytes`);
     console.log(`  library index: ${share(readIndex.length, indexLabels.size)} objects (${share(nodes(readIndex), nodes([...indexLabels]))} trie nodes), ${share(sizeOf(readIndex, store), sizeOf(indexLabels, store))} bytes`);
   }
+  if (checkpoint) console.log(`  checkpoint state: ${share(readFragments.length, fragments.size)} fragments, ${share(sizeOf(readFragments, store), sizeOf(fragments.keys(), store))} bytes`);
   for (const [kind, { count, bytes }] of [...kinds].sort()) console.log(`  ${kind}: ${count} read, ${bytes} bytes`);
 }

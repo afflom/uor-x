@@ -69,7 +69,7 @@ for (const language of languages) {
   let fuels = new Map();
   if (opened.session) {
     const warm = await warmState(units.filter((u) => u.expect === "pass"), base, { root: opened, libraryFor, store });
-    checkpoint = store.put(warm.state);
+    checkpoint = warm.state;
     fuels = warm.fuels;
     console.log(`  checkpoint ${checkpoint}${[...fuels].map(([unit, fuel]) => `, ${unit} with fuel ${fuel}`).join("")}`);
   }

@@ -49,9 +49,10 @@ These are the project's settled choices, and what prism-code and Verdant Engine 
   session's step and initial state, every function's parameters and slots, no code, and as its pool each function's
   code κ, the raw digest of the hash a κ label names (BLAKE3, 32 bytes), in function order. So the guest, and the
   state digest it binds a checkpoint to, names all the code, and the host links a function's code by it.
-* **Names** (`uor-x/kappa-names/1`): each function's name by index, the constructors' names by tag and the fields'
-  by number: what a profile prints and a value the guest gives back reads by (`app/host/kappa.mjs` namesOf). Only
-  tools read it (profile.mjs, equations.mjs, rust/fixtures/tally.mjs, ondemand-test.mjs); a run never does.
+* **Names** (`uor-x/kappa-names/2`): each function's name by index, the constructors' names by tag, the fields'
+  by number and each structure's field numbers by its name (a record is written with no type, so its fields tell it): what a profile prints and a value the guest gives back reads by (`app/host/kappa.mjs` namesOf). Only
+  tools read it (profile.mjs, equations.mjs, rust/fixtures/tally.mjs, ondemand-test.mjs), and the host when it splits
+  a session's state (`app/host/state.mjs`, below); a run never does.
 * **Root** (`uor-x/kappa-root/5`): the application and entry (name and object κ), the session's step and
   initial state when the model offers one, the snapshot's identity (`semantic_id`, compiler semantics), every
   source file by κ, and what linking them made: the evaluator guest's κ, the names', the skeleton's, and the
@@ -75,8 +76,9 @@ These are the project's settled choices, and what prism-code and Verdant Engine 
   binding the digests into the skeleton is the smaller read, and nothing is read twice. `stockGuest` makes a guest with every function linked, from the same code objects, for a stock Verdant
   runtime (`hologram:guest/core-wasm@1` or `@3`).
 * **Checkpoint**: the state a session of a root holds after its warm-up units (`app/host/check.mjs`
-  warmState), as the guest writes it (`app/guest/src/state.rs`), stored by κ: the realm its language's prelude
-  leaves, and no library body: a run reads the body objects it reaches.
+  warmState), as the guest writes it (`app/guest/src/state.rs`), split into fragments by type and stored by κ
+  (`app/host/state.mjs`), the catalog naming its root fragment: the realm its language's prelude leaves and its
+  library's bodies, lowered; a run reads the cells, values and bodies it looks at (below).
 * **Catalog** (`uor-x/kappa-catalog/1`): language to root κ, library language to its index κ, and session
   root's language to its checkpoint κ.
 * `tools/roots.sh STORE OUT`: LexLean takes the semantic snapshot of app/ (every member it imports
@@ -272,17 +274,62 @@ principles:
   resumes; a jet that stopped part-way runs whole again, as it is pure. `holo_state` writes a lazy value it was
   never given as its κ again and one it was given as the value it is. With no lazy value a run costs what it did
   (8 Dec, minimum of 25 runs each, from the whole checkpoint: unicode/04 336 to 344 ms before, 342 to 357 after;
-  Walk, JsTrue and the corpus programs tried within their noise). `app/host/fragments.mjs` splits a state at the
-  values a predicate picks and joins one again, and `app/host/fragments-test.mjs` checks that a session restored
-  from a split checkpoint answers, and leaves its state, byte-identical to one restored whole, cut at the realm's
-  heap cells (`UorXCore.Syntax::Cells.node`) and at every constructor, record and list. Cut at the heap's cells, the
-  JavaScript checkpoint's root fragment is 3,646 bytes and 1,736 cells; the corpus's 181 programs agree from it
-  (and five tried from the cut at every value). A program reads 238 of the cells on average (median 160, from 45
-  to 1,647; functions/01 175, arrays/11 354, unicode/04 1,194), as a cell allocated at a fresh address rebuilds the
-  Braun tree's path to it through the heap's oldest cells; and 284,740 bytes of them where it read the checkpoint's
-  324,365, since the fragments hold 1,259,347 bytes together, each repeating the values it shares with others
-  (strings, shapes, prototypes) that the whole state writes once. A cut that leaves those shared values whole, and
-  a heap whose fresh cells do not pass through old ones, are what would make the reads small.
+  Walk, JsTrue and the corpus programs tried within their noise).
+* **The checkpoint as κ objects** (the host's half, `app/host/state.mjs`). A session's `state()` is the κ of its root
+  fragment: the host reads the guest's bytes by their layout and writes as a fragment of its own the state's value,
+  every value of a constructor or structure the cut names, and every value a holder holds; a value with no parts stays
+  in place. The cut is by type alone, never a size: the realm heap's cells (`UorXCore.Syntax::Cells.node`) and the value
+  each holds, each core tuple (`UorXCore.Syntax::Value.tuple`: the nodes of an object's property store, a crit-bit
+  trie of them, so a lookup reads its path), the nodes of the shelf a session keeps its lowered bodies on (`App.Bodies::Shelf.node`) and each body
+  (`UorXCore.Syntax::Body`, a structure: told by its field numbers, which the names record). Each fragment is written as
+  state.rs writes a state, so one content is one κ, and a reference the guest wrote back for a value it never read
+  stays one. `open(κ)` restores the root fragment, `openRoot` answers `holo_needs` from the store (checked, once per
+  opening, as code), the catalog names the root fragment, `joinState` writes a state whole again (`settledState`,
+  `host/ondemand-test.mjs`), and `host/fragments-test.mjs` checks runs from the cut against runs from the whole state
+  and from a cut at every value: answers and the states left byte-identical.
+* **The warm-up keeps the library lowered.** A session keeps the bodies it lowers across requests again
+  (`App.Session::answered` keeps them, by path only: a body sent again is decoded for its path, not lowered), and the
+  warm-up's first unit is sent the whole library (`app/host/check.mjs` warmState). The JavaScript checkpoint holds the
+  realm and all 549 prelude bodies lowered, 2,003,465 bytes whole, as 39,296 fragments (6.57 MB together, root 593
+  bytes), and a corpus program loads nothing: one round each.
+* **Measured** (8 Dec, main at ee2f802 against this, the corpus's 181 programs each run once at its least fuel from the
+  checkpoint, reads counted through a recording store as working-set.mjs counts them; guest steps on the profiling
+  guest). The cut was chosen by measuring each part of it on the checkpoint without bodies (324,365 bytes whole):
+
+  | cut | fragments, bytes | a program reads |
+  | --- | --- | --- |
+  | cells | 1,737, 1,262,993 | 239 fragments, 288,386 bytes |
+  | cells, a value two fragments hold cut apart | 3,705, 1,258,554 | 374, 262,816 |
+  | cells and the value each holds | 3,462, 1,394,388 | 268, 157,885 |
+  | both | 5,200, 1,363,153 | 399, 168,710 |
+
+  The fragments of the cells cut hold 3.9 times the state, but not because they repeat structure: cutting every
+  shared value apart leaves them as large (25,585 references of 33 bytes each, 844 KB), and with the bodies kept it
+  made 16,815 fragments of 6.09 MB, read 1,048 a program, 378,739 bytes, against 402 and 322,382 without. So a shared
+  value is written in each fragment that holds it. Cutting a cell's value from the node is what pays: walking the
+  Braun tree (and rebuilding its path when a run allocates, which passes through the oldest cells) reads the nodes,
+  not the objects in them. A shelf keyed by the payload too (as before) had a run read 67 shelf nodes of 1.7 KB each,
+  their keys, to find bodies it was sent; by path only, 9.6 KB. With the library kept lowered (2,003,465 bytes whole),
+  the cells, the value each holds, the shelf and the bodies made 4,648 fragments of 3.81 MB, of which a program read
+  345, 204,129 bytes: the objects it looked at were most of it (json/01: 151 KB of 43 objects, the global object alone
+  89 KB, read whole by every global lookup). Cutting each core tuple too, the property tries' nodes among them, made
+  39,296 fragments of 6.57 MB, of which a program reads 683, 127,653 bytes (json/01: 1,123, 213 KB), the same guest
+  steps. Before and after:
+
+  | per program, mean | whole checkpoint | split, library kept lowered |
+  | --- | --- | --- |
+  | bytes read | 1,366,513 | 1,149,758 |
+  | of the checkpoint | 324,365 (1 object) | 127,653 (683 of 39,296 fragments) |
+  | library bodies and index | 16,502 | 11,674 |
+  | code | 657,705 | 642,586 |
+  | rounds | 2.79 | 1 |
+  | corpus guest steps | 266.1 million | 206.7 million |
+
+  JsTrue reads 64 of the fragments, 10,147 bytes (working-set.mjs; 97,817 before the tuples were cut). What a program
+  still reads of the checkpoint is the heap's paths (json/01: 499 of 1,822 cells, 66 KB), the paths of the property
+  tries it looks up (486 of 34,649 tuples, 71 KB), the objects themselves (43 of 1,535, 7 KB) and the bodies it calls
+  (16 of 551, 59 KB). Answers are byte-identical and least fuels unchanged (181/181 corpus, 9/9 modules, 208 Rust
+  cases, the shapes graph, every root's checks, ondemand-test, the equations).
 * **Measured** (7 Dec, `app/host/profile.mjs`, which counts each function's own steps on a profiling build
   of the guest, `tools/guest.sh profile`). The js-true unit went from 20 rounds and 20.0 billion steps
   (18 min) to 2 rounds and 0.39 billion steps (22 s). Two changes did this: reach, and folding constant

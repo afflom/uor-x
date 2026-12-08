@@ -159,27 +159,33 @@ export async function leastFuel(unit, base, { runFor, library, store }, run) {
 
 /**
  * The state a session of the opened root `root` (host/kappa.mjs openRoot) holds after the "pass" `units`, run in
- * order in that one session: its checkpoint, and each unit's fuel (`leastFuel`). A
- * session keeps what a unit leaves for the next (App.Session: the realm its language's prelude leaves, and no library
- * body once a request is answered), so the checkpoint holds the realm and no body: a later unit fetches the bodies
- * it reaches as its runs ask for them (host/library.mjs withLibrary). A realm is kept with the fuel
+ * order in that one session: its checkpoint, the κ of its root fragment (host/kappa.mjs openRoot `state`, split and
+ * stored, host/state.mjs), and each unit's fuel (`leastFuel`). A session keeps what a unit leaves for the next
+ * (App.Session: the realm its language's prelude leaves and the library bodies its runs decoded and lowered). The
+ * first unit of each library is sent every body of it in its first round, so the checkpoint holds the whole library
+ * lowered, once: each body is a fragment of its own, and a later unit reads the realm's cells and the bodies it looks
+ * at, and lowers none. A realm is kept with the fuel
  * of the unit that made it and reused by a unit of that fuel or more, so each unit is run with the least fuel under
- * which it passes, and the state of that run is kept.
+ * which it passes, and the state of that run is kept. A body sent never changes a run's outcome or fuel.
  */
 export async function warmState(units, base, { root, libraryFor, store }) {
   let state = null;
   const fuels = new Map();
+  const sent = new Set();
   for (const unit of units) {
     const library = libraryFor(unit.language);
+    // The paths the unit's first round carries: the whole library, the first time the session meets it.
+    const whole = library && !sent.has(library.label) ? library.paths() : null;
+    if (library) sent.add(library.label);
     const run = async (u) => {
       const session = await root.open(state);
       const { request, preload } = requestOf(u, base, library);
-      const answer = Buffer.from(await withLibrary(continuing(session.step), library, request, preload));
+      const answer = Buffer.from(await withLibrary(continuing(session.step), library, request, whole ?? preload));
       return { answer, state: session.state() };
     };
-    const start = state && kappa(state);
+    const start = state;
     const runFor = ({ request, preload }) =>
-      runOf({ guest: root.guests[CHECKPOINT], state: start, library: library?.label, preload, request });
+      runOf({ guest: root.guests[CHECKPOINT], state: start, library: library?.label, preload: whole ?? preload, request });
     const { fuel, got } = await leastFuel(unit, base, { runFor, library, store }, run);
     state = got.state;
     fuels.set(unit.name, fuel);

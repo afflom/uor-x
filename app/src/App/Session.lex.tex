@@ -67,7 +67,7 @@ definition{
   name: answered,
   parameters: [cache : Cache],
   result: Cache,
-  body: (record Cache {bodies := (App.Bodies::empty), realm := (project cache realm), waiting := (ctor Option.none [Waiting])})
+  body: (record Cache {bodies := (project cache bodies), realm := (project cache realm), waiting := (ctor Option.none [Waiting])})
 }
 
 definition{

@@ -10,18 +10,21 @@
 // from the catalog's checkpoint when the root has one, else stateless); and a fresh session's state and first step,
 // whose initial state is worked out on demand too. A session's state is bound to the SHA-256 of the program it belongs
 // to (app/guest/src/state.rs), the skeleton's for an on-demand guest, so the checkpoint is bound to the stock program
-// for the stock guest, and states are compared past that binding. Prints how many functions each run linked of the
-// root's total; exits 1 when any answer differs.
+// for the stock guest, and states are compared past that binding. The on-demand guest reads the checkpoint's fragments
+// as its runs look at them (host/state.mjs); the stock guest is given the whole state (joinState), and a state the
+// on-demand guest gives is compared whole. Prints how many functions each run linked of the root's total, and how
+// many state fragments it read; exits 1 when any answer differs.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { CHECKPOINT_CONTRACT, checkpointBytes, compileGuest, grantOf, readState, restoreState, runGuest, runStep } from "prism-code";
+import { CHECKPOINT_CONTRACT, compileGuest, grantOf, kappa, readState, restoreState, runGuest, runStep } from "prism-code";
 import { namesOf, openRoot, snapshotOf, stockGuest, stockProgram } from "./kappa.mjs";
 import { FORMAT, magicOf } from "./program.mjs";
 import { STATELESS_CONTRACT } from "./link.mjs";
 import { continuing, openLibrary, withLibrary } from "./library.mjs";
 import { folderStore, rootOf } from "./verdant.mjs";
 import { CHECKS, requestOf } from "./check.mjs";
+import { joinState } from "./state.mjs";
 
 // The state codec's head (app/guest/src/state.rs): its magic, then the SHA-256 of the program the state belongs to.
 const STATE_MAGIC = magicOf(FORMAT.state);
@@ -41,6 +44,14 @@ const [catalogPath, storeDir] = process.argv.slice(2);
 if (!catalogPath || !storeDir) throw new Error("usage: node app/host/ondemand-test.mjs CATALOG STORE");
 const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
 const store = folderStore(storeDir);
+/** A fragment's bytes from the store, checked against its κ. */
+const fragment = (label) => {
+  const bytes = store.get(label);
+  if (!bytes || kappa(bytes) !== label) throw new Error(`the κ store holds no state fragment ${label}`);
+  return bytes;
+};
+/** The whole state whose root fragment is `label` (host/state.mjs joinState). */
+const whole = (label) => joinState(fragment(label), fragment);
 const units = JSON.parse(readFileSync(CHECKS, "utf8"));
 let differs = 0;
 const report = (what, identical, detail) => {
@@ -51,10 +62,15 @@ const report = (what, identical, detail) => {
 for (const [name, label] of Object.entries(catalog.roots)) {
   const { root, names } = namesOf(label, store);
   const total = names.functions.length;
-  // What the runs of one check linked: the functions, counted over its calls.
-  let linked = new Set();
-  const counted = () => { const n = linked.size; linked = new Set(); return `linked ${n} of ${total} functions`; };
-  const lazy = await openRoot(label, store, { told: (run) => run.linked.forEach((f) => linked.add(f.index)) });
+  // What the runs of one check linked and read: the functions and state fragments, counted over its calls.
+  let linked = new Set(), supplied = 0;
+  const counted = () => {
+    const out = `linked ${linked.size} of ${total} functions, read ${supplied} state fragments`;
+    [linked, supplied] = [new Set(), 0];
+    return out;
+  };
+  const told = (run) => { run.linked.forEach((f) => linked.add(f.index)); supplied += run.fragments.length; };
+  const lazy = await openRoot(label, store, { told });
   const stateless = await compileGuest(store.get(stockGuest(label, store, STATELESS_CONTRACT)));
   console.log(`${name}: ${total} functions`);
 
@@ -74,16 +90,16 @@ for (const [name, label] of Object.entries(catalog.roots)) {
       state: () => readState(instance),
     };
   };
-  const state = checkpoint ? await checkpointBytes(checkpoint, store) : null;
+  const state = checkpoint ? whole(checkpoint) : null;
   const reads = (unit) => (catalog.roots[rootOf(unit.language)] ? rootOf(unit.language) : "all") === name;
   for (const unit of units.filter(reads)) {
     const index = catalog.libraries?.[unit.language];
     const library = index ? openLibrary(index, store) : null;
     const { request, preload } = requestOf(unit, dirname(CHECKS.pathname), library);
     if (state) {
-      const mine = await lazy.open(state), theirs = stockSession(state);
+      const mine = await lazy.open(checkpoint), theirs = stockSession(state);
       const identical = same(await withLibrary(continuing(mine.step), library, request, preload), await withLibrary(continuing(theirs.step), library, request, preload))
-        && same(valueOf(mine.state()), valueOf(theirs.state()));
+        && same(valueOf(whole(mine.state())), valueOf(theirs.state()));
       report(`unit ${unit.name}`, identical, `from the checkpoint, ${counted()}`);
     } else {
       const got = await withLibrary(lazy.dispatch, library, request, preload);
@@ -95,8 +111,8 @@ for (const [name, label] of Object.entries(catalog.roots)) {
   if (session) {
     const none = new Uint8Array();
     const mine = await lazy.open(), theirs = stockSession(null);
-    report("fresh session state", same(valueOf(mine.state()), valueOf(theirs.state())), counted());
-    const identical = same(await mine.step(none), await theirs.step(none)) && same(valueOf(mine.state()), valueOf(theirs.state()));
+    report("fresh session state", same(valueOf(whole(mine.state())), valueOf(theirs.state())), counted());
+    const identical = same(await mine.step(none), await theirs.step(none)) && same(valueOf(whole(mine.state())), valueOf(theirs.state()));
     report("fresh session step", identical, counted());
   }
 }

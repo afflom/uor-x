@@ -3,6 +3,7 @@
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{UorXCore.Bits}
 \importmodule{UorXJs.Js.Lower}
+\importmodule{UorXJs.Js.Syntax}
 \importmodule{App.Model}
 \importmodule{App.Container}
 \importmodule{UorXCore.Syntax}
@@ -18,24 +19,16 @@ structure{
 }
 
 definition{
-  name: libraryBody,
-  parameters: [payload : Bytes],
-  result: (Option UorXCore.Syntax::Body),
-  body: (match (App.Decode.Js::decodeBody payload)
-    | Option.none => (ctor Option.none [UorXCore.Syntax::Body])
-    | Option.some body => (ctor Option.some [UorXCore.Syntax::Body] (UorXJs.Js.Lower::lowerLibrary body))),
-  axioms: [Classical.choice, Quot.sound, propext]
-}
-
-definition{
   name: libraryBodies,
   parameters: [bodies : App.Bodies::Bodies, payloads : (List Bytes)],
   result: (Option App.Bodies::Bodies),
   body: (match payloads
     | List.nil => (ctor Option.some [App.Bodies::Bodies] bodies)
-    | List.cons payload tail => (if (App.Bodies::has bodies payload) then (libraryBodies bodies tail) else (match (libraryBody payload)
+    | List.cons payload tail => (match (App.Decode.Js::decodeBody payload)
       | Option.none => (ctor Option.none [App.Bodies::Bodies])
-      | Option.some body => (libraryBodies (App.Bodies::keep bodies payload body) tail)))),
+      | Option.some body => (match (App.Bodies::library bodies (project body path))
+        | Option.some held => (libraryBodies bodies tail)
+        | Option.none => (libraryBodies (App.Bodies::keep bodies (UorXJs.Js.Lower::lowerLibrary body)) tail)))),
   recursive_argument: payloads,
   axioms: [Classical.choice, Quot.sound, propext]
 }

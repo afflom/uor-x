@@ -326,10 +326,12 @@ const JETTED = new Set(Object.values(JETS).map((j) => j.name).filter(Boolean));
  * the whole program shares fixed: the functions' order, the constructors' tags and the record fields' numbers. Each
  * function is compiled in its own node, auxiliary and pool spaces, each counted from 0, with every reference into them
  * listed by kind, so a code object is position independent: `relocate` places it at the ends of a guest's tables.
- * Returns `{ functions, entry, session, constructors, fields }`: `functions` each function's `{ name, parameters,
- * slots, code }` in table order, `entry` the entry's index, `session` the session's `{ step, initial }` indices or
- * null, `constructors` each constructor's qualified name by its tag and `fields` each record field's name by its
- * number: what a value the guest gives back (a session's state) names. `fold: false` folds no call (`constantOf`), so
+ * Returns `{ functions, entry, session, constructors, fields, records }`: `functions` each function's `{ name,
+ * parameters, slots, code }` in table order, `entry` the entry's index, `session` the session's `{ step, initial }`
+ * indices or null, `constructors` each constructor's qualified name by its tag, `fields` each record field's name by
+ * its number and `records` the numbers of the fields of each structure the program builds, by its qualified name: what
+ * a value the guest gives back (a session's state) names. A record value is written with its field numbers and no
+ * type (format.json `state`), so its fields are what tell its structure. `fold: false` folds no call (`constantOf`), so
  * every call runs on the guest: an equation's sides are evaluated there (host/equations.mjs).
  */
 export function compileProgram(snapshot, { jets = JETS, fold = true } = {}) {
@@ -386,6 +388,7 @@ export function compileProgram(snapshot, { jets = JETS, fold = true } = {}) {
 
   // The numbering every function shares: a model's constructor tags and field numbers, each given when first used.
   const fields = new Map();
+  const records = new Map();
   const tags = new Map();
   const fieldId = (name) => { if (!fields.has(name)) fields.set(name, fields.size); return fields.get(name); };
   const tagOf = (name) => {
@@ -461,7 +464,11 @@ export function compileProgram(snapshot, { jets = JETS, fold = true } = {}) {
         case "first": return emit(KIND.first, go(t.value));
         case "second": return emit(KIND.second, go(t.value));
         case "constructor": { const parts = t.arguments.map(go); return emit(KIND.constructor, tagOf(constructorName(here, t.constructor)), list(parts), parts.length); }
-        case "record": return emit(KIND.record, entries("field", t.fields.map((f) => ({ name: fieldId(f.field), value: go(f.value) }))), t.fields.length);
+        case "record": {
+          const parts = t.fields.map((f) => ({ name: fieldId(f.field), value: go(f.value) }));
+          records.set(t.type.module ? `${t.type.module}::${t.type.name}` : t.type.name, parts.map((f) => f.name).sort((a, b) => a - b));
+          return emit(KIND.record, entries("field", parts), t.fields.length);
+        }
         case "project": return emit(KIND.project, fieldId(t.field), go(t.value));
         case "call": {
           const folded = constantOf(t, here);
@@ -515,6 +522,7 @@ export function compileProgram(snapshot, { jets = JETS, fold = true } = {}) {
     session: session ? { step: indexOf.get(session.step), initial: indexOf.get(session.initial) } : null,
     constructors: Object.fromEntries([...Object.entries(TAG), ...tags].map(([n, tag]) => [tag, n])),
     fields: Object.fromEntries([...fields].map(([n, id]) => [id, n])),
+    records: Object.fromEntries([...records].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
   };
 }
 

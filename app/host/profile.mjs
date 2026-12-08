@@ -13,7 +13,6 @@
 // step; and the bytes sent, steps and time of each round (a session's rounds after the first send a load reply).
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { checkpointBytes } from "prism-code";
 import { CATALOG_SCHEMA, namesOf, openRoot } from "./kappa.mjs";
 import { continuing, openLibrary, withLibrary } from "./library.mjs";
 import { folderStore, rootOf } from "./verdant.mjs";
@@ -77,7 +76,7 @@ const timed = async (run, request, before) => {
 };
 let dispatch;
 if (checkpoint) {
-  const session = await opened.open(await checkpointBytes(checkpoint, store));
+  const session = await opened.open(checkpoint);
   let before = null;
   dispatch = continuing(async (r) => {
     const got = await timed(session.step, r, before);

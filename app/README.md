@@ -71,7 +71,7 @@ read is refused with `refused: this uor-x holo does not read a <language> progra
 | `App.Read.Json`, `App.Read.Toml` | JSON (and lenient JSONC) and TOML readers |
 | `App.Read.Cargo`, `App.Read.Npm`, `App.Read.Tsconfig` | manifests and lock files to a `Structure` |
 | `App.Model` | a unit (`Source`) and the structure its manifests and program give |
-| `App.Bodies` | the library bodies a session holds, decoded, by payload and by path |
+| `App.Bodies` | the library bodies a session holds, lowered, by path (a body sent again is decoded for its path and not lowered again) |
 | `App.Container` | the unit container: its records, `prepare` and `unitOf`; a load reply (`reply`) and the unit it grows (`grown`) |
 | `App.Load.*` | a unit's program read and lowered: core, Rust MIR, JavaScript |
 | `App.Language` | the language tag, `load`, `more` (the unit a load reply grows) and `answer`; `.Core`, `.Rust`, `.JavaScript` for one root each |
@@ -80,7 +80,7 @@ read is refused with `refused: this uor-x holo does not read a <language> progra
 | `App.Generate` | `generate mediaType unit runs`, the dispatcher, `testsOf` (the tests a request runs) and `answer` |
 | `App.Bundle.*` | CRC-32, SHA-256/512, stored ZIP and the BagIt bag |
 | `App.Decode.Packed` | reads a packed natural number, bytes and string; `Core`, `Structure`, `Mir`, `Js` are the generated typed decoders |
-| `App.Export` | `run`: a request to its answer; `step`, the same in a session, which keeps the unit it read and the runs a request stopped at a load, continues them when the next step is the load reply that brings the bodies (`answerReply`), and once the request is answered keeps only the realm (`App.Session::answered`) |
+| `App.Export` | `run`: a request to its answer; `step`, the same in a session, which keeps the unit it read and the runs a request stopped at a load, continues them when the next step is the load reply that brings the bodies (`answerReply`), and once the request is answered keeps the realm and the bodies it lowered, and nothing else of it (`App.Session::answered`) |
 | `App.Holo` | the text application: `dispatch` and its acceptance vectors; it states no request, response or allocation bound |
 
 ## Building and running
@@ -133,7 +133,12 @@ it names against its κ, and runs it as prism-code's runtime runs a guest: when 
 guest stops, and the host reads that function's code object, checks it against its κ, places it at the ends of the
 guest's tables and resumes (`host/kappa.mjs` openRoot). A run reads only the code it reaches. A guest with every
 function linked, for a stock Verdant runtime, is made from the same code objects when asked for (`stockGuest`).
-`host/ondemand-test.mjs CATALOG STORE` checks that every root's on-demand runs answer as that stock guest does. Every answer is kept by κ, under the κ of everything it is a function of: the guest, the checkpoint, the
+`host/ondemand-test.mjs CATALOG STORE` checks that every root's on-demand runs answer as that stock guest does. A
+session's checkpoint is κ objects too: the host splits the state at the realm heap's cells, the value each cell holds,
+each core tuple (the nodes of an object's property trie), the nodes of the shelf the session keeps its lowered library
+bodies on and each body (`host/state.mjs`), and the guest reads a fragment when a run first looks into it
+(`holo_needs`); `host/fragments-test.mjs CATALOG STORE` checks runs from the split checkpoint against runs from the
+whole one. Every answer is kept by κ, under the κ of everything it is a function of: the guest, the checkpoint, the
 library, the bodies sent first and the request (`host/kappa.mjs` keyOf, runOf).
 A conversion already made is read back, not run again (3.8 s, and 0.5 s from the store). Library
 bodies (Rust's core and std) are κ objects too. A unit carries only its own bodies. When a run reaches
@@ -251,8 +256,10 @@ Each one is derived from the input, or comes from a named source:
   primitives (prism-code's `GUEST_PRIMITIVES`, which `host/program.mjs` checks, then uor-x's own), and a state's
   value kinds, each numbered by its position. `guest/build.rs` makes the guest's constants of it; `host/program.mjs`
   reads it and numbers a model's own constructors after the guest's built-in tags.
-* **Equation checks.** `host/equations.mjs` reads a session's state as `guest/src/state.rs` writes it: its magic
-  and kinds (`guest/format.json`), SHA-256's digest length and LEB128's seven bits a byte. An equation is bounded by
+* **States.** `host/state.mjs` reads a session's state as `guest/src/state.rs` writes it: its magic and kinds
+  (`guest/format.json`), SHA-256's digest length, the κ's digest length (`skeleton.bytes`) and LEB128's seven bits a
+  byte. It splits a state into fragments by type alone (the constructors and structures it names, never a size), and
+  `host/equations.mjs` reads a whole one. An equation is bounded by
   nothing of ours: its sides run on the guest to their end.
 * **Reading a module.** `host/model.mjs` reads a module an answer carries in a LexLean scope of its own process
   (`tools/project.py --beside`), so no reader waits on another, and nothing is timed.

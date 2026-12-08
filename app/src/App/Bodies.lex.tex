@@ -20,14 +20,14 @@ structure{
   name: Bodies,
   type_parameters: [],
   parameters: [],
-  fields: [{name: decoded, type: Shelf}, {name: paths, type: Shelf}]
+  fields: [{name: paths, type: Shelf}]
 }
 
 definition{
   name: empty,
   parameters: [],
   result: Bodies,
-  body: (record Bodies {decoded := (ctor Shelf.empty), paths := (ctor Shelf.empty)})
+  body: (record Bodies {paths := (ctor Shelf.empty)})
 }
 
 definition{
@@ -53,16 +53,6 @@ definition{
 }
 
 definition{
-  name: has,
-  parameters: [bodies : Bodies, payload : Bytes],
-  result: Bool,
-  body: (match (found (project bodies decoded) payload)
-    | Option.none => false
-    | Option.some body => true),
-  axioms: [propext]
-}
-
-definition{
   name: library,
   parameters: [bodies : Bodies, path : String],
   result: (Option UorXCore.Syntax::Body),
@@ -72,17 +62,9 @@ definition{
 
 definition{
   name: keep,
-  parameters: [bodies : Bodies, payload : Bytes, body : UorXCore.Syntax::Body],
+  parameters: [bodies : Bodies, body : UorXCore.Syntax::Body],
   result: Bodies,
-  body: (record Bodies {decoded := (shelve (project bodies decoded) payload body), paths := (shelve (project bodies paths) (prim utf8_encode (project body path) : Bytes) body)}),
-  axioms: [propext]
-}
-
-theorem{
-  name: an_empty_shelf_has_nothing,
-  parameters: [],
-  statement: ((has (empty) (UorXCore.Bits::bytes "a")) = false),
-  proof: reflexivity{},
+  body: (record Bodies {paths := (shelve (project bodies paths) (prim utf8_encode (project body path) : Bytes) body)}),
   axioms: [propext]
 }
 

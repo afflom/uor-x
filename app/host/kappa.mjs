@@ -23,9 +23,10 @@ import { CHECKPOINT_CONTRACT, canonicalJson, decodeResponses, kappa, restoreStat
 import { journey } from "./prism.mjs";
 import { compileProgram, encodeProgram, EVALUATOR, evaluatorBytes, labelOf, linkPatch, sessionOf, skeletonOf, skeletonProgram } from "./program.mjs";
 import { compileWorld, linkGuest, ON_DEMAND, programOf, STATELESS_CONTRACT } from "./link.mjs";
+import { boundaryOf, joinState, splitState } from "./state.mjs";
 
 export const OBJECT_SCHEMA = "uor-x/kappa-object/1";
-export const NAMES_SCHEMA = "uor-x/kappa-names/1";
+export const NAMES_SCHEMA = "uor-x/kappa-names/2";
 export const ROOT_SCHEMA = "uor-x/kappa-root/5";
 export const CATALOG_SCHEMA = "uor-x/kappa-catalog/1";
 
@@ -331,8 +332,8 @@ function link(reaches, store, { fold, worlds }) {
   if (!made) {
     const compiled = compileProgram(readBack(reaches, store).snapshot, { fold });
     for (const { code } of compiled.functions) store.put(code);
-    const { functions, constructors, fields } = compiled;
-    const names = { schema: NAMES_SCHEMA, functions: functions.map((f) => f.name), constructors, fields };
+    const { functions, constructors, fields, records } = compiled;
+    const names = { schema: NAMES_SCHEMA, functions: functions.map((f) => f.name), constructors, fields, records };
     made = { names: store.put(json(names)), skeleton: store.put(skeletonProgram(compiled)) };
     remember(store, encoding, json(made));
   }
@@ -349,9 +350,10 @@ function link(reaches, store, { fold, worlds }) {
 
 /**
  * The names of the root `label`'s program, read from `store` and checked: `{ root, names }`, `names.functions` each
- * function's qualified name by its index, `names.constructors` each constructor's by its tag and `names.fields` each
- * record field's by its number, what a value the guest gives back (a session's state) names. A run reads none of it:
- * only tools that print or read values by name do.
+ * function's qualified name by its index, `names.constructors` each constructor's by its tag, `names.fields` each
+ * record field's by its number and `names.records` each structure's field numbers by its qualified name, what a value
+ * the guest gives back (a session's state) names. A run reads none of it: only tools that print or read values by name
+ * do, and the host when it splits a session's state (host/state.mjs).
  */
 export function namesOf(label, store) {
   const root = rootAt(label, store);
@@ -455,12 +457,14 @@ const RESULT_MASK = (1n << RESULT_SHIFT) - 1n;
  * needs it. A guest carries its skeleton program (host/link.mjs programOf), which names every function's code by κ, so
  * nothing else is read for it. Returns `{ root, name, session, guests, dispatch(request), acceptance(), open(state) }`, `guests` the κ of the
  * guest of each world it serves, by contract. Every run links the code it calls on demand (`onDemand`): a function's
- * code object is read from `store` the first time a run of this opening calls it, and a state fragment the first time
- * a run of this opening looks into a value it holds (app/guest/format.json `state`). When the root has a session
- * (hologram:guest/core-wasm@3), `open(state)` starts one on a fresh instance, empty or holding the state bytes
- * `state`: `{ step(request), state() }`, `step` answering a request with the model's step and `state` giving the
- * resident state's bytes. `told` is told of every call of a guest (`onDemand`); `evaluator`, bytes of an evaluator
- * guest other than the pinned one (a profiling build, host/profile.mjs), is linked with the skeleton in its place.
+ * code object is read from `store` the first time a run of this opening calls it. When the root has a session
+ * (hologram:guest/core-wasm@3), `open(state)` starts one on a fresh instance, empty or holding the state whose root
+ * fragment is the κ `state` (host/state.mjs): `{ step(request), state() }`, `step` answering a request with the
+ * model's step and `state` giving the κ of the resident state's root fragment, split by type (host/state.mjs splitState
+ * and boundaryOf, by the root's names) and put in `store`. A fragment is read from `store` the first
+ * time a run of this opening looks inside a value it holds. `told` is told of every call of a guest (`onDemand`);
+ * `evaluator`, bytes of an evaluator guest other than the pinned one (a profiling build, host/profile.mjs), is linked
+ * with the skeleton in its place.
  */
 export async function openRoot(label, store, { told = null, evaluator = null } = {}) {
   const root = rootAt(label, store);
@@ -469,10 +473,12 @@ export async function openRoot(label, store, { told = null, evaluator = null } =
     if (!read.has(code)) read.set(code, held(store, code, `code of function ${index}`));
     return read.get(code);
   };
-  const fragmentOf = (label) => {
-    if (!read.has(label)) read.set(label, held(store, label, "state fragment"));
-    return read.get(label);
+  const fragmentOf = (fragment) => {
+    if (!read.has(fragment)) read.set(fragment, held(store, fragment, "state fragment"));
+    return read.get(fragment);
   };
+  // The cut a state is split by (host/state.mjs boundaryOf): read from the root's names when a state is first written.
+  let boundary = null;
   // Each world's guest is compiled when the first run needs it: a root run only in sessions (an equation's) never
   // compiles its stateless one.
   const modules = new Map();
@@ -504,7 +510,7 @@ export async function openRoot(label, store, { told = null, evaluator = null } =
   const open = async (state = null) => {
     if (!root.session) throw new Error(`the root ${label} has no session`);
     const guest = await instanceOf(CHECKPOINT);
-    if (state) restoreState(guest, state);
+    if (state) restoreState(guest, fragmentOf(state));
     return {
       step: async (request) => {
         const at = guest.write(request);
@@ -513,16 +519,20 @@ export async function openRoot(label, store, { told = null, evaluator = null } =
         if (!answer || more.length) throw new Error(`a step of ${label} answered ${more.length + (answer ? 1 : 0)} responses, not one`);
         return answer;
       },
-      state: () => guest.given(guest.call(() => guest.exports.holo_state()), "state").bytes(),
+      state: () => {
+        boundary ??= boundaryOf(namesOf(label, store).names);
+        return splitState(guest.given(guest.call(() => guest.exports.holo_state()), "state").bytes(), boundary, store).label;
+      },
     };
   };
   return { root: label, name: root.name, session: Boolean(root.session), guests: root.guests, dispatch, acceptance, open };
 }
 
 /**
- * The state the session of the root `label` settles in: its initial state, stepped with an empty request until a
- * step leaves it as it was (a session module's own step keeps it at once). The state is a pure function of the
- * root's session guest, so it is kept by κ under that guest, and a guest whose state is kept is not run again.
+ * The state the session of the root `label` settles in, whole (host/state.mjs joinState): its initial state, stepped
+ * with an empty request until a step leaves it as it was (a session module's own step keeps it at once; a state's κ
+ * is a function of its content, so the same κ). The state is a pure function of the root's session guest, so it is
+ * kept by κ under that guest, and a guest whose state is kept is not run again.
  */
 export async function settledState(label, store) {
   const opened = await openRoot(label, store);
@@ -532,10 +542,11 @@ export async function settledState(label, store) {
   const session = await opened.open();
   const none = new Uint8Array();
   let state = session.state();
-  for (let previous = null; !previous || !Buffer.from(state).equals(Buffer.from(previous));) {
+  for (let previous = null; state !== previous;) {
     previous = state;
     await session.step(none);
     state = session.state();
   }
-  return remember(store, inputs, state);
+  const fragment = (label) => held(store, label, "state fragment");
+  return remember(store, inputs, joinState(fragment(state), fragment));
 }

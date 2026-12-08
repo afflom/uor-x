@@ -23,80 +23,45 @@
 import { listTerm, namesOf, sessionModule, settledState, SESSION_ONLY, storeModel } from "./kappa.mjs";
 import { snapshot } from "./model.mjs";
 import { BYTE_BITS } from "./octet.mjs";
-import { FORMAT, magicOf, numbered } from "./program.mjs";
+import { KIND, readState } from "./state.mjs";
 import { value } from "./term.mjs";
 import { folderStore } from "./verdant.mjs";
 
 // The proofs that say a statement holds by computing it, which is what the guest does.
 const COMPUTED = new Set(["reflexivity", "decide"]);
 
-// The state's bytes, as app/guest/src/state.rs writes them: the magic, the SHA-256 of the program, the number of
-// values, then each value by its kind. The magic and the kinds are app/guest/format.json's (`state`), the guest's too.
-// A number's magnitude is its bytes, least significant first; every count is LEB128, seven bits a byte and the top
-// bit saying another follows. The program's digest is SHA-256's, 256 bits (FIPS 180-4).
-const STATE_MAGIC = magicOf(FORMAT.state);
-const BYTE = BigInt(BYTE_BITS);
-const SHA256_BYTES = 256 / BYTE_BITS;
-const KIND = numbered(FORMAT.state.numbers.kind);
-const LEB_BITS = BYTE - 1n;
-const LEB_MORE = 1 << Number(LEB_BITS);
-
 // A list is one value of the state (its elements' positions), read as the List.cons cells it is, named as the
-// program format names them (format.json `program.numbers.tag`).
+// program format names them (format.json `program.numbers.tag`). A number's magnitude is its bytes, least
+// significant first.
 const NIL = { c: "List.nil", a: [] };
 const cons = (head, tail) => ({ c: "List.cons", a: [head, tail] });
+const BYTE = BigInt(BYTE_BITS);
 
 /**
- * The values a session's state holds (state.rs), each as host/term.mjs `value` reads them, named by `named`'s
- * `constructors` and `fields` (a root's names, host/kappa.mjs namesOf), and each one's parts' positions (a list's
- * are its elements').
+ * The values a session's state holds (app/guest/src/state.rs, read by its layout: host/state.mjs readState), each as
+ * host/term.mjs `value` reads them, named by `named`'s `constructors` and `fields` (a root's names, host/kappa.mjs
+ * namesOf), and each one's parts' positions (a list's are its elements'). The state is a whole one (host/state.mjs
+ * joinState, as host/kappa.mjs settledState gives it): it holds no reference to a fragment.
  */
 export function stateValues(bytes, named) {
-  if (STATE_MAGIC.some((b, i) => bytes[i] !== b)) throw new Error("the guest's state is not a uor-x state");
-  let at = STATE_MAGIC.length + SHA256_BYTES;
-  const leb = () => {
-    let n = 0n, shift = 0n, b;
-    do { b = bytes[at++]; n |= BigInt(b & (LEB_MORE - 1)) << shift; shift += LEB_BITS; } while (b & LEB_MORE);
-    return n;
-  };
-  const count = () => Number(leb());
-  const take = (n) => { const out = bytes.subarray(at, at + n); at += n; return out; };
   const values = [];
   const positions = [];
-  for (let i = 0, n = count(); i < n; i += 1) {
-    const kind = bytes[at++];
-    switch (kind) {
+  for (const v of readState(bytes).values) {
+    positions.push(v.children ?? []);
+    switch (v.kind) {
       case KIND.number: {
-        const negative = bytes[at++] === 1;
-        const magnitude = take(count()).reduceRight((m, b) => (m << BYTE) | BigInt(b), 0n);
-        values.push(negative ? -magnitude : magnitude);
-        positions.push([]);
+        const magnitude = v.payload.reduceRight((m, b) => (m << BYTE) | BigInt(b), 0n);
+        values.push(v.negative ? -magnitude : magnitude);
         break;
       }
-      case KIND.bytes: values.push(new Uint8Array(take(count()))); positions.push([]); break;
-      case KIND.string: values.push(new TextDecoder().decode(take(count()))); positions.push([]); break;
-      case KIND.truth: values.push(bytes[at++] === 1); positions.push([]); break;
-      case KIND.unit: values.push(null); positions.push([]); break;
-      case KIND.list: {
-        const elements = Array.from({ length: count() }, count);
-        values.push(elements.reduceRight((tail, p) => cons(values[p], tail), NIL));
-        positions.push(elements);
-        break;
-      }
-      case KIND.constructor: {
-        const tag = count();
-        const parts = Array.from({ length: count() }, count);
-        values.push({ c: named.constructors[tag], a: parts.map((p) => values[p]) });
-        positions.push(parts);
-        break;
-      }
-      case KIND.record: {
-        const fields = Array.from({ length: count() }, () => [named.fields[count()], count()]);
-        values.push({ fields: Object.fromEntries(fields.map(([f, p]) => [f, values[p]])) });
-        positions.push(fields.map(([, p]) => p));
-        break;
-      }
-      default: throw new Error(`the guest's state holds a value of kind ${kind}`);
+      case KIND.bytes: values.push(new Uint8Array(v.payload)); break;
+      case KIND.string: values.push(new TextDecoder().decode(v.payload)); break;
+      case KIND.truth: values.push(v.truth); break;
+      case KIND.unit: values.push(null); break;
+      case KIND.list: values.push(v.children.reduceRight((tail, p) => cons(values[p], tail), NIL)); break;
+      case KIND.constructor: values.push({ c: named.constructors[v.tag], a: v.children.map((p) => values[p]) }); break;
+      case KIND.record: values.push({ fields: Object.fromEntries(v.fields.map((f, i) => [named.fields[f], values[v.children[i]]])) }); break;
+      default: throw new Error(`the guest's state holds a value of kind ${v.kind}`);
     }
   }
   return { values, positions };

@@ -9,14 +9,14 @@
 //
 // A root whose model offers a session (hologram:guest/core-wasm@3: App.Holo's step and initial state) answers a
 // unit in a session that starts from the language's checkpoint: the state roots.mjs leaves after a warm-up unit,
-// named by κ in the catalog. The state is the model's App.Session cache (the library bodies the warm-up reached,
-// decoded, and the realm the language's prelude leaves), so a unit neither decodes those bodies nor runs the prelude
-// again; the bodies it reaches beyond them come from the store as its runs ask, and each round continues the runs
-// the last one stopped. The answer is the one the stateless entry gives (App.Export::run is the step from the empty
-// cache).
+// named in the catalog by the κ of its root fragment (host/state.mjs). The state is the model's App.Session (the realm
+// the language's prelude leaves and its library's bodies, lowered), so a unit neither runs the prelude nor lowers a
+// prelude body again; the realm's cells and the bodies are read as its runs look into them (host/kappa.mjs openRoot),
+// other bodies come from the store as its runs ask, and each round continues the runs the last one stopped. The answer
+// is the one the stateless entry gives (App.Export::run is the step from the empty cache).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { checkpointBytes, kappa } from "prism-code";
+import { kappa } from "prism-code";
 import { CATALOG_SCHEMA, CHECKPOINT, openRoot, recall, remember, runOf, STATELESS } from "./kappa.mjs";
 import { continuing, openLibrary, withLibrary } from "./library.mjs";
 
@@ -43,7 +43,7 @@ export function folderStore(dir) {
  * options), runFor(request, options), acceptance(), open(state), session }` (`library` the label of its library's
  * index): `dispatch` answers one request (bytes) with the root's stateless answer (bytes), from the
  * store when the same request was answered; `answer` answers a unit's request with the bodies of `library` it asks
- * for (host/library.mjs withLibrary), in a session from the state the checkpoint κ `checkpoint` names when the root
+ * for (host/library.mjs withLibrary), in a session from the state whose root fragment is `checkpoint` when the root
  * has sessions, and keeps the answer by κ; `runFor` is what that answer is a function of (host/kappa.mjs runOf).
  * Every object is checked against its κ as it is read; an altered one is refused. `told` is told what each call of a
  * guest linked and read (host/kappa.mjs openRoot); an answer kept by κ runs nothing.
@@ -54,7 +54,6 @@ export async function openKappa(label, store, { library = null, checkpoint = nul
     const inputs = { of: "dispatch", guest: app.guests[STATELESS], request: kappa(request) };
     return recall(store, inputs) ?? remember(store, inputs, await app.dispatch(request));
   };
-  const state = checkpoint ? await checkpointBytes(checkpoint, store) : null;
   /**
    * `library`: the opened library to load bodies from (the root's own by default); `preload`: the library paths the
    * unit names; `round(request, answer, ms)`: told of each round.
@@ -74,7 +73,7 @@ export async function openKappa(label, store, { library = null, checkpoint = nul
     const inputs = { of: "answer", ...runFor(request, { library: bodies, preload }) };
     const kept = recall(store, inputs);
     if (kept) return kept;
-    const session = await app.open(state);
+    const session = await app.open(checkpoint);
     return remember(store, inputs, await withLibrary(continuing(timed(session.step)), bodies, request, preload));
   };
   return { root: label, checkpoint, library: library?.label ?? null, session: app.session, dispatch, answer, runFor, acceptance: app.acceptance, open: app.open };
