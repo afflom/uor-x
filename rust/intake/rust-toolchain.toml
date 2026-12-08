@@ -1,0 +1,5 @@
+# The intake is a rustc driver over rustc_public, so it links the toolchain's own compiler: rustc-dev for the
+# compiler's crates, rust-src for -Zbuild-std (every library body with MIR), llvm-tools beside them.
+[toolchain]
+channel = "1.97.1"
+components = ["rustc-dev", "rust-src", "llvm-tools"]

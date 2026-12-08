@@ -1,0 +1,22 @@
+[package]
+name = "uorx-intake"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "uor-x's Rust intake: a rustc driver over rustc_public that writes a package's monomorphic instances, and their lowering to lane rules."
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[package.metadata.rust-analyzer]
+rustc_private = true
+
+[[bin]]
+name = "uorx-intake"
+path = "src/driver/main.rs"
+
+[[bin]]
+name = "uorx-lower"
+path = "src/bin/uorx-lower.rs"

@@ -1,0 +1,472 @@
+//! The intake: what rustc says about a package, as data (docs/completeness.md C3).
+//!
+//! `uorx-intake` (the rustc driver, `src/driver`) writes one [`Intake`] per compiled test or binary target: every
+//! monomorphic instance reachable from the target's entry points, with its MIR body as rustc_public gives it
+//! (`Instance::body`: monomorphic, constants evaluated), every call resolved to an instance, every type with
+//! rustc's own layout, and every global allocation a constant points into. Nothing here is parsed from text and
+//! nothing is generic: the lowering ([`crate::lower`]) reads it as it is.
+//!
+//! The shapes mirror rustc_public's (`rustc_public::mir`, `rustc_public::abi`), with rustc's interned handles
+//! replaced by indices into the intake's own tables: [`TypeId`] into [`Intake::types`], [`InstanceId`] into
+//! [`Intake::instances`], [`GlobalId`] into [`Intake::globals`].
+
+use serde::{Deserialize, Serialize};
+
+/// An index into [`Intake::types`].
+pub type TypeId = usize;
+/// An index into [`Intake::instances`].
+pub type InstanceId = usize;
+/// An index into [`Intake::globals`].
+pub type GlobalId = usize;
+/// A MIR local (`_0` is the return place, `_1..=arg_count` the arguments).
+pub type Local = usize;
+/// A MIR basic block's index in its body.
+pub type BlockId = usize;
+
+/// One compiled target's intake.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Intake {
+    /// The crate rustc compiled.
+    pub krate: String,
+    /// The target's pointer size in bytes (`MachineInfo::target_pointer_width`).
+    pub pointer_bytes: u64,
+    /// Whether the target is little-endian (`MachineInfo::target_endianness`).
+    pub little_endian: bool,
+    /// The session's runtime checks (`Operand::RuntimeChecks`), as rustc's session answers them.
+    pub checks: RuntimeChecks,
+    /// The entry points: `main` and each `#[test]`.
+    pub entries: Vec<Entry>,
+    pub instances: Vec<Instance>,
+    pub types: Vec<Type>,
+    pub globals: Vec<Global>,
+}
+
+/// The values of MIR's `RuntimeChecks` operands in this session.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct RuntimeChecks {
+    pub ub_checks: bool,
+    pub contract_checks: bool,
+    pub overflow_checks: bool,
+}
+
+/// An entry point and what its run is expected to do.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Entry {
+    /// The item's path (`tests::floors_add`, `main`).
+    pub name: String,
+    pub instance: InstanceId,
+    pub kind: EntryKind,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum EntryKind {
+    /// The binary's `main`.
+    Main,
+    /// A `#[test]`; `should_panic` read from libtest's descriptor (`TestDesc::should_panic`).
+    Test { should_panic: bool },
+}
+
+/// A monomorphic instance (`rustc_public::mir::mono::Instance`).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Instance {
+    /// rustc's name for it, with its generic arguments.
+    pub name: String,
+    /// The symbol it links under (`Instance::mangled_name`); a foreign item's is its link name.
+    pub symbol: String,
+    pub kind: InstanceKind,
+    /// Declared in an `extern` block: no body, a host import (C10).
+    pub foreign: bool,
+    /// The argument types the instance's ABI takes (`Instance::fn_abi`, rust-call arguments untupled).
+    pub abi_args: Vec<TypeId>,
+    pub abi_ret: TypeId,
+    pub body: Option<Body>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum InstanceKind {
+    Item,
+    /// A compiler intrinsic, by its plain name (`Instance::intrinsic_name`); `body` is its fallback body, if any.
+    Intrinsic { name: String },
+    /// A method called through a vtable, at `index` in the vtable.
+    Virtual { index: u64 },
+    /// A compiler-generated shim (drop glue, vtable and closure shims).
+    Shim,
+}
+
+/// A MIR body (`rustc_public::mir::Body`).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Body {
+    /// Every local's type, `_0` first.
+    pub locals: Vec<TypeId>,
+    pub arg_count: usize,
+    /// The argument a rust-call body receives untupled (`Body::spread_arg`).
+    pub spread_arg: Option<Local>,
+    pub blocks: Vec<Block>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Block {
+    pub statements: Vec<Statement>,
+    pub terminator: Terminator,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, Hash)]
+pub struct Place {
+    pub local: Local,
+    pub projection: Vec<Projection>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, Hash)]
+pub enum Projection {
+    Deref,
+    Field { index: usize, ty: TypeId },
+    Index(Local),
+    ConstantIndex { offset: u64, min_length: u64, from_end: bool },
+    Subslice { from: u64, to: u64, from_end: bool },
+    Downcast(usize),
+    OpaqueCast(TypeId),
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum Statement {
+    Assign(Place, Rvalue),
+    SetDiscriminant { place: Place, variant: usize },
+    StorageLive(Local),
+    StorageDead(Local),
+    PlaceMention(Place),
+    Assume(Operand),
+    CopyNonOverlapping { src: Operand, dst: Operand, count: Operand },
+    Coverage,
+    ConstEvalCounter,
+    Nop,
+    /// A statement rustc's documentation says cannot occur after drop elaboration (`FakeRead`,
+    /// `AscribeUserType`), kept by its register path so the lowering can report it.
+    Other(String),
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum Operand {
+    Copy(Place),
+    Move(Place),
+    Constant(Constant),
+    RuntimeChecks(RuntimeCheck),
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum RuntimeCheck {
+    UbChecks,
+    ContractChecks,
+    OverflowChecks,
+}
+
+/// A constant operand: its type and its value.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Constant {
+    pub ty: TypeId,
+    pub value: ConstValue,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum ConstValue {
+    /// The value's bytes (`None` an uninitialised byte) and the pointers in them, as rustc's allocation holds them.
+    Bytes(Memory),
+    /// A zero-sized value (`ConstantKind::ZeroSized`): function items, unit, empty closures.
+    ZeroSized,
+    /// A constant rustc_public could not give as a value, by its debug form (reported, never lowered).
+    Unevaluated(String),
+}
+
+/// Bytes with provenance (`rustc_public::ty::Allocation`).
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, Hash)]
+pub struct Memory {
+    pub bytes: Vec<Option<u8>>,
+    /// Each pointer's first byte and the global it points into (its offset is the bytes' value).
+    pub pointers: Vec<(u64, GlobalId)>,
+    pub align: u64,
+    pub mutable: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum Rvalue {
+    Use(Operand),
+    Repeat(Operand, u64),
+    Ref(BorrowKind, Place),
+    ThreadLocalRef(GlobalId),
+    /// `&raw const place` / `&raw mut place` (rustc_middle's `Rvalue::RawPtr`).
+    AddressOf(Place),
+    Len(Place),
+    Cast(Cast, Operand, TypeId),
+    BinaryOp(BinOp, Operand, Operand),
+    /// A binary op that also yields its overflow flag (rustc_middle's `BinOp::*WithOverflow`).
+    CheckedBinaryOp(BinOp, Operand, Operand),
+    UnaryOp(UnOp, Operand),
+    Discriminant(Place),
+    Aggregate(Aggregate, Vec<Operand>),
+    CopyForDeref(Place),
+    Reborrow(Place),
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum BorrowKind {
+    Shared,
+    Fake,
+    Mut,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum Cast {
+    PointerExposeAddress,
+    PointerWithExposedProvenance,
+    /// A function item made a pointer: the instance a call through it runs (`Instance::resolve_for_fn_ptr`).
+    ReifyFnPointer(InstanceId),
+    UnsafeFnPointer,
+    /// A non-capturing closure made a function pointer (`Instance::resolve_closure`).
+    ClosureFnPointer(InstanceId),
+    MutToConstPointer,
+    ArrayToPointer,
+    /// An unsizing coercion and the metadata it attaches.
+    Unsize(Metadata),
+    IntToInt,
+    FloatToInt,
+    FloatToFloat,
+    IntToFloat,
+    PtrToPtr,
+    FnPtrToPtr,
+    Transmute,
+    Subtype,
+}
+
+/// The metadata an unsizing coercion attaches to a thin pointer.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum Metadata {
+    /// `[T; n]` to `[T]`.
+    Length(u64),
+    /// `T` to `dyn Trait`: the vtable rustc lays out for the pair.
+    VTable(GlobalId),
+    /// A coercion the intake does not resolve (`dyn A` to `dyn B` upcasting), by its source and target types.
+    Unresolved(TypeId, TypeId),
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Hash)]
+pub enum BinOp {
+    Add,
+    AddUnchecked,
+    Sub,
+    SubUnchecked,
+    Mul,
+    MulUnchecked,
+    Div,
+    Rem,
+    BitXor,
+    BitAnd,
+    BitOr,
+    Shl,
+    ShlUnchecked,
+    Shr,
+    ShrUnchecked,
+    Eq,
+    Lt,
+    Le,
+    Ne,
+    Ge,
+    Gt,
+    Cmp,
+    Offset,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum UnOp {
+    Not,
+    Neg,
+    PtrMetadata,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum Aggregate {
+    Array(TypeId),
+    Tuple,
+    /// An ADT's variant; `active_field` for a union.
+    Adt { variant: usize, active_field: Option<usize> },
+    Closure,
+    Coroutine,
+    CoroutineClosure,
+    /// `*const T` from a data pointer and metadata.
+    RawPtr(TypeId),
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum Terminator {
+    Goto(BlockId),
+    SwitchInt { discr: Operand, branches: Vec<(u128, BlockId)>, otherwise: BlockId },
+    /// `UnwindResume`.
+    Resume,
+    /// `UnwindTerminate`.
+    Abort,
+    Return,
+    Unreachable,
+    /// `drop_in_place` of the place: `None` when rustc's drop glue for the type is empty.
+    Drop { place: Place, glue: Option<InstanceId>, target: BlockId, unwind: Unwind },
+    Call {
+        callee: Callee,
+        args: Vec<Operand>,
+        /// The callee's signature is `extern "rust-call"`: the last argument is a tuple passed untupled.
+        rust_call: bool,
+        destination: Place,
+        target: Option<BlockId>,
+        unwind: Unwind,
+    },
+    Assert { cond: Operand, expected: bool, msg: AssertMessage, target: BlockId, unwind: Unwind },
+    InlineAsm { target: Option<BlockId>, unwind: Unwind },
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum Callee {
+    /// A function item, resolved (`Instance::resolve`).
+    Instance(InstanceId),
+    /// A function pointer value.
+    Pointer(Operand),
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Unwind {
+    Continue,
+    Unreachable,
+    Terminate,
+    Cleanup(BlockId),
+}
+
+/// An assertion's failure message: rustc's `AssertKind` and its description (`AssertMessage::description`).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct AssertMessage {
+    /// The register's `AssertKind::*` name.
+    pub kind: String,
+    pub description: String,
+}
+
+// ## Types and layouts
+//
+// `Intake::types` is the table of every type the intake mentions, each with rustc's own layout as rustc_public's
+// `LayoutShape` gives it: size, alignment, `FieldsShape` (offsets, array stride and count, union field count),
+// `VariantsShape` (the tag scalar, its encoding — `Direct`, or `Niche` with the untagged variant, the niche
+// variants' range and the niche start — the tag's field, and each variant's field offsets) and `ValueAbi` (each
+// scalar's primitive and valid range). An ADT carries its variants' names, field names, field types and
+// discriminant values (`AdtDef::discriminant_for_variant`). `Type::name` is the type as rustc_public prints it,
+// the key a reader outside the lowering (the column layout, C11) finds a type by.
+
+/// A type and rustc's layout of it.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Type {
+    /// rustc's name for it (for reports only).
+    pub name: String,
+    pub kind: TypeKind,
+    /// `None` for a type rustc gives no layout (unsized tails are laid out; generic types never reach here).
+    pub layout: Option<Layout>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum TypeKind {
+    Bool,
+    Char,
+    Int { signed: bool, bits: u64 },
+    Float { bits: u64 },
+    /// A reference or raw pointer.
+    Pointer { pointee: TypeId },
+    FnPtr,
+    FnDef,
+    Adt { kind: AdtKind, variants: Vec<Variant>, discriminant: Option<TypeId> },
+    Tuple(Vec<TypeId>),
+    /// A closure (or coroutine) and the types of its captures.
+    Closure(Vec<TypeId>),
+    Array { elem: TypeId, len: u64 },
+    Slice { elem: TypeId },
+    Str,
+    Dynamic,
+    Never,
+    Foreign,
+    /// Any other kind, by its debug form.
+    Other(String),
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum AdtKind {
+    Struct,
+    Enum,
+    Union,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Variant {
+    pub name: String,
+    /// The variant's field names, in declaration order (a tuple variant's are `0`, `1`, ...).
+    pub field_names: Vec<String>,
+    /// The variant's discriminant value (`AdtDef::discriminant_for_variant`).
+    pub discriminant: u128,
+    pub fields: Vec<TypeId>,
+}
+
+/// rustc's layout (`rustc_public::abi::LayoutShape`).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Layout {
+    pub size: u64,
+    pub align: u64,
+    pub sized: bool,
+    pub fields: Fields,
+    pub variants: Variants,
+    pub abi: ValueAbi,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum Fields {
+    Primitive,
+    Union(u64),
+    Array { stride: u64, count: u64 },
+    Arbitrary { offsets: Vec<u64> },
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum Variants {
+    Empty,
+    Single { index: usize },
+    Multiple { tag: Scalar, encoding: TagEncoding, tag_field: usize, variants: Vec<Vec<u64>> },
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum TagEncoding {
+    Direct,
+    Niche { untagged_variant: usize, niche_first: usize, niche_last: usize, niche_start: u128 },
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum ValueAbi {
+    Scalar(Scalar),
+    ScalarPair(Scalar, Scalar),
+    Vector { element: Scalar, count: u64 },
+    Aggregate,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Scalar {
+    pub primitive: Primitive,
+    /// The values the scalar may hold, `start..=end` wrapping (`WrappingRange`); `None` in a union.
+    pub valid: Option<(u128, u128)>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Primitive {
+    Int { bits: u64, signed: bool },
+    Float { bits: u64 },
+    Pointer,
+}
+
+/// A global allocation a constant points into (`rustc_public::mir::alloc::GlobalAlloc`).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum Global {
+    /// Memory: a constant's, a static's initialiser, a vtable's (`GlobalAlloc::vtable_allocation`).
+    Memory { memory: Memory, what: String },
+    /// A function's address (`GlobalAlloc::Function`).
+    Function(InstanceId),
+    /// A thread-local static: one per run.
+    ThreadLocal { memory: Memory, what: String },
+    /// An allocation the intake does not give (`GlobalAlloc::TypeId`), by its debug form.
+    Other(String),
+}

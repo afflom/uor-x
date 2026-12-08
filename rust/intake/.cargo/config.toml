@@ -1,0 +1,3 @@
+# rustc_private needs the toolchain to accept #![feature]: the intake links the stable toolchain's own compiler.
+[env]
+RUSTC_BOOTSTRAP = "1"

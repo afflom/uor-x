@@ -1,0 +1,815 @@
+//! Collecting a target's intake from rustc_public (docs/completeness.md C3).
+//!
+//! From the entry points, every instance a body reaches is collected: called function items resolved with
+//! `Instance::resolve`, drop glue with `Instance::resolve_drop_in_place`, function pointers with
+//! `Instance::resolve_for_fn_ptr` and `Instance::resolve_closure`, and the functions in every global allocation a
+//! constant points into (vtables included, `GlobalAlloc::vtable_allocation`). Bodies are rustc's monomorphic
+//! `Instance::body`, so no generic is instantiated here; types carry `Ty::layout`.
+
+use std::collections::{HashMap, VecDeque};
+
+use rustc_public::abi::{self, FieldsShape, LayoutShape, VariantsShape};
+use rustc_public::mir::alloc::{AllocId, GlobalAlloc};
+use rustc_public::mir::mono::{Instance, InstanceKind, StaticDef};
+use rustc_public::mir::{self, AssertMessage};
+use rustc_public::target::{Endian, MachineInfo};
+use rustc_public::ty::{
+    AdtKind, Allocation, ClosureKind, ConstantKind, GenericArgKind, MirConst, RigidTy, Ty, TyConstKind, TyKind,
+};
+use rustc_public::{CrateDef, CrateItem, ItemKind};
+use rustc_public_bridge::IndexedVal;
+
+use uorx_intake::intake as ix;
+
+/// The intake under construction: each table filled as the walk reaches its rows.
+pub struct Collector {
+    types: Vec<Option<ix::Type>>,
+    type_ids: HashMap<Ty, ix::TypeId>,
+    instances: Vec<Option<ix::Instance>>,
+    instance_ids: HashMap<Instance, ix::InstanceId>,
+    queue: VecDeque<(ix::InstanceId, Instance)>,
+    globals: Vec<Option<ix::Global>>,
+    global_ids: HashMap<AllocId, ix::GlobalId>,
+    statics: HashMap<StaticDef, ix::GlobalId>,
+    machine: MachineInfo,
+}
+
+impl Collector {
+    pub fn new() -> Self {
+        Collector {
+            types: Vec::new(),
+            type_ids: HashMap::new(),
+            instances: Vec::new(),
+            instance_ids: HashMap::new(),
+            queue: VecDeque::new(),
+            globals: Vec::new(),
+            global_ids: HashMap::new(),
+            statics: HashMap::new(),
+            machine: MachineInfo::target(),
+        }
+    }
+
+    /// The intake of a target whose entry points are `entries` (item, name, kind), with the session's checks.
+    pub fn collect(
+        mut self,
+        krate: String,
+        entries: Vec<(Instance, String, ix::EntryKind)>,
+        checks: ix::RuntimeChecks,
+    ) -> ix::Intake {
+        let entries = entries
+            .into_iter()
+            .map(|(instance, name, kind)| ix::Entry { name, instance: self.instance(instance), kind })
+            .collect();
+        while let Some((id, instance)) = self.queue.pop_front() {
+            let filled = self.fill_instance(instance);
+            self.instances[id] = Some(filled);
+        }
+        ix::Intake {
+            krate,
+            pointer_bytes: self.machine.pointer_width.bytes() as u64,
+            little_endian: matches!(self.machine.endian, Endian::Little),
+            checks,
+            entries,
+            instances: self.instances.into_iter().map(|i| i.expect("every queued instance is filled")).collect(),
+            types: self.types.into_iter().map(|t| t.expect("every reserved type is filled")).collect(),
+            globals: self.globals.into_iter().map(|g| g.expect("every reserved global is filled")).collect(),
+        }
+    }
+
+    // ---- instances ----
+
+    /// The instance's id, queueing it the first time it is reached.
+    fn instance(&mut self, instance: Instance) -> ix::InstanceId {
+        if let Some(&id) = self.instance_ids.get(&instance) {
+            return id;
+        }
+        let id = self.instances.len();
+        self.instances.push(None);
+        self.instance_ids.insert(instance, id);
+        self.queue.push_back((id, instance));
+        id
+    }
+
+    fn fill_instance(&mut self, instance: Instance) -> ix::Instance {
+        let kind = match instance.kind {
+            InstanceKind::Item => ix::InstanceKind::Item,
+            InstanceKind::Intrinsic => ix::InstanceKind::Intrinsic {
+                name: instance.intrinsic_name().map(|s| s.to_string()).unwrap_or_default(),
+            },
+            InstanceKind::Virtual { idx } => ix::InstanceKind::Virtual { index: idx as u64 },
+            InstanceKind::Shim => ix::InstanceKind::Shim,
+        };
+        let foreign = instance.is_foreign_item();
+        let (abi_args, abi_ret) = match instance.fn_abi() {
+            Ok(abi) => (abi.args.iter().map(|a| self.ty(a.ty)).collect(), self.ty(abi.ret.ty)),
+            Err(_) => (Vec::new(), self.ty(Ty::new_tuple(&[]))),
+        };
+        let body = match instance.kind {
+            InstanceKind::Virtual { .. } => None,
+            _ if foreign || !instance.has_body() => None,
+            _ => instance.body().map(|b| self.body(&b)),
+        };
+        ix::Instance {
+            name: instance.name(),
+            symbol: instance.mangled_name(),
+            kind,
+            foreign,
+            abi_args,
+            abi_ret,
+            body,
+        }
+    }
+
+    // ---- bodies ----
+
+    fn body(&mut self, body: &mir::Body) -> ix::Body {
+        let locals: Vec<ix::TypeId> = body.locals().iter().map(|l| self.ty(l.ty)).collect();
+        let blocks = body
+            .blocks
+            .iter()
+            .map(|b| ix::Block {
+                statements: b.statements.iter().map(|s| self.statement(&s.kind, body)).collect(),
+                terminator: self.terminator(&b.terminator.kind, body),
+            })
+            .collect();
+        ix::Body { locals, arg_count: body.arg_locals().len(), spread_arg: body.spread_arg(), blocks }
+    }
+
+    fn statement(&mut self, kind: &mir::StatementKind, body: &mir::Body) -> ix::Statement {
+        use mir::StatementKind as K;
+        match kind {
+            K::Assign(place, rvalue) => ix::Statement::Assign(self.place(place), self.rvalue(rvalue, body)),
+            K::SetDiscriminant { place, variant_index } => {
+                ix::Statement::SetDiscriminant { place: self.place(place), variant: variant_index.to_index() }
+            }
+            K::StorageLive(l) => ix::Statement::StorageLive(*l),
+            K::StorageDead(l) => ix::Statement::StorageDead(*l),
+            K::PlaceMention(p) => ix::Statement::PlaceMention(self.place(p)),
+            K::Intrinsic(mir::NonDivergingIntrinsic::Assume(op)) => ix::Statement::Assume(self.operand(op)),
+            K::Intrinsic(mir::NonDivergingIntrinsic::CopyNonOverlapping(c)) => ix::Statement::CopyNonOverlapping {
+                src: self.operand(&c.src),
+                dst: self.operand(&c.dst),
+                count: self.operand(&c.count),
+            },
+            K::Coverage(_) => ix::Statement::Coverage,
+            K::ConstEvalCounter => ix::Statement::ConstEvalCounter,
+            K::Nop => ix::Statement::Nop,
+            K::FakeRead(..) => ix::Statement::Other("StatementKind::FakeRead".into()),
+            K::AscribeUserType { .. } => ix::Statement::Other("StatementKind::AscribeUserType".into()),
+        }
+    }
+
+    fn place(&mut self, place: &mir::Place) -> ix::Place {
+        use mir::ProjectionElem as P;
+        let projection = place
+            .projection
+            .iter()
+            .map(|p| match p {
+                P::Deref => ix::Projection::Deref,
+                P::Field(index, ty) => ix::Projection::Field { index: *index, ty: self.ty(*ty) },
+                P::Index(l) => ix::Projection::Index(*l),
+                P::ConstantIndex { offset, min_length, from_end } => ix::Projection::ConstantIndex {
+                    offset: *offset,
+                    min_length: *min_length,
+                    from_end: *from_end,
+                },
+                P::Subslice { from, to, from_end } => {
+                    ix::Projection::Subslice { from: *from, to: *to, from_end: *from_end }
+                }
+                P::Downcast(v) => ix::Projection::Downcast(v.to_index()),
+                P::OpaqueCast(ty) => ix::Projection::OpaqueCast(self.ty(*ty)),
+            })
+            .collect();
+        ix::Place { local: place.local, projection }
+    }
+
+    fn operand(&mut self, op: &mir::Operand) -> ix::Operand {
+        match op {
+            mir::Operand::Copy(p) => ix::Operand::Copy(self.place(p)),
+            mir::Operand::Move(p) => ix::Operand::Move(self.place(p)),
+            mir::Operand::Constant(c) => ix::Operand::Constant(self.constant(&c.const_)),
+            mir::Operand::RuntimeChecks(r) => ix::Operand::RuntimeChecks(match r {
+                mir::RuntimeChecks::UbChecks => ix::RuntimeCheck::UbChecks,
+                mir::RuntimeChecks::ContractChecks => ix::RuntimeCheck::ContractChecks,
+                mir::RuntimeChecks::OverflowChecks => ix::RuntimeCheck::OverflowChecks,
+            }),
+        }
+    }
+
+    fn constant(&mut self, c: &MirConst) -> ix::Constant {
+        let ty = self.ty(c.ty());
+        let value = match c.kind() {
+            ConstantKind::Allocated(alloc) => ix::ConstValue::Bytes(self.memory(alloc)),
+            ConstantKind::ZeroSized => ix::ConstValue::ZeroSized,
+            ConstantKind::Ty(t) => match t.kind() {
+                TyConstKind::Value(_, alloc) => ix::ConstValue::Bytes(self.memory(alloc)),
+                TyConstKind::ZSTValue(_) => ix::ConstValue::ZeroSized,
+                other => ix::ConstValue::Unevaluated(format!("{other:?}")),
+            },
+            other => ix::ConstValue::Unevaluated(format!("{other:?}")),
+        };
+        ix::Constant { ty, value }
+    }
+
+    fn memory(&mut self, alloc: &Allocation) -> ix::Memory {
+        let pointers = alloc.provenance.ptrs.iter().map(|(at, prov)| (*at as u64, self.global(prov.0))).collect();
+        ix::Memory {
+            bytes: alloc.bytes.clone(),
+            pointers,
+            align: alloc.align,
+            mutable: matches!(alloc.mutability, mir::Mutability::Mut),
+        }
+    }
+
+    fn rvalue(&mut self, rvalue: &mir::Rvalue, body: &mir::Body) -> ix::Rvalue {
+        use mir::Rvalue as R;
+        match rvalue {
+            R::Use(op, _) => ix::Rvalue::Use(self.operand(op)),
+            R::Repeat(op, count) => {
+                ix::Rvalue::Repeat(self.operand(op), count.eval_target_usize().expect("a monomorphic repeat count"))
+            }
+            R::Ref(_, kind, place) => ix::Rvalue::Ref(
+                match kind {
+                    mir::BorrowKind::Shared => ix::BorrowKind::Shared,
+                    mir::BorrowKind::Fake(_) => ix::BorrowKind::Fake,
+                    mir::BorrowKind::Mut { .. } => ix::BorrowKind::Mut,
+                },
+                self.place(place),
+            ),
+            R::ThreadLocalRef(item) => ix::Rvalue::ThreadLocalRef(self.thread_local(*item)),
+            R::AddressOf(_, place) => ix::Rvalue::AddressOf(self.place(place)),
+            R::Len(place) => ix::Rvalue::Len(self.place(place)),
+            R::Cast(kind, op, ty) => {
+                let from = op.ty(body.locals()).expect("a typed operand");
+                let cast = self.cast(kind, from, *ty);
+                ix::Rvalue::Cast(cast, self.operand(op), self.ty(*ty))
+            }
+            R::BinaryOp(op, a, b) => ix::Rvalue::BinaryOp(bin_op(*op), self.operand(a), self.operand(b)),
+            R::CheckedBinaryOp(op, a, b) => {
+                ix::Rvalue::CheckedBinaryOp(bin_op(*op), self.operand(a), self.operand(b))
+            }
+            R::UnaryOp(op, a) => ix::Rvalue::UnaryOp(
+                match op {
+                    mir::UnOp::Not => ix::UnOp::Not,
+                    mir::UnOp::Neg => ix::UnOp::Neg,
+                    mir::UnOp::PtrMetadata => ix::UnOp::PtrMetadata,
+                },
+                self.operand(a),
+            ),
+            R::Discriminant(place) => ix::Rvalue::Discriminant(self.place(place)),
+            R::Aggregate(kind, ops) => {
+                let kind = match kind {
+                    mir::AggregateKind::Array(ty) => ix::Aggregate::Array(self.ty(*ty)),
+                    mir::AggregateKind::Tuple => ix::Aggregate::Tuple,
+                    mir::AggregateKind::Adt(_, variant, _, _, active) => {
+                        ix::Aggregate::Adt { variant: variant.to_index(), active_field: *active }
+                    }
+                    mir::AggregateKind::Closure(..) => ix::Aggregate::Closure,
+                    mir::AggregateKind::Coroutine(..) => ix::Aggregate::Coroutine,
+                    mir::AggregateKind::CoroutineClosure(..) => ix::Aggregate::CoroutineClosure,
+                    mir::AggregateKind::RawPtr(ty, _) => ix::Aggregate::RawPtr(self.ty(*ty)),
+                };
+                ix::Rvalue::Aggregate(kind, ops.iter().map(|o| self.operand(o)).collect())
+            }
+            R::CopyForDeref(place) => ix::Rvalue::CopyForDeref(self.place(place)),
+            R::Reborrow(_, _, place) => ix::Rvalue::Reborrow(self.place(place)),
+        }
+    }
+
+    fn cast(&mut self, kind: &mir::CastKind, from: Ty, to: Ty) -> ix::Cast {
+        use mir::{CastKind as C, PointerCoercion as P};
+        match kind {
+            C::PointerExposeAddress => ix::Cast::PointerExposeAddress,
+            C::PointerWithExposedProvenance => ix::Cast::PointerWithExposedProvenance,
+            C::PointerCoercion(P::ReifyFnPointer(_)) => {
+                let (def, args) = from.kind().fn_def().map(|(d, a)| (d, a.clone())).expect("a function item");
+                let instance = Instance::resolve_for_fn_ptr(def, &args).expect("a function item resolves");
+                ix::Cast::ReifyFnPointer(self.instance(instance))
+            }
+            C::PointerCoercion(P::ClosureFnPointer(_)) => match from.kind() {
+                TyKind::RigidTy(RigidTy::Closure(def, args)) => {
+                    let instance = Instance::resolve_closure(def, &args, ClosureKind::FnOnce)
+                        .expect("a non-capturing closure resolves");
+                    ix::Cast::ClosureFnPointer(self.instance(instance))
+                }
+                other => panic!("ClosureFnPointer from {other:?}"),
+            },
+            C::PointerCoercion(P::UnsafeFnPointer) => ix::Cast::UnsafeFnPointer,
+            C::PointerCoercion(P::MutToConstPointer) => ix::Cast::MutToConstPointer,
+            C::PointerCoercion(P::ArrayToPointer) => ix::Cast::ArrayToPointer,
+            C::PointerCoercion(P::Unsize) => ix::Cast::Unsize(self.unsize(from, to)),
+            C::IntToInt => ix::Cast::IntToInt,
+            C::FloatToInt => ix::Cast::FloatToInt,
+            C::FloatToFloat => ix::Cast::FloatToFloat,
+            C::IntToFloat => ix::Cast::IntToFloat,
+            C::PtrToPtr => ix::Cast::PtrToPtr,
+            C::FnPtrToPtr => ix::Cast::FnPtrToPtr,
+            C::Transmute => ix::Cast::Transmute,
+            C::Subtype => ix::Cast::Subtype,
+        }
+    }
+
+    /// The metadata an unsizing coercion from `from` to `to` attaches: the pointees are found by walking the
+    /// pointer types (references, raw pointers, and structs such as `Box` whose one changed field leads to one).
+    fn unsize(&mut self, from: Ty, to: Ty) -> ix::Metadata {
+        let (source, target) = pointees(from, to).unwrap_or((from, to));
+        match (source.kind(), target.kind()) {
+            (TyKind::RigidTy(RigidTy::Array(_, len)), TyKind::RigidTy(RigidTy::Slice(_))) => {
+                ix::Metadata::Length(len.eval_target_usize().expect("a monomorphic array length"))
+            }
+            (TyKind::RigidTy(RigidTy::Dynamic(..)), _) => {
+                ix::Metadata::Unresolved(self.ty(source), self.ty(target))
+            }
+            (_, TyKind::RigidTy(RigidTy::Dynamic(..))) => {
+                let principal = target.kind().trait_principal();
+                let vtable = GlobalAlloc::VTable(source, principal)
+                    .vtable_allocation()
+                    .expect("a vtable for the coerced type");
+                ix::Metadata::VTable(self.global(vtable))
+            }
+            _ => ix::Metadata::Unresolved(self.ty(source), self.ty(target)),
+        }
+    }
+
+    fn terminator(&mut self, kind: &mir::TerminatorKind, body: &mir::Body) -> ix::Terminator {
+        use mir::TerminatorKind as T;
+        match kind {
+            T::Goto { target } => ix::Terminator::Goto(*target),
+            T::SwitchInt { discr, targets } => ix::Terminator::SwitchInt {
+                discr: self.operand(discr),
+                branches: targets.branches().collect(),
+                otherwise: targets.otherwise(),
+            },
+            T::Resume => ix::Terminator::Resume,
+            T::Abort => ix::Terminator::Abort,
+            T::Return => ix::Terminator::Return,
+            T::Unreachable => ix::Terminator::Unreachable,
+            T::Drop { place, target, unwind } => {
+                let ty = place.ty(body.locals()).expect("a typed place");
+                let glue = Instance::resolve_drop_in_place(ty);
+                let glue = if glue.is_empty_shim() { None } else { Some(self.instance(glue)) };
+                ix::Terminator::Drop { place: self.place(place), glue, target: *target, unwind: unwind_of(unwind) }
+            }
+            T::Call { func, args, destination, target, unwind } => {
+                let fty = func.ty(body.locals()).expect("a typed callee");
+                let rust_call = fty
+                    .kind()
+                    .fn_sig()
+                    .is_some_and(|sig| matches!(sig.value.abi, rustc_public::ty::Abi::RustCall));
+                let callee = match fty.kind().fn_def() {
+                    Some((def, gargs)) => {
+                        let gargs = gargs.clone();
+                        let instance = Instance::resolve(def, &gargs).expect("a monomorphic call resolves");
+                        ix::Callee::Instance(self.instance(instance))
+                    }
+                    None => ix::Callee::Pointer(self.operand(func)),
+                };
+                ix::Terminator::Call {
+                    callee,
+                    args: args.iter().map(|a| self.operand(a)).collect(),
+                    rust_call,
+                    destination: self.place(destination),
+                    target: *target,
+                    unwind: unwind_of(unwind),
+                }
+            }
+            T::Assert { cond, expected, msg, target, unwind } => ix::Terminator::Assert {
+                cond: self.operand(cond),
+                expected: *expected,
+                msg: ix::AssertMessage {
+                    kind: assert_kind(msg).into(),
+                    description: msg.description().map(str::to_string).unwrap_or_else(|e| e.to_string()),
+                },
+                target: *target,
+                unwind: unwind_of(unwind),
+            },
+            T::InlineAsm { destination, unwind, .. } => {
+                ix::Terminator::InlineAsm { target: *destination, unwind: unwind_of(unwind) }
+            }
+        }
+    }
+
+    // ---- globals ----
+
+    /// The global an allocation id names, reserved before its contents are read (statics may point at
+    /// themselves).
+    fn global(&mut self, id: AllocId) -> ix::GlobalId {
+        if let Some(&g) = self.global_ids.get(&id) {
+            return g;
+        }
+        match GlobalAlloc::from(id) {
+            GlobalAlloc::VTable(ty, principal) => {
+                let memory = GlobalAlloc::VTable(ty, principal).vtable_allocation().expect("a vtable's memory");
+                let g = self.global(memory);
+                self.global_ids.insert(id, g);
+                g
+            }
+            GlobalAlloc::Static(def) => {
+                let g = self.static_global(def);
+                self.global_ids.insert(id, g);
+                g
+            }
+            other => {
+                let g = self.reserve_global();
+                self.global_ids.insert(id, g);
+                let filled = match other {
+                    GlobalAlloc::Function(instance) => ix::Global::Function(self.instance(instance)),
+                    GlobalAlloc::Memory(alloc) => {
+                        ix::Global::Memory { memory: self.memory(&alloc), what: "constant".into() }
+                    }
+                    other => ix::Global::Other(format!("{other:?}")),
+                };
+                self.globals[g] = Some(filled);
+                g
+            }
+        }
+    }
+
+    fn reserve_global(&mut self) -> ix::GlobalId {
+        self.globals.push(None);
+        self.globals.len() - 1
+    }
+
+    fn static_global(&mut self, def: StaticDef) -> ix::GlobalId {
+        if let Some(&g) = self.statics.get(&def) {
+            return g;
+        }
+        let g = self.reserve_global();
+        self.statics.insert(def, g);
+        let alloc = def.eval_initializer().expect("a static's initialiser evaluates");
+        let filled = ix::Global::Memory { memory: self.memory(&alloc), what: def.name() };
+        self.globals[g] = Some(filled);
+        g
+    }
+
+    fn thread_local(&mut self, item: CrateItem) -> ix::GlobalId {
+        let def = StaticDef::try_from(item).expect("a thread-local is a static");
+        if let Some(&g) = self.statics.get(&def) {
+            return g;
+        }
+        let g = self.reserve_global();
+        self.statics.insert(def, g);
+        let alloc = def.eval_initializer().expect("a thread-local's initialiser evaluates");
+        let filled = ix::Global::ThreadLocal { memory: self.memory(&alloc), what: def.name() };
+        self.globals[g] = Some(filled);
+        g
+    }
+
+    // ---- types ----
+
+    /// The type's id, its row reserved before its parts are read (types reach themselves through pointers).
+    fn ty(&mut self, ty: Ty) -> ix::TypeId {
+        if let Some(&id) = self.type_ids.get(&ty) {
+            return id;
+        }
+        let id = self.types.len();
+        self.types.push(None);
+        self.type_ids.insert(ty, id);
+        let kind = self.type_kind(ty);
+        let layout = ty.layout().ok().map(|l| self.layout(&l.shape()));
+        self.types[id] = Some(ix::Type { name: format!("{ty}"), kind, layout });
+        id
+    }
+
+    fn type_kind(&mut self, ty: Ty) -> ix::TypeKind {
+        use rustc_public::ty::{FloatTy, IntTy, UintTy};
+        let TyKind::RigidTy(rigid) = ty.kind() else {
+            return ix::TypeKind::Other(format!("{:?}", ty.kind()));
+        };
+        let int_bits = |bytes: usize| (bytes * self.byte_bits()) as u64;
+        match rigid {
+            RigidTy::Bool => ix::TypeKind::Bool,
+            RigidTy::Char => ix::TypeKind::Char,
+            RigidTy::Int(i) => ix::TypeKind::Int {
+                signed: true,
+                bits: match i {
+                    IntTy::Isize => int_bits(self.machine.pointer_width.bytes()),
+                    other => int_bits(other.num_bytes()),
+                },
+            },
+            RigidTy::Uint(u) => ix::TypeKind::Int {
+                signed: false,
+                bits: match u {
+                    UintTy::Usize => int_bits(self.machine.pointer_width.bytes()),
+                    other => int_bits(other.num_bytes()),
+                },
+            },
+            RigidTy::Float(f) => ix::TypeKind::Float {
+                bits: match f {
+                    FloatTy::F16 => abi::FloatLength::F16.bits(),
+                    FloatTy::F32 => abi::FloatLength::F32.bits(),
+                    FloatTy::F64 => abi::FloatLength::F64.bits(),
+                    FloatTy::F128 => abi::FloatLength::F128.bits(),
+                } as u64,
+            },
+            RigidTy::RawPtr(pointee, _) | RigidTy::Ref(_, pointee, _) => {
+                ix::TypeKind::Pointer { pointee: self.ty(pointee) }
+            }
+            RigidTy::FnPtr(_) => ix::TypeKind::FnPtr,
+            RigidTy::FnDef(..) => ix::TypeKind::FnDef,
+            RigidTy::Adt(def, args) => {
+                let kind = match def.kind() {
+                    AdtKind::Struct => ix::AdtKind::Struct,
+                    AdtKind::Enum => ix::AdtKind::Enum,
+                    AdtKind::Union => ix::AdtKind::Union,
+                };
+                let parts: Vec<(String, u128, Vec<String>, Vec<Ty>)> = def
+                    .variants_iter()
+                    .enumerate()
+                    .map(|(i, v)| {
+                        let discriminant = if kind == ix::AdtKind::Enum {
+                            def.discriminant_for_variant(rustc_public::ty::VariantIdx::to_val(i)).val
+                        } else {
+                            0
+                        };
+                        let fields = v.fields();
+                        let names = fields.iter().map(|f| f.name.clone()).collect();
+                        (v.name(), discriminant, names, fields.iter().map(|f| f.ty_with_args(&args)).collect())
+                    })
+                    .collect();
+                let variants = parts
+                    .into_iter()
+                    .map(|(name, discriminant, field_names, fields)| ix::Variant {
+                        name,
+                        field_names,
+                        discriminant,
+                        fields: fields.into_iter().map(|t| self.ty(t)).collect(),
+                    })
+                    .collect();
+                let discriminant = if kind == ix::AdtKind::Enum {
+                    ty.kind().discriminant_ty().map(|d| self.ty(d))
+                } else {
+                    None
+                };
+                ix::TypeKind::Adt { kind, variants, discriminant }
+            }
+            RigidTy::Tuple(tys) => ix::TypeKind::Tuple(tys.into_iter().map(|t| self.ty(t)).collect()),
+            RigidTy::Closure(_, args) | RigidTy::Coroutine(_, args) | RigidTy::CoroutineClosure(_, args) => {
+                // rustc's closure arguments end with the tupled types of the captures (`ClosureArgs`).
+                let upvars = args.0.iter().rev().find_map(|a| match a {
+                    GenericArgKind::Type(t) => Some(*t),
+                    _ => None,
+                });
+                let captures = match upvars.map(|t| t.kind()) {
+                    Some(TyKind::RigidTy(RigidTy::Tuple(tys))) => tys.into_iter().map(|t| self.ty(t)).collect(),
+                    _ => Vec::new(),
+                };
+                ix::TypeKind::Closure(captures)
+            }
+            RigidTy::Array(elem, len) => ix::TypeKind::Array {
+                elem: self.ty(elem),
+                len: len.eval_target_usize().expect("a monomorphic array length"),
+            },
+            RigidTy::Slice(elem) => ix::TypeKind::Slice { elem: self.ty(elem) },
+            RigidTy::Str => ix::TypeKind::Str,
+            RigidTy::Dynamic(..) => ix::TypeKind::Dynamic,
+            RigidTy::Never => ix::TypeKind::Never,
+            RigidTy::Foreign(_) => ix::TypeKind::Foreign,
+            other => ix::TypeKind::Other(format!("{other:?}")),
+        }
+    }
+
+    /// Bits in a byte: a target's pointer width in bits over its width in bytes.
+    fn byte_bits(&self) -> usize {
+        self.machine.pointer_width.bits() / self.machine.pointer_width.bytes()
+    }
+
+    fn layout(&mut self, shape: &LayoutShape) -> ix::Layout {
+        let fields = match &shape.fields {
+            FieldsShape::Primitive => ix::Fields::Primitive,
+            FieldsShape::Union(n) => ix::Fields::Union(n.get() as u64),
+            FieldsShape::Array { stride, count } => ix::Fields::Array { stride: stride.bytes() as u64, count: *count },
+            FieldsShape::Arbitrary { offsets } => {
+                ix::Fields::Arbitrary { offsets: offsets.iter().map(|o| o.bytes() as u64).collect() }
+            }
+        };
+        let variants = match &shape.variants {
+            VariantsShape::Empty => ix::Variants::Empty,
+            VariantsShape::Single { index } => ix::Variants::Single { index: index.to_index() },
+            VariantsShape::Multiple { tag, tag_encoding, tag_field, variants } => ix::Variants::Multiple {
+                tag: self.scalar(tag),
+                encoding: match tag_encoding {
+                    abi::TagEncoding::Direct => ix::TagEncoding::Direct,
+                    abi::TagEncoding::Niche { untagged_variant, niche_variants, niche_start } => {
+                        ix::TagEncoding::Niche {
+                            untagged_variant: untagged_variant.to_index(),
+                            niche_first: niche_variants.start().to_index(),
+                            niche_last: niche_variants.end().to_index(),
+                            niche_start: *niche_start,
+                        }
+                    }
+                },
+                tag_field: *tag_field,
+                variants: variants
+                    .iter()
+                    .map(|v| v.offsets.iter().map(|o| o.bytes() as u64).collect())
+                    .collect(),
+            },
+        };
+        let abi = match &shape.abi {
+            abi::ValueAbi::Scalar(s) => ix::ValueAbi::Scalar(self.scalar(s)),
+            abi::ValueAbi::ScalarPair(a, b) => ix::ValueAbi::ScalarPair(self.scalar(a), self.scalar(b)),
+            abi::ValueAbi::Vector { element, count } => {
+                ix::ValueAbi::Vector { element: self.scalar(element), count: *count }
+            }
+            _ => ix::ValueAbi::Aggregate,
+        };
+        ix::Layout {
+            size: shape.size.bytes() as u64,
+            align: shape.abi_align,
+            sized: shape.is_sized(),
+            fields,
+            variants,
+            abi,
+        }
+    }
+
+    fn scalar(&self, s: &abi::Scalar) -> ix::Scalar {
+        let (value, valid) = match s {
+            abi::Scalar::Initialized { value, valid_range } => (*value, Some((valid_range.start, valid_range.end))),
+            abi::Scalar::Union { value } => (*value, None),
+        };
+        let primitive = match value {
+            abi::Primitive::Int { length, signed } => ix::Primitive::Int { bits: length.bits() as u64, signed },
+            abi::Primitive::Float { length } => ix::Primitive::Float { bits: length.bits() as u64 },
+            abi::Primitive::Pointer(_) => ix::Primitive::Pointer,
+        };
+        ix::Scalar { primitive, valid }
+    }
+}
+
+/// The pointee types an unsizing coercion changes: through references and raw pointers directly, and through a
+/// struct (`Box`, `Rc`, ...) by the one field whose type the coercion changes.
+fn pointees(from: Ty, to: Ty) -> Option<(Ty, Ty)> {
+    if let (Some(a), Some(b)) = (from.kind().builtin_deref(true), to.kind().builtin_deref(true)) {
+        return Some((a.ty, b.ty));
+    }
+    match (from.kind(), to.kind()) {
+        (TyKind::RigidTy(RigidTy::Adt(d1, a1)), TyKind::RigidTy(RigidTy::Adt(d2, a2))) if d1 == d2 => {
+            let fields = d1.variants_iter().next()?.fields();
+            fields.iter().find_map(|f| {
+                let (x, y) = (f.ty_with_args(&a1), f.ty_with_args(&a2));
+                if x == y { None } else { pointees(x, y) }
+            })
+        }
+        _ => None,
+    }
+}
+
+fn unwind_of(u: &mir::UnwindAction) -> ix::Unwind {
+    match u {
+        mir::UnwindAction::Continue => ix::Unwind::Continue,
+        mir::UnwindAction::Unreachable => ix::Unwind::Unreachable,
+        mir::UnwindAction::Terminate => ix::Unwind::Terminate,
+        mir::UnwindAction::Cleanup(b) => ix::Unwind::Cleanup(*b),
+    }
+}
+
+fn bin_op(op: mir::BinOp) -> ix::BinOp {
+    use mir::BinOp as B;
+    match op {
+        B::Add => ix::BinOp::Add,
+        B::AddUnchecked => ix::BinOp::AddUnchecked,
+        B::Sub => ix::BinOp::Sub,
+        B::SubUnchecked => ix::BinOp::SubUnchecked,
+        B::Mul => ix::BinOp::Mul,
+        B::MulUnchecked => ix::BinOp::MulUnchecked,
+        B::Div => ix::BinOp::Div,
+        B::Rem => ix::BinOp::Rem,
+        B::BitXor => ix::BinOp::BitXor,
+        B::BitAnd => ix::BinOp::BitAnd,
+        B::BitOr => ix::BinOp::BitOr,
+        B::Shl => ix::BinOp::Shl,
+        B::ShlUnchecked => ix::BinOp::ShlUnchecked,
+        B::Shr => ix::BinOp::Shr,
+        B::ShrUnchecked => ix::BinOp::ShrUnchecked,
+        B::Eq => ix::BinOp::Eq,
+        B::Lt => ix::BinOp::Lt,
+        B::Le => ix::BinOp::Le,
+        B::Ne => ix::BinOp::Ne,
+        B::Ge => ix::BinOp::Ge,
+        B::Gt => ix::BinOp::Gt,
+        B::Cmp => ix::BinOp::Cmp,
+        B::Offset => ix::BinOp::Offset,
+    }
+}
+
+/// The register's `AssertKind::*` name of an assertion message.
+fn assert_kind(msg: &AssertMessage) -> &'static str {
+    match msg {
+        AssertMessage::BoundsCheck { .. } => "AssertKind::BoundsCheck",
+        AssertMessage::Overflow(..) => "AssertKind::Overflow",
+        AssertMessage::OverflowNeg(_) => "AssertKind::OverflowNeg",
+        AssertMessage::DivisionByZero(_) => "AssertKind::DivisionByZero",
+        AssertMessage::RemainderByZero(_) => "AssertKind::RemainderByZero",
+        AssertMessage::ResumedAfterReturn(_) => "AssertKind::ResumedAfterReturn",
+        AssertMessage::ResumedAfterPanic(_) => "AssertKind::ResumedAfterPanic",
+        AssertMessage::ResumedAfterDrop(_) => "AssertKind::ResumedAfterDrop",
+        AssertMessage::MisalignedPointerDereference { .. } => "AssertKind::MisalignedPointerDereference",
+        AssertMessage::NullPointerDereference => "AssertKind::NullPointerDereference",
+        AssertMessage::InvalidEnumConstruction(_) => "AssertKind::InvalidEnumConstruction",
+    }
+}
+
+// ---- entry points ----
+
+/// The target's entry points: each `#[test]` libtest's harness registered (a constant of libtest's
+/// `TestDescAndFn` beside the function of the same path, `should_panic` and `ignore` read from the descriptor's
+/// value), or `main` when the target is not a test harness.
+pub fn entries(test_harness: bool) -> Vec<(Instance, String, ix::EntryKind)> {
+    let items: Vec<CrateItem> = rustc_public::all_local_items().into_iter().collect();
+    if !test_harness {
+        return rustc_public::entry_fn()
+            .and_then(|main| Instance::try_from(main).ok().map(|i| (i, main.name(), ix::EntryKind::Main)))
+            .into_iter()
+            .collect();
+    }
+    let functions: HashMap<String, CrateItem> =
+        items.iter().filter(|i| matches!(i.kind(), ItemKind::Fn)).map(|i| (i.name(), *i)).collect();
+    let mut out = Vec::new();
+    for item in &items {
+        if !matches!(item.kind(), ItemKind::Const) || !is_test_descriptor(item.ty()) {
+            continue;
+        }
+        let Some(function) = functions.get(&item.name()) else { continue };
+        let descriptor = Instance::try_from(*item)
+            .and_then(|i| i.try_const_eval(item.ty()))
+            .expect("a test descriptor evaluates");
+        let desc = field_of(item.ty(), "desc").expect("TestDescAndFn has desc");
+        let ignore = field_of(desc.1, "ignore").expect("TestDesc has ignore");
+        let should_panic = field_of(desc.1, "should_panic").expect("TestDesc has should_panic");
+        let ignored = read_uint(&descriptor, desc.0 + ignore.0, ignore.1) != 0;
+        if ignored {
+            continue;
+        }
+        let variant = variant_at(&descriptor, desc.0 + should_panic.0, should_panic.1);
+        let panics = variant != "No";
+        let instance = Instance::try_from(*function).expect("a test function is monomorphic");
+        out.push((instance, function.name(), ix::EntryKind::Test { should_panic: panics }));
+    }
+    out
+}
+
+/// Whether `ty` is libtest's `TestDescAndFn`.
+fn is_test_descriptor(ty: Ty) -> bool {
+    match ty.kind() {
+        TyKind::RigidTy(RigidTy::Adt(def, _)) => def.krate().name == "test" && def.trimmed_name() == "TestDescAndFn",
+        _ => false,
+    }
+}
+
+/// A struct field's byte offset (rustc's layout) and type, by the field's name.
+fn field_of(ty: Ty, name: &str) -> Option<(usize, Ty)> {
+    let TyKind::RigidTy(RigidTy::Adt(def, args)) = ty.kind() else { return None };
+    let fields = def.variants_iter().next()?.fields();
+    let index = fields.iter().position(|f| f.name == name)?;
+    let FieldsShape::Arbitrary { offsets } = ty.layout().ok()?.shape().fields else { return None };
+    Some((offsets[index].bytes(), fields[index].ty_with_args(&args)))
+}
+
+/// The unsigned value of a `ty`-sized scalar at `at` in a constant's allocation.
+fn read_uint(alloc: &Allocation, at: usize, ty: Ty) -> u128 {
+    let size = ty.layout().expect("a laid-out scalar").shape().size.bytes();
+    alloc.read_partial_uint(at..at + size).expect("an initialised scalar")
+}
+
+/// The name of the variant of the enum `ty` held at `at` in a constant's allocation, read through rustc's layout.
+fn variant_at(alloc: &Allocation, at: usize, ty: Ty) -> String {
+    let TyKind::RigidTy(RigidTy::Adt(def, _)) = ty.kind() else { panic!("an enum") };
+    let shape = ty.layout().expect("a laid-out enum").shape();
+    let index = match shape.variants {
+        VariantsShape::Single { index } => index.to_index(),
+        VariantsShape::Multiple { tag, tag_encoding, tag_field, .. } => {
+            let FieldsShape::Arbitrary { offsets } = &shape.fields else { panic!("an enum's tag field") };
+            let (abi::Scalar::Initialized { value, .. } | abi::Scalar::Union { value }) = tag;
+            let size = value.size(&MachineInfo::target()).bytes();
+            let start = at + offsets[tag_field].bytes();
+            let raw = alloc.read_partial_uint(start..start + size).expect("an initialised tag");
+            match tag_encoding {
+                abi::TagEncoding::Direct => def
+                    .variants_iter()
+                    .enumerate()
+                    .find(|(i, _)| {
+                        let d = def.discriminant_for_variant(rustc_public::ty::VariantIdx::to_val(*i)).val;
+                        d & mask(size) == raw
+                    })
+                    .map(|(i, _)| i)
+                    .expect("a tag names a variant"),
+                abi::TagEncoding::Niche { untagged_variant, niche_variants, niche_start } => {
+                    let relative = raw.wrapping_sub(niche_start) & mask(size);
+                    let first = niche_variants.start().to_index();
+                    let span = (niche_variants.end().to_index() - first) as u128;
+                    if relative <= span { first + relative as usize } else { untagged_variant.to_index() }
+                }
+            }
+        }
+        VariantsShape::Empty => panic!("an uninhabited enum has no value"),
+    };
+    def.variants_iter().nth(index).expect("the variant").name()
+}
+
+/// The low `bytes` bytes' bits set.
+fn mask(bytes: usize) -> u128 {
+    let bits = bytes * u8::BITS as usize;
+    if bits >= u128::BITS as usize { u128::MAX } else { (1u128 << bits) - 1 }
+}
