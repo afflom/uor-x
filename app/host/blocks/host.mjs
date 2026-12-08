@@ -3,29 +3,7 @@
 // comes with the source it was read from, and a value that cannot be queried is recorded as unknown and left out of
 // the largest. The unit never enters κ (host/blocks/content.mjs); it only places content in memory.
 
-// The WebAssembly SIMD spec fixes v128 at 128 bits, 16 bytes. It is the vector width of a wasm host, used only when
-// the backends' own widths (host/lanes/width.mjs) are not there, and only once this engine validates a module that
-// uses v128.
-const WASM_V128_BYTES = 128 / 8;
-
-// The smallest module that uses v128, in the WebAssembly binary format (core spec 5.5, SIMD spec for the type): the
-// preamble, one type () -> (), one function of that type, and its body declaring one v128 local. An engine without
-// SIMD refuses it.
-const WASM_PREAMBLE = [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]; // "\0asm", version 1
-const SECTION_TYPE = 0x01;
-const SECTION_FUNCTION = 0x03;
-const SECTION_CODE = 0x0a;
-const FUNC_TYPE = 0x60;
-const V128 = 0x7b;
-const END = 0x0b;
-const section = (id, body) => [id, body.length, ...body];
-const functionBody = [1, 1, V128, END]; // one local declaration: one v128; then end
-const V128_MODULE = new Uint8Array([
-  ...WASM_PREAMBLE,
-  ...section(SECTION_TYPE, [1, FUNC_TYPE, 0, 0]),
-  ...section(SECTION_FUNCTION, [1, 0]),
-  ...section(SECTION_CODE, [1, functionBody.length, ...functionBody]),
-]);
+import { backendWidths, closeBackends, openBackends } from "../lanes/width.mjs";
 
 // Linux exposes the L1 cache's line size here (Documentation/ABI/testing/sysfs-devices-system-cpu); macOS answers
 // the sysctl hw.cachelinesize.
@@ -41,20 +19,19 @@ function wholeNumber(text) {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
-/** The vector byte width of each backend: the backend thread's widths where that module exists, else wasm's v128. */
+/**
+ * The vector byte width of each backend in use (host/lanes/width.mjs, which reads each from the backend itself):
+ * `backends` as openBackends gave them, or, when none are given, every backend this host can open, opened for the
+ * query and closed again.
+ */
 async function vectorWidths(backends) {
-  let widths = null;
+  if (backends) return backendWidths(backends);
+  const opened = (await openBackends()).backends;
   try {
-    widths = (await import("../lanes/width.mjs")).backendWidths;
-  } catch (error) {
-    // Absent is the one failure that falls back: node names it; a browser's failed fetch of a module has no code.
-    if (isNode && error?.code !== "ERR_MODULE_NOT_FOUND") throw error;
+    return backendWidths(opened);
+  } finally {
+    await closeBackends(opened);
   }
-  if (widths) return await widths(backends);
-  if (typeof WebAssembly !== "undefined" && WebAssembly.validate(V128_MODULE)) {
-    return [{ backend: "wasm", vectorBytes: WASM_V128_BYTES, source: "WebAssembly SIMD spec: v128 is 128 bits; this engine validates a v128 module (host/lanes/width.mjs absent)" }];
-  }
-  return [{ backend: "wasm", vectorBytes: null, source: "host/lanes/width.mjs absent and this engine refuses a v128 module" }];
 }
 
 /** The cache line in bytes, from the OS where one answers. */
@@ -97,7 +74,7 @@ async function coalesce() {
  * cacheLine: {bytes, source}, coalesce: {bytes, source}}. `unit` is the largest known value; an unknown one (bytes
  * null) is left out, since a size that was not queried would be a guess.
  */
-export async function hostUnits(backends) {
+export async function hostUnits(backends = null) {
   const [vector, line, gpu] = await Promise.all([vectorWidths(backends), cacheLine(), coalesce()]);
   const known = [...vector.map((v) => v.vectorBytes), line.bytes, gpu.bytes].filter((b) => Number.isInteger(b) && b > 0);
   if (known.length === 0) throw new Error("no alignment unit could be queried on this host");

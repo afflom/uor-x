@@ -56,6 +56,41 @@ const R = ctor("Rule");
 const S = ctor("UorXCore.Syntax");
 const nats = (...xs) => list(...xs.map(BigInt));
 
+// lanes' types grow fields as the rule language does; a hand-written value states the fields its checks read, and
+// `fill` gives every other field the type's zero, so these values follow the type as the snapshot gives it.
+function zeroOf(n) {
+  switch (n.kind) {
+    case "nat": case "int": case "fixed": return 0n;
+    case "bool": return false;
+    case "string": return "";
+    case "bytes": return new Uint8Array(0);
+    case "unit": return null;
+    case "record": return { fields: Object.fromEntries(n.fields.map((f) => [f.field, zeroOf(f.node)])) };
+    case "product": return { c: "Prod.mk", a: [zeroOf(n.left), zeroOf(n.right)] };
+    case "sum": { const arm = n.arms.find((a) => !a.args.some((x) => x.refs)) ?? n.arms[0]; return { c: arm.c, a: arm.args.map(zeroOf) }; }
+    case "list": return NIL;
+    case "table": return zeroOf(n.nodes);
+    case "ref": return zeroOf(n.table.nodes);
+  }
+  throw new Error(`no zero for a ${n.kind}`);
+}
+function fillNode(n, v) {
+  switch (n.kind) {
+    case "record": return { fields: Object.fromEntries(n.fields.map((f) => [f.field, f.field in v.fields ? fillNode(f.node, v.fields[f.field]) : zeroOf(f.node)])) };
+    case "product": return { c: v.c, a: [fillNode(n.left, v.a[0]), fillNode(n.right, v.a[1])] };
+    case "sum": { const arm = n.arms[n.byName.get(v.c)]; return arm ? { c: v.c, a: v.a.map((x, i) => fillNode(arm.args[i], x)) } : v; }
+    case "list": {
+      const items = [];
+      for (let at = v; at.c === "List.cons"; at = at.a[1]) items.push(fillNode(n.element, at.a[0]));
+      return list(...items);
+    }
+    case "table": return fillNode(n.nodes, v);
+    case "ref": return fillNode(n.table.nodes, v);
+    default: return v;
+  }
+}
+const fill = (member, v) => fillNode(type(member).shape.tree, v);
+
 // The units: 16 (wasm v128), 64 (a cache line), 8192 (larger than any channel here).
 const UNITS = [16, 64, 8192];
 const held = new Map();
@@ -186,7 +221,7 @@ deep("UorXCore.Syntax::Cells", type("UorXCore.Syntax::Cells"), { leaf: S("Cells.
 const W = (n) => R("Value.word", BigInt(n));
 const U32 = R("Ty.integer", 32n, false);
 const reg = (n) => R("Operand.register", BigInt(n));
-const kernel = record({
+const kernel = fill("Rule::Kernel", record({
   blocks: list(
     record({
       statements: list(
@@ -199,22 +234,22 @@ const kernel = record({
     record({ statements: list(), terminator: R("Term.effect", "uor.load", list(reg(2)), 4n, 0n) }),
   ),
   entry: 0n,
-});
-const frame = record({ registers: list(W(7)), result: 1n, next: 2n });
+}));
+const frame = record({ registers: list(W(7)), result: 1n, next: 2n, unwind: R("Unwind.cleanup", 3n) });
 const states = [
-  record({ index: 0n, block: 0n, registers: list(W(1), R("Value.pointer", 0n, 8n)), stack: list(), memory: list(list(R("Byte.plain", 255n))), status: R("Status.running") }),
-  record({ index: 1n, block: 1n, registers: list(), stack: list(frame, frame), memory: list(list(R("Byte.piece", 0n, 4n, 1n)), list()), status: R("Status.waiting", "uor.load", list(W(5)), 2n, 0n) }),
-  record({ index: 2n, block: 0n, registers: list(W(0)), stack: list(), memory: list(), status: R("Status.done", R("Outcome.faulted", R("Fault.outOfBounds"))) }),
-];
+  record({ index: 0n, block: 0n, registers: list(W(1), R("Value.pointer", 0n, 8n)), stack: list(), memory: list(record({ bytes: list(R("Byte.plain", 255n)) })), top: 0n, raising: none, status: R("Status.running") }),
+  record({ index: 1n, block: 1n, registers: list(), stack: list(frame, frame), memory: list(record({ bytes: list(R("Byte.piece", 0n, 4n, 1n)) }), record({})), top: 2n, raising: some(W(9)), status: R("Status.waiting", "uor.load", list(W(5)), 2n, 0n) }),
+  record({ index: 2n, block: 0n, registers: list(W(0)), stack: list(), memory: list(), top: 0n, raising: none, status: R("Status.done", R("Outcome.faulted", R("Fault.outOfBounds"))) }),
+].map((v) => fill("Rule::State", v));
 roundTrip("Rule::State", type("Rule::State"), states);
-const cells = [R("Cell.outcome", R("Outcome.ok", W(42))), ...states.map((s) => R("Cell.lane", s)), R("Cell.outcome", R("Outcome.raised", W(0)))];
+const cells = [R("Cell.outcome", R("Outcome.ok", W(42))), ...states.map((s) => R("Cell.lane", s)), R("Cell.outcome", R("Outcome.raised", W(0)))].map((v) => fill("Rule::Cell", v));
 const channel = roundTrip("Rule::Cell", type("Rule::Cell"), cells);
 check(sameList(read(channel, "lane.0/index"), [0, 0, 1, 2, 0]), "Rule::Cell: a state's index stands at its own lane");
 const rules = [
   R("Rule.compose", R("Rule.start", kernel, nats(0, 1)), R("Rule.foldN", 4n, kernel, 0n)),
   R("Rule.coproduct", 0n, R("Rule.settle", 0n), R("Rule.product", R("Rule.columns", nats(2)), R("Rule.firstAdmit", R("Rule.permute", 0n, R("IndexMap.affine", 3n, 1n))))),
   R("Rule.treeFold", R("Op2.add"), U32, 1n),
-];
+].map((v) => fill("Rule::Rule", v));
 const rule = roundTrip("Rule::Rule", type("Rule::Rule"), rules);
 check(rule["node"].count === 3 && rule["nodes/tag"].count === 10, "Rule::Rule: one node per rule term");
 check(rule["nodes/start.0/blocks/ends"].count === 1 && rule["nodes/foldN.1/blocks/ends"].count === 1, "Rule::Rule: a kernel argument costs nothing for other constructors");
