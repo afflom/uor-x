@@ -1179,7 +1179,8 @@ definition{
       | Option.none => (ctor Option.none [(UorXRust.Mir::Activation * Nat)])
       | Option.some r5 => (match (decodeAtOptionSpan source fuel (second r5))
       | Option.none => (ctor Option.none [(UorXRust.Mir::Activation * Nat)])
-      | Option.some r6 => (ctor Option.some [(UorXRust.Mir::Activation * Nat)] ((record UorXRust.Mir::Activation {body := (first r0), destination := (first r1), target := (first r2), pinned := (first r3), generics := (first r4), exposed := (first r5), caller := (first r6)}), (second r6))))))))))
+      | Option.some r6 => (ctor Option.some [(UorXRust.Mir::Activation * Nat)] ((record UorXRust.Mir::Activation {body := (first r0), destination := (first r1), target := (first r2), pinned := (first r3), generics := (first r4), exposed := (first r5), caller := (first r6)}), (second r6)))))))))),
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
@@ -1664,7 +1665,8 @@ definition{
   result: (Option UorXRust.Mir::Activation),
   body: (let size : Nat := (prim length source : Nat); (match (decodeAtActivation source (size + 1) 0)
     | Option.none => (ctor Option.none [UorXRust.Mir::Activation])
-    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXRust.Mir::Activation] (first read)) else (ctor Option.none [UorXRust.Mir::Activation]))))
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXRust.Mir::Activation] (first read)) else (ctor Option.none [UorXRust.Mir::Activation])))),
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
