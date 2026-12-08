@@ -1,0 +1,80 @@
+\begin{lexlean}{Tree}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\title{-}
+\begin{semanticmodule}
+definition{
+  name: largestPow2AtMost,
+  parameters: [m : Nat],
+  result: Nat,
+  body: (match m
+    | Nat.zero => 0
+    | Nat.succ before => (match before
+      | Nat.zero => 1
+      | Nat.succ earlier => (let below : Nat := (largestPow2AtMost before); (if ((below + below) =? (before + 1)) then (before + 1) else below)))),
+  recursive_argument: m
+}
+
+definition{
+  name: leftSize,
+  parameters: [n : Nat],
+  result: Nat,
+  body: (largestPow2AtMost (prim subtract n 1 : Nat))
+}
+
+definition{
+  name: rightSize,
+  parameters: [n : Nat],
+  result: Nat,
+  body: (prim subtract n (leftSize n) : Nat)
+}
+
+theorem{
+  name: largestPow2AtMostOne,
+  parameters: [],
+  statement: ((largestPow2AtMost 1) = 1),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: leftSizeOfTwo,
+  parameters: [],
+  statement: ((leftSize 2) = 1),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: leftSizeOfThree,
+  parameters: [],
+  statement: ((leftSize 3) = 2),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: leftSizeOfFour,
+  parameters: [],
+  statement: ((leftSize 4) = 2),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: leftSizeOfFive,
+  parameters: [],
+  statement: ((leftSize 5) = 4),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: leftSizeOfSeventeen,
+  parameters: [],
+  statement: ((leftSize 17) = 16),
+  proof: reflexivity{},
+  axioms: []
+}
+\end{semanticmodule}
+\end{lexlean}

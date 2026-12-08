@@ -1,0 +1,262 @@
+\begin{lexlean}{Content}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\title{-}
+\begin{semanticmodule}
+definition{
+  name: octetBits,
+  parameters: [],
+  result: Nat,
+  body: 8
+}
+
+definition{
+  name: twoTo,
+  parameters: [k : Nat],
+  result: Nat,
+  body: (match k
+    | Nat.zero => 1
+    | Nat.succ before => ((twoTo before) + (twoTo before))),
+  recursive_argument: k
+}
+
+definition{
+  name: octetRadix,
+  parameters: [],
+  result: Nat,
+  body: (twoTo (octetBits))
+}
+
+definition{
+  name: bitLength,
+  parameters: [v : Nat],
+  result: Nat,
+  body: (match v
+    | Nat.zero => 0
+    | Nat.succ before => (let below : Nat := (bitLength before); (if ((twoTo below) =? (before + 1)) then (below + 1) else below))),
+  recursive_argument: v
+}
+
+definition{
+  name: byteWidth,
+  parameters: [bits : Nat],
+  result: Nat,
+  body: (prim quotient (prim subtract (bits + (octetBits)) 1 : Nat) (octetBits) 0 : Nat)
+}
+
+definition{
+  name: fits,
+  parameters: [bits : Nat, value : Nat],
+  result: Bool,
+  body: ((value + 1) <=? (twoTo bits))
+}
+
+definition{
+  name: elementOctets,
+  parameters: [width : Nat, value : Nat],
+  result: (List Nat),
+  body: (match width
+    | Nat.zero => (nil Nat)
+    | Nat.succ rest => (cons (prim remainder value (octetRadix) 0 : Nat) (elementOctets rest (prim quotient value (octetRadix) 0 : Nat)))),
+  recursive_argument: width
+}
+
+definition{
+  name: elementValue,
+  parameters: [octets : (List Nat)],
+  result: Nat,
+  body: (match octets
+    | List.nil => 0
+    | List.cons low rest => (low + (prim multiply (octetRadix) (elementValue rest) : Nat))),
+  recursive_argument: octets
+}
+
+definition{
+  name: joinOctets,
+  parameters: [front : (List Nat), back : (List Nat)],
+  result: (List Nat),
+  body: (match front
+    | List.nil => back
+    | List.cons head rest => (cons head (joinOctets rest back))),
+  recursive_argument: front
+}
+
+definition{
+  name: columnOctets,
+  parameters: [width : Nat, elements : (List Nat)],
+  result: (List Nat),
+  body: (match elements
+    | List.nil => (nil Nat)
+    | List.cons head rest => (joinOctets (elementOctets width head) (columnOctets width rest))),
+  recursive_argument: elements
+}
+
+definition{
+  name: columnFits,
+  parameters: [bits : Nat, elements : (List Nat)],
+  result: Bool,
+  body: (match elements
+    | List.nil => true
+    | List.cons head rest => ((fits bits head) && (columnFits bits rest))),
+  recursive_argument: elements
+}
+
+definition{
+  name: takeOctets,
+  parameters: [count : Nat, octets : (List Nat)],
+  result: (List Nat),
+  body: (match count
+    | Nat.zero => (nil Nat)
+    | Nat.succ rest => (match octets
+      | List.nil => (nil Nat)
+      | List.cons head tail => (cons head (takeOctets rest tail)))),
+  recursive_argument: count
+}
+
+definition{
+  name: dropOctets,
+  parameters: [count : Nat, octets : (List Nat)],
+  result: (List Nat),
+  body: (match count
+    | Nat.zero => octets
+    | Nat.succ rest => (match octets
+      | List.nil => (nil Nat)
+      | List.cons head tail => (dropOctets rest tail))),
+  recursive_argument: count
+}
+
+definition{
+  name: decodeColumn,
+  parameters: [width : Nat, count : Nat, octets : (List Nat)],
+  result: (List Nat),
+  body: (match count
+    | Nat.zero => (nil Nat)
+    | Nat.succ rest => (cons (elementValue (takeOctets width octets)) (decodeColumn width rest (dropOctets width octets)))),
+  recursive_argument: count
+}
+
+definition{
+  name: lengthOf,
+  parameters: [octets : (List Nat)],
+  result: Nat,
+  body: (match octets
+    | List.nil => 0
+    | List.cons head rest => ((lengthOf rest) + 1)),
+  recursive_argument: octets
+}
+
+definition{
+  name: total,
+  parameters: [lengths : (List Nat)],
+  result: Nat,
+  body: (match lengths
+    | List.nil => 0
+    | List.cons head rest => (head + (total rest))),
+  recursive_argument: lengths
+}
+
+definition{
+  name: endsFrom,
+  parameters: [start : Nat, lengths : (List Nat)],
+  result: (List Nat),
+  body: (match lengths
+    | List.nil => (nil Nat)
+    | List.cons head rest => (cons (start + head) (endsFrom (start + head) rest))),
+  recursive_argument: lengths
+}
+
+definition{
+  name: endsBits,
+  parameters: [lengths : (List Nat)],
+  result: Nat,
+  body: (bitLength (total lengths))
+}
+
+definition{
+  name: endsOctets,
+  parameters: [lengths : (List Nat)],
+  result: (List Nat),
+  body: (columnOctets (byteWidth (endsBits lengths)) (endsFrom 0 lengths))
+}
+
+theorem{
+  name: twoToZero,
+  parameters: [],
+  statement: ((twoTo 0) = 1),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: octetRadixValue,
+  parameters: [],
+  statement: ((octetRadix) = 256),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: byteWidthOfBool,
+  parameters: [],
+  statement: ((byteWidth 1) = 1),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: byteWidthOfNine,
+  parameters: [],
+  statement: ((byteWidth 9) = 2),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: byteWidthOfSixtyFour,
+  parameters: [],
+  statement: ((byteWidth 64) = 8),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: bitLengthOfZero,
+  parameters: [],
+  statement: ((bitLength 0) = 0),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: bitLengthOfFour,
+  parameters: [],
+  statement: ((bitLength 4) = 3),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: littleEndianExample,
+  parameters: [],
+  statement: ((elementOctets 2 258) = (cons 2 (cons 1 (nil Nat)))),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: roundTripExample,
+  parameters: [],
+  statement: ((decodeColumn 2 3 (columnOctets 2 (cons 1 (cons 258 (cons 65535 (nil Nat)))))) = (cons 1 (cons 258 (cons 65535 (nil Nat))))),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: endsExample,
+  parameters: [],
+  statement: ((endsOctets (cons 0 (cons 3 (cons 2 (nil Nat))))) = (cons 0 (cons 3 (cons 5 (nil Nat))))),
+  proof: reflexivity{},
+  axioms: []
+}
+\end{semanticmodule}
+\end{lexlean}

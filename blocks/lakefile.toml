@@ -1,0 +1,6 @@
+name = "UorXBlocks"
+version = "0.1.0"
+defaultTargets = ["UorXBlocks"]
+
+[[lean_lib]]
+name = "UorXBlocks"

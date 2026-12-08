@@ -1,0 +1,116 @@
+\begin{lexlean}{Layout}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Tree}
+\title{-}
+\begin{semanticmodule}
+definition{
+  name: chunkLength,
+  parameters: [],
+  result: Nat,
+  body: 1024
+}
+
+definition{
+  name: chainingValueLength,
+  parameters: [],
+  result: Nat,
+  body: 32
+}
+
+definition{
+  name: parentNodeLength,
+  parameters: [],
+  result: Nat,
+  body: ((chainingValueLength) + (chainingValueLength))
+}
+
+definition{
+  name: chunksOf,
+  parameters: [length : Nat],
+  result: Nat,
+  body: (if (length =? 0) then 1 else (prim quotient (prim subtract (length + (chunkLength)) 1 : Nat) (chunkLength) 0 : Nat))
+}
+
+definition{
+  name: frameChunks,
+  parameters: [limit : (Option Nat), length : Nat],
+  result: Nat,
+  body: (match limit
+    | Option.none => (chunksOf length)
+    | Option.some bytes => (Tree::largestPow2AtMost (prim quotient bytes (chunkLength) 0 : Nat)))
+}
+
+definition{
+  name: frameBytes,
+  parameters: [limit : (Option Nat), length : Nat],
+  result: Nat,
+  body: (prim multiply (frameChunks limit length) (chunkLength) : Nat)
+}
+
+definition{
+  name: nodesPerFrame,
+  parameters: [limit : (Option Nat), nodes : Nat],
+  result: Nat,
+  body: (match limit
+    | Option.none => nodes
+    | Option.some bytes => (prim quotient bytes (parentNodeLength) 0 : Nat))
+}
+
+definition{
+  name: largest,
+  parameters: [values : (List Nat)],
+  result: Nat,
+  body: (match values
+    | List.nil => 0
+    | List.cons head rest => (let others : Nat := (largest rest); (if (others <=? head) then head else others))),
+  recursive_argument: values
+}
+
+definition{
+  name: alignedLength,
+  parameters: [length : Nat, unit : Nat],
+  result: Nat,
+  body: (if (unit =? 0) then length else (prim multiply (prim quotient (prim subtract (length + unit) 1 : Nat) unit 0 : Nat) unit : Nat))
+}
+
+definition{
+  name: padding,
+  parameters: [length : Nat, unit : Nat],
+  result: Nat,
+  body: (prim subtract (alignedLength length unit) length : Nat)
+}
+
+theorem{
+  name: webRtcFrame,
+  parameters: [],
+  statement: ((frameBytes (ctor Option.some [Nat] 16384) 1048576) = 16384),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: unboundedFrame,
+  parameters: [],
+  statement: ((frameBytes (ctor Option.none [Nat]) 5000) = 5120),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: unitIsLargest,
+  parameters: [],
+  statement: ((largest (cons 16 (cons 64 (cons 32 (nil Nat))))) = 64),
+  proof: reflexivity{},
+  axioms: []
+}
+
+theorem{
+  name: alignedExample,
+  parameters: [],
+  statement: ((alignedLength 100 64) = 128),
+  proof: reflexivity{},
+  axioms: []
+}
+\end{semanticmodule}
+\end{lexlean}
