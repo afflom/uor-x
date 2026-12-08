@@ -21,7 +21,7 @@ for a crate other than core put it beside rust-src's `core`, `alloc` and
 of the rust package (`src/fixture.rs`), in uor-x's naming (no UORust
 glossary; the package's title):
 
-* under `<src-dir>`: `<Crate>Mir/<Module>PartK.lex.tex` (the crate's own
+* under `<src-dir>`: `<Crate>Mir/B<hex>.lex.tex` (each of the crate's own
   bodies), `RustLibrary/B<hex>.lex.tex` (each body `--link` brought in, its
   definition alone, named by its κ), `<Fixture>Identity.lex.tex` (`program`,
   `own`, `args<i>x<j>` and `case<i>x<j>` per case, `cases`) and, where the

@@ -4,7 +4,7 @@
 //! structure, its unit, each in uor-x's naming ([`Form::UorX`]); and beside
 //! them the JSON the hosts read. No module text is read back.
 //!
-//! * `<src>/{Crate}Mir/{Module}PartK.lex.tex`: the crate's own bodies.
+//! * `<src>/{Crate}Mir/B<hex>.lex.tex`: each of the crate's own bodies, a module named by its κ.
 //! * `<src>/RustLibrary/B<hex>.lex.tex`: each body `--link` brought in, its
 //!   definition alone, as module `RustLibrary.B<hex>` (named by its κ).
 //! * `<src>/<Fixture>Identity.lex.tex`: `program` (every body), `own` (the
@@ -85,14 +85,19 @@ pub struct Written {
     pub unit: bool,
 }
 
-/// The module of library body `name` (`b<hex>`): `RustLibrary.B<hex>`.
-fn library_module(name: &str) -> String {
+/// The module of body `name` (`b<hex>`) under `namespace`: `<namespace>.B<hex>`.
+fn body_module(namespace: &str, name: &str) -> String {
     let mut chars = name.chars();
     let first: String = chars
         .next()
         .map(|c| c.to_uppercase().collect())
         .unwrap_or_default();
-    format!("{LIBRARY}.{first}{}", chars.as_str())
+    format!("{namespace}.{first}{}", chars.as_str())
+}
+
+/// The module of library body `name` (`b<hex>`): `RustLibrary.B<hex>`.
+fn library_module(name: &str) -> String {
+    body_module(LIBRARY, name)
 }
 
 /// The file of a module under `src/`: its dotted name's segments as
@@ -239,41 +244,31 @@ pub fn write(
             ))
         })?;
     let library = |b: &Listed| embedding.library.contains(&b.module);
-    // Each body's definition, by κ, and each part's module, by file.
+    // Each body's definition, by κ.
     let decls: BTreeMap<&str, &str> = embedding
         .parts
         .iter()
         .flat_map(|p| p.decls.iter().map(|(k, d)| (k.as_str(), d.as_str())))
         .collect();
-    let part_of: BTreeMap<&str, &str> = embedding
-        .parts
-        .iter()
-        .map(|p| (p.file.as_str(), p.name.as_str()))
-        .collect();
-
-    // The bodies, a library body's file its own module's.
+    // Each body is a module of its own: a library body's under RustLibrary,
+    // the crate's own under the crate's home.
+    let module_of = |b: &Listed| -> String {
+        if library(b) {
+            library_module(&b.name)
+        } else {
+            body_module(&embedding.home, &b.name)
+        }
+    };
     let bodies: Vec<Listed> = embedding
         .bodies
         .iter()
         .map(|b| {
             let mut b = b.clone();
-            if library(&b) {
-                b.file = module_file(&library_module(&b.name));
-            }
+            b.file = module_file(&module_of(&b));
             b
         })
         .collect();
-    let qualified = |b: &Listed| -> String {
-        let module = if library(b) {
-            library_module(&b.name)
-        } else {
-            part_of
-                .get(b.file.as_str())
-                .map(|m| m.to_string())
-                .unwrap_or_default()
-        };
-        format!("({module}::{})", b.name)
-    };
+    let qualified = |b: &Listed| -> String { format!("({}::{})", module_of(b), b.name) };
 
     let mut src_files: BTreeMap<String, Vec<u8>> = BTreeMap::new();
     let mut entries: BTreeMap<String, Library> = BTreeMap::new();
@@ -295,22 +290,19 @@ pub fn write(
         );
     }
     let mut home: BTreeMap<String, Vec<u8>> = BTreeMap::new();
-    let mut own_parts: BTreeSet<String> = BTreeSet::new();
-    for p in embedding
-        .parts
-        .iter()
-        .filter(|p| !embedding.library.contains(&p.module))
-    {
-        let file = p
+    let mut own_modules: BTreeSet<String> = BTreeSet::new();
+    for b in bodies.iter().filter(|b| !library(b)) {
+        let module = module_of(b);
+        let decl = decls.get(b.kappa.as_str()).copied().unwrap_or_default();
+        let file = b
             .file
             .strip_prefix(&format!("{}/", embedding.home))
-            .unwrap_or(&p.file);
-        home.insert(file.to_string(), p.text(Form::UorX).into_bytes());
-    }
-    for b in bodies.iter().filter(|b| !library(b)) {
-        if let Some(m) = part_of.get(b.file.as_str()) {
-            own_parts.insert(m.to_string());
-        }
+            .unwrap_or(&b.file);
+        home.insert(
+            file.to_string(),
+            frame(Form::UorX, &module, decl).into_bytes(),
+        );
+        own_modules.insert(module);
     }
 
     // The identity module.
@@ -388,7 +380,7 @@ pub fn write(
     let imports: BTreeSet<String> = entries
         .values()
         .map(|e| e.module.clone())
-        .chain(own_parts)
+        .chain(own_modules)
         .collect();
     let identity = format!("{prefix}Identity");
     let mut head = vec![MIR.to_string()];

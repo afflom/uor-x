@@ -46,14 +46,13 @@ fn the_core_bool_fixture_is_reproduced_byte_for_byte() {
     assert!(module.contains("\\useglossary{uorust.mir@1.0.0}\n\\importmodule{Mir}\n\\importmodule{Prelude}\n\\title{Embedded MIR bodies}\n"));
     assert!(module.contains("(ctor Mir::"));
     let committed = here.join("../fixtures/core-bool");
+    // UORust parts its bodies into modules (bodies.json names those files);
+    // the census is the same in both namings.
     if committed.is_dir() {
-        for file in ["bodies.json", "census.toml"] {
-            assert_eq!(
-                std::fs::read(out.join(file)).unwrap(),
-                std::fs::read(committed.join(file)).unwrap(),
-                "{file}"
-            );
-        }
+        assert_eq!(
+            std::fs::read(out.join("census.toml")).unwrap(),
+            std::fs::read(committed.join("census.toml")).unwrap(),
+        );
     }
 
     // uor-x's naming: the fixture, its modules under src/ and its JSON
@@ -61,18 +60,31 @@ fn the_core_bool_fixture_is_reproduced_byte_for_byte() {
     let src = work.join("src");
     let dir = work.join("core-bool");
     let written = uorx_mir::fixture::write(&embedding, &dumps, &src, &dir).unwrap();
-    assert_eq!((written.bodies, written.cases, written.library, written.unit), (4, 4, 0, false));
-    let part = std::fs::read_to_string(src.join("CoreMir/BoolPart0.lex.tex")).unwrap();
-    assert!(part.contains("\\useglossary{lexlean.std.nat@1.2.0}\n\\importmodule{Mir}\n\\importmodule{Prelude}\n\\title{Natural number addition}\n"));
+    assert_eq!(
+        (written.bodies, written.cases, written.library, written.unit),
+        (4, 4, 0, false)
+    );
+    // Each body is a module of its own, named by its κ under the crate's home.
+    let listed: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("bodies.json")).unwrap()).unwrap();
+    let file = listed[0]["file"].as_str().unwrap().to_string();
+    let name = listed[0]["name"].as_str().unwrap();
+    let module = format!("CoreMir.{}{}", name[..1].to_uppercase(), &name[1..]);
+    assert_eq!(file, format!("{}.lex.tex", module.replace('.', "/")));
+    let part = std::fs::read_to_string(src.join(&file)).unwrap();
+    assert!(part.contains("\\useglossary{lexlean.std.nat@1.2.0}\n\\importmodule{Mir}\n\\title{Natural number addition}\n"));
     assert!(!part.contains("uorust.mir"));
     let identity = std::fs::read_to_string(src.join("CoreBoolIdentity.lex.tex")).unwrap();
-    assert!(identity.contains("\\importmodule{CoreMir.BoolPart0}\n"));
+    assert!(identity.contains(&format!("\\importmodule{{{module}}}\n")));
     assert!(!identity.contains("\\importmodule{Natives}"));
     assert!(identity.contains("  name: case3x0,\n"));
     assert!(!identity.contains("theorem{"));
     let fixture: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(dir.join("fixture.json")).unwrap()).unwrap();
-    assert_eq!(fixture, serde_json::json!({"name": "core-bool", "module": "CoreBool"}));
+    assert_eq!(
+        fixture,
+        serde_json::json!({"name": "core-bool", "module": "CoreBool"})
+    );
     let cases: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(dir.join("cases.json")).unwrap()).unwrap();
     assert_eq!(cases[0]["theorem"], "same0x0");
@@ -80,7 +92,7 @@ fn the_core_bool_fixture_is_reproduced_byte_for_byte() {
     assert_eq!(cases[0]["arguments"], "args0x0");
     let package = here.join("..");
     if committed.is_dir() {
-        for file in ["CoreMir/BoolPart0.lex.tex", "CoreBoolIdentity.lex.tex"] {
+        for file in [file.as_str(), "CoreBoolIdentity.lex.tex"] {
             assert_eq!(
                 std::fs::read(src.join(file)).unwrap(),
                 std::fs::read(package.join("src").join(file)).unwrap(),

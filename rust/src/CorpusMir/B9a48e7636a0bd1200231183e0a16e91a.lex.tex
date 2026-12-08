@@ -1,0 +1,14 @@
+\begin{lexlean}{CorpusMir.B9a48e7636a0bd1200231183e0a16e91a}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Mir}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: b9a48e7636a0bd1200231183e0a16e91a,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "pick", arity := 3, locals := (prim append (cons (ctor Mir::Ty.int 16 false) (cons (ctor Mir::Ty.boolean) (nil Mir::Ty))) (cons (ctor Mir::Ty.int 16 false) (cons (ctor Mir::Ty.int 16 false) (cons (ctor Mir::Ty.boolean) (nil Mir::Ty)))) : (List Mir::Ty)), blocks := (prim append (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.marker "StatementKind::StorageLive") (cons (ctor Mir::Statement.assign (record Mir::Place {base := 4, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.value (ctor Mir::Operand.copy (record Mir::Place {base := 1, projection := (nil Mir::Proj)})))) (nil Mir::Statement))), terminator := (ctor Mir::Terminator.switch (ctor Mir::Operand.move (record Mir::Place {base := 4, projection := (nil Mir::Proj)})) (cons (record Mir::Arm {value := 0, target := 2}) (nil Mir::Arm)) 1)}) (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.assign (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.value (ctor Mir::Operand.copy (record Mir::Place {base := 2, projection := (nil Mir::Proj)})))) (nil Mir::Statement)), terminator := (ctor Mir::Terminator.jump 3)}) (nil Mir::Block))) (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.assign (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.value (ctor Mir::Operand.copy (record Mir::Place {base := 3, projection := (nil Mir::Proj)})))) (nil Mir::Statement)), terminator := (ctor Mir::Terminator.jump 3)}) (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.marker "StatementKind::StorageDead") (nil Mir::Statement)), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))) : (List Mir::Block)), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+\end{semanticmodule}
+\end{lexlean}

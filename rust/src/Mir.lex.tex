@@ -1,7 +1,7 @@
 \begin{lexlean}{Mir}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{Prelude}
+\importmodule{UorXCore.Float}
 \title{Natural number addition}
 \begin{semanticmodule}
 inductive{
@@ -939,17 +939,17 @@ definition{
   parameters: [e : Nat, m : Nat, op : BinOp, x : Nat, y : Nat],
   result: Evaluated,
   body: (match op
-    | BinOp.add => (ctor Evaluated.found (floatValue e m (Prelude::floatAdd e m x y)))
+    | BinOp.add => (ctor Evaluated.found (floatValue e m (UorXCore.Float::floatAdd e m x y)))
     | BinOp.addUnchecked => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
     | BinOp.addWithOverflow => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
-    | BinOp.sub => (ctor Evaluated.found (floatValue e m (Prelude::floatSub e m x y)))
+    | BinOp.sub => (ctor Evaluated.found (floatValue e m (UorXCore.Float::floatSub e m x y)))
     | BinOp.subUnchecked => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
     | BinOp.subWithOverflow => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
-    | BinOp.mul => (ctor Evaluated.found (floatValue e m (Prelude::floatMul e m x y)))
+    | BinOp.mul => (ctor Evaluated.found (floatValue e m (UorXCore.Float::floatMul e m x y)))
     | BinOp.mulUnchecked => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
     | BinOp.mulWithOverflow => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
-    | BinOp.div => (ctor Evaluated.found (floatValue e m (Prelude::floatDiv e m x y)))
-    | BinOp.rem => (ctor Evaluated.found (floatValue e m (Prelude::floatRem e m x y)))
+    | BinOp.div => (ctor Evaluated.found (floatValue e m (UorXCore.Float::floatDiv e m x y)))
+    | BinOp.rem => (ctor Evaluated.found (floatValue e m (UorXCore.Float::floatRem e m x y)))
     | BinOp.bitXor => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
     | BinOp.bitAnd => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
     | BinOp.bitOr => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
@@ -957,12 +957,12 @@ definition{
     | BinOp.shlUnchecked => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
     | BinOp.shr => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
     | BinOp.shrUnchecked => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
-    | BinOp.eq => (ctor Evaluated.found (ctor Value.boolean (Prelude::floatEq e m x y)))
-    | BinOp.lt => (ctor Evaluated.found (ctor Value.boolean (Prelude::floatLt e m x y)))
-    | BinOp.le => (ctor Evaluated.found (ctor Value.boolean (Prelude::floatLe e m x y)))
-    | BinOp.ne => (ctor Evaluated.found (ctor Value.boolean (Prelude::floatNe e m x y)))
-    | BinOp.ge => (ctor Evaluated.found (ctor Value.boolean (Prelude::floatGe e m x y)))
-    | BinOp.gt => (ctor Evaluated.found (ctor Value.boolean (Prelude::floatGt e m x y)))
+    | BinOp.eq => (ctor Evaluated.found (ctor Value.boolean (UorXCore.Float::floatEq e m x y)))
+    | BinOp.lt => (ctor Evaluated.found (ctor Value.boolean (UorXCore.Float::floatLt e m x y)))
+    | BinOp.le => (ctor Evaluated.found (ctor Value.boolean (UorXCore.Float::floatLe e m x y)))
+    | BinOp.ne => (ctor Evaluated.found (ctor Value.boolean (UorXCore.Float::floatNe e m x y)))
+    | BinOp.ge => (ctor Evaluated.found (ctor Value.boolean (UorXCore.Float::floatGe e m x y)))
+    | BinOp.gt => (ctor Evaluated.found (ctor Value.boolean (UorXCore.Float::floatGt e m x y)))
     | BinOp.cmp => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison"))
     | BinOp.offset => (ctor Evaluated.stop (ctor Outcome.undefined "BinOp on floats other than arithmetic or a comparison")))
 }
@@ -979,17 +979,17 @@ definition{
         | Ty.boolean => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read"))
         | Ty.character => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read"))
         | Ty.unit => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read"))
-        | Ty.float e m => (ctor Evaluated.found (floatValue e m (if sgn then (Prelude::floatOfInt e m width x) else (Prelude::floatOfNat e m x))))
+        | Ty.float e m => (ctor Evaluated.found (floatValue e m (if sgn then (UorXCore.Float::floatOfInt e m width x) else (UorXCore.Float::floatOfNat e m x))))
         | Ty.other printed => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read")))
       | Ty.boolean => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read"))
       | Ty.character => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read"))
       | Ty.unit => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read"))
       | Ty.float se sm => (match target
-        | Ty.int bits signed => (ctor Evaluated.found (ctor Value.int bits signed (if signed then (Prelude::floatToInt se sm bits x) else (Prelude::floatToNat se sm bits x))))
+        | Ty.int bits signed => (ctor Evaluated.found (ctor Value.int bits signed (if signed then (UorXCore.Float::floatToInt se sm bits x) else (UorXCore.Float::floatToNat se sm bits x))))
         | Ty.boolean => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read"))
         | Ty.character => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read"))
         | Ty.unit => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read"))
-        | Ty.float e m => (ctor Evaluated.found (floatValue e m (Prelude::floatConvert e m se sm x)))
+        | Ty.float e m => (ctor Evaluated.found (floatValue e m (UorXCore.Float::floatConvert e m se sm x)))
         | Ty.other printed => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read")))
       | Ty.other printed => (ctor Evaluated.stop (ctor Outcome.undefined "a numeric cast the embedding does not read"))))
 }
@@ -998,7 +998,7 @@ definition{
   name: floatUnchecked,
   parameters: [e : Nat, m : Nat, bits : Nat, signed : Bool, x : Nat],
   result: Evaluated,
-  body: (if (Prelude::floatIsFinite e m x) then (let mag : Nat := (Prelude::floatToNat e m (bits + 1) (Prelude::floatAbs e m x)); (let half : Nat := (Prelude::floatPow2 (prim subtract bits 1 : Nat)); (let fits : Bool := (if (Prelude::floatNegative e m x) then (if signed then (mag <=? half) else (mag =? 0)) else (if signed then (mag <? half) else (mag <? (Prelude::floatPow2 bits)))); (if fits then (ctor Evaluated.found (ctor Value.int bits signed (if signed then (Prelude::floatToInt e m bits x) else (Prelude::floatToNat e m bits x)))) else (ctor Evaluated.stop (ctor Outcome.ub "a float_to_int_unchecked of a value out of its integer's range")))))) else (ctor Evaluated.stop (ctor Outcome.ub "a float_to_int_unchecked of a value that is not finite")))
+  body: (if (UorXCore.Float::floatIsFinite e m x) then (let mag : Nat := (UorXCore.Float::floatToNat e m (bits + 1) (UorXCore.Float::floatAbs e m x)); (let half : Nat := (UorXCore.Float::floatPow2 (prim subtract bits 1 : Nat)); (let fits : Bool := (if (UorXCore.Float::floatNegative e m x) then (if signed then (mag <=? half) else (mag =? 0)) else (if signed then (mag <? half) else (mag <? (UorXCore.Float::floatPow2 bits)))); (if fits then (ctor Evaluated.found (ctor Value.int bits signed (if signed then (UorXCore.Float::floatToInt e m bits x) else (UorXCore.Float::floatToNat e m bits x)))) else (ctor Evaluated.stop (ctor Outcome.ub "a float_to_int_unchecked of a value out of its integer's range")))))) else (ctor Evaluated.stop (ctor Outcome.ub "a float_to_int_unchecked of a value that is not finite")))
 }
 
 definition{
@@ -1598,7 +1598,7 @@ definition{
       | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
       | Evaluated.found a => (match (floatBitsOf a)
         | Option.none => (ctor Evaluated.stop (ctor Outcome.ub "a float operation on a value that is not a float"))
-        | Option.some x => (ctor Evaluated.found (floatValue e m (Prelude::floatNeg e m x)))))
+        | Option.some x => (ctor Evaluated.found (floatValue e m (UorXCore.Float::floatNeg e m x)))))
     | Rvalue.numeric source target inner => (match (evalOperand program frames inner)
       | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
       | Evaluated.found a => (evalNumeric source target a))
@@ -3443,15 +3443,15 @@ definition{
     | List.nil => (ctor Option.none [Nat])
     | List.cons a rest => (match (floatBitsOf a)
       | Option.none => (ctor Option.none [Nat])
-      | Option.some x => (if (prim equal op "fabs" : Bool) then (ctor Option.some [Nat] (Prelude::floatAbs e m x)) else (if (prim equal op "sqrt" : Bool) then (ctor Option.some [Nat] (Prelude::floatSqrt e m x)) else (if (prim equal op "trunc" : Bool) then (ctor Option.some [Nat] (Prelude::floatTrunc e m x)) else (if (prim equal op "floor" : Bool) then (ctor Option.some [Nat] (Prelude::floatFloor e m x)) else (if (prim equal op "ceil" : Bool) then (ctor Option.some [Nat] (Prelude::floatCeil e m x)) else (if (prim equal op "round" : Bool) then (ctor Option.some [Nat] (Prelude::floatRoundHalfAway e m x)) else (if (prim equal op "round_ties_even" : Bool) then (ctor Option.some [Nat] (Prelude::floatRoundTiesEven e m x)) else (match rest
+      | Option.some x => (if (prim equal op "fabs" : Bool) then (ctor Option.some [Nat] (UorXCore.Float::floatAbs e m x)) else (if (prim equal op "sqrt" : Bool) then (ctor Option.some [Nat] (UorXCore.Float::floatSqrt e m x)) else (if (prim equal op "trunc" : Bool) then (ctor Option.some [Nat] (UorXCore.Float::floatTrunc e m x)) else (if (prim equal op "floor" : Bool) then (ctor Option.some [Nat] (UorXCore.Float::floatFloor e m x)) else (if (prim equal op "ceil" : Bool) then (ctor Option.some [Nat] (UorXCore.Float::floatCeil e m x)) else (if (prim equal op "round" : Bool) then (ctor Option.some [Nat] (UorXCore.Float::floatRoundHalfAway e m x)) else (if (prim equal op "round_ties_even" : Bool) then (ctor Option.some [Nat] (UorXCore.Float::floatRoundTiesEven e m x)) else (match rest
         | List.nil => (ctor Option.none [Nat])
         | List.cons b more => (match (floatBitsOf b)
           | Option.none => (ctor Option.none [Nat])
-          | Option.some y => (if (prim equal op "copysign" : Bool) then (ctor Option.some [Nat] (Prelude::floatCopySign e m x y)) else (if (prim equal op "fadd_algebraic" : Bool) then (ctor Option.some [Nat] (Prelude::floatAdd e m x y)) else (if (prim equal op "fsub_algebraic" : Bool) then (ctor Option.some [Nat] (Prelude::floatSub e m x y)) else (if (prim equal op "fmul_algebraic" : Bool) then (ctor Option.some [Nat] (Prelude::floatMul e m x y)) else (if (prim equal op "fdiv_algebraic" : Bool) then (ctor Option.some [Nat] (Prelude::floatDiv e m x y)) else (if (prim equal op "frem_algebraic" : Bool) then (ctor Option.some [Nat] (Prelude::floatRem e m x y)) else (match more
+          | Option.some y => (if (prim equal op "copysign" : Bool) then (ctor Option.some [Nat] (UorXCore.Float::floatCopySign e m x y)) else (if (prim equal op "fadd_algebraic" : Bool) then (ctor Option.some [Nat] (UorXCore.Float::floatAdd e m x y)) else (if (prim equal op "fsub_algebraic" : Bool) then (ctor Option.some [Nat] (UorXCore.Float::floatSub e m x y)) else (if (prim equal op "fmul_algebraic" : Bool) then (ctor Option.some [Nat] (UorXCore.Float::floatMul e m x y)) else (if (prim equal op "fdiv_algebraic" : Bool) then (ctor Option.some [Nat] (UorXCore.Float::floatDiv e m x y)) else (if (prim equal op "frem_algebraic" : Bool) then (ctor Option.some [Nat] (UorXCore.Float::floatRem e m x y)) else (match more
             | List.nil => (ctor Option.none [Nat])
             | List.cons c others => (match (floatBitsOf c)
               | Option.none => (ctor Option.none [Nat])
-              | Option.some z => (if (prim equal op "fma" : Bool) then (ctor Option.some [Nat] (Prelude::floatFma e m x y z)) else (ctor Option.none [Nat])))))))))))))))))))))
+              | Option.some z => (if (prim equal op "fma" : Bool) then (ctor Option.some [Nat] (UorXCore.Float::floatFma e m x y z)) else (ctor Option.none [Nat])))))))))))))))))))))
 }
 
 definition{

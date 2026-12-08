@@ -2,7 +2,9 @@
 
 use sha2::{Digest, Sha256};
 
-/// The largest LexLean module the projection writes (`project.rs`).
+/// The largest LexLean module UORust's projection writes (`project.rs`): the
+/// size its form (`--uorust`) parts a module's bodies by. uor-x's form writes
+/// each body as a module of its own.
 pub(crate) const MAX_FILE_BYTES: usize = 4_194_304;
 
 /// The SHA-256 of `bytes`, lowercase hex.

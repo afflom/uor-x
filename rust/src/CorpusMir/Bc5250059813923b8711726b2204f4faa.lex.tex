@@ -1,0 +1,14 @@
+\begin{lexlean}{CorpusMir.Bc5250059813923b8711726b2204f4faa}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Mir}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: bc5250059813923b8711726b2204f4faa,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "to_float_and_back", arity := 1, locals := (prim append (cons (ctor Mir::Ty.int 32 false) (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty))) (cons (ctor Mir::Ty.float 11 52) (cons (ctor Mir::Ty.float 11 52) (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty)))) : (List Mir::Ty)), blocks := (cons (record Mir::Block {statements := (prim append (prim append (cons (ctor Mir::Statement.marker "StatementKind::StorageLive") (cons (ctor Mir::Statement.marker "StatementKind::StorageLive") (nil Mir::Statement))) (cons (ctor Mir::Statement.marker "StatementKind::StorageLive") (cons (ctor Mir::Statement.assign (record Mir::Place {base := 4, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.value (ctor Mir::Operand.copy (record Mir::Place {base := 1, projection := (nil Mir::Proj)})))) (cons (ctor Mir::Statement.assign (record Mir::Place {base := 3, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.numeric (ctor Mir::Ty.int 32 false) (ctor Mir::Ty.float 11 52) (ctor Mir::Operand.move (record Mir::Place {base := 4, projection := (nil Mir::Proj)})))) (nil Mir::Statement)))) : (List Mir::Statement)) (prim append (cons (ctor Mir::Statement.marker "StatementKind::StorageDead") (cons (ctor Mir::Statement.assign (record Mir::Place {base := 2, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.floatBinary 11 52 (ctor Mir::BinOp.mul) (ctor Mir::Operand.move (record Mir::Place {base := 3, projection := (nil Mir::Proj)})) (ctor Mir::Operand.constant (ctor Mir::Const.int 64 false 4609434218613702656)))) (nil Mir::Statement))) (cons (ctor Mir::Statement.marker "StatementKind::StorageDead") (cons (ctor Mir::Statement.assign (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.numeric (ctor Mir::Ty.float 11 52) (ctor Mir::Ty.int 32 false) (ctor Mir::Operand.move (record Mir::Place {base := 2, projection := (nil Mir::Proj)})))) (cons (ctor Mir::Statement.marker "StatementKind::StorageDead") (nil Mir::Statement)))) : (List Mir::Statement)) : (List Mir::Statement)), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block)), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+\end{semanticmodule}
+\end{lexlean}

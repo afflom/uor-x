@@ -1,0 +1,14 @@
+\begin{lexlean}{AcceptMir.Bb9172b4eb274d82bc72c0edf3a0b41a6}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Mir}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: bb9172b4eb274d82bc72c0edf3a0b41a6,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "tests::share_by_zero", arity := 0, locals := (cons (ctor Mir::Ty.unit) (cons (ctor Mir::Ty.int 32 false) (nil Mir::Ty))), blocks := (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.marker "StatementKind::StorageLive") (nil Mir::Statement)), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 1, projection := (nil Mir::Proj)}) (ctor Mir::Callee.body "share") (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 1)) (cons (ctor Mir::Operand.constant (ctor Mir::Const.int 32 false 0)) (nil Mir::Operand))) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.marker "StatementKind::StorageDead") (cons (ctor Mir::Statement.assign (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.value (ctor Mir::Operand.constant (ctor Mir::Const.unit)))) (nil Mir::Statement))), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+\end{semanticmodule}
+\end{lexlean}

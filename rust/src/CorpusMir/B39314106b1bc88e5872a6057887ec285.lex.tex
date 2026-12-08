@@ -1,0 +1,14 @@
+\begin{lexlean}{CorpusMir.B39314106b1bc88e5872a6057887ec285}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Mir}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: b39314106b1bc88e5872a6057887ec285,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "is_digit", arity := 1, locals := (prim append (cons (ctor Mir::Ty.boolean) (cons (ctor Mir::Ty.character) (nil Mir::Ty))) (cons (ctor Mir::Ty.boolean) (cons (ctor Mir::Ty.boolean) (nil Mir::Ty))) : (List Mir::Ty)), blocks := (prim append (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.marker "StatementKind::PlaceMention") (cons (ctor Mir::Statement.assign (record Mir::Place {base := 2, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.binary (ctor Mir::BinOp.le) (ctor Mir::Operand.constant (ctor Mir::Const.character 48)) (ctor Mir::Operand.copy (record Mir::Place {base := 1, projection := (nil Mir::Proj)})))) (nil Mir::Statement))), terminator := (ctor Mir::Terminator.switch (ctor Mir::Operand.move (record Mir::Place {base := 2, projection := (nil Mir::Proj)})) (cons (record Mir::Arm {value := 0, target := 1}) (nil Mir::Arm)) 3)}) (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.assign (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.value (ctor Mir::Operand.constant (ctor Mir::Const.boolean false)))) (nil Mir::Statement)), terminator := (ctor Mir::Terminator.jump 4)}) (nil Mir::Block))) (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.assign (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.value (ctor Mir::Operand.constant (ctor Mir::Const.boolean true)))) (nil Mir::Statement)), terminator := (ctor Mir::Terminator.jump 4)}) (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.assign (record Mir::Place {base := 3, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.binary (ctor Mir::BinOp.le) (ctor Mir::Operand.copy (record Mir::Place {base := 1, projection := (nil Mir::Proj)})) (ctor Mir::Operand.constant (ctor Mir::Const.character 57)))) (nil Mir::Statement)), terminator := (ctor Mir::Terminator.switch (ctor Mir::Operand.move (record Mir::Place {base := 3, projection := (nil Mir::Proj)})) (cons (record Mir::Arm {value := 0, target := 1}) (nil Mir::Arm)) 2)}) (cons (record Mir::Block {statements := (nil Mir::Statement), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block)))) : (List Mir::Block)), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+\end{semanticmodule}
+\end{lexlean}

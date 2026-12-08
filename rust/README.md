@@ -4,8 +4,7 @@ Rust enters as MIR (rustc's typed, lowered IR) and is lowered into `core`.
 
 | Module | What it is |
 | --- | --- |
-| `UorXRust.Mir` | UORust's `Mir.lex.tex` (f4332bf), unchanged but for its title and glossary: the MIR syntax datatype and UORust's own fuelled evaluator, kept as the reference the lowering is checked against, and as the home of Rust's own semantics (layouts, byte encodings, transmutes, intrinsics, exposed provenance, constant pinning). |
-| `UorXRust.Prelude` | UORust's lifted-text and float prelude, which `Mir` imports. Its float half is also `UorXCore.Float`. |
+| `UorXRust.Mir` | UORust's `Mir.lex.tex` (f4332bf), adapted to uor-x (fuel only in the run, worklists bounded by their data, widths from the program, floats from `UorXCore.Float`): the MIR syntax datatype and UORust's own fuelled evaluator, kept as the reference the lowering is checked against, and as the home of Rust's own semantics (layouts, byte encodings, transmutes, intrinsics, exposed provenance, constant pinning). |
 | `UorXRust.Lower` | `lower : Mir.Program -> UorXCore.Syntax.Program`, total by structural recursion. Language-neutral MIR forms become core constructs; the Rust-specific ones become `native "rust.step"`. |
 | `UorXRust.Natives` | `natives mir call : Native`, Rust's answer to a core `Outcome.native` stop (first-order, and reading no fuel); `rustStep`, one step of Rust: core's `stepStore`, with a native stop answered at once; `runWith` and `runRust`, the run over that step; `observe` (core outcome back to a MIR outcome; a `uor.load` effect reads as `unlinked path`) and `evaluate`, the MIR evaluator through core; `continueLoad fuel mir program body store`, the answer to `uor.load [text path]`: the `Mir.Body` from the store joins both programs and the run goes on. A Mir step inside a native that misses a body stops with `uor.load` too. |
 | `UorXRust.Testing` | `runOne`, `runTests` and `failing`: a unit's `#[test]`s (`Structure.Test`) run through `runRust`, read by `UorXCore.Census.passes`; the records `Case` (name, body, arguments) and `Fixture` (name, program, cases, tests) that list the fixtures. |
@@ -69,7 +68,7 @@ passes is in `<Mod>Theorems` (see `fixtures/REPORT.md`, accept).
 It writes the modules straight into `src/` and the fixture's data into
 `fixtures/<fx>/`; nothing reads module text back.
 
-* `src/<Mod>Mir/`: the crate's own bodies.
+* `src/<Mod>Mir/B<hex>.lex.tex`: one module per body of the crate, named by its κ.
 * `src/RustLibrary/B<hex>.lex.tex`: one module per library body (below).
 * `src/<Mod>Identity.lex.tex`: `program` (every body), `own` (the crate's),
   `cases` (the crate's bodies and the case bodies), and per case its
@@ -102,8 +101,8 @@ byte.
 Like Verdant Engine's own split configs, the package has three LexLean
 projects over the same `src/`:
 
-* `lexlean.toml`, the model: `Mir`, `Prelude`, `Lower`, `Natives`,
-  `Testing`, `Smoke`. Its only theorems are `Smoke`'s; `lexlean verify`
+* `lexlean.toml`, the model: `Mir`, `Lower`, `Natives`, `Testing`,
+  `Smoke` (every module no fixture's data names as written for it). Its only theorems are `Smoke`'s; `lexlean verify`
   takes under a minute.
 * `laws.lexlean.toml`, the model and `RustLaws`: `runWithIsDrive` (Rust's
   run is core's `Laws.drive` over `rustStep`) and `moreFuelKeepsRustsOutcome`
@@ -157,9 +156,7 @@ library bodies load from the κ store as the run asks. The units' definitions
 are printed from LexLean's snapshot of the fixtures project, and LexLean reads
 each answer back (`app/host/unit.mjs`, `app/host/model.mjs`). A body is data: a
 float literal is its bit pattern, correctly rounded as IEEE 754 defines it,
-which the front end computes (`frontend/src/mir/float.rs`), and long
-lists are balanced `prim append` trees, since LexLean reads a module as JSON
-and bounds its nesting. It exits 1 when any case differs from the tally or a
+which the front end computes (`frontend/src/mir/float.rs`). It exits 1 when any case differs from the tally or a
 unit traps. A unit's own tests (`fixtures/<fx>/structure.json`) run with
 them, each expecting a panic or not, and each must pass exactly when the
 tally's does. All 208 identity cases and accept's 6 unit tests give the
@@ -183,9 +180,9 @@ Every bound comes from the input or from a named, typed source:
   `uorx-mir dump` records rustc's target and the build's flags in
   `target.toml`, and `embed` carries them to `vectors.json` as `program`.
   `embed` refuses dumps that record no data layout.
-* Widths Rust itself fixes are named: `Mir.bitCountWidth` (ctpop, ctlz,
-  cttz return u32), `Mir.compareBytesWidth` (compare_bytes returns i32).
-  Lowered generic keys take the program's `pointerWidth`.
+* An intrinsic's result width is its signature's: ctpop, ctlz, cttz and
+  compare_bytes write an integer as wide as the local the call writes
+  (`Mir.resultWidth`). Lowered generic keys take the program's `pointerWidth`.
 * LexLean's `[limits]` are the widest values LexLean reads (an i64), written by
   `../tools/project.py` from the project `lexlean init` makes: no scope is
   bounded by a size of ours.

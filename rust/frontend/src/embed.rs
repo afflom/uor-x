@@ -3759,15 +3759,18 @@ pub(crate) const GLOSSARIES: &str =
     "\\useglossary{lexlean.std.bool@1.2.0}\n\\useglossary{lexlean.std.nat@1.2.0}\n";
 
 /// A body module: `decls` framed as module `name`, importing the datatype's
-/// module and the prelude, in `form`'s naming.
+/// module, in `form`'s naming. UORust's frame imports its prelude too.
 pub(crate) fn frame(form: Form, name: &str, decls: &str) -> String {
-    let (glossary, title) = match form {
-        Form::Uorust => ("\\useglossary{uorust.mir@1.0.0}\n", "Embedded MIR bodies"),
-        Form::UorX => ("", UORX_TITLE),
+    let (glossary, prelude, title) = match form {
+        Form::Uorust => (
+            "\\useglossary{uorust.mir@1.0.0}\n",
+            format!("\\importmodule{{{}}}\n", crate::lift::PRELUDE),
+            "Embedded MIR bodies",
+        ),
+        Form::UorX => ("", String::new(), UORX_TITLE),
     };
-    let prelude = crate::lift::PRELUDE;
     format!(
-        "\\begin{{lexlean}}{{{name}}}\n{GLOSSARIES}{glossary}\\importmodule{{{MIR}}}\n\\importmodule{{{prelude}}}\n\
+        "\\begin{{lexlean}}{{{name}}}\n{GLOSSARIES}{glossary}\\importmodule{{{MIR}}}\n{prelude}\
          \\title{{{title}}}\n\\begin{{semanticmodule}}\n{decls}\n\\end{{semanticmodule}}\n\\end{{lexlean}}\n"
     )
 }
@@ -3777,14 +3780,13 @@ pub(crate) fn definition(name: &str, result: &str, body: &str) -> String {
     format!("definition{{\n  name: {name},\n  parameters: [],\n  result: {result},\n  body: {body}\n}}")
 }
 
-/// One part of a body module: the module it is (`{Crate}Mir.{Module}PartK`),
-/// its file, the dumps' module its bodies come from, and its definitions
-/// with each body's κ.
+/// One part of a body module in UORust's form: the module it is
+/// (`{Crate}Mir.{Module}PartK`), its file and its definitions with each
+/// body's κ.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Part {
     pub(crate) name: String,
     pub(crate) file: String,
-    pub(crate) module: String,
     pub(crate) decls: Vec<(String, String)>,
 }
 
@@ -3837,7 +3839,6 @@ pub(crate) fn embed_project(
             out.push(Part {
                 name: name(k),
                 file: format!("{crate_pascal}/{pascal}Part{k}.lex.tex"),
-                module: module.clone(),
                 decls,
             });
         }

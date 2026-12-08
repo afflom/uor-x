@@ -13,7 +13,7 @@
     {
       "path": "through_raw",
       "name": "b84009cc3df66c77b4ded77a55f962be7",
-      "file": "WalkMir/CratePart0.lex.tex",
+      "file": "WalkMir/B84009cc3df66c77b4ded77a55f962be7.lex.tex",
       "args": [
         "u32"
       ],
@@ -34,7 +34,7 @@
     {
       "path": "split",
       "name": "ba2d8dbc6506bc98bb8d31cbb0a44a5cd",
-      "file": "WalkMir/CratePart0.lex.tex",
+      "file": "WalkMir/Ba2d8dbc6506bc98bb8d31cbb0a44a5cd.lex.tex",
       "args": [
         "u32"
       ],
@@ -55,7 +55,7 @@
     {
       "path": "above::promoted[0]",
       "name": "be33f54f75e21bf3a2982957086d198d3",
-      "file": "WalkMir/CratePart0.lex.tex",
+      "file": "WalkMir/Be33f54f75e21bf3a2982957086d198d3.lex.tex",
       "args": [],
       "result": "&u32",
       "bound": [],
@@ -66,7 +66,7 @@
     {
       "path": "largest::promoted[0]",
       "name": "bec4464c3c8f8f48dcf8ceed024a558c4",
-      "file": "WalkMir/CratePart0.lex.tex",
+      "file": "WalkMir/Bec4464c3c8f8f48dcf8ceed024a558c4.lex.tex",
       "args": [],
       "result": "&u32",
       "bound": [],

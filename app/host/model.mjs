@@ -118,7 +118,7 @@ export function substitute(snapshot, from, to) {
   return { ...snapshot, modules: snapshot.modules.filter((m) => m.name !== from && m.name !== to).concat([renamed]) };
 }
 
-/** Whether module `name` is `wanted` or inside it (`Mir` holds `Mir.CratePart0`). */
+/** Whether module `name` is `wanted` or inside it (`AcceptMir` holds `AcceptMir.B<hex>`). */
 const within = (name, wanted) => name === wanted || name.startsWith(wanted + ".");
 
 /**

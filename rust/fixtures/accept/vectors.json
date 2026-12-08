@@ -13,7 +13,7 @@
     {
       "path": "add",
       "name": "b10907e7daf2ea4681fae447e650528cf",
-      "file": "AcceptMir/CratePart0.lex.tex",
+      "file": "AcceptMir/B10907e7daf2ea4681fae447e650528cf.lex.tex",
       "args": [
         "u32",
         "u32"
@@ -38,7 +38,7 @@
     {
       "path": "add_overflows",
       "name": "b2d50a19f857b0a4599680bb786b84f15",
-      "file": "AcceptMir/CratePart0.lex.tex",
+      "file": "AcceptMir/B2d50a19f857b0a4599680bb786b84f15.lex.tex",
       "args": [],
       "result": "()",
       "bound": [],
@@ -49,7 +49,7 @@
     {
       "path": "share",
       "name": "b36fb508094deeabde97417f5e3158dc5",
-      "file": "AcceptMir/CratePart0.lex.tex",
+      "file": "AcceptMir/B36fb508094deeabde97417f5e3158dc5.lex.tex",
       "args": [
         "u32",
         "u32"
@@ -74,7 +74,7 @@
     {
       "path": "fib",
       "name": "b48fc385a5e8578a5e777beab051cdc47",
-      "file": "AcceptMir/CratePart0.lex.tex",
+      "file": "AcceptMir/B48fc385a5e8578a5e777beab051cdc47.lex.tex",
       "args": [
         "u32"
       ],
@@ -95,7 +95,7 @@
     {
       "path": "clamp_sub",
       "name": "b788ff0583e011a7a856176ccb87a09fc",
-      "file": "AcceptMir/CratePart0.lex.tex",
+      "file": "AcceptMir/B788ff0583e011a7a856176ccb87a09fc.lex.tex",
       "args": [
         "u8",
         "u8"
@@ -120,7 +120,7 @@
     {
       "path": "adds_small",
       "name": "bcef88b67e3208fb2fb60226795b47410",
-      "file": "AcceptMir/CratePart0.lex.tex",
+      "file": "AcceptMir/Bcef88b67e3208fb2fb60226795b47410.lex.tex",
       "args": [],
       "result": "()",
       "bound": [],
@@ -131,7 +131,7 @@
     {
       "path": "tests::fib_ten",
       "name": "b24d801b921a58382ba883fbe4ccdd720",
-      "file": "AcceptMir/TestsPart0.lex.tex",
+      "file": "AcceptMir/B24d801b921a58382ba883fbe4ccdd720.lex.tex",
       "args": [],
       "result": "()",
       "bound": [],
@@ -142,7 +142,7 @@
     {
       "path": "tests::shares_evenly",
       "name": "b69f101754adbee6013ce64106bd52427",
-      "file": "AcceptMir/TestsPart0.lex.tex",
+      "file": "AcceptMir/B69f101754adbee6013ce64106bd52427.lex.tex",
       "args": [],
       "result": "()",
       "bound": [],
@@ -153,7 +153,7 @@
     {
       "path": "tests::clamps",
       "name": "b7e9650abc0d5037a37008dcf377c52d4",
-      "file": "AcceptMir/TestsPart0.lex.tex",
+      "file": "AcceptMir/B7e9650abc0d5037a37008dcf377c52d4.lex.tex",
       "args": [],
       "result": "()",
       "bound": [],
@@ -164,7 +164,7 @@
     {
       "path": "tests::share_by_zero",
       "name": "bb9172b4eb274d82bc72c0edf3a0b41a6",
-      "file": "AcceptMir/TestsPart0.lex.tex",
+      "file": "AcceptMir/Bb9172b4eb274d82bc72c0edf3a0b41a6.lex.tex",
       "args": [],
       "result": "()",
       "bound": [],
@@ -175,7 +175,7 @@
     {
       "path": "tests::ignored",
       "name": "bff63623a2e3ae4b5f1964f48e3f9370f",
-      "file": "AcceptMir/TestsPart0.lex.tex",
+      "file": "AcceptMir/Bff63623a2e3ae4b5f1964f48e3f9370f.lex.tex",
       "args": [],
       "result": "()",
       "bound": [],
