@@ -1277,6 +1277,40 @@ definition{
 }
 
 definition{
+  name: decodeAtMoved,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (UorXRust.Mir::Moved * Nat)),
+  body: (match (App.Decode.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [(UorXRust.Mir::Moved * Nat)])
+      | Option.some tag => (if ((first tag) <? 1) then (match (decodeAtFrame source fuel (second tag))
+      | Option.none => (ctor Option.none [(UorXRust.Mir::Moved * Nat)])
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Moved * Nat)] ((ctor UorXRust.Mir::Moved.advanced (first r0)), (second r0)))) else (if ((first tag) <? 2) then (match (decodeAtFrame source fuel (second tag))
+      | Option.none => (ctor Option.none [(UorXRust.Mir::Moved * Nat)])
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Moved * Nat)] ((ctor UorXRust.Mir::Moved.jumped (first r0)), (second r0)))) else (if ((first tag) =? 2) then (match (decodeAtOutcome source fuel (second tag))
+      | Option.none => (ctor Option.none [(UorXRust.Mir::Moved * Nat)])
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Moved * Nat)] ((ctor UorXRust.Mir::Moved.stop (first r0)), (second r0)))) else (ctor Option.none [(UorXRust.Mir::Moved * Nat)]))))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtLoaded,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (UorXRust.Mir::Loaded * Nat)),
+  body: (match (App.Decode.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [(UorXRust.Mir::Loaded * Nat)])
+      | Option.some tag => (if ((first tag) <? 1) then (match (decodeAtFrame source fuel (second tag))
+      | Option.none => (ctor Option.none [(UorXRust.Mir::Loaded * Nat)])
+      | Option.some r0 => (match (decodeAtBlock source fuel (second r0))
+      | Option.none => (ctor Option.none [(UorXRust.Mir::Loaded * Nat)])
+      | Option.some r1 => (match (decodeAtListFrame source fuel (second r1))
+      | Option.none => (ctor Option.none [(UorXRust.Mir::Loaded * Nat)])
+      | Option.some r2 => (ctor Option.some [(UorXRust.Mir::Loaded * Nat)] ((ctor UorXRust.Mir::Loaded.found (first r0) (first r1) (first r2)), (second r2)))))) else (if ((first tag) =? 1) then (match (decodeAtOutcome source fuel (second tag))
+      | Option.none => (ctor Option.none [(UorXRust.Mir::Loaded * Nat)])
+      | Option.some r0 => (ctor Option.some [(UorXRust.Mir::Loaded * Nat)] ((ctor UorXRust.Mir::Loaded.stop (first r0)), (second r0)))) else (ctor Option.none [(UorXRust.Mir::Loaded * Nat)])))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
   name: decodeAtLocated,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (UorXRust.Mir::Located * Nat)),
@@ -1696,6 +1730,26 @@ definition{
   body: (let size : Nat := (prim length source : Nat); (match (decodeAtLocation source (size + 1) 0)
     | Option.none => (ctor Option.none [UorXRust.Mir::Location])
     | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXRust.Mir::Location] (first read)) else (ctor Option.none [UorXRust.Mir::Location])))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeMoved,
+  parameters: [source : Bytes],
+  result: (Option UorXRust.Mir::Moved),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtMoved source (size + 1) 0)
+    | Option.none => (ctor Option.none [UorXRust.Mir::Moved])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXRust.Mir::Moved] (first read)) else (ctor Option.none [UorXRust.Mir::Moved])))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeLoaded,
+  parameters: [source : Bytes],
+  result: (Option UorXRust.Mir::Loaded),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtLoaded source (size + 1) 0)
+    | Option.none => (ctor Option.none [UorXRust.Mir::Loaded])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXRust.Mir::Loaded] (first read)) else (ctor Option.none [UorXRust.Mir::Loaded])))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 

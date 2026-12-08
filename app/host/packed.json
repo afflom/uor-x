@@ -4698,6 +4698,98 @@
     ]
    ]
   },
+  "UorXRust.Mir::Moved": {
+   "constructors": [
+    [
+     "advanced",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Frame"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "jumped",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Frame"
+       },
+       "arguments": []
+      }
+     ]
+    ],
+    [
+     "stop",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Outcome"
+       },
+       "arguments": []
+      }
+     ]
+    ]
+   ]
+  },
+  "UorXRust.Mir::Loaded": {
+   "constructors": [
+    [
+     "found",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Frame"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Block"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "list",
+       "element": {
+        "kind": "named",
+        "member": {
+         "module": "UorXRust.Mir",
+         "name": "Frame"
+        },
+        "arguments": []
+       }
+      }
+     ]
+    ],
+    [
+     "stop",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXRust.Mir",
+        "name": "Outcome"
+       },
+       "arguments": []
+      }
+     ]
+    ]
+   ]
+  },
   "UorXRust.Mir::Located": {
    "constructors": [
     [
