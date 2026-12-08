@@ -17,6 +17,12 @@
 //            | {read: {column}}                    the column at the element index
 //            | {readAt: {column, map}}             the column at an index map, map {affine: {scale, offset}} | {rotate: {by}}
 //                                                  (index scale*i+offset, or i+by, both modulo the column's length)
+//                                                  | {gather: {column: indices}}: the index is the word `indices`
+//                                                  holds at the element index (read as `read` reads it), modulo the
+//                                                  column's length; a column with no elements reads zero. A backend
+//                                                  that runs gather says so with `gather: true` on its object;
+//                                                  execute.mjs writes a gather for any other backend as a table of
+//                                                  single-element reads (affine scale 0), which means the same.
 //            | {unary: {op, type, arg, target}}    an Op1 reading arg as `type`; convert and bitcast name `target`
 //            | {binary: {op, type, left, right}}   an Op2 reading both operands as `type`
 //            | {ternary: {op, type, a, b, c}}      fma (a*b+c, one rounding), or select (b where a is not zero, else c)
@@ -165,6 +171,7 @@ export function typeOf(expression, columns) {
     case "read":
     case "readAt":
       need(columns.has(e.column), `unknown column ${e.column}`);
+      if (e.map?.gather) need(columns.has(e.map.gather.column), `unknown index column ${e.map.gather.column}`);
       return columns.get(e.column);
     case "table": {
       typeOf(e.selector, columns);

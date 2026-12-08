@@ -1,0 +1,624 @@
+// The host executor: a lane rule (UorXLanes.Rule::Rule) run on a SIMD backend at the backend's own width.
+//
+// `execute(backend, rule, channels)` gives what `Run::run 0 rule channels` gives (lanes/src/Run.lex.tex), as the same
+// model-eval value, so a result compares byte for byte with the reference (reference.mjs). The host converts the
+// channels to columns (one per field of a cell, kernel.mjs), and every per-element step, from a kernel's sweep to a
+// tree level, is a block program (rule.mjs) the backend runs at its width with the caller's `take`. The host itself
+// only routes channels, slices or pads columns to a length, reads back a count or a flag that decides what runs next,
+// and converts values in and out.
+//
+// What a host channel is: { length, columns: Map field -> {type, bytes}, registers, args, replies, extras, operations,
+// plain }. `registers` and `args` bound the register and argument slots a cell can use, `replies` the register a
+// waiting lane's answer goes to; `extras` is the table of lanes' stacks and memories (entry 0: both empty) and
+// `operations` the table of effect names the `extra` and `operation` columns index; `plain` says every cell is known to
+// be `ok (word w)`, so a tree or a scan may use the IR's own reduce and scan.
+//
+// Every construct the rule language has is executed here except the ones that need lane memory or frames; those throw
+// kernel.mjs's NotLowered rather than give different bytes (see kernel.mjs kernelFacts and compileSweep).
+import { columnBytes, columnValues, elementBits } from "./rule.mjs";
+import { ctor, items, list } from "./value.mjs";
+import {
+  CELL, CELLS, FAULT, FAULTS, NotLowered, ONE, OUTCOME, OUTCOMES, PAD, Program, RAISING_SLOT, SLOT_FIELDS, STATUS, STATUSES,
+  VALUE, VALUES, VALUE_SLOT, ZERO, add, affineCell, and, argumentSlot, combine, compileSweep, ctorName, eq, faultCell,
+  field, gatherCell, irType, isConstant, isFailure, isLane, isOk, isOkWord, isOutcome, kernelFacts, laneIndex, le, letCell,
+  lt, not, num, or, outcomeCell, readCell, readKernel, registerSlot, select, selectCell, shiftRight, slotField,
+  unsigned, widthFor, widthOf, withoutLanes, wordOrFailure, wordSlot,
+} from "./kernel.mjs";
+
+export { NotLowered } from "./kernel.mjs";
+
+const FLAG = unsigned(1);
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Host channels.
+
+const emptyTables = () => ({ extras: [null], operations: [] });
+/** A channel of `length` pads. */
+const padChannel = (length) => ({ length, columns: new Map(), registers: 0, args: 0, replies: 0, ...emptyTables(), plain: true });
+/** The channel cut or padded to `length` cells (the cells past its end are pads): bytes only, nothing computed. */
+function resize(channel, length) {
+  if (channel.length === length) return channel;
+  const columns = new Map();
+  for (const [name, column] of channel.columns) {
+    const size = column.bytes.length / channel.length;
+    const bytes = new Uint8Array(length * size);
+    bytes.set(column.bytes.subarray(0, Math.min(length, channel.length) * size));
+    columns.set(name, { type: column.type, bytes });
+  }
+  return { ...channel, length, columns };
+}
+const column = (channels, at) => channels[Number(at)] ?? padChannel(0);
+const laneCount = (channels) => channels[0]?.length ?? 0;
+
+// Masks: { length, column }, `column` a column of flags, or null when every lane is active.
+const allActive = (length) => ({ length, column: null });
+const maskTerm = (p, mask) => (mask.column ? p.input(mask.column, mask.length) : ONE);
+/** The mask as Run::laneWorks reads it against `length` cells: cut, or false past its end. */
+function maskOver(mask, length) {
+  if (mask.length === length) return mask;
+  if (!mask.column) return { length, column: { type: FLAG, bytes: Uint8Array.from({ length }, (_, i) => (i < mask.length ? 1 : 0)) } };
+  return { length, column: resize({ length: mask.length, columns: new Map([["m", mask.column]]) }, length).columns.get("m") };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Programs over cells.
+
+/** Run `p` and give each kept cell (Map field -> kept) as a Map field -> column; `also` reads other kept outputs. */
+async function runCells(context, p, cells, also) {
+  const read = await p.run(context.backend, context.take);
+  if (also) await also(read);
+  return cells.map((kept) => {
+    const columns = new Map();
+    for (const [name, k] of kept) {
+      const c = read(k);
+      if (c) columns.set(name, c);
+    }
+    return columns;
+  });
+}
+const keepCell = (p, cell, length) => new Map([...cell].map(([name, term]) => [name, p.keep(term, length)]));
+/** A one-element column's value, read back. */
+const valueOf = (column) => (column ? columnValues(column.type, column.bytes)[0] : 0n);
+
+/** `cell` where `on`, else a pad: an outcome `ok (word 0)` (only the fields a pad is read by are written). */
+function padUnless(on, cell) {
+  if (isConstant(on) && on.value !== 0n) return cell;
+  const out = new Map(cell);
+  for (const name of ["kind", "outcome", slotField(VALUE_SLOT, "kind"), slotField(VALUE_SLOT, "word")]) {
+    const term = select(on, field(cell, name), ZERO);
+    if (isConstant(term) && term.value === 0n) out.delete(name);
+    else out.set(name, term);
+  }
+  return out;
+}
+const okWord = (word) => outcomeCell(OUTCOME.ok, { value: wordSlot(word) });
+/** Only the outcome fields of a cell. */
+const outcomePart = (cell) => new Map([...cell].filter(([name]) => name === "outcome" || name === "fault" || name.startsWith(`${VALUE_SLOT}.`)));
+
+/** The tables of channels merged: each channel's `extra` and `operation` indices moved past the ones before it. */
+function adopt(tables, channel, cell) {
+  const extraShift = tables.extras.length - 1;
+  const operationShift = tables.operations.length;
+  tables.extras.push(...channel.extras.slice(1));
+  tables.operations.push(...channel.operations);
+  const out = new Map(cell);
+  if (extraShift > 0 && cell.has("extra")) out.set("extra", select(eq(cell.get("extra"), ZERO), ZERO, add(cell.get("extra"), num(extraShift))));
+  if (operationShift > 0 && cell.has("operation")) out.set("operation", add(cell.get("operation"), num(operationShift)));
+  return out;
+}
+const merged = (channels, extra = {}) => ({
+  registers: Math.max(0, ...channels.map((c) => c.registers)),
+  args: Math.max(0, ...channels.map((c) => c.args)),
+  replies: Math.max(0, ...channels.map((c) => c.replies)),
+  plain: false,
+  ...extra,
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The rule's constructors (Run::eval), each on host channels.
+
+async function evaluate(context, rule, mask, channels) {
+  const a = rule.a;
+  switch (ctorName(rule.c)) {
+    case "columns":
+      return items(a[0]).map((at) => column(channels, at));
+    case "start":
+      return [await start(context, a[0], items(a[1]), mask, channels)];
+    case "foldN":
+      return [await foldN(context, a[0], a[1], column(channels, a[2]), mask, channels)];
+    case "settle":
+      return [await settle(context, column(channels, a[0]), mask)];
+    case "resume":
+      return [await resume(context, column(channels, a[0]), column(channels, a[1]), mask)];
+    case "permute":
+      return [await permute(context, a[0], a[1], mask, channels)];
+    case "scan":
+      return [await scan(context, ctorName(a[0].c), a[1], column(channels, a[2]), mask)];
+    case "treeFold":
+      return [await treeFold(context, ctorName(a[0].c), a[1], column(channels, a[2]), mask)];
+    case "firstAdmit":
+      return [await firstAdmit(context, await evaluate(context, a[0], mask, channels), mask)];
+    case "compose": {
+      const middle = await evaluate(context, a[0], mask, channels);
+      const count = laneCount(middle);
+      return evaluate(context, a[1], count === mask.length ? mask : allActive(count), middle);
+    }
+    case "parallel": {
+      const split = Number(a[0]);
+      // Each side runs under the mask Run::maskFor gives its own channels.
+      const sides = [channels.slice(0, split), channels.slice(split)];
+      const masks = sides.map((side) => (laneCount(side) === mask.length ? mask : allActive(laneCount(side))));
+      return [...(await evaluate(context, a[1], masks[0], sides[0])), ...(await evaluate(context, a[2], masks[1], sides[1]))];
+    }
+    case "product":
+      return [...(await evaluate(context, a[0], mask, channels)), ...(await evaluate(context, a[1], mask, channels))];
+    case "coproduct":
+      return coproduct(context, column(channels, a[0]), a[1], a[2], mask, channels);
+  }
+  throw new Error(`not a Rule::Rule: ${rule.c}`);
+}
+
+// Run::startLanes: a lane per active element, its registers the argument channels' values at its index.
+async function start(context, kernelValue, args, mask, channels) {
+  const k = readKernel(kernelValue);
+  const m = mask.length;
+  if (m === 0) return padChannel(0);
+  const p = new Program(context);
+  const lane = new Map([
+    ["kind", num(CELL.lane)],
+    ["index", laneIndex(m)],
+    ["block", num(k.entry)],
+    ["top", num(k.top)],
+    ["status", num(STATUS.running)],
+    ["count", num(args.length)],
+  ]);
+  const cells = args.map((at) => {
+    const source = channels[Number(at)];
+    if (!source) return faultCell("noChannel");
+    if (source.length === 0) return faultCell("outOfBounds");
+    return source.length === m ? readCell(p, source) : affineCell(p, source, 1, 0);
+  });
+  cells.forEach((cell, i) => {
+    for (const f of SLOT_FIELDS) lane.set(slotField(registerSlot(i), f), field(cell, slotField(VALUE_SLOT, f)));
+  });
+  // Run::argValues: the first argument that is not an ok value decides; a lane there is notAWord.
+  const result = cells.reduceRight((rest, cell) => selectCell(or(isLane(cell), isFailure(cell)), selectCell(isLane(cell), faultCell("notAWord"), outcomePart(cell)), rest), lane);
+  const [columns] = await runCells(context, p, [keepCell(p, padUnless(maskTerm(p, mask), result), m)]);
+  return { length: m, columns, registers: args.length, args: 0, replies: 0, ...emptyTables(), plain: false };
+}
+
+// Run::foldSweeps: `count` masked sweeps; once no lane runs, the rest change nothing (Run::settledStays).
+async function foldN(context, countValue, kernelValue, source, mask, channels) {
+  const n = source.length;
+  if (n === 0 || countValue === 0n) return source;
+  const k = readKernel(kernelValue);
+  const facts = kernelFacts(k);
+  const operations = [...source.operations];
+  for (const name of facts.operations) if (!operations.includes(name)) operations.push(name);
+  const extras = source.extras.slice(1);
+  const lanes = {
+    ...source,
+    operations,
+    registers: Math.max(source.registers, facts.registers),
+    args: Math.max(source.args, facts.args),
+    replies: Math.max(source.replies, facts.replies),
+    plain: false,
+  };
+  const memoryFree = k.statics === 0 && extras.every((e) => items(e.memory).length === 0);
+  const stackFree = extras.every((e) => items(e.stack).length === 0);
+  const active = maskOver(mask, n);
+  let stillRunning;
+  for (let sweep = 0n; sweep < countValue; sweep += 1n) {
+    const p = new Program(context);
+    const { cell, running } = compileSweep(p, k, readCell(p, lanes), maskTerm(p, active), {
+      length: n,
+      channels,
+      registers: lanes.registers,
+      operationIndex: (name) => operations.indexOf(name),
+      memoryFree,
+      stackFree,
+    });
+    if (p.empty) return lanes;
+    const flag = isConstant(running) ? running : p.reduce("or", FLAG, running, n);
+    const kept = p.keep(flag, 1);
+    const [columns] = await runCells(context, p, [keepCell(p, cell, n)], async (read) => {
+      stillRunning = valueOf(read(kept));
+    });
+    lanes.columns = columns;
+    if (stillRunning === 0n) break;
+  }
+  return lanes;
+}
+
+// Run::settleColumn: a finished lane becomes its outcome.
+async function settle(context, source, mask) {
+  const m = mask.length;
+  if (m === 0) return padChannel(0);
+  const p = new Program(context);
+  const c = readCell(p, resize(source, m));
+  const done = and(isLane(c), eq(field(c, "status"), num(STATUS.done)));
+  const cell = new Map(c);
+  cell.set("kind", select(done, num(CELL.outcome), field(c, "kind")));
+  const [columns] = await runCells(context, p, [keepCell(p, padUnless(maskTerm(p, mask), cell), m)]);
+  return { ...source, length: m, columns, plain: false };
+}
+
+// Run::resumeColumn: answer each waiting lane with its reply (Lane::answer, answerRaised, answerFaulted); every
+// other cell stays as it is.
+async function resume(context, source, replies, mask) {
+  const m = mask.length;
+  if (m === 0) return padChannel(0);
+  if (!replies.plain && source.extras.slice(1).some((e) => items(e.stack).length > 0)) throw new NotLowered("a raised reply unwinding through frames");
+  const p = new Program(context);
+  const c = readCell(p, resize(source, m));
+  const y = readCell(p, resize(replies, m));
+  const on = maskTerm(p, mask);
+  const waiting = p.let(and(on, isLane(c), lt(laneIndex(m), num(replies.length)), isOutcome(y), eq(field(c, "status"), num(STATUS.waiting))), m);
+  const answer = p.let(and(waiting, isOk(y)), m);
+  const finish = p.let(and(waiting, isFailure(y)), m);
+  const raised = and(finish, eq(field(y, "outcome"), num(OUTCOME.raised)));
+  const registers = Math.max(source.registers, source.replies);
+  const cell = new Map(c);
+  const set = (name, term) => cell.set(name, term);
+  // Lane::answer: resume at `next`, the reply in register `reply` (setAt: the registers grow with words 0).
+  const reply = field(c, "reply");
+  set("block", select(answer, field(c, "next"), field(c, "block")));
+  for (let r = 0; r < registers; r += 1) {
+    const here = and(answer, eq(reply, num(r)));
+    for (const f of SLOT_FIELDS) set(slotField(registerSlot(r), f), select(here, field(y, slotField(VALUE_SLOT, f)), field(c, slotField(registerSlot(r), f))));
+  }
+  set("count", select(and(answer, le(field(c, "count"), reply)), add(reply, ONE), field(c, "count")));
+  set("status", select(answer, num(STATUS.running), select(finish, num(STATUS.done), field(c, "status"))));
+  // A raised reply unwinds a lane with no frames to its end (Lane::unwindFrames); a faulted one faults it.
+  for (const name of ["outcome", "fault", ...SLOT_FIELDS.map((f) => slotField(VALUE_SLOT, f))]) set(name, select(finish, field(y, name), field(c, name)));
+  set("raising", select(raised, ZERO, field(c, "raising")));
+  const [columns] = await runCells(context, p, [keepCell(p, padUnless(on, cell), m)]);
+  return { ...source, length: m, columns, registers, plain: false };
+}
+
+// Run::pickWorks: element i reads the source at an affine index, or at the word another channel holds at i.
+async function permute(context, sourceAt, map, mask, channels) {
+  const m = mask.length;
+  const source = channels[Number(sourceAt)];
+  if (m === 0) return padChannel(0);
+  const p = new Program(context);
+  const from = (index) => {
+    if (!source) return faultCell("noChannel");
+    if (source.length === 0) return faultCell("outOfBounds");
+    return index();
+  };
+  let cell;
+  if (ctorName(map.c) === "affine") {
+    const [scale, shift] = map.a;
+    cell = from(() => affineCell(p, source, scale, shift));
+  } else {
+    const indices = channels[Number(map.a[0])];
+    if (!indices) cell = faultCell("noChannel");
+    else if (indices.length === 0) cell = faultCell("outOfBounds");
+    else {
+      const { word, failed, failure } = wordOrFailure(indices.length === m ? readCell(p, indices) : affineCell(p, indices, 1, 0));
+      cell = selectCell(failed, failure, from(() => gatherCell(p, source, p.let(word, m))));
+    }
+  }
+  const [columns] = await runCells(context, p, [keepCell(p, padUnless(maskTerm(p, mask), cell), m)]);
+  const tables = source ? { extras: source.extras, operations: source.operations } : emptyTables();
+  return { length: m, columns, ...merged(source ? [source] : []), ...tables };
+}
+
+// The value word of a plain channel, if the IR's own reduce and scan may combine it by `op` on `ty`.
+function plainWord(p, channel, ty) {
+  const type = irType(ty);
+  if (!channel.plain || !type) return null;
+  const word = readCell(p, channel).get(slotField(VALUE_SLOT, "word")) ?? ZERO;
+  return widthOf(word) <= elementBits(type) ? { word, type } : null;
+}
+/** Run::height: the levels of the tree over `count` elements. */
+const height = (count) => {
+  let h = 0;
+  while (2 ** h < count) h += 1;
+  return h;
+};
+const affineTerms = (p, cell, scale, offset) => new Map([...cell].map(([name, term]) => [name, p.affine(term, scale, offset)]));
+const gatherTerms = (p, cell, index) => new Map([...cell].map(([name, term]) => [name, p.gathered(term, index)]));
+
+// Run::scanColumn: element i (active) is the fold from the right of the perfect runs that make up 0..i.
+async function scan(context, op, ty, source, mask) {
+  const m = mask.length;
+  const n = source.length;
+  if (m === 0) return padChannel(0);
+  const p = new Program(context);
+  const on = maskTerm(p, mask);
+  const plain = m === n ? plainWord(p, source, ty) : null;
+  if (plain) {
+    const word = p.scan(op, plain.type, plain.word, n);
+    const [columns] = await runCells(context, p, [keepCell(p, padUnless(on, okWord(word)), m)]);
+    return { ...padChannel(m), columns };
+  }
+  // The levels of Run::levelsUp: level j holds floor(n / 2^j) nodes, each two nodes of the level below.
+  const levels = [letCell(p, withoutLanes(readCell(p, source)), n)];
+  const sizes = [n];
+  const h = height(n);
+  for (let j = 1; j <= h; j += 1) {
+    sizes.push(Math.floor(sizes[j - 1] / 2));
+    if (sizes[j] === 0) break;
+    const below = levels[j - 1];
+    levels.push(letCell(p, combine(affineTerms(p, below, 2, 0), affineTerms(p, below, 2, 1), op, ty), sizes[j]));
+  }
+  // Run::runNodes: from the top level down, take a node wherever its span still fits in i + 1 elements.
+  const count = p.let(add(laneIndex(m), ONE), m);
+  let begin = ZERO;
+  const taken = [];
+  for (let j = h; j >= 0; j -= 1) {
+    const span = num(2n ** BigInt(j));
+    const take = p.let(le(add(begin, span), count), m);
+    const node = p.let(shiftRight(begin, j), m);
+    taken[j] = { take, node };
+    begin = p.let(select(take, add(begin, span), begin), m);
+  }
+  // Run::foldRight over the taken nodes, smallest last: fold from the bottom level up.
+  let acc = PAD;
+  let started = ZERO;
+  for (let j = 0; j <= h; j += 1) {
+    const { take, node } = taken[j];
+    const size = sizes[j] ?? 0;
+    const at = size === 0 ? faultCell("outOfBounds") : selectCell(lt(node, num(size)), gatherTerms(p, levels[j], node), faultCell("outOfBounds"));
+    acc = letCell(p, selectCell(take, selectCell(started, combine(at, acc, op, ty), at), acc), m);
+    started = p.let(or(started, take), m);
+  }
+  // Element 0 is the first cell itself, lane or not.
+  const first = n > 0 && source.columns.has("kind") ? selectCell(eq(laneIndex(m), ZERO), affineCell(p, source, 0, 0), acc) : acc;
+  const [columns] = await runCells(context, p, [keepCell(p, padUnless(on, first), m)]);
+  return { ...source, length: m, columns, plain: false };
+}
+
+// Run::activeCells: the active cells in order, gathered by a binary search of the mask's running count.
+async function activeCells(context, source, mask) {
+  const k = Math.min(mask.length, source.length);
+  if (!mask.column) return resize(source, k);
+  if (k === 0) return padChannel(0);
+  const flags = maskOver(mask, k);
+  const counting = unsigned(widthFor(k));
+  const a = new Program(context);
+  const flag = a.input(flags.column, k);
+  const prefix = a.keep(a.scan("add", counting, flag, k), k);
+  const total = a.keep(a.reduce("add", counting, flag, k), 1);
+  const readA = await a.run(context.backend, context.take);
+  const c = Number(valueOf(readA(total)));
+  if (c === 0) return { ...padChannel(0), extras: source.extras, operations: source.operations };
+  const b = new Program(context);
+  const running = b.input(readA(prefix), k);
+  const wanted = b.let(add(laneIndex(c), ONE), c);
+  let low = ZERO;
+  let high = num(k - 1);
+  for (let step = 0; step < widthFor(k); step += 1) {
+    const middle = b.let(shiftRight(add(low, high), 1), c);
+    const enough = b.let(le(wanted, b.gathered(running, middle)), c);
+    high = b.let(select(enough, middle, high), c);
+    low = b.let(select(enough, low, add(middle, ONE)), c);
+  }
+  const [columns] = await runCells(context, b, [keepCell(b, gatherCell(b, source, low), c)]);
+  return { ...source, length: c, columns };
+}
+
+// Run::treeColumn over Run::activeCells: the left-balanced tree, level by level, the odd last node carried up.
+async function treeFold(context, op, ty, source, mask) {
+  const cells = await activeCells(context, source, mask);
+  const c = cells.length;
+  if (c <= 1) return cells;
+  const p = new Program(context);
+  const plain = plainWord(p, cells, ty);
+  if (plain) {
+    const [columns] = await runCells(context, p, [keepCell(p, okWord(p.reduce(op, plain.type, plain.word, c)), 1)]);
+    return { ...padChannel(1), columns };
+  }
+  let level = letCell(p, withoutLanes(readCell(p, cells)), c);
+  for (let size = c; size > 1; ) {
+    const next = Math.ceil(size / 2);
+    const left = affineTerms(p, level, 2, 0);
+    const pair = combine(left, affineTerms(p, level, 2, 1), op, ty);
+    const node = size % 2 === 0 ? pair : selectCell(eq(laneIndex(next), num(next - 1)), left, pair);
+    level = letCell(p, node, next);
+    size = next;
+  }
+  const [columns] = await runCells(context, p, [keepCell(p, level, 1)]);
+  return { ...padChannel(1), columns, plain: false };
+}
+
+// Run::firstAdmit: the earliest admitted index, or the lane count. The earliest-combine is associative (it keeps the
+// first cell that is not `ok count`), so every tree over the admissions gives the minimum position of one, which the
+// backend's reduce finds.
+async function firstAdmit(context, verdicts, mask) {
+  const m = mask.length;
+  if (m === 0) return padChannel(1);
+  const first = verdicts[0] ?? padChannel(0);
+  const p = new Program(context);
+  const lane = laneIndex(m);
+  const v = readCell(p, resize(first, m));
+  const { word, failed, failure } = wordOrFailure(v);
+  const counted = and(maskTerm(p, mask), lt(lane, num(first.length)));
+  const admitted = letCell(p, selectCell(counted, selectCell(failed, failure, okWord(select(eq(word, ZERO), num(m), lane))), okWord(num(m))), m);
+  const exhausted = and(isOkWord(admitted), eq(field(admitted, slotField(VALUE_SLOT, "word")), num(m)));
+  const position = p.reduce("min", unsigned(widthFor(m)), select(exhausted, num(m), lane), m);
+  const cell = selectCell(eq(position, num(m)), okWord(num(m)), gatherTerms(p, admitted, position));
+  const [columns] = await runCells(context, p, [keepCell(p, cell, 1)]);
+  return { ...padChannel(1), columns, plain: false };
+}
+
+// Run::eval's coproduct: each arm masked by the tag, the outputs chosen lane by lane (Run::chooseChannels).
+async function coproduct(context, tags, leftRule, rightRule, mask, channels) {
+  const m = mask.length;
+  const t = tags.length;
+  let masks = [allActive(0), allActive(0)].map(() => ({ length: m, column: { type: FLAG, bytes: new Uint8Array(m) } }));
+  if (m > 0) {
+    const p = new Program(context);
+    const tag = readCell(p, resize(tags, m));
+    const usable = and(maskTerm(p, mask), lt(laneIndex(m), num(t)), isOkWord(tag));
+    const zero = eq(field(tag, slotField(VALUE_SLOT, "word")), ZERO);
+    const kept = [and(usable, zero), and(usable, not(zero))].map((flag) => p.keep(flag, m));
+    const read = await p.run(context.backend, context.take);
+    masks = kept.map((k, i) => ({ length: m, column: read(k) ?? masks[i].column }));
+  }
+  const left = await evaluate(context, leftRule, masks[0], channels);
+  const right = await evaluate(context, rightRule, masks[1], channels);
+  const out = [];
+  for (let i = 0; i < Math.max(left.length, right.length); i += 1) {
+    const l = resize(left[i] ?? padChannel(0), t);
+    const r = resize(right[i] ?? padChannel(0), t);
+    if (t === 0) {
+      out.push(padChannel(0));
+      continue;
+    }
+    const p = new Program(context);
+    const tables = emptyTables();
+    const lc = adopt(tables, l, readCell(p, l));
+    const rc = adopt(tables, r, readCell(p, r));
+    const { word, failed, failure } = wordOrFailure(readCell(p, tags));
+    const cell = selectCell(failed, failure, selectCell(eq(word, ZERO), lc, rc));
+    const [columns] = await runCells(context, p, [keepCell(p, cell, t)]);
+    out.push({ length: t, columns, ...merged([l, r]), ...tables });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Conversion between the model's channels (List (List Cell)) and host channels.
+
+const optionNone = () => ctor("Option.none");
+const optionSome = (v) => ctor("Option.some", v);
+
+/** Module qualification of the rule's constructors (`Rule::` in `Rule::Rule.start`), for the values given back. */
+const qualifierOf = (rule) => rule.c.slice(0, rule.c.lastIndexOf("::") + "::".length);
+
+function toHost(channelValue) {
+  const cells = items(channelValue);
+  const values = new Map();
+  const set = (name, i, v) => {
+    if (v === 0n) return;
+    if (!values.has(name)) values.set(name, new Array(cells.length).fill(0n));
+    values.get(name)[i] = v;
+  };
+  const setSlot = (slot, i, value) => {
+    const kind = ctorName(value.c);
+    set(slotField(slot, "kind"), i, VALUE[kind]);
+    if (kind === "word" || kind === "loose") set(slotField(slot, "word"), i, value.a[0]);
+    else {
+      set(slotField(slot, "allocation"), i, value.a[0]);
+      set(slotField(slot, "offset"), i, value.a[1]);
+    }
+  };
+  const setOutcome = (i, outcome) => {
+    const kind = ctorName(outcome.c);
+    set("outcome", i, OUTCOME[kind]);
+    if (kind === "faulted") set("fault", i, FAULT[ctorName(outcome.a[0].c)]);
+    else setSlot(VALUE_SLOT, i, outcome.a[0]);
+  };
+  const channel = { length: cells.length, registers: 0, args: 0, replies: 0, ...emptyTables(), plain: true };
+  cells.forEach((cell, i) => {
+    if (ctorName(cell.c) === "outcome") {
+      const outcome = cell.a[0];
+      if (ctorName(outcome.c) !== "ok" || ctorName(outcome.a[0].c) !== "word") channel.plain = false;
+      setOutcome(i, outcome);
+      return;
+    }
+    channel.plain = false;
+    const state = cell.a[0].fields;
+    set("kind", i, CELL.lane);
+    set("index", i, state.index);
+    set("block", i, state.block);
+    set("top", i, state.top);
+    const registers = items(state.registers);
+    set("count", i, BigInt(registers.length));
+    channel.registers = Math.max(channel.registers, registers.length);
+    registers.forEach((r, j) => setSlot(registerSlot(j), i, r));
+    if (items(state.stack).length > 0 || items(state.memory).length > 0) {
+      set("extra", i, BigInt(channel.extras.length));
+      channel.extras.push({ stack: state.stack, memory: state.memory });
+    }
+    if (ctorName(state.raising.c) === "some") {
+      set("raising", i, 1n);
+      setSlot(RAISING_SLOT, i, state.raising.a[0]);
+    }
+    const status = ctorName(state.status.c);
+    set("status", i, STATUS[status]);
+    if (status === "done") setOutcome(i, state.status.a[0]);
+    if (status === "waiting") {
+      const [operation, args, result, next] = state.status.a;
+      if (!channel.operations.includes(operation)) channel.operations.push(operation);
+      set("operation", i, BigInt(channel.operations.indexOf(operation)));
+      const values = items(args);
+      set("argCount", i, BigInt(values.length));
+      channel.args = Math.max(channel.args, values.length);
+      values.forEach((v, j) => setSlot(argumentSlot(j), i, v));
+      set("reply", i, result);
+      channel.replies = Math.max(channel.replies, Number(result) + 1);
+      set("next", i, next);
+    }
+  });
+  channel.columns = new Map();
+  for (const [name, vs] of values) {
+    const type = unsigned(widthFor(vs.reduce((a, b) => (a > b ? a : b), 0n)));
+    channel.columns.set(name, { type, bytes: columnBytes(type, vs) });
+  }
+  return channel;
+}
+
+function fromHost(channel, q) {
+  const n = channel.length;
+  const columns = new Map([...channel.columns].map(([name, c]) => [name, columnValues(c.type, c.bytes)]));
+  const at = (name, i) => columns.get(name)?.[i] ?? 0n;
+  const named = (type, names, i, f) => ctor(`${q}${type}.${names[Number(at(f, i))]}`);
+  const value = (slot, i) => {
+    const kind = VALUES[Number(at(slotField(slot, "kind"), i))];
+    if (kind === "pointer") return ctor(`${q}Value.pointer`, at(slotField(slot, "allocation"), i), at(slotField(slot, "offset"), i));
+    return ctor(`${q}Value.${kind}`, at(slotField(slot, "word"), i));
+  };
+  const outcome = (i) => {
+    const kind = OUTCOMES[Number(at("outcome", i))];
+    return ctor(`${q}Outcome.${kind}`, kind === "faulted" ? named("Fault", FAULTS, i, "fault") : value(VALUE_SLOT, i));
+  };
+  const cells = [];
+  for (let i = 0; i < n; i += 1) {
+    if (CELLS[Number(at("kind", i))] === "outcome") {
+      cells.push(ctor(`${q}Cell.outcome`, outcome(i)));
+      continue;
+    }
+    const status = STATUSES[Number(at("status", i))];
+    let statusValue;
+    if (status === "running") statusValue = ctor(`${q}Status.running`);
+    else if (status === "done") statusValue = ctor(`${q}Status.done`, outcome(i));
+    else {
+      const args = Array.from({ length: Number(at("argCount", i)) }, (_, j) => value(argumentSlot(j), i));
+      statusValue = ctor(`${q}Status.waiting`, channel.operations[Number(at("operation", i))], list(args), at("reply", i), at("next", i));
+    }
+    const extra = channel.extras[Number(at("extra", i))];
+    cells.push(
+      ctor(`${q}Cell.lane`, {
+        fields: {
+          index: at("index", i),
+          block: at("block", i),
+          registers: list(Array.from({ length: Number(at("count", i)) }, (_, j) => value(registerSlot(j), i))),
+          stack: extra ? extra.stack : list([]),
+          memory: extra ? extra.memory : list([]),
+          top: at("top", i),
+          raising: at("raising", i) !== 0n ? optionSome(value(RAISING_SLOT, i)) : optionNone(),
+          status: statusValue,
+        },
+      }),
+    );
+  }
+  return list(cells);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * Run `rule` on `channels` (model-eval values: a Rule::Rule and a List (List Cell)) on `backend` at its width: the
+ * value `Run::run 0 rule channels` is. `take` (n -> how many of n elements a strip takes) is passed to every block
+ * program; by default the backend's own. A backend that runs the `gather` index map says so with `gather: true`.
+ */
+export async function execute(backend, rule, channels, { take } = {}) {
+  const context = { backend, take, gather: backend.gather === true };
+  const host = items(channels).map(toHost);
+  const out = await evaluate(context, rule, allActive(laneCount(host)), host);
+  return list(out.map((c) => fromHost(c, qualifierOf(rule))));
+}
