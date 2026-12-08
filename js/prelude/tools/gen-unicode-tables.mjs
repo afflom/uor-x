@@ -8,6 +8,16 @@
 // table's text is built only when it is decoded, and in the uor-x library it
 // is its own body, loaded only by a run that decodes it.
 //
+// Chunks: a table of records keyed by code point (all but collate) is its
+// records cut into chunks, and its function returns an array: the first key
+// of each chunk (as gaps), then each chunk's text. A lookup decodes the
+// starts and the one chunk its key falls in, the first time it reaches it,
+// so a run decodes what it looks up, not the whole table. That is the
+// starts' numbers and one chunk's records, least when both are the square
+// root of the records' number: the size of a chunk. Each chunk is encoded
+// on its own (gaps and deltas from zero), so a chunk decodes as a whole
+// table does.
+//
 // Number encoding: the alphabet ALPH is printable ASCII past the quote
 // ('#' to '~') without the backslash, so a table is a JS string literal with
 // nothing to escape. A digit is a glyph's place in it; half the glyphs end a
@@ -41,6 +51,20 @@ const str = (c) => String.fromCodePoint(c);
 const cps = (s) => Array.from(s, (ch) => ch.codePointAt(0));
 const isSur = (c) => c >= 0xd800 && c <= 0xdfff;
 
+// a table of records (in the order of their keys) as chunks: the gaps
+// between the chunks' first keys, then each chunk as encode writes it
+function chunked(records, keyOf, encode) {
+  const size = Math.ceil(Math.sqrt(records.length));
+  const chunks = [];
+  for (let i = 0; i < records.length; i += size) chunks.push(records.slice(i, i + size));
+  let starts = "", prev = 0;
+  for (const chunk of chunks) {
+    starts += num(keyOf(chunk[0]) - prev);
+    prev = keyOf(chunk[0]);
+  }
+  return [starts, ...chunks.map(encode)];
+}
+
 // -------------------------------------------------------- case mapping --
 // single-code-point results become runs (start, count, stride, delta);
 // longer results are listed explicitly.
@@ -63,33 +87,46 @@ function caseTable(method) {
       r.n++;
     } else runs.push({ s: c, n: 1, k: 1, d });
   }
-  let out = "", prev = 0;
-  for (const r of runs) {
-    out += num(r.s - prev) + num(r.n * 2 + (r.k - 1)) + snum(r.d);
-    prev = r.s + (r.n - 1) * r.k + 1;
-  }
-  let mout = "";
-  prev = 0;
-  for (const [c, rc] of multi) {
-    mout += num(c - prev) + num(rc.length);
-    for (const x of rc) mout += snum(x - c);
-    prev = c + 1;
-  }
-  return { runs: out, multi: mout, nSingles: singles.length, nRuns: runs.length, nMulti: multi.length };
+  const runsOf = (rs) => {
+    let out = "", prev = 0;
+    for (const r of rs) {
+      out += num(r.s - prev) + num(r.n * 2 + (r.k - 1)) + snum(r.d);
+      prev = r.s + (r.n - 1) * r.k + 1;
+    }
+    return out;
+  };
+  const multiOf = (ms) => {
+    let out = "", prev = 0;
+    for (const [c, rc] of ms) {
+      out += num(c - prev) + num(rc.length);
+      for (const x of rc) out += snum(x - c);
+      prev = c + 1;
+    }
+    return out;
+  };
+  return { runs: chunked(runs, (r) => r.s, runsOf), multi: chunked(multi, ([c]) => c, multiOf),
+    nSingles: singles.length, nRuns: runs.length, nMulti: multi.length };
 }
 
 // ranges of code points satisfying pred: (gap, length) pairs
 function rangeTable(lo, hi, pred) {
-  let out = "", prev = 0, n = 0;
+  const ranges = [];
   for (let c = lo; c <= hi; c++) {
     if (!pred(c)) continue;
     let e = c;
     while (e + 1 <= hi && pred(e + 1)) e++;
-    out += num(c - prev) + num(e - c + 1);
-    prev = e + 1; n++;
+    ranges.push([c, e]);
     c = e;
   }
-  return { s: out, n };
+  const rangesOf = (rs) => {
+    let out = "", prev = 0;
+    for (const [c, e] of rs) {
+      out += num(c - prev) + num(e - c + 1);
+      prev = e + 1;
+    }
+    return out;
+  };
+  return { s: chunked(ranges, ([c]) => c, rangesOf), n: ranges.length };
 }
 
 // Final_Sigma context classes, as ICU applies them: a code point is
@@ -146,17 +183,26 @@ for (let i = 0; i < sortedMarks.length; i++)
     if (cmpMark(a, b) !== want) throw new Error("ccc order inconsistent " + a.toString(16) + " " + b.toString(16));
   }
 const nRanks = r;
-let cccOut = "", prev = 0, cccRuns = 0;
+// runs of marks of one rank: gap, length, rank
+const cccRunList = [];
 {
   const ms = marks.slice().sort((a, b) => a - b);
   for (let i = 0; i < ms.length; ) {
     let j = i;
     while (j + 1 < ms.length && ms[j + 1] === ms[j] + 1 && rank.get(ms[j + 1]) === rank.get(ms[i])) j++;
-    cccOut += num(ms[i] - prev) + num(j - i + 1) + num(rank.get(ms[i]));
-    prev = ms[j] + 1; cccRuns++;
+    cccRunList.push([ms[i], ms[j], rank.get(ms[i])]);
     i = j + 1;
   }
 }
+const cccRuns = cccRunList.length;
+const cccOut = chunked(cccRunList, ([c]) => c, (rs) => {
+  let out = "", prev = 0;
+  for (const [c, e, k] of rs) {
+    out += num(c - prev) + num(e - c + 1) + num(k);
+    prev = e + 1;
+  }
+  return out;
+});
 
 // decomposition maps: record = gap, L, then L column deltas (each element
 // relative to the same column of the previous record, else to the code
@@ -164,7 +210,8 @@ let cccOut = "", prev = 0, cccRuns = 0;
 // mapping to cp + delta).
 function seqTable(map) {
   const keys = [...map.keys()].sort((a, b) => a - b);
-  let out = "", prev = 0, prevSeq = [];
+  // records: a run { c, n, d } or one sequence { c, seq }
+  const records = [];
   for (let i = 0; i < keys.length; ) {
     const c = keys[i], s = map.get(c);
     if (s.length === 1) {
@@ -172,18 +219,28 @@ function seqTable(map) {
       while (j + 1 < keys.length && keys[j + 1] === keys[j] + 1 && map.get(keys[j + 1]).length === 1 &&
         map.get(keys[j + 1])[0] - keys[j + 1] === s[0] - c) j++;
       if (j > i) {
-        out += num(c - prev) + num(0) + num(j - i + 1) + snum(s[0] - c);
-        prev = keys[j] + 1; prevSeq = [map.get(keys[j])[0]];
+        records.push({ c, n: j - i + 1, d: s[0] - c });
         i = j + 1;
         continue;
       }
     }
-    out += num(c - prev) + num(s.length);
-    for (let k = 0; k < s.length; k++) out += snum(s[k] - (k < prevSeq.length ? prevSeq[k] : c));
-    prev = c + 1; prevSeq = s;
+    records.push({ c, seq: s });
     i++;
   }
-  return out;
+  return chunked(records, (r) => r.c, (rs) => {
+    let out = "", prev = 0, prevSeq = [];
+    for (const { c, n, d, seq } of rs) {
+      if (seq === undefined) {
+        out += num(c - prev) + num(0) + num(n) + snum(d);
+        prev = c + n; prevSeq = [c + n - 1 + d];
+        continue;
+      }
+      out += num(c - prev) + num(seq.length);
+      for (let k = 0; k < seq.length; k++) out += snum(seq[k] - (k < prevSeq.length ? prevSeq[k] : c));
+      prev = c + 1; prevSeq = seq;
+    }
+    return out;
+  });
 }
 
 // primary composites and their pairs: c is a primary composite if it is
@@ -203,15 +260,19 @@ for (const [c, d] of nfd) {
   if (!found) throw new Error("no pair for " + c.toString(16));
   pairs.push([c, found[0], found[1]]);
 }
-pairs.sort((a, b) => a[0] - b[0]);
-let pairOut = "";
-{
-  let pc = 0, pf = 0, pm = 0;
-  for (const [c, f, m] of pairs) {
-    pairOut += num(c - pc) + snum(f - pf) + snum(m - pm);
-    pc = c + 1; pf = f; pm = m;
+// keyed by the pair, one number: f * CODE_POINTS + m; record = f's gap,
+// m's and c's deltas
+const CODE_POINTS = MAX + 1;
+const pairKey = ([, f, m]) => f * CODE_POINTS + m;
+pairs.sort((a, b) => pairKey(a) - pairKey(b));
+const pairOut = chunked(pairs, pairKey, (ps) => {
+  let out = "", pc = 0, pf = 0, pm = 0;
+  for (const [c, f, m] of ps) {
+    out += num(f - pf) + snum(m - pm) + snum(c - pc);
+    pc = c; pf = f; pm = m;
   }
-}
+  return out;
+});
 
 // ----------------------------------------------- ASCII collation --
 // each ASCII code unit: primary class (0 = ignorable) and tertiary (0, 1)
@@ -269,10 +330,12 @@ var __unicode_data = {
 `;
 const keys = Object.keys(fields);
 keys.forEach((k, i) => {
-  text += `  ${k}: function () { return ${JSON.stringify(fields[k])}; }${i < keys.length - 1 ? "," : ""}\n`;
+  const value = Array.isArray(fields[k]) ? `[\n    ${fields[k].map((t) => JSON.stringify(t)).join(",\n    ")},\n  ]` : JSON.stringify(fields[k]);
+  text += `  ${k}: function () { return ${value}; }${i < keys.length - 1 ? "," : ""}\n`;
 });
 text += "};\n";
 fs.writeFileSync(OUT, text);
 const width = Math.max(...keys.map((k) => k.length));
-for (const k of keys) console.log(k.padEnd(width), fields[k].length);
+const sizes = (t) => (Array.isArray(t) ? `${t.slice(1).join("").length} in ${t.length - 1} chunks` : t.length);
+for (const k of keys) console.log(k.padEnd(width), sizes(fields[k]));
 console.log("total file bytes", Buffer.byteLength(text));

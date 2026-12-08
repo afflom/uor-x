@@ -6,7 +6,8 @@
 //
 // The data is in prelude/lib/unicode-tables.js (global __unicode_data),
 // generated from node by prelude/tools/gen-unicode-tables.mjs; load it
-// BEFORE this file. Tables are decoded lazily, on first use.
+// BEFORE this file. Tables are decoded lazily, on first use, and a table
+// keyed by code point a chunk at a time: the chunk a lookup reaches.
 
 // ------------------------------------------------------------ decoding --
 
@@ -76,7 +77,36 @@ function __unicode_find(starts, c) {
   }
   return r;
 }
-function __unicode_inRanges(t, c) {
+// a table in chunks (gen-unicode-tables.mjs): the function of
+// __unicode_data that gives its text, the gaps between the chunks' first
+// keys and then each chunk's text, which decode reads as a whole table. The
+// text is built and its first keys decoded when a lookup first reaches the
+// table, and a chunk is decoded when one first reaches it.
+function __unicode_chunked(data, decode) {
+  return { data: data, text: null, start: null, decoded: [], decode: decode };
+}
+// the decoded chunk whose keys take in k, or null when k is before them all
+function __unicode_chunk(T, k) {
+  if (T.start === null) {
+    T.text = T.data();
+    var start = __unicode_nums(T.text[0]), prev = 0;
+    for (var j = 0; j < start.length; j++) start[j] = prev = prev + start[j];
+    T.start = start;
+  }
+  var i = __unicode_find(T.start, k);
+  if (i < 0) return null;
+  if (T.decoded[i] === undefined) T.decoded[i] = T.decode(T.text[i + 1]);
+  return T.decoded[i];
+}
+// the value a keyed table in chunks holds for k, or undefined
+function __unicode_entry(T, k) {
+  var t = __unicode_chunk(T, k);
+  return t === null ? undefined : t[k];
+}
+// whether c is in a table of ranges in chunks
+function __unicode_inRanges(T, c) {
+  var t = __unicode_chunk(T, c);
+  if (t === null) return false;
   var i = __unicode_find(t.start, c);
   return i >= 0 && c <= t.end[i];
 }
@@ -98,17 +128,19 @@ function __unicode_case() {
   if (__unicode_caseData === null) {
     var D = __unicode_data;
     __unicode_caseData = {
-      upper: __unicode_caseRuns(D.upper()), upperMulti: __unicode_caseMulti(D.upperMulti()),
-      lower: __unicode_caseRuns(D.lower()), lowerMulti: __unicode_caseMulti(D.lowerMulti()),
-      cased: __unicode_ranges(D.cased()), ignorable: __unicode_ranges(D.ignorable()),
+      upper: __unicode_chunked(D.upper, __unicode_caseRuns), upperMulti: __unicode_chunked(D.upperMulti, __unicode_caseMulti),
+      lower: __unicode_chunked(D.lower, __unicode_caseRuns), lowerMulti: __unicode_chunked(D.lowerMulti, __unicode_caseMulti),
+      cased: __unicode_chunked(D.cased, __unicode_ranges), ignorable: __unicode_chunked(D.ignorable, __unicode_ranges),
     };
   }
   return __unicode_caseData;
 }
 // the mapping of one code point (c >= 128) as a string, or null if unchanged
-function __unicode_mapCp(runs, multi, c) {
-  var m = multi[c];
+function __unicode_mapCp(runTable, multi, c) {
+  var m = __unicode_entry(multi, c);
   if (m !== undefined) return m;
+  var runs = __unicode_chunk(runTable, c);
+  if (runs === null) return null;
   var i = __unicode_find(runs.start, c);
   if (i >= 0 && c <= runs.end[i] && (c - runs.start[i]) % runs.stride[i] === 0) return __unicode_fromCp(c + runs.delta[i]);
   return null;
@@ -221,7 +253,7 @@ var __unicode_spaceData = null;
 function __unicode_isSpace(c) {
   if (c === " ".charCodeAt(0) || (c >= "\t".charCodeAt(0) && c <= "\r".charCodeAt(0))) return true;
   if (c < "\u0080".charCodeAt(0)) return false;
-  if (__unicode_spaceData === null) __unicode_spaceData = __unicode_ranges(__unicode_data.space());
+  if (__unicode_spaceData === null) __unicode_spaceData = __unicode_chunked(__unicode_data.space, __unicode_ranges);
   return __unicode_inRanges(__unicode_spaceData, c);
 }
 function __unicode_trim(s, start, end) {
@@ -324,6 +356,29 @@ __define(String.prototype, "toWellFormed", function toWellFormed() {
 var __unicode_normData = null;
 // a pair of code points keys the composition table as one number
 var __unicode_CODE_POINTS = __CODE_POINT_LAST + 1;
+// canonical combining classes: runs of gap, length, rank
+function __unicode_cccRuns(s) {
+  var a = __unicode_nums(s), t = { start: [], end: [], rank: [] }, prev = 0;
+  for (var i = 0; i < a.length; i += 3) {
+    t.start.push(prev + a[i]);
+    t.end.push(prev + a[i] + a[i + 1] - 1);
+    t.rank.push(a[i + 2]);
+    prev = prev + a[i] + a[i + 1];
+  }
+  return t;
+}
+// composition pairs, keyed by the pair: the first's gap, the second's and
+// the composite's deltas
+function __unicode_pairs(s) {
+  var p = __unicode_nums(s), t = Object.create(null), pc = 0, pf = 0, pm = 0;
+  for (var j = 0; j < p.length; j += 3) {
+    pf = pf + p[j];
+    pm = pm + __unicode_signed(p[j + 1]);
+    pc = pc + __unicode_signed(p[j + 2]);
+    t[pf * __unicode_CODE_POINTS + pm] = pc;
+  }
+  return t;
+}
 // decomposition records: gap, L, L column deltas; L = 0: count, delta
 function __unicode_seqTable(s) {
   var a = __unicode_nums(s), t = Object.create(null), prev = 0, prevSeq = [], i = 0;
@@ -348,30 +403,20 @@ function __unicode_seqTable(s) {
 }
 function __unicode_norm() {
   if (__unicode_normData === null) {
-    var D = __unicode_data, a = __unicode_nums(D.ccc()), ccc = { start: [], end: [], rank: [] }, prev = 0;
-    for (var i = 0; i < a.length; i += 3) {
-      ccc.start.push(prev + a[i]);
-      ccc.end.push(prev + a[i] + a[i + 1] - 1);
-      ccc.rank.push(a[i + 2]);
-      prev = prev + a[i] + a[i + 1];
-    }
-    var p = __unicode_nums(D.compose()), comp = Object.create(null), pc = 0, pf = 0, pm = 0;
-    for (var j = 0; j < p.length; j += 3) {
-      var c = pc + p[j];
-      pf = pf + __unicode_signed(p[j + 1]);
-      pm = pm + __unicode_signed(p[j + 2]);
-      comp[pf * __unicode_CODE_POINTS + pm] = c;
-      pc = c + 1;
-    }
-    __unicode_normData = { ccc: ccc, nfd: __unicode_seqTable(D.nfd()), nfkd: __unicode_seqTable(D.nfkd()), comp: comp };
+    var D = __unicode_data;
+    __unicode_normData = {
+      ccc: __unicode_chunked(D.ccc, __unicode_cccRuns), nfd: __unicode_chunked(D.nfd, __unicode_seqTable),
+      nfkd: __unicode_chunked(D.nfkd, __unicode_seqTable), comp: __unicode_chunked(D.compose, __unicode_pairs),
+    };
   }
   return __unicode_normData;
 }
 // the rank of the canonical combining class (0 for starters)
 function __unicode_ccc(N, c) {
-  if (c < N.ccc.start[0]) return 0;
-  var i = __unicode_find(N.ccc.start, c);
-  return i >= 0 && c <= N.ccc.end[i] ? N.ccc.rank[i] : 0;
+  var t = __unicode_chunk(N.ccc, c);
+  if (t === null) return 0;
+  var i = __unicode_find(t.start, c);
+  return i >= 0 && c <= t.end[i] ? t.rank[i] : 0;
 }
 // Hangul syllables are composed and decomposed arithmetically, by the
 // constants of Unicode 3.12 (Conjoining Jamo Behavior)
@@ -413,8 +458,8 @@ function __unicode_decompose(N, s, compat) {
       if (t !== 0) put(H.TBase + t);
       continue;
     }
-    var d = compat ? N.nfkd[c] : undefined;
-    if (d === undefined) d = N.nfd[c];
+    var d = compat ? __unicode_entry(N.nfkd, c) : undefined;
+    if (d === undefined) d = __unicode_entry(N.nfd, c);
     if (d === undefined) put(c);
     else for (var k = 0; k < d.length; k++) put(d[k]);
   }
@@ -426,7 +471,7 @@ function __unicode_composePair(N, a, b) {
     return H.SBase + ((a - H.LBase) * H.VCount + (b - H.VBase)) * H.TCount;
   if (a >= H.SBase && a < H.SBase + H.SCount && (a - H.SBase) % H.TCount === 0 && b > H.TBase && b < H.TBase + H.TCount)
     return a + (b - H.TBase);
-  var r = N.comp[a * __unicode_CODE_POINTS + b];
+  var r = __unicode_entry(N.comp, a * __unicode_CODE_POINTS + b);
   return r === undefined ? -1 : r;
 }
 function __unicode_compose(N, cps, cls) {
