@@ -1,6 +1,6 @@
 # What complete means for uor-x, and the work left
 
-8 December 2026, rewritten for the plan in docs/plan.md: a compiler from a package to width-independent
+8 December 2026, rewritten for the plan in docs/plan.md (with docs/simd-scaling.md): a compiler from a package to width-independent
 lane rules, with κ objects, memory and transport as lane-aligned blocks. The earlier versions of this file
 (an evaluator of hand-modelled MIR and ECMA-262 on a programs core, then a wasm machine domain with meaning
 tiers) are in git history and are superseded.
@@ -16,8 +16,9 @@ uor-x is complete when:
 2. **Width doesn't change the answer.** The rule language has a total semantics in LexLean, with the width
    as a parameter. Every width gives the same bytes as width 1, proved once for the rule language. So one
    κ runs at any host's full width.
-3. **Nothing reshapes data on the path.** κ objects, memory, checkpoints and transport parts are
-   lane-aligned blocks of the same bytes. Anything that gathers, scatters or reserialises between the κ
+3. **Nothing reshapes data on the path.** κ names width-free canonical content; memory channels,
+   checkpoints and transport frames hold that content in host-derived, lane-aligned blocks, with padding
+   outside κ. Anything that gathers, scatters or reserialises between the κ
    store, memory and the wire is a defect.
 4. **Every host runs at its own width.** The loader reads the host's vectors and instantiates the rules at
    that width, on each declared target.
@@ -32,14 +33,14 @@ check it.
 | Group | Open items |
 |---|---|
 | L The lane rule language | 7 |
-| C Compiling packages to lane rules | 12 |
+| C Compiling packages to lane rules | 13 |
 | W Load-time width and backends | 8 |
 | B Blocks: κ, memory, transport | 8 |
 | P Prism and Verdant | 6 |
 | A Atlas operations that do real work | 3 |
 | X Retiring the scalar machinery | 8 |
 | T Tools and outputs | 5 |
-| **Total** | **57** |
+| **Total** | **58** |
 
 The audits of 8 December (MIR 164 rows, Rust types and library 155, ECMA-262 183, machine paths 129) remain
 the inventory of what a package can contain. Under this plan they are the rows of the registers in C1 and C2,
@@ -53,7 +54,7 @@ not separate work items: a construct lowers once, and every library that uses it
 - [ ] L2 The width-1 instance as the reference semantics.
 - [ ] L3 Prove that every width gives the same result as width 1, including masked tails and fixed-order reductions.
 - [ ] L4 Integer lanes at every width the packages need, and float lanes as IEEE bit patterns, both reusing `core/src/Bits` and `core/src/Float`.
-- [ ] L5 Divergent control flow: lanes that split under masks and converge again (if-conversion, masked loops, recursion as masked iteration over a block-held stack).
+- [ ] L5 Divergent control flow: lanes that split under predicates and converge again (if-conversion, masked loops), and the lane axis taken from what the rule maps over, so irregular programs run one request per lane.
 - [ ] L6 Dynamic dispatch and indirect calls as a lane-uniform table lookup over the candidates, under masks.
 - [ ] L7 A register of the rule language's own constructs, each with its semantics and its proof of width independence, audited in both directions.
 
@@ -70,34 +71,35 @@ not separate work items: a construct lowers once, and every library that uses it
 - [ ] C9 JS packages and modules compiled through package resolution (`exports` maps, ES modules), with dynamic `require` and `import()` resolved against the compiled graph.
 - [ ] C10 Effects (clock, randomness, I/O) as host imports declared by the compile, each with an answerer or a typed refusal.
 - [ ] C11 Column layout chosen by the compiler (array of structs to struct of arrays), derived from rustc's layouts and the JS shapes the compile sees, with no fixed sizes.
-- [ ] C12 A recognised kernel (such as a uor-matmul GEMM) linked in place of generated rules, with its equivalence proved at width 1.
+- [ ] C12 A hand-written kernel (such as a uor-matmul GEMM) admitted as one implementation of a rule's κ, held to it like a jet: by the agreement guard, until it is proved.
+- [ ] C13 MIR vector types and `simd_*` intrinsics (`repr(simd)`, `core::arch`, `portable_simd`), so Rust that already uses SIMD maps onto rules instead of being scalarised.
 
 ## W. Load-time width and backends
 
-- [ ] W1 Read the host's vectors at load time: wasm `v128`, x86 CPUID (SSE, AVX2, AVX-512), ARM (NEON, SVE vector length), WebGPU `subgroupMinSize`/`subgroupMaxSize`.
-- [ ] W2 Instantiate the rules at that width, masking the tails.
-- [ ] W3 A wasm simd128 backend for Verdant guests, with relaxed SIMD at its deterministic choice.
+- [ ] W1 A width query shaped like `vsetvli`, `take(n)`: "I have n elements left; how many will you take?". It is answered by the environment: RVV `vsetvli`, SVE `whilelt` with `cntb`, an AVX-512 k-mask, 16 bytes on wasm `v128`, a WebGPU subgroup times its dispatch.
+- [ ] W2 Strip-mining with predicated tails, so any n runs at any width.
+- [ ] W3 Guests name rules by κ and answer plans (the rule's κ and its operands' κ). The host runs a plan at native width and returns canonical bytes, following prism-code's `src/webgpu.mjs`, with the agreement guard until each lowering family is proved.
 - [ ] W4 Native x86 and ARM backends.
 - [ ] W5 A WebGPU subgroup backend.
-- [ ] W6 A width-1 scalar backend for hosts without vectors. It is the reference semantics, not a separate evaluator.
+- [ ] W6 Width 1 for hosts without vectors: the reference semantics, not a separate evaluator.
 - [ ] W7 Byte-identity acceptance: every compiled package replayed at every width available on each target, plus width 1, with any difference failing the build.
 - [ ] W8 Frame rate per environment measured per backend, so a regression in throughput fails like a wrong answer.
 
 ## B. Blocks: κ, memory, transport
 
-- [ ] B1 Derive the block size from the declared targets, as the widest vector among them. It is a typed, named value, never a host's own width, so κ stays host-independent.
-- [ ] B2 A κ object is one block or a Merkle node over blocks. Program code, data and checkpoints are all blocks.
-- [ ] B3 Memory is columns of blocks, with no tree heaps. Allocation is in blocks.
-- [ ] B4 Checkpoints and session state are block sets (replaces the tree-heap state in `app/host/state.mjs`).
-- [ ] B5 Transport parts are whole blocks. verdant-x's 4,600-byte IPNS parts become a block multiple.
-- [ ] B6 One byte form everywhere. The κ store, memory and the wire share each block's bytes, with no encode or decode between them (retires `packed.mjs`'s packing for runtime data).
-- [ ] B7 Blocks are loaded on demand by κ when a lane first touches them, at block granularity (keeps the on-demand idea, drops per-value fragments).
-- [ ] B8 A per-block integrity check that is width-independent (see A2), alongside the κ.
+- [ ] B1 A canonical content form that is width-free: elements in index order, fixed-width fields per typed column, and variable-width data in its own column. κ is BLAKE3 over it, and BLAKE3's own chunk tree is the only tree. No block size enters κ.
+- [ ] B2 Physical blocks derived on each host: the alignment unit is the largest of the vector byte width, the cache line and the GPU coalescing unit, all queried, and padding lies outside κ.
+- [ ] B3 Memory channels are typed columns, aligned to the host's unit, with no tree heaps. Rules read and write channels whole, so there are no gathers or scatters.
+- [ ] B4 Checkpoints and session state are channels (they replace the tree-heap state in `app/host/state.mjs`).
+- [ ] B5 Transport frames are whole BLAKE3 subtrees of κ, checked as they arrive. A frame is the largest that fits the transport's own spec limit (RFC 8831's 16 KiB for WebRTC). This replaces verdant-x's 4,600-byte IPNS parts and Verdant's stitch literals (2,700-byte chunks, 4,096-byte wire frames).
+- [ ] B6 One content form everywhere, with no encode or decode between the κ store, memory and the wire. A receiver whose alignment unit differs from the sender's makes one aligned copy. This retires LEB128 packing (`packed.mjs`) for runtime data.
+- [ ] B7 Subtrees are loaded on demand by κ when a rule first reads them. This keeps the on-demand idea and drops per-value fragments.
+- [ ] B8 Reduction trees: the left-balanced binary tree over element indices, the shape of BLAKE3's chunk tree, for every reduction and scan, floats included.
 
 ## P. Prism and Verdant
 
 - [ ] P1 The holo carries the compiled rules and the block manifest, and names the targets it was compiled for.
-- [ ] P2 Verdant runs a guest at the host's width: a SIMD-enabled guest (today prism-code's guests have no SIMD), upstreamed to Verdant Engine.
+- [ ] P2 The guest's portable baseline is `+simd128` under the wasm deterministic profile. Today uor-x's guest turns post-MVP features off and prism-code's guests have no SIMD. Verdant Engine gains the plan capability (W3), upstreamed.
 - [ ] P3 Facets from the compiled form: coverage (from C1/C2's registers), effects (from C10's imports), vectors, behaviour (prints the rules), SPDX and the BagIt bundle.
 - [ ] P4 Census restated over compiled results, cut loose from the evaluator.
 - [ ] P5 A computation as an object: a compiled package and its request linked into one closed module whose opening computes the answer (straight-wasm's `linkRequest` pattern), with its κ and response stored as blocks.
@@ -105,9 +107,9 @@ not separate work items: a construct lowers once, and every library that uses it
 
 ## A. Atlas operations that do real work
 
-- [ ] A1 Byte-class tables (a byte's class, σ, τ, μ) as per-lane table lookups (`pshufb`, NEON `tbl`, wasm `swizzle`). This is blocked until UOR fixes the byte-to-class map: the sources give four conflicting statements (docs/plan.md).
-- [ ] A2 A modular per-block checksum (R96 style) as a fixed-order reduction, the same at every width.
-- [ ] A3 Whole-page alignment. A 256-byte page is a whole number of vectors at every common width, so B1's block size is checked to divide it or be a multiple of it.
+- [ ] A1 A byte's class as a per-element map. This waits on UOR to fix the byte-to-class map, since the sources give four conflicting statements (docs/plan.md).
+- [ ] A2 σ and τ as lane-uniform index-map permutations and μ as a per-element map, with a modular checksum (R96 style) as a canonical-tree reduction.
+- [ ] A3 A class layout with the 3-fold modality as an axis of its own, so that the power-of-two axes take the host's width and predicated tails cover any width that doesn't divide them.
 
 ## X. Retiring the scalar machinery
 
@@ -133,6 +135,7 @@ Order, from the dependencies: X1, X2, X3, then the rest.
 ## Order
 
 * L1 to L3 come first: the rule language and its width-independence proof are what everything compiles to.
+* Every size is derived (from a spec, the rule, its data or the host). Only A1 waits on outside input.
 * X1 to X3 can run beside L, because they only split and repoint.
 * C1 and C2 next, since the registers make C3 to C9 mechanical. B1, B2 and W1 can start beside them.
 * C3 and C4 (Rust) and C6 to C8 (JS) follow L. W2 to W7 follow C3. B3 to B7 follow B2.

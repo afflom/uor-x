@@ -1,7 +1,8 @@
 # The plan: a compiler from a package to width-independent lane rules
 
 8 December 2026. This replaces the plan in `research/uorust-prism-lexlean.md` (a language-neutral program
-core with an evaluator) as uor-x's direction. docs/completeness.md is the finite list of work it implies.
+core with an evaluator) as uor-x's direction. docs/completeness.md is the finite list of work it implies, and docs/simd-scaling.md is the study
+of how far each SIMD path scales that it builds on.
 
 ## Thesis
 
@@ -38,32 +39,88 @@ So a compiler from a package to SIMD is new. That compiler is the product.
   uor-x adopts that rule for whole programs.
 * **Width-agnostic programming models to build on:** Highway (`ScalableTag`, `Lanes(d)`, dispatch at first call), ARM SVE and RISC-V RVV (vector-length agnostic), ISPC (SPMD gangs, multi-target dispatch at load) and WebGPU subgroups (`subgroupMinSize` and `subgroupMaxSize` read at run time). Wasm's flexible-vectors proposal is still at phase 1, so wasm hosts use `v128` today.
 * **Lane-aligned formats to build on:** Apache Arrow's columnar format aligns and pads buffers to 64 bytes for SIMD. Its buffers are the same bytes in memory and on the wire.
-* **Transport today is not lane-aligned.** verdant-x splits payloads into 4,600-byte IPNS parts, which is not a multiple of 16. Nothing in Verdant is called a "memory channel".
+* **Transport today is not lane-aligned.** verdant-x splits payloads into 4,600-byte IPNS parts, which is not a multiple of 16. Nothing in Verdant is called a "memory channel"; the plan derives what one is ("Layout", below).
 
 ## The pipeline
 
 1. **Intake (carries over).** For Rust, rustc's own output: MIR dumps, rustc's layouts (`rust/frontend/src/layouts.rs`, `mir/layout.rs`), the cargo graph (`graph.rs`), canonical paths (`mir/paths.rs`). For JS and TS, the TypeScript compiler's output (`js/frontend/front.mjs`). For both, the manifest readers (`app/src/App/Read`). uor-x reads what the toolchains produce and models no language by hand.
-2. **Lane rules (new).** One closed rule language, modelled whole in LexLean, with a total semantics and the width as a parameter. Each construct a package uses is lowered to it:
-   * control flow becomes masks (if-conversion, masked loops);
+2. **Lane rules (new).** One closed rule language, modelled whole in LexLean, with a total semantics over
+   an abstract lane count. Each construct a package uses lowers to it:
+   * control flow becomes predicates: if-conversion, and masked loops whose tails are predicated like any
+     other inactive lane;
    * aggregates become columns (array of structs to struct of arrays);
-   * pointers become block offsets;
-   * reductions take one fixed association order, so floats give the same bits at every width.
+   * pointers become element offsets into columns;
+   * permutations become index maps over elements, not byte shuffles inside a register;
+   * every reduction or scan is a canonical tree over element indices, fixed by the rule, never by the
+     hardware's lanes (below).
 
-   The width-1 instance is the reference semantics. A proof that every width gives the same result as width 1 is what makes the κ width-free.
-3. **Load-time instantiation (new).** The loader reads the host's vectors and instantiates the rules at that width, with tails masked. The backends are wasm simd128 for Verdant guests (relaxed SIMD at its deterministic choice), native x86 and ARM, and WebGPU subgroups.
-4. **Blocks (new).** A κ object is a block, or a Merkle node over blocks. Program state is columns of blocks, and a checkpoint is blocks. A transport part is a whole number of blocks. The bytes of a block are the same in the κ store, in memory and on the wire, so nothing reserialises.
-5. **Prism (adapts).** The holo carries the rules and the block manifest. The facets (SPDX, effects, coverage, vectors) and the BagIt bundle come from the compiled form.
+   A rule is a κ object, and its κ never mentions a width. The width-1 instance is the reference
+   semantics. A proof per rule family that every width computes the width-1 result is what lets one κ run
+   at any width.
+3. **The host picks the width, the way `vsetvli` does.** A rule is run by strip-mining:
+   `while n > 0: w = take(n); apply the rule to w lanes under a predicate; advance`. `take` is answered by
+   the environment: `vsetvli` on RISC-V V, `whilelt` with `cntb` on SVE, a k-mask on AVX-512, 16 bytes on
+   wasm `v128` (flexible vectors is at phase 1), and the subgroup size times the dispatch on a GPU. Nothing
+   in the rule or its κ caps the width.
+4. **Guests name rules by κ; hosts run them.** A guest doesn't execute a wide rule itself. It answers a
+   plan: the rule's κ plus its operands' κ. The host runs the plan at its native width and returns
+   canonical bytes. This follows prism-code's `src/webgpu.mjs` ("a guest never calls the GPU; it answers a
+   plan"), where a readback is compared word for word with the CPU result. A hand-written kernel, such as
+   uor-matmul's, is one implementation of a rule's κ, held to it the way jets are held to their
+   definitions: by the agreement guard on every run until the lowering family is proved. The guest
+   itself runs under the wasm deterministic profile with `+simd128` as the portable baseline.
+5. **Blocks (new):** below, "Layout".
+6. **Prism (adapts).** The holo carries the rules and the block manifest. The facets (SPDX, effects, coverage, vectors) and the BagIt bundle come from the compiled form.
 
-## Where the Atlas and wasm do real work, and where they don't
+## Layout: κ, memory channels and transport, each derived
 
-* **wasm** is one backend: `v128` on Verdant. It is not the centre.
-* **The Atlas** does work only where its operations are per-lane functions:
-  * a byte's class and σ, τ and μ are each one table lookup per lane (a 16-entry shuffle: `pshufb`, NEON `tbl`, wasm `swizzle`) at any width;
-  * reductions modulo m (an R96-style checksum per block) give the same bits at any lane count;
-  * a 256-byte page is a whole number of vectors at every common width.
+No size below is chosen. Each one comes from a spec, the rule, its data or the host.
 
-  The E8 embedding, the 12,288-cell complex, the Hopf tower and the seven operators as published explain the structure but do no work in the compiler.
-* **The sources don't settle UOR's map from a byte to its class.** There are four conflicting statements: `b mod 96` in atlas-12288, an unspecified mix in hologram-cs, an α-resonance evaluation with no values in the Hologram book appendix, and `24·h₂ + 8·d + ℓ` from an unpublished `uor-atlas.md`. So nothing in the plan depends on it until UOR fixes it.
+* **κ is width-free.** κ hashes canonical content: the elements in index order, with fixed-width fields per
+  typed column and variable-width data in a column of its own. BLAKE3 is the hash, and its own chunk tree
+  (fixed by the BLAKE3 spec) is the only tree in it, so κ never mentions a block size or a width.
+  BLAKE3 is also the pattern for the whole design: a tree fixed by the spec, and a degree of parallelism
+  left free to each implementation.
+* **A physical block is derived on each host and is never hashed.** Its alignment unit is the largest of
+  the host's vector byte width, its cache line and its GPU coalescing unit, all of them queried. Padding
+  up to that unit lies outside κ. The same κ is a 16-byte-aligned layout on a wasm host and a 1024-byte
+  one on a VLEN-8192 RISC-V host.
+* **Memory channels are columns.** A channel is one typed column, contiguous and aligned to the host's
+  unit. The compiler's column layout (array of structs to struct of arrays) gives a program's channels.
+  Rules read and write channels whole, so there are no gathers or scatters.
+* **The lane axis comes from the rule.** It is whatever the rule maps over: the elements of a column, or
+  independent requests. A program whose control flow is irregular runs one request per lane, and many
+  requests fill the width. A data-parallel body runs its elements across lanes. Divergence within a width
+  is handled by predicates.
+* **Reduction trees are derived.** A reduction's canonical tree is the left-balanced binary tree over
+  element indices (the shape of BLAKE3's chunk tree), so it has no parameter. Its result is the same at
+  every width, and floats included.
+* **Transport frames are whole subtrees of κ.** A frame carries content in BLAKE3 chunks and subtrees, so
+  each frame is checked against κ as it arrives and is laid into the receiver's channel without
+  re-encoding. Its size is the largest whole subtree that fits the transport's own limit: for WebRTC data
+  channels that is RFC 8831's 16 KiB interop limit, a spec value. When sender and receiver have different
+  alignment units, receiving is one aligned copy, not a decode. verdant-x's 4,600-byte IPNS parts and
+  Verdant's stitch constants (2,700-byte chunks, 4,096-byte wire frames) are literals, and this rule
+  replaces them.
+* **Checkpoints and session state are channels,** stored and moved the same way.
+
+## Where the Atlas and wasm do real work
+
+* **wasm** is the portable baseline (`v128`, 128 bits, under the deterministic profile). Wider runs
+  leave wasm through the host plan (pipeline step 4). It is not the centre.
+* **The Atlas** does work where its operations are uniform over lanes:
+  * σ (a shift of 24, order 4) and τ (a context rotation, order 8) are fixed cyclic rotations, so they
+    become lane-uniform index-map permutations;
+  * μ (a modality reflection) is a per-element map;
+  * reductions modulo m (an R96-style checksum) are canonical trees like any other.
+
+  96 = 3·2⁵ isn't a power of two, while every ISA width is. So a layout over classes carries the 3-fold
+  modality as an axis of its own, and the power-of-two axes take the host's width, with predicated tails
+  where a width doesn't divide them. Fixed 16-byte `pshufb` or `tbl` tables are a 128-bit idea, so they
+  aren't the form.
+
+  The E8 embedding, the 12,288-cell complex, the Hopf tower and the seven operators as published explain
+  the structure but do no work in the compiler.
 
 ## What carries over, adapts or retires
 
@@ -108,12 +165,15 @@ So a compiler from a package to SIMD is new. That compiler is the product.
 * uor-x's own linker.
 * The meaning tiers (T1/T2, normal-form κ) that earlier drafts of docs/completeness.md invented.
 
-A κ is the hash of a block's bytes, and the same κ at every width is the identity rule.
+A κ is the hash of canonical content, and the same κ at every width is the identity rule.
 
-## Not settled by the sources
+## Open, because only UOR can settle it
 
-* UOR's byte-to-class map (above), the α values, and any meaning of the seven operators for lanes. "Atlas ISA" is named in hologram-compute ADR-043 as a future backend and is never defined.
-* What Alex means by "memory channels". The term appears nowhere in Verdant, verdant-x or VerdantUI.
-* **Block size.** It must not depend on the host, or κ would. The plan derives it from the declared set of targets: the widest vector any of them has. Arrow's 64 bytes is that rule for AVX-512. A GPU target may raise it.
-* Whether "compiled to Prism" means generating SIMD, or linking hand-written kernels such as uor-matmul's for operations the rules recognise. The plan does both: generation is the default, and a recognised kernel is an equivalence proved at width 1.
-* How control flow the rules cannot make uniform (irregular recursion, dynamic dispatch with no common shape) is scheduled. The plan's answer is lanes that diverge under masks and converge again, with the cost measured, but no source settles it.
+* **The map from a byte to its class.** The sources give four statements that conflict: `b mod 96`
+  (atlas-12288), an unspecified mix (hologram-cs), an α-resonance evaluation with no values (the Hologram
+  book appendix), and `24·h₂ + 8·d + ℓ` (an unpublished `uor-atlas.md`).
+* **What the seven operators mean for lanes.** The sources give them only as a free monoid with a fold.
+* **"Atlas ISA",** which hologram-compute's ADR-043 names as a future backend and never defines.
+
+Nothing else in the plan waits on them. Everything else above is settled by derivation from a spec, the
+rule, its data or the host.
