@@ -96,10 +96,9 @@ outcome gives (node's observer text as a JS string value, or the refusal).
 - **Times.** Every program starts from the JavaScript root's checkpoint (the
   prelude's realm and the whole library decoded), and a library body loads in
   place, so a program is one request. All 181 agree; the median program takes
-  1.3 s with three running at once (store answers not yet cached). The longest
-  are `numberformat/03` (40 s; 98 s before the guest's value and interpreter
-  rework, core's in-place frame and the float jets), `unicode/04` (38 s; 22
-  minutes before sessions) and `numberformat/02` (17 s). The heap, the arrays'
+  1.2 s with three running at once (store answers not yet cached). The longest
+  are `numberformat/03` (23 s; 144 s on the morning of 7 Dec), `unicode/04` (23 s;
+  22 minutes before sessions) and `numberformat/02` (11 s). The heap, the arrays'
   and strings' Braun trees, core's body lookup and IEEE arithmetic, and
   JavaScript's ratio rounding, UTF-8 decoding and key matching run as guest
   jets (`docs/runtime.md`).
