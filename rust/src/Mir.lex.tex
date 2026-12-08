@@ -443,6 +443,20 @@ structure{
 }
 
 inductive{
+  name: Moved,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: advanced, fields: [Frame]}, {name: jumped, fields: [Frame]}, {name: stop, fields: [Outcome]}]
+}
+
+inductive{
+  name: Loaded,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: found, fields: [Frame, Block, (List Frame)]}, {name: stop, fields: [Outcome]}]
+}
+
+inductive{
   name: Located,
   type_parameters: [],
   parameters: [],
@@ -1683,42 +1697,23 @@ definition{
 }
 
 definition{
-  name: movedFrame,
+  name: movedTop,
   parameters: [frame : Frame, locals : (List Value), target : (Option Nat)],
-  result: Frame,
-  body: (record Frame {block := (match target
-    | Option.none => (project frame block)
-    | Option.some block => block), statement := (match target
-    | Option.none => ((project frame statement) + 1)
-    | Option.some block => 0), locals := locals, activation := (project frame activation)})
+  result: Moved,
+  body: (match target
+    | Option.none => (ctor Moved.advanced (record Frame {block := (project frame block), statement := ((project frame statement) + 1), locals := locals, activation := (project frame activation)}))
+    | Option.some block => (ctor Moved.jumped (record Frame {block := block, statement := 0, locals := locals, activation := (project frame activation)})))
 }
 
 definition{
   name: writeMoving,
   parameters: [frames : (List Frame), loc : Location, updated : Value, target : (Option Nat)],
-  result: (List Frame),
+  result: Moved,
   body: (match frames
-    | List.nil => (nil Frame)
-    | List.cons top rest => (if ((countFrames rest) =? (project loc frame)) then (cons (movedFrame top (setValue (project top locals) (project loc base) updated) target) rest) else (cons (match target
+    | List.nil => (ctor Moved.stop (ctor Outcome.running (nil Frame)))
+    | List.cons top rest => (if ((countFrames rest) =? (project loc frame)) then (movedTop top (setValue (project top locals) (project loc base) updated) target) else (ctor Moved.stop (ctor Outcome.running (cons (match target
         | Option.none => (advanceFrame top)
-        | Option.some block => (moveTo top block)) (setFrame rest (project loc frame) (project loc base) updated))))
-}
-
-definition{
-  name: storeMoving,
-  parameters: [frames : (List Frame), target : Place, value : Value, moving : (Option Nat), refusal : String],
-  result: Outcome,
-  body: (match (project target projection)
-    | List.nil => (match frames
-      | List.nil => (ctor Outcome.ub refusal)
-      | List.cons top rest => (match (nthValue (project top locals) (project target base))
-        | Option.none => (ctor Outcome.ub refusal)
-        | Option.some held => (ctor Outcome.running (cons (movedFrame top (setValue (project top locals) (project target base) value) moving) rest))))
-    | List.cons step more => (match (placeOf frames target)
-      | Located.stop outcome => outcome
-      | Located.found loc => (match (writtenLocal frames loc value)
-        | Option.none => (ctor Outcome.ub refusal)
-        | Option.some updated => (ctor Outcome.running (writeMoving frames loc updated moving)))))
+        | Option.some block => (moveTo top block)) (setFrame rest (project loc frame) (project loc base) updated))))))
 }
 
 definition{
@@ -1727,6 +1722,34 @@ definition{
   result: (List Frame),
   body: (match frames | List.nil => (nil Frame) | List.cons head rest => (cons frame rest))
 }
+
+definition{
+  name: storeMoving,
+  parameters: [frames : (List Frame), target : Place, value : Value, moving : (Option Nat), refusal : String],
+  result: Moved,
+  body: (match (project target projection)
+    | List.nil => (match frames
+      | List.nil => (ctor Moved.stop (ctor Outcome.ub refusal))
+      | List.cons top rest => (match (nthValue (project top locals) (project target base))
+        | Option.none => (ctor Moved.stop (ctor Outcome.ub refusal))
+        | Option.some held => (movedTop top (setValue (project top locals) (project target base) value) moving)))
+    | List.cons step more => (match (placeOf frames target)
+      | Located.stop outcome => (ctor Moved.stop outcome)
+      | Located.found loc => (match (writtenLocal frames loc value)
+        | Option.none => (ctor Moved.stop (ctor Outcome.ub refusal))
+        | Option.some updated => (writeMoving frames loc updated moving))))
+}
+
+definition{
+  name: outcomeOf,
+  parameters: [frames : (List Frame), moved : Moved],
+  result: Outcome,
+  body: (match moved
+    | Moved.advanced frame => (ctor Outcome.running (replaceTop frames frame))
+    | Moved.jumped frame => (ctor Outcome.running (replaceTop frames frame))
+    | Moved.stop outcome => outcome)
+}
+
 
 definition{
   name: sameSteps,
@@ -1803,16 +1826,16 @@ definition{
   name: assignValue,
   parameters: [frames : (List Frame), target : Place, result : Value],
   result: Outcome,
-  body: (storeMoving frames target result (ctor Option.none [Nat]) "a write to a place that holds no value")
+  body: (outcomeOf frames (storeMoving frames target result (ctor Option.none [Nat]) "a write to a place that holds no value"))
 }
 
 definition{
   name: assignEvaluated,
   parameters: [frames : (List Frame), target : Place, evaluated : Evaluated],
-  result: Outcome,
+  result: Moved,
   body: (match evaluated
-    | Evaluated.stop outcome => outcome
-    | Evaluated.found result => (assignValue frames target result))
+    | Evaluated.stop outcome => (ctor Moved.stop outcome)
+    | Evaluated.found result => (storeMoving frames target result (ctor Option.none [Nat]) "a write to a place that holds no value"))
 }
 
 definition{
@@ -1868,10 +1891,10 @@ definition{
 definition{
   name: evalCastAssign,
   parameters: [program : Program, frames : (List Frame), target : Place, value : Rvalue, kind : CastKind, inner : Operand, ty : Ty],
-  result: Outcome,
+  result: Moved,
   body: (match kind
-    | CastKind.pointerExposeProvenance => (evalExpose program frames target inner ty)
-    | CastKind.pointerWithExposedProvenance => (evalWithExposed program frames target inner)
+    | CastKind.pointerExposeProvenance => (ctor Moved.stop (evalExpose program frames target inner ty))
+    | CastKind.pointerWithExposedProvenance => (ctor Moved.stop (evalWithExposed program frames target inner))
     | CastKind.pointerCoercion => (assignEvaluated frames target (evalRvalue program frames value))
     | CastKind.intToInt => (assignEvaluated frames target (evalRvalue program frames value))
     | CastKind.floatToInt => (assignEvaluated frames target (evalRvalue program frames value))
@@ -1944,7 +1967,7 @@ definition{
   result: Outcome,
   body: (match target
     | Option.none => (ctor Outcome.ub "a return from a call that does not return")
-    | Option.some block => (storeMoving frames destination value (ctor Option.some [Nat] block) "a write to a place that holds no value"))
+    | Option.some block => (outcomeOf frames (storeMoving frames destination value (ctor Option.some [Nat] block) "a write to a place that holds no value")))
 }
 
 definition{
@@ -3678,45 +3701,45 @@ definition{
         | List.nil => (ctor Outcome.returned result)
         | List.cons caller below => (if (prim equal (project (project (project caller activation) body) path) "" : Bool) then (ctor Outcome.returned result) else (match (project activation target)
           | Option.none => (ctor Outcome.ub "a return from a call that does not return")
-          | Option.some block => (storeMoving rest (project activation destination) result (ctor Option.some [Nat] block) "a return into a place that holds no value"))))))))
+          | Option.some block => (outcomeOf rest (storeMoving rest (project activation destination) result (ctor Option.some [Nat] block) "a return into a place that holds no value")))))))))
 }
 
 definition{
   name: evalTerminator,
   parameters: [program : Program, frames : (List Frame), frame : Frame, terminator : Terminator],
-  result: Outcome,
+  result: Moved,
   body: (match terminator
-    | Terminator.jump block => (ctor Outcome.running (replaceTop frames (moveTo frame block)))
+    | Terminator.jump block => (ctor Moved.jumped (moveTo frame block))
     | Terminator.switch op arms otherwise => (match (evalOperand program frames op)
-      | Evaluated.stop outcome => outcome
+      | Evaluated.stop outcome => (ctor Moved.stop outcome)
       | Evaluated.found value => (match (scalarOf value)
-        | Option.none => (ctor Outcome.ub "a switch on a value that is not a scalar")
-        | Option.some number => (ctor Outcome.running (replaceTop frames (moveTo frame (switchTarget arms number (reprOfValue value) otherwise))))))
-    | Terminator.exit => (evalReturn frames)
-    | Terminator.unreachable => (ctor Outcome.ub "an unreachable terminator reached")
-    | Terminator.drop block => (ctor Outcome.running (replaceTop frames (moveTo frame block)))
-    | Terminator.call destination callee args target site => (evalCall program frames callee args destination target (passedCaller frame site))
+        | Option.none => (ctor Moved.stop (ctor Outcome.ub "a switch on a value that is not a scalar"))
+        | Option.some number => (ctor Moved.jumped (moveTo frame (switchTarget arms number (reprOfValue value) otherwise)))))
+    | Terminator.exit => (ctor Moved.stop (evalReturn frames))
+    | Terminator.unreachable => (ctor Moved.stop (ctor Outcome.ub "an unreachable terminator reached"))
+    | Terminator.drop block => (ctor Moved.jumped (moveTo frame block))
+    | Terminator.call destination callee args target site => (ctor Moved.stop (evalCall program frames callee args destination target (passedCaller frame site)))
     | Terminator.assert condition expected kind block => (match (evalOperand program frames condition)
-      | Evaluated.stop outcome => outcome
+      | Evaluated.stop outcome => (ctor Moved.stop outcome)
       | Evaluated.found value => (match value
-        | Value.boolean b => (if (UorXCore.Bits::sameBool b expected) then (ctor Outcome.running (replaceTop frames (moveTo frame block))) else (ctor Outcome.panicked kind))
-        | Value.int p q r => (ctor Outcome.ub "an assert on a value that is not a bool")
-        | Value.character p => (ctor Outcome.ub "an assert on a value that is not a bool")
-        | Value.unit => (ctor Outcome.ub "an assert on a value that is not a bool")
-        | Value.tuple p => (ctor Outcome.ub "an assert on a value that is not a bool")
-        | Value.adt p q r => (ctor Outcome.ub "an assert on a value that is not a bool")
-        | Value.reference r => (ctor Outcome.ub "an assert on a value that is not a bool")
-        | Value.pointer p q r => (ctor Outcome.ub "an assert on a value that is not a bool")
-        | Value.function p => (ctor Outcome.ub "an assert on a value that is not a bool")
-        | Value.text p => (ctor Outcome.ub "an assert on a value that is not a bool")
-        | Value.uninit => (ctor Outcome.ub "a read of an uninitialized value")))
-    | Terminator.other kind text => (ctor Outcome.undefined kind))
+        | Value.boolean b => (if (UorXCore.Bits::sameBool b expected) then (ctor Moved.jumped (moveTo frame block)) else (ctor Moved.stop (ctor Outcome.panicked kind)))
+        | Value.int p q r => (ctor Moved.stop (ctor Outcome.ub "an assert on a value that is not a bool"))
+        | Value.character p => (ctor Moved.stop (ctor Outcome.ub "an assert on a value that is not a bool"))
+        | Value.unit => (ctor Moved.stop (ctor Outcome.ub "an assert on a value that is not a bool"))
+        | Value.tuple p => (ctor Moved.stop (ctor Outcome.ub "an assert on a value that is not a bool"))
+        | Value.adt p q r => (ctor Moved.stop (ctor Outcome.ub "an assert on a value that is not a bool"))
+        | Value.reference r => (ctor Moved.stop (ctor Outcome.ub "an assert on a value that is not a bool"))
+        | Value.pointer p q r => (ctor Moved.stop (ctor Outcome.ub "an assert on a value that is not a bool"))
+        | Value.function p => (ctor Moved.stop (ctor Outcome.ub "an assert on a value that is not a bool"))
+        | Value.text p => (ctor Moved.stop (ctor Outcome.ub "an assert on a value that is not a bool"))
+        | Value.uninit => (ctor Moved.stop (ctor Outcome.ub "a read of an uninitialized value"))))
+    | Terminator.other kind text => (ctor Moved.stop (ctor Outcome.undefined kind)))
 }
 
 definition{
   name: evalAssign,
   parameters: [program : Program, frames : (List Frame), target : Place, value : Rvalue],
-  result: Outcome,
+  result: Moved,
   body: (match value
     | Rvalue.cast kind inner ty => (evalCastAssign program frames target value kind inner ty)
     | Rvalue.value a => (assignEvaluated frames target (evalRvalue program frames value))
@@ -3732,11 +3755,11 @@ definition{
     | Rvalue.floatNeg a b c => (assignEvaluated frames target (evalRvalue program frames value))
     | Rvalue.numeric a b c => (assignEvaluated frames target (evalRvalue program frames value))
     | Rvalue.transmute from to inner => (match (genericLayout frames from)
-      | Option.none => (ctor Outcome.undefined "a generic argument whose layout the layout table does not hold")
+      | Option.none => (ctor Moved.stop (ctor Outcome.undefined "a generic argument whose layout the layout table does not hold"))
       | Option.some source => (match (genericLayout frames to)
-        | Option.none => (ctor Outcome.undefined "a generic argument whose layout the layout table does not hold")
+        | Option.none => (ctor Moved.stop (ctor Outcome.undefined "a generic argument whose layout the layout table does not hold"))
         | Option.some layout => (match (evalOperand program frames inner)
-          | Evaluated.stop outcome => outcome
+          | Evaluated.stop outcome => (ctor Moved.stop outcome)
           | Evaluated.found a => (assignEvaluated frames target (transmuteValue (project program bigEndian) source layout a)))))
     | Rvalue.other a b => (assignEvaluated frames target (evalRvalue program frames value)))
 }
@@ -3773,46 +3796,99 @@ definition{
 }
 
 definition{
-  name: evalStatement,
+  name: stepStatement,
   parameters: [program : Program, frames : (List Frame), frame : Frame, statement : Statement],
-  result: Outcome,
+  result: Moved,
   body: (match statement
     | Statement.assign target value => (evalAssign program frames target value)
-    | Statement.marker kind => (ctor Outcome.running (replaceTop frames (advanceFrame frame)))
-    | Statement.assume condition => (ctor Outcome.running (replaceTop frames (advanceFrame frame)))
-    | Statement.global index value address => (evalGlobal frames index value address)
-    | Statement.other kind text => (ctor Outcome.undefined kind))
+    | Statement.marker kind => (ctor Moved.advanced (advanceFrame frame))
+    | Statement.assume condition => (ctor Moved.advanced (advanceFrame frame))
+    | Statement.global index value address => (ctor Moved.stop (evalGlobal frames index value address))
+    | Statement.other kind text => (ctor Moved.stop (ctor Outcome.undefined kind)))
 }
 
 definition{
-  name: stepFrames,
-  parameters: [program : Program, frames : (List Frame)],
+  name: evalStatement,
+  parameters: [program : Program, frames : (List Frame), frame : Frame, statement : Statement],
   result: Outcome,
+  body: (outcomeOf frames (stepStatement program frames frame statement))
+}
+
+definition{
+  name: stepFrame,
+  parameters: [program : Program, frame : Frame, block : Block, below : (List Frame)],
+  result: Moved,
+  body: (match (nthStatement (project block statements) (project frame statement))
+    | Option.some statement => (stepStatement program (cons frame below) frame statement)
+    | Option.none => (evalTerminator program (cons frame below) frame (project block terminator)))
+}
+
+definition{
+  name: blockOf,
+  parameters: [frame : Frame],
+  result: (Option Block),
+  body: (nthBlock (project (project (project frame activation) body) blocks) (project frame block))
+}
+
+definition{
+  name: missingBlock,
+  parameters: [],
+  result: Outcome,
+  body: (ctor Outcome.ub "a jump to a block the body does not have")
+}
+
+definition{
+  name: loadTop,
+  parameters: [frames : (List Frame)],
+  result: Loaded,
   body: (match frames
-    | List.nil => (ctor Outcome.ub "a step with no frame")
-    | List.cons frame rest => (match (nthBlock (project (project (project frame activation) body) blocks) (project frame block))
-      | Option.none => (ctor Outcome.ub "a jump to a block the body does not have")
-      | Option.some block => (match (nthStatement (project block statements) (project frame statement))
-        | Option.some statement => (evalStatement program frames frame statement)
-        | Option.none => (evalTerminator program frames frame (project block terminator)))))
+    | List.nil => (ctor Loaded.stop (ctor Outcome.ub "a step with no frame"))
+    | List.cons top below => (match (blockOf top)
+      | Option.none => (ctor Loaded.stop (missingBlock))
+      | Option.some block => (ctor Loaded.found top block below)))
+}
+
+definition{
+  name: spend,
+  parameters: [fuel : Nat, outcome : Outcome],
+  result: Outcome,
+  body: (match fuel
+    | Nat.zero => (ctor Outcome.exhausted)
+    | Nat.succ rest => outcome)
+}
+
+definition{
+  name: runFrame,
+  parameters: [fuel : Nat, program : Program, frame : Frame, block : Block, below : (List Frame)],
+  result: Outcome,
+  body: (match fuel
+    | Nat.zero => (ctor Outcome.exhausted)
+    | Nat.succ rest => (match (stepFrame program frame block below)
+      | Moved.advanced next => (runFrame rest program next block below)
+      | Moved.jumped next => (match (blockOf next)
+        | Option.none => (spend rest (missingBlock))
+        | Option.some target => (runFrame rest program next target below))
+      | Moved.stop outcome => (match outcome
+        | Outcome.running next => (match (loadTop next)
+          | Loaded.stop stopped => (spend rest stopped)
+          | Loaded.found top target under => (runFrame rest program top target under))
+        | Outcome.returned value => outcome
+        | Outcome.panicked kind => outcome
+        | Outcome.ub reason => outcome
+        | Outcome.undefined kind => outcome
+        | Outcome.unlinked path => outcome
+        | Outcome.aborted => outcome
+        | Outcome.exhausted => outcome))),
+  recursive_argument: fuel
 }
 
 definition{
   name: runFrames,
   parameters: [fuel : Nat, program : Program, frames : (List Frame)],
   result: Outcome,
-  body: (match fuel
-    | Nat.zero => (ctor Outcome.exhausted)
-    | Nat.succ rest => (match (stepFrames program frames)
-      | Outcome.running next => (runFrames rest program next)
-      | Outcome.returned value => (ctor Outcome.returned value)
-      | Outcome.panicked kind => (ctor Outcome.panicked kind)
-      | Outcome.ub reason => (ctor Outcome.ub reason)
-      | Outcome.undefined kind => (ctor Outcome.undefined kind)
-      | Outcome.unlinked path => (ctor Outcome.unlinked path)
-      | Outcome.aborted => (ctor Outcome.aborted)
-      | Outcome.exhausted => (ctor Outcome.exhausted))),
-  recursive_argument: fuel
+  body: (match (loadTop frames)
+    | Loaded.stop stopped => (spend fuel stopped)
+    | Loaded.found top block below => (runFrame fuel program top block below))
 }
 
 definition{
