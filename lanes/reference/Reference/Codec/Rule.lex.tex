@@ -1,0 +1,1700 @@
+\begin{lexlean}{Reference.Codec.Rule}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Rule}
+\importmodule{Reference.Packed}
+\title{-}
+\begin{semanticmodule}
+definition{
+  name: decodeAtBool,
+  parameters: [source : Bytes, offset : Nat],
+  result: (Option (Bool * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [(Bool * Nat)])
+      | Option.some tag => (if ((first tag) <? 1) then (ctor Option.some [(Bool * Nat)] (false, (second tag))) else (if ((first tag) =? 1) then (ctor Option.some [(Bool * Nat)] (true, (second tag))) else (ctor Option.none [(Bool * Nat)])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtTy,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Rule::Ty * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [(Rule::Ty * Nat)])
+      | Option.some tag => (if ((first tag) <? 2) then (if ((first tag) <? 1) then (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Ty * Nat)])
+      | Option.some r0 => (match (decodeAtBool source (second r0))
+      | Option.none => (ctor Option.none [(Rule::Ty * Nat)])
+      | Option.some r1 => (ctor Option.some [(Rule::Ty * Nat)] ((ctor Rule::Ty.integer (first r0) (first r1)), (second r1))))) else (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Ty * Nat)])
+      | Option.some r0 => (match (Reference.Packed::natAt source (second r0))
+      | Option.none => (ctor Option.none [(Rule::Ty * Nat)])
+      | Option.some r1 => (ctor Option.some [(Rule::Ty * Nat)] ((ctor Rule::Ty.float (first r0) (first r1)), (second r1)))))) else (if ((first tag) <? 3) then (ctor Option.some [(Rule::Ty * Nat)] ((ctor Rule::Ty.boolean), (second tag))) else (if ((first tag) =? 3) then (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Ty * Nat)])
+      | Option.some r0 => (ctor Option.some [(Rule::Ty * Nat)] ((ctor Rule::Ty.address (first r0)), (second r0)))) else (ctor Option.none [(Rule::Ty * Nat)]))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtValue,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Rule::Value * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [(Rule::Value * Nat)])
+      | Option.some tag => (if ((first tag) <? 1) then (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Value * Nat)])
+      | Option.some r0 => (ctor Option.some [(Rule::Value * Nat)] ((ctor Rule::Value.word (first r0)), (second r0)))) else (if ((first tag) <? 2) then (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Value * Nat)])
+      | Option.some r0 => (match (Reference.Packed::natAt source (second r0))
+      | Option.none => (ctor Option.none [(Rule::Value * Nat)])
+      | Option.some r1 => (ctor Option.some [(Rule::Value * Nat)] ((ctor Rule::Value.pointer (first r0) (first r1)), (second r1))))) else (if ((first tag) =? 2) then (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Value * Nat)])
+      | Option.some r0 => (ctor Option.some [(Rule::Value * Nat)] ((ctor Rule::Value.loose (first r0)), (second r0)))) else (ctor Option.none [(Rule::Value * Nat)]))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtFault,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Rule::Fault * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [(Rule::Fault * Nat)])
+      | Option.some tag => (if ((first tag) <? 7) then (if ((first tag) <? 3) then (if ((first tag) <? 1) then (ctor Option.some [(Rule::Fault * Nat)] ((ctor Rule::Fault.unreachable), (second tag))) else (if ((first tag) <? 2) then (ctor Option.some [(Rule::Fault * Nat)] ((ctor Rule::Fault.noBlock), (second tag))) else (ctor Option.some [(Rule::Fault * Nat)] ((ctor Rule::Fault.noRegister), (second tag))))) else (if ((first tag) <? 5) then (if ((first tag) <? 4) then (ctor Option.some [(Rule::Fault * Nat)] ((ctor Rule::Fault.noChannel), (second tag))) else (ctor Option.some [(Rule::Fault * Nat)] ((ctor Rule::Fault.noCandidate), (second tag)))) else (if ((first tag) <? 6) then (ctor Option.some [(Rule::Fault * Nat)] ((ctor Rule::Fault.noAllocation), (second tag))) else (ctor Option.some [(Rule::Fault * Nat)] ((ctor Rule::Fault.outOfBounds), (second tag)))))) else (if ((first tag) <? 11) then (if ((first tag) <? 9) then (if ((first tag) <? 8) then (ctor Option.some [(Rule::Fault * Nat)] ((ctor Rule::Fault.notAWord), (second tag))) else (ctor Option.some [(Rule::Fault * Nat)] ((ctor Rule::Fault.notAPointer), (second tag)))) else (if ((first tag) <? 10) then (ctor Option.some [(Rule::Fault * Nat)] ((ctor Rule::Fault.exposedAddress), (second tag))) else (ctor Option.some [(Rule::Fault * Nat)] ((ctor Rule::Fault.uninitialized), (second tag))))) else (if ((first tag) <? 13) then (if ((first tag) <? 12) then (ctor Option.some [(Rule::Fault * Nat)] ((ctor Rule::Fault.readOnly), (second tag))) else (ctor Option.some [(Rule::Fault * Nat)] ((ctor Rule::Fault.freed), (second tag)))) else (if ((first tag) <? 14) then (ctor Option.some [(Rule::Fault * Nat)] ((ctor Rule::Fault.terminated), (second tag))) else (if ((first tag) =? 14) then (ctor Option.some [(Rule::Fault * Nat)] ((ctor Rule::Fault.notUnwinding), (second tag))) else (ctor Option.none [(Rule::Fault * Nat)]))))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtOutcome,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Rule::Outcome * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [(Rule::Outcome * Nat)])
+      | Option.some tag => (if ((first tag) <? 1) then (match (decodeAtValue source fuel (second tag))
+      | Option.none => (ctor Option.none [(Rule::Outcome * Nat)])
+      | Option.some r0 => (ctor Option.some [(Rule::Outcome * Nat)] ((ctor Rule::Outcome.ok (first r0)), (second r0)))) else (if ((first tag) <? 2) then (match (decodeAtValue source fuel (second tag))
+      | Option.none => (ctor Option.none [(Rule::Outcome * Nat)])
+      | Option.some r0 => (ctor Option.some [(Rule::Outcome * Nat)] ((ctor Rule::Outcome.raised (first r0)), (second r0)))) else (if ((first tag) =? 2) then (match (decodeAtFault source fuel (second tag))
+      | Option.none => (ctor Option.none [(Rule::Outcome * Nat)])
+      | Option.some r0 => (ctor Option.some [(Rule::Outcome * Nat)] ((ctor Rule::Outcome.faulted (first r0)), (second r0)))) else (ctor Option.none [(Rule::Outcome * Nat)]))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtOp1,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Rule::Op1 * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [(Rule::Op1 * Nat)])
+      | Option.some tag => (if ((first tag) <? 8) then (if ((first tag) <? 4) then (if ((first tag) <? 2) then (if ((first tag) <? 1) then (ctor Option.some [(Rule::Op1 * Nat)] ((ctor Rule::Op1.not), (second tag))) else (ctor Option.some [(Rule::Op1 * Nat)] ((ctor Rule::Op1.neg), (second tag)))) else (if ((first tag) <? 3) then (ctor Option.some [(Rule::Op1 * Nat)] ((ctor Rule::Op1.succ), (second tag))) else (ctor Option.some [(Rule::Op1 * Nat)] ((ctor Rule::Op1.pred), (second tag))))) else (if ((first tag) <? 6) then (if ((first tag) <? 5) then (ctor Option.some [(Rule::Op1 * Nat)] ((ctor Rule::Op1.abs), (second tag))) else (ctor Option.some [(Rule::Op1 * Nat)] ((ctor Rule::Op1.popcount), (second tag)))) else (if ((first tag) <? 7) then (ctor Option.some [(Rule::Op1 * Nat)] ((ctor Rule::Op1.leadingZeros), (second tag))) else (ctor Option.some [(Rule::Op1 * Nat)] ((ctor Rule::Op1.trailingZeros), (second tag)))))) else (if ((first tag) <? 12) then (if ((first tag) <? 10) then (if ((first tag) <? 9) then (ctor Option.some [(Rule::Op1 * Nat)] ((ctor Rule::Op1.swapBytes), (second tag))) else (ctor Option.some [(Rule::Op1 * Nat)] ((ctor Rule::Op1.reverseBits), (second tag)))) else (if ((first tag) <? 11) then (ctor Option.some [(Rule::Op1 * Nat)] ((ctor Rule::Op1.sqrt), (second tag))) else (ctor Option.some [(Rule::Op1 * Nat)] ((ctor Rule::Op1.ceil), (second tag))))) else (if ((first tag) <? 14) then (if ((first tag) <? 13) then (ctor Option.some [(Rule::Op1 * Nat)] ((ctor Rule::Op1.floor), (second tag))) else (ctor Option.some [(Rule::Op1 * Nat)] ((ctor Rule::Op1.trunc), (second tag)))) else (if ((first tag) <? 15) then (ctor Option.some [(Rule::Op1 * Nat)] ((ctor Rule::Op1.nearest), (second tag))) else (if ((first tag) <? 16) then (match (decodeAtTy source fuel (second tag))
+      | Option.none => (ctor Option.none [(Rule::Op1 * Nat)])
+      | Option.some r0 => (ctor Option.some [(Rule::Op1 * Nat)] ((ctor Rule::Op1.convert (first r0)), (second r0)))) else (if ((first tag) =? 16) then (match (decodeAtTy source fuel (second tag))
+      | Option.none => (ctor Option.none [(Rule::Op1 * Nat)])
+      | Option.some r0 => (ctor Option.some [(Rule::Op1 * Nat)] ((ctor Rule::Op1.bitcast (first r0)), (second r0)))) else (ctor Option.none [(Rule::Op1 * Nat)])))))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtOp2,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Rule::Op2 * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [(Rule::Op2 * Nat)])
+      | Option.some tag => (if ((first tag) <? 13) then (if ((first tag) <? 6) then (if ((first tag) <? 3) then (if ((first tag) <? 1) then (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.add), (second tag))) else (if ((first tag) <? 2) then (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.sub), (second tag))) else (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.mul), (second tag))))) else (if ((first tag) <? 4) then (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.div), (second tag))) else (if ((first tag) <? 5) then (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.rem), (second tag))) else (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.pow), (second tag)))))) else (if ((first tag) <? 9) then (if ((first tag) <? 7) then (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.min), (second tag))) else (if ((first tag) <? 8) then (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.max), (second tag))) else (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.and), (second tag))))) else (if ((first tag) <? 11) then (if ((first tag) <? 10) then (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.or), (second tag))) else (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.xor), (second tag)))) else (if ((first tag) <? 12) then (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.shl), (second tag))) else (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.shr), (second tag))))))) else (if ((first tag) <? 19) then (if ((first tag) <? 16) then (if ((first tag) <? 14) then (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.rotl), (second tag))) else (if ((first tag) <? 15) then (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.rotr), (second tag))) else (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.copySign), (second tag))))) else (if ((first tag) <? 17) then (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.eq), (second tag))) else (if ((first tag) <? 18) then (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.ne), (second tag))) else (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.lt), (second tag)))))) else (if ((first tag) <? 22) then (if ((first tag) <? 20) then (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.le), (second tag))) else (if ((first tag) <? 21) then (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.gt), (second tag))) else (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.ge), (second tag))))) else (if ((first tag) <? 24) then (if ((first tag) <? 23) then (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.cmp), (second tag))) else (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.addOverflows), (second tag)))) else (if ((first tag) <? 25) then (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.subOverflows), (second tag))) else (if ((first tag) =? 25) then (ctor Option.some [(Rule::Op2 * Nat)] ((ctor Rule::Op2.mulOverflows), (second tag))) else (ctor Option.none [(Rule::Op2 * Nat)])))))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtOp3,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Rule::Op3 * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [(Rule::Op3 * Nat)])
+      | Option.some tag => (if ((first tag) <? 1) then (ctor Option.some [(Rule::Op3 * Nat)] ((ctor Rule::Op3.fma), (second tag))) else (if ((first tag) =? 1) then (ctor Option.some [(Rule::Op3 * Nat)] ((ctor Rule::Op3.select), (second tag))) else (ctor Option.none [(Rule::Op3 * Nat)])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtOperand,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Rule::Operand * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [(Rule::Operand * Nat)])
+      | Option.some tag => (if ((first tag) <? 1) then (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Operand * Nat)])
+      | Option.some r0 => (ctor Option.some [(Rule::Operand * Nat)] ((ctor Rule::Operand.register (first r0)), (second r0)))) else (if ((first tag) <? 2) then (match (decodeAtValue source fuel (second tag))
+      | Option.none => (ctor Option.none [(Rule::Operand * Nat)])
+      | Option.some r0 => (ctor Option.some [(Rule::Operand * Nat)] ((ctor Rule::Operand.constant (first r0)), (second r0)))) else (if ((first tag) =? 2) then (ctor Option.some [(Rule::Operand * Nat)] ((ctor Rule::Operand.lane), (second tag))) else (ctor Option.none [(Rule::Operand * Nat)]))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeItemsListValue,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat, count : Nat],
+  result: (Option ((List Rule::Value) * Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [((List Rule::Value) * Nat)])
+    | Nat.succ more => (match count
+      | Nat.zero => (ctor Option.some [((List Rule::Value) * Nat)] ((nil Rule::Value), offset))
+      | Nat.succ fewer => (match (decodeAtValue source more offset)
+      | Option.none => (ctor Option.none [((List Rule::Value) * Nat)])
+      | Option.some head => (match (decodeItemsListValue source more (second head) fewer)
+        | Option.none => (ctor Option.none [((List Rule::Value) * Nat)])
+        | Option.some tail => (ctor Option.some [((List Rule::Value) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtListValue,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option ((List Rule::Value) * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List Rule::Value) * Nat)])
+      | Option.some count => (decodeItemsListValue source fuel (second count) (first count))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtStmt,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Rule::Stmt * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some tag => (if ((first tag) <? 8) then (if ((first tag) <? 4) then (if ((first tag) <? 2) then (if ((first tag) <? 1) then (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r0 => (match (decodeAtOp1 source fuel (second r0))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r1 => (match (decodeAtTy source fuel (second r1))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r2 => (match (decodeAtOperand source fuel (second r2))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r3 => (ctor Option.some [(Rule::Stmt * Nat)] ((ctor Rule::Stmt.unary (first r0) (first r1) (first r2) (first r3)), (second r3))))))) else (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r0 => (match (decodeAtOp2 source fuel (second r0))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r1 => (match (decodeAtTy source fuel (second r1))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r2 => (match (decodeAtOperand source fuel (second r2))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r3 => (match (decodeAtOperand source fuel (second r3))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r4 => (ctor Option.some [(Rule::Stmt * Nat)] ((ctor Rule::Stmt.binary (first r0) (first r1) (first r2) (first r3) (first r4)), (second r4))))))))) else (if ((first tag) <? 3) then (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r0 => (match (decodeAtOp3 source fuel (second r0))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r1 => (match (decodeAtTy source fuel (second r1))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r2 => (match (decodeAtOperand source fuel (second r2))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r3 => (match (decodeAtOperand source fuel (second r3))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r4 => (match (decodeAtOperand source fuel (second r4))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r5 => (ctor Option.some [(Rule::Stmt * Nat)] ((ctor Rule::Stmt.ternary (first r0) (first r1) (first r2) (first r3) (first r4) (first r5)), (second r5))))))))) else (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r0 => (match (Reference.Packed::natAt source (second r0))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r1 => (match (decodeAtOperand source fuel (second r1))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r2 => (ctor Option.some [(Rule::Stmt * Nat)] ((ctor Rule::Stmt.pick (first r0) (first r1) (first r2)), (second r2)))))))) else (if ((first tag) <? 6) then (if ((first tag) <? 5) then (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r0 => (match (decodeAtListValue source fuel (second r0))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r1 => (match (decodeAtOperand source fuel (second r1))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r2 => (ctor Option.some [(Rule::Stmt * Nat)] ((ctor Rule::Stmt.lookup (first r0) (first r1) (first r2)), (second r2)))))) else (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r0 => (match (decodeAtOperand source fuel (second r0))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r1 => (match (decodeAtOperand source fuel (second r1))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r2 => (ctor Option.some [(Rule::Stmt * Nat)] ((ctor Rule::Stmt.allocate (first r0) (first r1) (first r2)), (second r2))))))) else (if ((first tag) <? 7) then (match (decodeAtOperand source fuel (second tag))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r0 => (ctor Option.some [(Rule::Stmt * Nat)] ((ctor Rule::Stmt.free (first r0)), (second r0)))) else (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r0 => (match (decodeAtOperand source fuel (second r0))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r1 => (match (decodeAtTy source fuel (second r1))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r2 => (match (decodeAtOperand source fuel (second r2))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r3 => (ctor Option.some [(Rule::Stmt * Nat)] ((ctor Rule::Stmt.advance (first r0) (first r1) (first r2) (first r3)), (second r3)))))))))) else (if ((first tag) <? 12) then (if ((first tag) <? 10) then (if ((first tag) <? 9) then (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r0 => (match (decodeAtOperand source fuel (second r0))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r1 => (ctor Option.some [(Rule::Stmt * Nat)] ((ctor Rule::Stmt.address (first r0) (first r1)), (second r1))))) else (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r0 => (match (decodeAtOperand source fuel (second r0))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r1 => (match (decodeAtOperand source fuel (second r1))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r2 => (ctor Option.some [(Rule::Stmt * Nat)] ((ctor Rule::Stmt.withAddress (first r0) (first r1) (first r2)), (second r2))))))) else (if ((first tag) <? 11) then (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r0 => (match (decodeAtOperand source fuel (second r0))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r1 => (ctor Option.some [(Rule::Stmt * Nat)] ((ctor Rule::Stmt.fromAddress (first r0) (first r1)), (second r1))))) else (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r0 => (match (decodeAtTy source fuel (second r0))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r1 => (match (decodeAtOperand source fuel (second r1))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r2 => (ctor Option.some [(Rule::Stmt * Nat)] ((ctor Rule::Stmt.load (first r0) (first r1) (first r2)), (second r2)))))))) else (if ((first tag) <? 14) then (if ((first tag) <? 13) then (match (decodeAtTy source fuel (second tag))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r0 => (match (decodeAtOperand source fuel (second r0))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r1 => (match (decodeAtOperand source fuel (second r1))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r2 => (ctor Option.some [(Rule::Stmt * Nat)] ((ctor Rule::Stmt.store (first r0) (first r1) (first r2)), (second r2)))))) else (match (decodeAtOperand source fuel (second tag))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r0 => (match (decodeAtOperand source fuel (second r0))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r1 => (match (decodeAtOperand source fuel (second r1))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r2 => (ctor Option.some [(Rule::Stmt * Nat)] ((ctor Rule::Stmt.copy (first r0) (first r1) (first r2)), (second r2))))))) else (if ((first tag) <? 15) then (match (decodeAtOperand source fuel (second tag))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r0 => (match (decodeAtOperand source fuel (second r0))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r1 => (match (decodeAtOperand source fuel (second r1))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r2 => (ctor Option.some [(Rule::Stmt * Nat)] ((ctor Rule::Stmt.fill (first r0) (first r1) (first r2)), (second r2)))))) else (if ((first tag) <? 16) then (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r0 => (match (decodeAtTy source fuel (second r0))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r1 => (match (decodeAtOperand source fuel (second r1))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r2 => (match (decodeAtOperand source fuel (second r2))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r3 => (match (decodeAtOperand source fuel (second r3))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r4 => (ctor Option.some [(Rule::Stmt * Nat)] ((ctor Rule::Stmt.compare (first r0) (first r1) (first r2) (first r3) (first r4)), (second r4)))))))) else (if ((first tag) =? 16) then (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Stmt * Nat)])
+      | Option.some r0 => (ctor Option.some [(Rule::Stmt * Nat)] ((ctor Rule::Stmt.caught (first r0)), (second r0)))) else (ctor Option.none [(Rule::Stmt * Nat)])))))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtArm,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Rule::Arm * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [(Rule::Arm * Nat)])
+      | Option.some r0 => (match (Reference.Packed::natAt source (second r0))
+      | Option.none => (ctor Option.none [(Rule::Arm * Nat)])
+      | Option.some r1 => (ctor Option.some [(Rule::Arm * Nat)] ((record Rule::Arm {value := (first r0), target := (first r1)}), (second r1))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtUnwind,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Rule::Unwind * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [(Rule::Unwind * Nat)])
+      | Option.some tag => (if ((first tag) <? 2) then (if ((first tag) <? 1) then (ctor Option.some [(Rule::Unwind * Nat)] ((ctor Rule::Unwind.continue), (second tag))) else (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Unwind * Nat)])
+      | Option.some r0 => (ctor Option.some [(Rule::Unwind * Nat)] ((ctor Rule::Unwind.cleanup (first r0)), (second r0))))) else (if ((first tag) <? 3) then (ctor Option.some [(Rule::Unwind * Nat)] ((ctor Rule::Unwind.terminate), (second tag))) else (if ((first tag) =? 3) then (ctor Option.some [(Rule::Unwind * Nat)] ((ctor Rule::Unwind.unreachable), (second tag))) else (ctor Option.none [(Rule::Unwind * Nat)]))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeItemsListArm,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat, count : Nat],
+  result: (Option ((List Rule::Arm) * Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [((List Rule::Arm) * Nat)])
+    | Nat.succ more => (match count
+      | Nat.zero => (ctor Option.some [((List Rule::Arm) * Nat)] ((nil Rule::Arm), offset))
+      | Nat.succ fewer => (match (decodeAtArm source more offset)
+      | Option.none => (ctor Option.none [((List Rule::Arm) * Nat)])
+      | Option.some head => (match (decodeItemsListArm source more (second head) fewer)
+        | Option.none => (ctor Option.none [((List Rule::Arm) * Nat)])
+        | Option.some tail => (ctor Option.some [((List Rule::Arm) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtListArm,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option ((List Rule::Arm) * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List Rule::Arm) * Nat)])
+      | Option.some count => (decodeItemsListArm source fuel (second count) (first count))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeItemsListOperand,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat, count : Nat],
+  result: (Option ((List Rule::Operand) * Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [((List Rule::Operand) * Nat)])
+    | Nat.succ more => (match count
+      | Nat.zero => (ctor Option.some [((List Rule::Operand) * Nat)] ((nil Rule::Operand), offset))
+      | Nat.succ fewer => (match (decodeAtOperand source more offset)
+      | Option.none => (ctor Option.none [((List Rule::Operand) * Nat)])
+      | Option.some head => (match (decodeItemsListOperand source more (second head) fewer)
+        | Option.none => (ctor Option.none [((List Rule::Operand) * Nat)])
+        | Option.some tail => (ctor Option.some [((List Rule::Operand) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtListOperand,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option ((List Rule::Operand) * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List Rule::Operand) * Nat)])
+      | Option.some count => (decodeItemsListOperand source fuel (second count) (first count))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeItemsListNat,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat, count : Nat],
+  result: (Option ((List Nat) * Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [((List Nat) * Nat)])
+    | Nat.succ more => (match count
+      | Nat.zero => (ctor Option.some [((List Nat) * Nat)] ((nil Nat), offset))
+      | Nat.succ fewer => (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List Nat) * Nat)])
+      | Option.some head => (match (decodeItemsListNat source more (second head) fewer)
+        | Option.none => (ctor Option.none [((List Nat) * Nat)])
+        | Option.some tail => (ctor Option.some [((List Nat) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtListNat,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option ((List Nat) * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List Nat) * Nat)])
+      | Option.some count => (decodeItemsListNat source fuel (second count) (first count))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtTerm,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Rule::Term * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [(Rule::Term * Nat)])
+      | Option.some tag => (if ((first tag) <? 5) then (if ((first tag) <? 2) then (if ((first tag) <? 1) then (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Term * Nat)])
+      | Option.some r0 => (ctor Option.some [(Rule::Term * Nat)] ((ctor Rule::Term.goto (first r0)), (second r0)))) else (match (decodeAtOperand source fuel (second tag))
+      | Option.none => (ctor Option.none [(Rule::Term * Nat)])
+      | Option.some r0 => (match (Reference.Packed::natAt source (second r0))
+      | Option.none => (ctor Option.none [(Rule::Term * Nat)])
+      | Option.some r1 => (match (Reference.Packed::natAt source (second r1))
+      | Option.none => (ctor Option.none [(Rule::Term * Nat)])
+      | Option.some r2 => (ctor Option.some [(Rule::Term * Nat)] ((ctor Rule::Term.branch (first r0) (first r1) (first r2)), (second r2))))))) else (if ((first tag) <? 3) then (match (decodeAtOperand source fuel (second tag))
+      | Option.none => (ctor Option.none [(Rule::Term * Nat)])
+      | Option.some r0 => (match (decodeAtListArm source fuel (second r0))
+      | Option.none => (ctor Option.none [(Rule::Term * Nat)])
+      | Option.some r1 => (match (Reference.Packed::natAt source (second r1))
+      | Option.none => (ctor Option.none [(Rule::Term * Nat)])
+      | Option.some r2 => (ctor Option.some [(Rule::Term * Nat)] ((ctor Rule::Term.switch (first r0) (first r1) (first r2)), (second r2)))))) else (if ((first tag) <? 4) then (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Term * Nat)])
+      | Option.some r0 => (match (decodeAtListOperand source fuel (second r0))
+      | Option.none => (ctor Option.none [(Rule::Term * Nat)])
+      | Option.some r1 => (match (Reference.Packed::natAt source (second r1))
+      | Option.none => (ctor Option.none [(Rule::Term * Nat)])
+      | Option.some r2 => (match (Reference.Packed::natAt source (second r2))
+      | Option.none => (ctor Option.none [(Rule::Term * Nat)])
+      | Option.some r3 => (match (decodeAtUnwind source fuel (second r3))
+      | Option.none => (ctor Option.none [(Rule::Term * Nat)])
+      | Option.some r4 => (ctor Option.some [(Rule::Term * Nat)] ((ctor Rule::Term.call (first r0) (first r1) (first r2) (first r3) (first r4)), (second r4)))))))) else (match (decodeAtOperand source fuel (second tag))
+      | Option.none => (ctor Option.none [(Rule::Term * Nat)])
+      | Option.some r0 => (match (decodeAtListNat source fuel (second r0))
+      | Option.none => (ctor Option.none [(Rule::Term * Nat)])
+      | Option.some r1 => (match (decodeAtListOperand source fuel (second r1))
+      | Option.none => (ctor Option.none [(Rule::Term * Nat)])
+      | Option.some r2 => (match (Reference.Packed::natAt source (second r2))
+      | Option.none => (ctor Option.none [(Rule::Term * Nat)])
+      | Option.some r3 => (match (Reference.Packed::natAt source (second r3))
+      | Option.none => (ctor Option.none [(Rule::Term * Nat)])
+      | Option.some r4 => (match (decodeAtUnwind source fuel (second r4))
+      | Option.none => (ctor Option.none [(Rule::Term * Nat)])
+      | Option.some r5 => (ctor Option.some [(Rule::Term * Nat)] ((ctor Rule::Term.dispatch (first r0) (first r1) (first r2) (first r3) (first r4) (first r5)), (second r5)))))))))))) else (if ((first tag) <? 7) then (if ((first tag) <? 6) then (match (Reference.Packed::stringAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Term * Nat)])
+      | Option.some r0 => (match (decodeAtListOperand source fuel (second r0))
+      | Option.none => (ctor Option.none [(Rule::Term * Nat)])
+      | Option.some r1 => (match (Reference.Packed::natAt source (second r1))
+      | Option.none => (ctor Option.none [(Rule::Term * Nat)])
+      | Option.some r2 => (match (Reference.Packed::natAt source (second r2))
+      | Option.none => (ctor Option.none [(Rule::Term * Nat)])
+      | Option.some r3 => (ctor Option.some [(Rule::Term * Nat)] ((ctor Rule::Term.effect (first r0) (first r1) (first r2) (first r3)), (second r3))))))) else (match (decodeAtOperand source fuel (second tag))
+      | Option.none => (ctor Option.none [(Rule::Term * Nat)])
+      | Option.some r0 => (ctor Option.some [(Rule::Term * Nat)] ((ctor Rule::Term.return (first r0)), (second r0))))) else (if ((first tag) <? 8) then (match (decodeAtOperand source fuel (second tag))
+      | Option.none => (ctor Option.none [(Rule::Term * Nat)])
+      | Option.some r0 => (ctor Option.some [(Rule::Term * Nat)] ((ctor Rule::Term.raise (first r0)), (second r0)))) else (if ((first tag) <? 9) then (ctor Option.some [(Rule::Term * Nat)] ((ctor Rule::Term.resumeUnwind), (second tag))) else (if ((first tag) =? 9) then (ctor Option.some [(Rule::Term * Nat)] ((ctor Rule::Term.unreachable), (second tag))) else (ctor Option.none [(Rule::Term * Nat)]))))))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeItemsListStmt,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat, count : Nat],
+  result: (Option ((List Rule::Stmt) * Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [((List Rule::Stmt) * Nat)])
+    | Nat.succ more => (match count
+      | Nat.zero => (ctor Option.some [((List Rule::Stmt) * Nat)] ((nil Rule::Stmt), offset))
+      | Nat.succ fewer => (match (decodeAtStmt source more offset)
+      | Option.none => (ctor Option.none [((List Rule::Stmt) * Nat)])
+      | Option.some head => (match (decodeItemsListStmt source more (second head) fewer)
+        | Option.none => (ctor Option.none [((List Rule::Stmt) * Nat)])
+        | Option.some tail => (ctor Option.some [((List Rule::Stmt) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtListStmt,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option ((List Rule::Stmt) * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List Rule::Stmt) * Nat)])
+      | Option.some count => (decodeItemsListStmt source fuel (second count) (first count))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtBlock,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Rule::Block * Nat)),
+  body: (match (decodeAtListStmt source fuel offset)
+      | Option.none => (ctor Option.none [(Rule::Block * Nat)])
+      | Option.some r0 => (match (decodeAtTerm source fuel (second r0))
+      | Option.none => (ctor Option.none [(Rule::Block * Nat)])
+      | Option.some r1 => (ctor Option.some [(Rule::Block * Nat)] ((record Rule::Block {statements := (first r0), terminator := (first r1)}), (second r1))))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtByte,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Rule::Byte * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [(Rule::Byte * Nat)])
+      | Option.some tag => (if ((first tag) <? 1) then (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Byte * Nat)])
+      | Option.some r0 => (ctor Option.some [(Rule::Byte * Nat)] ((ctor Rule::Byte.plain (first r0)), (second r0)))) else (if ((first tag) <? 2) then (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Byte * Nat)])
+      | Option.some r0 => (match (Reference.Packed::natAt source (second r0))
+      | Option.none => (ctor Option.none [(Rule::Byte * Nat)])
+      | Option.some r1 => (match (Reference.Packed::natAt source (second r1))
+      | Option.none => (ctor Option.none [(Rule::Byte * Nat)])
+      | Option.some r2 => (ctor Option.some [(Rule::Byte * Nat)] ((ctor Rule::Byte.piece (first r0) (first r1) (first r2)), (second r2)))))) else (if ((first tag) =? 2) then (ctor Option.some [(Rule::Byte * Nat)] ((ctor Rule::Byte.uninit), (second tag))) else (ctor Option.none [(Rule::Byte * Nat)]))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeItemsListByte,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat, count : Nat],
+  result: (Option ((List Rule::Byte) * Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [((List Rule::Byte) * Nat)])
+    | Nat.succ more => (match count
+      | Nat.zero => (ctor Option.some [((List Rule::Byte) * Nat)] ((nil Rule::Byte), offset))
+      | Nat.succ fewer => (match (decodeAtByte source more offset)
+      | Option.none => (ctor Option.none [((List Rule::Byte) * Nat)])
+      | Option.some head => (match (decodeItemsListByte source more (second head) fewer)
+        | Option.none => (ctor Option.none [((List Rule::Byte) * Nat)])
+        | Option.some tail => (ctor Option.some [((List Rule::Byte) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtListByte,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option ((List Rule::Byte) * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List Rule::Byte) * Nat)])
+      | Option.some count => (decodeItemsListByte source fuel (second count) (first count))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtStatic,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Rule::Static * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [(Rule::Static * Nat)])
+      | Option.some r0 => (match (decodeAtListByte source fuel (second r0))
+      | Option.none => (ctor Option.none [(Rule::Static * Nat)])
+      | Option.some r1 => (ctor Option.some [(Rule::Static * Nat)] ((record Rule::Static {align := (first r0), bytes := (first r1)}), (second r1))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtAllocation,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Rule::Allocation * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [(Rule::Allocation * Nat)])
+      | Option.some r0 => (match (decodeAtListByte source fuel (second r0))
+      | Option.none => (ctor Option.none [(Rule::Allocation * Nat)])
+      | Option.some r1 => (match (decodeAtBool source (second r1))
+      | Option.none => (ctor Option.none [(Rule::Allocation * Nat)])
+      | Option.some r2 => (ctor Option.some [(Rule::Allocation * Nat)] ((record Rule::Allocation {base := (first r0), bytes := (first r1), live := (first r2)}), (second r2)))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeItemsListBlock,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat, count : Nat],
+  result: (Option ((List Rule::Block) * Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [((List Rule::Block) * Nat)])
+    | Nat.succ more => (match count
+      | Nat.zero => (ctor Option.some [((List Rule::Block) * Nat)] ((nil Rule::Block), offset))
+      | Nat.succ fewer => (match (decodeAtBlock source more offset)
+      | Option.none => (ctor Option.none [((List Rule::Block) * Nat)])
+      | Option.some head => (match (decodeItemsListBlock source more (second head) fewer)
+        | Option.none => (ctor Option.none [((List Rule::Block) * Nat)])
+        | Option.some tail => (ctor Option.some [((List Rule::Block) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtListBlock,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option ((List Rule::Block) * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List Rule::Block) * Nat)])
+      | Option.some count => (decodeItemsListBlock source fuel (second count) (first count))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeItemsListStatic,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat, count : Nat],
+  result: (Option ((List Rule::Static) * Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [((List Rule::Static) * Nat)])
+    | Nat.succ more => (match count
+      | Nat.zero => (ctor Option.some [((List Rule::Static) * Nat)] ((nil Rule::Static), offset))
+      | Nat.succ fewer => (match (decodeAtStatic source more offset)
+      | Option.none => (ctor Option.none [((List Rule::Static) * Nat)])
+      | Option.some head => (match (decodeItemsListStatic source more (second head) fewer)
+        | Option.none => (ctor Option.none [((List Rule::Static) * Nat)])
+        | Option.some tail => (ctor Option.some [((List Rule::Static) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtListStatic,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option ((List Rule::Static) * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List Rule::Static) * Nat)])
+      | Option.some count => (decodeItemsListStatic source fuel (second count) (first count))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtKernel,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Rule::Kernel * Nat)),
+  body: (match (decodeAtListBlock source fuel offset)
+      | Option.none => (ctor Option.none [(Rule::Kernel * Nat)])
+      | Option.some r0 => (match (Reference.Packed::natAt source (second r0))
+      | Option.none => (ctor Option.none [(Rule::Kernel * Nat)])
+      | Option.some r1 => (match (decodeAtListStatic source fuel (second r1))
+      | Option.none => (ctor Option.none [(Rule::Kernel * Nat)])
+      | Option.some r2 => (ctor Option.some [(Rule::Kernel * Nat)] ((record Rule::Kernel {blocks := (first r0), entry := (first r1), statics := (first r2)}), (second r2)))))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtFrame,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Rule::Frame * Nat)),
+  body: (match (decodeAtListValue source fuel offset)
+      | Option.none => (ctor Option.none [(Rule::Frame * Nat)])
+      | Option.some r0 => (match (Reference.Packed::natAt source (second r0))
+      | Option.none => (ctor Option.none [(Rule::Frame * Nat)])
+      | Option.some r1 => (match (Reference.Packed::natAt source (second r1))
+      | Option.none => (ctor Option.none [(Rule::Frame * Nat)])
+      | Option.some r2 => (match (decodeAtUnwind source fuel (second r2))
+      | Option.none => (ctor Option.none [(Rule::Frame * Nat)])
+      | Option.some r3 => (ctor Option.some [(Rule::Frame * Nat)] ((record Rule::Frame {registers := (first r0), result := (first r1), next := (first r2), unwind := (first r3)}), (second r3))))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtStatus,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Rule::Status * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [(Rule::Status * Nat)])
+      | Option.some tag => (if ((first tag) <? 1) then (ctor Option.some [(Rule::Status * Nat)] ((ctor Rule::Status.running), (second tag))) else (if ((first tag) <? 2) then (match (Reference.Packed::stringAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Status * Nat)])
+      | Option.some r0 => (match (decodeAtListValue source fuel (second r0))
+      | Option.none => (ctor Option.none [(Rule::Status * Nat)])
+      | Option.some r1 => (match (Reference.Packed::natAt source (second r1))
+      | Option.none => (ctor Option.none [(Rule::Status * Nat)])
+      | Option.some r2 => (match (Reference.Packed::natAt source (second r2))
+      | Option.none => (ctor Option.none [(Rule::Status * Nat)])
+      | Option.some r3 => (ctor Option.some [(Rule::Status * Nat)] ((ctor Rule::Status.waiting (first r0) (first r1) (first r2) (first r3)), (second r3))))))) else (if ((first tag) =? 2) then (match (decodeAtOutcome source fuel (second tag))
+      | Option.none => (ctor Option.none [(Rule::Status * Nat)])
+      | Option.some r0 => (ctor Option.some [(Rule::Status * Nat)] ((ctor Rule::Status.done (first r0)), (second r0)))) else (ctor Option.none [(Rule::Status * Nat)]))))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeItemsListFrame,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat, count : Nat],
+  result: (Option ((List Rule::Frame) * Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [((List Rule::Frame) * Nat)])
+    | Nat.succ more => (match count
+      | Nat.zero => (ctor Option.some [((List Rule::Frame) * Nat)] ((nil Rule::Frame), offset))
+      | Nat.succ fewer => (match (decodeAtFrame source more offset)
+      | Option.none => (ctor Option.none [((List Rule::Frame) * Nat)])
+      | Option.some head => (match (decodeItemsListFrame source more (second head) fewer)
+        | Option.none => (ctor Option.none [((List Rule::Frame) * Nat)])
+        | Option.some tail => (ctor Option.some [((List Rule::Frame) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtListFrame,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option ((List Rule::Frame) * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List Rule::Frame) * Nat)])
+      | Option.some count => (decodeItemsListFrame source fuel (second count) (first count))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeItemsListAllocation,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat, count : Nat],
+  result: (Option ((List Rule::Allocation) * Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [((List Rule::Allocation) * Nat)])
+    | Nat.succ more => (match count
+      | Nat.zero => (ctor Option.some [((List Rule::Allocation) * Nat)] ((nil Rule::Allocation), offset))
+      | Nat.succ fewer => (match (decodeAtAllocation source more offset)
+      | Option.none => (ctor Option.none [((List Rule::Allocation) * Nat)])
+      | Option.some head => (match (decodeItemsListAllocation source more (second head) fewer)
+        | Option.none => (ctor Option.none [((List Rule::Allocation) * Nat)])
+        | Option.some tail => (ctor Option.some [((List Rule::Allocation) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtListAllocation,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option ((List Rule::Allocation) * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List Rule::Allocation) * Nat)])
+      | Option.some count => (decodeItemsListAllocation source fuel (second count) (first count))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtOptionValue,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option ((Option Rule::Value) * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((Option Rule::Value) * Nat)])
+      | Option.some tag => (if ((first tag) <? 1) then (ctor Option.some [((Option Rule::Value) * Nat)] ((ctor Option.none [Rule::Value]), (second tag))) else (if ((first tag) =? 1) then (match (decodeAtValue source fuel (second tag))
+      | Option.none => (ctor Option.none [((Option Rule::Value) * Nat)])
+      | Option.some r0 => (ctor Option.some [((Option Rule::Value) * Nat)] ((ctor Option.some [Rule::Value] (first r0)), (second r0)))) else (ctor Option.none [((Option Rule::Value) * Nat)])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtState,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Rule::State * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [(Rule::State * Nat)])
+      | Option.some r0 => (match (Reference.Packed::natAt source (second r0))
+      | Option.none => (ctor Option.none [(Rule::State * Nat)])
+      | Option.some r1 => (match (decodeAtListValue source fuel (second r1))
+      | Option.none => (ctor Option.none [(Rule::State * Nat)])
+      | Option.some r2 => (match (decodeAtListFrame source fuel (second r2))
+      | Option.none => (ctor Option.none [(Rule::State * Nat)])
+      | Option.some r3 => (match (decodeAtListAllocation source fuel (second r3))
+      | Option.none => (ctor Option.none [(Rule::State * Nat)])
+      | Option.some r4 => (match (Reference.Packed::natAt source (second r4))
+      | Option.none => (ctor Option.none [(Rule::State * Nat)])
+      | Option.some r5 => (match (decodeAtOptionValue source fuel (second r5))
+      | Option.none => (ctor Option.none [(Rule::State * Nat)])
+      | Option.some r6 => (match (decodeAtStatus source fuel (second r6))
+      | Option.none => (ctor Option.none [(Rule::State * Nat)])
+      | Option.some r7 => (ctor Option.some [(Rule::State * Nat)] ((record Rule::State {index := (first r0), block := (first r1), registers := (first r2), stack := (first r3), memory := (first r4), top := (first r5), raising := (first r6), status := (first r7)}), (second r7))))))))))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtCell,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Rule::Cell * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [(Rule::Cell * Nat)])
+      | Option.some tag => (if ((first tag) <? 1) then (match (decodeAtOutcome source fuel (second tag))
+      | Option.none => (ctor Option.none [(Rule::Cell * Nat)])
+      | Option.some r0 => (ctor Option.some [(Rule::Cell * Nat)] ((ctor Rule::Cell.outcome (first r0)), (second r0)))) else (if ((first tag) =? 1) then (match (decodeAtState source fuel (second tag))
+      | Option.none => (ctor Option.none [(Rule::Cell * Nat)])
+      | Option.some r0 => (ctor Option.some [(Rule::Cell * Nat)] ((ctor Rule::Cell.lane (first r0)), (second r0)))) else (ctor Option.none [(Rule::Cell * Nat)])))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtIndexMap,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Rule::IndexMap * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [(Rule::IndexMap * Nat)])
+      | Option.some tag => (if ((first tag) <? 1) then (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::IndexMap * Nat)])
+      | Option.some r0 => (match (Reference.Packed::natAt source (second r0))
+      | Option.none => (ctor Option.none [(Rule::IndexMap * Nat)])
+      | Option.some r1 => (ctor Option.some [(Rule::IndexMap * Nat)] ((ctor Rule::IndexMap.affine (first r0) (first r1)), (second r1))))) else (if ((first tag) =? 1) then (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::IndexMap * Nat)])
+      | Option.some r0 => (ctor Option.some [(Rule::IndexMap * Nat)] ((ctor Rule::IndexMap.gather (first r0)), (second r0)))) else (ctor Option.none [(Rule::IndexMap * Nat)])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtRule,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Rule::Rule * Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(Rule::Rule * Nat)])
+    | Nat.succ more => (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some tag => (if ((first tag) <? 6) then (if ((first tag) <? 3) then (if ((first tag) <? 1) then (match (decodeAtListNat source more (second tag))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r0 => (ctor Option.some [(Rule::Rule * Nat)] ((ctor Rule::Rule.columns (first r0)), (second r0)))) else (if ((first tag) <? 2) then (match (decodeAtKernel source more (second tag))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r0 => (match (decodeAtListNat source more (second r0))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r1 => (ctor Option.some [(Rule::Rule * Nat)] ((ctor Rule::Rule.start (first r0) (first r1)), (second r1))))) else (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r0 => (match (decodeAtKernel source more (second r0))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r1 => (match (Reference.Packed::natAt source (second r1))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r2 => (ctor Option.some [(Rule::Rule * Nat)] ((ctor Rule::Rule.foldN (first r0) (first r1) (first r2)), (second r2)))))))) else (if ((first tag) <? 4) then (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r0 => (ctor Option.some [(Rule::Rule * Nat)] ((ctor Rule::Rule.settle (first r0)), (second r0)))) else (if ((first tag) <? 5) then (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r0 => (match (Reference.Packed::natAt source (second r0))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r1 => (ctor Option.some [(Rule::Rule * Nat)] ((ctor Rule::Rule.resume (first r0) (first r1)), (second r1))))) else (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r0 => (match (decodeAtIndexMap source more (second r0))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r1 => (ctor Option.some [(Rule::Rule * Nat)] ((ctor Rule::Rule.permute (first r0) (first r1)), (second r1)))))))) else (if ((first tag) <? 9) then (if ((first tag) <? 7) then (match (decodeAtOp2 source more (second tag))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r0 => (match (decodeAtTy source more (second r0))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r1 => (match (Reference.Packed::natAt source (second r1))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r2 => (ctor Option.some [(Rule::Rule * Nat)] ((ctor Rule::Rule.scan (first r0) (first r1) (first r2)), (second r2)))))) else (if ((first tag) <? 8) then (match (decodeAtOp2 source more (second tag))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r0 => (match (decodeAtTy source more (second r0))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r1 => (match (Reference.Packed::natAt source (second r1))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r2 => (ctor Option.some [(Rule::Rule * Nat)] ((ctor Rule::Rule.treeFold (first r0) (first r1) (first r2)), (second r2)))))) else (match (decodeAtRule source more (second tag))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r0 => (ctor Option.some [(Rule::Rule * Nat)] ((ctor Rule::Rule.firstAdmit (first r0)), (second r0)))))) else (if ((first tag) <? 11) then (if ((first tag) <? 10) then (match (decodeAtRule source more (second tag))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r0 => (match (decodeAtRule source more (second r0))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r1 => (ctor Option.some [(Rule::Rule * Nat)] ((ctor Rule::Rule.compose (first r0) (first r1)), (second r1))))) else (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r0 => (match (decodeAtRule source more (second r0))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r1 => (match (decodeAtRule source more (second r1))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r2 => (ctor Option.some [(Rule::Rule * Nat)] ((ctor Rule::Rule.parallel (first r0) (first r1) (first r2)), (second r2))))))) else (if ((first tag) <? 12) then (match (decodeAtRule source more (second tag))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r0 => (match (decodeAtRule source more (second r0))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r1 => (ctor Option.some [(Rule::Rule * Nat)] ((ctor Rule::Rule.product (first r0) (first r1)), (second r1))))) else (if ((first tag) =? 12) then (match (Reference.Packed::natAt source (second tag))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r0 => (match (decodeAtRule source more (second r0))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r1 => (match (decodeAtRule source more (second r1))
+      | Option.none => (ctor Option.none [(Rule::Rule * Nat)])
+      | Option.some r2 => (ctor Option.some [(Rule::Rule * Nat)] ((ctor Rule::Rule.coproduct (first r0) (first r1) (first r2)), (second r2)))))) else (ctor Option.none [(Rule::Rule * Nat)])))))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeTy,
+  parameters: [source : Bytes],
+  result: (Option Rule::Ty),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtTy source (size + 1) 0)
+    | Option.none => (ctor Option.none [Rule::Ty])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Rule::Ty] (first read)) else (ctor Option.none [Rule::Ty])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeValue,
+  parameters: [source : Bytes],
+  result: (Option Rule::Value),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtValue source (size + 1) 0)
+    | Option.none => (ctor Option.none [Rule::Value])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Rule::Value] (first read)) else (ctor Option.none [Rule::Value])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeFault,
+  parameters: [source : Bytes],
+  result: (Option Rule::Fault),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtFault source (size + 1) 0)
+    | Option.none => (ctor Option.none [Rule::Fault])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Rule::Fault] (first read)) else (ctor Option.none [Rule::Fault])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeOutcome,
+  parameters: [source : Bytes],
+  result: (Option Rule::Outcome),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtOutcome source (size + 1) 0)
+    | Option.none => (ctor Option.none [Rule::Outcome])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Rule::Outcome] (first read)) else (ctor Option.none [Rule::Outcome])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeOp1,
+  parameters: [source : Bytes],
+  result: (Option Rule::Op1),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtOp1 source (size + 1) 0)
+    | Option.none => (ctor Option.none [Rule::Op1])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Rule::Op1] (first read)) else (ctor Option.none [Rule::Op1])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeOp2,
+  parameters: [source : Bytes],
+  result: (Option Rule::Op2),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtOp2 source (size + 1) 0)
+    | Option.none => (ctor Option.none [Rule::Op2])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Rule::Op2] (first read)) else (ctor Option.none [Rule::Op2])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeOp3,
+  parameters: [source : Bytes],
+  result: (Option Rule::Op3),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtOp3 source (size + 1) 0)
+    | Option.none => (ctor Option.none [Rule::Op3])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Rule::Op3] (first read)) else (ctor Option.none [Rule::Op3])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeOperand,
+  parameters: [source : Bytes],
+  result: (Option Rule::Operand),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtOperand source (size + 1) 0)
+    | Option.none => (ctor Option.none [Rule::Operand])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Rule::Operand] (first read)) else (ctor Option.none [Rule::Operand])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeStmt,
+  parameters: [source : Bytes],
+  result: (Option Rule::Stmt),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtStmt source (size + 1) 0)
+    | Option.none => (ctor Option.none [Rule::Stmt])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Rule::Stmt] (first read)) else (ctor Option.none [Rule::Stmt])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeArm,
+  parameters: [source : Bytes],
+  result: (Option Rule::Arm),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtArm source (size + 1) 0)
+    | Option.none => (ctor Option.none [Rule::Arm])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Rule::Arm] (first read)) else (ctor Option.none [Rule::Arm])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeUnwind,
+  parameters: [source : Bytes],
+  result: (Option Rule::Unwind),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtUnwind source (size + 1) 0)
+    | Option.none => (ctor Option.none [Rule::Unwind])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Rule::Unwind] (first read)) else (ctor Option.none [Rule::Unwind])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeTerm,
+  parameters: [source : Bytes],
+  result: (Option Rule::Term),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtTerm source (size + 1) 0)
+    | Option.none => (ctor Option.none [Rule::Term])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Rule::Term] (first read)) else (ctor Option.none [Rule::Term])))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeBlock,
+  parameters: [source : Bytes],
+  result: (Option Rule::Block),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtBlock source (size + 1) 0)
+    | Option.none => (ctor Option.none [Rule::Block])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Rule::Block] (first read)) else (ctor Option.none [Rule::Block])))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeByte,
+  parameters: [source : Bytes],
+  result: (Option Rule::Byte),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtByte source (size + 1) 0)
+    | Option.none => (ctor Option.none [Rule::Byte])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Rule::Byte] (first read)) else (ctor Option.none [Rule::Byte])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeStatic,
+  parameters: [source : Bytes],
+  result: (Option Rule::Static),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtStatic source (size + 1) 0)
+    | Option.none => (ctor Option.none [Rule::Static])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Rule::Static] (first read)) else (ctor Option.none [Rule::Static])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAllocation,
+  parameters: [source : Bytes],
+  result: (Option Rule::Allocation),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtAllocation source (size + 1) 0)
+    | Option.none => (ctor Option.none [Rule::Allocation])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Rule::Allocation] (first read)) else (ctor Option.none [Rule::Allocation])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeKernel,
+  parameters: [source : Bytes],
+  result: (Option Rule::Kernel),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtKernel source (size + 1) 0)
+    | Option.none => (ctor Option.none [Rule::Kernel])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Rule::Kernel] (first read)) else (ctor Option.none [Rule::Kernel])))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeFrame,
+  parameters: [source : Bytes],
+  result: (Option Rule::Frame),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtFrame source (size + 1) 0)
+    | Option.none => (ctor Option.none [Rule::Frame])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Rule::Frame] (first read)) else (ctor Option.none [Rule::Frame])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeStatus,
+  parameters: [source : Bytes],
+  result: (Option Rule::Status),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtStatus source (size + 1) 0)
+    | Option.none => (ctor Option.none [Rule::Status])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Rule::Status] (first read)) else (ctor Option.none [Rule::Status])))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeState,
+  parameters: [source : Bytes],
+  result: (Option Rule::State),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtState source (size + 1) 0)
+    | Option.none => (ctor Option.none [Rule::State])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Rule::State] (first read)) else (ctor Option.none [Rule::State])))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeCell,
+  parameters: [source : Bytes],
+  result: (Option Rule::Cell),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtCell source (size + 1) 0)
+    | Option.none => (ctor Option.none [Rule::Cell])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Rule::Cell] (first read)) else (ctor Option.none [Rule::Cell])))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeIndexMap,
+  parameters: [source : Bytes],
+  result: (Option Rule::IndexMap),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtIndexMap source (size + 1) 0)
+    | Option.none => (ctor Option.none [Rule::IndexMap])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Rule::IndexMap] (first read)) else (ctor Option.none [Rule::IndexMap])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeRule,
+  parameters: [source : Bytes],
+  result: (Option Rule::Rule),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtRule source (size + 1) 0)
+    | Option.none => (ctor Option.none [Rule::Rule])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Rule::Rule] (first read)) else (ctor Option.none [Rule::Rule])))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: piecesTy,
+  parameters: [value : Rule::Ty, after : (List Bytes)],
+  result: (List Bytes),
+  body: (match value
+    | Rule::Ty.integer a0 a1 => (Reference.Packed::natPieces 0 (Reference.Packed::natPieces a0 (Reference.Packed::natPieces (if a1 then 1 else 0) after)))
+    | Rule::Ty.float a0 a1 => (Reference.Packed::natPieces 1 (Reference.Packed::natPieces a0 (Reference.Packed::natPieces a1 after)))
+    | Rule::Ty.boolean => (Reference.Packed::natPieces 2 after)
+    | Rule::Ty.address a0 => (Reference.Packed::natPieces 3 (Reference.Packed::natPieces a0 after)))
+}
+
+definition{
+  name: piecesValue,
+  parameters: [value : Rule::Value, after : (List Bytes)],
+  result: (List Bytes),
+  body: (match value
+    | Rule::Value.word a0 => (Reference.Packed::natPieces 0 (Reference.Packed::natPieces a0 after))
+    | Rule::Value.pointer a0 a1 => (Reference.Packed::natPieces 1 (Reference.Packed::natPieces a0 (Reference.Packed::natPieces a1 after)))
+    | Rule::Value.loose a0 => (Reference.Packed::natPieces 2 (Reference.Packed::natPieces a0 after)))
+}
+
+definition{
+  name: piecesFault,
+  parameters: [value : Rule::Fault, after : (List Bytes)],
+  result: (List Bytes),
+  body: (match value
+    | Rule::Fault.unreachable => (Reference.Packed::natPieces 0 after)
+    | Rule::Fault.noBlock => (Reference.Packed::natPieces 1 after)
+    | Rule::Fault.noRegister => (Reference.Packed::natPieces 2 after)
+    | Rule::Fault.noChannel => (Reference.Packed::natPieces 3 after)
+    | Rule::Fault.noCandidate => (Reference.Packed::natPieces 4 after)
+    | Rule::Fault.noAllocation => (Reference.Packed::natPieces 5 after)
+    | Rule::Fault.outOfBounds => (Reference.Packed::natPieces 6 after)
+    | Rule::Fault.notAWord => (Reference.Packed::natPieces 7 after)
+    | Rule::Fault.notAPointer => (Reference.Packed::natPieces 8 after)
+    | Rule::Fault.exposedAddress => (Reference.Packed::natPieces 9 after)
+    | Rule::Fault.uninitialized => (Reference.Packed::natPieces 10 after)
+    | Rule::Fault.readOnly => (Reference.Packed::natPieces 11 after)
+    | Rule::Fault.freed => (Reference.Packed::natPieces 12 after)
+    | Rule::Fault.terminated => (Reference.Packed::natPieces 13 after)
+    | Rule::Fault.notUnwinding => (Reference.Packed::natPieces 14 after))
+}
+
+definition{
+  name: piecesOutcome,
+  parameters: [value : Rule::Outcome, after : (List Bytes)],
+  result: (List Bytes),
+  body: (match value
+    | Rule::Outcome.ok a0 => (Reference.Packed::natPieces 0 (piecesValue a0 after))
+    | Rule::Outcome.raised a0 => (Reference.Packed::natPieces 1 (piecesValue a0 after))
+    | Rule::Outcome.faulted a0 => (Reference.Packed::natPieces 2 (piecesFault a0 after)))
+}
+
+definition{
+  name: piecesOp1,
+  parameters: [value : Rule::Op1, after : (List Bytes)],
+  result: (List Bytes),
+  body: (match value
+    | Rule::Op1.not => (Reference.Packed::natPieces 0 after)
+    | Rule::Op1.neg => (Reference.Packed::natPieces 1 after)
+    | Rule::Op1.succ => (Reference.Packed::natPieces 2 after)
+    | Rule::Op1.pred => (Reference.Packed::natPieces 3 after)
+    | Rule::Op1.abs => (Reference.Packed::natPieces 4 after)
+    | Rule::Op1.popcount => (Reference.Packed::natPieces 5 after)
+    | Rule::Op1.leadingZeros => (Reference.Packed::natPieces 6 after)
+    | Rule::Op1.trailingZeros => (Reference.Packed::natPieces 7 after)
+    | Rule::Op1.swapBytes => (Reference.Packed::natPieces 8 after)
+    | Rule::Op1.reverseBits => (Reference.Packed::natPieces 9 after)
+    | Rule::Op1.sqrt => (Reference.Packed::natPieces 10 after)
+    | Rule::Op1.ceil => (Reference.Packed::natPieces 11 after)
+    | Rule::Op1.floor => (Reference.Packed::natPieces 12 after)
+    | Rule::Op1.trunc => (Reference.Packed::natPieces 13 after)
+    | Rule::Op1.nearest => (Reference.Packed::natPieces 14 after)
+    | Rule::Op1.convert a0 => (Reference.Packed::natPieces 15 (piecesTy a0 after))
+    | Rule::Op1.bitcast a0 => (Reference.Packed::natPieces 16 (piecesTy a0 after)))
+}
+
+definition{
+  name: piecesOp2,
+  parameters: [value : Rule::Op2, after : (List Bytes)],
+  result: (List Bytes),
+  body: (match value
+    | Rule::Op2.add => (Reference.Packed::natPieces 0 after)
+    | Rule::Op2.sub => (Reference.Packed::natPieces 1 after)
+    | Rule::Op2.mul => (Reference.Packed::natPieces 2 after)
+    | Rule::Op2.div => (Reference.Packed::natPieces 3 after)
+    | Rule::Op2.rem => (Reference.Packed::natPieces 4 after)
+    | Rule::Op2.pow => (Reference.Packed::natPieces 5 after)
+    | Rule::Op2.min => (Reference.Packed::natPieces 6 after)
+    | Rule::Op2.max => (Reference.Packed::natPieces 7 after)
+    | Rule::Op2.and => (Reference.Packed::natPieces 8 after)
+    | Rule::Op2.or => (Reference.Packed::natPieces 9 after)
+    | Rule::Op2.xor => (Reference.Packed::natPieces 10 after)
+    | Rule::Op2.shl => (Reference.Packed::natPieces 11 after)
+    | Rule::Op2.shr => (Reference.Packed::natPieces 12 after)
+    | Rule::Op2.rotl => (Reference.Packed::natPieces 13 after)
+    | Rule::Op2.rotr => (Reference.Packed::natPieces 14 after)
+    | Rule::Op2.copySign => (Reference.Packed::natPieces 15 after)
+    | Rule::Op2.eq => (Reference.Packed::natPieces 16 after)
+    | Rule::Op2.ne => (Reference.Packed::natPieces 17 after)
+    | Rule::Op2.lt => (Reference.Packed::natPieces 18 after)
+    | Rule::Op2.le => (Reference.Packed::natPieces 19 after)
+    | Rule::Op2.gt => (Reference.Packed::natPieces 20 after)
+    | Rule::Op2.ge => (Reference.Packed::natPieces 21 after)
+    | Rule::Op2.cmp => (Reference.Packed::natPieces 22 after)
+    | Rule::Op2.addOverflows => (Reference.Packed::natPieces 23 after)
+    | Rule::Op2.subOverflows => (Reference.Packed::natPieces 24 after)
+    | Rule::Op2.mulOverflows => (Reference.Packed::natPieces 25 after))
+}
+
+definition{
+  name: piecesOp3,
+  parameters: [value : Rule::Op3, after : (List Bytes)],
+  result: (List Bytes),
+  body: (match value
+    | Rule::Op3.fma => (Reference.Packed::natPieces 0 after)
+    | Rule::Op3.select => (Reference.Packed::natPieces 1 after))
+}
+
+definition{
+  name: piecesOperand,
+  parameters: [value : Rule::Operand, after : (List Bytes)],
+  result: (List Bytes),
+  body: (match value
+    | Rule::Operand.register a0 => (Reference.Packed::natPieces 0 (Reference.Packed::natPieces a0 after))
+    | Rule::Operand.constant a0 => (Reference.Packed::natPieces 1 (piecesValue a0 after))
+    | Rule::Operand.lane => (Reference.Packed::natPieces 2 after))
+}
+
+definition{
+  name: countedListValue,
+  parameters: [items : (List Rule::Value), after : (List Bytes)],
+  result: (Nat * (List Bytes)),
+  body: (match items
+    | List.nil => (0, after)
+    | List.cons head tail => (let written : (Nat * (List Bytes)) := (countedListValue tail after); (((first written) + 1), (piecesValue head (second written))))),
+  recursive_argument: items
+}
+
+definition{
+  name: piecesListValue,
+  parameters: [items : (List Rule::Value), after : (List Bytes)],
+  result: (List Bytes),
+  body: (let written : (Nat * (List Bytes)) := (countedListValue items after); (Reference.Packed::natPieces (first written) (second written)))
+}
+
+definition{
+  name: piecesStmt,
+  parameters: [value : Rule::Stmt, after : (List Bytes)],
+  result: (List Bytes),
+  body: (match value
+    | Rule::Stmt.unary a0 a1 a2 a3 => (Reference.Packed::natPieces 0 (Reference.Packed::natPieces a0 (piecesOp1 a1 (piecesTy a2 (piecesOperand a3 after)))))
+    | Rule::Stmt.binary a0 a1 a2 a3 a4 => (Reference.Packed::natPieces 1 (Reference.Packed::natPieces a0 (piecesOp2 a1 (piecesTy a2 (piecesOperand a3 (piecesOperand a4 after))))))
+    | Rule::Stmt.ternary a0 a1 a2 a3 a4 a5 => (Reference.Packed::natPieces 2 (Reference.Packed::natPieces a0 (piecesOp3 a1 (piecesTy a2 (piecesOperand a3 (piecesOperand a4 (piecesOperand a5 after)))))))
+    | Rule::Stmt.pick a0 a1 a2 => (Reference.Packed::natPieces 3 (Reference.Packed::natPieces a0 (Reference.Packed::natPieces a1 (piecesOperand a2 after))))
+    | Rule::Stmt.lookup a0 a1 a2 => (Reference.Packed::natPieces 4 (Reference.Packed::natPieces a0 (piecesListValue a1 (piecesOperand a2 after))))
+    | Rule::Stmt.allocate a0 a1 a2 => (Reference.Packed::natPieces 5 (Reference.Packed::natPieces a0 (piecesOperand a1 (piecesOperand a2 after))))
+    | Rule::Stmt.free a0 => (Reference.Packed::natPieces 6 (piecesOperand a0 after))
+    | Rule::Stmt.advance a0 a1 a2 a3 => (Reference.Packed::natPieces 7 (Reference.Packed::natPieces a0 (piecesOperand a1 (piecesTy a2 (piecesOperand a3 after)))))
+    | Rule::Stmt.address a0 a1 => (Reference.Packed::natPieces 8 (Reference.Packed::natPieces a0 (piecesOperand a1 after)))
+    | Rule::Stmt.withAddress a0 a1 a2 => (Reference.Packed::natPieces 9 (Reference.Packed::natPieces a0 (piecesOperand a1 (piecesOperand a2 after))))
+    | Rule::Stmt.fromAddress a0 a1 => (Reference.Packed::natPieces 10 (Reference.Packed::natPieces a0 (piecesOperand a1 after)))
+    | Rule::Stmt.load a0 a1 a2 => (Reference.Packed::natPieces 11 (Reference.Packed::natPieces a0 (piecesTy a1 (piecesOperand a2 after))))
+    | Rule::Stmt.store a0 a1 a2 => (Reference.Packed::natPieces 12 (piecesTy a0 (piecesOperand a1 (piecesOperand a2 after))))
+    | Rule::Stmt.copy a0 a1 a2 => (Reference.Packed::natPieces 13 (piecesOperand a0 (piecesOperand a1 (piecesOperand a2 after))))
+    | Rule::Stmt.fill a0 a1 a2 => (Reference.Packed::natPieces 14 (piecesOperand a0 (piecesOperand a1 (piecesOperand a2 after))))
+    | Rule::Stmt.compare a0 a1 a2 a3 a4 => (Reference.Packed::natPieces 15 (Reference.Packed::natPieces a0 (piecesTy a1 (piecesOperand a2 (piecesOperand a3 (piecesOperand a4 after))))))
+    | Rule::Stmt.caught a0 => (Reference.Packed::natPieces 16 (Reference.Packed::natPieces a0 after)))
+}
+
+definition{
+  name: piecesArm,
+  parameters: [value : Rule::Arm, after : (List Bytes)],
+  result: (List Bytes),
+  body: (Reference.Packed::natPieces (project value value) (Reference.Packed::natPieces (project value target) after))
+}
+
+definition{
+  name: piecesUnwind,
+  parameters: [value : Rule::Unwind, after : (List Bytes)],
+  result: (List Bytes),
+  body: (match value
+    | Rule::Unwind.continue => (Reference.Packed::natPieces 0 after)
+    | Rule::Unwind.cleanup a0 => (Reference.Packed::natPieces 1 (Reference.Packed::natPieces a0 after))
+    | Rule::Unwind.terminate => (Reference.Packed::natPieces 2 after)
+    | Rule::Unwind.unreachable => (Reference.Packed::natPieces 3 after))
+}
+
+definition{
+  name: countedListArm,
+  parameters: [items : (List Rule::Arm), after : (List Bytes)],
+  result: (Nat * (List Bytes)),
+  body: (match items
+    | List.nil => (0, after)
+    | List.cons head tail => (let written : (Nat * (List Bytes)) := (countedListArm tail after); (((first written) + 1), (piecesArm head (second written))))),
+  recursive_argument: items
+}
+
+definition{
+  name: piecesListArm,
+  parameters: [items : (List Rule::Arm), after : (List Bytes)],
+  result: (List Bytes),
+  body: (let written : (Nat * (List Bytes)) := (countedListArm items after); (Reference.Packed::natPieces (first written) (second written)))
+}
+
+definition{
+  name: countedListOperand,
+  parameters: [items : (List Rule::Operand), after : (List Bytes)],
+  result: (Nat * (List Bytes)),
+  body: (match items
+    | List.nil => (0, after)
+    | List.cons head tail => (let written : (Nat * (List Bytes)) := (countedListOperand tail after); (((first written) + 1), (piecesOperand head (second written))))),
+  recursive_argument: items
+}
+
+definition{
+  name: piecesListOperand,
+  parameters: [items : (List Rule::Operand), after : (List Bytes)],
+  result: (List Bytes),
+  body: (let written : (Nat * (List Bytes)) := (countedListOperand items after); (Reference.Packed::natPieces (first written) (second written)))
+}
+
+definition{
+  name: countedListNat,
+  parameters: [items : (List Nat), after : (List Bytes)],
+  result: (Nat * (List Bytes)),
+  body: (match items
+    | List.nil => (0, after)
+    | List.cons head tail => (let written : (Nat * (List Bytes)) := (countedListNat tail after); (((first written) + 1), (Reference.Packed::natPieces head (second written))))),
+  recursive_argument: items
+}
+
+definition{
+  name: piecesListNat,
+  parameters: [items : (List Nat), after : (List Bytes)],
+  result: (List Bytes),
+  body: (let written : (Nat * (List Bytes)) := (countedListNat items after); (Reference.Packed::natPieces (first written) (second written)))
+}
+
+definition{
+  name: piecesTerm,
+  parameters: [value : Rule::Term, after : (List Bytes)],
+  result: (List Bytes),
+  body: (match value
+    | Rule::Term.goto a0 => (Reference.Packed::natPieces 0 (Reference.Packed::natPieces a0 after))
+    | Rule::Term.branch a0 a1 a2 => (Reference.Packed::natPieces 1 (piecesOperand a0 (Reference.Packed::natPieces a1 (Reference.Packed::natPieces a2 after))))
+    | Rule::Term.switch a0 a1 a2 => (Reference.Packed::natPieces 2 (piecesOperand a0 (piecesListArm a1 (Reference.Packed::natPieces a2 after))))
+    | Rule::Term.call a0 a1 a2 a3 a4 => (Reference.Packed::natPieces 3 (Reference.Packed::natPieces a0 (piecesListOperand a1 (Reference.Packed::natPieces a2 (Reference.Packed::natPieces a3 (piecesUnwind a4 after))))))
+    | Rule::Term.dispatch a0 a1 a2 a3 a4 a5 => (Reference.Packed::natPieces 4 (piecesOperand a0 (piecesListNat a1 (piecesListOperand a2 (Reference.Packed::natPieces a3 (Reference.Packed::natPieces a4 (piecesUnwind a5 after)))))))
+    | Rule::Term.effect a0 a1 a2 a3 => (Reference.Packed::natPieces 5 (Reference.Packed::stringPieces a0 (piecesListOperand a1 (Reference.Packed::natPieces a2 (Reference.Packed::natPieces a3 after)))))
+    | Rule::Term.return a0 => (Reference.Packed::natPieces 6 (piecesOperand a0 after))
+    | Rule::Term.raise a0 => (Reference.Packed::natPieces 7 (piecesOperand a0 after))
+    | Rule::Term.resumeUnwind => (Reference.Packed::natPieces 8 after)
+    | Rule::Term.unreachable => (Reference.Packed::natPieces 9 after))
+}
+
+definition{
+  name: countedListStmt,
+  parameters: [items : (List Rule::Stmt), after : (List Bytes)],
+  result: (Nat * (List Bytes)),
+  body: (match items
+    | List.nil => (0, after)
+    | List.cons head tail => (let written : (Nat * (List Bytes)) := (countedListStmt tail after); (((first written) + 1), (piecesStmt head (second written))))),
+  recursive_argument: items
+}
+
+definition{
+  name: piecesListStmt,
+  parameters: [items : (List Rule::Stmt), after : (List Bytes)],
+  result: (List Bytes),
+  body: (let written : (Nat * (List Bytes)) := (countedListStmt items after); (Reference.Packed::natPieces (first written) (second written)))
+}
+
+definition{
+  name: piecesBlock,
+  parameters: [value : Rule::Block, after : (List Bytes)],
+  result: (List Bytes),
+  body: (piecesListStmt (project value statements) (piecesTerm (project value terminator) after))
+}
+
+definition{
+  name: piecesByte,
+  parameters: [value : Rule::Byte, after : (List Bytes)],
+  result: (List Bytes),
+  body: (match value
+    | Rule::Byte.plain a0 => (Reference.Packed::natPieces 0 (Reference.Packed::natPieces a0 after))
+    | Rule::Byte.piece a0 a1 a2 => (Reference.Packed::natPieces 1 (Reference.Packed::natPieces a0 (Reference.Packed::natPieces a1 (Reference.Packed::natPieces a2 after))))
+    | Rule::Byte.uninit => (Reference.Packed::natPieces 2 after))
+}
+
+definition{
+  name: countedListByte,
+  parameters: [items : (List Rule::Byte), after : (List Bytes)],
+  result: (Nat * (List Bytes)),
+  body: (match items
+    | List.nil => (0, after)
+    | List.cons head tail => (let written : (Nat * (List Bytes)) := (countedListByte tail after); (((first written) + 1), (piecesByte head (second written))))),
+  recursive_argument: items
+}
+
+definition{
+  name: piecesListByte,
+  parameters: [items : (List Rule::Byte), after : (List Bytes)],
+  result: (List Bytes),
+  body: (let written : (Nat * (List Bytes)) := (countedListByte items after); (Reference.Packed::natPieces (first written) (second written)))
+}
+
+definition{
+  name: piecesStatic,
+  parameters: [value : Rule::Static, after : (List Bytes)],
+  result: (List Bytes),
+  body: (Reference.Packed::natPieces (project value align) (piecesListByte (project value bytes) after))
+}
+
+definition{
+  name: piecesAllocation,
+  parameters: [value : Rule::Allocation, after : (List Bytes)],
+  result: (List Bytes),
+  body: (Reference.Packed::natPieces (project value base) (piecesListByte (project value bytes) (Reference.Packed::natPieces (if (project value live) then 1 else 0) after)))
+}
+
+definition{
+  name: countedListBlock,
+  parameters: [items : (List Rule::Block), after : (List Bytes)],
+  result: (Nat * (List Bytes)),
+  body: (match items
+    | List.nil => (0, after)
+    | List.cons head tail => (let written : (Nat * (List Bytes)) := (countedListBlock tail after); (((first written) + 1), (piecesBlock head (second written))))),
+  recursive_argument: items
+}
+
+definition{
+  name: piecesListBlock,
+  parameters: [items : (List Rule::Block), after : (List Bytes)],
+  result: (List Bytes),
+  body: (let written : (Nat * (List Bytes)) := (countedListBlock items after); (Reference.Packed::natPieces (first written) (second written)))
+}
+
+definition{
+  name: countedListStatic,
+  parameters: [items : (List Rule::Static), after : (List Bytes)],
+  result: (Nat * (List Bytes)),
+  body: (match items
+    | List.nil => (0, after)
+    | List.cons head tail => (let written : (Nat * (List Bytes)) := (countedListStatic tail after); (((first written) + 1), (piecesStatic head (second written))))),
+  recursive_argument: items
+}
+
+definition{
+  name: piecesListStatic,
+  parameters: [items : (List Rule::Static), after : (List Bytes)],
+  result: (List Bytes),
+  body: (let written : (Nat * (List Bytes)) := (countedListStatic items after); (Reference.Packed::natPieces (first written) (second written)))
+}
+
+definition{
+  name: piecesKernel,
+  parameters: [value : Rule::Kernel, after : (List Bytes)],
+  result: (List Bytes),
+  body: (piecesListBlock (project value blocks) (Reference.Packed::natPieces (project value entry) (piecesListStatic (project value statics) after)))
+}
+
+definition{
+  name: piecesFrame,
+  parameters: [value : Rule::Frame, after : (List Bytes)],
+  result: (List Bytes),
+  body: (piecesListValue (project value registers) (Reference.Packed::natPieces (project value result) (Reference.Packed::natPieces (project value next) (piecesUnwind (project value unwind) after))))
+}
+
+definition{
+  name: piecesStatus,
+  parameters: [value : Rule::Status, after : (List Bytes)],
+  result: (List Bytes),
+  body: (match value
+    | Rule::Status.running => (Reference.Packed::natPieces 0 after)
+    | Rule::Status.waiting a0 a1 a2 a3 => (Reference.Packed::natPieces 1 (Reference.Packed::stringPieces a0 (piecesListValue a1 (Reference.Packed::natPieces a2 (Reference.Packed::natPieces a3 after)))))
+    | Rule::Status.done a0 => (Reference.Packed::natPieces 2 (piecesOutcome a0 after)))
+}
+
+definition{
+  name: countedListFrame,
+  parameters: [items : (List Rule::Frame), after : (List Bytes)],
+  result: (Nat * (List Bytes)),
+  body: (match items
+    | List.nil => (0, after)
+    | List.cons head tail => (let written : (Nat * (List Bytes)) := (countedListFrame tail after); (((first written) + 1), (piecesFrame head (second written))))),
+  recursive_argument: items
+}
+
+definition{
+  name: piecesListFrame,
+  parameters: [items : (List Rule::Frame), after : (List Bytes)],
+  result: (List Bytes),
+  body: (let written : (Nat * (List Bytes)) := (countedListFrame items after); (Reference.Packed::natPieces (first written) (second written)))
+}
+
+definition{
+  name: countedListAllocation,
+  parameters: [items : (List Rule::Allocation), after : (List Bytes)],
+  result: (Nat * (List Bytes)),
+  body: (match items
+    | List.nil => (0, after)
+    | List.cons head tail => (let written : (Nat * (List Bytes)) := (countedListAllocation tail after); (((first written) + 1), (piecesAllocation head (second written))))),
+  recursive_argument: items
+}
+
+definition{
+  name: piecesListAllocation,
+  parameters: [items : (List Rule::Allocation), after : (List Bytes)],
+  result: (List Bytes),
+  body: (let written : (Nat * (List Bytes)) := (countedListAllocation items after); (Reference.Packed::natPieces (first written) (second written)))
+}
+
+definition{
+  name: piecesOptionValue,
+  parameters: [items : (Option Rule::Value), after : (List Bytes)],
+  result: (List Bytes),
+  body: (match items
+    | Option.none => (Reference.Packed::natPieces 0 after)
+    | Option.some inner => (Reference.Packed::natPieces 1 (piecesValue inner after)))
+}
+
+definition{
+  name: piecesState,
+  parameters: [value : Rule::State, after : (List Bytes)],
+  result: (List Bytes),
+  body: (Reference.Packed::natPieces (project value index) (Reference.Packed::natPieces (project value block) (piecesListValue (project value registers) (piecesListFrame (project value stack) (piecesListAllocation (project value memory) (Reference.Packed::natPieces (project value top) (piecesOptionValue (project value raising) (piecesStatus (project value status) after))))))))
+}
+
+definition{
+  name: piecesCell,
+  parameters: [value : Rule::Cell, after : (List Bytes)],
+  result: (List Bytes),
+  body: (match value
+    | Rule::Cell.outcome a0 => (Reference.Packed::natPieces 0 (piecesOutcome a0 after))
+    | Rule::Cell.lane a0 => (Reference.Packed::natPieces 1 (piecesState a0 after)))
+}
+
+definition{
+  name: piecesIndexMap,
+  parameters: [value : Rule::IndexMap, after : (List Bytes)],
+  result: (List Bytes),
+  body: (match value
+    | Rule::IndexMap.affine a0 a1 => (Reference.Packed::natPieces 0 (Reference.Packed::natPieces a0 (Reference.Packed::natPieces a1 after)))
+    | Rule::IndexMap.gather a0 => (Reference.Packed::natPieces 1 (Reference.Packed::natPieces a0 after)))
+}
+
+definition{
+  name: piecesRule,
+  parameters: [value : Rule::Rule, after : (List Bytes)],
+  result: (List Bytes),
+  body: (match value
+    | Rule::Rule.columns a0 => (Reference.Packed::natPieces 0 (piecesListNat a0 after))
+    | Rule::Rule.start a0 a1 => (Reference.Packed::natPieces 1 (piecesKernel a0 (piecesListNat a1 after)))
+    | Rule::Rule.foldN a0 a1 a2 => (Reference.Packed::natPieces 2 (Reference.Packed::natPieces a0 (piecesKernel a1 (Reference.Packed::natPieces a2 after))))
+    | Rule::Rule.settle a0 => (Reference.Packed::natPieces 3 (Reference.Packed::natPieces a0 after))
+    | Rule::Rule.resume a0 a1 => (Reference.Packed::natPieces 4 (Reference.Packed::natPieces a0 (Reference.Packed::natPieces a1 after)))
+    | Rule::Rule.permute a0 a1 => (Reference.Packed::natPieces 5 (Reference.Packed::natPieces a0 (piecesIndexMap a1 after)))
+    | Rule::Rule.scan a0 a1 a2 => (Reference.Packed::natPieces 6 (piecesOp2 a0 (piecesTy a1 (Reference.Packed::natPieces a2 after))))
+    | Rule::Rule.treeFold a0 a1 a2 => (Reference.Packed::natPieces 7 (piecesOp2 a0 (piecesTy a1 (Reference.Packed::natPieces a2 after))))
+    | Rule::Rule.firstAdmit a0 => (Reference.Packed::natPieces 8 (piecesRule a0 after))
+    | Rule::Rule.compose a0 a1 => (Reference.Packed::natPieces 9 (piecesRule a0 (piecesRule a1 after)))
+    | Rule::Rule.parallel a0 a1 a2 => (Reference.Packed::natPieces 10 (Reference.Packed::natPieces a0 (piecesRule a1 (piecesRule a2 after))))
+    | Rule::Rule.product a0 a1 => (Reference.Packed::natPieces 11 (piecesRule a0 (piecesRule a1 after)))
+    | Rule::Rule.coproduct a0 a1 a2 => (Reference.Packed::natPieces 12 (Reference.Packed::natPieces a0 (piecesRule a1 (piecesRule a2 after))))),
+  recursive_argument: value
+}
+
+definition{
+  name: encodeTy,
+  parameters: [value : Rule::Ty],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesTy value (nil Bytes)))
+}
+
+definition{
+  name: encodeValue,
+  parameters: [value : Rule::Value],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesValue value (nil Bytes)))
+}
+
+definition{
+  name: encodeFault,
+  parameters: [value : Rule::Fault],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesFault value (nil Bytes)))
+}
+
+definition{
+  name: encodeOutcome,
+  parameters: [value : Rule::Outcome],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesOutcome value (nil Bytes)))
+}
+
+definition{
+  name: encodeOp1,
+  parameters: [value : Rule::Op1],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesOp1 value (nil Bytes)))
+}
+
+definition{
+  name: encodeOp2,
+  parameters: [value : Rule::Op2],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesOp2 value (nil Bytes)))
+}
+
+definition{
+  name: encodeOp3,
+  parameters: [value : Rule::Op3],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesOp3 value (nil Bytes)))
+}
+
+definition{
+  name: encodeOperand,
+  parameters: [value : Rule::Operand],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesOperand value (nil Bytes)))
+}
+
+definition{
+  name: encodeStmt,
+  parameters: [value : Rule::Stmt],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesStmt value (nil Bytes)))
+}
+
+definition{
+  name: encodeArm,
+  parameters: [value : Rule::Arm],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesArm value (nil Bytes)))
+}
+
+definition{
+  name: encodeUnwind,
+  parameters: [value : Rule::Unwind],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesUnwind value (nil Bytes)))
+}
+
+definition{
+  name: encodeTerm,
+  parameters: [value : Rule::Term],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesTerm value (nil Bytes)))
+}
+
+definition{
+  name: encodeBlock,
+  parameters: [value : Rule::Block],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesBlock value (nil Bytes)))
+}
+
+definition{
+  name: encodeByte,
+  parameters: [value : Rule::Byte],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesByte value (nil Bytes)))
+}
+
+definition{
+  name: encodeStatic,
+  parameters: [value : Rule::Static],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesStatic value (nil Bytes)))
+}
+
+definition{
+  name: encodeAllocation,
+  parameters: [value : Rule::Allocation],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesAllocation value (nil Bytes)))
+}
+
+definition{
+  name: encodeKernel,
+  parameters: [value : Rule::Kernel],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesKernel value (nil Bytes)))
+}
+
+definition{
+  name: encodeFrame,
+  parameters: [value : Rule::Frame],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesFrame value (nil Bytes)))
+}
+
+definition{
+  name: encodeStatus,
+  parameters: [value : Rule::Status],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesStatus value (nil Bytes)))
+}
+
+definition{
+  name: encodeState,
+  parameters: [value : Rule::State],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesState value (nil Bytes)))
+}
+
+definition{
+  name: encodeCell,
+  parameters: [value : Rule::Cell],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesCell value (nil Bytes)))
+}
+
+definition{
+  name: encodeIndexMap,
+  parameters: [value : Rule::IndexMap],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesIndexMap value (nil Bytes)))
+}
+
+definition{
+  name: encodeRule,
+  parameters: [value : Rule::Rule],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesRule value (nil Bytes)))
+}
+\end{semanticmodule}
+\end{lexlean}

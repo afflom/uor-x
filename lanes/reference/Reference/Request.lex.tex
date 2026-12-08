@@ -1,0 +1,21 @@
+\begin{lexlean}{Reference.Request}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Rule}
+\title{-}
+\begin{semanticmodule}
+structure{
+  name: Request,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: rule, type: Rule::Rule}, {name: channels, type: (List (List Rule::Cell))}]
+}
+
+structure{
+  name: Answer,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: channels, type: (List (List Rule::Cell))}]
+}
+\end{semanticmodule}
+\end{lexlean}

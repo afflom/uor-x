@@ -1,0 +1,41 @@
+\begin{lexlean}{Reference.Holo}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXFacets.Foundation.View.Text.V1.Model}
+\importmodule{Run}
+\importmodule{Reference.Request}
+\importmodule{Reference.Codec.Request}
+\title{-}
+\begin{semanticmodule}
+definition{
+  name: answer,
+  parameters: [request : Reference.Request::Request],
+  result: Reference.Request::Answer,
+  body: (record Reference.Request::Answer {channels := (Run::run 0 (project request rule) (project request channels))})
+}
+
+definition{
+  name: dispatch,
+  parameters: [request : Bytes],
+  result: Bytes,
+  body: (match (Reference.Codec.Request::decodeRequest request)
+    | Option.none => 0x
+    | Option.some given => (Reference.Codec.Request::encodeAnswer (answer given))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: vectors,
+  parameters: [],
+  result: (List UorXFacets.Foundation.View.Text.V1.Model::AcceptanceVector),
+  body: (cons (record UorXFacets.Foundation.View.Text.V1.Model::AcceptanceVector {request := 0x, response := 0x}) (nil UorXFacets.Foundation.View.Text.V1.Model::AcceptanceVector))
+}
+
+definition{
+  name: application,
+  parameters: [],
+  result: UorXFacets.Foundation.View.Text.V1.Model::TextApplication,
+  body: (record UorXFacets.Foundation.View.Text.V1.Model::TextApplication {profile := (UorXFacets.Foundation.View.Text.V1.Model::textApplicationProfile), name := "uor-x-lanes-reference", cargoName := "uor-x-lanes-reference", cargoVersion := "0.1.0", cargoDescription := "Runs a lane rule at width 1, the reference every width is checked against: a packed rule and channels in, the packed channels it gives out.", cargoRepository := "", cargoHomepage := "", libraryRoots := (cons "UorXLanes.Reference.Holo.dispatch" (nil String)), acceptanceVectors := (vectors), entryRoot := "UorXLanes.Reference.Holo.dispatch", coreContract := "hologram:guest/core-wasm@1", capabilitiesEmpty := true, fatArchive := true, view := (record UorXFacets.Foundation.View.Text.V1.Model::TextView {title := "uor-x lanes reference", heading := "uor-x lanes reference", inputLabel := "Request: a packed rule and its channels", submitLabel := "Run", outputLabel := "Channels", inputError := "Invalid request", responseError := "Invalid response"})})
+}
+\end{semanticmodule}
+\end{lexlean}

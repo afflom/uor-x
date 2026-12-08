@@ -1,0 +1,99 @@
+\begin{lexlean}{Reference.Packed}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXFacets.Facets.Text}
+\title{-}
+\begin{semanticmodule}
+definition{
+  name: digitBase,
+  parameters: [],
+  result: Nat,
+  body: (UorXFacets.Facets.Text::halved (UorXFacets.Facets.Text::byteCount) 1)
+}
+
+definition{
+  name: natFrom,
+  parameters: [source : Bytes, offset : Nat, fuel : Nat, scale : Nat, value : Nat],
+  result: (Option (Nat * Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(Nat * Nat)])
+    | Nat.succ more => (match (prim index source offset : (Option UInt8))
+      | Option.none => (ctor Option.none [(Nat * Nat)])
+      | Option.some byte => (let digit : Nat := (prim to_nat byte : Nat); (if (digit <? (digitBase)) then (ctor Option.some [(Nat * Nat)] ((value + (prim multiply digit scale : Nat)), (offset + 1))) else (natFrom source (offset + 1) more (prim multiply scale (digitBase) : Nat) (value + (prim multiply (prim subtract digit (digitBase) : Nat) scale : Nat))))))),
+  recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: natAt,
+  parameters: [source : Bytes, offset : Nat],
+  result: (Option (Nat * Nat)),
+  body: (match (prim index source offset : (Option UInt8))
+    | Option.none => (ctor Option.none [(Nat * Nat)])
+    | Option.some byte => (let digit : Nat := (prim to_nat byte : Nat); (if (digit <? (digitBase)) then (ctor Option.some [(Nat * Nat)] (digit, (offset + 1))) else (natFrom source (offset + 1) (prim length source : Nat) (digitBase) (prim subtract digit (digitBase) : Nat))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: bytesAt,
+  parameters: [source : Bytes, offset : Nat],
+  result: (Option (Bytes * Nat)),
+  body: (match (natAt source offset)
+    | Option.none => (ctor Option.none [(Bytes * Nat)])
+    | Option.some count => (match (prim slice source (second count) (first count) : (Option Bytes))
+      | Option.none => (ctor Option.none [(Bytes * Nat)])
+      | Option.some bytes => (ctor Option.some [(Bytes * Nat)] (bytes, ((second count) + (first count)))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: stringAt,
+  parameters: [source : Bytes, offset : Nat],
+  result: (Option (String * Nat)),
+  body: (match (bytesAt source offset)
+    | Option.none => (ctor Option.none [(String * Nat)])
+    | Option.some read => (match (prim utf8_decode (first read) : (Option String))
+      | Option.none => (ctor Option.none [(String * Nat)])
+      | Option.some text => (ctor Option.some [(String * Nat)] (text, (second read))))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: natPiecesFrom,
+  parameters: [value : Nat, fuel : Nat, after : (List Bytes)],
+  result: (List Bytes),
+  body: (match fuel
+    | Nat.zero => (cons (UorXFacets.Facets.Text::byteOf value) after)
+    | Nat.succ more => (if (value <? (digitBase)) then (cons (UorXFacets.Facets.Text::byteOf value) after) else (cons (UorXFacets.Facets.Text::byteOf ((prim remainder value (digitBase) 0 : Nat) + (digitBase))) (natPiecesFrom (prim quotient value (digitBase) 0 : Nat) more after)))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: natPieces,
+  parameters: [value : Nat, after : (List Bytes)],
+  result: (List Bytes),
+  body: (natPiecesFrom value value after)
+}
+
+definition{
+  name: bytesPieces,
+  parameters: [value : Bytes, after : (List Bytes)],
+  result: (List Bytes),
+  body: (natPieces (prim length value : Nat) (cons value after))
+}
+
+definition{
+  name: stringPieces,
+  parameters: [value : String, after : (List Bytes)],
+  result: (List Bytes),
+  body: (bytesPieces (prim utf8_encode value : Bytes) after)
+}
+
+definition{
+  name: join,
+  parameters: [pieces : (List Bytes)],
+  result: Bytes,
+  body: (UorXFacets.Facets.Text::join pieces)
+}
+\end{semanticmodule}
+\end{lexlean}

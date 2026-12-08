@@ -3,6 +3,7 @@
 
     python3 tools/gen_codecs.py SNAPSHOT printer MODULE OUT.lex.tex
     python3 tools/gen_codecs.py SNAPSHOT decoder MODULE OUT_MODULE OUT.lex.tex [TYPE_MODULE=DECODER_MODULE ...]
+    python3 tools/gen_codecs.py SNAPSHOT codec MODULE OUT_MODULE OUT.lex.tex PACKED_MODULE [TYPE_MODULE=CODEC_MODULE ...]
     python3 tools/gen_codecs.py SNAPSHOT layout OUT.json MODULE...
     python3 tools/gen_codecs.py frame MODULE OUT.lex.tex
 
@@ -22,6 +23,14 @@ LEB128 and bytes and a string as their length and bytes (App.Decode.Packed), a c
 and every inductive) as the constructor's position, read with a balanced choice, then its fields, a structure as its
 fields in declaration order, and a list as its length and its items. A type of another module is decoded by that
 module's decoder module, named as TYPE_MODULE=DECODER_MODULE.
+
+`codec` writes OUT_MODULE with the decoders `decoder` writes and the encoders that pack a value as they read it:
+`encode<T> (value : T) : Bytes` for every type T, and `pieces<T> value after : (List Bytes)`, the pieces of the packed
+T ahead of `after` (joined once, as the printers are), with `pieces<C>` for the containers its fields use. Both read
+and write the primitives through PACKED_MODULE, which names App.Decode.Packed's readers (natAt, stringAt, bytesAt), and
+their writers natPieces, stringPieces and bytesPieces and its `join`: a member that cannot import app (lanes, whose
+reference runner answers with packed channels: lanes/reference) has its own. A type of another module is read and
+written by that module's codec module, named as TYPE_MODULE=CODEC_MODULE.
 
 `layout` writes OUT.json, the packed layout of MODULEs' types: each structure's fields and each inductive's
 constructors in declaration order with their types, every named type qualified by its module, and the order of
@@ -279,11 +288,12 @@ def consumes(t, types):
     return any(consumes(f, types) for _, f in found[0][1])
 
 
-def decoders(types, module, other):
+def decoders(types, module, other, packed=PACKED_MODULE):
     """`decode<T> source`: the T packed in all of `source`, and `decodeAt<T> source fuel offset`, the T packed at
     `offset` with the offset after it. A decoder that calls itself, alone or with others, takes a step of `fuel` before
-    it reads, and a step is always followed by a byte read before the next, so a payload's length bounds them."""
-    P = PACKED_MODULE
+    it reads, and a step is always followed by a byte read before the next, so a payload's length bounds them.
+    `packed` names the module that reads the primitives."""
+    P = packed
     skip = skipped(types)
     defs, needs, order, containers = {}, {}, [], {}
     none = lambda result: f"(ctor Option.none [{result}])"
@@ -411,6 +421,106 @@ def decoders(types, module, other):
     return [defs[n] for n in ordered(defs, order, needs)] + whole
 
 
+# What a packed module writes for each primitive type that is not a choice among constructors (the `codec` mode).
+PACKED_WRITER = {"nat": "natPieces", "string": "stringPieces", "bytes": "bytesPieces"}
+
+
+def encoders(types, module, other, packed):
+    """`pieces<T> value after`: the pieces of the packed T ahead of `after`, as the decoders read it (a constructor's
+    position then its fields, a structure's fields in order, a list's length then its items), and `encode<T> value`,
+    them joined. `packed` names the module that writes the primitives and joins the pieces."""
+    P = packed
+    skip = skipped(types)
+    defs, needs, order, containers = {}, {}, [], {}
+
+    def key(t):
+        if t["kind"] in CONTAINER:
+            return CONTAINER[t["kind"]] + key(inner(t))
+        return PRIMITIVE.get(t["kind"]) or t["member"]["name"].replace(".", "")
+
+    def call(t, x):
+        """A function from the term that follows to the term that writes `x`, of type `t`, ahead of it, and the
+        encoder of this module it calls."""
+        if t["kind"] in PACKED_WRITER:
+            return (lambda after: f"({P}::{PACKED_WRITER[t['kind']]} {x} {after})"), None
+        if t["kind"] == "bool":
+            return (lambda after: f"({P}::natPieces (if {x} then {BOOL.index('true')} else {BOOL.index('false')}) {after})"), None
+        if t["kind"] in CONTAINER:
+            containers.setdefault(f"pieces{key(t)}", t)
+            return (lambda after: f"(pieces{key(t)} {x} {after})"), f"pieces{key(t)}"
+        if t["kind"] == "named" and "module" not in t["member"]:
+            return (lambda after: f"(pieces{t['member']['name']} {x} {after})"), f"pieces{t['member']['name']}"
+        if t["kind"] == "named":
+            return (lambda after: f"({other[t['member']['module']]}::pieces{t['member']['name']} {x} {after})"), None
+        raise SystemExit(f"no encoder for {json.dumps(t)}")
+
+    def write_all(fields, values):
+        """The pieces of `values` (of types `fields`) ahead of `after`, and the encoders called."""
+        parts, calls = [], set()
+        for t, v in zip(fields, values):
+            part, callee = call(t, v)
+            parts.append(part)
+            calls.add(callee)
+        return chain(parts, "after"), calls
+
+    def emit(name, parameters, body, calls, recursive, mutual, result="(List Bytes)"):
+        defs[name] = {"name": name, "parameters": f"{parameters}, after : (List Bytes)", "result": result,
+                      "body": body, "mutual": mutual, "recursive": recursive}
+        needs[name] = {c for c in calls if c} - {name}
+
+    def type_encoder(kind, name, items, mutual):
+        q = f"{module}::{name}"
+        calls = set()
+        if kind == "inductive":
+            arms = []
+            for i, (c, fields) in enumerate(items):
+                binders = [f"a{j}" for j in range(len(fields))]
+                written, cs = write_all(fields, binders)
+                calls |= cs
+                arms.append(f"    | {q}.{c}{''.join(' ' + b for b in binders)} => ({P}::natPieces {i} {written})")
+            body = "(match value\n" + "\n".join(arms) + ")"
+        else:
+            body, calls = write_all([t for _, t in items], [f"(project value {f})" for f, _ in items])
+        emit(f"pieces{name}", f"value : {q}", body, calls, "value" if mutual else None, mutual)
+
+    def container_encoder(name, t, mutual):
+        e = inner(t)
+        ety = spelled(e, module)
+        head, callee = call(e, "head" if t["kind"] == "list" else "inner")
+        if t["kind"] == "option":
+            none_at, some_at = OPTION.index("none"), OPTION.index("some")
+            body = (f"(match items\n    | Option.none => ({P}::natPieces {none_at} after)\n"
+                    f"    | Option.some inner => ({P}::natPieces {some_at} {head('after')}))")
+            emit(name, f"items : (Option {ety})", body, {callee}, "items" if mutual else None, mutual)
+            return
+        # A list's length goes ahead of its items, so its items are written with their count, in one pass.
+        counted = f"counted{key(t)}"
+        rest = f"({counted} tail after)"
+        body = (f"(match items\n    | List.nil => (0, after)\n"
+                f"    | List.cons head tail => (let written : (Nat * (List Bytes)) := {rest}; (((first written) + 1), {head('(second written)')})))")
+        emit(counted, f"items : (List {ety})", body, {callee, counted}, "items", mutual, "(Nat * (List Bytes))")
+        start = f"(let written : (Nat * (List Bytes)) := ({counted} items after); ({P}::natPieces (first written) (second written)))"
+        emit(name, f"items : (List {ety})", start, {counted}, None, mutual)
+
+    for kind, name, items in types:
+        if name in skip:
+            continue
+        nested = any(name in named_in(t) for t in field_types(kind, items))
+        group = f"Encode{name}" if nested else None
+        type_encoder(kind, name, items, group)
+        order.append(f"pieces{name}")
+        for pn, t in list(containers.items()):
+            if pn not in defs:
+                container_encoder(pn, t, group if (nested and key(inner(t)) == name) else None)
+                if t["kind"] == "list":
+                    order.append(f"counted{key(t)}")
+                order.append(pn)
+    whole = [{"name": f"encode{name}", "parameters": f"value : {module}::{name}", "result": "Bytes", "mutual": None, "recursive": None,
+              "body": f"({P}::join (pieces{name} value (nil Bytes)))"}
+             for kind, name, items in types if name not in skip]
+    return [defs[n] for n in ordered(defs, order, needs)] + whole
+
+
 def layout(snapshot, modules):
     """The packed layout of every structure and inductive of `modules` that has a decoder, by qualified name, for a
     host to pack a value as the decoders read it: a structure's fields and an inductive's constructors in declaration order, each
@@ -468,8 +578,15 @@ def main(snapshot_path, mode, *rest):
         imports = [module, PACKED_MODULE] + sorted(set(other.values()) | set(other))
         defs = with_policies(decoders(types, module, other), policies(snapshot, out_module))
         text = module_text(out_module, imports, "", "\n".join(render(d) for d in defs))
+    elif mode == "codec":
+        out_module, out_path, packed, *others = rest
+        other = dict(o.split("=", 1) for o in others)
+        imports = [module, packed] + sorted(set(other.values()) | set(other))
+        made = decoders(types, module, other, packed) + encoders(types, module, other, packed)
+        defs = with_policies(made, policies(snapshot, out_module))
+        text = module_text(out_module, imports, "", "\n".join(render(d) for d in defs))
     else:
-        raise SystemExit(f"{mode}: printer, decoder or layout")
+        raise SystemExit(f"{mode}: printer, decoder, codec or layout")
     open(out_path, "w").write(text)
 
 
