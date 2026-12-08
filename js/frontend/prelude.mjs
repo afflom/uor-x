@@ -55,7 +55,35 @@ export function preludeStrings(file, name) {
   return names;
 }
 
+// The globals the prelude makes and names, for Js.Lower's stable calls
+// (Js.Runtime's realmGlobal, authoring/gen_runtime.py): `declared`, those its top level declares and
+// those it defines on the global object (__define(globalThis, "name", f)),
+// own data properties of the global object once it has run; `written`, those
+// it assigns by name; `named`, those it reads or assigns by name that it does
+// not declare, but those it tests with typeof first (the realm answers a
+// typeof without running a getter, see Js.Runtime's js.typeofGlobal).
+export function preludeGlobals() {
+  const { nodes, functions, program } = preludeArena();
+  const nameOf = (id) => (nodes[id].k === "read" && nodes[id].ref.k === "global" ? nodes[id].ref.name : null);
+  const textOf = (id) => (nodes[id].k === "text" ? String.fromCharCode(...nodes[id].units) : null);
+  const declared = new Set(functions[program].bindings.map((b) => b.name).filter((n) => !n.startsWith("%")));
+  const written = new Set(), named = new Set(), tested = new Set();
+  const writes = (t) => t.k === "binding" && t.ref.k === "global" ? t.ref.name : null;
+  for (const n of nodes) {
+    if (n.k === "call" && nameOf(n.callee) === "__define" && n.args.length === 3 && nameOf(n.args[0]) === "globalThis" && textOf(n.args[1]) !== null)
+      declared.add(textOf(n.args[1]));
+    if (n.k === "typeofGlobal") tested.add(n.name);
+    const read = n.k === "read" && n.ref.k === "global" ? n.ref.name : null;
+    const write = n.k === "assign" || n.k === "update" || n.k === "forIn" ? writes(n.target) : null;
+    if (write !== null) written.add(write);
+    for (const name of [read, write]) if (name !== null) named.add(name);
+  }
+  const sorted = (set) => [...set].sort();
+  return { declared: sorted(declared), written: sorted(written), named: sorted([...named].filter((n) => !declared.has(n) && !tested.has(n))) };
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  if (process.argv[2] !== "--strings") throw new Error("usage: node frontend/prelude.mjs --strings FILE NAME");
-  console.log(JSON.stringify(preludeStrings(process.argv[3], process.argv[4])));
+  if (process.argv[2] === "--globals") console.log(JSON.stringify(preludeGlobals()));
+  else if (process.argv[2] === "--strings") console.log(JSON.stringify(preludeStrings(process.argv[3], process.argv[4])));
+  else throw new Error("usage: node frontend/prelude.mjs --strings FILE NAME | --globals");
 }

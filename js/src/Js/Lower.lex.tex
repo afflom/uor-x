@@ -7,6 +7,7 @@
 \importmodule{UorXCore.Eval}
 \importmodule{Js.Syntax}
 \importmodule{Js.Values}
+\importmodule{Js.Runtime}
 \title{-}
 \begin{semanticmodule}
 structure{
@@ -324,6 +325,16 @@ definition{
 }
 
 structure{
+  name: Stable,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: name, type: String},
+    {name: function, type: Nat}
+  ]
+}
+
+structure{
   name: Arena,
   type_parameters: [],
   parameters: [],
@@ -333,7 +344,8 @@ structure{
     {name: entry, type: Nat},
     {name: resultSlot, type: (Option Nat)},
     {name: size, type: Nat},
-    {name: captured, type: Nat}
+    {name: captured, type: Nat},
+    {name: stable, type: (List Stable)}
   ]
 }
 
@@ -1997,6 +2009,521 @@ definition{
 }
 
 definition{
+  name: nodeOr,
+  parameters: [script : Arena, index : Nat],
+  result: Js.Syntax::Node,
+  body: (match (treeNode (project script nodes) index)
+    | Option.none => (ctor Js.Syntax::Node.emptyStmt)
+    | Option.some node => node)
+}
+
+definition{
+  name: isName,
+  parameters: [name : String, wanted : String],
+  result: Bool,
+  body: (prim equal name wanted : Bool)
+}
+
+definition{
+  name: containsName,
+  parameters: [names : (List String), name : String],
+  result: Bool,
+  body: (match names
+    | List.nil => false
+    | List.cons h t => (if (isName h name) then true else (containsName t name))),
+  recursive_argument: names
+}
+
+definition{
+  name: countName,
+  parameters: [names : (List String), name : String],
+  result: Nat,
+  body: (match names
+    | List.nil => 0
+    | List.cons h t => (if (isName h name) then ((countName t name) + 1) else (countName t name))),
+  recursive_argument: names
+}
+
+structure{
+  name: GlobalScan,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: named, type: (List String)},
+    {name: written, type: (List String)},
+    {name: reached, type: Bool},
+    {name: declares, type: Nat}
+  ]
+}
+
+definition{
+  name: scanWrite,
+  parameters: [acc : GlobalScan, target : Js.Syntax::Target],
+  result: GlobalScan,
+  body: (match target
+    | Js.Syntax::Target.binding rf => (match rf
+    | Js.Syntax::Ref.local u866 => acc
+    | Js.Syntax::Ref.capture u867 => acc
+    | Js.Syntax::Ref.global name => (record GlobalScan {named := (cons name (project acc named)), written := (cons name (project acc written)), reached := (project acc reached), declares := (project acc declares)}))
+    | Js.Syntax::Target.member u868 u869 => acc
+    | Js.Syntax::Target.index u870 u871 => acc
+    | Js.Syntax::Target.unsupported u872 => acc)
+}
+
+definition{
+  name: scanRead,
+  parameters: [acc : GlobalScan, name : String],
+  result: GlobalScan,
+  body: (if (isName name "__declareFunction") then (record GlobalScan {named := (project acc named), written := (project acc written), reached := (project acc reached), declares := ((project acc declares) + 1)}) else (if (isName name "__declareGlobal") then acc else (record GlobalScan {named := (cons name (project acc named)), written := (project acc written), reached := ((project acc reached) || (isName name "globalThis")), declares := (project acc declares)})))
+}
+
+structure{
+  name: Filled,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: tree, type: NodeTree},
+    {name: count, type: Nat},
+    {name: scan, type: GlobalScan}
+  ]
+}
+
+definition{
+  name: fillScan,
+  parameters: [tree : NodeTree, items : (List Js.Syntax::Node), index : Nat, acc : GlobalScan],
+  result: Filled,
+  body: (match items
+    | List.nil => (record Filled {tree := tree, count := index, scan := acc})
+    | List.cons h t => (fillScan (setNode tree index h) t (index + 1) (match h
+    | Js.Syntax::Node.numberLit u875 => acc
+    | Js.Syntax::Node.textLit u876 => acc
+    | Js.Syntax::Node.stringLit u877 => acc
+    | Js.Syntax::Node.boolLit u878 => acc
+    | Js.Syntax::Node.nullLit => acc
+    | Js.Syntax::Node.thisLit => acc
+    | Js.Syntax::Node.read rf => (match rf
+    | Js.Syntax::Ref.local u873 => acc
+    | Js.Syntax::Ref.capture u874 => acc
+    | Js.Syntax::Ref.global name => (scanRead acc name))
+    | Js.Syntax::Node.typeofGlobal u879 => acc
+    | Js.Syntax::Node.arrayLit u880 => acc
+    | Js.Syntax::Node.objectLit u881 => acc
+    | Js.Syntax::Node.functionLit u882 => acc
+    | Js.Syntax::Node.unary u883 u884 => acc
+    | Js.Syntax::Node.binary u885 u886 u887 => acc
+    | Js.Syntax::Node.logical u888 u889 u890 => acc
+    | Js.Syntax::Node.conditional u891 u892 u893 => acc
+    | Js.Syntax::Node.assign o target v => (scanWrite acc target)
+    | Js.Syntax::Node.update o p target => (scanWrite acc target)
+    | Js.Syntax::Node.deleteProp u894 => acc
+    | Js.Syntax::Node.member u895 u896 => acc
+    | Js.Syntax::Node.index u897 u898 => acc
+    | Js.Syntax::Node.call u899 u900 => acc
+    | Js.Syntax::Node.callMember u901 u902 u903 => acc
+    | Js.Syntax::Node.construct u904 u905 => acc
+    | Js.Syntax::Node.sequence u906 => acc
+    | Js.Syntax::Node.exprStmt u907 => acc
+    | Js.Syntax::Node.blockStmt u908 => acc
+    | Js.Syntax::Node.emptyStmt => acc
+    | Js.Syntax::Node.ifStmt u909 u910 u911 => acc
+    | Js.Syntax::Node.whileStmt u912 u913 => acc
+    | Js.Syntax::Node.doWhileStmt u914 u915 => acc
+    | Js.Syntax::Node.forStmt u916 u917 u918 u919 => acc
+    | Js.Syntax::Node.forInStmt target o b => (scanWrite acc target)
+    | Js.Syntax::Node.returnStmt u920 => acc
+    | Js.Syntax::Node.breakStmt u921 => acc
+    | Js.Syntax::Node.continueStmt u922 => acc
+    | Js.Syntax::Node.throwStmt u923 => acc
+    | Js.Syntax::Node.tryStmt u924 u925 u926 u927 => acc
+    | Js.Syntax::Node.switchStmt u928 u929 => acc
+    | Js.Syntax::Node.labeledStmt u930 u931 => acc
+    | Js.Syntax::Node.unsupported u932 => acc))),
+  recursive_argument: items
+}
+
+structure{
+  name: Prologue,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: stable, type: (List Stable)},
+    {name: names, type: (List String)},
+    {name: vars, type: (List String)},
+    {name: declares, type: Nat}
+  ]
+}
+
+definition{
+  name: closureFree,
+  parameters: [script : Arena, index : Nat],
+  result: Bool,
+  body: (match (treeFunction (project script functions) index)
+    | Option.none => false
+    | Option.some f => ((match (project f captures)
+    | List.nil => true
+    | List.cons h t => false) && (match (project f selfSlot)
+    | Option.none => true
+    | Option.some x => false)))
+}
+
+definition{
+  name: prologueStep,
+  parameters: [script : Arena, statement : Nat, acc : Prologue],
+  result: (Option Prologue),
+  body: (match (nodeOr script statement)
+    | Js.Syntax::Node.numberLit u1137 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.textLit u1138 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.stringLit u1139 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.boolLit u1140 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.nullLit => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.thisLit => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.read u1141 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.typeofGlobal u1142 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.arrayLit u1143 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.objectLit u1144 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.functionLit u1145 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.unary u1146 u1147 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.binary u1148 u1149 u1150 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.logical u1151 u1152 u1153 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.conditional u1154 u1155 u1156 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.assign u1157 u1158 u1159 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.update u1160 u1161 u1162 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.deleteProp u1163 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.member u1164 u1165 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.index u1166 u1167 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.call u1168 u1169 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.callMember u1170 u1171 u1172 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.construct u1173 u1174 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.sequence u1175 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.exprStmt e => (match (nodeOr script e)
+    | Js.Syntax::Node.numberLit u1071 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.textLit u1072 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.stringLit u1073 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.boolLit u1074 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.nullLit => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.thisLit => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.read u1075 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.typeofGlobal u1076 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.arrayLit u1077 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.objectLit u1078 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.functionLit u1079 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.unary u1080 u1081 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.binary u1082 u1083 u1084 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.logical u1085 u1086 u1087 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.conditional u1088 u1089 u1090 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.assign u1091 u1092 u1093 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.update u1094 u1095 u1096 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.deleteProp u1097 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.member u1098 u1099 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.index u1100 u1101 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.call c args => (match (globalName script c)
+    | Option.none => (ctor Option.none [Prologue])
+    | Option.some callee => (match args
+    | List.nil => (ctor Option.none [Prologue])
+    | List.cons a0 rest => (match (nodeOr script a0)
+    | Js.Syntax::Node.numberLit u1004 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.textLit u1005 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.stringLit name => (if (isName callee "__declareGlobal") then (match rest
+    | List.nil => (ctor Option.some [Prologue] (record Prologue {stable := (project acc stable), names := (project acc names), vars := (cons name (project acc vars)), declares := (project acc declares)}))
+    | List.cons u933 u934 => (ctor Option.none [Prologue])) else (if (isName callee "__declareFunction") then (match rest
+    | List.nil => (ctor Option.none [Prologue])
+    | List.cons a1 more => (match more
+    | List.nil => (match (nodeOr script a1)
+    | Js.Syntax::Node.numberLit u935 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.textLit u936 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.stringLit u937 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.boolLit u938 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.nullLit => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.thisLit => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.read u939 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.typeofGlobal u940 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.arrayLit u941 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.objectLit u942 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.functionLit k => (ctor Option.some [Prologue] (record Prologue {stable := (if (closureFree script k) then (cons (record Stable {name := name, function := k}) (project acc stable)) else (project acc stable)), names := (cons name (project acc names)), vars := (project acc vars), declares := ((project acc declares) + 1)}))
+    | Js.Syntax::Node.unary u943 u944 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.binary u945 u946 u947 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.logical u948 u949 u950 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.conditional u951 u952 u953 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.assign u954 u955 u956 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.update u957 u958 u959 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.deleteProp u960 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.member u961 u962 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.index u963 u964 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.call u965 u966 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.callMember u967 u968 u969 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.construct u970 u971 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.sequence u972 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.exprStmt u973 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.blockStmt u974 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.emptyStmt => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.ifStmt u975 u976 u977 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.whileStmt u978 u979 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.doWhileStmt u980 u981 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.forStmt u982 u983 u984 u985 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.forInStmt u986 u987 u988 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.returnStmt u989 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.breakStmt u990 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.continueStmt u991 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.throwStmt u992 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.tryStmt u993 u994 u995 u996 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.switchStmt u997 u998 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.labeledStmt u999 u1000 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.unsupported u1001 => (ctor Option.none [Prologue]))
+    | List.cons u1002 u1003 => (ctor Option.none [Prologue]))) else (ctor Option.none [Prologue])))
+    | Js.Syntax::Node.boolLit u1006 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.nullLit => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.thisLit => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.read u1007 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.typeofGlobal u1008 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.arrayLit u1009 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.objectLit u1010 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.functionLit u1011 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.unary u1012 u1013 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.binary u1014 u1015 u1016 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.logical u1017 u1018 u1019 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.conditional u1020 u1021 u1022 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.assign u1023 u1024 u1025 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.update u1026 u1027 u1028 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.deleteProp u1029 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.member u1030 u1031 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.index u1032 u1033 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.call u1034 u1035 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.callMember u1036 u1037 u1038 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.construct u1039 u1040 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.sequence u1041 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.exprStmt u1042 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.blockStmt u1043 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.emptyStmt => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.ifStmt u1044 u1045 u1046 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.whileStmt u1047 u1048 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.doWhileStmt u1049 u1050 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.forStmt u1051 u1052 u1053 u1054 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.forInStmt u1055 u1056 u1057 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.returnStmt u1058 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.breakStmt u1059 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.continueStmt u1060 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.throwStmt u1061 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.tryStmt u1062 u1063 u1064 u1065 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.switchStmt u1066 u1067 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.labeledStmt u1068 u1069 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.unsupported u1070 => (ctor Option.none [Prologue]))))
+    | Js.Syntax::Node.callMember u1102 u1103 u1104 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.construct u1105 u1106 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.sequence u1107 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.exprStmt u1108 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.blockStmt u1109 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.emptyStmt => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.ifStmt u1110 u1111 u1112 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.whileStmt u1113 u1114 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.doWhileStmt u1115 u1116 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.forStmt u1117 u1118 u1119 u1120 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.forInStmt u1121 u1122 u1123 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.returnStmt u1124 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.breakStmt u1125 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.continueStmt u1126 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.throwStmt u1127 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.tryStmt u1128 u1129 u1130 u1131 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.switchStmt u1132 u1133 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.labeledStmt u1134 u1135 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.unsupported u1136 => (ctor Option.none [Prologue]))
+    | Js.Syntax::Node.blockStmt u1176 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.emptyStmt => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.ifStmt u1177 u1178 u1179 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.whileStmt u1180 u1181 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.doWhileStmt u1182 u1183 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.forStmt u1184 u1185 u1186 u1187 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.forInStmt u1188 u1189 u1190 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.returnStmt u1191 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.breakStmt u1192 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.continueStmt u1193 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.throwStmt u1194 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.tryStmt u1195 u1196 u1197 u1198 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.switchStmt u1199 u1200 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.labeledStmt u1201 u1202 => (ctor Option.none [Prologue])
+    | Js.Syntax::Node.unsupported u1203 => (ctor Option.none [Prologue]))
+}
+
+definition{
+  name: prologueOf,
+  parameters: [script : Arena, ids : (List Nat), acc : Prologue],
+  result: Prologue,
+  body: (match ids
+    | List.nil => acc
+    | List.cons h t => (match (prologueStep script h acc)
+    | Option.none => acc
+    | Option.some next => (prologueOf script t next))),
+  recursive_argument: ids
+}
+
+definition{
+  name: caseNodes,
+  parameters: [cases : (List Js.Syntax::Case), rest : (List Nat)],
+  result: (List Nat),
+  body: (match cases
+    | List.nil => rest
+    | List.cons c t => (caseNodes t (match (project c test)
+    | Option.none => (appendNats (project c body) rest)
+    | Option.some x => (cons x (appendNats (project c body) rest))))),
+  recursive_argument: cases
+}
+
+definition{
+  name: targetNodes,
+  parameters: [target : Js.Syntax::Target, rest : (List Nat)],
+  result: (List Nat),
+  body: (match target
+    | Js.Syntax::Target.binding u1204 => rest
+    | Js.Syntax::Target.member o key => (cons o rest)
+    | Js.Syntax::Target.index o k => (cons o (cons k rest))
+    | Js.Syntax::Target.unsupported u1205 => rest)
+}
+
+definition{
+  name: readsThisFrom,
+  parameters: [fuel : Nat, script : Arena, pending : (List Nat)],
+  result: Bool,
+  body: (match fuel
+    | Nat.zero => true
+    | Nat.succ r => (match pending
+    | List.nil => false
+    | List.cons h rest => (match (nodeOr script h)
+    | Js.Syntax::Node.numberLit u1206 => (readsThisFrom r script rest)
+    | Js.Syntax::Node.textLit u1207 => (readsThisFrom r script rest)
+    | Js.Syntax::Node.stringLit u1208 => (readsThisFrom r script rest)
+    | Js.Syntax::Node.boolLit u1209 => (readsThisFrom r script rest)
+    | Js.Syntax::Node.nullLit => (readsThisFrom r script rest)
+    | Js.Syntax::Node.thisLit => true
+    | Js.Syntax::Node.read u1210 => (readsThisFrom r script rest)
+    | Js.Syntax::Node.typeofGlobal u1211 => (readsThisFrom r script rest)
+    | Js.Syntax::Node.arrayLit ids => (readsThisFrom r script (appendNats ids rest))
+    | Js.Syntax::Node.objectLit props => (readsThisFrom r script (propValues props rest))
+    | Js.Syntax::Node.functionLit u1212 => (readsThisFrom r script rest)
+    | Js.Syntax::Node.unary op a => (readsThisFrom r script (cons a rest))
+    | Js.Syntax::Node.binary op a b => (readsThisFrom r script (cons a (cons b rest)))
+    | Js.Syntax::Node.logical op a b => (readsThisFrom r script (cons a (cons b rest)))
+    | Js.Syntax::Node.conditional c a b => (readsThisFrom r script (cons c (cons a (cons b rest))))
+    | Js.Syntax::Node.assign o target v => (readsThisFrom r script (targetNodes target (cons v rest)))
+    | Js.Syntax::Node.update op p target => (readsThisFrom r script (targetNodes target rest))
+    | Js.Syntax::Node.deleteProp target => (readsThisFrom r script (targetNodes target rest))
+    | Js.Syntax::Node.member o key => (readsThisFrom r script (cons o rest))
+    | Js.Syntax::Node.index o k => (readsThisFrom r script (cons o (cons k rest)))
+    | Js.Syntax::Node.call callee args => (readsThisFrom r script (cons callee (appendNats args rest)))
+    | Js.Syntax::Node.callMember o key args => (readsThisFrom r script (cons o (appendNats args (match key
+    | Js.Syntax::Key.static units => rest
+    | Js.Syntax::Key.computed kn => (cons kn rest)))))
+    | Js.Syntax::Node.construct callee args => (readsThisFrom r script (cons callee (appendNats args rest)))
+    | Js.Syntax::Node.sequence ids => (readsThisFrom r script (appendNats ids rest))
+    | Js.Syntax::Node.exprStmt e => (readsThisFrom r script (cons e rest))
+    | Js.Syntax::Node.blockStmt ids => (readsThisFrom r script (appendNats ids rest))
+    | Js.Syntax::Node.emptyStmt => (readsThisFrom r script rest)
+    | Js.Syntax::Node.ifStmt c a b => (readsThisFrom r script (cons c (cons a (match b
+    | Option.none => rest
+    | Option.some bv => (cons bv rest)))))
+    | Js.Syntax::Node.whileStmt c b => (readsThisFrom r script (cons c (cons b rest)))
+    | Js.Syntax::Node.doWhileStmt b c => (readsThisFrom r script (cons b (cons c rest)))
+    | Js.Syntax::Node.forStmt i c u b => (readsThisFrom r script (cons b (match i
+    | Option.none => (match c
+    | Option.none => (match u
+    | Option.none => rest
+    | Option.some uv => (cons uv rest))
+    | Option.some cv => (cons cv (match u
+    | Option.none => rest
+    | Option.some uv => (cons uv rest))))
+    | Option.some iv => (cons iv (match c
+    | Option.none => (match u
+    | Option.none => rest
+    | Option.some uv => (cons uv rest))
+    | Option.some cv => (cons cv (match u
+    | Option.none => rest
+    | Option.some uv => (cons uv rest))))))))
+    | Js.Syntax::Node.forInStmt target o b => (readsThisFrom r script (targetNodes target (cons o (cons b rest))))
+    | Js.Syntax::Node.returnStmt v => (readsThisFrom r script (match v
+    | Option.none => rest
+    | Option.some vv => (cons vv rest)))
+    | Js.Syntax::Node.breakStmt u1213 => (readsThisFrom r script rest)
+    | Js.Syntax::Node.continueStmt u1214 => (readsThisFrom r script rest)
+    | Js.Syntax::Node.throwStmt e => (readsThisFrom r script (cons e rest))
+    | Js.Syntax::Node.tryStmt body param handler fin => (readsThisFrom r script (appendNats body (match handler
+    | Option.none => (match fin
+    | Option.none => rest
+    | Option.some finv => (appendNats finv rest))
+    | Option.some handlerv => (appendNats handlerv (match fin
+    | Option.none => rest
+    | Option.some finv => (appendNats finv rest))))))
+    | Js.Syntax::Node.switchStmt d cases => (readsThisFrom r script (cons d (caseNodes cases rest)))
+    | Js.Syntax::Node.labeledStmt l b => (readsThisFrom r script (cons b rest))
+    | Js.Syntax::Node.unsupported u1215 => (readsThisFrom r script rest)))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: ownGlobal,
+  parameters: [pro : Prologue, name : String],
+  result: Bool,
+  body: ((Js.Runtime::realmGlobal name) || ((containsName (project pro names) name) || (containsName (project pro vars) name)))
+}
+
+definition{
+  name: allOwn,
+  parameters: [pro : Prologue, names : (List String)],
+  result: Bool,
+  body: (match names
+    | List.nil => true
+    | List.cons h t => ((ownGlobal pro h) && (allOwn pro t))),
+  recursive_argument: names
+}
+
+definition{
+  name: candidates,
+  parameters: [items : (List Stable), pro : Prologue, scan : GlobalScan],
+  result: (List Stable),
+  body: (match items
+    | List.nil => (nil Stable)
+    | List.cons h t => (let rest : (List Stable) := (candidates t pro scan); (let name : String := (project h name); (if (((countName (project pro names) name) =? 1) && ((not (containsName (project scan written) name)) && ((not (Js.Runtime::realmWritten name)) && (containsName (project scan named) name)))) then (cons h rest) else rest)))),
+  recursive_argument: items
+}
+
+definition{
+  name: ownFunctions,
+  parameters: [fns : (List Js.Syntax::Function)],
+  result: Bool,
+  body: (match fns
+    | List.nil => true
+    | List.cons h t => (match (project h path)
+    | Option.none => (ownFunctions t)
+    | Option.some named => false)),
+  recursive_argument: fns
+}
+
+definition{
+  name: sealed,
+  parameters: [script : Arena, main : Js.Syntax::Function, pro : Prologue, scan : GlobalScan, fns : (List Js.Syntax::Function)],
+  result: Bool,
+  body: ((ownFunctions fns) && ((not (project scan reached)) && (((project scan declares) =? (project pro declares)) && ((not (containsName (project pro names) "__declareGlobal")) && ((not (containsName (project pro names) "__declareFunction")) && ((allOwn pro (Js.Runtime::realmNeeds)) && ((not (readsThisFrom ((project script size) + 1) script (project main body))) && (allOwn pro (project scan named)))))))))
+}
+
+definition{
+  name: stableFunctions,
+  parameters: [script : Arena, scan : GlobalScan, fns : (List Js.Syntax::Function)],
+  result: (List Stable),
+  body: (match (treeFunction (project script functions) (project script entry))
+    | Option.none => (nil Stable)
+    | Option.some main => (let pro : Prologue := (prologueOf script (project main body) (record Prologue {stable := (nil Stable), names := (nil String), vars := (nil String), declares := 0})); (let found : (List Stable) := (candidates (project pro stable) pro scan); (match found
+    | List.nil => found
+    | List.cons h t => (if (sealed script main pro scan fns) then found else (nil Stable))))))
+}
+
+definition{
+  name: stableFunction,
+  parameters: [items : (List Stable), name : String],
+  result: (Option Nat),
+  body: (match items
+    | List.nil => (ctor Option.none [Nat])
+    | List.cons h t => (if (isName (project h name) name) then (ctor Option.some [Nat] (project h function)) else (stableFunction t name))),
+  recursive_argument: items
+}
+
+definition{
   name: propOperands,
   parameters: [props : (List Js.Syntax::Property), start : Nat],
   result: (List UorXCore.Syntax::Operand),
@@ -2073,7 +2600,13 @@ definition{
     | Js.Syntax::Node.index o k => (let to : Nat := (project st nextTemp); (let tk : Nat := ((project st nextTemp) + 1); (let oDirect : Bool := ((isQuiet script fn o) && (writesNoLocal script (cons k (nil Nat)))); (let s1 : LState := (if oDirect then (temps st 2) else (go r script ns fn stack (ctor Task.expr o to) (temps st 2))); (let s2 : LState := (if (isQuiet script fn k) then s1 else (go r script ns fn stack (ctor Task.expr k tk) s1)); (let args : (List UorXCore.Syntax::Operand) := (cons (if oDirect then (operandOr script fn o to) else (ctor UorXCore.Syntax::Operand.local to)) (cons (operandOr script fn k tk) (nil UorXCore.Syntax::Operand))); (if (isNumberNode script k) then (quietNative s2 stack "js.getProp" args dest) else (native s2 stack "js.getProp" args dest))))))))
     | Js.Syntax::Node.call callee args => (let tf : Nat := (project st nextTemp); (let k : Nat := (countNats args); (let start : Nat := ((project st nextTemp) + 1); (let direct : (List Bool) := (directOf script fn args); (match (globalName script callee)
     | Option.none => (let fDirect : Bool := ((isQuiet script fn callee) && (writesNoLocal script args)); (let s1 : LState := (if fDirect then (temps st (k + 1)) else (go r script ns fn stack (ctor Task.expr callee tf) (temps st (k + 1)))); (let s2 : LState := (go r script ns fn stack (ctor Task.exprs args start direct) s1); (let tc : Nat := (project s2 nextTemp); (let ta : Nat := ((project s2 nextTemp) + 1); (let fOp : UorXCore.Syntax::Operand := (if fDirect then (operandOr script fn callee tf) else (ctor UorXCore.Syntax::Operand.local tf)); (let argOps : (List UorXCore.Syntax::Operand) := (listOperands script fn args start direct); (let c1 : LState := (assign (temps s2 2) (place ta) (ctor UorXCore.Syntax::Rvalue.aggregate (ctor UorXCore.Syntax::Agg.tuple) argOps)); (let bObject : Nat := (project c1 nextBlock); (let bCall : Nat := ((project c1 nextBlock) + 1); (let bOther : Nat := ((project c1 nextBlock) + 2); (let c2 : LState := (sealOpen (blocks c1 3) (ctor UorXCore.Syntax::Terminator.whenKind (cons fOp (nil UorXCore.Syntax::Operand)) (UorXCore.Syntax::pointerKind) bObject bOther) bObject); (let c3 : LState := (sealOpen (assign c2 (place tc) (ctor UorXCore.Syntax::Rvalue.value (callField fOp))) (ctor UorXCore.Syntax::Terminator.whenKind (cons (ctor UorXCore.Syntax::Operand.local tc) (nil UorXCore.Syntax::Operand)) (UorXCore.Syntax::closureKind) bCall bOther) bOther); (let c4 : LState := (jumpOpen (nativeOrRaise c3 stack "js.callTarget" (cons fOp (nil UorXCore.Syntax::Operand)) (place tc)) bCall bCall); (callHere c4 stack (ctor UorXCore.Syntax::Callee.value (ctor UorXCore.Syntax::Operand.local tc)) (cons (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.unit)) (cons (ctor UorXCore.Syntax::Operand.local ta) argOps)) (place dest))))))))))))))))
-    | Option.some name => (let s1 : LState := (quietNative (temps st (k + 1)) stack "js.globalCallee" (cons (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.text name)) (nil UorXCore.Syntax::Operand)) tf); (let s2 : LState := (go r script ns fn stack (ctor Task.exprs args start direct) s1); (let ta : Nat := (project s2 nextTemp); (let argOps : (List UorXCore.Syntax::Operand) := (listOperands script fn args start direct); (let c1 : LState := (assign (temps s2 1) (place ta) (ctor UorXCore.Syntax::Rvalue.aggregate (ctor UorXCore.Syntax::Agg.tuple) argOps)); (let bCall : Nat := (project c1 nextBlock); (let bOther : Nat := ((project c1 nextBlock) + 1); (let c2 : LState := (sealOpen (blocks c1 2) (ctor UorXCore.Syntax::Terminator.whenKind (cons (ctor UorXCore.Syntax::Operand.local tf) (nil UorXCore.Syntax::Operand)) (UorXCore.Syntax::closureKind) bCall bOther) bOther); (let c3 : LState := (jumpOpen (nativeOrRaise c2 stack "js.callTarget" (cons (ctor UorXCore.Syntax::Operand.local tf) (nil UorXCore.Syntax::Operand)) (place tf)) bCall bCall); (callHere c3 stack (ctor UorXCore.Syntax::Callee.value (ctor UorXCore.Syntax::Operand.local tf)) (cons (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.unit)) (cons (ctor UorXCore.Syntax::Operand.local ta) argOps)) (place dest))))))))))))))))
+    | Option.some name => (match (stableFunction (project script stable) name)
+    | Option.none => (let s1 : LState := (quietNative (temps st (k + 1)) stack "js.globalCallee" (cons (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.text name)) (nil UorXCore.Syntax::Operand)) tf); (let s2 : LState := (go r script ns fn stack (ctor Task.exprs args start direct) s1); (let ta : Nat := (project s2 nextTemp); (let argOps : (List UorXCore.Syntax::Operand) := (listOperands script fn args start direct); (let c1 : LState := (assign (temps s2 1) (place ta) (ctor UorXCore.Syntax::Rvalue.aggregate (ctor UorXCore.Syntax::Agg.tuple) argOps)); (let bCall : Nat := (project c1 nextBlock); (let bOther : Nat := ((project c1 nextBlock) + 1); (let c2 : LState := (sealOpen (blocks c1 2) (ctor UorXCore.Syntax::Terminator.whenKind (cons (ctor UorXCore.Syntax::Operand.local tf) (nil UorXCore.Syntax::Operand)) (UorXCore.Syntax::closureKind) bCall bOther) bOther); (let c3 : LState := (jumpOpen (nativeOrRaise c2 stack "js.callTarget" (cons (ctor UorXCore.Syntax::Operand.local tf) (nil UorXCore.Syntax::Operand)) (place tf)) bCall bCall); (callHere c3 stack (ctor UorXCore.Syntax::Callee.value (ctor UorXCore.Syntax::Operand.local tf)) (cons (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.unit)) (cons (ctor UorXCore.Syntax::Operand.local ta) argOps)) (place dest)))))))))))
+    | Option.some index => (match (treeFunction (project script functions) index)
+    | Option.none => (let s1 : LState := (quietNative (temps st (k + 1)) stack "js.globalCallee" (cons (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.text name)) (nil UorXCore.Syntax::Operand)) tf); (let s2 : LState := (go r script ns fn stack (ctor Task.exprs args start direct) s1); (let ta : Nat := (project s2 nextTemp); (let argOps : (List UorXCore.Syntax::Operand) := (listOperands script fn args start direct); (let c1 : LState := (assign (temps s2 1) (place ta) (ctor UorXCore.Syntax::Rvalue.aggregate (ctor UorXCore.Syntax::Agg.tuple) argOps)); (let bCall : Nat := (project c1 nextBlock); (let bOther : Nat := ((project c1 nextBlock) + 1); (let c2 : LState := (sealOpen (blocks c1 2) (ctor UorXCore.Syntax::Terminator.whenKind (cons (ctor UorXCore.Syntax::Operand.local tf) (nil UorXCore.Syntax::Operand)) (UorXCore.Syntax::closureKind) bCall bOther) bOther); (let c3 : LState := (jumpOpen (nativeOrRaise c2 stack "js.callTarget" (cons (ctor UorXCore.Syntax::Operand.local tf) (nil UorXCore.Syntax::Operand)) (place tf)) bCall bCall); (callHere c3 stack (ctor UorXCore.Syntax::Callee.value (ctor UorXCore.Syntax::Operand.local tf)) (cons (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.unit)) (cons (ctor UorXCore.Syntax::Operand.local ta) argOps)) (place dest)))))))))))
+    | Option.some target => (let s1 : LState := (go r script ns fn stack (ctor Task.exprs args start direct) (temps st (k + 1))); (let ta : Nat := (project s1 nextTemp); (let argOps : (List UorXCore.Syntax::Operand) := (listOperands script fn args start direct); (let params : (List Nat) := (project target params); (let tupled : Bool := ((match (project target argumentsSlot)
+    | Option.none => false
+    | Option.some slot => true) || ((not (inPlace params 0)) || (k <? (countNats params)))); (let s2 : LState := (if tupled then (assign (temps s1 1) (place ta) (ctor UorXCore.Syntax::Rvalue.aggregate (ctor UorXCore.Syntax::Agg.tuple) argOps)) else s1); (let tuple : UorXCore.Syntax::Operand := (if tupled then (ctor UorXCore.Syntax::Operand.local ta) else (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.unit))); (callHere s2 stack (ctor UorXCore.Syntax::Callee.body (pathOf ns index target)) (cons (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.unit)) (cons (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.unit)) (cons tuple argOps))) (place dest))))))))))))))))
     | Js.Syntax::Node.callMember o key args => (let to : Nat := (project st nextTemp); (let tk : Nat := ((project st nextTemp) + 1); (let tf : Nat := ((project st nextTemp) + 2); (let k : Nat := (countNats args); (let start : Nat := ((project st nextTemp) + 3); (let direct : (List Bool) := (directOf script fn args); (let keyClean : Bool := (match key
     | Js.Syntax::Key.static units => true
     | Js.Syntax::Key.computed kn => (writesNoLocal script (cons kn (nil Nat)))); (let oDirect : Bool := ((isQuiet script fn o) && (keyClean && (writesNoLocal script args))); (let s1 : LState := (if oDirect then (temps st (k + 3)) else (go r script ns fn stack (ctor Task.expr o to) (temps st (k + 3)))); (let oOp : UorXCore.Syntax::Operand := (if oDirect then (operandOr script fn o to) else (ctor UorXCore.Syntax::Operand.local to)); (let s2 : LState := (match key
@@ -2357,14 +2890,14 @@ definition{
     | Nat.succ r => (let blk : UorXCore.Syntax::Block := (getBlock tree j); (match (project blk statements)
     | List.nil => (match (project blk terminator)
     | UorXCore.Syntax::Terminator.jump k => (finalTarget r tree k)
-    | UorXCore.Syntax::Terminator.switch u866 u867 u868 => j
-    | UorXCore.Syntax::Terminator.whenKind u869 u870 u871 u872 => j
+    | UorXCore.Syntax::Terminator.switch u1216 u1217 u1218 => j
+    | UorXCore.Syntax::Terminator.whenKind u1219 u1220 u1221 u1222 => j
     | UorXCore.Syntax::Terminator.exit => j
     | UorXCore.Syntax::Terminator.unreachable => j
-    | UorXCore.Syntax::Terminator.call u873 => j
-    | UorXCore.Syntax::Terminator.check u874 u875 u876 u877 => j
-    | UorXCore.Syntax::Terminator.raise u878 => j
-    | UorXCore.Syntax::Terminator.other u879 u880 => j)
+    | UorXCore.Syntax::Terminator.call u1223 => j
+    | UorXCore.Syntax::Terminator.check u1224 u1225 u1226 u1227 => j
+    | UorXCore.Syntax::Terminator.raise u1228 => j
+    | UorXCore.Syntax::Terminator.other u1229 u1230 => j)
     | List.cons h t => j))),
   recursive_argument: fuel
 }
@@ -2389,10 +2922,10 @@ definition{
     | UorXCore.Syntax::Terminator.whenKind ops kind yes no => (ctor UorXCore.Syntax::Terminator.whenKind ops kind (finalTarget fuel tree yes) (finalTarget fuel tree no))
     | UorXCore.Syntax::Terminator.exit => term
     | UorXCore.Syntax::Terminator.unreachable => term
-    | UorXCore.Syntax::Terminator.call u881 => term
-    | UorXCore.Syntax::Terminator.check u882 u883 u884 u885 => term
-    | UorXCore.Syntax::Terminator.raise u886 => term
-    | UorXCore.Syntax::Terminator.other u887 u888 => term)
+    | UorXCore.Syntax::Terminator.call u1231 => term
+    | UorXCore.Syntax::Terminator.check u1232 u1233 u1234 u1235 => term
+    | UorXCore.Syntax::Terminator.raise u1236 => term
+    | UorXCore.Syntax::Terminator.other u1237 u1238 => term)
 }
 
 definition{
@@ -2411,28 +2944,28 @@ definition{
   result: UorXCore.Syntax::Block,
   body: (match (project b terminator)
     | UorXCore.Syntax::Terminator.jump j => (let next : UorXCore.Syntax::Block := (getBlock tree (finalTarget fuel tree j)); (match (project next terminator)
-    | UorXCore.Syntax::Terminator.jump u893 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
-    | UorXCore.Syntax::Terminator.switch u894 u895 u896 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
-    | UorXCore.Syntax::Terminator.whenKind u897 u898 u899 u900 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.jump u1243 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.switch u1244 u1245 u1246 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.whenKind u1247 u1248 u1249 u1250 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
     | UorXCore.Syntax::Terminator.exit => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
     | UorXCore.Syntax::Terminator.unreachable => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
     | UorXCore.Syntax::Terminator.call c => (match (project c callee)
-    | UorXCore.Syntax::Callee.body u889 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
-    | UorXCore.Syntax::Callee.value u890 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
-    | UorXCore.Syntax::Callee.bound u891 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Callee.body u1239 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Callee.value u1240 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Callee.bound u1241 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
     | UorXCore.Syntax::Callee.native name => (record UorXCore.Syntax::Block {statements := (project b statements), terminator := (retarget fuel tree (project b terminator)), catch := (project b catch)})
-    | UorXCore.Syntax::Callee.host u892 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)}))
-    | UorXCore.Syntax::Terminator.check u901 u902 u903 u904 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
-    | UorXCore.Syntax::Terminator.raise u905 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
-    | UorXCore.Syntax::Terminator.other u906 u907 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})))
-    | UorXCore.Syntax::Terminator.switch u908 u909 u910 => (record UorXCore.Syntax::Block {statements := (project b statements), terminator := (retarget fuel tree (project b terminator)), catch := (project b catch)})
-    | UorXCore.Syntax::Terminator.whenKind u911 u912 u913 u914 => (record UorXCore.Syntax::Block {statements := (project b statements), terminator := (retarget fuel tree (project b terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Callee.host u1242 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)}))
+    | UorXCore.Syntax::Terminator.check u1251 u1252 u1253 u1254 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.raise u1255 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.other u1256 u1257 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})))
+    | UorXCore.Syntax::Terminator.switch u1258 u1259 u1260 => (record UorXCore.Syntax::Block {statements := (project b statements), terminator := (retarget fuel tree (project b terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.whenKind u1261 u1262 u1263 u1264 => (record UorXCore.Syntax::Block {statements := (project b statements), terminator := (retarget fuel tree (project b terminator)), catch := (project b catch)})
     | UorXCore.Syntax::Terminator.exit => (record UorXCore.Syntax::Block {statements := (project b statements), terminator := (retarget fuel tree (project b terminator)), catch := (project b catch)})
     | UorXCore.Syntax::Terminator.unreachable => (record UorXCore.Syntax::Block {statements := (project b statements), terminator := (retarget fuel tree (project b terminator)), catch := (project b catch)})
-    | UorXCore.Syntax::Terminator.call u915 => (record UorXCore.Syntax::Block {statements := (project b statements), terminator := (retarget fuel tree (project b terminator)), catch := (project b catch)})
-    | UorXCore.Syntax::Terminator.check u916 u917 u918 u919 => (record UorXCore.Syntax::Block {statements := (project b statements), terminator := (retarget fuel tree (project b terminator)), catch := (project b catch)})
-    | UorXCore.Syntax::Terminator.raise u920 => (record UorXCore.Syntax::Block {statements := (project b statements), terminator := (retarget fuel tree (project b terminator)), catch := (project b catch)})
-    | UorXCore.Syntax::Terminator.other u921 u922 => (record UorXCore.Syntax::Block {statements := (project b statements), terminator := (retarget fuel tree (project b terminator)), catch := (project b catch)}))
+    | UorXCore.Syntax::Terminator.call u1265 => (record UorXCore.Syntax::Block {statements := (project b statements), terminator := (retarget fuel tree (project b terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.check u1266 u1267 u1268 u1269 => (record UorXCore.Syntax::Block {statements := (project b statements), terminator := (retarget fuel tree (project b terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.raise u1270 => (record UorXCore.Syntax::Block {statements := (project b statements), terminator := (retarget fuel tree (project b terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.other u1271 u1272 => (record UorXCore.Syntax::Block {statements := (project b statements), terminator := (retarget fuel tree (project b terminator)), catch := (project b catch)}))
 }
 
 definition{
@@ -2473,7 +3006,7 @@ definition{
   name: lowerFunction,
   parameters: [arena : Arena, ns : String, path : String, index : Nat, fn : Js.Syntax::Function],
   result: UorXCore.Syntax::Body,
-  body: (let script : Arena := (record Arena {nodes := (project arena nodes), functions := (project arena functions), entry := (project arena entry), resultSlot := (project arena resultSlot), size := (project arena size), captured := (capturedSlots (project fn bindings) 0)}); (let st0 : LState := (record LState {done := (nil Emitted), cur := 0, stmts := (nil UorXCore.Syntax::Statement), catchAt := (ctor Option.none [UorXCore.Syntax::Place]), nextBlock := 1, nextTemp := (4 + (countBindings (project fn bindings))), maxTemp := (4 + (countBindings (project fn bindings)))}); (let s1 : LState := (initBindings st0 fn (project fn bindings) 0); (let s2 : LState := (enterParams s1 script fn); (let s3 : LState := (match (project fn argumentsSlot)
+  body: (let script : Arena := (record Arena {nodes := (project arena nodes), functions := (project arena functions), entry := (project arena entry), resultSlot := (project arena resultSlot), size := (project arena size), captured := (capturedSlots (project fn bindings) 0), stable := (project arena stable)}); (let st0 : LState := (record LState {done := (nil Emitted), cur := 0, stmts := (nil UorXCore.Syntax::Statement), catchAt := (ctor Option.none [UorXCore.Syntax::Place]), nextBlock := 1, nextTemp := (4 + (countBindings (project fn bindings))), maxTemp := (4 + (countBindings (project fn bindings)))}); (let s1 : LState := (initBindings st0 fn (project fn bindings) 0); (let s2 : LState := (enterParams s1 script fn); (let s3 : LState := (match (project fn argumentsSlot)
     | Option.none => s2
     | Option.some slot => (let ta : Nat := (project s2 nextTemp); (let a1 : LState := (nativeHere (temps s2 1) "js.makeArguments" (cons (ctor UorXCore.Syntax::Operand.local 3) (nil UorXCore.Syntax::Operand)) (place ta)); (assign a1 (slotPlace script slot) (ctor UorXCore.Syntax::Rvalue.value (ctor UorXCore.Syntax::Operand.local ta)))))); (let s4 : LState := (match (project fn selfSlot)
     | Option.none => s3
@@ -2509,7 +3042,14 @@ definition{
   name: arenaOf,
   parameters: [script : Js.Syntax::Script],
   result: Arena,
-  body: (record Arena {nodes := (fillNodes (ctor NodeTree.leaf) (project script nodes) 0), functions := (fillFunctions (ctor FunctionTree.leaf) (project script functions) 0), entry := (project script entry), resultSlot := (project script resultSlot), size := (countNodes (project script nodes)), captured := 0})
+  body: (record Arena {nodes := (fillNodes (ctor NodeTree.leaf) (project script nodes) 0), functions := (fillFunctions (ctor FunctionTree.leaf) (project script functions) 0), entry := (project script entry), resultSlot := (project script resultSlot), size := (countNodes (project script nodes)), captured := 0, stable := (nil Stable)})
+}
+
+definition{
+  name: programArena,
+  parameters: [script : Js.Syntax::Script],
+  result: Arena,
+  body: (let filled : Filled := (fillScan (ctor NodeTree.leaf) (project script nodes) 0 (record GlobalScan {named := (nil String), written := (nil String), reached := false, declares := 0})); (let a : Arena := (record Arena {nodes := (project filled tree), functions := (fillFunctions (ctor FunctionTree.leaf) (project script functions) 0), entry := (project script entry), resultSlot := (project script resultSlot), size := (project filled count), captured := 0, stable := (nil Stable)}); (record Arena {nodes := (project a nodes), functions := (project a functions), entry := (project a entry), resultSlot := (project a resultSlot), size := (project a size), captured := 0, stable := (stableFunctions a (project filled scan) (project script functions))})))
 }
 
 definition{
@@ -2560,7 +3100,7 @@ definition{
   name: lowerScript,
   parameters: [script : Js.Syntax::Script],
   result: UorXCore.Syntax::Program,
-  body: (programOf (programMain script) (lowerFunctions (arenaOf script) "" (project script functions) 0)),
+  body: (programOf (programMain script) (lowerFunctions (programArena script) "" (project script functions) 0)),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 

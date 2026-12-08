@@ -112,6 +112,24 @@ def none(typ):
     return f"(ctor Option.none [{typ}])"
 
 
+def name_in(key, names):
+    """whether `key`, a name's UTF-8 (UorXCore.Bits::bytes), is one of `names`:
+    a search of them in the order compare_bytes gives bytes (Python's), one
+    comparison a level"""
+    order = sorted(set(names), key=str.encode)
+    earlier, later = fresh("earlier"), fresh("later")
+
+    def search(lo, hi):
+        if lo == hi:
+            return "false"
+        mid = (lo + hi) // 2
+        o = fresh("order")
+        return (f"(let {o} : Ordering := (prim compare_bytes {key} (UorXCore.Bits::bytes {string(order[mid])}) : Ordering); "
+                f"(if (prim equal {o} {earlier} : Bool) then {search(lo, mid)} else "
+                f"(if (prim equal {o} {later} : Bool) then {search(mid + 1, hi)} else true)))")
+    return lets([(earlier, "Ordering", "(UorXCore.Bits::earlier)"), (later, "Ordering", "(UorXCore.Bits::later)")], search(0, len(order)))
+
+
 def nat_value(n):
     """a natural the runtime keeps in a core value (a count, an index, an
     address, a code): Value.adt "nat" with the natural as its unbounded

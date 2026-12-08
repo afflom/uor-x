@@ -197,7 +197,10 @@ braun_tree("FunctionTree", J + "Function", "treeFunction", "setFunction", "fillF
 # captured: the bindings of the function being lowered that an inner function
 # captures, as a set of slots (capturedSlots), so that a binding's place is
 # found in one step, not a walk of the bindings
-D(structure("Arena", [("nodes", "NodeTree"), ("functions", "FunctionTree"), ("entry", "Nat"), ("resultSlot", "(Option Nat)"), ("size", "Nat"), ("captured", "Nat")]))
+# stable: the script's global functions a call may enter by path (see
+# stableFunctions), none for a library object
+D(structure("Stable", [("name", "String"), ("function", "Nat")]))
+D(structure("Arena", [("nodes", "NodeTree"), ("functions", "FunctionTree"), ("entry", "Nat"), ("resultSlot", "(Option Nat)"), ("size", "Nat"), ("captured", "Nat"), ("stable", "(List Stable)")]))
 for nm, T in (("countNats", "Nat"), ("countNodes", J + "Node"), ("countBindings", J + "Binding"),
               ("countCaptures", J + "Capture"), ("countFrames", "Frame"),
               ("countCases", J + "Case")):
@@ -695,15 +698,40 @@ ARG_OPERANDS = "(listOperands script fn args start direct)"
 ARGS_INTO = G(T("exprs", "args", "start", "direct"), "{st}")
 # A global callee is read with js.globalCallee: no user code runs between
 # that read and the call but the arguments', so whether it is callable is
-# asked (as the language asks it) after them.
+# asked (as the language asks it) after them. A stable global function
+# (stableFunctions) is called without reading it (stable_call).
+GLOBAL_CALL = lets([
+    ("s1", LState, f"(quietNative (temps st (k + 1)) stack \"js.globalCallee\" {ops(const(ctor(C + 'Value.text', 'name')))} tf)"),
+    ("s2", LState, ARGS_INTO.format(st="s1"))],
+    callee_tail("s2", "tf", const(UNDEF), ARG_OPERANDS))
+
+
+def stable_call(callee):
+    """the call of the stable global function `callee` (stableFunctions): its
+    body entered by path (Callee.body), with no captures and `this`
+    undefined; the arguments' tuple is made only when the callee reads it (an
+    `arguments`, fewer arguments than parameters, or parameters not in place:
+    see enterParams)"""
+    uses_arguments = match(f"(project {callee} argumentsSlot)", "Option", {"none": ([], "false"), "some": (["slot"], "true")})
+    return lets([
+        ("s1", LState, ARGS_INTO.format(st="(temps st (k + 1))")),
+        ("ta", "Nat", "(project s1 nextTemp)"),
+        ("argOps", f"(List {Operand})", ARG_OPERANDS),
+        ("params", "(List Nat)", f"(project {callee} params)"),
+        ("tupled", "Bool", f"({uses_arguments} || ((not (inPlace params 0)) || (k <? (countNats params))))"),
+        ("s2", LState, f"(if tupled then (assign (temps s1 1) (place ta) (ctor {C}Rvalue.aggregate (ctor {C}Agg.tuple) argOps)) else s1)"),
+        ("tuple", Operand, f"(if tupled then {local('ta')} else {const(UNDEF)})")],
+        f"(callHere s2 stack (ctor {C}Callee.body (pathOf ns index {callee})) (cons {const(UNDEF)} {call_args(const(UNDEF), 'tuple', 'argOps')}) (place dest))")
+
+
 EXPR["call"] = (["callee", "args"], lets([
     ("tf", "Nat", "(project st nextTemp)"), ("k", "Nat", "(countNats args)"), ("start", "Nat", "((project st nextTemp) + 1)"),
     ("direct", "(List Bool)", "(directOf script fn args)")],
     match("(globalName script callee)", "Option", {
-        "some": (["name"], lets([
-            ("s1", LState, f"(quietNative (temps st (k + 1)) stack \"js.globalCallee\" {ops(const(ctor(C + 'Value.text', 'name')))} tf)"),
-            ("s2", LState, ARGS_INTO.format(st="s1"))],
-            callee_tail("s2", "tf", const(UNDEF), ARG_OPERANDS))),
+        "some": (["name"], match("(stableFunction (project script stable) name)", "Option", {
+            "none": ([], GLOBAL_CALL),
+            "some": (["index"], match("(treeFunction (project script functions) index)", "Option", {
+                "none": ([], GLOBAL_CALL), "some": (["target"], stable_call("target"))}))})),
         "none": ([], lets([
             ("fDirect", "Bool", "((isQuiet script fn callee) && (writesNoLocal script args))"),
             ("s1", LState, f"(if fDirect then (temps st (k + 1)) else {G(T('expr', 'callee', 'tf'), '(temps st (k + 1))')})"),
@@ -1212,6 +1240,170 @@ D(definition("countProps", [("items", f"(List {J}Property)")], "Nat",
              match("items", "List", {"nil": ([], "0"), "cons": (["h", "t"], "((countProps t) + 1)")}), recursive="items"))
 
 
+# ---------------------------------------------------- stable global calls --
+# The prologue the front end puts first in a program (frontend/front.mjs):
+# __declareGlobal("x") for each var, then __declareFunction("f", function)
+# for each function declaration, which binds the global f before any
+# statement runs.
+DECLARE_GLOBAL = "__declareGlobal"
+DECLARE_FUNCTION = "__declareFunction"
+# the name the realm gives the global object (Js.Runtime's realm)
+GLOBAL_OBJECT = "globalThis"
+D(definition("nodeOr", [("script", "Arena"), ("index", "Nat")], J + "Node",
+             match("(treeNode (project script nodes) index)", "Option", {"none": ([], ctor(J + "Node.emptyStmt")), "some": (["node"], "node")})))
+D(definition("isName", [("name", "String"), ("wanted", "String")], "Bool", "(prim equal name wanted : Bool)"))
+D(definition("containsName", [("names", "(List String)"), ("name", "String")], "Bool",
+             match("names", "List", {"nil": ([], "false"), "cons": (["h", "t"], "(if (isName h name) then true else (containsName t name))")}),
+             recursive="names"))
+D(definition("countName", [("names", "(List String)"), ("name", "String")], "Nat",
+             match("names", "List", {"nil": ([], "0"), "cons": (["h", "t"], "(if (isName h name) then ((countName t name) + 1) else (countName t name))")}),
+             recursive="names"))
+# What a script's nodes can do to the global object by a name: the globals
+# they name (read or write) and those they write (an assignment, an update, a
+# for-in), whether they read the global object itself, and how many of them
+# read __declareFunction.
+D(structure("GlobalScan", [("named", "(List String)"), ("written", "(List String)"), ("reached", "Bool"), ("declares", "Nat")]))
+D(definition("scanWrite", [("acc", "GlobalScan"), ("target", J + "Target")], "GlobalScan",
+             match("target", J + "Target", {"binding": (["rf"], match("rf", J + "Ref", {"global": (["name"],
+                 "(record GlobalScan {named := (cons name (project acc named)), written := (cons name (project acc written)), reached := (project acc reached), declares := (project acc declares)})")}, default="acc"))},
+                   default="acc")))
+# (the prologue's callees, built-ins of the realm, are counted, not named)
+D(definition("scanRead", [("acc", "GlobalScan"), ("name", "String")], "GlobalScan",
+             f"(if (isName name {string(DECLARE_FUNCTION)}) then (record GlobalScan {{named := (project acc named), written := (project acc written), reached := (project acc reached), declares := ((project acc declares) + 1)}}) else "
+             f"(if (isName name {string(DECLARE_GLOBAL)}) then acc else "
+             f"(record GlobalScan {{named := (cons name (project acc named)), written := (project acc written), reached := ((project acc reached) || (isName name {string(GLOBAL_OBJECT)})), declares := (project acc declares)}})))"))
+SCAN_NODE = match("h", J + "Node", {
+    "read": (["rf"], match("rf", J + "Ref", {"global": (["name"], "(scanRead acc name)")}, default="acc")),
+    "assign": (["o", "target", "v"], "(scanWrite acc target)"),
+    "update": (["o", "p", "target"], "(scanWrite acc target)"),
+    "forInStmt": (["target", "o", "b"], "(scanWrite acc target)")}, default="acc")
+# a program's nodes as arenaOf fills them (setNode), counted and scanned on the way
+D(structure("Filled", [("tree", "NodeTree"), ("count", "Nat"), ("scan", "GlobalScan")]))
+D(definition("fillScan", [("tree", "NodeTree"), ("items", f"(List {J}Node)"), ("index", "Nat"), ("acc", "GlobalScan")], "Filled",
+             match("items", "List", {"nil": ([], "(record Filled {tree := tree, count := index, scan := acc})"),
+                                      "cons": (["h", "t"], f"(fillScan (setNode tree index h) t (index + 1) {SCAN_NODE})")}),
+             recursive="items"))
+# The prologue's declarations, from the program's first statement while each
+# is one: every name __declareFunction binds, and those it binds to a
+# function that takes no captures (a function declaration of the top level).
+# A declaration's arguments are literals, so no user code runs before the
+# last of them.
+D(structure("Prologue", [("stable", "(List Stable)"), ("names", "(List String)"), ("vars", "(List String)"), ("declares", "Nat")]))
+D(definition("closureFree", [("script", "Arena"), ("index", "Nat")], "Bool",
+             match("(treeFunction (project script functions) index)", "Option", {"none": ([], "false"), "some": (["f"],
+                 "(" + match("(project f captures)", "List", {"nil": ([], "true"), "cons": (["h", "t"], "false")}) + " && "
+                 + match("(project f selfSlot)", "Option", {"none": ([], "true"), "some": (["x"], "false")}) + ")")})))
+DECLARED = "(record Prologue {stable := (if (closureFree script k) then (cons (record Stable {name := name, function := k}) (project acc stable)) else (project acc stable)), names := (cons name (project acc names)), vars := (project acc vars), declares := ((project acc declares) + 1)})"
+DECLARED_VAR = "(record Prologue {stable := (project acc stable), names := (project acc names), vars := (cons name (project acc vars)), declares := (project acc declares)})"
+D(definition("prologueStep", [("script", "Arena"), ("statement", "Nat"), ("acc", "Prologue")], "(Option Prologue)",
+             match("(nodeOr script statement)", J + "Node", {"exprStmt": (["e"], match("(nodeOr script e)", J + "Node", {"call": (["c", "args"],
+                 match("(globalName script c)", "Option", {"none": ([], none("Prologue")), "some": (["callee"],
+                     match("args", "List", {"nil": ([], none("Prologue")), "cons": (["a0", "rest"], match("(nodeOr script a0)", J + "Node", {"stringLit": (["name"],
+                         f"(if (isName callee {string(DECLARE_GLOBAL)}) then "
+                         + match("rest", "List", {"nil": ([], some("Prologue", DECLARED_VAR))}, default=none("Prologue"))
+                         + f" else (if (isName callee {string(DECLARE_FUNCTION)}) then "
+                         + match("rest", "List", {"cons": (["a1", "more"], match("more", "List", {"nil": ([], match("(nodeOr script a1)", J + "Node", {"functionLit": (["k"], some("Prologue", DECLARED))}, default=none("Prologue")))}, default=none("Prologue")))}, default=none("Prologue"))
+                         + f" else {none('Prologue')}))")}, default=none("Prologue")))}))}))}, default=none("Prologue")))}, default=none("Prologue"))))
+D(definition("prologueOf", [("script", "Arena"), ("ids", "(List Nat)"), ("acc", "Prologue")], "Prologue",
+             match("ids", "List", {"nil": ([], "acc"), "cons": (["h", "t"], match("(prologueStep script h acc)", "Option", {
+                 "none": ([], "acc"), "some": (["next"], "(prologueOf script t next)")}))}),
+             recursive="ids"))
+
+
+def optional(x, rest):
+    """the node an Option Nat `x` holds, if any, before the nodes `rest`"""
+    return match(x, "Option", {"none": ([], rest), "some": ([x + "v"], f"(cons {x}v {rest})")})
+
+
+def optional_list(x, rest):
+    """the nodes an Option (List Nat) `x` holds, if any, before the nodes `rest`"""
+    return match(x, "Option", {"none": ([], rest), "some": ([x + "v"], f"(appendNats {x}v {rest})")})
+
+
+D(definition("caseNodes", [("cases", f"(List {J}Case)"), ("rest", "(List Nat)")], "(List Nat)",
+             match("cases", "List", {"nil": ([], "rest"), "cons": (["c", "t"], "(caseNodes t " + match("(project c test)", "Option", {"none": ([], "(appendNats (project c body) rest)"), "some": (["x"], "(cons x (appendNats (project c body) rest))")}) + ")")}),
+             recursive="cases"))
+D(definition("targetNodes", [("target", J + "Target"), ("rest", "(List Nat)")], "(List Nat)",
+             match("target", J + "Target", {"member": (["o", "key"], "(cons o rest)"), "index": (["o", "k"], "(cons o (cons k rest))")}, default="rest")))
+# the children of a node that is no expression (CHILDREN), before the nodes `rest`
+STATEMENT_CHILDREN = {
+    "assign": (["o", "target", "v"], "(targetNodes target (cons v rest))"),
+    "update": (["op", "p", "target"], "(targetNodes target rest)"),
+    "deleteProp": (["target"], "(targetNodes target rest)"),
+    "exprStmt": (["e"], "(cons e rest)"),
+    "blockStmt": (["ids"], "(appendNats ids rest)"),
+    "ifStmt": (["c", "a", "b"], "(cons c (cons a %s))" % optional("b", "rest")),
+    "whileStmt": (["c", "b"], "(cons c (cons b rest))"),
+    "doWhileStmt": (["b", "c"], "(cons b (cons c rest))"),
+    "forStmt": (["i", "c", "u", "b"], "(cons b %s)" % optional("i", optional("c", optional("u", "rest")))),
+    "forInStmt": (["target", "o", "b"], "(targetNodes target (cons o (cons b rest)))"),
+    "returnStmt": (["v"], optional("v", "rest")),
+    "throwStmt": (["e"], "(cons e rest)"),
+    "tryStmt": (["body", "param", "handler", "fin"], "(appendNats body %s)" % optional_list("handler", optional_list("fin", "rest"))),
+    "switchStmt": (["d", "cases"], "(cons d (caseNodes cases rest))"),
+    "labeledStmt": (["l", "b"], "(cons b rest)"),
+}
+# Whether the nodes `pending` of one function (not those of the functions it
+# makes) read `this`. Each node is visited at most once, so the arena's size
+# bounds the visits; running out of fuel answers that they may.
+D(definition("readsThisFrom", [("fuel", "Nat"), ("script", "Arena"), ("pending", "(List Nat)")], "Bool",
+             "(match fuel\n    | Nat.zero => true\n    | Nat.succ r => "
+             + match("pending", "List", {"nil": ([], "false"), "cons": (["h", "rest"], match("(nodeOr script h)", J + "Node",
+                 dict({"thisLit": ([], "true")},
+                      **{k: (b, f"(readsThisFrom r script {children})") for k, (b, children) in {**CHILDREN, **STATEMENT_CHILDREN}.items()}),
+                 default="(readsThisFrom r script rest)"))}) + ")",
+             recursive="fuel"))
+# whether a script reading or writing the global `name` reaches an own data
+# property of the global object: one of the realm's (Js.Runtime's
+# realmGlobal) or one the script's prologue declares
+D(definition("ownGlobal", [("pro", "Prologue"), ("name", "String")], "Bool",
+             "((Js.Runtime::realmGlobal name) || ((containsName (project pro names) name) || (containsName (project pro vars) name)))"))
+D(definition("allOwn", [("pro", "Prologue"), ("names", "(List String)")], "Bool",
+             match("names", "List", {"nil": ([], "true"), "cons": (["h", "t"], "((ownGlobal pro h) && (allOwn pro t))")}),
+             recursive="names"))
+# the prologue's functions that a script may call by a stable name: declared
+# once, never written by name (by the script or the prelude), and read by the
+# script somewhere
+D(definition("candidates", [("items", "(List Stable)"), ("pro", "Prologue"), ("scan", "GlobalScan")], "(List Stable)",
+             match("items", "List", {"nil": ([], "(nil Stable)"), "cons": (["h", "t"], lets([("rest", "(List Stable)", "(candidates t pro scan)"), ("name", "String", "(project h name)")],
+                 "(if (((countName (project pro names) name) =? 1) && ((not (containsName (project scan written) name)) && ((not (Js.Runtime::realmWritten name)) && (containsName (project scan named) name)))) then (cons h rest) else rest)"))}),
+             recursive="items"))
+# Whether every function of a script is its own: none a stub that names
+# another's body (Js.Syntax::Function path), such as another module's wrapper
+# (frontend/modules.mjs), whose code the scan never saw
+D(definition("ownFunctions", [("fns", f"(List {J}Function)")], "Bool",
+             match("fns", "List", {"nil": ([], "true"), "cons": (["h", "t"], match("(project h path)", "Option", {
+                 "none": ([], "(ownFunctions t)"), "some": (["named"], "false")}))}),
+             recursive="fns"))
+# A script's stable global functions: those its prologue binds, once, to a
+# function that takes no captures and that nothing binds again, so that the
+# global holds that function whenever a call reads it (the prologue having
+# run first). A global is bound again by a write by its name (the script's or
+# the prelude's: frontend/prelude.mjs preludeGlobals), by __declareFunction,
+# or by a write through the global object. The script is sealed, the global
+# object out of its reach, when it never reads globalThis, nor `this` at its
+# top level, nor __declareFunction but in its prologue's calls (which run no
+# user code), and every global that it or the prelude names is an own data
+# property of the global object (ownGlobal): then no read or write by a name
+# reaches the global object's prototypes, where an accessor would receive the
+# global object as `this`. All this holds only of code the scan saw: the
+# script must run no code but its own and the prelude's, so a script that
+# names another's body (ownFunctions: a program of modules' entry script,
+# which requires other modules) is not sealed. Whether it is sealed is asked
+# only when it has functions to call so.
+D(definition("sealed", [("script", "Arena"), ("main", J + "Function"), ("pro", "Prologue"), ("scan", "GlobalScan"), ("fns", f"(List {J}Function)")], "Bool",
+             f"((ownFunctions fns) && ((not (project scan reached)) && (((project scan declares) =? (project pro declares)) && ((not (containsName (project pro names) {string(DECLARE_GLOBAL)})) && ((not (containsName (project pro names) {string(DECLARE_FUNCTION)})) && "
+             "((allOwn pro (Js.Runtime::realmNeeds)) && ((not (readsThisFrom ((project script size) + 1) script (project main body))) && (allOwn pro (project scan named)))))))))"))
+D(definition("stableFunctions", [("script", "Arena"), ("scan", "GlobalScan"), ("fns", f"(List {J}Function)")], "(List Stable)",
+             match("(treeFunction (project script functions) (project script entry))", "Option", {"none": ([], "(nil Stable)"), "some": (["main"], lets([
+                 ("pro", "Prologue", "(prologueOf script (project main body) (record Prologue {stable := (nil Stable), names := (nil String), vars := (nil String), declares := 0}))"),
+                 ("found", "(List Stable)", "(candidates (project pro stable) pro scan)")],
+                 match("found", "List", {"nil": ([], "found"), "cons": (["h", "t"], "(if (sealed script main pro scan fns) then found else (nil Stable))")})))})))
+D(definition("stableFunction", [("items", "(List Stable)"), ("name", "String")], "(Option Nat)",
+             match("items", "List", {"nil": ([], none("Nat")), "cons": (["h", "t"], f"(if (isName (project h name) name) then {some('Nat', '(project h function)')} else (stableFunction t name))")}),
+             recursive="items"))
+
+
 # ------------------------------------------------------- functions, program --
 
 def body_of(path, arity, locals_, blocks):
@@ -1328,7 +1520,7 @@ def call_term(dest, callee, args, target):
 
 EXIT = f"(ctor {C}Terminator.exit)"
 D(definition("lowerFunction", [("arena", "Arena"), ("ns", "String"), ("path", "String"), ("index", "Nat"), ("fn", J + "Function")], C + "Body", lets([
-    ("script", "Arena", "(record Arena {nodes := (project arena nodes), functions := (project arena functions), entry := (project arena entry), resultSlot := (project arena resultSlot), size := (project arena size), captured := (capturedSlots (project fn bindings) 0)})"),
+    ("script", "Arena", "(record Arena {nodes := (project arena nodes), functions := (project arena functions), entry := (project arena entry), resultSlot := (project arena resultSlot), size := (project arena size), captured := (capturedSlots (project fn bindings) 0), stable := (project arena stable)})"),
     ("st0", LState, f"(record LState {{done := (nil Emitted), cur := 0, stmts := (nil {Statement}), catchAt := (ctor Option.none [{Place}]), nextBlock := 1, nextTemp := ({BASE} + (countBindings (project fn bindings))), maxTemp := ({BASE} + (countBindings (project fn bindings)))}})"),
     ("s1", LState, "(initBindings st0 fn (project fn bindings) 0)"),
     ("s2", LState, "(enterParams s1 script fn)"),
@@ -1364,7 +1556,12 @@ D(definition("nativeBody", [], C + "Body", body_of(
                             [local(1), local(2), local(3)], 1)),
         block([], EXIT)]))))
 D(definition("arenaOf", [("script", J + "Script")], "Arena",
-             "(record Arena {nodes := (fillNodes (ctor NodeTree.leaf) (project script nodes) 0), functions := (fillFunctions (ctor FunctionTree.leaf) (project script functions) 0), entry := (project script entry), resultSlot := (project script resultSlot), size := (countNodes (project script nodes)), captured := 0})"))
+             "(record Arena {nodes := (fillNodes (ctor NodeTree.leaf) (project script nodes) 0), functions := (fillFunctions (ctor FunctionTree.leaf) (project script functions) 0), entry := (project script entry), resultSlot := (project script resultSlot), size := (countNodes (project script nodes)), captured := 0, stable := (nil Stable)})"))
+# a program's arena, with its stable global functions
+D(definition("programArena", [("script", J + "Script")], "Arena",
+             lets([("filled", "Filled", "(fillScan (ctor NodeTree.leaf) (project script nodes) 0 (record GlobalScan {named := (nil String), written := (nil String), reached := false, declares := 0}))"),
+                   ("a", "Arena", "(record Arena {nodes := (project filled tree), functions := (fillFunctions (ctor FunctionTree.leaf) (project script functions) 0), entry := (project script entry), resultSlot := (project script resultSlot), size := (project filled count), captured := 0, stable := (nil Stable)})")],
+                  "(record Arena {nodes := (project a nodes), functions := (project a functions), entry := (project a entry), resultSlot := (project a resultSlot), size := (project a size), captured := 0, stable := (stableFunctions a (project filled scan) (project script functions))})")))
 # js/host: the body of the global __host(name, ...args). Its one host call
 # stops the run with Outcome.effect "js" [the arguments] and the store;
 # Verdant performs the capability the first argument names and resumes the
@@ -1402,7 +1599,7 @@ D(definition("programMain", [("script", J + "Script")], C + "Body",
 D(definition("realmMain", [], C + "Body",
              "(linkedMain (functionPath \"p\" (Js.Constants::topLevelFunction)) (functionPath \"\" 0))"))
 D(definition("lowerScript", [("script", J + "Script")], C + "Program",
-             "(programOf (programMain script) (lowerFunctions (arenaOf script) \"\" (project script functions) 0))"))
+             "(programOf (programMain script) (lowerFunctions (programArena script) \"\" (project script functions) 0))"))
 # A library object (Js.Syntax::Body, frontend/library.mjs and modules.mjs):
 # one function alone as the script's function 0, lowered under the body's
 # path; each function it creates is a stub that names its own body's path
@@ -1413,5 +1610,5 @@ D(definition("lowerLibrary", [("body", J + "Body")], C + "Body",
                       "cons": (["f", "rest"], "(lowerFunction (arenaOf unit) \"p\" (project body path) 0 f)")}))))
 
 out = ROOT / "src/Js/Lower.lex.tex"
-out.write_text(module("Js.Lower", ["Js.Constants", "UorXCore.Syntax", "UorXCore.Bits", "UorXCore.Eval", "Js.Syntax", "Js.Values"], decls))
+out.write_text(module("Js.Lower", ["Js.Constants", "UorXCore.Syntax", "UorXCore.Bits", "UorXCore.Eval", "Js.Syntax", "Js.Values", "Js.Runtime"], decls))
 print("wrote", out, sum(len(d) for d in decls), "bytes")

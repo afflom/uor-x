@@ -30,7 +30,9 @@ The realm's intrinsic objects are reached through Store.state (see SLOTS).
 A native that must run JS code (a getter, a setter, Function.prototype.call)
 pushes that function's frame and answers `resume`.
 """
+import json
 import pathlib
+import subprocess
 from lex import *  # noqa
 from gen_constants import HINTS as HINT_NAMES, OBJECT_FIELDS
 
@@ -1665,6 +1667,22 @@ D(definition("step", [("call", Call)], Native, lets([
         match("r1", "List", {"nil": ([], native_with("a", UNDEF, UNDEF)), "cons": (["b", "r2"],
             match("r2", "List", {"nil": ([], native_with("a", "b", UNDEF)), "cons": (["c", "r3"], native_with("a", "b", "c"))}))}))}))],
     match("r", Native, {"raised": (["p", "s"], "(afterRaised call store0 p s)")}, default="r"))))
+
+# The globals of the realm a script starts in, for Js.Lower's stable calls.
+# realmGlobal: the own data properties of the global object, its intrinsic
+# values, the built-ins and objects installed there and the globals the
+# prelude declares (frontend/prelude.mjs preludeGlobals); a script that reads
+# by name only these and its own never reaches the global object's
+# prototypes by a name, where an accessor would receive the global object.
+# realmWritten: the globals the prelude assigns. realmNeeds: the other
+# globals the prelude reads by name, which such a script must declare.
+PRELUDE_GLOBALS = json.loads(subprocess.run(["node", str(ROOT / "frontend/prelude.mjs"), "--globals"],
+                                            check=True, capture_output=True, text=True).stdout)
+GLOBAL_NAMES = ([k for s_, _, _, props in INTRINSICS if s_ == "global" for k, _ in props]
+                + [k for h, k, _ in installs if h == holder_addr("global")] + PRELUDE_GLOBALS["declared"])
+for nm, names in (("realmGlobal", GLOBAL_NAMES), ("realmWritten", PRELUDE_GLOBALS["written"])):
+    D(definition(nm, [("name", "String")], "Bool", let("key", "Bytes", "(UorXCore.Bits::bytes name)", name_in("key", names))))
+D(definition("realmNeeds", [], "(List String)", lst("String", [string(n) for n in PRELUDE_GLOBALS["named"] if n not in GLOBAL_NAMES])))
 
 for d in decls:
     depth = 0
