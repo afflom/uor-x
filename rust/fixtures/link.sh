@@ -10,16 +10,17 @@
 # A fixture is a directory of inputs/: a crate (src/, mir/, perhaps Cargo.toml), embedded beside rust-src's core,
 # alloc and std with core linked; or library/ and mir/, a crate of Rust's own library (library/<crate>/) embedded on
 # its own, as it is the library.
-# Needs rustup's 1.97.1 toolchain with rust-src.
+# Needs rustup's toolchain that ../frontend/rust-toolchain.toml pins, with rust-src.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 frontend="$here/../frontend"
 src=$(cd "$here/../src" && pwd)
 port="$frontend/target/release/uorx-mir"
-(cd "$frontend" && cargo +1.97.1 build --release -q)
+(cd "$frontend" && cargo build --release -q)
+toolchain=$("$port" toolchain)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-rs=$(rustc +1.97.1 --print sysroot)/lib/rustlib/src/rust/library
+rs=$(rustc "+$toolchain" --print sysroot)/lib/rustlib/src/rust/library
 # core, built from its own workspace (a copy: cargo writes beside it).
 cp -r "$rs" "$work/library"
 (cd "$work/library" && "$port" dump core "$work/core-mir")

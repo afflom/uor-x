@@ -1,0 +1,5 @@
+# The toolchain the front end builds with and dumps MIR with: src/mir/spec.rs's TOOLCHAIN, the rustc whose MIR kinds
+# spec.rs is (a test checks the two agree). rust-src is the library fixtures/link.sh embeds.
+[toolchain]
+channel = "1.97.1"
+components = ["rust-src"]

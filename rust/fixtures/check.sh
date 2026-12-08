@@ -6,7 +6,7 @@
 #
 #   UORUST=<UORust>/target/release/uorust ./check.sh
 #
-# Needs rustup's 1.97.1 toolchain with rust-src (walk's library is rust-src's
+# Needs rustup's toolchain that ../frontend/rust-toolchain.toml pins, with rust-src (walk's library is rust-src's
 # core, alloc and std beside the crate). Set REDUMP=1 to dump walk's MIR again.
 set -euo pipefail
 # The fixtures themselves, with core linked, are written by link.sh.
@@ -14,7 +14,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 frontend="$here/../frontend"
 uorust=${UORUST:?"set UORUST to the uorust binary of UORust f4332bf (frontend/NOTICE)"}
 port="$frontend/target/release/uorx-mir"
-(cd "$frontend" && cargo +1.97.1 build --release -q)
+(cd "$frontend" && cargo build --release -q)
+toolchain=$("$port" toolchain)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 compare() { # name, port out, original out
@@ -36,9 +37,9 @@ in="$here/inputs/core-bool"
 "$uorust" embed --crate core --library "$in/library" --mir "$in/mir" --out "$work/core-bool"
 compare core-bool "$work/port-core-bool" "$work/core-bool" || status=1
 
-# walk: UORust's tests/fixtures/mir-path, dumped with rustc 1.97.1.
+# walk: UORust's tests/fixtures/mir-path, dumped with the pinned rustc.
 in="$here/inputs/walk"
-rs=$(rustc +1.97.1 --print sysroot)/lib/rustlib/src/rust/library
+rs=$(rustc "+$toolchain" --print sysroot)/lib/rustlib/src/rust/library
 mkdir -p "$work/walk-lib/library"
 for k in core alloc std; do ln -s "$rs/$k" "$work/walk-lib/library/$k"; done
 cp -r "$in/src" "$work/walk-lib/library/walk"

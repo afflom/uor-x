@@ -6,11 +6,13 @@ dumps are written as LexLean definitions whose bodies are values of
 `uorust embed` writes them. See `NOTICE` for the UORust source and commit of
 every file.
 
+    uorx-mir toolchain
     uorx-mir dump <cargo-package> <out-dir>
     uorx-mir embed <crate> <library-dir> <dumps-dir> <fixture-dir> --src <src-dir> [--only <module>]... [--link <crate>=<dumps>]...
     uorx-mir embed <crate> <library-dir> <dumps-dir> <out-dir> --uorust [--only <module>]... [--link <crate>=<dumps>]...
 
-`dump` builds the package's library with `cargo +1.97.1 rustc` and
+`dump` builds the package's library with `cargo +<toolchain> rustc` (the
+toolchain `rust-toolchain.toml` pins, which `uorx-mir toolchain` prints) and
 `-Zdump-mir=ElaborateBoxDerefs -Coverflow-checks=on -Cdebug-assertions=off`
 (UORust's `registry::dump`), shards the dumps by module and writes the host's
 `target.toml`: the directory `embed` reads.

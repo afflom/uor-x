@@ -23,8 +23,9 @@ use std::process::Command;
 
 use crate::UorustError;
 
-/// The toolchain the MIR path is pinned to (UORust's `mir::spec::TOOLCHAIN`).
-pub const TOOLCHAIN: &str = "1.97.1";
+/// The toolchain the MIR path is pinned to: the rustc whose MIR the kinds
+/// of [`crate::mir::spec`] are.
+pub const TOOLCHAIN: &str = crate::mir::spec::TOOLCHAIN;
 
 /// The module of the items at the crate's root.
 pub const ROOT_MODULE: &str = "crate";
@@ -335,6 +336,21 @@ pub fn write_target(shards: &Path) -> Result<(), UorustError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_build_toolchain_is_the_pinned_one() {
+        #[derive(serde::Deserialize)]
+        struct File {
+            toolchain: Channel,
+        }
+        #[derive(serde::Deserialize)]
+        struct Channel {
+            channel: String,
+        }
+        let file: File =
+            toml::from_str(include_str!("../rust-toolchain.toml")).expect("rust-toolchain.toml");
+        assert_eq!(file.toolchain.channel, TOOLCHAIN);
+    }
 
     #[test]
     fn the_harness_is_told_from_the_tests() {

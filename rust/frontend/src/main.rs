@@ -4,8 +4,10 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 const USAGE: &str = "usage:
+  uorx-mir toolchain
+      Print the rustc toolchain the MIR path is pinned to (rustup's name).
   uorx-mir dump [--tests] <cargo-package> <out-dir>
-      Dump the package's library MIR with rustc +1.97.1 into <out-dir>: one
+      Dump the package's library MIR with the pinned rustc into <out-dir>: one
       directory per module, beside target.toml (the embedding's input).
       With --tests the library is built as its test target: its #[test]
       functions are dumped too, and listed in <out-dir>/tests.json.
@@ -46,6 +48,10 @@ fn main() -> ExitCode {
 
 fn run(args: &[String]) -> Result<(), String> {
     match args.first().map(String::as_str) {
+        Some("toolchain") if args.len() == 1 => {
+            println!("{}", uorx_mir::dump::TOOLCHAIN);
+            Ok(())
+        }
         Some("dump") => {
             let (tests, rest) = match &args[1..] {
                 [flag, rest @ ..] if flag == "--tests" => (true, rest),
