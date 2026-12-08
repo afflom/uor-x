@@ -61,7 +61,9 @@ any other path.
      generic in the format's `e` and `m`, `app/guest/src/float.rs`); JavaScript's arrays and strings (Braun
      trees of tuples, and their building from a list), its ratio rounding, UTF-8 decoding, property-key
      matching and the property trie's walk and insertion; the facets' writing of a string literal (Facets.Text
-     lexString); and the reading of a packed value's numbers (App.Decode.Packed natAt). Each reproduces its
+     lexString); the reading of a packed value's numbers (App.Decode.Packed natAt); and core's step in the top
+     frame's own locals (`assign_local`, `jump_local`: Eval assignLocal and jumpLocal, which stepFrame and
+     evalTerminator try before their general path; core/INTERFACE.md lists the definitions they freeze). Each reproduces its
      definition's value for every input, and is checked against the model on random inputs. A jet may take, after
      the arguments, constructor tags, field numbers, the model's own constants, or the model's own definitions
      applied to its arguments (`extra`; the float jets take their rounding widths so), so the guest holds none of

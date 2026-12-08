@@ -1945,6 +1945,161 @@ definition{
         | Option.some name => (ctor Moved.stop (ctor Syntax::Outcome.native (ctor Syntax::Resumption.atReturn) (record Syntax::NativeCall {program := program, name := name, args := (cons returned (nil Syntax::Value)), destination := (project entered destination), target := (project entered target), unwind := (project entered unwind), site := (project entered caller), fuel := fuel, store := (withTop store frame)})))))))
 }
 
+structure{
+  name: LocalForms,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: values, type: (List Syntax::Value)},
+    {name: kinds, type: (List Nat)},
+    {name: operands, type: (List Syntax::Operand)},
+    {name: rvalues, type: (List Syntax::Rvalue)},
+    {name: aggregates, type: (List Syntax::Agg)},
+    {name: projections, type: (List Syntax::Proj)},
+    {name: terminators, type: (List Syntax::Terminator)}
+  ]
+}
+
+definition{
+  name: localForms,
+  parameters: [],
+  result: LocalForms,
+  body: (let place : Syntax::Place := (record Syntax::Place {base := 0, projection := (nil Syntax::Proj)}); (let signed : Syntax::Signed := (record Syntax::Signed {negative := false, magnitude := 0}); (record LocalForms {values := (cons (ctor Syntax::Value.int 0 false 0) (cons (ctor Syntax::Value.boolean false) (cons (ctor Syntax::Value.character 0) (cons (ctor Syntax::Value.unit) (cons (ctor Syntax::Value.tuple (nil Syntax::Value)) (cons (ctor Syntax::Value.adt "" signed (nil Syntax::Value)) (cons (ctor Syntax::Value.pointer (ctor Syntax::Root.local 0 0) (nil Nat)) (cons (ctor Syntax::Value.reference (ctor Syntax::Value.unit)) (cons (ctor Syntax::Value.function "") (cons (ctor Syntax::Value.closure "" (nil Syntax::Value)) (cons (ctor Syntax::Value.text "") (cons (ctor Syntax::Value.uninit) (nil Syntax::Value))))))))))))), kinds := (cons (Syntax::intKind) (cons (Syntax::booleanKind) (cons (Syntax::characterKind) (cons (Syntax::unitKind) (cons (Syntax::tupleKind) (cons (Syntax::adtKind) (cons (Syntax::pointerKind) (cons (Syntax::referenceKind) (cons (Syntax::functionKind) (cons (Syntax::closureKind) (cons (Syntax::textKind) (cons (Syntax::uninitKind) (nil Nat))))))))))))), operands := (cons (ctor Syntax::Operand.copy place) (cons (ctor Syntax::Operand.move place) (cons (ctor Syntax::Operand.local 0) (cons (ctor Syntax::Operand.value (ctor Syntax::Value.unit)) (cons (ctor Syntax::Operand.constant (ctor Syntax::Const.function "")) (cons (ctor Syntax::Operand.context 0) (nil Syntax::Operand))))))), rvalues := (cons (ctor Syntax::Rvalue.value (ctor Syntax::Operand.local 0)) (cons (ctor Syntax::Rvalue.aggregate (ctor Syntax::Agg.tuple) (nil Syntax::Operand)) (nil Syntax::Rvalue))), aggregates := (cons (ctor Syntax::Agg.tuple) (cons (ctor Syntax::Agg.adt "" signed) (cons (ctor Syntax::Agg.closure "") (nil Syntax::Agg)))), projections := (cons (ctor Syntax::Proj.deref) (cons (ctor Syntax::Proj.field 0) (cons (ctor Syntax::Proj.index 0) (cons (ctor Syntax::Proj.constantIndex 0 false) (cons (ctor Syntax::Proj.downcast "") (nil Syntax::Proj)))))), terminators := (cons (ctor Syntax::Terminator.switch (ctor Syntax::Operand.local 0) (nil Syntax::Arm) 0) (cons (ctor Syntax::Terminator.whenKind (nil Syntax::Operand) 0 0 0) (cons (ctor Syntax::Terminator.check (ctor Syntax::Operand.local 0) false (ctor Syntax::Operand.local 0) 0) (nil Syntax::Terminator))))})))
+}
+
+definition{
+  name: placeLocal,
+  parameters: [locals : Syntax::Cells, source : Syntax::Place],
+  result: (Option Syntax::Value),
+  body: (match (stepsHere (project source projection) locals)
+    | Option.none => (ctor Option.none [Syntax::Value])
+    | Option.some steps => (match (cellsGet locals (project source base))
+      | Option.none => (ctor Option.none [Syntax::Value])
+      | Option.some whole => (readSteps steps whole)))
+}
+
+definition{
+  name: operandLocal,
+  parameters: [frame : Syntax::Frame, op : Syntax::Operand],
+  result: (Option Syntax::Value),
+  body: (match op
+    | Syntax::Operand.copy source => (placeLocal (project frame locals) source)
+    | Syntax::Operand.move source => (placeLocal (project frame locals) source)
+    | Syntax::Operand.local index => (cellsGet (project frame locals) index)
+    | Syntax::Operand.value held => (ctor Option.some [Syntax::Value] held)
+    | Syntax::Operand.constant value => (match value
+      | Syntax::Const.function path => (ctor Option.some [Syntax::Value] (ctor Syntax::Value.function path))
+      | Syntax::Const.other text => (ctor Option.none [Syntax::Value]))
+    | Syntax::Operand.context index => (ctor Option.some [Syntax::Value] (fieldAt (project (project frame activation) context) index)))
+}
+
+definition{
+  name: operandsLocal,
+  parameters: [frame : Syntax::Frame, ops : (List Syntax::Operand)],
+  result: (Option (List Syntax::Value)),
+  body: (match ops
+    | List.nil => (ctor Option.some [(List Syntax::Value)] (nil Syntax::Value))
+    | List.cons head rest => (match (operandLocal frame head)
+      | Option.none => (ctor Option.none [(List Syntax::Value)])
+      | Option.some value => (match (operandsLocal frame rest)
+        | Option.none => (ctor Option.none [(List Syntax::Value)])
+        | Option.some values => (ctor Option.some [(List Syntax::Value)] (cons value values))))),
+  recursive_argument: ops
+}
+
+definition{
+  name: rvalueLocal,
+  parameters: [frame : Syntax::Frame, value : Syntax::Rvalue],
+  result: (Option Syntax::Value),
+  body: (match value
+    | Syntax::Rvalue.value op => (operandLocal frame op)
+    | Syntax::Rvalue.aggregate kind ops => (match (operandsLocal frame ops)
+      | Option.none => (ctor Option.none [Syntax::Value])
+      | Option.some values => (match kind
+        | Syntax::Agg.tuple => (ctor Option.some [Syntax::Value] (ctor Syntax::Value.tuple values))
+        | Syntax::Agg.adt variant discriminant => (ctor Option.some [Syntax::Value] (ctor Syntax::Value.adt variant discriminant values))
+        | Syntax::Agg.closure path => (ctor Option.some [Syntax::Value] (ctor Syntax::Value.closure path values))
+        | Syntax::Agg.other construct => (ctor Option.none [Syntax::Value])))
+    | Syntax::Rvalue.address a => (ctor Option.none [Syntax::Value])
+    | Syntax::Rvalue.binary a b c => (ctor Option.none [Syntax::Value])
+    | Syntax::Rvalue.unary a b => (ctor Option.none [Syntax::Value])
+    | Syntax::Rvalue.discriminant a b => (ctor Option.none [Syntax::Value])
+    | Syntax::Rvalue.kind a b => (ctor Option.none [Syntax::Value])
+    | Syntax::Rvalue.convert a b => (ctor Option.none [Syntax::Value])
+    | Syntax::Rvalue.floatBinary a b c d f => (ctor Option.none [Syntax::Value])
+    | Syntax::Rvalue.floatNeg a b c => (ctor Option.none [Syntax::Value])
+    | Syntax::Rvalue.numeric a b c => (ctor Option.none [Syntax::Value])
+    | Syntax::Rvalue.repeat a b => (ctor Option.none [Syntax::Value])
+    | Syntax::Rvalue.allocate a => (ctor Option.none [Syntax::Value])
+    | Syntax::Rvalue.native a b => (ctor Option.none [Syntax::Value])
+    | Syntax::Rvalue.other a b => (ctor Option.none [Syntax::Value]))
+}
+
+definition{
+  name: assignLocal,
+  parameters: [forms : LocalForms, store : Syntax::Store, frame : Syntax::Frame, target : Syntax::Place, value : Syntax::Rvalue],
+  result: (Option Syntax::Frame),
+  body: (match (rvalueLocal frame value)
+    | Option.none => (ctor Option.none [Syntax::Frame])
+    | Option.some result => (match (project target projection)
+      | List.nil => (match (cellsPut (project frame locals) (project target base) result)
+        | Option.none => (ctor Option.none [Syntax::Frame])
+        | Option.some locals => (ctor Option.some [Syntax::Frame] (advanceWith frame locals)))
+      | List.cons step rest => (match (writeProjected (project frame locals) target result)
+        | Landing.written locals => (ctor Option.some [Syntax::Frame] (advanceWith frame locals))
+        | Landing.missing => (ctor Option.none [Syntax::Frame])
+        | Landing.elsewhere => (match (writeDeref frame (depthOf store) target result)
+          | Landing.written locals => (ctor Option.some [Syntax::Frame] (advanceWith frame locals))
+          | Landing.missing => (ctor Option.none [Syntax::Frame])
+          | Landing.elsewhere => (ctor Option.none [Syntax::Frame])))))
+}
+
+definition{
+  name: kindsLocal,
+  parameters: [frame : Syntax::Frame, ops : (List Syntax::Operand), kind : Nat, target : Nat, otherwise : Nat],
+  result: (Option Syntax::Frame),
+  body: (match ops
+    | List.nil => (ctor Option.some [Syntax::Frame] (moveTo frame target))
+    | List.cons head others => (match (operandLocal frame head)
+      | Option.none => (ctor Option.none [Syntax::Frame])
+      | Option.some value => (if ((Syntax::valueKind value) =? kind) then (kindsLocal frame others kind target otherwise) else (ctor Option.some [Syntax::Frame] (moveTo frame otherwise))))),
+  recursive_argument: ops
+}
+
+definition{
+  name: jumpLocal,
+  parameters: [forms : LocalForms, frame : Syntax::Frame, terminator : Syntax::Terminator],
+  result: (Option Syntax::Frame),
+  body: (match terminator
+    | Syntax::Terminator.switch op arms otherwise => (match (operandLocal frame op)
+      | Option.none => (ctor Option.none [Syntax::Frame])
+      | Option.some value => (match (scalarOf value)
+        | Option.none => (ctor Option.none [Syntax::Frame])
+        | Option.some number => (ctor Option.some [Syntax::Frame] (moveTo frame (switchTarget arms number (reprOfValue value) otherwise)))))
+    | Syntax::Terminator.whenKind ops kind target otherwise => (kindsLocal frame ops kind target otherwise)
+    | Syntax::Terminator.check condition expected payload block => (match (operandLocal frame condition)
+      | Option.none => (ctor Option.none [Syntax::Frame])
+      | Option.some value => (match value
+        | Syntax::Value.boolean b => (if (Bits::sameBool b expected) then (ctor Option.some [Syntax::Frame] (moveTo frame block)) else (ctor Option.none [Syntax::Frame]))
+        | Syntax::Value.int p q r => (ctor Option.none [Syntax::Frame])
+        | Syntax::Value.character p => (ctor Option.none [Syntax::Frame])
+        | Syntax::Value.unit => (ctor Option.none [Syntax::Frame])
+        | Syntax::Value.tuple p => (ctor Option.none [Syntax::Frame])
+        | Syntax::Value.adt p q r => (ctor Option.none [Syntax::Frame])
+        | Syntax::Value.reference r => (ctor Option.none [Syntax::Frame])
+        | Syntax::Value.pointer p q => (ctor Option.none [Syntax::Frame])
+        | Syntax::Value.function p => (ctor Option.none [Syntax::Frame])
+        | Syntax::Value.closure p q => (ctor Option.none [Syntax::Frame])
+        | Syntax::Value.text p => (ctor Option.none [Syntax::Frame])
+        | Syntax::Value.uninit => (ctor Option.none [Syntax::Frame])))
+    | Syntax::Terminator.jump block => (ctor Option.none [Syntax::Frame])
+    | Syntax::Terminator.exit => (ctor Option.none [Syntax::Frame])
+    | Syntax::Terminator.unreachable => (ctor Option.none [Syntax::Frame])
+    | Syntax::Terminator.call call => (ctor Option.none [Syntax::Frame])
+    | Syntax::Terminator.raise op => (ctor Option.none [Syntax::Frame])
+    | Syntax::Terminator.other kind text => (ctor Option.none [Syntax::Frame]))
+}
+
 definition{
   name: notBool,
   parameters: [],
@@ -1970,32 +2125,38 @@ definition{
   result: Moved,
   body: (match terminator
     | Syntax::Terminator.jump block => (ctor Moved.jumped store (moveTo frame block))
-    | Syntax::Terminator.switch op arms otherwise => (match (evalOperand store frame op)
-      | Evaluated.stop outcome => (ctor Moved.stop outcome)
-      | Evaluated.found value => (match (scalarOf value)
-        | Option.none => (ctor Moved.stop (ctor Syntax::Outcome.ub "a switch on a value that is not a scalar"))
-        | Option.some number => (ctor Moved.jumped store (moveTo frame (switchTarget arms number (reprOfValue value) otherwise)))))
-    | Syntax::Terminator.whenKind ops kind target otherwise => (jumpWhenKind store frame ops kind target otherwise)
+    | Syntax::Terminator.switch op arms otherwise => (match (jumpLocal (localForms) frame terminator)
+      | Option.some next => (ctor Moved.jumped store next)
+      | Option.none => (match (evalOperand store frame op)
+        | Evaluated.stop outcome => (ctor Moved.stop outcome)
+        | Evaluated.found value => (match (scalarOf value)
+          | Option.none => (ctor Moved.stop (ctor Syntax::Outcome.ub "a switch on a value that is not a scalar"))
+          | Option.some number => (ctor Moved.jumped store (moveTo frame (switchTarget arms number (reprOfValue value) otherwise))))))
+    | Syntax::Terminator.whenKind ops kind target otherwise => (match (jumpLocal (localForms) frame terminator)
+      | Option.some next => (ctor Moved.jumped store next)
+      | Option.none => (jumpWhenKind store frame ops kind target otherwise))
     | Syntax::Terminator.exit => (evalReturn fuel program store frame)
     | Syntax::Terminator.unreachable => (ctor Moved.stop (ctor Syntax::Outcome.ub "an unreachable terminator reached"))
     | Syntax::Terminator.call call => (evalCall fuel program store frame call (passedCaller frame (project call site)))
-    | Syntax::Terminator.check condition expected payload block => (match (evalOperand store frame condition)
-      | Evaluated.stop outcome => (ctor Moved.stop outcome)
-      | Evaluated.found value => (match value
-        | Syntax::Value.boolean b => (if (Bits::sameBool b expected) then (ctor Moved.jumped store (moveTo frame block)) else (match (evalOperand store frame payload)
-          | Evaluated.stop outcome => (ctor Moved.stop outcome)
-          | Evaluated.found raised => (ctor Moved.stop (raiseFrom (withTop store frame) raised))))
-        | Syntax::Value.int p q r => (ctor Moved.stop (notBool))
-        | Syntax::Value.character p => (ctor Moved.stop (notBool))
-        | Syntax::Value.unit => (ctor Moved.stop (notBool))
-        | Syntax::Value.tuple p => (ctor Moved.stop (notBool))
-        | Syntax::Value.adt p q r => (ctor Moved.stop (notBool))
-        | Syntax::Value.reference r => (ctor Moved.stop (notBool))
-        | Syntax::Value.pointer p q => (ctor Moved.stop (notBool))
-        | Syntax::Value.function p => (ctor Moved.stop (notBool))
-        | Syntax::Value.closure p q => (ctor Moved.stop (notBool))
-        | Syntax::Value.text p => (ctor Moved.stop (notBool))
-        | Syntax::Value.uninit => (ctor Moved.stop (uninitRead))))
+    | Syntax::Terminator.check condition expected payload block => (match (jumpLocal (localForms) frame terminator)
+      | Option.some next => (ctor Moved.jumped store next)
+      | Option.none => (match (evalOperand store frame condition)
+        | Evaluated.stop outcome => (ctor Moved.stop outcome)
+        | Evaluated.found value => (match value
+          | Syntax::Value.boolean b => (if (Bits::sameBool b expected) then (ctor Moved.jumped store (moveTo frame block)) else (match (evalOperand store frame payload)
+            | Evaluated.stop outcome => (ctor Moved.stop outcome)
+            | Evaluated.found raised => (ctor Moved.stop (raiseFrom (withTop store frame) raised))))
+          | Syntax::Value.int p q r => (ctor Moved.stop (notBool))
+          | Syntax::Value.character p => (ctor Moved.stop (notBool))
+          | Syntax::Value.unit => (ctor Moved.stop (notBool))
+          | Syntax::Value.tuple p => (ctor Moved.stop (notBool))
+          | Syntax::Value.adt p q r => (ctor Moved.stop (notBool))
+          | Syntax::Value.reference r => (ctor Moved.stop (notBool))
+          | Syntax::Value.pointer p q => (ctor Moved.stop (notBool))
+          | Syntax::Value.function p => (ctor Moved.stop (notBool))
+          | Syntax::Value.closure p q => (ctor Moved.stop (notBool))
+          | Syntax::Value.text p => (ctor Moved.stop (notBool))
+          | Syntax::Value.uninit => (ctor Moved.stop (uninitRead)))))
     | Syntax::Terminator.raise op => (match (evalOperand store frame op)
       | Evaluated.stop outcome => (ctor Moved.stop outcome)
       | Evaluated.found payload => (ctor Moved.stop (raiseFrom (withTop store frame) payload)))
@@ -2022,13 +2183,17 @@ definition{
         | Syntax::Rvalue.native name ops => (match (evalOperands store frame ops)
           | EvaluatedList.stop outcome => (ctor Moved.stop outcome)
           | EvaluatedList.found values => (ctor Moved.stop (ctor Syntax::Outcome.native (ctor Syntax::Resumption.atAssign) (record Syntax::NativeCall {program := program, name := name, args := values, destination := target, target := (ctor Option.none [Nat]), unwind := (ctor Option.none [Nat]), site := (project (project frame activation) caller), fuel := fuel, store := (withTop store frame)}))))
-        | Syntax::Rvalue.value a => (assignHere store frame target (evalRvalue store frame value))
+        | Syntax::Rvalue.value a => (match (assignLocal (localForms) store frame target value)
+          | Option.some next => (ctor Moved.advanced store next)
+          | Option.none => (assignHere store frame target (evalRvalue store frame value)))
         | Syntax::Rvalue.address a => (assignHere store frame target (evalRvalue store frame value))
         | Syntax::Rvalue.binary a b c => (assignHere store frame target (evalRvalue store frame value))
         | Syntax::Rvalue.unary a b => (assignHere store frame target (evalRvalue store frame value))
         | Syntax::Rvalue.discriminant a b => (assignHere store frame target (evalRvalue store frame value))
         | Syntax::Rvalue.kind a b => (assignHere store frame target (evalRvalue store frame value))
-        | Syntax::Rvalue.aggregate a b => (assignHere store frame target (evalRvalue store frame value))
+        | Syntax::Rvalue.aggregate a b => (match (assignLocal (localForms) store frame target value)
+          | Option.some next => (ctor Moved.advanced store next)
+          | Option.none => (assignHere store frame target (evalRvalue store frame value)))
         | Syntax::Rvalue.convert a b => (assignHere store frame target (evalRvalue store frame value))
         | Syntax::Rvalue.floatBinary a b c d f => (assignHere store frame target (evalRvalue store frame value))
         | Syntax::Rvalue.floatNeg a b c => (assignHere store frame target (evalRvalue store frame value))

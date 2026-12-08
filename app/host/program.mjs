@@ -41,7 +41,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:a935795159bdce18ab148dd9884697653c780a97aa9b8200d0499dce8b8c3c16",
+  kappa: "blake3:438e5148a4f5f1204fca7bd50a7b56d115d1857ddd365dae85819b7bfc021fcf",
 });
 
 let admitted = null;
@@ -167,6 +167,9 @@ const DECIMAL = [...jsConstants("decimalOffset", "decimalBase"), ...BINARY64];
 const LEXICAL = ["quote", "backslash", "percent", "deleteControl", "controlCount", "asciiCount", "c1Encoding", "shortEscape", "escapePrefix", "hexGlyphs"]
   .map((name) => ({ constant: { module: "UorXFacets.Facets.Text", name } }));
 
+/** The record fields core's assignLocal and jumpLocal read and write (app/guest/src/local.rs `Names`). */
+const LOCAL_FIELDS = ["block", "statement", "locals", "activation", "context", "base", "projection"].map((field) => ({ field }));
+
 /**
  * The jets the guest runs, by the closure digest of the definition as a κ-root's objects hold it (its calls
  * qualified): prism-code's (one bytes argument, a bytes result), and uor-x's, each with the order its arguments take
@@ -179,6 +182,12 @@ const LEXICAL = ["quote", "backslash", "percent", "deleteControl", "controlCount
  * subtrees), read and written by treeNode, treeFunction, blockAt, setNode, setFunction and setBlock as cellsGet and
  * cellsSet do, so the guest runs them with the same primitives.
  * `cells_put` is cellsPut, a frame's write to a local it holds (none for one it does not), in one walk.
+ * `assign_local` and `jump_local` are core's Eval assignLocal and jumpLocal: a step of the top frame within its own
+ * locals (an assignment of a value or an aggregate; a switch, kind test or check), the frame after it or none, which
+ * stepFrame and evalTerminator try before their general path. Each takes its arguments, then its `forms` (core's
+ * localForms, one value of each constructor they read and build, which a request evaluates once) and the numbers of
+ * the fields they read and write (`LOCAL_FIELDS`); `assign_local` then Store's `height`, `jump_local` Arm's `value` and
+ * `target`.
  * `list_put` is Rust's Mir putValue (named Mir in the rust project's own scopes, UorXRust.Mir where the app imports
  * it), a list with one item replaced (none for an index the list does not hold), in one walk: any list's items.
  * `bt_get` and `bt_set` walk JavaScript's arrays and strings, Braun trees of `Value.tuple [value, odd, even]` nodes,
@@ -266,6 +275,8 @@ export const JETS = Object.freeze({
   "blake3:1db411771d00017d5a32bbc939e7f4eb6b648910909b4b9f981c05b54fdfbe5b": { op: "cells_set", order: [0, 1, 2], extra: [{ module: "UorXJs.Js.Lower", name: "FunctionTree.branch" }], name: "UorXJs.Js.Lower::setFunction" },
   "blake3:925f5772b24d4a31b22e23785ce8dc7af0e1c8ae32c90567ab4f86fb514883a9": { op: "cells_set", order: [0, 1, 2], extra: [{ module: "UorXJs.Js.Lower", name: "BlockTree.branch" }], name: "UorXJs.Js.Lower::setBlock" },
   "blake3:238530dbcbc65d04529731d30d7f2dda5e8eef73370c8f87b621dded8f8995a9": { op: "cells_put", order: [0, 1, 2], name: "UorXCore.Eval::cellsPut" },
+  "blake3:df6e4766b8ddcfbf5dd1dadf74fa8fc0fdec612be1c053bb63dc3764f3949132": { op: "assign_local", order: [1, 2, 3, 4, 0], extra: [...LOCAL_FIELDS, { field: "height" }], name: "UorXCore.Eval::assignLocal" },
+  "blake3:a22aacda1b54a42a37dc2b146a22a1bf0b4b8c5e08d7ca024553e956800768d6": { op: "jump_local", order: [1, 2, 0], extra: [...LOCAL_FIELDS, { field: "value" }, { field: "target" }], name: "UorXCore.Eval::jumpLocal" },
   "blake3:c494afa9cc6519f61bdf6faab42d253a3a70182a26a90b9d77c1bc7dac78cf3a": { op: "list_put", order: [0, 1, 2], name: "Mir::putValue" },
   "blake3:1aed88b6171e30665841641b7059b9a5c5ca462283e999199f98e5889f7cabcc": { op: "list_put", order: [0, 1, 2], name: "UorXRust.Mir::putValue" },
   "blake3:e82cd0edbe6b3461f0ff54cf4be561bdd1f3aa8e871a85cf3486c77a9f10adc0": { op: "bt_get", order: [0, 1, 2], extra: BRAUN, name: "UorXJs.Js.Values::btGet" },

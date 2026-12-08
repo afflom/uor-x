@@ -19,6 +19,7 @@ extern crate alloc;
 
 mod float;
 mod int;
+mod local;
 mod state;
 
 /// The program and state formats' numbers, made by build.rs from format.json, which app/host/program.mjs reads too:
@@ -3020,6 +3021,8 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> Result<V, Wanted> {
         operation::CELLS_GET => cells_get(&v[0], &v[1])?,
         operation::CELLS_SET => cells_set(&v[0], &v[1], &v[2], tag(&v[3]))?,
         operation::CELLS_PUT => cells_put(&v[0], &v[1], &v[2])?,
+        operation::ASSIGN_LOCAL => local::assign(v)?,
+        operation::JUMP_LOCAL => local::jump(v)?,
         operation::LIST_PUT => list_put(&v[0], &v[1], &v[2])?,
         operation::PROP_ENTRY => prop_entry(&v[0], &v[1], &v[2..])?,
         operation::BT_LIST => bt_list(&v[0], &v[1], &Shapes::of(&v[2..]))?,

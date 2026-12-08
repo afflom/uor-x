@@ -160,6 +160,29 @@ the same frame's local lands in its locals; any other place (a deref of a deref,
 a subslice, a constant index from the end) goes through `locateSteps`. Every
 path reaches the same value, so outcomes do not depend on which is taken.
 
+A step that stays in the top frame's locals is tried first on its own:
+`assignLocal` (an assignment of a `value` or `aggregate` rvalue, from
+`stepFrame`) and `jumpLocal` (a `switch`, `whenKind` or `check` terminator,
+from `evalTerminator`) give the frame after the step, or none when it needs
+anything more: an operand or place outside the frame's locals (`placeLocal`,
+`stepsHere`), a write that `assignHere` would land elsewhere, a check that
+raises, or any undefined or error outcome. None falls through to the general
+path, which gives the same frame whenever the local one gives one. The guest
+runs both as jets (`assign_local`, `jump_local`, app/guest/src/local.rs), so
+their closures are frozen by the digests app/host/program.mjs JETS pins: a
+change to `assignLocal`, `jumpLocal`, `rvalueLocal`, `operandLocal`,
+`operandsLocal`, `placeLocal`, `kindsLocal`, `writeProjected`, `writeDeref`,
+`writeThrough`, `stepsHere`, `readSteps`, `writeSteps` (and what it calls:
+`fieldsOf`, `withFields`, `setValue`, `padValues`, `uninits`, `fieldAt`,
+`nthValue`, `countValues`), `scalarOf`, `switchTarget`, `reprOfValue`,
+`moveTo`, `advanceWith`, `depthOf`, `cellsGet`, `cellsPut`, `cellsSet`,
+`braunBranches`, `Syntax::valueKind`, `Bits::signedOf`, `signBit`, `pow2`,
+`powBy`, `binaryRadix` or `sameBool` is refused until the guest is changed with it and the digests are
+pinned again. Both take `localForms` (a `LocalForms`, one value of each
+constructor they read and build, and each `Syntax::Value` constructor's kind),
+from which the guest reads the constructors' numbers by their place in its
+lists; its order is the guest's, so it changes only with app/guest.
+
 ## Host calls (resumable effects)
 
 A `Callee.host op` call stops the run with `Outcome.effect op args store`:
