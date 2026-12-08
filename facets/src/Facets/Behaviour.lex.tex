@@ -64,7 +64,7 @@ definition{
   name: generate,
   parameters: [name : Bytes, program : UorXCore.Syntax::Program],
   result: Bytes,
-  body: (Facets.Text::join (cons (UorXCore.Bits::bytes "\\begin{lexlean}{") (cons name (cons (UorXCore.Bits::bytes "}\n\\useglossary{lexlean.std.bool@1.2.0}\n\\useglossary{lexlean.std.nat@1.2.0}\n\\importmodule{UorXCore.Syntax}\n\\title{Natural number addition}\n\\begin{semanticmodule}\n") (bodyDefinitions (project program bodies) 0 (cons (programDefinition program) (cons (UorXCore.Bits::bytes "\\end{semanticmodule}\n\\end{lexlean}\n") (nil Bytes)))))))),
+  body: (Facets.Text::join (Facets.Text::moduleHead name (cons (UorXCore.Bits::bytes "UorXCore.Syntax") (nil Bytes)) (bodyDefinitions (project program bodies) 0 (cons (programDefinition program) (cons (Facets.Text::moduleEnd) (nil Bytes)))))),
   axioms: [Quot.sound, propext]
 }
 \end{semanticmodule}

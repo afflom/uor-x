@@ -2,6 +2,7 @@
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{UorXCore.Bits}
+\importmodule{Facets.Frame}
 \title{-}
 \begin{semanticmodule}
 definition{
@@ -603,6 +604,30 @@ definition{
   parameters: [items : (List Bytes)],
   result: Bytes,
   body: (join (linesFrom items))
+}
+
+definition{
+  name: commandLines,
+  parameters: [command : Bytes, arguments : (List Bytes), after : (List Bytes)],
+  result: (List Bytes),
+  body: (match arguments
+    | List.nil => after
+    | List.cons head tail => (cons command (cons (UorXCore.Bits::bytes "{") (cons head (cons (UorXCore.Bits::bytes "}\n") (commandLines command tail after)))))),
+  recursive_argument: arguments
+}
+
+definition{
+  name: moduleHead,
+  parameters: [name : Bytes, imports : (List Bytes), after : (List Bytes)],
+  result: (List Bytes),
+  body: (cons (UorXCore.Bits::bytes "\\begin{lexlean}{") (cons name (cons (UorXCore.Bits::bytes "}\n") (commandLines (UorXCore.Bits::bytes "\\useglossary") (Facets.Frame::glossaries) (commandLines (UorXCore.Bits::bytes "\\importmodule") imports (cons (UorXCore.Bits::bytes "\\title{") (cons (Facets.Frame::title) (cons (UorXCore.Bits::bytes "}\n\\begin{semanticmodule}\n") after))))))))
+}
+
+definition{
+  name: moduleEnd,
+  parameters: [],
+  result: Bytes,
+  body: (UorXCore.Bits::bytes "\\end{semanticmodule}\n\\end{lexlean}\n")
 }
 
 theorem{

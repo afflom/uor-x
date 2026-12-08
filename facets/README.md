@@ -16,7 +16,8 @@ bytes, keyed by its media type. `app` routes requests to them.
 Shared modules:
 
 * `Facets.Text`: byte-string helpers (digits in any glyph table, hex,
-  search, join, UTF-8, LexLean string literals `lexString`, byte order `before`).
+  search, join, UTF-8, LexLean string literals `lexString`, byte order `before`,
+  a written module's frame `moduleHead`/`moduleEnd`).
   `same` and `before` are the guest's own `prim equal` and `prim compare_bytes`. Every number comes from a table: a base is the length of its glyph
   table (`binaryGlyphs`, `decimalGlyphs`, `hexGlyphs`), the byte count is the
   length of `everyByte`, UTF-8's lead and trailing marks come from the byte
@@ -41,9 +42,11 @@ Shared modules:
   LexLean's semantic snapshot gives them (`tools/codecs.sh`); regenerate when
   core's syntax changes.
 * `Facets.Frame`: the frame every uor-x module carries, its `glossaries` and
-  its `title`, generated from `tools/module.toml` (`tools/codecs.sh`), so
-  `Facets.Vectors` frames the module it writes with the values every other
-  module has.
+  its `title`, generated from `tools/module.toml` (`tools/codecs.sh`).
+  `Facets.Text::moduleHead` writes a module's opening from it and
+  `Facets.Text::moduleEnd` its close, so every facet that writes a module
+  (behaviour, effects, vectors) frames it with the values every other module
+  has.
 * `Foundation.Sec` (vendored from UORust `app/src/Foundation/Sec.lex.tex`) and
   `Foundation.View.Text.V1.Model` (the Prism template's text application
   model, vendored from Verdant Studio): the types the effects and vectors

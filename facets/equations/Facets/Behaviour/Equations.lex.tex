@@ -11,7 +11,7 @@
 theorem{
   name: writes_an_empty_program,
   parameters: [],
-  statement: ((Facets.Behaviour::generate (UorXCore.Bits::bytes "Unit") (record UorXCore.Syntax::Program {bodies := (nil UorXCore.Syntax::Body), dictionary := (nil UorXCore.Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0})) = (UorXCore.Bits::bytes "\\begin{lexlean}{Unit}\n\\useglossary{lexlean.std.bool@1.2.0}\n\\useglossary{lexlean.std.nat@1.2.0}\n\\importmodule{UorXCore.Syntax}\n\\title{Natural number addition}\n\\begin{semanticmodule}\ndefinition{\n  name: program,\n  parameters: [],\n  result: UorXCore.Syntax::Program,\n  body: (record UorXCore.Syntax::Program {bodies := (nil UorXCore.Syntax::Body), dictionary := (nil UorXCore.Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0})\n}\n\\end{semanticmodule}\n\\end{lexlean}\n")),
+  statement: ((Facets.Behaviour::generate (UorXCore.Bits::bytes "Unit") (record UorXCore.Syntax::Program {bodies := (nil UorXCore.Syntax::Body), dictionary := (nil UorXCore.Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0})) = (UorXCore.Bits::bytes "\\begin{lexlean}{Unit}\n\\useglossary{lexlean.std.bool@1.2.0}\n\\useglossary{lexlean.std.nat@1.2.0}\n\\importmodule{UorXCore.Syntax}\n\\title{-}\n\\begin{semanticmodule}\ndefinition{\n  name: program,\n  parameters: [],\n  result: UorXCore.Syntax::Program,\n  body: (record UorXCore.Syntax::Program {bodies := (nil UorXCore.Syntax::Body), dictionary := (nil UorXCore.Syntax::Binding), pointerWidth := 64, bigEndian := false, globals := 0})\n}\n\\end{semanticmodule}\n\\end{lexlean}\n")),
   proof: reflexivity{}
 }
 
