@@ -682,12 +682,19 @@ definition{
 }
 
 definition{
+  name: braunBranches,
+  parameters: [],
+  result: Nat,
+  body: 2
+}
+
+definition{
   name: cellsGet,
   parameters: [cells : Syntax::Cells, index : Nat],
   result: (Option Syntax::Value),
   body: (match cells
     | Syntax::Cells.empty => (ctor Option.none [Syntax::Value])
-    | Syntax::Cells.node value left right => (if (index =? 0) then (ctor Option.some [Syntax::Value] value) else (if ((prim remainder index 2 0 : Nat) =? 1) then (cellsGet left (prim quotient index 2 0 : Nat)) else (cellsGet right (prim subtract (prim quotient index 2 0 : Nat) 1 : Nat))))),
+    | Syntax::Cells.node value left right => (if (index =? 0) then (ctor Option.some [Syntax::Value] value) else (if ((prim remainder index (braunBranches) 0 : Nat) =? 1) then (cellsGet left (prim quotient index (braunBranches) 0 : Nat)) else (cellsGet right (prim subtract (prim quotient index (braunBranches) 0 : Nat) 1 : Nat))))),
   recursive_argument: cells
 }
 
@@ -697,7 +704,7 @@ definition{
   result: Syntax::Cells,
   body: (match cells
     | Syntax::Cells.empty => (if (index =? 0) then (ctor Syntax::Cells.node value (ctor Syntax::Cells.empty) (ctor Syntax::Cells.empty)) else (ctor Syntax::Cells.empty))
-    | Syntax::Cells.node old left right => (if (index =? 0) then (ctor Syntax::Cells.node value left right) else (if ((prim remainder index 2 0 : Nat) =? 1) then (ctor Syntax::Cells.node old (cellsSet left (prim quotient index 2 0 : Nat) value) right) else (ctor Syntax::Cells.node old left (cellsSet right (prim subtract (prim quotient index 2 0 : Nat) 1 : Nat) value))))),
+    | Syntax::Cells.node old left right => (if (index =? 0) then (ctor Syntax::Cells.node value left right) else (if ((prim remainder index (braunBranches) 0 : Nat) =? 1) then (ctor Syntax::Cells.node old (cellsSet left (prim quotient index (braunBranches) 0 : Nat) value) right) else (ctor Syntax::Cells.node old left (cellsSet right (prim subtract (prim quotient index (braunBranches) 0 : Nat) 1 : Nat) value))))),
   recursive_argument: cells
 }
 
@@ -752,7 +759,7 @@ definition{
   result: Twin,
   body: (match fuel
     | Nat.zero => (blankBase)
-    | Nat.succ rest => (if (count =? 0) then (blankBase) else (let half : Nat := (prim quotient count 2 0 : Nat); (if ((prim remainder count 2 0 : Nat) =? 1) then (let below : Twin := (blankTwin rest half); (record Twin {smaller := (ctor Syntax::Cells.node (ctor Syntax::Value.uninit) (project below smaller) (project below smaller)), larger := (ctor Syntax::Cells.node (ctor Syntax::Value.uninit) (project below larger) (project below smaller))})) else (let below : Twin := (blankTwin rest (prim subtract half 1 : Nat)); (record Twin {smaller := (ctor Syntax::Cells.node (ctor Syntax::Value.uninit) (project below larger) (project below smaller)), larger := (ctor Syntax::Cells.node (ctor Syntax::Value.uninit) (project below larger) (project below larger))})))))),
+    | Nat.succ rest => (if (count =? 0) then (blankBase) else (let half : Nat := (prim quotient count (braunBranches) 0 : Nat); (if ((prim remainder count (braunBranches) 0 : Nat) =? 1) then (let below : Twin := (blankTwin rest half); (record Twin {smaller := (ctor Syntax::Cells.node (ctor Syntax::Value.uninit) (project below smaller) (project below smaller)), larger := (ctor Syntax::Cells.node (ctor Syntax::Value.uninit) (project below larger) (project below smaller))})) else (let below : Twin := (blankTwin rest (prim subtract half 1 : Nat)); (record Twin {smaller := (ctor Syntax::Cells.node (ctor Syntax::Value.uninit) (project below larger) (project below smaller)), larger := (ctor Syntax::Cells.node (ctor Syntax::Value.uninit) (project below larger) (project below larger))})))))),
   recursive_argument: fuel
 }
 

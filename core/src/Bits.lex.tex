@@ -48,10 +48,17 @@ definition{
 }
 
 definition{
+  name: binaryRadix,
+  parameters: [],
+  result: Nat,
+  body: 2
+}
+
+definition{
   name: pow2Unary,
   parameters: [k : Nat],
   result: Nat,
-  body: (match k | Nat.zero => 1 | Nat.succ r => (prim multiply 2 (pow2Unary r) : Nat)),
+  body: (match k | Nat.zero => 1 | Nat.succ r => (prim multiply (binaryRadix) (pow2Unary r) : Nat)),
   recursive_argument: k
 }
 
@@ -61,7 +68,7 @@ definition{
   result: Nat,
   body: (match fuel
     | Nat.zero => 1
-    | Nat.succ f => (if (k =? 0) then 1 else (let h : Nat := (powBy base f (prim quotient k 2 0 : Nat)); (let hh : Nat := (prim multiply h h : Nat); (if ((prim remainder k 2 0 : Nat) =? 1) then (prim multiply base hh : Nat) else hh))))),
+    | Nat.succ f => (if (k =? 0) then 1 else (let h : Nat := (powBy base f (prim quotient k (binaryRadix) 0 : Nat)); (let hh : Nat := (prim multiply h h : Nat); (if ((prim remainder k (binaryRadix) 0 : Nat) =? 1) then (prim multiply base hh : Nat) else hh))))),
   recursive_argument: fuel
 }
 
@@ -69,7 +76,7 @@ definition{
   name: pow2,
   parameters: [bits : Nat],
   result: Nat,
-  body: (powBy 2 bits bits)
+  body: (powBy (binaryRadix) bits bits)
 }
 
 definition{
@@ -169,7 +176,7 @@ definition{
   result: Nat,
   body: (match width
     | Nat.zero => 0
-    | Nat.succ rest => ((if (((prim remainder a 2 0 : Nat) =? 1) && ((prim remainder b 2 0 : Nat) =? 1)) then 1 else 0) + (prim multiply 2 (bitsAnd rest (prim quotient a 2 0 : Nat) (prim quotient b 2 0 : Nat)) : Nat))),
+    | Nat.succ rest => ((if (((prim remainder a (binaryRadix) 0 : Nat) =? 1) && ((prim remainder b (binaryRadix) 0 : Nat) =? 1)) then 1 else 0) + (prim multiply (binaryRadix) (bitsAnd rest (prim quotient a (binaryRadix) 0 : Nat) (prim quotient b (binaryRadix) 0 : Nat)) : Nat))),
   recursive_argument: width
 }
 
@@ -179,7 +186,7 @@ definition{
   result: Nat,
   body: (match width
     | Nat.zero => 0
-    | Nat.succ rest => ((if (((prim remainder a 2 0 : Nat) =? 1) || ((prim remainder b 2 0 : Nat) =? 1)) then 1 else 0) + (prim multiply 2 (bitsOr rest (prim quotient a 2 0 : Nat) (prim quotient b 2 0 : Nat)) : Nat))),
+    | Nat.succ rest => ((if (((prim remainder a (binaryRadix) 0 : Nat) =? 1) || ((prim remainder b (binaryRadix) 0 : Nat) =? 1)) then 1 else 0) + (prim multiply (binaryRadix) (bitsOr rest (prim quotient a (binaryRadix) 0 : Nat) (prim quotient b (binaryRadix) 0 : Nat)) : Nat))),
   recursive_argument: width
 }
 
@@ -189,7 +196,7 @@ definition{
   result: Nat,
   body: (match width
     | Nat.zero => 0
-    | Nat.succ rest => ((if ((prim remainder a 2 0 : Nat) =? (prim remainder b 2 0 : Nat)) then 0 else 1) + (prim multiply 2 (bitsXor rest (prim quotient a 2 0 : Nat) (prim quotient b 2 0 : Nat)) : Nat))),
+    | Nat.succ rest => ((if ((prim remainder a (binaryRadix) 0 : Nat) =? (prim remainder b (binaryRadix) 0 : Nat)) then 0 else 1) + (prim multiply (binaryRadix) (bitsXor rest (prim quotient a (binaryRadix) 0 : Nat) (prim quotient b (binaryRadix) 0 : Nat)) : Nat))),
   recursive_argument: width
 }
 

@@ -280,8 +280,11 @@ and `runFixed fuel program store` is `drive` with `Eval::stepStore program`.
 
 ## Where core's numbers come from
 
-Core fixes no width, size, depth or fuel. Integer widths are the `bits` a value
-or type carries; float formats are the `e`/`m` of `Ty.float` and
+Core fixes no width, size, depth or fuel. Every bit pattern, integer or
+float, is in radix `Bits::binaryRadix` (two, IEEE 754's radix for binary
+formats): powers, bit lengths, halvings and parity tests use it. A heap's
+Braun tree splits each node's indices between `Eval::braunBranches` (two)
+subtrees. Integer widths are the `bits` a value or type carries; float formats are the `e`/`m` of `Ty.float` and
 `Rvalue.floatBinary`, and every format constant (bias, infinity, quiet bit,
 precision) is computed from them. Rounding's widths are named once:
 `floatGuardRoundBits` (2: the guard and round bits IEEE 754 round-to-nearest
