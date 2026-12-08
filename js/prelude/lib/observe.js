@@ -8,35 +8,29 @@
 // full; one that contains itself is observed as "<cycle>" where it recurs.
 // `open` lists the objects being observed, outermost first.
 function __observe(v, open) {
-  if (v === undefined) return "u";
-  if (v === null) return "n";
-  var t = typeof v;
-  if (t === "boolean") return v ? "true" : "false";
   // NaN's bit pattern is not observable in ECMAScript except through typed
   // arrays, and V8's varies by operation, so every NaN is observed as one.
-  if (t === "number") return v !== v ? "NaN" : "d" + __numberBits(v);
+  // (typeof v === a type of one kind is a test of v's kind: no typeof is made)
+  if (typeof v === "number") return v !== v ? "NaN" : "d" + __numberBits(v);
+  var t = typeof v;
   if (t === "string") return "s" + v.length + ":" + v;
+  if (typeof v === "boolean") return v ? "true" : "false";
+  if (v === undefined) return "u";
+  if (v === null) return "n";
   if (t === "function") return "f";
   if (t === "symbol") return "y" + String(v);
   for (var o = 0; o < open.length; o++) if (open[o] === v) return "<cycle>";
   var inner = open.concat([v]);
   if (v instanceof Error) return "E" + __observe(v.name, inner) + __observe(v.message, inner);
-  var out;
+  // an object's parts, each observed once, joined at the end
+  var parts = [];
   if (Array.isArray(v)) {
-    out = "[";
-    for (var i = 0; i < v.length; i++) {
-      if (i > 0) out = out + ",";
-      out = out + __observe(v[i], inner);
-    }
-    return out + "]";
+    for (var i = 0, n = v.length; i < n; i++) parts[i] = __observe(v[i], inner);
+    return "[" + parts.join(",") + "]";
   }
   var keys = Object.keys(v);
-  out = "{";
-  for (var j = 0; j < keys.length; j++) {
-    if (j > 0) out = out + ",";
-    out = out + __observe(keys[j], inner) + ":" + __observe(v[keys[j]], inner);
-  }
-  return out + "}";
+  for (var j = 0; j < keys.length; j++) parts[j] = __observe(keys[j], inner) + ":" + __observe(v[keys[j]], inner);
+  return "{" + parts.join(",") + "}";
 }
 // The program's main()'s outcome, observed; a thenable result is "pending"
 // until it settles, after the job queue has run (the host runs it when the
