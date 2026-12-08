@@ -1,6 +1,7 @@
 \begin{lexlean}{Checks}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Bits}
 \importmodule{Eval}
 \importmodule{Float}
 \importmodule{Syntax}
@@ -339,42 +340,42 @@ theorem{
 theorem{
   name: powTwoFast0,
   parameters: [],
-  statement: ((Float::floatPow2 0) = (Float::floatPow2Unary 0)),
+  statement: ((Bits::pow2 0) = (Bits::pow2Unary 0)),
   proof: reflexivity{}
 }
 
 theorem{
   name: powTwoFast1,
   parameters: [],
-  statement: ((Float::floatPow2 1) = (Float::floatPow2Unary 1)),
+  statement: ((Bits::pow2 1) = (Bits::pow2Unary 1)),
   proof: reflexivity{}
 }
 
 theorem{
   name: powTwoFast8,
   parameters: [],
-  statement: ((Float::floatPow2 8) = (Float::floatPow2Unary 8)),
+  statement: ((Bits::pow2 8) = (Bits::pow2Unary 8)),
   proof: reflexivity{}
 }
 
 theorem{
   name: powTwoFast52,
   parameters: [],
-  statement: ((Float::floatPow2 52) = (Float::floatPow2Unary 52)),
+  statement: ((Bits::pow2 52) = (Bits::pow2Unary 52)),
   proof: reflexivity{}
 }
 
 theorem{
   name: powTwoFast64,
   parameters: [],
-  statement: ((Float::floatPow2 64) = (Float::floatPow2Unary 64)),
+  statement: ((Bits::pow2 64) = (Bits::pow2Unary 64)),
   proof: reflexivity{}
 }
 
 theorem{
   name: powTwoFast1077,
   parameters: [],
-  statement: ((Float::floatPow2 1077) = (Float::floatPow2Unary 1077)),
+  statement: ((Bits::pow2 1077) = (Bits::pow2Unary 1077)),
   proof: reflexivity{}
 }
 

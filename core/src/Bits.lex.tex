@@ -48,11 +48,28 @@ definition{
 }
 
 definition{
+  name: pow2Unary,
+  parameters: [k : Nat],
+  result: Nat,
+  body: (match k | Nat.zero => 1 | Nat.succ r => (prim multiply 2 (pow2Unary r) : Nat)),
+  recursive_argument: k
+}
+
+definition{
+  name: powBy,
+  parameters: [base : Nat, fuel : Nat, k : Nat],
+  result: Nat,
+  body: (match fuel
+    | Nat.zero => 1
+    | Nat.succ f => (if (k =? 0) then 1 else (let h : Nat := (powBy base f (prim quotient k 2 0 : Nat)); (let hh : Nat := (prim multiply h h : Nat); (if ((prim remainder k 2 0 : Nat) =? 1) then (prim multiply base hh : Nat) else hh))))),
+  recursive_argument: fuel
+}
+
+definition{
   name: pow2,
   parameters: [bits : Nat],
   result: Nat,
-  body: (match bits | Nat.zero => 1 | Nat.succ rest => (prim multiply 2 (pow2 rest) : Nat)),
-  recursive_argument: bits
+  body: (powBy 2 bits bits)
 }
 
 definition{

@@ -86,7 +86,7 @@ const UTF8 = jsConstants("asciiLimit", "utf8TwoLead", "utf8ThreeLead", "utf8Four
  * The jets the guest runs, by the closure digest of the definition as a κ-root's objects hold it (its calls
  * qualified): prism-code's (one bytes argument, a bytes result), and uor-x's, each with the order its arguments take
  * as the primitive's and the definition it stands for. `power` takes (base, exponent, fuel) and gives base to the
- * low `fuel` bits of exponent, as floatPowBy and powBy do: one squaring per bit, each with one unit of fuel. `bits`
+ * low `fuel` bits of exponent, as Bits powBy and Js powBy do: one squaring per bit, each with one unit of fuel. `bits`
  * takes (value, fuel) and gives how many bits value takes, at most fuel, as floatBits does by halving.
  * `cells_get` and `cells_set` walk core's heap, a Braun tree of cells, as cellsGet and cellsSet do; `extra` names the
  * constructors whose tags the program passes after the arguments (a node, which an empty tree cannot say).
@@ -96,7 +96,7 @@ const UTF8 = jsConstants("asciiLimit", "utf8TwoLead", "utf8ThreeLead", "utf8Four
  * program gives the field `path` (an `extra` entry `{ field }`).
  * `float_add`, `float_sub`, `float_mul`, `float_div` and `float_round` are core's IEEE binary arithmetic on bit
  * patterns (Float floatAdd, floatSub, floatMul, floatDiv, floatRound), in the format their `e` and `m` arguments
- * name, read term for term (app/guest/src/float.rs). `pow2` is floatPow2 (and floatUnit, which is it), and
+ * name, read term for term (app/guest/src/float.rs). `pow2` is Bits pow2 (and Float floatUnit, which is it), and
  * `float_sign`, `float_emax`, `float_inf`, `float_mag` and `float_field` the format's constants and fields of the
  * same names.
  * `round_ratio`, `utf8_units` and `key_matches` are JavaScript's pure leaves Js.Number roundRatio (the binary64
@@ -106,7 +106,7 @@ const UTF8 = jsConstants("asciiLimit", "utf8TwoLead", "utf8ThreeLead", "utf8Four
  */
 export const JETS = Object.freeze({
   ...Object.fromEntries(Object.entries(PRISM_JETS).map(([digest, op]) => [digest, { op, order: [0] }])),
-  "blake3:b5682587d3fcce9a07983aa81a16921c69e118d1384b34d41d585cbedbad2740": { op: "power", order: [0, 2, 1], name: "UorXCore.Float::floatPowBy" },
+  "blake3:99af3999912cdff8bdd556a091ce9e8e1d381d4e3a9fc657f463cbff9c4bdfb7": { op: "power", order: [0, 2, 1], name: "UorXCore.Bits::powBy" },
   "blake3:caa44d2c9595dc24b5435ff4e7f9f07334c15c535c34608d67cc85c045ace64a": { op: "power", order: [1, 2, 0], name: "UorXJs.Js.Number::powBy" },
   "blake3:7fcdfbf5505e5dce69a44b79c08d04c4fad7cb97209a9e1cb3c3d947827fdc3b": { op: "bits", order: [1, 0], name: "UorXCore.Float::floatBits" },
   "blake3:fc2491374a7ba9649f1af97b5fab1b4f882234c796521cf97968425d16843f15": { op: "cells_get", order: [0, 1], name: "UorXCore.Eval::cellsGet" },
@@ -114,18 +114,18 @@ export const JETS = Object.freeze({
   "blake3:e82cd0edbe6b3461f0ff54cf4be561bdd1f3aa8e871a85cf3486c77a9f10adc0": { op: "bt_get", order: [0, 1, 2], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::btGet" },
   "blake3:263025126dc173b57fc95e7d975f71b4d64d70716b51f445d95142fad03391fe": { op: "bt_set", order: [0, 1, 2, 3], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::btSet" },
   "blake3:2046a9546be5b6fd2572b724c5ef1bea17b65575236ec5c80c52b3044a52071b": { op: "find_body", order: [0, 1], extra: [{ field: "path" }], name: "UorXCore.Eval::findBody" },
-  "blake3:3d879717b8e043af348c1eeb37e462c3f4ae6426deeb5f600e77afec9cd5aa0b": { op: "float_add", order: [0, 1, 2, 3], extra: FLOAT_WIDTHS, name: "UorXCore.Float::floatAdd" },
-  "blake3:b662bf522b3c6cbf8303129eb4a718de70cb8210483e252cd9bfc263da60906b": { op: "float_sub", order: [0, 1, 2, 3], extra: FLOAT_WIDTHS, name: "UorXCore.Float::floatSub" },
-  "blake3:8040de011aabbfdb01a9e9f9f6327e0256bf2ae994d537584d7179b1f0519b14": { op: "float_mul", order: [0, 1, 2, 3], extra: FLOAT_WIDTHS, name: "UorXCore.Float::floatMul" },
-  "blake3:04d6f429a5e648e6b28ac5f7df2566abc44c2a94288442403b88aab40b704751": { op: "float_div", order: [0, 1, 2, 3], extra: FLOAT_WIDTHS, name: "UorXCore.Float::floatDiv" },
-  "blake3:a758133adea35d94eed91d7941fb69e8b6aa06466262d83b5b7e6642e8e4c82b": { op: "float_round", order: [0, 1, 2, 3, 4, 5, 6], extra: FLOAT_WIDTHS, name: "UorXCore.Float::floatRound" },
-  "blake3:d8fa14c84dea3a9754cdcb8906e5004ea78f6706636bfa69b354e449171e32cb": { op: "pow2", order: [0], name: "UorXCore.Float::floatPow2" },
-  "blake3:fc55d0f0a6dda3ef65f42b477cf510b8222b06ad00f9472c5ea4c0f6da53fadd": { op: "pow2", order: [0], name: "UorXCore.Float::floatUnit" },
-  "blake3:fb0f4b1a8de2a313fe09505a4412213c9819cd8fa4dd1017e4d37af0c58911c6": { op: "float_sign", order: [0, 1], name: "UorXCore.Float::floatSign" },
-  "blake3:d75e48db15b3205c7bd46bbf8aaa4923b5e25209c18444fef2a25be6b36d6099": { op: "float_emax", order: [0], name: "UorXCore.Float::floatEmax" },
-  "blake3:86b73a1c535b149ef6ae365a4e6d751027ef03876a2d5fc0bd40c232d0dca72b": { op: "float_inf", order: [0, 1], name: "UorXCore.Float::floatInf" },
-  "blake3:f1db6f01ed379de126410059c7db8b48eb2fbd95f5b61ecfcc8b51f1e79421a2": { op: "float_mag", order: [0, 1, 2], name: "UorXCore.Float::floatMag" },
-  "blake3:44105a46b2d38e195b0fe7f0ab76ef8bc05c347b996e0d620104094171b6f724": { op: "float_field", order: [0, 1, 2], name: "UorXCore.Float::floatField" },
+  "blake3:c484fd307e07342869d50031c71232ec3ac452c3d1f309bae3e4562d582df3d8": { op: "float_add", order: [0, 1, 2, 3], extra: FLOAT_WIDTHS, name: "UorXCore.Float::floatAdd" },
+  "blake3:61e7f93a8b6359eafc8c8e7415048f77421cb25416ee2d18b37fa7edf1b17f08": { op: "float_sub", order: [0, 1, 2, 3], extra: FLOAT_WIDTHS, name: "UorXCore.Float::floatSub" },
+  "blake3:b7c6b4bfd10a14e5e115c93cacd998e51ff44a16ea513a530863d3945d92e4e8": { op: "float_mul", order: [0, 1, 2, 3], extra: FLOAT_WIDTHS, name: "UorXCore.Float::floatMul" },
+  "blake3:6712b492b7c8a737c8404c08bb0b64f0d82fb28d9855d4a401f860f113777dae": { op: "float_div", order: [0, 1, 2, 3], extra: FLOAT_WIDTHS, name: "UorXCore.Float::floatDiv" },
+  "blake3:b8dc34fb1b5b0d6a420953e44fd26ff74cfd8a09920a05965c532123aeb0df74": { op: "float_round", order: [0, 1, 2, 3, 4, 5, 6], extra: FLOAT_WIDTHS, name: "UorXCore.Float::floatRound" },
+  "blake3:753cde4f05ab4554a41dfc584f792c7d09237fa6d49083550587301a91b9e487": { op: "pow2", order: [0], name: "UorXCore.Bits::pow2" },
+  "blake3:9c735a18f83386cc407764a2fc941d21a57c339ebe81f2a0f9b43b4409db78b2": { op: "pow2", order: [0], name: "UorXCore.Float::floatUnit" },
+  "blake3:d5434922c9ec009c198d1bddc01876f3042b9970ac9d45b9a1e3ea6121da2f10": { op: "float_sign", order: [0, 1], name: "UorXCore.Float::floatSign" },
+  "blake3:194b2af1ccc60486f96331ce8f05d060f44066d5ddd481f26bbf74be842869d1": { op: "float_emax", order: [0], name: "UorXCore.Float::floatEmax" },
+  "blake3:b4cb240e89deadd2ac9a91401390d81e0147c996a433af6f18f8898c6bc66a45": { op: "float_inf", order: [0, 1], name: "UorXCore.Float::floatInf" },
+  "blake3:d1495ae16981d11088436de6d3a5d7d9803e6ed249be188e40a33cdd3f754ecf": { op: "float_mag", order: [0, 1, 2], name: "UorXCore.Float::floatMag" },
+  "blake3:70bfa337b37f838880850dea4241c73746fa818da324d2a7e5cf5b686bc36b01": { op: "float_field", order: [0, 1, 2], name: "UorXCore.Float::floatField" },
   "blake3:e113efada5d5a4792e4dc4fd9a141080d4f06e34c7277120d1127eb85103de35": { op: "round_ratio", order: [0, 1, 2], extra: BINARY64, name: "UorXJs.Js.Number::roundRatio" },
   "blake3:6e33923291cbfa593384e0cc6a1b7aefa46f0010c928a62797b6e944958ad814": { op: "utf8_units", order: [0, 1, 2], extra: UTF8, name: "UorXJs.Js.Values::utf8Units" },
   "blake3:ff4bf7eed838501cfdfc17351196d7ce16386f72a14fdca5d5fc82834cf26312": { op: "key_matches", order: [0, 1], extra: [{ module: "UorXCore.Syntax", name: "Value.int" }], name: "UorXJs.Js.Runtime::keyMatches" },
