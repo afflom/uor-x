@@ -1,0 +1,8705 @@
+{
+ "generator": "lanes/register/audit.mjs",
+ "sources": [
+  {
+   "module": "Lane",
+   "path": "lanes/src/Lane.lex.tex",
+   "sha256": "5eb7389beeaaa91ac35f694e8a27ebfa1b086fa281ed22fd37edf5552cfa508c"
+  },
+  {
+   "module": "Ops",
+   "path": "lanes/src/Ops.lex.tex",
+   "sha256": "fcb75e168f23c793ccb48ebb97fd91838ace33c4013542bed56d7715b689d78d"
+  },
+  {
+   "module": "Rule",
+   "path": "lanes/src/Rule.lex.tex",
+   "sha256": "4aec5c54541204a16088c462ccaf9f64b7a4378199dfaaee7b4a764ee2858441"
+  },
+  {
+   "module": "Run",
+   "path": "lanes/src/Run.lex.tex",
+   "sha256": "c67dc78fdd6f564b0e8049bbab5aabc8e039effb590eb0002df7c9b225e8dce2"
+  }
+ ],
+ "primitiveSource": {
+  "crate": "uor-foundation 0.5.2",
+  "file": "src/enums.rs (enum PrimitiveOp)",
+  "sha256": "729dfd0af92185cd4140e09232accd62860f1e5d163a72c34aba9ee7af9cf423"
+ },
+ "widthFree": {
+  "theorem": "Run::widthFree",
+  "corollary": "Run::runWidthFree",
+  "branches": {
+   "columns": {
+    "cites": [],
+    "hypotheses": []
+   },
+   "start": {
+    "cites": [],
+    "hypotheses": []
+   },
+   "foldN": {
+    "cites": [
+     "Run::foldSweepsWidthFree"
+    ],
+    "hypotheses": []
+   },
+   "settle": {
+    "cites": [],
+    "hypotheses": []
+   },
+   "resume": {
+    "cites": [],
+    "hypotheses": []
+   },
+   "permute": {
+    "cites": [
+     "Run::stripAtWidthFree"
+    ],
+    "hypotheses": []
+   },
+   "scan": {
+    "cites": [
+     "Run::scanColumnWidthFree"
+    ],
+    "hypotheses": []
+   },
+   "treeFold": {
+    "cites": [
+     "Run::treeColumnWidthFree"
+    ],
+    "hypotheses": []
+   },
+   "firstAdmit": {
+    "cites": [
+     "Run::treeColumnWidthFree"
+    ],
+    "hypotheses": [
+     "hypothesis"
+    ]
+   },
+   "compose": {
+    "cites": [],
+    "hypotheses": [
+     "innerHypothesis",
+     "outerHypothesis"
+    ]
+   },
+   "parallel": {
+    "cites": [],
+    "hypotheses": [
+     "leftHypothesis",
+     "rightHypothesis"
+    ]
+   },
+   "product": {
+    "cites": [],
+    "hypotheses": [
+     "leftHypothesis",
+     "rightHypothesis"
+    ]
+   },
+   "coproduct": {
+    "cites": [],
+    "hypotheses": [
+     "leftHypothesis",
+     "rightHypothesis"
+    ]
+   }
+  }
+ },
+ "operators": [
+  {
+   "operator": "compose",
+   "construct": "Rule::Rule.compose"
+  },
+  {
+   "operator": "parallel_compose",
+   "construct": "Rule::Rule.parallel"
+  },
+  {
+   "operator": "partition_product",
+   "construct": "Rule::Rule.product"
+  },
+  {
+   "operator": "partition_coproduct",
+   "construct": "Rule::Rule.coproduct"
+  },
+  {
+   "operator": "fold_n",
+   "construct": "Rule::Rule.foldN"
+  },
+  {
+   "operator": "tree_fold",
+   "construct": "Rule::Rule.treeFold"
+  },
+  {
+   "operator": "first_admit",
+   "construct": "Rule::Rule.firstAdmit"
+  }
+ ],
+ "primitives": [
+  {
+   "op": "neg",
+   "construct": "Rule::Op1.neg",
+   "agreement": "(-x) mod 2^n, at an unsigned integer type or a signed one alike"
+  },
+  {
+   "op": "bnot",
+   "construct": "Rule::Op1.not",
+   "agreement": "(2^n - 1) xor x"
+  },
+  {
+   "op": "succ",
+   "construct": null,
+   "agreement": "open: no construct (prism's identity succ = neg after bnot is two statements)"
+  },
+  {
+   "op": "pred",
+   "construct": null,
+   "agreement": "open: no construct (pred = bnot after neg is two statements)"
+  },
+  {
+   "op": "add",
+   "construct": "Rule::Op2.add",
+   "agreement": "(x + y) mod 2^n"
+  },
+  {
+   "op": "sub",
+   "construct": "Rule::Op2.sub",
+   "agreement": "(x - y) mod 2^n"
+  },
+  {
+   "op": "mul",
+   "construct": "Rule::Op2.mul",
+   "agreement": "(x * y) mod 2^n"
+  },
+  {
+   "op": "xor",
+   "construct": "Rule::Op2.xor",
+   "agreement": "bitwise"
+  },
+  {
+   "op": "and",
+   "construct": "Rule::Op2.and",
+   "agreement": "bitwise"
+  },
+  {
+   "op": "or",
+   "construct": "Rule::Op2.or",
+   "agreement": "bitwise"
+  },
+  {
+   "op": "le",
+   "construct": "Rule::Op2.le",
+   "agreement": "0/1 word, at an unsigned integer type (prism compares unsigned)"
+  },
+  {
+   "op": "lt",
+   "construct": "Rule::Op2.lt",
+   "agreement": "0/1 word, at an unsigned integer type"
+  },
+  {
+   "op": "ge",
+   "construct": "Rule::Op2.ge",
+   "agreement": "0/1 word, at an unsigned integer type"
+  },
+  {
+   "op": "gt",
+   "construct": "Rule::Op2.gt",
+   "agreement": "0/1 word, at an unsigned integer type"
+  },
+  {
+   "op": "concat",
+   "construct": null,
+   "agreement": "open: no construct (byte-sequence concatenation; lanes words have a fixed type)"
+  },
+  {
+   "op": "div",
+   "construct": "Rule::Op2.div",
+   "agreement": "at an unsigned integer type for b > 0; at b = 0 prism has a ShapeViolation, lanes all ones (RISC-V V)"
+  },
+  {
+   "op": "mod",
+   "construct": "Rule::Op2.rem",
+   "agreement": "at an unsigned integer type for b > 0; at b = 0 prism has a ShapeViolation, lanes a (RISC-V V)"
+  },
+  {
+   "op": "pow",
+   "construct": null,
+   "agreement": "open: no construct (base^exp mod 2^n)"
+  }
+ ],
+ "types": [
+  {
+   "type": "Rule::Rule",
+   "meaning": "branches",
+   "definitions": [
+    "Run::eval"
+   ],
+   "constructors": 13
+  },
+  {
+   "type": "Rule::Stmt",
+   "meaning": "branches",
+   "definitions": [
+    "Lane::statement"
+   ],
+   "constructors": 17
+  },
+  {
+   "type": "Rule::Term",
+   "meaning": "branches",
+   "definitions": [
+    "Lane::terminate"
+   ],
+   "constructors": 10
+  },
+  {
+   "type": "Rule::Unwind",
+   "meaning": "branches",
+   "definitions": [
+    "Lane::unwindFrames"
+   ],
+   "constructors": 4
+  },
+  {
+   "type": "Rule::Op1",
+   "meaning": "branches",
+   "definitions": [
+    "Ops::unaryWord",
+    "Ops::intUnary",
+    "Ops::floatUnary"
+   ],
+   "constructors": 15
+  },
+  {
+   "type": "Rule::Op2",
+   "meaning": "branches",
+   "definitions": [
+    "Ops::intBinary",
+    "Ops::floatBinary"
+   ],
+   "constructors": 25
+  },
+  {
+   "type": "Rule::Op3",
+   "meaning": "branches",
+   "definitions": [
+    "Lane::ternaryStep"
+   ],
+   "constructors": 2
+  },
+  {
+   "type": "Rule::Ty",
+   "meaning": "branches",
+   "definitions": [
+    "Ops::bitsOf",
+    "Ops::wordBinary",
+    "Lane::decodeValue",
+    "Lane::encodeValue"
+   ],
+   "constructors": 4
+  },
+  {
+   "type": "Rule::Operand",
+   "meaning": "branches",
+   "definitions": [
+    "Lane::operand"
+   ],
+   "constructors": 3
+  },
+  {
+   "type": "Rule::IndexMap",
+   "meaning": "branches",
+   "definitions": [
+    "Run::pickWork"
+   ],
+   "constructors": 2
+  },
+  {
+   "type": "Rule::Status",
+   "meaning": "branches",
+   "definitions": [
+    "Lane::isRunning",
+    "Lane::answer"
+   ],
+   "constructors": 3
+  },
+  {
+   "type": "Rule::Cell",
+   "meaning": "branches",
+   "definitions": [
+    "Run::laneWork",
+    "Run::settleCell",
+    "Run::resumeCell"
+   ],
+   "constructors": 2
+  },
+  {
+   "type": "Rule::Value",
+   "meaning": "branches",
+   "definitions": [
+    "Lane::wordOperand",
+    "Lane::pointerOperand",
+    "Lane::encodeValue"
+   ],
+   "constructors": 3
+  },
+  {
+   "type": "Rule::Byte",
+   "meaning": "branches",
+   "definitions": [
+    "Lane::decodeValue"
+   ],
+   "constructors": 3
+  },
+  {
+   "type": "Rule::Outcome",
+   "meaning": "made",
+   "definitions": [],
+   "constructors": 3
+  },
+  {
+   "type": "Rule::Fault",
+   "meaning": "made",
+   "definitions": [],
+   "constructors": 15
+  },
+  {
+   "type": "Lane::Order",
+   "meaning": "branches",
+   "definitions": [
+    "Lane::compareStep"
+   ],
+   "constructors": 3
+  },
+  {
+   "type": "Run::Combine",
+   "meaning": "branches",
+   "definitions": [
+    "Run::combineCells"
+   ],
+   "constructors": 2
+  },
+  {
+   "type": "Run::Work",
+   "meaning": "branches",
+   "definitions": [
+    "Run::applyBlock",
+    "Run::finishOne"
+   ],
+   "constructors": 6
+  }
+ ],
+ "rows": [
+  {
+   "id": "Rule::Rule.columns",
+   "type": "Rule::Rule",
+   "constructor": "columns",
+   "fields": [
+    "(List Nat)"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Run::eval",
+     "calls": [
+      "Run::picked"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "columns"
+    ],
+    "lemmas": [],
+    "through": []
+   }
+  },
+  {
+   "id": "Rule::Rule.start",
+   "type": "Rule::Rule",
+   "constructor": "start",
+   "fields": [
+    "Kernel",
+    "(List Nat)"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Run::eval",
+     "calls": [
+      "Lane::firstAddress",
+      "Lane::topOf",
+      "Run::placed",
+      "Run::startLanes"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "start"
+    ],
+    "lemmas": [],
+    "through": []
+   }
+  },
+  {
+   "id": "Rule::Rule.foldN",
+   "type": "Rule::Rule",
+   "constructor": "foldN",
+   "fields": [
+    "Nat",
+    "Kernel",
+    "Nat"
+   ],
+   "operator": "fold_n",
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Run::eval",
+     "calls": [
+      "Run::column",
+      "Run::foldSweeps",
+      "Run::placed"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree"
+    ],
+    "through": [
+     "Run::activesIdles",
+     "Run::activesJoin",
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::joinAssoc",
+     "Run::joinNil",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Rule.settle",
+   "type": "Rule::Rule",
+   "constructor": "settle",
+   "fields": [
+    "Nat"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Run::eval",
+     "calls": [
+      "Run::column",
+      "Run::settleColumn"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "settle"
+    ],
+    "lemmas": [],
+    "through": []
+   }
+  },
+  {
+   "id": "Rule::Rule.resume",
+   "type": "Rule::Rule",
+   "constructor": "resume",
+   "fields": [
+    "Nat",
+    "Nat"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Run::eval",
+     "calls": [
+      "Run::column",
+      "Run::resumeColumn"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "resume"
+    ],
+    "lemmas": [],
+    "through": []
+   }
+  },
+  {
+   "id": "Rule::Rule.permute",
+   "type": "Rule::Rule",
+   "constructor": "permute",
+   "fields": [
+    "Nat",
+    "IndexMap"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Run::eval",
+     "calls": [
+      "Run::cellsOf",
+      "Run::noBlocks",
+      "Run::noStatics",
+      "Run::pickWorks",
+      "Run::stripAt"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "permute"
+    ],
+    "lemmas": [
+     "Run::stripAtWidthFree"
+    ],
+    "through": [
+     "Run::activesIdles",
+     "Run::activesJoin",
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::interchange",
+     "Run::joinAssoc",
+     "Run::joinNil",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Rule.scan",
+   "type": "Rule::Rule",
+   "constructor": "scan",
+   "fields": [
+    "Op2",
+    "Ty",
+    "Nat"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Run::eval",
+     "calls": [
+      "Run::column",
+      "Run::scanColumn"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "scan"
+    ],
+    "lemmas": [
+     "Run::scanColumnWidthFree"
+    ],
+    "through": [
+     "Run::activesIdles",
+     "Run::activesJoin",
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::interchange",
+     "Run::joinAssoc",
+     "Run::joinNil",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Rule.treeFold",
+   "type": "Rule::Rule",
+   "constructor": "treeFold",
+   "fields": [
+    "Op2",
+    "Ty",
+    "Nat"
+   ],
+   "operator": "tree_fold",
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Run::eval",
+     "calls": [
+      "Run::activeCells",
+      "Run::column",
+      "Run::treeColumn"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "treeFold"
+    ],
+    "lemmas": [
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::activesIdles",
+     "Run::activesJoin",
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::interchange",
+     "Run::joinAssoc",
+     "Run::joinNil",
+     "Run::levelWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Rule.firstAdmit",
+   "type": "Rule::Rule",
+   "constructor": "firstAdmit",
+   "fields": [
+    "Rule"
+   ],
+   "operator": "first_admit",
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Run::eval",
+     "calls": [
+      "Run::admits",
+      "Run::column",
+      "Run::eval",
+      "Run::firstOf",
+      "Run::maskCount",
+      "Run::treeColumn"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::activesIdles",
+     "Run::activesJoin",
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::interchange",
+     "Run::joinAssoc",
+     "Run::joinNil",
+     "Run::levelWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Rule.compose",
+   "type": "Rule::Rule",
+   "constructor": "compose",
+   "fields": [
+    "Rule",
+    "Rule"
+   ],
+   "operator": "compose",
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Run::eval",
+     "calls": [
+      "Run::eval",
+      "Run::maskFor"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "compose"
+    ],
+    "lemmas": [],
+    "through": []
+   }
+  },
+  {
+   "id": "Rule::Rule.parallel",
+   "type": "Rule::Rule",
+   "constructor": "parallel",
+   "fields": [
+    "Nat",
+    "Rule",
+    "Rule"
+   ],
+   "operator": "parallel_compose",
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Run::eval",
+     "calls": [
+      "Run::eval",
+      "Run::joinChannels",
+      "Run::leading",
+      "Run::trailing"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "parallel"
+    ],
+    "lemmas": [],
+    "through": []
+   }
+  },
+  {
+   "id": "Rule::Rule.product",
+   "type": "Rule::Rule",
+   "constructor": "product",
+   "fields": [
+    "Rule",
+    "Rule"
+   ],
+   "operator": "partition_product",
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Run::eval",
+     "calls": [
+      "Run::eval",
+      "Run::joinChannels"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "product"
+    ],
+    "lemmas": [],
+    "through": []
+   }
+  },
+  {
+   "id": "Rule::Rule.coproduct",
+   "type": "Rule::Rule",
+   "constructor": "coproduct",
+   "fields": [
+    "Nat",
+    "Rule",
+    "Rule"
+   ],
+   "operator": "partition_coproduct",
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Run::eval",
+     "calls": [
+      "Run::chooseChannels",
+      "Run::column",
+      "Run::eval",
+      "Run::tagged"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "coproduct"
+    ],
+    "lemmas": [],
+    "through": []
+   }
+  },
+  {
+   "id": "Rule::Stmt.unary",
+   "type": "Rule::Stmt",
+   "constructor": "unary",
+   "fields": [
+    "Nat",
+    "Op1",
+    "Ty",
+    "Operand"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::statement",
+     "calls": [
+      "Lane::unaryStep"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Stmt.binary",
+   "type": "Rule::Stmt",
+   "constructor": "binary",
+   "fields": [
+    "Nat",
+    "Op2",
+    "Ty",
+    "Operand",
+    "Operand"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::statement",
+     "calls": [
+      "Lane::binaryStep"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Stmt.ternary",
+   "type": "Rule::Stmt",
+   "constructor": "ternary",
+   "fields": [
+    "Nat",
+    "Op3",
+    "Ty",
+    "Operand",
+    "Operand",
+    "Operand"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::statement",
+     "calls": [
+      "Lane::ternaryStep"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Stmt.pick",
+   "type": "Rule::Stmt",
+   "constructor": "pick",
+   "fields": [
+    "Nat",
+    "Nat",
+    "Operand"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::statement",
+     "calls": [
+      "Lane::pickStep"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Stmt.lookup",
+   "type": "Rule::Stmt",
+   "constructor": "lookup",
+   "fields": [
+    "Nat",
+    "(List Value)",
+    "Operand"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::statement",
+     "calls": [
+      "Lane::lookupStep"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Stmt.allocate",
+   "type": "Rule::Stmt",
+   "constructor": "allocate",
+   "fields": [
+    "Nat",
+    "Operand",
+    "Operand"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::statement",
+     "calls": [
+      "Lane::allocateStep"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Stmt.free",
+   "type": "Rule::Stmt",
+   "constructor": "free",
+   "fields": [
+    "Operand"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::statement",
+     "calls": [
+      "Lane::freeStep"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Stmt.advance",
+   "type": "Rule::Stmt",
+   "constructor": "advance",
+   "fields": [
+    "Nat",
+    "Operand",
+    "Ty",
+    "Operand"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::statement",
+     "calls": [
+      "Lane::advanceStep"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Stmt.address",
+   "type": "Rule::Stmt",
+   "constructor": "address",
+   "fields": [
+    "Nat",
+    "Operand"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::statement",
+     "calls": [
+      "Lane::addressStep"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Stmt.withAddress",
+   "type": "Rule::Stmt",
+   "constructor": "withAddress",
+   "fields": [
+    "Nat",
+    "Operand",
+    "Operand"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::statement",
+     "calls": [
+      "Lane::withAddressStep"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Stmt.fromAddress",
+   "type": "Rule::Stmt",
+   "constructor": "fromAddress",
+   "fields": [
+    "Nat",
+    "Operand"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::statement",
+     "calls": [
+      "Lane::fromAddressStep"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Stmt.load",
+   "type": "Rule::Stmt",
+   "constructor": "load",
+   "fields": [
+    "Nat",
+    "Ty",
+    "Operand"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::statement",
+     "calls": [
+      "Lane::loadStep"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Stmt.store",
+   "type": "Rule::Stmt",
+   "constructor": "store",
+   "fields": [
+    "Ty",
+    "Operand",
+    "Operand"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::statement",
+     "calls": [
+      "Lane::storeStep"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Stmt.copy",
+   "type": "Rule::Stmt",
+   "constructor": "copy",
+   "fields": [
+    "Operand",
+    "Operand",
+    "Operand"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::statement",
+     "calls": [
+      "Lane::copyStep"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Stmt.fill",
+   "type": "Rule::Stmt",
+   "constructor": "fill",
+   "fields": [
+    "Operand",
+    "Operand",
+    "Operand"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::statement",
+     "calls": [
+      "Lane::fillStep"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Stmt.compare",
+   "type": "Rule::Stmt",
+   "constructor": "compare",
+   "fields": [
+    "Nat",
+    "Ty",
+    "Operand",
+    "Operand",
+    "Operand"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::statement",
+     "calls": [
+      "Lane::compareStep"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Stmt.caught",
+   "type": "Rule::Stmt",
+   "constructor": "caught",
+   "fields": [
+    "Nat"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::statement",
+     "calls": [
+      "Lane::caughtStep"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Term.goto",
+   "type": "Rule::Term",
+   "constructor": "goto",
+   "fields": [
+    "Nat"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::terminate",
+     "calls": [
+      "Lane::jump"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Term.branch",
+   "type": "Rule::Term",
+   "constructor": "branch",
+   "fields": [
+    "Operand",
+    "Nat",
+    "Nat"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::terminate",
+     "calls": [
+      "Lane::fault",
+      "Lane::jump",
+      "Lane::wordOperand"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Term.switch",
+   "type": "Rule::Term",
+   "constructor": "switch",
+   "fields": [
+    "Operand",
+    "(List Arm)",
+    "Nat"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::terminate",
+     "calls": [
+      "Lane::armTarget",
+      "Lane::fault",
+      "Lane::jump",
+      "Lane::wordOperand"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Term.call",
+   "type": "Rule::Term",
+   "constructor": "call",
+   "fields": [
+    "Nat",
+    "(List Operand)",
+    "Nat",
+    "Nat",
+    "Unwind"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::terminate",
+     "calls": [
+      "Lane::enter"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Term.dispatch",
+   "type": "Rule::Term",
+   "constructor": "dispatch",
+   "fields": [
+    "Operand",
+    "(List Nat)",
+    "(List Operand)",
+    "Nat",
+    "Nat",
+    "Unwind"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::terminate",
+     "calls": [
+      "Lane::candidateAt",
+      "Lane::enter",
+      "Lane::fault",
+      "Lane::wordOperand"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Term.effect",
+   "type": "Rule::Term",
+   "constructor": "effect",
+   "fields": [
+    "String",
+    "(List Operand)",
+    "Nat",
+    "Nat"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::terminate",
+     "calls": [
+      "Lane::fault",
+      "Lane::operands",
+      "Lane::withStatus"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Term.return",
+   "type": "Rule::Term",
+   "constructor": "return",
+   "fields": [
+    "Operand"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::terminate",
+     "calls": [
+      "Lane::leave"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Term.raise",
+   "type": "Rule::Term",
+   "constructor": "raise",
+   "fields": [
+    "Operand"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::terminate",
+     "calls": [
+      "Lane::fault",
+      "Lane::operand",
+      "Lane::unwindFrames"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Term.resumeUnwind",
+   "type": "Rule::Term",
+   "constructor": "resumeUnwind",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::terminate",
+     "calls": [
+      "Lane::fault",
+      "Lane::unwindFrames"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Term.unreachable",
+   "type": "Rule::Term",
+   "constructor": "unreachable",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::terminate",
+     "calls": [
+      "Lane::fault"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Unwind.continue",
+   "type": "Rule::Unwind",
+   "constructor": "continue",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::unwindFrames",
+     "calls": [
+      "Lane::unwindFrames"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Unwind.cleanup",
+   "type": "Rule::Unwind",
+   "constructor": "cleanup",
+   "fields": [
+    "Nat"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::unwindFrames",
+     "calls": []
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Unwind.terminate",
+   "type": "Rule::Unwind",
+   "constructor": "terminate",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::unwindFrames",
+     "calls": [
+      "Lane::fault",
+      "Lane::withRaising"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Unwind.unreachable",
+   "type": "Rule::Unwind",
+   "constructor": "unreachable",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::unwindFrames",
+     "calls": [
+      "Lane::fault",
+      "Lane::withRaising"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op1.not",
+   "type": "Rule::Op1",
+   "constructor": "not",
+   "fields": [],
+   "operator": null,
+   "primitives": [
+    "bnot"
+   ],
+   "semantics": [
+    {
+     "definition": "Ops::unaryWord",
+     "calls": [
+      "Ops::wordUnary"
+     ]
+    },
+    {
+     "definition": "Ops::intUnary",
+     "calls": [
+      "Ops::allOnes"
+     ]
+    },
+    {
+     "definition": "Ops::floatUnary",
+     "calls": [
+      "Ops::floatWidth",
+      "Ops::intUnary"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::pointerUnary",
+    "Lane::unaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op1.neg",
+   "type": "Rule::Op1",
+   "constructor": "neg",
+   "fields": [],
+   "operator": null,
+   "primitives": [
+    "neg"
+   ],
+   "semantics": [
+    {
+     "definition": "Ops::unaryWord",
+     "calls": [
+      "Ops::wordUnary"
+     ]
+    },
+    {
+     "definition": "Ops::intUnary",
+     "calls": [
+      "UorXCore.Bits::pow2",
+      "UorXCore.Bits::wrapBits"
+     ]
+    },
+    {
+     "definition": "Ops::floatUnary",
+     "calls": [
+      "UorXCore.Float::floatNeg"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::pointerUnary",
+    "Lane::unaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op1.abs",
+   "type": "Rule::Op1",
+   "constructor": "abs",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::unaryWord",
+     "calls": [
+      "Ops::wordUnary"
+     ]
+    },
+    {
+     "definition": "Ops::intUnary",
+     "calls": [
+      "UorXCore.Bits::pow2",
+      "UorXCore.Bits::signBit",
+      "UorXCore.Bits::wrapBits"
+     ]
+    },
+    {
+     "definition": "Ops::floatUnary",
+     "calls": [
+      "UorXCore.Float::floatAbs"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::pointerUnary",
+    "Lane::unaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op1.popcount",
+   "type": "Rule::Op1",
+   "constructor": "popcount",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::unaryWord",
+     "calls": [
+      "Ops::wordUnary"
+     ]
+    },
+    {
+     "definition": "Ops::intUnary",
+     "calls": [
+      "Ops::countOnes"
+     ]
+    },
+    {
+     "definition": "Ops::floatUnary",
+     "calls": [
+      "Ops::floatWidth",
+      "Ops::intUnary"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::pointerUnary",
+    "Lane::unaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op1.leadingZeros",
+   "type": "Rule::Op1",
+   "constructor": "leadingZeros",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::unaryWord",
+     "calls": [
+      "Ops::wordUnary"
+     ]
+    },
+    {
+     "definition": "Ops::intUnary",
+     "calls": [
+      "Ops::countLeading"
+     ]
+    },
+    {
+     "definition": "Ops::floatUnary",
+     "calls": [
+      "Ops::floatWidth",
+      "Ops::intUnary"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::pointerUnary",
+    "Lane::unaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op1.trailingZeros",
+   "type": "Rule::Op1",
+   "constructor": "trailingZeros",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::unaryWord",
+     "calls": [
+      "Ops::wordUnary"
+     ]
+    },
+    {
+     "definition": "Ops::intUnary",
+     "calls": [
+      "Ops::countTrailing"
+     ]
+    },
+    {
+     "definition": "Ops::floatUnary",
+     "calls": [
+      "Ops::floatWidth",
+      "Ops::intUnary"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::pointerUnary",
+    "Lane::unaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op1.swapBytes",
+   "type": "Rule::Op1",
+   "constructor": "swapBytes",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::unaryWord",
+     "calls": [
+      "Ops::wordUnary"
+     ]
+    },
+    {
+     "definition": "Ops::intUnary",
+     "calls": [
+      "Ops::bytesFor",
+      "Ops::reverseBytes"
+     ]
+    },
+    {
+     "definition": "Ops::floatUnary",
+     "calls": [
+      "Ops::floatWidth",
+      "Ops::intUnary"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::pointerUnary",
+    "Lane::unaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op1.reverseBits",
+   "type": "Rule::Op1",
+   "constructor": "reverseBits",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::unaryWord",
+     "calls": [
+      "Ops::wordUnary"
+     ]
+    },
+    {
+     "definition": "Ops::intUnary",
+     "calls": [
+      "Ops::reverseLow"
+     ]
+    },
+    {
+     "definition": "Ops::floatUnary",
+     "calls": [
+      "Ops::floatWidth",
+      "Ops::intUnary"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::pointerUnary",
+    "Lane::unaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op1.sqrt",
+   "type": "Rule::Op1",
+   "constructor": "sqrt",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::unaryWord",
+     "calls": [
+      "Ops::wordUnary"
+     ]
+    },
+    {
+     "definition": "Ops::intUnary",
+     "calls": []
+    },
+    {
+     "definition": "Ops::floatUnary",
+     "calls": [
+      "Ops::canonical",
+      "UorXCore.Float::floatSqrt"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::pointerUnary",
+    "Lane::unaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op1.ceil",
+   "type": "Rule::Op1",
+   "constructor": "ceil",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::unaryWord",
+     "calls": [
+      "Ops::wordUnary"
+     ]
+    },
+    {
+     "definition": "Ops::intUnary",
+     "calls": []
+    },
+    {
+     "definition": "Ops::floatUnary",
+     "calls": [
+      "Ops::canonical",
+      "UorXCore.Float::floatCeil"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::pointerUnary",
+    "Lane::unaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op1.floor",
+   "type": "Rule::Op1",
+   "constructor": "floor",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::unaryWord",
+     "calls": [
+      "Ops::wordUnary"
+     ]
+    },
+    {
+     "definition": "Ops::intUnary",
+     "calls": []
+    },
+    {
+     "definition": "Ops::floatUnary",
+     "calls": [
+      "Ops::canonical",
+      "UorXCore.Float::floatFloor"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::pointerUnary",
+    "Lane::unaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op1.trunc",
+   "type": "Rule::Op1",
+   "constructor": "trunc",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::unaryWord",
+     "calls": [
+      "Ops::wordUnary"
+     ]
+    },
+    {
+     "definition": "Ops::intUnary",
+     "calls": []
+    },
+    {
+     "definition": "Ops::floatUnary",
+     "calls": [
+      "Ops::canonical",
+      "UorXCore.Float::floatTrunc"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::pointerUnary",
+    "Lane::unaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op1.nearest",
+   "type": "Rule::Op1",
+   "constructor": "nearest",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::unaryWord",
+     "calls": [
+      "Ops::wordUnary"
+     ]
+    },
+    {
+     "definition": "Ops::intUnary",
+     "calls": []
+    },
+    {
+     "definition": "Ops::floatUnary",
+     "calls": [
+      "Ops::canonical",
+      "UorXCore.Float::floatRoundTiesEven"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::pointerUnary",
+    "Lane::unaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op1.convert",
+   "type": "Rule::Op1",
+   "constructor": "convert",
+   "fields": [
+    "Ty"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::unaryWord",
+     "calls": [
+      "Ops::convertWord"
+     ]
+    },
+    {
+     "definition": "Ops::intUnary",
+     "calls": []
+    },
+    {
+     "definition": "Ops::floatUnary",
+     "calls": []
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::pointerUnary",
+    "Lane::unaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op1.bitcast",
+   "type": "Rule::Op1",
+   "constructor": "bitcast",
+   "fields": [
+    "Ty"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::unaryWord",
+     "calls": [
+      "Ops::bitsOf",
+      "UorXCore.Bits::wrapBits"
+     ]
+    },
+    {
+     "definition": "Ops::intUnary",
+     "calls": []
+    },
+    {
+     "definition": "Ops::floatUnary",
+     "calls": []
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::pointerUnary",
+    "Lane::unaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.add",
+   "type": "Rule::Op2",
+   "constructor": "add",
+   "fields": [],
+   "operator": null,
+   "primitives": [
+    "add"
+   ],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": [
+      "UorXCore.Bits::wrapBits"
+     ]
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": [
+      "Ops::canonical",
+      "UorXCore.Float::floatAdd"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.sub",
+   "type": "Rule::Op2",
+   "constructor": "sub",
+   "fields": [],
+   "operator": null,
+   "primitives": [
+    "sub"
+   ],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": [
+      "UorXCore.Bits::pow2",
+      "UorXCore.Bits::wrapBits"
+     ]
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": [
+      "Ops::canonical",
+      "UorXCore.Float::floatSub"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.mul",
+   "type": "Rule::Op2",
+   "constructor": "mul",
+   "fields": [],
+   "operator": null,
+   "primitives": [
+    "mul"
+   ],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": [
+      "UorXCore.Bits::wrapBits"
+     ]
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": [
+      "Ops::canonical",
+      "UorXCore.Float::floatMul"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.div",
+   "type": "Rule::Op2",
+   "constructor": "div",
+   "fields": [],
+   "operator": null,
+   "primitives": [
+    "div"
+   ],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": [
+      "Ops::allOnes",
+      "Ops::intOf",
+      "UorXCore.Bits::reprOf",
+      "UorXCore.Bits::signedQuotient"
+     ]
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": [
+      "Ops::canonical",
+      "UorXCore.Float::floatDiv"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.rem",
+   "type": "Rule::Op2",
+   "constructor": "rem",
+   "fields": [],
+   "operator": null,
+   "primitives": [
+    "mod"
+   ],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": [
+      "Ops::intOf",
+      "UorXCore.Bits::reprOf",
+      "UorXCore.Bits::signedRemainder"
+     ]
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": [
+      "Ops::canonical",
+      "UorXCore.Float::floatRem"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.min",
+   "type": "Rule::Op2",
+   "constructor": "min",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": [
+      "UorXCore.Bits::reprLess"
+     ]
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": [
+      "Ops::canonical",
+      "UorXCore.Float::floatMinimum"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.max",
+   "type": "Rule::Op2",
+   "constructor": "max",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": [
+      "UorXCore.Bits::reprLess"
+     ]
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": [
+      "Ops::canonical",
+      "UorXCore.Float::floatMaximum"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.and",
+   "type": "Rule::Op2",
+   "constructor": "and",
+   "fields": [],
+   "operator": null,
+   "primitives": [
+    "and"
+   ],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": [
+      "UorXCore.Bits::bitsAnd"
+     ]
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": [
+      "Ops::floatWidth",
+      "Ops::intBinary"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.or",
+   "type": "Rule::Op2",
+   "constructor": "or",
+   "fields": [],
+   "operator": null,
+   "primitives": [
+    "or"
+   ],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": [
+      "UorXCore.Bits::bitsOr"
+     ]
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": [
+      "Ops::floatWidth",
+      "Ops::intBinary"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.xor",
+   "type": "Rule::Op2",
+   "constructor": "xor",
+   "fields": [],
+   "operator": null,
+   "primitives": [
+    "xor"
+   ],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": [
+      "UorXCore.Bits::bitsXor"
+     ]
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": [
+      "Ops::floatWidth",
+      "Ops::intBinary"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.shl",
+   "type": "Rule::Op2",
+   "constructor": "shl",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": [
+      "Ops::amountOf",
+      "UorXCore.Bits::pow2",
+      "UorXCore.Bits::wrapBits"
+     ]
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": [
+      "Ops::floatWidth",
+      "Ops::intBinary"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.shr",
+   "type": "Rule::Op2",
+   "constructor": "shr",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": [
+      "Ops::amountOf",
+      "UorXCore.Bits::shiftRight"
+     ]
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": [
+      "Ops::floatWidth",
+      "Ops::intBinary"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.rotl",
+   "type": "Rule::Op2",
+   "constructor": "rotl",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": [
+      "Ops::amountOf",
+      "Ops::rotateLeft"
+     ]
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": [
+      "Ops::floatWidth",
+      "Ops::intBinary"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.rotr",
+   "type": "Rule::Op2",
+   "constructor": "rotr",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": [
+      "Ops::amountOf",
+      "Ops::rotateLeft"
+     ]
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": [
+      "Ops::floatWidth",
+      "Ops::intBinary"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.copySign",
+   "type": "Rule::Op2",
+   "constructor": "copySign",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": []
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": [
+      "UorXCore.Float::floatCopySign"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.eq",
+   "type": "Rule::Op2",
+   "constructor": "eq",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": [
+      "Ops::truth"
+     ]
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": [
+      "Ops::truth",
+      "UorXCore.Float::floatEq"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.ne",
+   "type": "Rule::Op2",
+   "constructor": "ne",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": [
+      "Ops::truth"
+     ]
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": [
+      "Ops::truth",
+      "UorXCore.Float::floatEq"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.lt",
+   "type": "Rule::Op2",
+   "constructor": "lt",
+   "fields": [],
+   "operator": null,
+   "primitives": [
+    "lt"
+   ],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": [
+      "Ops::truth",
+      "UorXCore.Bits::reprLess"
+     ]
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": [
+      "Ops::truth",
+      "UorXCore.Float::floatLt"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.le",
+   "type": "Rule::Op2",
+   "constructor": "le",
+   "fields": [],
+   "operator": null,
+   "primitives": [
+    "le"
+   ],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": [
+      "Ops::truth",
+      "UorXCore.Bits::reprAtMost"
+     ]
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": [
+      "Ops::truth",
+      "UorXCore.Float::floatLe"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.gt",
+   "type": "Rule::Op2",
+   "constructor": "gt",
+   "fields": [],
+   "operator": null,
+   "primitives": [
+    "gt"
+   ],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": [
+      "Ops::truth",
+      "UorXCore.Bits::reprLess"
+     ]
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": [
+      "Ops::truth",
+      "UorXCore.Float::floatGt"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.ge",
+   "type": "Rule::Op2",
+   "constructor": "ge",
+   "fields": [],
+   "operator": null,
+   "primitives": [
+    "ge"
+   ],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": [
+      "Ops::truth",
+      "UorXCore.Bits::reprAtMost"
+     ]
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": [
+      "Ops::truth",
+      "UorXCore.Float::floatGe"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.cmp",
+   "type": "Rule::Op2",
+   "constructor": "cmp",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": [
+      "Ops::ordering",
+      "UorXCore.Bits::reprLess"
+     ]
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": [
+      "Ops::floatWidth",
+      "Ops::ordering",
+      "UorXCore.Float::floatBelow"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.addOverflows",
+   "type": "Rule::Op2",
+   "constructor": "addOverflows",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": [
+      "Ops::intOf",
+      "Ops::truth",
+      "UorXCore.Bits::fitsIn",
+      "UorXCore.Bits::pow2",
+      "UorXCore.Bits::signedAdd"
+     ]
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": []
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.subOverflows",
+   "type": "Rule::Op2",
+   "constructor": "subOverflows",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": [
+      "Ops::intOf",
+      "Ops::truth",
+      "UorXCore.Bits::fitsIn",
+      "UorXCore.Bits::signedAdd",
+      "UorXCore.Bits::signedNegate"
+     ]
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": []
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.mulOverflows",
+   "type": "Rule::Op2",
+   "constructor": "mulOverflows",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": [
+      "Ops::intOf",
+      "Ops::truth",
+      "UorXCore.Bits::fitsIn",
+      "UorXCore.Bits::pow2",
+      "UorXCore.Bits::signedMultiply"
+     ]
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": []
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op3.fma",
+   "type": "Rule::Op3",
+   "constructor": "fma",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::ternaryStep",
+     "calls": [
+      "Lane::fault",
+      "Lane::settleWord",
+      "Lane::wordOperand",
+      "Ops::wordFma"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op3.select",
+   "type": "Rule::Op3",
+   "constructor": "select",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::ternaryStep",
+     "calls": [
+      "Lane::assign",
+      "Lane::fault",
+      "Lane::operand",
+      "Lane::wordOperand"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Ty.integer",
+   "type": "Rule::Ty",
+   "constructor": "integer",
+   "fields": [
+    "Nat",
+    "Bool"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::bitsOf",
+     "calls": []
+    },
+    {
+     "definition": "Ops::wordBinary",
+     "calls": [
+      "Ops::intBinary"
+     ]
+    },
+    {
+     "definition": "Lane::decodeValue",
+     "calls": [
+      "Lane::wordOf",
+      "Lane::wordValue"
+     ]
+    },
+    {
+     "definition": "Lane::encodeValue",
+     "calls": [
+      "Lane::wordBytes",
+      "Ops::bitsOf",
+      "Ops::bytesFor"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::advanceStep",
+    "Lane::pointerTo",
+    "Lane::unaryStep",
+    "Ops::convertWord",
+    "Ops::unaryWord",
+    "Ops::wordFma",
+    "Ops::wordUnary"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Ty.float",
+   "type": "Rule::Ty",
+   "constructor": "float",
+   "fields": [
+    "Nat",
+    "Nat"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::bitsOf",
+     "calls": [
+      "Ops::floatWidth"
+     ]
+    },
+    {
+     "definition": "Ops::wordBinary",
+     "calls": [
+      "Ops::floatBinary"
+     ]
+    },
+    {
+     "definition": "Lane::decodeValue",
+     "calls": [
+      "Lane::wordOf",
+      "Lane::wordValue"
+     ]
+    },
+    {
+     "definition": "Lane::encodeValue",
+     "calls": [
+      "Lane::wordBytes",
+      "Ops::bitsOf",
+      "Ops::bytesFor"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::advanceStep",
+    "Lane::pointerTo",
+    "Lane::unaryStep",
+    "Ops::convertWord",
+    "Ops::unaryWord",
+    "Ops::wordFma",
+    "Ops::wordUnary"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Ty.boolean",
+   "type": "Rule::Ty",
+   "constructor": "boolean",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::bitsOf",
+     "calls": []
+    },
+    {
+     "definition": "Ops::wordBinary",
+     "calls": [
+      "Ops::bitsOf",
+      "Ops::intBinary"
+     ]
+    },
+    {
+     "definition": "Lane::decodeValue",
+     "calls": [
+      "Lane::wordOf",
+      "Lane::wordValue"
+     ]
+    },
+    {
+     "definition": "Lane::encodeValue",
+     "calls": [
+      "Lane::wordBytes",
+      "Ops::bitsOf",
+      "Ops::bytesFor"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::advanceStep",
+    "Lane::pointerTo",
+    "Lane::unaryStep",
+    "Ops::convertWord",
+    "Ops::unaryWord",
+    "Ops::wordFma",
+    "Ops::wordUnary"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Ty.address",
+   "type": "Rule::Ty",
+   "constructor": "address",
+   "fields": [
+    "Nat"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Ops::bitsOf",
+     "calls": [
+      "Ops::byteBits"
+     ]
+    },
+    {
+     "definition": "Ops::wordBinary",
+     "calls": []
+    },
+    {
+     "definition": "Lane::decodeValue",
+     "calls": [
+      "Lane::piecesOf",
+      "Lane::wordOf"
+     ]
+    },
+    {
+     "definition": "Lane::encodeValue",
+     "calls": []
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::advanceStep",
+    "Lane::pointerTo",
+    "Lane::unaryStep",
+    "Ops::convertWord",
+    "Ops::unaryWord",
+    "Ops::wordFma",
+    "Ops::wordUnary"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Operand.register",
+   "type": "Rule::Operand",
+   "constructor": "register",
+   "fields": [
+    "Nat"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::operand",
+     "calls": [
+      "Lane::getAt"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Operand.constant",
+   "type": "Rule::Operand",
+   "constructor": "constant",
+   "fields": [
+    "Value"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::operand",
+     "calls": []
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Operand.lane",
+   "type": "Rule::Operand",
+   "constructor": "lane",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::operand",
+     "calls": []
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::IndexMap.affine",
+   "type": "Rule::IndexMap",
+   "constructor": "affine",
+   "fields": [
+    "Nat",
+    "Nat"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Run::pickWork",
+     "calls": []
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "permute"
+    ],
+    "lemmas": [],
+    "through": []
+   }
+  },
+  {
+   "id": "Rule::IndexMap.gather",
+   "type": "Rule::IndexMap",
+   "constructor": "gather",
+   "fields": [
+    "Nat"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Run::pickWork",
+     "calls": [
+      "Lane::readCell",
+      "Run::failed"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "permute"
+    ],
+    "lemmas": [],
+    "through": []
+   }
+  },
+  {
+   "id": "Rule::Status.running",
+   "type": "Rule::Status",
+   "constructor": "running",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::isRunning",
+     "calls": []
+    },
+    {
+     "definition": "Lane::answer",
+     "calls": []
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Run::settleCell"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "resume",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Status.waiting",
+   "type": "Rule::Status",
+   "constructor": "waiting",
+   "fields": [
+    "String",
+    "(List Value)",
+    "Nat",
+    "Nat"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::isRunning",
+     "calls": []
+    },
+    {
+     "definition": "Lane::answer",
+     "calls": [
+      "Lane::setAt"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Run::settleCell"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "resume",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Status.done",
+   "type": "Rule::Status",
+   "constructor": "done",
+   "fields": [
+    "Outcome"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::isRunning",
+     "calls": []
+    },
+    {
+     "definition": "Lane::answer",
+     "calls": []
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Run::settleCell"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "resume",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Cell.outcome",
+   "type": "Rule::Cell",
+   "constructor": "outcome",
+   "fields": [
+    "Outcome"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Run::laneWork",
+     "calls": []
+    },
+    {
+     "definition": "Run::settleCell",
+     "calls": []
+    },
+    {
+     "definition": "Run::resumeCell",
+     "calls": []
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::pickStep",
+    "Run::admits",
+    "Run::argValues",
+    "Run::chooseCell",
+    "Run::combineCells",
+    "Run::isExhausted",
+    "Run::pickWork",
+    "Run::tagged"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "settle",
+     "resume"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree"
+    ],
+    "through": [
+     "Run::foldSweepsWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Cell.lane",
+   "type": "Rule::Cell",
+   "constructor": "lane",
+   "fields": [
+    "State"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Run::laneWork",
+     "calls": []
+    },
+    {
+     "definition": "Run::settleCell",
+     "calls": []
+    },
+    {
+     "definition": "Run::resumeCell",
+     "calls": [
+      "Lane::answer",
+      "Lane::withStatus"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::pickStep",
+    "Run::admits",
+    "Run::argValues",
+    "Run::chooseCell",
+    "Run::combineCells",
+    "Run::isExhausted",
+    "Run::pickWork",
+    "Run::tagged"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "settle",
+     "resume"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree"
+    ],
+    "through": [
+     "Run::foldSweepsWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Value.word",
+   "type": "Rule::Value",
+   "constructor": "word",
+   "fields": [
+    "Nat"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::wordOperand",
+     "calls": []
+    },
+    {
+     "definition": "Lane::pointerOperand",
+     "calls": []
+    },
+    {
+     "definition": "Lane::encodeValue",
+     "calls": [
+      "Lane::wordBytes",
+      "Ops::bitsOf",
+      "Ops::bytesFor"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::addressOf",
+    "Lane::advanceStep",
+    "Lane::resolve",
+    "Lane::unaryStep",
+    "Lane::withAddressStep",
+    "Run::admits",
+    "Run::chooseCell",
+    "Run::combineValues",
+    "Run::isExhausted",
+    "Run::pickWork",
+    "Run::tagged"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Value.pointer",
+   "type": "Rule::Value",
+   "constructor": "pointer",
+   "fields": [
+    "Nat",
+    "Nat"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::wordOperand",
+     "calls": []
+    },
+    {
+     "definition": "Lane::pointerOperand",
+     "calls": []
+    },
+    {
+     "definition": "Lane::encodeValue",
+     "calls": [
+      "Lane::pointerBytes"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::addressOf",
+    "Lane::advanceStep",
+    "Lane::resolve",
+    "Lane::unaryStep",
+    "Lane::withAddressStep",
+    "Run::admits",
+    "Run::chooseCell",
+    "Run::combineValues",
+    "Run::isExhausted",
+    "Run::pickWork",
+    "Run::tagged"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Value.loose",
+   "type": "Rule::Value",
+   "constructor": "loose",
+   "fields": [
+    "Nat"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::wordOperand",
+     "calls": []
+    },
+    {
+     "definition": "Lane::pointerOperand",
+     "calls": []
+    },
+    {
+     "definition": "Lane::encodeValue",
+     "calls": [
+      "Lane::wordBytes"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::addressOf",
+    "Lane::advanceStep",
+    "Lane::resolve",
+    "Lane::unaryStep",
+    "Lane::withAddressStep",
+    "Run::admits",
+    "Run::chooseCell",
+    "Run::combineValues",
+    "Run::isExhausted",
+    "Run::pickWork",
+    "Run::tagged"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Byte.plain",
+   "type": "Rule::Byte",
+   "constructor": "plain",
+   "fields": [
+    "Nat"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::decodeValue",
+     "calls": [
+      "Lane::wordOf"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::orderBytes",
+    "Lane::piecesOf",
+    "Lane::wordOf"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Byte.piece",
+   "type": "Rule::Byte",
+   "constructor": "piece",
+   "fields": [
+    "Nat",
+    "Nat",
+    "Nat"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::decodeValue",
+     "calls": [
+      "Lane::piecesOf"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::orderBytes",
+    "Lane::piecesOf",
+    "Lane::wordOf"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Byte.uninit",
+   "type": "Rule::Byte",
+   "constructor": "uninit",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::decodeValue",
+     "calls": []
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::orderBytes",
+    "Lane::piecesOf",
+    "Lane::wordOf"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Outcome.ok",
+   "type": "Rule::Outcome",
+   "constructor": "ok",
+   "fields": [
+    "Value"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [],
+   "made": [
+    "Lane::leave",
+    "Run::admits",
+    "Run::combineValues",
+    "Run::firstOf",
+    "Run::pad"
+   ],
+   "alsoBranchedBy": [
+    "Lane::pickStep",
+    "Run::admits",
+    "Run::argValues",
+    "Run::chooseCell",
+    "Run::combineCells",
+    "Run::isExhausted",
+    "Run::pickWork",
+    "Run::resumeCell",
+    "Run::tagged"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "start",
+     "foldN",
+     "settle",
+     "resume",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit",
+     "coproduct"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Outcome.raised",
+   "type": "Rule::Outcome",
+   "constructor": "raised",
+   "fields": [
+    "Value"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [],
+   "made": [
+    "Lane::pickStep",
+    "Lane::unwindFrames"
+   ],
+   "alsoBranchedBy": [
+    "Lane::pickStep",
+    "Run::admits",
+    "Run::argValues",
+    "Run::chooseCell",
+    "Run::combineCells",
+    "Run::isExhausted",
+    "Run::pickWork",
+    "Run::resumeCell",
+    "Run::tagged"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Outcome.faulted",
+   "type": "Rule::Outcome",
+   "constructor": "faulted",
+   "fields": [
+    "Fault"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [],
+   "made": [
+    "Lane::fault",
+    "Lane::readCell",
+    "Run::argValues",
+    "Run::failed"
+   ],
+   "alsoBranchedBy": [
+    "Lane::pickStep",
+    "Run::admits",
+    "Run::argValues",
+    "Run::chooseCell",
+    "Run::combineCells",
+    "Run::isExhausted",
+    "Run::pickWork",
+    "Run::resumeCell",
+    "Run::tagged"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "start",
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit",
+     "coproduct"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Fault.unreachable",
+   "type": "Rule::Fault",
+   "constructor": "unreachable",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [],
+   "made": [
+    "Lane::terminate",
+    "Lane::unwindFrames",
+    "Run::cellOf"
+   ],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Fault.noBlock",
+   "type": "Rule::Fault",
+   "constructor": "noBlock",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [],
+   "made": [
+    "Run::finishOne"
+   ],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Fault.noRegister",
+   "type": "Rule::Fault",
+   "constructor": "noRegister",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [],
+   "made": [
+    "Lane::enter",
+    "Lane::leave",
+    "Lane::pointerOperand",
+    "Lane::terminate",
+    "Lane::ternaryStep",
+    "Lane::valueOperand",
+    "Lane::wordOperand"
+   ],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Fault.noChannel",
+   "type": "Rule::Fault",
+   "constructor": "noChannel",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [],
+   "made": [
+    "Lane::readCell"
+   ],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "start",
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Fault.noCandidate",
+   "type": "Rule::Fault",
+   "constructor": "noCandidate",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [],
+   "made": [
+    "Lane::terminate"
+   ],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Fault.noAllocation",
+   "type": "Rule::Fault",
+   "constructor": "noAllocation",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [],
+   "made": [
+    "Lane::addressOf",
+    "Lane::allocationAt",
+    "Lane::freeStep",
+    "Lane::pointerOperand",
+    "Lane::writeAt"
+   ],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Fault.outOfBounds",
+   "type": "Rule::Fault",
+   "constructor": "outOfBounds",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [],
+   "made": [
+    "Lane::advanceStep",
+    "Lane::freeStep",
+    "Lane::readAt",
+    "Lane::readCell",
+    "Lane::writeAt",
+    "Run::runNodes"
+   ],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "start",
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Fault.notAWord",
+   "type": "Rule::Fault",
+   "constructor": "notAWord",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [],
+   "made": [
+    "Lane::advanceStep",
+    "Lane::pickStep",
+    "Lane::pointerTo",
+    "Lane::pointerUnary",
+    "Lane::settleWord",
+    "Lane::storeStep",
+    "Lane::wordOperand",
+    "Run::admits",
+    "Run::argValues",
+    "Run::chooseCell",
+    "Run::combineCells",
+    "Run::combineValues",
+    "Run::pickWork"
+   ],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "start",
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit",
+     "coproduct"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Fault.notAPointer",
+   "type": "Rule::Fault",
+   "constructor": "notAPointer",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [],
+   "made": [
+    "Lane::addressOf",
+    "Lane::advanceStep",
+    "Lane::decodeValue",
+    "Lane::pointerOperand",
+    "Lane::withAddressStep"
+   ],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Fault.exposedAddress",
+   "type": "Rule::Fault",
+   "constructor": "exposedAddress",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [],
+   "made": [
+    "Lane::orderBytes",
+    "Lane::wordOf"
+   ],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Fault.uninitialized",
+   "type": "Rule::Fault",
+   "constructor": "uninitialized",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [],
+   "made": [
+    "Lane::decodeValue",
+    "Lane::orderBytes",
+    "Lane::wordOf"
+   ],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Fault.readOnly",
+   "type": "Rule::Fault",
+   "constructor": "readOnly",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [],
+   "made": [
+    "Lane::writable"
+   ],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Fault.freed",
+   "type": "Rule::Fault",
+   "constructor": "freed",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [],
+   "made": [
+    "Lane::allocationAt"
+   ],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Fault.terminated",
+   "type": "Rule::Fault",
+   "constructor": "terminated",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [],
+   "made": [
+    "Lane::unwindFrames"
+   ],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Fault.notUnwinding",
+   "type": "Rule::Fault",
+   "constructor": "notUnwinding",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [],
+   "made": [
+    "Lane::caughtStep",
+    "Lane::terminate"
+   ],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Lane::Order.less",
+   "type": "Lane::Order",
+   "constructor": "less",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::compareStep",
+     "calls": [
+      "Ops::allOnes",
+      "Ops::bitsOf"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Lane::Order.same",
+   "type": "Lane::Order",
+   "constructor": "same",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::compareStep",
+     "calls": []
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Lane::Order.greater",
+   "type": "Lane::Order",
+   "constructor": "greater",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Lane::compareStep",
+     "calls": []
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Run::Combine.by",
+   "type": "Run::Combine",
+   "constructor": "by",
+   "fields": [
+    "Rule::Op2",
+    "Rule::Ty"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Run::combineCells",
+     "calls": [
+      "Run::combineValues",
+      "Run::failed"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Run::Combine.earliest",
+   "type": "Run::Combine",
+   "constructor": "earliest",
+   "fields": [
+    "Nat"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Run::combineCells",
+     "calls": [
+      "Run::isExhausted"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Run::Work.lane",
+   "type": "Run::Work",
+   "constructor": "lane",
+   "fields": [
+    "Nat",
+    "Rule::State"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Run::applyBlock",
+     "calls": [
+      "Lane::isRunning",
+      "Lane::runBlock"
+     ]
+    },
+    {
+     "definition": "Run::finishOne",
+     "calls": [
+      "Lane::fault",
+      "Lane::isRunning"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Run::activeMask",
+    "Run::cellOf",
+    "Run::keep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Run::Work.pair",
+   "type": "Run::Work",
+   "constructor": "pair",
+   "fields": [
+    "Combine",
+    "Rule::Cell",
+    "Rule::Cell"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Run::applyBlock",
+     "calls": []
+    },
+    {
+     "definition": "Run::finishOne",
+     "calls": [
+      "Run::combineCells"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Run::activeMask",
+    "Run::cellOf",
+    "Run::keep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Run::Work.fold",
+   "type": "Run::Work",
+   "constructor": "fold",
+   "fields": [
+    "Combine",
+    "(List Rule::Cell)"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Run::applyBlock",
+     "calls": []
+    },
+    {
+     "definition": "Run::finishOne",
+     "calls": [
+      "Run::foldRight"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Run::activeMask",
+    "Run::cellOf",
+    "Run::keep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Run::Work.pick",
+   "type": "Run::Work",
+   "constructor": "pick",
+   "fields": [
+    "Nat",
+    "Nat"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Run::applyBlock",
+     "calls": []
+    },
+    {
+     "definition": "Run::finishOne",
+     "calls": [
+      "Lane::readCell"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Run::activeMask",
+    "Run::cellOf",
+    "Run::keep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Run::Work.cell",
+   "type": "Run::Work",
+   "constructor": "cell",
+   "fields": [
+    "Rule::Cell"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Run::applyBlock",
+     "calls": []
+    },
+    {
+     "definition": "Run::finishOne",
+     "calls": []
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Run::activeMask",
+    "Run::cellOf",
+    "Run::keep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Run::Work.idle",
+   "type": "Run::Work",
+   "constructor": "idle",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Run::applyBlock",
+     "calls": []
+    },
+    {
+     "definition": "Run::finishOne",
+     "calls": []
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Run::activeMask",
+    "Run::cellOf",
+    "Run::keep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  }
+ ]
+}

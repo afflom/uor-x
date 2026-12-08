@@ -8,6 +8,8 @@
 # (LLV7005, each at its declaration's span), it gives each refused declaration the next policy to try, and the
 # round goes again. LexLean reports every policy it refuses in one round. Any other failure, or a round that sets no policy, stops with
 # LexLean's diagnostics.
+# A member whose register is drawn from its own snapshot (MEMBER/register/audit.mjs, lanes's) has it audited and checked
+# fresh once its kernel scope verifies.
 set -e
 W="$(cd "$(dirname "$0")/.." && pwd)"
 member=$1; scope=${2:-lexlean.toml}
@@ -18,6 +20,7 @@ while :; do
   status=0; sh "$W/tools/lx.sh" "$member" --project "$scope" --diagnostic-format json verify > "$out" || status=$?
   if [ $status -eq 0 ]; then
     echo "$member $scope: verified"
+    if [ -z "$2" ] && [ -f "$W/$member/register/audit.mjs" ]; then node "$W/$member/register/audit.mjs" --check; fi
     if [ -z "$2" ] && [ -n "$equations" ]; then rm -f "$out" "$tried"; exec sh "$W/tools/equations.sh" "$member"; fi
     exit 0
   fi
