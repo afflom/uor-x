@@ -2,9 +2,9 @@
 // `Js.Syntax::Script`.
 
 export const MODULE = "Js.Syntax";
-// The title of every uor-x module: the phrase of lexlean.std.nat the members share, since a source package may
-// load no titles glossary of its own (tools/project.py, TITLE, says why).
-export const TITLE = "Natural number addition";
+// The title of every uor-x module, tools/module.toml's: "-", a phrase that names nothing, since a source package
+// may load no titles glossary of its own (module.toml says why).
+export const TITLE = "-";
 
 const q = (name) => `${MODULE}::${name}`;
 const ctor = (name, ...args) => (args.length ? `(ctor ${q(name)} ${args.join(" ")})` : `(ctor ${q(name)})`);

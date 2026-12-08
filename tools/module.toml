@@ -2,10 +2,11 @@
 # tools/project.py (TITLE, GLOSSARIES), the generators that use it, and the Rust front end (rust/frontend).
 #
 # A title is a phrase of the glossaries the module uses (LexLean SPEC.md 15.3: label-words, type-nouns, nominal
-# entries). core, facets, js and rust are source packages of app, and a package's manifest declares only builtin
-# glossaries (SPEC.md, "The manifest of a package"), so no member can load a titles glossary of its own; the builtin
-# ones (lexlean.std.nat, .bool, .int, core's) name natural numbers, booleans, integers and proof steps, none what a
-# module of ours holds. This phrase, of lexlean.std.nat (type-noun "Natural number", label-word "addition"), is the
-# one every module carries.
+# entries, math islands, and the punctuation ": - ( )"), and every module has one (15.1). core, facets and js are
+# source packages of app (and core of rust), and a package's manifest declares only builtin glossaries (SPEC.md
+# 10.5, "The manifest of a package"), so no member can load a titles glossary of its own; the builtin ones
+# (lexlean.std.nat, .bool, .int, core's) name natural numbers, booleans, integers and proof steps, none what a module
+# of ours holds. So every module's title is "-", a phrase of punctuation alone that names nothing, rather than a
+# phrase that names something the module is not (docs/lexlean-asks.md: the ask that would let us title them).
 glossaries = ["lexlean.std.bool@1.2.0", "lexlean.std.nat@1.2.0"]
-title = "Natural number addition"
+title = "-"

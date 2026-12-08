@@ -6,7 +6,7 @@
 \importmodule{UorXCore.Syntax}
 \importmodule{Facets.Text}
 \importmodule{UorXCore.Bits}
-\title{Natural number addition}
+\title{-}
 \begin{semanticmodule}
 definition{
   name: mediaType,
@@ -61,7 +61,7 @@ definition{
   name: generate,
   parameters: [name : Bytes, runs : (List UorXCore.Census::TestRun)],
   result: Bytes,
-  body: (Facets.Text::join (cons (UorXCore.Bits::bytes "\\begin{lexlean}{") (cons name (cons (UorXCore.Bits::bytes "}\n\\useglossary{lexlean.std.bool@1.2.0}\n\\useglossary{lexlean.std.nat@1.2.0}\n\\importmodule{UorXFacets.Foundation.View.Text.V1.Model}\n\\title{Natural number addition}\n\\begin{semanticmodule}\ndefinition{\n  name: acceptanceVectors,\n  parameters: [],\n  result: (List UorXFacets.Foundation.View.Text.V1.Model::AcceptanceVector),\n  body: ") (cons (vectors runs) (cons (UorXCore.Bits::bytes "\n}\n\\end{semanticmodule}\n\\end{lexlean}\n") (nil Bytes))))))),
+  body: (Facets.Text::join (cons (UorXCore.Bits::bytes "\\begin{lexlean}{") (cons name (cons (UorXCore.Bits::bytes "}\n\\useglossary{lexlean.std.bool@1.2.0}\n\\useglossary{lexlean.std.nat@1.2.0}\n\\importmodule{UorXFacets.Foundation.View.Text.V1.Model}\n\\title{-}\n\\begin{semanticmodule}\ndefinition{\n  name: acceptanceVectors,\n  parameters: [],\n  result: (List UorXFacets.Foundation.View.Text.V1.Model::AcceptanceVector),\n  body: ") (cons (vectors runs) (cons (UorXCore.Bits::bytes "\n}\n\\end{semanticmodule}\n\\end{lexlean}\n") (nil Bytes))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 \end{semanticmodule}
