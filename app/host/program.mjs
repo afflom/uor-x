@@ -34,7 +34,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:76fe0847d5ca2361b9251c4cbc3f272565a1116c701729bcc0c53fc90bf88382",
+  kappa: "blake3:93a6600eaf2137251960e8cfafba5d11ff7caf4f42bf17b277e1ef4c1943e01e",
 });
 
 /** The evaluator guest's bytes, admitted only when they have the pinned κ. */
@@ -180,7 +180,9 @@ const LEXICAL = ["quote", "backslash", "percent", "deleteControl", "controlCount
  * `glue` and `decimal` are core's Census glue (strings one after another) and decimal (a natural's decimal digits,
  * which takes Bits decimalBase and, a list no constant folds, decimalGlyphs called), which write every answer's values as text. `bits_and`, `bits_or`
  * and `bits_xor` are Bits bitsAnd, bitsOr and bitsXor, a bitwise operation over a width's places, which take Bits
- * binaryRadix.
+ * binaryRadix. `float_lt`, `float_le`, `float_eq`, `float_is_nan`, `float_negative` and `float_key` are Float floatLt,
+ * floatLe, floatEq (both ordered, and their keys so), floatIsNan, floatNegative and floatKey, which every comparison of
+ * numbers calls.
  */
 export const JETS = Object.freeze({
   ...Object.fromEntries(Object.entries(PRISM_JETS).map(([digest, op]) => [digest, { op, order: [0] }])),
@@ -226,6 +228,12 @@ export const JETS = Object.freeze({
   "blake3:a948524f23c88ff9185d3ae0ae4300a7e73f8e4b6e0502f655b5958c08049615": { op: "bits_and", order: [0, 1, 2], extra: bitsConstants("binaryRadix"), name: "UorXCore.Bits::bitsAnd" },
   "blake3:61aad49c508bf9db16bdd612ec940fe5255c21f47b8b55653afee6d970ce38bd": { op: "bits_or", order: [0, 1, 2], extra: bitsConstants("binaryRadix"), name: "UorXCore.Bits::bitsOr" },
   "blake3:de8b0d35d73ca54fa918859d0aa13d5c472239271dfb55b86ac6d0f16f77f774": { op: "bits_xor", order: [0, 1, 2], extra: bitsConstants("binaryRadix"), name: "UorXCore.Bits::bitsXor" },
+  "blake3:ea5553521fcd05aa8fcdd6dadd4d7ed93ba71741a0db443ae2c17a4a3978d928": { op: "float_lt", order: [0, 1, 2, 3], name: "UorXCore.Float::floatLt" },
+  "blake3:e7c7f2686c291f32896e8a48fc9ef1ba445dca5ceca4b639602504d36b93eac1": { op: "float_le", order: [0, 1, 2, 3], name: "UorXCore.Float::floatLe" },
+  "blake3:f4a8f8f56a5f276abe7028b59e62bb1f79a7e244d51581777c44ff70b581b26e": { op: "float_eq", order: [0, 1, 2, 3], name: "UorXCore.Float::floatEq" },
+  "blake3:364179d89d1f4a6e05b5754e6ad04a190060d0d94493d4cd70d5edb40a0aaa35": { op: "float_is_nan", order: [0, 1, 2], name: "UorXCore.Float::floatIsNan" },
+  "blake3:77778d519407ffe48886ac6bd0294c87e314173dbd17ebefa6d77b42ea05bc79": { op: "float_negative", order: [0, 1, 2], name: "UorXCore.Float::floatNegative" },
+  "blake3:3e9c76b571e56ab24d618d5a15460b9599c69c33a8c3ea432c0ecf20d4daa4bc": { op: "float_key", order: [0, 1, 2], name: "UorXCore.Float::floatKey" },
 });
 // The definitions uor-x's own jets name: a program that calls one whose closure no longer has its pinned digest is
 // refused, so a change to one is seen, held to `power`, and pinned again, never run slowly unnoticed.

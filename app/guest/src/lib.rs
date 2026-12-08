@@ -1995,6 +1995,12 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         operation::BITS_AND => bitwise(BitOp::And, &v[0], &v[1], &v[2], &given(v, 3)),
         operation::BITS_OR => bitwise(BitOp::Or, &v[0], &v[1], &v[2], &given(v, 3)),
         operation::BITS_XOR => bitwise(BitOp::Xor, &v[0], &v[1], &v[2], &given(v, 3)),
+        operation::FLOAT_LT => float::compare(float::Comparison::Lt, &v[0], &v[1], &v[2], &v[3]),
+        operation::FLOAT_LE => float::compare(float::Comparison::Le, &v[0], &v[1], &v[2], &v[3]),
+        operation::FLOAT_EQ => float::compare(float::Comparison::Eq, &v[0], &v[1], &v[2], &v[3]),
+        operation::FLOAT_IS_NAN => V::Bool(float::is_nan(&v[0], &v[1], &v[2])),
+        operation::FLOAT_NEGATIVE => V::Bool(float::negative(&v[0], &v[1], &v[2])),
+        operation::FLOAT_KEY => float::key(&v[0], &v[1], &v[2]),
         _ => trap(),
     }
 }

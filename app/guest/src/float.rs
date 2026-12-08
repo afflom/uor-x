@@ -1,6 +1,6 @@
 //! uor-x's jets of core's IEEE binary arithmetic (core/src/Float.lex.tex, app/host/program.mjs JETS): floatAdd,
-//! floatSub, floatMul, floatDiv, floatRound, and the format's constants and fields that other definitions call on
-//! every number.
+//! floatSub, floatMul, floatDiv, floatRound, the comparisons floatLt, floatLe and floatEq with floatIsNan,
+//! floatNegative and floatKey, and the format's constants and fields that other definitions call on every number.
 //!
 //! A float is a natural holding the bit pattern of a format with `e` exponent bits and `m` fraction bits, both
 //! arguments, so one jet serves binary64, binary32 and any other format. Each function here is the model's definition
@@ -395,4 +395,40 @@ pub enum Arithmetic {
 /// takes them.
 pub fn round(v: &[V]) -> V {
     Format::of(&v[0], &v[1], Widths::of(&v[7..])).round(truth(&v[2]), &v[3], &v[4], &v[5], truth(&v[6]))
+}
+
+/// Float floatIsNan e m x: the magnitude past infinity's pattern.
+pub fn is_nan(e: &V, m: &V, x: &V) -> bool {
+    lt(&inf(e, m), &mag(e, m, x))
+}
+
+/// Float floatNegative e m x: the sign bit set (or any pattern past it).
+pub fn negative(e: &V, m: &V, x: &V) -> bool {
+    le(&sign(e, m), x)
+}
+
+/// Float floatKey e m x: the pattern as a natural that orders as the numbers do, the negatives below the sign bit.
+pub fn key(e: &V, m: &V, x: &V) -> V {
+    let s = sign(e, m);
+    if le(&s, x) { sub(&s, &mag(e, m, x)) } else { plus(&s, x) }
+}
+
+/// Float floatLt, floatLe and floatEq: both numbers ordered (neither a NaN), and their keys so.
+pub enum Comparison {
+    Lt,
+    Le,
+    Eq,
+}
+
+/// `float_lt`, `float_le` and `float_eq`: the arguments are `e`, `m`, `a`, `b`.
+pub fn compare(c: Comparison, e: &V, m: &V, a: &V, b: &V) -> V {
+    if is_nan(e, m, a) || is_nan(e, m, b) {
+        return V::Bool(false);
+    }
+    let (ka, kb) = (key(e, m, a), key(e, m, b));
+    V::Bool(match c {
+        Comparison::Lt => lt(&ka, &kb),
+        Comparison::Le => le(&ka, &kb),
+        Comparison::Eq => eq(&ka, &kb),
+    })
 }
