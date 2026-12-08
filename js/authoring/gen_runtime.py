@@ -1055,6 +1055,51 @@ D(definition("radixGlyphs", [("fuel", "Nat"), ("n", "Nat"), ("radix", "Nat"), ("
              recursive="fuel"))
 NAT_OF = lambda bits: f"({F}floatToNat (Js.Constants::exponentBits) (Js.Constants::fractionBits) (Js.Constants::integerBits) {bits})"
 builtin("__radixDigits", lets([("n", "Nat", NAT_OF(f"(primNumber {ARG(0)})"))], done(f"(jsString (radixGlyphs (({N}bitLength n) + 1) n {NAT_OF(f'(primNumber {ARG(1)})')} (nil Nat)))")))
+# Number.prototype.toString(radix) of a finite number, as V8's DoubleToRadixCString writes it, for the prelude
+# (prelude/lib/number.js): its binary64 operations are core's Float ones, and each comparison is of two non-negative
+# numbers, whose bit patterns order as they do. The fraction's digits are found while the fraction is at least delta,
+# half the gap to the next binary64 scaled by each digit; a fraction past the half (and past delta's reach to one)
+# rounds the digits up, a carry past the point going to the integer part (radixCarry: none). An integer from 2^53 on
+# is divided by the radix while its quotient is, each a zero digit, then written digit by digit. delta grows by the
+# radix, at least twice, each digit from at least MIN_VALUE, two to the integralExponent - 1 below one, so no
+# fraction takes more digits than integralExponent; no integer below 2^integerBits takes more quotients.
+FLOAT = lambda op, *xs: f"({F}{op} (Js.Constants::exponentBits) (Js.Constants::fractionBits) {' '.join(xs)})"
+D(definition("radixGlyphsOf", [("ds", LN), ("acc", LN)], LN,
+             match("ds", "List", {"nil": ([], "acc"), "cons": (["h", "t"], "(radixGlyphsOf t (cons (digitGlyph h) acc))")}), recursive="ds"))
+D(definition("radixPoint", [("ds", LN)], LN, "(cons (Js.Constants::codeDot) (radixGlyphsOf ds (nil Nat)))"))
+D(definition("radixCarry", [("ds", LN), ("radix", "Nat")], f"(Option {LN})",
+             match("ds", "List", {"nil": ([], none(LN)),
+                                  "cons": (["h", "t"], f"(if ((h + 1) <? radix) then {some(LN, '(radixPoint (cons (h + 1) t))')} else (radixCarry t radix))")}),
+             recursive="ds"))
+D(definition("radixFraction", [("fuel", "Nat"), ("fraction", "Nat"), ("delta", "Nat"), ("rb", "Nat"), ("radix", "Nat"), ("ds", LN)], f"(Option {LN})",
+             "(match fuel\n    | Nat.zero => %s\n    | Nat.succ r => %s)" % (some(LN, "(radixPoint ds)"), lets([
+                 ("scaled", "Nat", FLOAT("floatMul", "fraction", "rb")), ("reach", "Nat", FLOAT("floatMul", "delta", "rb")),
+                 ("digit", "Nat", NAT_OF("scaled")), ("rest", "Nat", FLOAT("floatSub", "scaled", f"({N}fromNat digit)")),
+                 ("written", LN, "(cons digit ds)")],
+                 f"(if ((((Js.Constants::halfBits) <? rest) || ((rest =? (Js.Constants::halfBits)) && ((prim remainder digit (Js.Constants::binaryBase) 0 : Nat) =? 1))) && ((Js.Constants::oneBits) <? {FLOAT('floatAdd', 'rest', 'reach')})) then (radixCarry written radix) "
+                 f"else (if (reach <=? rest) then (radixFraction r rest reach rb radix written) else {some(LN, '(radixPoint written)')}))")),
+             recursive="fuel"))
+D(definition("radixZeros", [("fuel", "Nat"), ("integer", "Nat"), ("rb", "Nat"), ("zeros", "Nat")], "(Nat * Nat)",
+             "(match fuel\n    | Nat.zero => (integer, zeros)\n    | Nat.succ r => %s)" % lets([("q", "Nat", FLOAT("floatDiv", "integer", "rb"))],
+                 "(if ((Js.Constants::twoPow53Bits) <=? q) then (radixZeros r q rb (zeros + 1)) else (integer, zeros))"),
+             recursive="fuel"))
+D(definition("radixInteger", [("fuel", "Nat"), ("integer", "Nat"), ("rb", "Nat"), ("acc", LN)], LN,
+             "(match fuel\n    | Nat.zero => acc\n    | Nat.succ r => %s)" % lets([
+                 ("rem", "Nat", FLOAT("floatRem", "integer", "rb")), ("written", LN, f"(cons (digitGlyph {NAT_OF('rem')}) acc)"),
+                 ("next", "Nat", FLOAT("floatDiv", FLOAT("floatSub", "integer", "rem"), "rb"))],
+                 "(if (0 <? next) then (radixInteger r next rb written) else written)"),
+             recursive="fuel"))
+builtin("__radixString", lets([
+    ("v", "Nat", f"(primNumber {ARG(0)})"), ("rb", "Nat", f"(primNumber {ARG(1)})"), ("radix", "Nat", NAT_OF("rb")),
+    ("mag", "Nat", f"({N}magnitude v)"), ("whole", "Nat", FLOAT("floatFloor", "mag")), ("fraction", "Nat", FLOAT("floatSub", "mag", "whole")),
+    ("half", "Nat", FLOAT("floatMul", "(Js.Constants::halfBits)", FLOAT("floatSub", "(mag + 1)", "mag"))),
+    ("delta", "Nat", "(if (half <? (Js.Constants::minValueBits)) then (Js.Constants::minValueBits) else half)"),
+    ("frac", f"(Option {LN})", f"(if (delta <=? fraction) then (radixFraction (Js.Constants::integralExponent) fraction delta rb radix (nil Nat)) else {some(LN, '(nil Nat)')})"),
+    ("integer", "Nat", match("frac", "Option", {"none": ([], FLOAT("floatAdd", "whole", "(Js.Constants::oneBits)")), "some": (["f"], "whole")})),
+    ("digits", LN, f"(if (integer <? (Js.Constants::twoPow53Bits)) then (let n : Nat := {NAT_OF('integer')}; (radixGlyphs (({N}bitLength n) + 1) n radix (nil Nat))) else "
+                   f"(let z : (Nat * Nat) := (radixZeros (Js.Constants::integerBits) integer rb 0); (radixInteger (Js.Constants::integerBits) (first z) rb ({N}zeroCodes (second z)))))"),
+    ("body", LN, "(join2 digits (match frac\n      | Option.none => (nil Nat)\n      | Option.some f => f))")],
+    done(f"(jsString (if (((Js.Constants::signBit) <=? v) && (0 <? mag)) then (cons (Js.Constants::codeMinus) body) else body))")))
 # the last index of a sorted array of numbers whose element is at most x, or -1: a binary search over the indices lo
 # to hi - 1, for the prelude's Unicode tables (prelude/lib/unicode.js); one halving for each bit of the count at most
 D(definition("atMost", [("a", "Nat"), ("x", "Nat")], "Bool",

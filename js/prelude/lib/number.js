@@ -14,7 +14,6 @@ var __number_DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz";
 var __number_MIN_RADIX = 2, __number_MAX_RADIX = __number_DIGITS.length;
 var __number_DECIMAL = "0123456789".length, __number_HEX = "0123456789abcdef".length;
 var __number_NO_DIGIT = __number_MAX_RADIX; // the value of a code that is no digit: no radix admits it
-var __number_GLYPHS = __number_DIGITS.split(""); // each digit's glyph, at its value
 
 // -------------------------------------------------------------- binary64 --
 // A Number is an IEEE 754 binary64 (ECMA-262 6.1.6.1), given by its storage
@@ -166,81 +165,6 @@ function __number_toPrecision(x, p) {
   return s + "0." + __number_zeros(-(e + 1)) + m;
 }
 
-// ------------------------------------------------------ toString(radix) --
-
-function __number_nextDouble(v) {
-  // v >= 0 and finite, or +0 / -0
-  if (v === 0) return __number_MIN_VALUE;
-  var hi = __bitsHi(v), lo = __bitsLo(v);
-  if (lo === __number_WORD - 1) return __fromBits(hi + 1, 0);
-  return __fromBits(hi, lo + 1);
-}
-
-// V8's DoubleToRadixCString. Each digit is written as it is found; a digit
-// is the integer part of a fraction in [0, radix), which the remainder by one
-// leaves exactly. The integer part's low digits are zeros while its quotient
-// by the radix is at least 2^p: there its last bit weighs more than one.
-// A radix that is a power of two multiplies the fraction and delta (itself a
-// power of two) exactly, so while the next ZERO_RUN digits are zeros (the
-// fraction below 1 / radix^ZERO_RUN) they are written at once: the fraction
-// stays at least delta, and the round-up test, which needs the fraction past
-// 1 / radix, holds on none of them.
-var __number_ZERO_RUN = 8, __number_ZERO_DIGITS = __number_zeros(__number_ZERO_RUN);
-function __number_toRadix(value, radix) {
-  var negative = value < 0;
-  if (negative) value = -value;
-  var integer = Math.floor(value);
-  var fraction = value - integer;
-  var frac = "";
-  // a fraction below delta has no digits, and delta is at least MIN_VALUE: an integer's needs no nextDouble
-  var delta = fraction > 0 ? 0.5 * (__number_nextDouble(value) - value) : __number_MIN_VALUE;
-  if (!(delta >= __number_MIN_VALUE)) delta = __number_MIN_VALUE;
-  if (fraction >= delta) {
-    frac = ".";
-    if ((radix & (radix - 1)) === 0) {
-      var run = __intPow(radix, __number_ZERO_RUN);
-      while (fraction * run < 1) {
-        fraction *= run;
-        delta *= run;
-        frac += __number_ZERO_DIGITS;
-      }
-    }
-    var glyphs = __number_GLYPHS;
-    do {
-      // the digit: the fraction times the radix less its remainder by one,
-      // which is the fraction then
-      var digit = (fraction *= radix) - (fraction %= 1);
-      frac += glyphs[digit];
-      // V8 tests fraction + delta > 1 second; it is the test that seldom holds
-      if ((delta *= radix) + fraction > 1 && (fraction > 0.5 || (fraction === 0.5 && (digit & 1) === 1))) {
-        // round up, carrying through the written digits (frac's first glyph
-        // is the point; a carry past it goes to the integer part)
-        var end = frac.length - 1;
-        while (end > 0 && __number_DIGIT_VALUE[frac.charCodeAt(end)] === radix - 1) end--;
-        if (end === 0) {
-          integer += 1;
-          frac = "";
-        } else frac = frac.slice(0, end) + __number_GLYPHS[__number_DIGIT_VALUE[frac.charCodeAt(end)] + 1];
-        break;
-      }
-    } while (fraction >= delta);
-  }
-  // below 2^53 the division is exact: the integer's own digits
-  if (integer < __number_TWO_P) return (negative ? "-" : "") + __radixDigits(integer, radix) + frac;
-  var zeros = 0;
-  for (var quotient = integer / radix; quotient >= __number_TWO_P; quotient = integer / radix) {
-    integer = quotient;
-    zeros++;
-  }
-  var intDigits = __number_zeros(zeros);
-  do {
-    var remainder = integer % radix;
-    intDigits = __number_GLYPHS[Math.floor(remainder)] + intDigits;
-    integer = (integer - remainder) / radix;
-  } while (integer > 0);
-  return (negative ? "-" : "") + intDigits + frac;
-}
-
 // ----------------------------------------------------------- parseInt --
 
 // each code unit's value as a digit, by its code: a glyph of __number_DIGITS
@@ -385,8 +309,10 @@ function __number_parseFloat(string) {
 // --------------------------------------------------------- installing --
 
 (function () {
-  // A number this and an int32 radix are read in place, and a non-negative
-  // int32's digits are __radixDigits' (native): no helper is called.
+  // A number this and an int32 radix are read in place, a non-negative
+  // int32's digits are __radixDigits' and any other finite number's
+  // __radixString's (V8's DoubleToRadixCString; both native): no helper is
+  // called.
   __define(Number.prototype, "toString", function toString(radix) {
     var x = typeof this === "number" ? this : __number_thisNumber(this, "toString");
     var r = radix === undefined ? __number_DECIMAL : typeof radix === "number" && radix === (radix | 0) ? radix : __toInteger(radix);
@@ -396,7 +322,7 @@ function __number_parseFloat(string) {
     if (x !== x) return "NaN";
     if (x === Infinity) return "Infinity";
     if (x === -Infinity) return "-Infinity";
-    return __number_toRadix(x, r);
+    return __radixString(x, r);
   });
   __define(Number.prototype, "toFixed", function toFixed(fractionDigits) {
     var x = __number_thisNumber(this, "toFixed");

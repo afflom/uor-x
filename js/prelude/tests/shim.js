@@ -70,6 +70,8 @@ function __isSpace(c) {
 // a safe integer's digits in a radix from 2 to 36 (the model's radixGlyphs)
 var __shim_toString = Number.prototype.toString;
 function __radixDigits(n, radix) { return __shim_toString.call(n, radix); }
+// a finite number in a radix from 2 to 36, as V8's DoubleToRadixCString writes it (the model's __radixString)
+function __radixString(x, radix) { return __shim_toString.call(x, radix); }
 // the last index of a sorted array of numbers whose element is at most x, or -1 (the model's lastAtMost)
 function __lastAtMost(a, x) {
   var lo = 0, hi = a.length;

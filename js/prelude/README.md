@@ -58,7 +58,8 @@ Rules for prelude code:
   for x finite and > 0; `__decimalDigits(x, s)` gives the decimal digits of
   x * 10^s rounded half up, for an integer s. `__radixDigits(n, radix)`
   gives the digits of a safe integer n >= 0 in a radix from 2 to 36
-  (0-9, then a-z).
+  (0-9, then a-z); `__radixString(x, radix)` gives a finite number in such
+  a radix as V8's DoubleToRadixCString writes it (Number.prototype.toString).
 - Natives for the prelude's hot loops (the shim defines them in JavaScript):
   `__isSpace(c)`, whether the code unit c is ECMA-262 WhiteSpace or
   LineTerminator; `__lastAtMost(a, x)`, the last index of the sorted array

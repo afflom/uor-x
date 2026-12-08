@@ -131,6 +131,8 @@ CONSTANTS = [
     ("twoBits", bits(2.0), "2 (Math.pow and ** square their base exactly)"),
     ("tenBits", bits(float(DECIMAL_BASE)), "10 (the default radix)"),
     ("maxIndexBits", bits(2.0 ** INDEX_BITS - 1), "2^32 - 1, the largest array length"),
+    ("twoPow53Bits", bits(2.0 ** PRECISION), "2^53, from which a binary64's last bit weighs more than one"),
+    ("minValueBits", bits(math.ulp(0.0)), "Number.MIN_VALUE, the least positive binary64"),
     ("significantDigits", SIGNIFICANT_DIGITS, "decimal digits that round-trip every binary64"),
     ("log10TwoNumerator", LOG10_2_NUMERATOR, "log10(2) times log10TwoDenominator"),
     ("log10TwoDenominator", LOG10_2_DENOMINATOR, "the scale of log10TwoNumerator"),
