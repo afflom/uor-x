@@ -1,13 +1,20 @@
 {
-  "about": "uor-x's evaluator program and state formats, the one source of their numbers: app/guest/build.rs makes the guest's constants of it and app/host/program.mjs reads it. Every list numbers its names by position from 0; a list of groups numbers on across them, in order. A magic is four ASCII bytes (the program's, read as one little-endian word).",
+  "about": "uor-x's evaluator program and state formats, and the link patches (`program.link`) that add code to a running program, the one source of their numbers: app/guest/build.rs makes the guest's constants of it and app/host/program.mjs reads it. Every list numbers its names by position from 0; a list of groups numbers on across them, in order. A magic is four ASCII bytes (the program's, read as one little-endian word).",
   "program": {
-    "magic": "UEV2",
+    "magic": "UEV3",
     "words": {
       "header": ["magic", "functions", "entry", "functions_at", "nodes_at", "aux_at", "pool_at", "total", "step", "initial"],
-      "function": ["parameters", "slots", "body"],
+      "function": ["parameters", "slots", "body", "linked"],
       "node": ["kind", "x", "y", "z"],
       "branch": ["tag", "body", "binders", "slots"],
       "field": ["name", "value"]
+    },
+    "link": {
+      "magic": "UXL1",
+      "words": {
+        "header": ["magic", "functions", "aux", "nodes", "pool"],
+        "function": ["index", "parameters", "slots", "body"]
+      }
     },
     "primitive": ["operation", "result"],
     "numbers": {

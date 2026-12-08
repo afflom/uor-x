@@ -8,8 +8,11 @@
 // The layout, word by word: the header (the magic, the number of functions, the entry, function 0, where the
 // functions start, where the nodes start, where the auxiliary words start, where the byte pool starts, the total, and
 // the session's step and initial state functions, each its index plus one, 0 when the model offers no session
-// (`sessionOf`)); then each function's words (parameters, slots, body node), the auxiliary words, each node's words
-// (kind, x, y, z), and the pool. A constant is a NUM node whose x is its magnitude's offset in the pool, y its length
+// (`sessionOf`)); then each function's words (parameters, slots, body node, and `linked`, 1: its code is here), the
+// auxiliary words, each node's words (kind, x, y, z), and the pool. A node names a node by its index, an auxiliary
+// word (a list of parts, a record's fields, a match's branches) by its position among the auxiliary words, and pool
+// bytes by their offset in the pool: positions in each table, so code a link patch appends at the tables' ends
+// (format.json `program.link`, which the guest's holo_link applies) is named as the program's own. A constant is a NUM node whose x is its magnitude's offset in the pool, y its length
 // in bytes (least significant first) and z 1 when it is negative. A VAR node's x is its slot, and its y `last` when it
 // is the slot's last read on every path from it (`markLastReads`), so the guest moves the value out rather than
 // sharing it.
@@ -34,7 +37,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:5f076da08c3f80d01a2daf7f713711f955cfc7666550de7adffa41759bd020ac",
+  kappa: "blake3:96c1be3edce3e5c0a344bd3615d014fafbf05edf2322074c43c9306d87ef92b2",
 });
 
 let admitted = null;
@@ -83,6 +86,9 @@ const entryOf = (table, parts) => FORMAT.program.words[table].map((part) => {
 // The program's magic, its first word, read as app/guest reads it.
 const MAGIC = new DataView(magicOf(FORMAT.program).buffer).getUint32(0, true);
 const KIND = numbered(FORMAT.program.numbers.kind);
+// A function's `linked` word (format.json `program.words.function`) when its code is in the program, as every
+// function's is in a program encodeProgram writes; 0 says a link patch gives it on demand (format.json `program.link`).
+export const LINKED = 1;
 const TAG = numbered(FORMAT.program.numbers.tag);
 // A model's own constructors are numbered after the ones the guest knows.
 const FIRST_OWN_TAG = Object.keys(TAG).length;
@@ -358,7 +364,7 @@ export function encodeProgram(snapshot, { jets = JETS, fold = true } = {}) {
     if (!pooled.has(key)) { pooled.set(key, pool.length); pool.push(...bytes); }
     return pooled.get(key);
   };
-  const list = (words) => { const at = auxBase + aux.length; aux.push(...words); return at; };
+  const list = (words) => { const at = aux.length; aux.push(...words); return at; };
   const emit = (kind, x = 0, y = 0, z = 0) => { nodes.push({ kind, x, y, z }); return nodes.length - 1; };
   // A constant's magnitude, least significant byte first, as many bytes as it has.
   const number = (text) => {
@@ -445,8 +451,8 @@ export function encodeProgram(snapshot, { jets = JETS, fold = true } = {}) {
       }
     };
     const body = compile(d.body, new Map(d.parameters.map((p, i) => [p.name, i])));
-    markLastReads(nodes, (at) => aux[at - auxBase], body);
-    return entryOf("function", { parameters: d.parameters.length, slots, body });
+    markLastReads(nodes, (at) => aux[at], body);
+    return entryOf("function", { parameters: d.parameters.length, slots, body, linked: LINKED });
   });
 
   for (const [name, jet] of jetOf) {
@@ -482,7 +488,7 @@ const READ = numbered(FORMAT.program.numbers.read);
  * it, with `READ.last`: nothing reads the slot again before the call returns or a binder writes it. The guest
  * evaluates a node's parts left to right and a deciding node's first part before the rest, so a read is last when its
  * slot is not live after it, walking the body backwards. `nodes` are the program's `{ kind, x, y, z }`, `auxWord` reads
- * an auxiliary word by its index in the program. Returns nothing; the nodes are marked in place.
+ * an auxiliary word by its position among the auxiliary words. Returns nothing; the nodes are marked in place.
  */
 function markLastReads(nodes, auxWord, body) {
   const listed = (start, count, stride = 1) => Array.from({ length: count }, (_, i) => auxWord(start + i * stride));

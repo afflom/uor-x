@@ -1,7 +1,8 @@
 //! The guest's constants of its program and state formats, made from `format.json`, which app/host/program.mjs
 //! reads too, so the host writes what the guest reads from one source. Written to `$OUT_DIR/format.rs`, which
 //! lib.rs includes as its module `format`: for each format (`program`, `state`) its magic, as bytes, and a module
-//! for each of its lists.
+//! for each of its lists; a format's `link` section (a program's link patches) is its module `link`, with its own
+//! magic and `words`.
 //!   `words`: where each part of a table's entry is among its words (`usize`), and `WORDS`, how many it takes;
 //!   `primitive`: which share of a primitive node's x each part is, and `PARTS`, how many shares it is cut into;
 //!   `numbers`: each name's number, in the format's own unit (a program's word, a state's byte).
@@ -24,12 +25,12 @@ fn main() {
     let mut out = format!("// Made by app/guest/build.rs from app/guest/{SOURCE}; edit that, not this.\n");
     for (name, number) in FORMATS {
         let format = &source[name];
-        let magic = text_of(&format["magic"], "magic");
-        assert!(magic.bytes().all(|b| b.is_ascii_alphanumeric()), "{SOURCE}: {name}'s magic is not ASCII letters and digits");
         writeln!(out, "pub mod {name} {{").unwrap();
-        writeln!(out, "pub const MAGIC: [u8; {}] = *b\"{magic}\";", magic.len()).unwrap();
-        for (table, parts) in entries(&format["words"]) {
-            numbered(&mut out, table, &names(parts), POSITION, "WORDS");
+        magic_and_words(&mut out, name, format);
+        if !format["link"].is_null() {
+            writeln!(out, "pub mod link {{").unwrap();
+            magic_and_words(&mut out, name, &format["link"]);
+            writeln!(out, "}}").unwrap();
         }
         if !format["primitive"].is_null() {
             numbered(&mut out, "primitive", &names(&format["primitive"]), number, "PARTS");
@@ -41,6 +42,17 @@ fn main() {
     }
     let path = Path::new(&std::env::var("OUT_DIR").expect("cargo sets OUT_DIR")).join("format.rs");
     std::fs::write(&path, out).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+}
+
+/// A section's magic (`MAGIC`, its bytes) and, for each table of its `words`, a module of where each part of an
+/// entry is among its words: a format's own, or its `link` section's (a program's link patches).
+fn magic_and_words(out: &mut String, name: &str, section: &Value) {
+    let magic = text_of(&section["magic"], "magic");
+    assert!(magic.bytes().all(|b| b.is_ascii_alphanumeric()), "{SOURCE}: {name}'s magic is not ASCII letters and digits");
+    writeln!(out, "pub const MAGIC: [u8; {}] = *b\"{magic}\";", magic.len()).unwrap();
+    for (table, parts) in entries(&section["words"]) {
+        numbered(out, table, &names(parts), POSITION, "WORDS");
+    }
 }
 
 /// A module `module` of a constant for each of `names`, its position, of type `ty`, and `total`, how many there are.

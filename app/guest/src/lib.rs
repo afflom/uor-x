@@ -1838,7 +1838,7 @@ fn size(n: i128) -> Option<usize> {
     usize::try_from(n).ok()
 }
 
-// ---- The program's nodes: the kind and three operands (`node`).
+// ---- The program's code: its functions, auxiliary words, nodes and pool, in tables a link patch adds to.
 
 /// A node's kinds (format.json `program.numbers.kind`).
 use format::program::kind::{
@@ -1850,6 +1850,16 @@ use format::program::kind::{
 /// path from it (app/host/program.mjs markLastReads).
 use format::program::read;
 
+/// A link patch's layout (format.json `program.link`): its header's words and each function entry's.
+use format::program::link;
+/// A link patch's magic: its first word.
+const LINK_MAGIC: u32 = u32::from_le_bytes(link::MAGIC);
+
+/// A node: its kind and three operands (format.json `program.words.node`), laid out as the program's node words are,
+/// so the program's node table is read in place as nodes (`Table`): WebAssembly's memory is little-endian, as the
+/// program's words are.
+#[derive(Clone, Copy)]
+#[repr(C)]
 struct Node {
     kind: u32,
     x: u32,
@@ -1857,20 +1867,259 @@ struct Node {
     z: u32,
 }
 
+// A `Node` is a node's words, in format.json's order; a change to that order stops the build here.
+const _: () = assert!(
+    node::KIND == 0 && node::X == 1 && node::Y == 2 && node::Z == 3 && node::WORDS * WORD == core::mem::size_of::<Node>()
+);
+
+/// A function: how many parameters it takes, how many slots a call of it holds, its body node, and whether its code
+/// is linked (format.json `program.words.function`). A call of a function whose code is not linked yet stops the
+/// machine (`run`) until a link patch gives the code (`holo_link`).
+#[derive(Clone, Copy)]
+struct Function {
+    parameters: u32,
+    slots: u32,
+    body: u32,
+    linked: bool,
+}
+
+/// A table of the program's code: read in place where the linker put the program (`items`), until a link patch adds
+/// to it; it is then copied once into `grown`, which holds it and every later addition, and `items` reads that. A
+/// program whose code is all linked never copies its tables, so a request costs what it did before code on demand.
+struct Table<T: 'static> {
+    items: &'static [T],
+    grown: Vec<T>,
+}
+
+impl<T: Copy> Table<T> {
+    const EMPTY: Table<T> = Table { items: &[], grown: Vec::new() };
+
+    /// The table read in place from `items`, the program's own.
+    fn of(items: &'static [T]) -> Table<T> {
+        Table { items, grown: Vec::new() }
+    }
+
+    /// Add `more` at the table's end.
+    fn extend(&mut self, more: impl Iterator<Item = T>) {
+        if self.grown.is_empty() {
+            self.grown.extend_from_slice(self.items);
+        }
+        self.grown.extend(more);
+        // SAFETY: `grown` is the table's from now on and changes only here, where `items` is set again; no reader
+        // holds a reference into it across a call that adds to it (they copy what they read).
+        self.items = unsafe { core::slice::from_raw_parts(self.grown.as_ptr(), self.grown.len()) };
+    }
+}
+
+/// The program's code, read from these tables from its first use on: the program's own (`load`), and what each link
+/// patch adds at their ends (`holo_link`). A function or a node is named by its position in its table, an auxiliary
+/// word (a list of parts, a record's fields, a match's branches and their binders' slots) by its position in `aux`,
+/// and a constant's bytes by their offset in `pool`: a patch's code, whose names the host made absolute for the
+/// tables' ends, reads as the program's own does. The function table is copied, each `linked` checked as it is.
+struct Code {
+    functions: Vec<Function>,
+    aux: Table<u32>,
+    nodes: Table<Node>,
+    pool: Table<u8>,
+}
+
+static mut CODE: Code = Code { functions: Vec::new(), aux: Table::EMPTY, nodes: Table::EMPTY, pool: Table::EMPTY };
+/// Whether `CODE` holds the program yet: it is read when an export first needs it (`program`).
+static mut LOADED: bool = false;
+
+fn code() -> &'static Code {
+    // SAFETY: a guest is single-threaded, and the tables change only in `load` and `holo_link`, which hold no
+    // reference to them across a call that reads them.
+    unsafe { &*core::ptr::addr_of!(CODE) }
+}
+
+fn code_mut() -> &'static mut Code {
+    // SAFETY: as for `code`.
+    unsafe { &mut *core::ptr::addr_of_mut!(CODE) }
+}
+
 fn node(index: u32) -> Node {
-    let at = word(header::NODES_AT) as usize + node::WORDS * index as usize;
-    Node { kind: word(at + node::KIND), x: word(at + node::X), y: word(at + node::Y), z: word(at + node::Z) }
+    code().nodes.items[index as usize]
+}
+
+/// The auxiliary word at `at`.
+fn aux(at: u32) -> u32 {
+    code().aux.items[at as usize]
 }
 
 fn pool(offset: u32, length: u32) -> Vec<u8> {
-    let start = base() + word(header::POOL_AT) as usize + offset as usize;
-    // SAFETY: the linker wrote `length` bytes of the pool at this offset.
-    unsafe { core::slice::from_raw_parts(start as *const u8, length as usize) }.to_vec()
+    let start = offset as usize;
+    match code().pool.items.get(start..within(start.checked_add(length as usize))) {
+        Some(bytes) => bytes.to_vec(),
+        None => trap(),
+    }
+}
+
+/// A position or size that must not overflow: one that does is a program or patch the guest refuses.
+fn within(n: Option<usize>) -> usize {
+    match n {
+        Some(n) => n,
+        None => trap(),
+    }
+}
+
+/// The words of a program or a link patch, u32 little-endian as the host writes them, read with no word past them.
+struct Words<'a>(&'a [u8]);
+
+impl<'a> Words<'a> {
+    /// The word at `index`.
+    fn at(&self, index: usize) -> u32 {
+        let start = within(index.checked_mul(WORD));
+        match self.0.get(start..within(start.checked_add(WORD))).map(<[u8; WORD]>::try_from) {
+            Some(Ok(word)) => u32::from_le_bytes(word),
+            _ => trap(),
+        }
+    }
+
+    /// The `count` words from `at` on, read from their bytes, which are taken at once.
+    fn words(&self, at: usize, count: usize) -> impl Iterator<Item = u32> + 'a {
+        self.table(at, count, 1).chunks_exact(WORD).map(|w| little(w, 0))
+    }
+
+    /// The `count` nodes from word `at` on, `node::WORDS` each, read from their bytes, which are taken at once.
+    fn nodes(&self, at: usize, count: usize) -> impl Iterator<Item = Node> + 'a {
+        self.table(at, count, node::WORDS).chunks_exact(WORD * node::WORDS).map(|n| Node {
+            kind: little(n, node::KIND),
+            x: little(n, node::X),
+            y: little(n, node::Y),
+            z: little(n, node::Z),
+        })
+    }
+
+    /// The bytes of `count` entries of `words` words each, from word `at` on.
+    fn table(&self, at: usize, count: usize, words: usize) -> &'a [u8] {
+        let length = within(count.checked_mul(words).and_then(|w| w.checked_mul(WORD)));
+        self.bytes(within(at.checked_mul(WORD)), length)
+    }
+
+    /// The `length` bytes from byte `at` on.
+    fn bytes(&self, at: usize, length: usize) -> &'a [u8] {
+        match self.0.get(at..within(at.checked_add(length))) {
+            Some(bytes) => bytes,
+            None => trap(),
+        }
+    }
+}
+
+/// The word at `at` among the words of `entry`, an entry's bytes whose length is a whole number of words.
+fn little(entry: &[u8], at: usize) -> u32 {
+    let start = WORD * at;
+    match <[u8; WORD]>::try_from(&entry[start..start + WORD]) {
+        Ok(word) => u32::from_le_bytes(word),
+        Err(_) => trap(),
+    }
+}
+
+/// A word that is a truth: 1 true, 0 false (a function's `linked`).
+fn flag(word: u32) -> bool {
+    match word {
+        0 => false,
+        1 => true,
+        _ => trap(),
+    }
+}
+
+/// The program's bytes, as the linker placed them at `base()`: `word(header::TOTAL)` of them.
+fn program_bytes() -> &'static [u8] {
+    // SAFETY: the linker placed the program's `word(header::TOTAL)` bytes at `base()`, and nothing writes them.
+    unsafe { core::slice::from_raw_parts(base() as *const u8, word(header::TOTAL) as usize) }
+}
+
+/// `bytes`, a whole number of `T`s at an address aligned for them, read in place as them: the program's auxiliary
+/// words or nodes, which are u32 words as `T` is (`Node`'s layout is its words').
+fn in_place<T>(bytes: &'static [u8]) -> &'static [T] {
+    let size = core::mem::size_of::<T>();
+    if bytes.len() % size != 0 || bytes.as_ptr() as usize % core::mem::align_of::<T>() != 0 {
+        trap();
+    }
+    // SAFETY: the bytes are a whole number of `T`s, aligned for them, and stay where they are, unwritten; `T` is
+    // u32 words, any bits of which are a `T`.
+    unsafe { core::slice::from_raw_parts(bytes.as_ptr() as *const T, bytes.len() / size) }
+}
+
+/// Read the program's code where the linker put it into `CODE`: the header says where each table starts, and each
+/// ends where the next starts (the functions at the auxiliary words, they at the nodes, the nodes at the pool, the
+/// pool at the program's end), as app/host/program.mjs lays them out.
+fn load() {
+    let program = Words(program_bytes());
+    let at = |part: usize| word(part) as usize;
+    let functions = at(header::FUNCTIONS);
+    if at(header::POOL_AT) % WORD != 0 || within(functions.checked_mul(function::WORDS)) != within(at(header::AUX_AT).checked_sub(at(header::FUNCTIONS_AT))) {
+        trap();
+    }
+    let code = code_mut();
+    code.functions.extend((0..functions).map(|f| {
+        let entry = at(header::FUNCTIONS_AT) + function::WORDS * f;
+        Function {
+            parameters: program.at(entry + function::PARAMETERS),
+            slots: program.at(entry + function::SLOTS),
+            body: program.at(entry + function::BODY),
+            linked: flag(program.at(entry + function::LINKED)),
+        }
+    }));
+    let span = |from: usize, to: usize| program.bytes(within(from.checked_mul(WORD)), within(to.checked_sub(from).and_then(|w| w.checked_mul(WORD))));
+    code.aux = Table::of(in_place(span(at(header::AUX_AT), at(header::NODES_AT))));
+    code.nodes = Table::of(in_place(span(at(header::NODES_AT), at(header::POOL_AT) / WORD)));
+    code.pool = Table::of(program.bytes(at(header::POOL_AT), within(at(header::TOTAL).checked_sub(at(header::POOL_AT)))));
+    kept().results.resize(functions, None);
+    grown();
+}
+
+/// Size what is kept for each node to the node table, which has just grown: each constant's value (`Kept`) and, in
+/// a profiling build, each node's count.
+fn grown() {
+    let count = code().nodes.items.len();
+    kept().constants.resize(count, None);
+    #[cfg(feature = "profile")]
+    profile::grow(count);
+}
+
+/// Apply the link patch `patch` (format.json `program.link`): its header, its function entries, then the auxiliary
+/// words, nodes and pool bytes it appends at the ends of those tables, in that order, filling it exactly. Each
+/// function entry gives a function its code, which is then linked; one already linked, one the program does not
+/// have, a bad magic or a patch of another length is a trap.
+fn apply(patch: &[u8]) {
+    let words = Words(patch);
+    let count = |part: usize| words.at(part) as usize;
+    if words.at(link::header::MAGIC) != LINK_MAGIC {
+        trap();
+    }
+    let functions_at = link::header::WORDS;
+    let aux_at = within(count(link::header::FUNCTIONS).checked_mul(link::function::WORDS).and_then(|n| n.checked_add(functions_at)));
+    let nodes_at = within(aux_at.checked_add(count(link::header::AUX)));
+    let pool_at = within(count(link::header::NODES).checked_mul(node::WORDS).and_then(|n| n.checked_add(nodes_at)).and_then(|n| n.checked_mul(WORD)));
+    if within(pool_at.checked_add(count(link::header::POOL))) != patch.len() {
+        trap();
+    }
+    let code = code_mut();
+    code.aux.extend(words.words(aux_at, count(link::header::AUX)));
+    code.nodes.extend(words.nodes(nodes_at, count(link::header::NODES)));
+    code.pool.extend(words.bytes(pool_at, count(link::header::POOL)).iter().copied());
+    for f in 0..count(link::header::FUNCTIONS) {
+        let entry = functions_at + link::function::WORDS * f;
+        let function = match code.functions.get_mut(words.at(entry + link::function::INDEX) as usize) {
+            Some(function) if !function.linked => function,
+            _ => trap(),
+        };
+        *function = Function {
+            parameters: words.at(entry + link::function::PARAMETERS),
+            slots: words.at(entry + link::function::SLOTS),
+            body: words.at(entry + link::function::BODY),
+            linked: true,
+        };
+    }
+    grown();
 }
 
 /// What a request has already worked out, kept for the rest of it: the value of each constant node (NUM, BYTES,
 /// STRING), built the first time it is reached, and the value of each definition with no parameters, evaluated the
 /// first time it is called. The language is pure and total, so either is what every later evaluation would give.
+/// Both are sized to their tables when the code is loaded, and `constants` grows with the node table (`grown`).
 struct Kept {
     constants: Vec<Option<V>>,
     results: Vec<Option<V>>,
@@ -1878,20 +2127,9 @@ struct Kept {
 
 static mut KEPT: Kept = Kept { constants: Vec::new(), results: Vec::new() };
 
-#[allow(static_mut_refs)]
 fn kept() -> &'static mut Kept {
     // SAFETY: a guest is single-threaded, and no caller holds the reference across another call.
-    let k = unsafe { &mut KEPT };
-    if k.constants.is_empty() {
-        k.constants.resize(node_count(), None);
-        k.results.resize(word(header::FUNCTIONS) as usize, None);
-    }
-    k
-}
-
-/// The number of nodes: they lie between the node table's first word and the pool's first byte, `node::WORDS` each.
-fn node_count() -> usize {
-    (word(header::POOL_AT) as usize / WORD - word(header::NODES_AT) as usize) / node::WORDS
+    unsafe { &mut *core::ptr::addr_of_mut!(KEPT) }
 }
 
 /// The value of a constant node, built once.
@@ -1928,10 +2166,14 @@ fn move_onto(values: &mut Vec<V>, from: usize, into: &mut Vec<V>) {
 /// Enter function `f` on the arguments that lie on `values` from `from` on, which it takes off: its slots, the
 /// arguments first and the rest unit, go on `slots` from a new `base`, and its caller's base is kept on `stack` to
 /// return to. A call its caller makes last, with nothing of the caller's left to finish (no frame above the caller's
-/// own `Return`), is a tail call: the callee's slots take the caller's place, which are dropped. Returns the body.
-fn enter(f: u32, values: &mut Vec<V>, from: usize, slots: &mut Vec<V>, base: &mut usize, stack: &mut Vec<Frame>) -> u32 {
-    let at = word(header::FUNCTIONS_AT) as usize + function::WORDS * f as usize;
-    let count = word(at + function::SLOTS) as usize;
+/// own `Return`), is a tail call: the callee's slots take the caller's place, which are dropped. Returns the body;
+/// none, with nothing changed, when `f`'s code is not linked yet.
+fn enter(f: u32, values: &mut Vec<V>, from: usize, slots: &mut Vec<V>, base: &mut usize, stack: &mut Vec<Frame>) -> Option<u32> {
+    let function = code().functions[f as usize];
+    if !function.linked {
+        return None;
+    }
+    let count = function.slots as usize;
     if values.len() - from > count {
         trap();
     }
@@ -1944,36 +2186,44 @@ fn enter(f: u32, values: &mut Vec<V>, from: usize, slots: &mut Vec<V>, base: &mu
     }
     move_onto(values, from, slots);
     slots.resize_with(*base + count, || V::Unit);
-    word(at + function::BODY)
+    Some(function.body)
 }
 
-/// Where the parts a strict node evaluates, left to right, before it is finished lie: `count` program words from
-/// `start`, `stride` apart, each a node. A node that holds its parts in its own operands names them from its own
-/// words: x then y, or PROJECT's y.
+/// Where the parts a strict node evaluates, left to right, before it is finished lie, `count` of them: listed in the
+/// auxiliary words, or the node's own operands.
 struct Parts {
-    start: u32,
     count: u32,
-    stride: u32,
+    from: PartsFrom,
+}
+
+enum PartsFrom {
+    /// Auxiliary words from `start`, `stride` apart, each a node: a constructor's, call's or primitive's list of
+    /// parts, or a record's fields' values.
+    Listed { start: u32, stride: u32 },
+    /// The node's own operands, the first `count` of these: x then y, or PROJECT's y alone.
+    Operands([u32; 2]),
 }
 
 impl Parts {
-    /// The parts of the strict node `n`, numbered `index`.
-    fn of(n: &Node, index: u32) -> Parts {
-        let own = (word(header::NODES_AT) as usize + node::WORDS * index as usize) as u32;
-        let (start, count, stride) = match n.kind {
-            CONSTRUCTOR | CALL | PRIMITIVE => (n.y, n.z, 1),
-            RECORD => (n.x + field::VALUE as u32, n.y, field::WORDS as u32),
-            PROJECT => (own + node::Y as u32, 1, 1),
-            NOT | FIRST | SECOND => (own + node::X as u32, 1, 1),
-            ADD | BEQ | BLE | BLT => (own + node::X as u32, 2, 1),
+    /// The parts of the strict node `n`.
+    fn of(n: &Node) -> Parts {
+        let (count, from) = match n.kind {
+            CONSTRUCTOR | CALL | PRIMITIVE => (n.z, PartsFrom::Listed { start: n.y, stride: 1 }),
+            RECORD => (n.y, PartsFrom::Listed { start: n.x + field::VALUE as u32, stride: field::WORDS as u32 }),
+            PROJECT => (1, PartsFrom::Operands([n.y, n.y])),
+            NOT | FIRST | SECOND => (1, PartsFrom::Operands([n.x, n.x])),
+            ADD | BEQ | BLE | BLT => (2, PartsFrom::Operands([n.x, n.y])),
             _ => trap(),
         };
-        Parts { start, count, stride }
+        Parts { count, from }
     }
 
     /// The node of part `at`.
     fn at(&self, at: u32) -> u32 {
-        word((self.start + at * self.stride) as usize)
+        match self.from {
+            PartsFrom::Listed { start, stride } => aux(start + at * stride),
+            PartsFrom::Operands(nodes) => nodes[at as usize],
+        }
     }
 }
 
@@ -2458,7 +2708,7 @@ fn field(v: &V, name: u32) -> V {
 fn finish(n: &Node, values: &mut Vec<V>, from: usize) -> V {
     match n.kind {
         CONSTRUCTOR => return V::Ctor(n.x, Items::of(values.drain(from..).collect())),
-        RECORD => return V::Rec(Fields::of(values.drain(from..).enumerate().map(|(i, value)| (word(n.x as usize + field::WORDS * i + field::NAME), value)).collect())),
+        RECORD => return V::Rec(Fields::of(values.drain(from..).enumerate().map(|(i, value)| (aux(n.x + (field::WORDS * i + field::NAME) as u32), value)).collect())),
         _ => {}
     }
     let value = operate(n, &values[from..]);
@@ -2495,8 +2745,8 @@ fn operate(n: &Node, v: &[V]) -> V {
 /// in. A constructor's items move into their binders when nothing else holds them.
 fn branch(n: &Node, value: V, here: &mut [V]) -> u32 {
     for i in 0..n.z {
-        let at = n.y as usize + branch::WORDS * i as usize;
-        let part = |p: usize| word(at + p);
+        let at = n.y + branch::WORDS as u32 * i;
+        let part = |p: usize| aux(at + p as u32);
         let (tag, body, binders, slots) = (part(branch::TAG), part(branch::BODY), part(branch::BINDERS), part(branch::SLOTS));
         let taken = match &value {
             V::Num(k) => (tag == NAT_ZERO && *k == 0) || (tag == NAT_SUCC && *k > 0),
@@ -2508,7 +2758,7 @@ fn branch(n: &Node, value: V, here: &mut [V]) -> u32 {
         if !taken {
             continue;
         }
-        let mut into = |b: usize, item: V| here[word(slots as usize + b) as usize] = item;
+        let mut into = |b: usize, item: V| here[aux(slots + b as u32) as usize] = item;
         match value {
             _ if binders == 0 => {}
             // Nat.succ binds the predecessor, which `minus` puts back in its narrowest form.
@@ -2595,7 +2845,9 @@ fn decide(n: &Node, value: V, here: &mut [V]) -> Next {
     }
 }
 
-/// The parts `parts` from `done` on that are leaves, pushed on `values`: how many parts are then done.
+/// The parts `parts` from `done` on that are leaves, pushed on `values`: how many parts are then done. Inlined into
+/// the machine's loop, where it runs for every strict node, as it was before a part could be an operand of its node.
+#[inline(always)]
 fn leaves(parts: &Parts, mut done: u32, here: &mut [V], values: &mut Vec<V>) -> u32 {
     while done < parts.count {
         match leaf(parts.at(done), here) {
@@ -2607,17 +2859,57 @@ fn leaves(parts: &Parts, mut done: u32, here: &mut [V], values: &mut Vec<V>) -> 
     done
 }
 
+/// A machine between runs: one about to enter its first call, or one stopped at a call of a function whose code is
+/// not linked yet. It holds `run`'s stacks and the call it enters next, which is all it needs to go on: a machine
+/// stops only on entering a call, so the node it evaluates next is the callee's body, which it reads then, and it
+/// holds no value yet.
+struct Machine {
+    /// What is left to do once each node in progress has its value (`Frame`).
+    stack: Vec<Frame>,
+    /// The slots of every call in progress, each call's from its base on.
+    slots: Vec<V>,
+    /// The values of the parts strict nodes have evaluated; the call's arguments lie on it from `call.1` on.
+    values: Vec<V>,
+    /// Where the slots of the call in progress begin.
+    base: usize,
+    /// The call it enters next: the function, and where its arguments begin on `values`.
+    call: (u32, usize),
+}
+
+impl Machine {
+    /// A machine that calls `f` on `args` first.
+    fn calling(f: u32, args: Vec<V>) -> Machine {
+        Machine { stack: Vec::new(), slots: Vec::new(), values: args, base: 0, call: (f, 0) }
+    }
+}
+
+/// What a run comes to: the value of the machine's first call, or the machine, stopped at a call of a function whose
+/// code is not linked yet (`Machine::call`).
+enum Ran {
+    Done(V),
+    Stopped(Machine),
+}
+
 /// The machine: a loop over an explicit stack, as the reference evaluator's is, so a model's recursion depth is
 /// bounded by memory and not by the host's call stack. The values of the parts a strict node has evaluated lie on
 /// one value stack, so a node takes no allocation of its own for them, and a part that is a leaf (`leaf`) is
 /// evaluated where it stands, with no frame. The slots of every call in progress lie on one slot stack, each call's
-/// from its base on (`enter`), so a frame holds no scope of its own.
-fn run(f: u32, mut args: Vec<V>) -> V {
-    let mut stack: Vec<Frame> = Vec::new();
-    let mut slots: Vec<V> = Vec::new();
-    let mut base = 0;
-    let mut index = enter(f, &mut args, 0, &mut slots, &mut base, &mut stack);
-    let mut values: Vec<V> = Vec::new();
+/// from its base on (`enter`), so a frame holds no scope of its own. The loop works on its own locals, taken out of
+/// `machine` and put back in it only when it stops, so a step costs what it would with no machine to stop.
+fn run(machine: Machine) -> Ran {
+    let Machine { mut stack, mut slots, mut values, mut base, call } = machine;
+    // Enter function `$f` on the arguments on `values` from `$from` on, giving its body; or stop before it, with
+    // nothing changed, when its code is not linked yet, to enter it when the machine is resumed.
+    macro_rules! enter_or_stop {
+        ($f:expr, $from:expr) => {{
+            let (f, from) = ($f, $from);
+            match enter(f, &mut values, from, &mut slots, &mut base, &mut stack) {
+                Some(body) => body,
+                None => return Ran::Stopped(Machine { stack, slots, values, base, call: (f, from) }),
+            }
+        }};
+    }
+    let mut index = enter_or_stop!(call.0, call.1);
     let mut value = V::Unit;
     let mut down = true;
     loop {
@@ -2654,7 +2946,7 @@ fn run(f: u32, mut args: Vec<V>) -> V {
                 // A field of a variable's record is read in place, with no frame and no copy of the record.
                 PROJECT if node(n.y).kind == VAR => value = field_of_variable(&n, &slots[base..]).unwrap_or_else(|| trap()),
                 _ => {
-                    let parts = Parts::of(&n, index);
+                    let parts = Parts::of(&n);
                     let from = values.len() as u32;
                     let done = leaves(&parts, 0, &mut slots[base..], &mut values);
                     if done < parts.count {
@@ -2666,7 +2958,7 @@ fn run(f: u32, mut args: Vec<V>) -> V {
                             Some(v) => value = v.clone(),
                             None => {
                                 stack.push(Frame::Keep { function: n.x });
-                                index = enter(n.x, &mut values, from as usize, &mut slots, &mut base, &mut stack);
+                                index = enter_or_stop!(n.x, from as usize);
                                 down = true;
                             }
                         }
@@ -2678,13 +2970,13 @@ fn run(f: u32, mut args: Vec<V>) -> V {
         } else {
             let frame = match stack.pop() {
                 Some(frame) => frame,
-                None => return value,
+                None => return Ran::Done(value),
             };
             match frame {
                 Frame::Parts { index: at, from } => {
                     let n = node(at);
                     values.push(core::mem::replace(&mut value, V::Unit));
-                    let parts = Parts::of(&n, at);
+                    let parts = Parts::of(&n);
                     let done = leaves(&parts, values.len() as u32 - from, &mut slots[base..], &mut values);
                     if done < parts.count {
                         index = parts.at(done);
@@ -2714,7 +3006,7 @@ fn run(f: u32, mut args: Vec<V>) -> V {
         if let Some((n, from)) = complete {
             if n.kind == CALL {
                 // A call runs the definition's body on its own slots.
-                index = enter(n.x, &mut values, from as usize, &mut slots, &mut base, &mut stack);
+                index = enter_or_stop!(n.x, from as usize);
                 down = true;
             } else {
                 value = finish(&n, &mut values, from as usize);
@@ -2729,9 +3021,17 @@ pub extern "C" fn holo_alloc(length: u32) -> u32 {
     bump(length as usize, 1) as u32
 }
 
+/// Check that the program is one this guest runs, and copy its code into the tables the first time.
 fn program() {
     if word(header::MAGIC) != MAGIC {
         trap();
+    }
+    // SAFETY: a guest is single-threaded.
+    unsafe {
+        if !LOADED {
+            LOADED = true;
+            load();
+        }
     }
 }
 
@@ -2741,13 +3041,12 @@ fn written(offset: u32, length: u32) -> Vec<u8> {
     unsafe { core::slice::from_raw_parts(offset as usize as *const u8, length as usize) }.to_vec()
 }
 
-/// Run function `f` on `args` and give its value.
-fn call(f: u32, args: Vec<V>) -> V {
-    let at = word(header::FUNCTIONS_AT) as usize + function::WORDS * f as usize;
-    if args.len() != word(at + function::PARAMETERS) as usize {
+/// Start a machine on function `f` and `args`, which must be as many as its parameters, and run it.
+fn start(f: u32, args: Vec<V>) -> Ran {
+    if args.len() != code().functions[f as usize].parameters as usize {
         trap();
     }
-    run(f, args)
+    run(Machine::calling(f, args))
 }
 
 /// Bytes handed to the host: they stay where they are, and their place is `offset << 32 | length`, two wasm32
@@ -2759,11 +3058,103 @@ fn hand(bytes: Vec<u8>) -> u64 {
     ((at as u64) << u32::BITS) | len as u64
 }
 
-/// Run the request at `offset` (`hologram:guest/core-wasm@1`). Returns `offset << 32 | length` of the response.
+// ---- Code on demand: a run stops at a call of a function whose code is not linked yet, and the host links it and
+// resumes the run (`holo_wants`, `holo_link`, `holo_resume`).
+
+/// What the export that started a run does with the value of the run's first call once it has it: `holo_run`
+/// answers with it; `holo_step` holds it as the session's initial state and then runs the step on it and the
+/// request it was given, or holds the step's next state and answers with its response; `holo_state` holds it as the
+/// session's initial state and hands it to the host as bytes.
+enum Then {
+    Respond,
+    Initial(Vec<u8>),
+    Step,
+    State,
+}
+
+/// The run that stopped for code and what is to be done with its value, until `holo_resume` takes it.
+static mut STOPPED: Option<(Machine, Then)> = None;
+
+/// What `holo_run`, `holo_step`, `holo_state` and `holo_resume` return when the run stops for code: no place, as `holo_wants`
+/// then says.
+const STOPPED_FOR_CODE: u64 = 0;
+
+/// Go on with the run `ran` of an export: when it has its value, do with it what `then` says and return what the
+/// export returns; when it stopped for code, keep it to resume and return `STOPPED_FOR_CODE`.
+fn settle(ran: Ran, then: Then) -> u64 {
+    let value = match ran {
+        Ran::Done(value) => value,
+        Ran::Stopped(machine) => {
+            // SAFETY: a guest is single-threaded.
+            unsafe { STOPPED = Some((machine, then)) };
+            return STOPPED_FOR_CODE;
+        }
+    };
+    match then {
+        Then::Respond => respond(value),
+        Then::Initial(request) => {
+            hold(value.clone());
+            settle(stepped(value, request), Then::Step)
+        }
+        Then::Step => answer(value),
+        Then::State => {
+            hold(value.clone());
+            written_state(&value)
+        }
+    }
+}
+
+/// Refuse to start a run while another is stopped for code: the host links and resumes it first.
+fn idle() {
+    // SAFETY: a guest is single-threaded.
+    if unsafe { (*core::ptr::addr_of!(STOPPED)).is_some() } {
+        trap();
+    }
+}
+
+/// The function a stopped run waits for, as its index plus one; 0 when no run is stopped, and the last call of
+/// `holo_run`, `holo_step`, `holo_state` or `holo_resume` returned the run's result.
+#[no_mangle]
+pub extern "C" fn holo_wants() -> u32 {
+    // SAFETY: a guest is single-threaded.
+    match unsafe { &*core::ptr::addr_of!(STOPPED) } {
+        Some((machine, _)) => machine.call.0 + 1,
+        None => 0,
+    }
+}
+
+/// Apply the link patch of `length` bytes the host wrote at `offset` (which `holo_alloc` gave it): its functions'
+/// code goes into the tables (`apply`), at any time, a run stopped or not.
+#[no_mangle]
+pub extern "C" fn holo_link(offset: u32, length: u32) {
+    program();
+    apply(&written(offset, length));
+}
+
+/// Resume the run stopped for code: returns what the call that started it (`holo_run`, `holo_step` or `holo_state`)
+/// would have, or `STOPPED_FOR_CODE` again when it stops at another function whose code is not linked. A trap when no
+/// run is stopped.
+#[no_mangle]
+pub extern "C" fn holo_resume() -> u64 {
+    // SAFETY: a guest is single-threaded.
+    match unsafe { (*core::ptr::addr_of_mut!(STOPPED)).take() } {
+        Some((machine, then)) => settle(run(machine), then),
+        None => trap(),
+    }
+}
+
+/// Run the request at `offset` (`hologram:guest/core-wasm@1`). Returns `offset << 32 | length` of the response, or
+/// `STOPPED_FOR_CODE` when the run stops for code.
 #[no_mangle]
 pub extern "C" fn holo_run(offset: u32, length: u32) -> u64 {
     program();
-    match call(word(header::ENTRY), alloc::vec![V::Bytes(Rc::new(written(offset, length)))]) {
+    idle();
+    settle(start(word(header::ENTRY), alloc::vec![V::Bytes(Rc::new(written(offset, length)))]), Then::Respond)
+}
+
+/// The entry's value, the response, handed to the host.
+fn respond(value: V) -> u64 {
+    match value {
         V::Bytes(ref bytes) => {
             #[cfg(feature = "profile")]
             let bytes = &Rc::new(profile::appended(bytes));
@@ -2791,43 +3182,63 @@ fn session_function(at: usize) -> u32 {
     }
 }
 
-/// The digest of the program a state belongs to: SHA-256 of the program's words and pool.
+/// The digest of the program a state belongs to: SHA-256 of the program's words and pool, as the linker placed them
+/// (a program's link patches do not change it).
 fn program_digest() -> [u8; SHA256_BYTES] {
-    // SAFETY: the linker placed the program's `word(header::TOTAL)` bytes at `base()`.
-    let bytes = unsafe { core::slice::from_raw_parts(base() as *const u8, word(header::TOTAL) as usize) };
-    state::program_digest(bytes)
+    state::program_digest(program_bytes())
 }
 
+/// Hold `v` as the session's state.
+fn hold(v: V) {
+    // SAFETY: a guest is single-threaded.
+    unsafe { RESIDENT = Resident::Held(v) };
+}
+
+/// The session's state when it has one: held, or restored from the bytes `holo_restore` was given; none while it is
+/// fresh, before its initial state is worked out.
 #[allow(static_mut_refs)]
-fn resident() -> V {
+fn settled() -> Option<V> {
     program();
     // SAFETY: a guest is single-threaded.
-    let held = unsafe { &mut RESIDENT };
-    let v = match held {
-        Resident::Held(v) => return v.clone(),
-        Resident::Fresh => call(session_function(header::INITIAL), Vec::new()),
+    let v = match unsafe { &RESIDENT } {
+        Resident::Held(v) => return Some(v.clone()),
+        Resident::Fresh => return None,
         Resident::Restored(offset, length) => state::read(&written(*offset, *length), &program_digest()),
     };
-    *held = Resident::Held(v.clone());
-    v
+    hold(v.clone());
+    Some(v)
 }
 
-/// Run one step of the session on the request at `offset`: the step function takes the resident state and the
-/// request to the next state, which stays resident, and one response. Returns `offset << 32 | length` of the
-/// responses frame: a big-endian u32 count, then each response as a big-endian u32 length and its bytes.
+/// A run of the session's step on the state `state` and the request `request`.
+fn stepped(state: V, request: Vec<u8>) -> Ran {
+    start(session_function(header::STEP), alloc::vec![state, V::Bytes(Rc::new(request))])
+}
+
+/// Run one step of the session on the request at `offset`: the step function takes the resident state (the initial
+/// state, worked out first, when the session is fresh) and the request to the next state, which stays resident, and
+/// one response. Returns `offset << 32 | length` of the responses frame: a big-endian u32 count, then each response as
+/// a big-endian u32 length and its bytes; or `STOPPED_FOR_CODE` when the initial state or the step stops for code.
 #[no_mangle]
-#[allow(static_mut_refs)]
 pub extern "C" fn holo_step(offset: u32, length: u32) -> u64 {
+    program();
+    idle();
     let request = written(offset, length);
-    let state = resident();
-    match call(session_function(header::STEP), alloc::vec![state, V::Bytes(Rc::new(request))]) {
+    match settled() {
+        Some(state) => settle(stepped(state, request), Then::Step),
+        None => settle(start(session_function(header::INITIAL), Vec::new()), Then::Initial(request)),
+    }
+}
+
+/// The step's value, the next state and the response: the state is held, and the response handed to the host in a
+/// responses frame of one.
+fn answer(value: V) -> u64 {
+    match value {
         V::Ctor(PROD_MK, ref parts) => {
             let answer = match &parts[1] {
                 V::Bytes(b) => b.clone(),
                 _ => trap(),
             };
-            // SAFETY: a guest is single-threaded.
-            unsafe { RESIDENT = Resident::Held(parts[0].clone()) };
+            hold(parts[0].clone());
             #[cfg(feature = "profile")]
             let answer = Rc::new(profile::appended(&answer));
             let one = 1u32.to_be_bytes();
@@ -2845,10 +3256,21 @@ pub extern "C" fn holo_step(offset: u32, length: u32) -> u64 {
     }
 }
 
-/// The resident state as bytes (`state.rs`). Returns `offset << 32 | length`.
+/// The resident state as bytes (`state.rs`). Returns `offset << 32 | length`; or `STOPPED_FOR_CODE` when a fresh
+/// session's initial state, worked out first, stops for code, and `holo_resume` then returns the state's place.
 #[no_mangle]
 pub extern "C" fn holo_state() -> u64 {
-    hand(state::write(&resident(), &program_digest()))
+    program();
+    idle();
+    match settled() {
+        Some(state) => written_state(&state),
+        None => settle(start(session_function(header::INITIAL), Vec::new()), Then::State),
+    }
+}
+
+/// The state `state` as bytes (`state.rs`), handed to the host.
+fn written_state(state: &V) -> u64 {
+    hand(state::write(state, &program_digest()))
 }
 
 /// Reserve `length` bytes for a state the host restores; it is read when the session first needs it. Returns their
@@ -2866,20 +3288,22 @@ pub extern "C" fn holo_restore(length: u32) -> u32 {
 /// splits them off and names them by function.
 #[cfg(feature = "profile")]
 mod profile {
-    use super::{header, node, word, WORD};
     use alloc::vec::Vec;
 
+    /// Each node's count, one for each node of the node table (`super::grown`).
     static mut STEPS: Vec<u64> = Vec::new();
 
     #[allow(static_mut_refs)]
     pub fn count(index: u32) {
         // SAFETY: a guest is single-threaded.
-        let steps = unsafe { &mut STEPS };
-        if steps.is_empty() {
-            // The nodes lie between the node table's first word and the pool's first byte, `node::WORDS` each.
-            steps.resize((word(header::POOL_AT) as usize / WORD - word(header::NODES_AT) as usize) / node::WORDS, 0);
-        }
-        steps[index as usize] += 1;
+        unsafe { STEPS[index as usize] += 1 };
+    }
+
+    /// Count `count` nodes, the node table's size, which has just grown.
+    #[allow(static_mut_refs)]
+    pub fn grow(count: usize) {
+        // SAFETY: a guest is single-threaded.
+        unsafe { STEPS.resize(count, 0) };
     }
 
     #[allow(static_mut_refs)]
