@@ -1232,6 +1232,100 @@ fn unit_values(units: &V, int: u32, unit_bits: &V) -> V {
     }
 }
 
+// ---- uor-x's jets of core's text and bit leaves (app/host/program.mjs JETS): Census glue and decimal, which write
+// every answer's values as text, and Bits bitsAnd, bitsOr and bitsXor, which JavaScript's bitwise operators call. Each
+// follows its definition term by term; the constants they read are passed after the call's own arguments.
+
+/// A string's UTF-8 bytes.
+fn text(v: &V) -> &Rc<Vec<u8>> {
+    match v {
+        V::Str(t) => t,
+        _ => trap(),
+    }
+}
+
+/// `glue` (uor-x's jet of core's Census glue): the strings of `parts` one after another. glue joins their UTF-8
+/// encodings pairwise (joinRounds) and decodes the whole, which, every part being a string, always decodes.
+fn glue(parts: &V) -> V {
+    let mut out = Vec::new();
+    let mut cell = parts;
+    loop {
+        match cell {
+            V::Ctor(LIST_CONS, cons) => {
+                out.extend_from_slice(text(&cons[0]));
+                cell = &cons[1];
+            }
+            V::Ctor(LIST_NIL, _) => return V::Str(Rc::new(out)),
+            _ => trap(),
+        }
+    }
+}
+
+/// `decimal` (uor-x's jet of core's Census decimal): the digits of `n` in `base` (Bits decimalBase), most significant
+/// first, each its glyph of `glyphs` (Bits decimalGlyphs; glyphAt gives none past the list), as decimalDigits finds
+/// them with `n + 1` units of fuel and glue joins them.
+fn decimal(n: &V, base: &V, glyphs: &V) -> V {
+    let glyphs = items(glyphs);
+    let glyph = |d: &V| -> Rc<Vec<u8>> {
+        match small(d).and_then(|d| usize::try_from(d).ok()).and_then(|d| glyphs.get(d)) {
+            Some(g) => text(g).clone(),
+            None => Rc::new(Vec::new()),
+        }
+    };
+    // the digits found, least significant first
+    let mut digits = Vec::new();
+    let (mut fuel, mut n) = (plus(n, &V::Num(1)), n.clone());
+    while let Some(rest) = spend(&fuel) {
+        fuel = rest;
+        if below(&n, base) {
+            digits.push(glyph(&n));
+            break;
+        }
+        digits.push(glyph(&over(&n, base, true)));
+        n = over(&n, base, false);
+    }
+    let mut out = Vec::new();
+    for digit in digits.iter().rev() {
+        out.extend_from_slice(digit);
+    }
+    V::Str(Rc::new(out))
+}
+
+/// Bits bitsAnd, bitsOr and bitsXor: each of `width` places of `a` and `b` in `radix` (Bits binaryRadix) is one when
+/// its digits are both one, either one, or unequal. A place past both numbers' digits is zero in each, which none of
+/// the three makes one, so the walk stops there.
+#[derive(Clone, Copy)]
+enum BitOp {
+    And,
+    Or,
+    Xor,
+}
+
+fn bitwise(op: BitOp, width: &V, a: &V, b: &V, radix: &V) -> V {
+    let one = V::Num(1);
+    let (mut rest, mut a, mut b) = (width.clone(), a.clone(), b.clone());
+    let (mut out, mut place) = (V::Num(0), V::Num(1));
+    while let Some(fewer) = spend(&rest) {
+        if is_zero(&a) && is_zero(&b) {
+            break;
+        }
+        rest = fewer;
+        let (x, y) = (over(&a, radix, true), over(&b, radix, true));
+        let set = match op {
+            BitOp::And => equal(&x, &one) && equal(&y, &one),
+            BitOp::Or => equal(&x, &one) || equal(&y, &one),
+            BitOp::Xor => !equal(&x, &y),
+        };
+        if set {
+            out = plus(&out, &place);
+        }
+        place = times(&place, radix);
+        a = over(&a, radix, false);
+        b = over(&b, radix, false);
+    }
+    out
+}
+
 /// The UTF-8 constants Js.Values utf8Units reads, in the order JETS `extra` passes them.
 struct Utf8 {
     ascii_limit: V,
@@ -1896,6 +1990,11 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         operation::CRIT_OF => crit_of(&v[0], &v[1], &v[2], &CritOfShapes::of(&v[3..])),
         operation::UNIT_VALUES => unit_values(&v[0], tag(&given(v, 1)), &given(v, 2)),
         operation::NAT_AT => nat_at(&v[0], &v[1], &given(v, 2)),
+        operation::GLUE => glue(&v[0]),
+        operation::DECIMAL => decimal(&v[0], &given(v, 1), &given(v, 2)),
+        operation::BITS_AND => bitwise(BitOp::And, &v[0], &v[1], &v[2], &given(v, 3)),
+        operation::BITS_OR => bitwise(BitOp::Or, &v[0], &v[1], &v[2], &given(v, 3)),
+        operation::BITS_XOR => bitwise(BitOp::Xor, &v[0], &v[1], &v[2], &given(v, 3)),
         _ => trap(),
     }
 }

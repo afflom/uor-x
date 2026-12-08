@@ -34,7 +34,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:fc15411aeab84d0991ce420742b009c4779979082ccae795a5cc3bc883a5baab",
+  kappa: "blake3:76fe0847d5ca2361b9251c4cbc3f272565a1116c701729bcc0c53fc90bf88382",
 });
 
 /** The evaluator guest's bytes, admitted only when they have the pinned κ. */
@@ -124,6 +124,8 @@ const FLOAT_WIDTHS = floatWidths(1);
 
 /** `extra` entries `{ constant }` naming JavaScript's constants (Js.Constants), each by its name there. */
 const jsConstants = (...names) => names.map((name) => ({ constant: { module: "UorXJs.Js.Constants", name } }));
+/** `extra` entries `{ constant }` naming core's Bits constants, each by its name there. */
+const bitsConstants = (...names) => names.map((name) => ({ constant: { module: "UorXCore.Bits", name } }));
 /** The Js.Constants roundRatio reads, in the order the guest's `round_ratio` takes them. */
 const BINARY64 = jsConstants("signBit", "infinityBits", "integralExponent", "fractionBits", "integerBits", "twoPow52", "twoPow53", "maxBiasedExponent");
 /** The Js.Constants utf8Units reads, in the order the guest's `utf8_units` takes them. */
@@ -175,6 +177,10 @@ const LEXICAL = ["quote", "backslash", "percent", "deleteControl", "controlCount
  * model builds from its units), which takes the tag of `Value.int` and Js.Constants unitBits. `nat_at` is
  * App.Decode.Packed natAt (with natFrom), the unsigned LEB128 number at an offset of a unit's packed values and the
  * offset after it, which every decoder reads its numbers, positions and counts with; it takes the model's digitBase.
+ * `glue` and `decimal` are core's Census glue (strings one after another) and decimal (a natural's decimal digits,
+ * which takes Bits decimalBase and, a list no constant folds, decimalGlyphs called), which write every answer's values as text. `bits_and`, `bits_or`
+ * and `bits_xor` are Bits bitsAnd, bitsOr and bitsXor, a bitwise operation over a width's places, which take Bits
+ * binaryRadix.
  */
 export const JETS = Object.freeze({
   ...Object.fromEntries(Object.entries(PRISM_JETS).map(([digest, op]) => [digest, { op, order: [0] }])),
@@ -215,6 +221,11 @@ export const JETS = Object.freeze({
   "blake3:8b2bb96a4c6e68738c04543a4409ea8a04d354d2515ecace85f029a7bab0afb0": { op: "crit_of", order: [0, 1, 2], extra: [{ module: "UorXCore.Syntax", name: "Value.int" }, { module: "UorXCore.Syntax", name: "Value.boolean" }, ...jsConstants("nanBits"), { field: "place" }, { field: "mask" }, { field: "threshold" }], name: "UorXJs.Js.Runtime::critOf" },
   "blake3:2d15af9d14b6366a6d51374bc2e96304779633cc051c134ba068fe2448133ec6": { op: "unit_values", order: [0], extra: [{ module: "UorXCore.Syntax", name: "Value.int" }, ...jsConstants("unitBits")], name: "UorXJs.Js.Values::unitValues" },
   "blake3:68187fecc491b662b2a4bfa9a611f160ee951af842d91dd8cc3858b22b6aaf45": { op: "nat_at", order: [0, 1], extra: [{ constant: { module: "App.Decode.Packed", name: "digitBase" } }], name: "App.Decode.Packed::natAt" },
+  "blake3:4b61aa34ba3a177f74888aaa9d5550b16ad1f7587526f5ad488b93115206e890": { op: "glue", order: [0], name: "UorXCore.Census::glue" },
+  "blake3:ce02fb015412b18088ef2726c69fc050c72b569945e3c58f3ef91e309d500e86": { op: "decimal", order: [0], extra: [...bitsConstants("decimalBase"), { apply: { module: "UorXCore.Bits", name: "decimalGlyphs" }, to: [] }], name: "UorXCore.Census::decimal" },
+  "blake3:a948524f23c88ff9185d3ae0ae4300a7e73f8e4b6e0502f655b5958c08049615": { op: "bits_and", order: [0, 1, 2], extra: bitsConstants("binaryRadix"), name: "UorXCore.Bits::bitsAnd" },
+  "blake3:61aad49c508bf9db16bdd612ec940fe5255c21f47b8b55653afee6d970ce38bd": { op: "bits_or", order: [0, 1, 2], extra: bitsConstants("binaryRadix"), name: "UorXCore.Bits::bitsOr" },
+  "blake3:de8b0d35d73ca54fa918859d0aa13d5c472239271dfb55b86ac6d0f16f77f774": { op: "bits_xor", order: [0, 1, 2], extra: bitsConstants("binaryRadix"), name: "UorXCore.Bits::bitsXor" },
 });
 // The definitions uor-x's own jets name: a program that calls one whose closure no longer has its pinned digest is
 // refused, so a change to one is seen, held to `power`, and pinned again, never run slowly unnoticed.
