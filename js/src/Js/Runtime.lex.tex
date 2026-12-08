@@ -348,7 +348,21 @@ definition{
   name: decodeEntry,
   parameters: [v : UorXCore.Syntax::Value, key : (List Nat)],
   result: JsProp,
-  body: (let fs : (List UorXCore.Syntax::Value) := (tupleOf v); (record JsProp {key := key, value := (nthOr fs 1), enumerable := (boolOf (nthOr fs 2)), getter := (nthOr fs 3), setter := (nthOr fs 4), writable := (boolOf (nthOr fs 5)), configurable := (boolOf (nthOr fs 6))}))
+  body: (let fs : (List UorXCore.Syntax::Value) := (tupleOf v); (match fs
+    | List.nil => (record JsProp {key := key, value := (nthOr fs 1), enumerable := (boolOf (nthOr fs 2)), getter := (nthOr fs 3), setter := (nthOr fs 4), writable := (boolOf (nthOr fs 5)), configurable := (boolOf (nthOr fs 6))})
+    | List.cons k kRest => (match kRest
+    | List.nil => (record JsProp {key := key, value := (nthOr fs 1), enumerable := (boolOf (nthOr fs 2)), getter := (nthOr fs 3), setter := (nthOr fs 4), writable := (boolOf (nthOr fs 5)), configurable := (boolOf (nthOr fs 6))})
+    | List.cons value valueRest => (match valueRest
+    | List.nil => (record JsProp {key := key, value := (nthOr fs 1), enumerable := (boolOf (nthOr fs 2)), getter := (nthOr fs 3), setter := (nthOr fs 4), writable := (boolOf (nthOr fs 5)), configurable := (boolOf (nthOr fs 6))})
+    | List.cons enumerable enumerableRest => (match enumerableRest
+    | List.nil => (record JsProp {key := key, value := (nthOr fs 1), enumerable := (boolOf (nthOr fs 2)), getter := (nthOr fs 3), setter := (nthOr fs 4), writable := (boolOf (nthOr fs 5)), configurable := (boolOf (nthOr fs 6))})
+    | List.cons getter getterRest => (match getterRest
+    | List.nil => (record JsProp {key := key, value := (nthOr fs 1), enumerable := (boolOf (nthOr fs 2)), getter := (nthOr fs 3), setter := (nthOr fs 4), writable := (boolOf (nthOr fs 5)), configurable := (boolOf (nthOr fs 6))})
+    | List.cons setter setterRest => (match setterRest
+    | List.nil => (record JsProp {key := key, value := (nthOr fs 1), enumerable := (boolOf (nthOr fs 2)), getter := (nthOr fs 3), setter := (nthOr fs 4), writable := (boolOf (nthOr fs 5)), configurable := (boolOf (nthOr fs 6))})
+    | List.cons writable writableRest => (match writableRest
+    | List.nil => (record JsProp {key := key, value := (nthOr fs 1), enumerable := (boolOf (nthOr fs 2)), getter := (nthOr fs 3), setter := (nthOr fs 4), writable := (boolOf (nthOr fs 5)), configurable := (boolOf (nthOr fs 6))})
+    | List.cons configurable configurableRest => (record JsProp {key := key, value := value, enumerable := (boolOf enumerable), getter := getter, setter := setter, writable := (boolOf writable), configurable := (boolOf configurable)})))))))))
 }
 
 definition{
@@ -1430,6 +1444,13 @@ definition{
 }
 
 definition{
+  name: frameArgs,
+  parameters: [caps : (List UorXCore.Syntax::Value), this : UorXCore.Syntax::Value, args : (List UorXCore.Syntax::Value)],
+  result: (List UorXCore.Syntax::Value),
+  body: (cons (ctor UorXCore.Syntax::Value.tuple caps) (cons this (cons (ctor UorXCore.Syntax::Value.tuple args) args)))
+}
+
+definition{
   name: pushCall,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, fnv : UorXCore.Syntax::Value, this : UorXCore.Syntax::Value, args : (List UorXCore.Syntax::Value)],
   result: UorXCore.Syntax::Native,
@@ -1445,17 +1466,31 @@ definition{
     | UorXCore.Syntax::Value.function u317 => (typeError store (Js.Values::textUnits "is not a function"))
     | UorXCore.Syntax::Value.closure path caps => (match (UorXCore.Eval::findBody (project (project call program) bodies) path)
     | Option.none => (ctor UorXCore.Syntax::Native.stop (UorXCore.Eval::loadBody path (project call store)))
-    | Option.some body => (ctor UorXCore.Syntax::Native.resume (UorXCore.Eval::pushFrame store (UorXCore.Eval::enterFrame body (cons (ctor UorXCore.Syntax::Value.tuple caps) (cons this (cons (ctor UorXCore.Syntax::Value.tuple args) (nil UorXCore.Syntax::Value)))) (project call destination) (project call target) (project call unwind) (ctor Option.none [String]) (nil UorXCore.Syntax::Value) (project call site)))))
+    | Option.some body => (ctor UorXCore.Syntax::Native.resume (UorXCore.Eval::pushFrame store (UorXCore.Eval::enterFrame body (frameArgs caps this args) (project call destination) (project call target) (project call unwind) (ctor Option.none [String]) (nil UorXCore.Syntax::Value) (project call site)))))
     | UorXCore.Syntax::Value.text u318 => (typeError store (Js.Values::textUnits "is not a function"))
     | UorXCore.Syntax::Value.uninit => (typeError store (Js.Values::textUnits "is not a function")))),
   axioms: [Quot.sound, propext]
 }
 
 definition{
+  name: callOf,
+  parameters: [store : UorXCore.Syntax::Store, v : UorXCore.Syntax::Value],
+  result: UorXCore.Syntax::Value,
+  body: (if ((kindOf v) =? (Js.Constants::kindObject)) then (project (objAt store (addrOf v)) call) else (ctor UorXCore.Syntax::Value.unit))
+}
+
+definition{
+  name: isClosure,
+  parameters: [c : UorXCore.Syntax::Value],
+  result: Bool,
+  body: ((kindOf c) =? (Js.Constants::kindOther))
+}
+
+definition{
   name: isCallable,
   parameters: [store : UorXCore.Syntax::Store, v : UorXCore.Syntax::Value],
   result: Bool,
-  body: (if ((kindOf v) =? (Js.Constants::kindObject)) then ((kindOf (project (objAt store (addrOf v)) call)) =? (Js.Constants::kindOther)) else false)
+  body: (isClosure (callOf store v))
 }
 
 definition{
@@ -2250,6 +2285,13 @@ definition{
 }
 
 definition{
+  name: calleeOf,
+  parameters: [store : UorXCore.Syntax::Store, v : UorXCore.Syntax::Value],
+  result: UorXCore.Syntax::Value,
+  body: (let target : UorXCore.Syntax::Value := (callOf store v); (if (isClosure target) then target else v))
+}
+
+definition{
   name: nGetProp,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, a : UorXCore.Syntax::Value, b : UorXCore.Syntax::Value, c : UorXCore.Syntax::Value],
   result: UorXCore.Syntax::Native,
@@ -2257,6 +2299,19 @@ definition{
       | Codes.failed n => n
       | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
     | Got.value v => (ctor UorXCore.Syntax::Native.done v store)
+    | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
+    | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store)))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: nGetMethod,
+  parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, a : UorXCore.Syntax::Value, b : UorXCore.Syntax::Value, c : UorXCore.Syntax::Value],
+  result: UorXCore.Syntax::Native,
+  body: (match (keyCodes store b)
+      | Codes.failed n => n
+      | Codes.found key => (if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key (Js.Values::textUnits "read"))) else (match (getFrom store a key)
+    | Got.value v => (ctor UorXCore.Syntax::Native.done (calleeOf store v) store)
     | Got.getter g recv => (if ((kindOf g) =? (Js.Constants::kindUndefined)) then (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store) else (pushCall call store g recv (nil UorXCore.Syntax::Value)))
     | Got.missing => (ctor UorXCore.Syntax::Native.done (ctor UorXCore.Syntax::Value.unit) store)))),
   axioms: [Quot.sound, propext]
@@ -2354,6 +2409,16 @@ definition{
   body: (let key : (List Nat) := (Js.Values::textUnits (textOf a)); (match (lookup (chainBound store) store (globalAddr store) key)
     | Option.none => (throwError store (referenceErrorProto store) (join2 key (Js.Values::textUnits " is not defined")))
     | Option.some p => (if (isAccessor p) then (pushCall call store (project p getter) (global store) (nil UorXCore.Syntax::Value)) else (ctor UorXCore.Syntax::Native.done (project p value) store)))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: nGlobalCallee,
+  parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, a : UorXCore.Syntax::Value, b : UorXCore.Syntax::Value, c : UorXCore.Syntax::Value],
+  result: UorXCore.Syntax::Native,
+  body: (let key : (List Nat) := (Js.Values::textUnits (textOf a)); (match (lookup (chainBound store) store (globalAddr store) key)
+    | Option.none => (throwError store (referenceErrorProto store) (join2 key (Js.Values::textUnits " is not defined")))
+    | Option.some p => (if (isAccessor p) then (pushCall call store (project p getter) (global store) (nil UorXCore.Syntax::Value)) else (ctor UorXCore.Syntax::Native.done (calleeOf store (project p value)) store)))),
   axioms: [Quot.sound, propext]
 }
 
@@ -2490,7 +2555,7 @@ definition{
   name: nCallTarget,
   parameters: [call : UorXCore.Syntax::NativeCall, store : UorXCore.Syntax::Store, a : UorXCore.Syntax::Value, b : UorXCore.Syntax::Value, c : UorXCore.Syntax::Value],
   result: UorXCore.Syntax::Native,
-  body: (if (isCallable store a) then (ctor UorXCore.Syntax::Native.done (project (objAt store (addrOf a)) call) store) else (typeError store (join2 (typeofCodes store a) (Js.Values::textUnits " is not a function")))),
+  body: (let target : UorXCore.Syntax::Value := (callOf store a); (if (isClosure target) then (ctor UorXCore.Syntax::Native.done target store) else (typeError store (join2 (typeofCodes store a) (Js.Values::textUnits " is not a function"))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -4058,7 +4123,7 @@ definition{
     | UorXCore.Syntax::Value.function u475 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname)))
     | UorXCore.Syntax::Value.closure path caps => (match (UorXCore.Eval::findBody (project (project call program) bodies) path)
     | Option.none => (ctor UorXCore.Syntax::Native.stop (UorXCore.Eval::loadBody path (project call store)))
-    | Option.some body => (ctor UorXCore.Syntax::Native.resume (UorXCore.Eval::pushFrame store (UorXCore.Eval::enterFrame body (cons (ctor UorXCore.Syntax::Value.tuple caps) (cons this (cons (ctor UorXCore.Syntax::Value.tuple args) (nil UorXCore.Syntax::Value)))) (project call destination) target (project call unwind) onReturn ctx (project call site)))))
+    | Option.some body => (ctor UorXCore.Syntax::Native.resume (UorXCore.Eval::pushFrame store (UorXCore.Eval::enterFrame body (frameArgs caps this args) (project call destination) target (project call unwind) onReturn ctx (project call site)))))
     | UorXCore.Syntax::Value.text u476 => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname)))
     | UorXCore.Syntax::Value.uninit => (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.undefined (Js.Syntax::textAppend "the prelude function " fname))))),
   axioms: [Classical.choice, Quot.sound, propext]
@@ -4098,7 +4163,7 @@ definition{
     | Option.none => (ctor UorXCore.Syntax::Value.unit)
     | Option.some field => field); (let c : UorXCore.Syntax::Value := (match (prim index args 2 : (Option UorXCore.Syntax::Value))
     | Option.none => (ctor UorXCore.Syntax::Value.unit)
-    | Option.some field => field); (let n : Nat := (prim length name : Nat); (if (n <? 11) then (if (n <? 8) then (if (n <? 6) then (if (prim equal name "js.lt" : Bool) then (nLt call store a b c) else (if (prim equal name "js.gt" : Bool) then (nGt call store a b c) else (if (prim equal name "js.le" : Bool) then (nLe call store a b c) else (if (prim equal name "js.ge" : Bool) then (nGe call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name)))))) else (if (n <? 7) then (if (prim equal name "js.add" : Bool) then (nAdd call store a b c) else (if (prim equal name "js.sub" : Bool) then (nSub call store a b c) else (if (prim equal name "js.mul" : Bool) then (nMul call store a b c) else (if (prim equal name "js.div" : Bool) then (nDiv call store a b c) else (if (prim equal name "js.rem" : Bool) then (nRem call store a b c) else (if (prim equal name "js.exp" : Bool) then (nExp call store a b c) else (if (prim equal name "js.shl" : Bool) then (nShl call store a b c) else (if (prim equal name "js.shr" : Bool) then (nShr call store a b c) else (if (prim equal name "js.neg" : Bool) then (nNeg call store a b c) else (if (prim equal name "js.not" : Bool) then (nNot call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name)))))))))))) else (if (prim equal name "js.ushr" : Bool) then (nUshr call store a b c) else (if (prim equal name "js.void" : Bool) then (nVoid call store a b c) else (if (prim equal name "js.memo" : Bool) then (nMemo call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name))))))) else (if (n <? 9) then (if (prim equal name "js.bitOr" : Bool) then (nBitOr call store a b c) else (if (prim equal name "js.keyAt" : Bool) then (nKeyAt call store a b c) else (if (prim equal name "js.hasIn" : Bool) then (nHasIn call store a b c) else (if (prim equal name "js.realm" : Bool) then (nRealm call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name)))))) else (if (n <? 10) then (if (prim equal name "js.bitAnd" : Bool) then (nBitAnd call store a b c) else (if (prim equal name "js.bitXor" : Bool) then (nBitXor call store a b c) else (if (prim equal name "js.bitNot" : Bool) then (nBitNot call store a b c) else (if (prim equal name "js.truthy" : Bool) then (nTruthy call store a b c) else (if (prim equal name "js.typeof" : Bool) then (nTypeof call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name))))))) else (if (prim equal name "js.looseEq" : Bool) then (nLooseEq call store a b c) else (if (prim equal name "js.looseNe" : Bool) then (nLooseNe call store a b c) else (if (prim equal name "js.getProp" : Bool) then (nGetProp call store a b c) else (if (prim equal name "js.setProp" : Bool) then (nSetProp call store a b c) else (if (prim equal name "js.keysHas" : Bool) then (nKeysHas call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name)))))))))) else (if (n <? 14) then (if (n <? 12) then (if (prim equal name "js.strictEq" : Bool) then (nStrictEq call store a b c) else (if (prim equal name "js.strictNe" : Bool) then (nStrictNe call store a b c) else (if (prim equal name "js.toNumber" : Bool) then (nToNumber call store a b c) else (if (prim equal name "js.argument" : Bool) then (nArgument call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name)))))) else (if (n <? 13) then (if (prim equal name "js.toNumeric" : Bool) then (nToNumeric call store a b c) else (if (prim equal name "js.isNullish" : Bool) then (nIsNullish call store a b c) else (if (prim equal name "js.getGlobal" : Bool) then (nGetGlobal call store a b c) else (if (prim equal name "js.setGlobal" : Bool) then (nSetGlobal call store a b c) else (if (prim equal name "js.makeArray" : Bool) then (nMakeArray call store a b c) else (if (prim equal name "js.forInKeys" : Bool) then (nForInKeys call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name)))))))) else (if (prim equal name "js.deleteProp" : Bool) then (nDeleteProp call store a b c) else (if (prim equal name "js.makeObject" : Bool) then (nMakeObject call store a b c) else (if (prim equal name "js.callTarget" : Bool) then (nCallTarget call store a b c) else (if (prim equal name "js.instanceOf" : Bool) then (nInstanceOf call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name)))))))) else (if (n <? 16) then (if (n <? 15) then (if (prim equal name "js.unsupported" : Bool) then (nUnsupported call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name))) else (if (prim equal name "js.typeofGlobal" : Bool) then (nTypeofGlobal call store a b c) else (if (prim equal name "js.makeFunction" : Bool) then (nMakeFunction call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name))))) else (if (n <? 18) then (if (prim equal name "js.toPropertyKey" : Bool) then (nToPropertyKey call store a b c) else (if (prim equal name "js.makeArguments" : Bool) then (nMakeArguments call store a b c) else (if (prim equal name "js.constructThis" : Bool) then (nConstructThis call store a b c) else (if (prim equal name "js.invokeBuiltin" : Bool) then (nInvokeBuiltin call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name)))))) else (if (prim equal name "js.constructResult" : Bool) then (nConstructResult call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name))))))))))))),
+    | Option.some field => field); (let n : Nat := (prim length name : Nat); (if (n <? 11) then (if (n <? 8) then (if (n <? 6) then (if (prim equal name "js.lt" : Bool) then (nLt call store a b c) else (if (prim equal name "js.gt" : Bool) then (nGt call store a b c) else (if (prim equal name "js.le" : Bool) then (nLe call store a b c) else (if (prim equal name "js.ge" : Bool) then (nGe call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name)))))) else (if (n <? 7) then (if (prim equal name "js.add" : Bool) then (nAdd call store a b c) else (if (prim equal name "js.sub" : Bool) then (nSub call store a b c) else (if (prim equal name "js.mul" : Bool) then (nMul call store a b c) else (if (prim equal name "js.div" : Bool) then (nDiv call store a b c) else (if (prim equal name "js.rem" : Bool) then (nRem call store a b c) else (if (prim equal name "js.exp" : Bool) then (nExp call store a b c) else (if (prim equal name "js.shl" : Bool) then (nShl call store a b c) else (if (prim equal name "js.shr" : Bool) then (nShr call store a b c) else (if (prim equal name "js.neg" : Bool) then (nNeg call store a b c) else (if (prim equal name "js.not" : Bool) then (nNot call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name)))))))))))) else (if (prim equal name "js.ushr" : Bool) then (nUshr call store a b c) else (if (prim equal name "js.void" : Bool) then (nVoid call store a b c) else (if (prim equal name "js.memo" : Bool) then (nMemo call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name))))))) else (if (n <? 9) then (if (prim equal name "js.bitOr" : Bool) then (nBitOr call store a b c) else (if (prim equal name "js.keyAt" : Bool) then (nKeyAt call store a b c) else (if (prim equal name "js.hasIn" : Bool) then (nHasIn call store a b c) else (if (prim equal name "js.realm" : Bool) then (nRealm call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name)))))) else (if (n <? 10) then (if (prim equal name "js.bitAnd" : Bool) then (nBitAnd call store a b c) else (if (prim equal name "js.bitXor" : Bool) then (nBitXor call store a b c) else (if (prim equal name "js.bitNot" : Bool) then (nBitNot call store a b c) else (if (prim equal name "js.truthy" : Bool) then (nTruthy call store a b c) else (if (prim equal name "js.typeof" : Bool) then (nTypeof call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name))))))) else (if (prim equal name "js.looseEq" : Bool) then (nLooseEq call store a b c) else (if (prim equal name "js.looseNe" : Bool) then (nLooseNe call store a b c) else (if (prim equal name "js.getProp" : Bool) then (nGetProp call store a b c) else (if (prim equal name "js.setProp" : Bool) then (nSetProp call store a b c) else (if (prim equal name "js.keysHas" : Bool) then (nKeysHas call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name)))))))))) else (if (n <? 14) then (if (n <? 12) then (if (prim equal name "js.strictEq" : Bool) then (nStrictEq call store a b c) else (if (prim equal name "js.strictNe" : Bool) then (nStrictNe call store a b c) else (if (prim equal name "js.toNumber" : Bool) then (nToNumber call store a b c) else (if (prim equal name "js.argument" : Bool) then (nArgument call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name)))))) else (if (n <? 13) then (if (prim equal name "js.toNumeric" : Bool) then (nToNumeric call store a b c) else (if (prim equal name "js.isNullish" : Bool) then (nIsNullish call store a b c) else (if (prim equal name "js.getMethod" : Bool) then (nGetMethod call store a b c) else (if (prim equal name "js.getGlobal" : Bool) then (nGetGlobal call store a b c) else (if (prim equal name "js.setGlobal" : Bool) then (nSetGlobal call store a b c) else (if (prim equal name "js.makeArray" : Bool) then (nMakeArray call store a b c) else (if (prim equal name "js.forInKeys" : Bool) then (nForInKeys call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name))))))))) else (if (prim equal name "js.deleteProp" : Bool) then (nDeleteProp call store a b c) else (if (prim equal name "js.makeObject" : Bool) then (nMakeObject call store a b c) else (if (prim equal name "js.callTarget" : Bool) then (nCallTarget call store a b c) else (if (prim equal name "js.instanceOf" : Bool) then (nInstanceOf call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name)))))))) else (if (n <? 16) then (if (n <? 15) then (if (prim equal name "js.unsupported" : Bool) then (nUnsupported call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name))) else (if (prim equal name "js.globalCallee" : Bool) then (nGlobalCallee call store a b c) else (if (prim equal name "js.typeofGlobal" : Bool) then (nTypeofGlobal call store a b c) else (if (prim equal name "js.makeFunction" : Bool) then (nMakeFunction call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name)))))) else (if (n <? 18) then (if (prim equal name "js.toPropertyKey" : Bool) then (nToPropertyKey call store a b c) else (if (prim equal name "js.makeArguments" : Bool) then (nMakeArguments call store a b c) else (if (prim equal name "js.constructThis" : Bool) then (nConstructThis call store a b c) else (if (prim equal name "js.invokeBuiltin" : Bool) then (nInvokeBuiltin call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name)))))) else (if (prim equal name "js.constructResult" : Bool) then (nConstructResult call store a b c) else (ctor UorXCore.Syntax::Native.stop (ctor UorXCore.Syntax::Outcome.unlinked name))))))))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 

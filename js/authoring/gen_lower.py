@@ -206,6 +206,18 @@ D(definition("unreachableAfter", [("st", LState), ("term", Term)], LState,
              "(open (blocks (seal st term) 1) (project st nextBlock))"))
 
 # calls
+# what calling the object a value operand points to calls: the closure in
+# its heap cell (Js.Runtime's encodeObj), read in place; for an operand that
+# names no place (a constant, never an object) the operand itself
+D(definition("appendProjs", [("front", f"(List {C}Proj)"), ("back", f"(List {C}Proj)")], f"(List {C}Proj)",
+             match("front", "List", {"nil": ([], "back"), "cons": (["h", "t"], "(cons h (appendProjs t back))")}),
+             recursive="front"))
+D(definition("callProjs", [], f"(List {C}Proj)",
+             f"(cons (ctor {C}Proj.deref) (cons (ctor {C}Proj.field (Js.Constants::objectCallField)) (nil {C}Proj)))"))
+D(definition("callField", [("op", Operand)], Operand,
+             match("op", C + "Operand", {
+                 "copy": (["p"], copy(f"(record {Place} {{base := (project p base), projection := (appendProjs (project p projection) (callProjs))}})"))},
+                 default="op")))
 D(definition("handlerOf", [("stack", "(List Frame)")], "(Option Nat)",
              "(match stack\n    | List.nil => (ctor Option.none [Nat])\n    | List.cons f rest => (match f\n      | Frame.target a b c d => (handlerOf rest)\n      | Frame.finalizer a => (handlerOf rest)\n      | Frame.handler b e => (ctor Option.some [Nat] b)))",
              recursive="stack"))
@@ -295,6 +307,30 @@ D(definition("bindParams", [("st", LState), ("fn", J + "Function"), ("params", "
                                            ("s1", LState, f"(if (isCaptured fn slot) then (bindValue (nativeHere (temps st 1) \"js.argument\" argument (place tmp)) fn slot {copy(place('tmp'))}) else (nativeHere st \"js.argument\" argument (place ({BASE} + slot))))")],
                                            "(bindParams s1 fn t (i + 1))"))}),
              recursive="params"))
+
+# A JS call passes each argument in its own local too (call_args here,
+# Js.Runtime's frameArgs), from the first after the fixed ones: parameter i's
+# when the parameters are the function's first bindings, in order. Then a
+# function finds its parameters in place, unless its last parameter's local
+# is uninitialized: fewer arguments than parameters, or a call that passed
+# the tuple alone. Then each parameter is bound from the tuple (tupleParams);
+# either way a captured one then moves into its cell.
+D(definition("inPlace", [("params", "(List Nat)"), ("i", "Nat")], "Bool",
+             match("params", "List", {"nil": ([], "true"), "cons": (["slot", "t"], "((slot =? i) && (inPlace t (i + 1)))")}),
+             recursive="params"))
+D(definition("cellParams", [("st", LState), ("fn", J + "Function"), ("params", "(List Nat)")], LState,
+             match("params", "List", {"nil": ([], "st"),
+                                       "cons": (["slot", "t"], f"(cellParams (if (isCaptured fn slot) then (assign st (place ({BASE} + slot)) (ctor {C}Rvalue.allocate {copy(place(f'({BASE} + slot)'))})) else st) fn t)")}),
+             recursive="params"))
+D(definition("tupleParams", [("st", LState), ("params", "(List Nat)"), ("i", "Nat")], LState,
+             match("params", "List", {"nil": ([], "st"),
+                                       "cons": (["slot", "t"], f"(tupleParams (nativeHere st \"js.argument\" (cons {copy(place(3))} (cons {nat_const('i')} (nil {Operand}))) (place ({BASE} + slot))) t (i + 1))")}),
+             recursive="params"))
+D(definition("enterParams", [("st", LState), ("fn", J + "Function")], LState,
+             lets([("params", "(List Nat)", "(project fn params)"), ("k", "Nat", "(countNats params)"),
+                   ("bTuple", "Nat", "(project st nextBlock)"), ("bIn", "Nat", "((project st nextBlock) + 1)")],
+                  f"(if ((k =? 0) || (not (inPlace params 0))) then (bindParams st fn params 0) else "
+                  f"(cellParams (open (jump (tupleParams (open (seal (blocks st 2) (ctor {C}Terminator.whenKind (cons {copy(place(f'({BASE} + (prim subtract k 1 : Nat))'))} (nil {Operand})) ({C}uninitKind) bTuple bIn)) bTuple) params 0) bIn) bIn) fn params))")))
 
 # closures
 D(definition("captureOperands", [("caps", f"(List {J}Capture)")], f"(List {Operand})",
@@ -547,13 +583,40 @@ EXPR["index"] = (["o", "k"], lets([("to", "Nat", "(project st nextTemp)"), ("tk"
                                   "(if (isNumberNode script k) then (quietNative s2 stack \"js.getProp\" args dest) else (native s2 stack \"js.getProp\" args dest))"))
 
 
+def call_args(this_op, args_tuple, args):
+    """A JS call's operands: `this`, the arguments' tuple, then each argument
+    in its own local of the callee (see enterParams)."""
+    return f"(cons {this_op} (cons {args_tuple} {args}))"
+
+
 def call_tail(st, fval, this_op, args):
-    """call the function value `fval` with `this_op` and the operands `args`."""
+    """call the function value `fval` with `this_op` and the operands `args`:
+    a function object's closure is read in place (callField), any other value
+    goes through js.callTarget, which raises."""
     return lets([
         ("tc", "Nat", f"(project {st} nextTemp)"), ("ta", "Nat", f"((project {st} nextTemp) + 1)"),
-        ("c1", LState, f"(nativeOrRaise (temps {st} 2) stack \"js.callTarget\" (cons {fval} (nil {Operand})) (place tc))"),
-        ("c2", LState, f"(assign c1 (place ta) (ctor {C}Rvalue.aggregate (ctor {C}Agg.tuple) {args}))")],
-        f"(callHere c2 stack (ctor {C}Callee.value {copy(place('tc'))}) {ops(this_op, copy(place('ta')))} (place dest))")
+        ("fOp", Operand, fval), ("argOps", f"(List {Operand})", args),
+        ("c1", LState, f"(assign (temps {st} 2) (place ta) (ctor {C}Rvalue.aggregate (ctor {C}Agg.tuple) argOps))"),
+        ("bObject", "Nat", "(project c1 nextBlock)"), ("bCall", "Nat", "((project c1 nextBlock) + 1)"), ("bOther", "Nat", "((project c1 nextBlock) + 2)"),
+        ("c2", LState, f"(open (seal (blocks c1 3) (ctor {C}Terminator.whenKind {ops('fOp')} ({C}pointerKind) bObject bOther)) bObject)"),
+        ("c3", LState, f"(open (seal (assign c2 (place tc) (ctor {C}Rvalue.value (callField fOp))) (ctor {C}Terminator.whenKind {ops(copy(place('tc')))} ({C}closureKind) bCall bOther)) bOther)"),
+        ("c4", LState, f"(open (jump (nativeOrRaise c3 stack \"js.callTarget\" {ops('fOp')} (place tc)) bCall) bCall)")],
+        f"(callHere c4 stack (ctor {C}Callee.value {copy(place('tc'))}) {call_args(this_op, copy(place('ta')), 'argOps')} (place dest))")
+
+
+def callee_tail(st, tc, this_op, args):
+    """call the callee in local `tc` (js.getMethod's or js.globalCallee's: a
+    function's closure, or another value) with `this_op` and the operands
+    `args`: a closure is called as it stands, any other value goes through
+    js.callTarget, which raises or finds a function object's closure."""
+    return lets([
+        ("ta", "Nat", f"(project {st} nextTemp)"),
+        ("argOps", f"(List {Operand})", args),
+        ("c1", LState, f"(assign (temps {st} 1) (place ta) (ctor {C}Rvalue.aggregate (ctor {C}Agg.tuple) argOps))"),
+        ("bCall", "Nat", "(project c1 nextBlock)"), ("bOther", "Nat", "((project c1 nextBlock) + 1)"),
+        ("c2", LState, f"(open (seal (blocks c1 2) (ctor {C}Terminator.whenKind {ops(copy(place(tc)))} ({C}closureKind) bCall bOther)) bOther)"),
+        ("c3", LState, f"(open (jump (nativeOrRaise c2 stack \"js.callTarget\" {ops(copy(place(tc)))} (place {tc})) bCall) bCall)")],
+        f"(callHere c3 stack (ctor {C}Callee.value {copy(place(tc))}) {call_args(this_op, copy(place('ta')), 'argOps')} (place dest))")
 
 
 # A quiet argument that no later one can write goes into the call's tuple
@@ -561,13 +624,22 @@ def call_tail(st, fval, this_op, args):
 # argument can write it.
 ARG_OPERANDS = "(listOperands script fn args start direct)"
 ARGS_INTO = G(T("exprs", "args", "start", "direct"), "{st}")
+# A global callee is read with js.globalCallee: no user code runs between
+# that read and the call but the arguments', so whether it is callable is
+# asked (as the language asks it) after them.
 EXPR["call"] = (["callee", "args"], lets([
     ("tf", "Nat", "(project st nextTemp)"), ("k", "Nat", "(countNats args)"), ("start", "Nat", "((project st nextTemp) + 1)"),
-    ("direct", "(List Bool)", "(directOf script fn args)"),
-    ("fDirect", "Bool", "((isQuiet script fn callee) && (writesNoLocal script args))"),
-    ("s1", LState, f"(if fDirect then (temps st (k + 1)) else {G(T('expr', 'callee', 'tf'), '(temps st (k + 1))')})"),
-    ("s2", LState, ARGS_INTO.format(st="s1"))],
-    call_tail("s2", f"(if fDirect then (operandOr script fn callee tf) else {copy(place('tf'))})", const(UNDEF), ARG_OPERANDS)))
+    ("direct", "(List Bool)", "(directOf script fn args)")],
+    match("(globalName script callee)", "Option", {
+        "some": (["name"], lets([
+            ("s1", LState, f"(quietNative (temps st (k + 1)) stack \"js.globalCallee\" {ops(const(ctor(C + 'Value.text', 'name')))} tf)"),
+            ("s2", LState, ARGS_INTO.format(st="s1"))],
+            callee_tail("s2", "tf", const(UNDEF), ARG_OPERANDS))),
+        "none": ([], lets([
+            ("fDirect", "Bool", "((isQuiet script fn callee) && (writesNoLocal script args))"),
+            ("s1", LState, f"(if fDirect then (temps st (k + 1)) else {G(T('expr', 'callee', 'tf'), '(temps st (k + 1))')})"),
+            ("s2", LState, ARGS_INTO.format(st="s1"))],
+            call_tail("s2", f"(if fDirect then (operandOr script fn callee tf) else {copy(place('tf'))})", const(UNDEF), ARG_OPERANDS)))})))
 EXPR["callMember"] = (["o", "key", "args"], lets([
     ("to", "Nat", "(project st nextTemp)"), ("tk", "Nat", "((project st nextTemp) + 1)"), ("tf", "Nat", "((project st nextTemp) + 2)"),
     ("k", "Nat", "(countNats args)"), ("start", "Nat", "((project st nextTemp) + 3)"),
@@ -580,9 +652,9 @@ EXPR["callMember"] = (["o", "key", "args"], lets([
         "static": (["units"], "s1"),
         "computed": (["kn"], nat(G(T("expr", "kn", "tk"), "s1"), "js.toPropertyKey", ops(copy(place("tk"))), "tk"))})),
     ("keyOp", Operand, match("key", J + "Key", {"static": (["units"], const("(textValue units)")), "computed": (["kn"], copy(place("tk")))})),
-    ("s3", LState, f"(quietNative s2 stack \"js.getProp\" {ops('oOp', 'keyOp')} tf)"),
+    ("s3", LState, f"(quietNative s2 stack \"js.getMethod\" {ops('oOp', 'keyOp')} tf)"),
     ("s4", LState, ARGS_INTO.format(st="s3"))],
-    call_tail("s4", copy(place("tf")), "oOp", ARG_OPERANDS)))
+    callee_tail("s4", "tf", "oOp", ARG_OPERANDS)))
 EXPR["construct"] = (["callee", "args"], lets([
     ("tf", "Nat", "(project st nextTemp)"), ("tobj", "Nat", "((project st nextTemp) + 1)"), ("tr", "Nat", "((project st nextTemp) + 2)"),
     ("k", "Nat", "(countNats args)"), ("start", "Nat", "((project st nextTemp) + 3)"),
@@ -590,10 +662,11 @@ EXPR["construct"] = (["callee", "args"], lets([
     ("direct", "(List Bool)", "(directOf script fn args)"),
     ("s2", LState, G(T("exprs", "args", "start", "direct"), "s1")),
     ("s3", LState, f"(nativeOrRaise s2 stack \"js.constructThis\" {ops(copy(place('tf')))} (place tobj))"),
-    ("tc", "Nat", "(project s3 nextTemp)"), ("ta", "Nat", "((project s3 nextTemp) + 1)"),
-    ("s4", LState, f"(nativeOrRaise (temps s3 2) stack \"js.callTarget\" {ops(copy(place('tf')))} (place tc))"),
-    ("s5", LState, f"(assign s4 (place ta) (ctor {C}Rvalue.aggregate (ctor {C}Agg.tuple) (listOperands script fn args start direct)))"),
-    ("s6", LState, f"(callHere s5 stack (ctor {C}Callee.value {copy(place('tc'))}) {ops(copy(place('tobj')), copy(place('ta')))} (place tr))")],
+    ("ta", "Nat", "(project s3 nextTemp)"),
+    ("argOps", f"(List {Operand})", ARG_OPERANDS),
+    ("s5", LState, f"(assign (temps s3 1) (place ta) (ctor {C}Rvalue.aggregate (ctor {C}Agg.tuple) argOps))"),
+    # js.constructThis found the callee callable: its closure is read in place
+    ("s6", LState, f"(callHere s5 stack (ctor {C}Callee.value (callField {copy(place('tf'))})) {call_args(copy(place('tobj')), copy(place('ta')), 'argOps')} (place tr))")],
     f"(nativeHere s6 \"js.constructResult\" {ops(copy(place('tr')), copy(place('tobj')))} (place dest))"))
 EXPR["sequence"] = (["ids"], G(T("each", "ids", "dest", "true"), "st"))
 
@@ -926,6 +999,11 @@ D(definition("nodeOperand", [("script", "Arena"), ("fn", J + "Function"), ("inde
              match("(treeNode (project script nodes) index)", "Option", {"none": ([], none(Operand)), "some": (["node"], match("node", J + "Node", {
                  "read": (["rf"], match("(ownLocal fn rf)", "Option", {"none": ([], none(Operand)), "some": (["n"], some(Operand, copy(place("n"))))}))},
                  default="(constantOperand node)"))})))
+# the name node `index` reads when it reads a global
+D(definition("globalName", [("script", "Arena"), ("index", "Nat")], "(Option String)",
+             match("(treeNode (project script nodes) index)", "Option", {"none": ([], none("String")), "some": (["node"], match("node", J + "Node", {
+                 "read": (["rf"], match("rf", J + "Ref", {"global": (["name"], some("String", "name"))}, default=none("String")))},
+                 default=none("String")))})))
 D(definition("isQuiet", [("script", "Arena"), ("fn", J + "Function"), ("index", "Nat")], "Bool",
              match("(nodeOperand script fn index)", "Option", {"none": ([], "false"), "some": (["o"], "true")})))
 D(definition("appendNats", [("front", "(List Nat)"), ("back", "(List Nat)")], "(List Nat)",
@@ -1093,7 +1171,7 @@ EXIT = f"(ctor {C}Terminator.exit)"
 D(definition("lowerFunction", [("script", "Arena"), ("ns", "String"), ("index", "Nat"), ("fn", J + "Function")], C + "Body", lets([
     ("st0", LState, f"(record LState {{done := (nil Emitted), cur := 0, stmts := (nil {Statement}), catchAt := (ctor Option.none [{Place}]), nextBlock := 1, nextTemp := ({BASE} + (countBindings (project fn bindings))), maxTemp := ({BASE} + (countBindings (project fn bindings)))}})"),
     ("s1", LState, "(initBindings st0 fn (project fn bindings) 0)"),
-    ("s2", LState, "(bindParams s1 fn (project fn params) 0)"),
+    ("s2", LState, "(enterParams s1 fn)"),
     ("s3", LState, match("(project fn argumentsSlot)", "Option", {"none": ([], "s2"), "some": (["slot"], lets([
         ("ta", "Nat", "(project s2 nextTemp)"),
         ("a1", LState, f"(nativeHere (temps s2 1) \"js.makeArguments\" (cons {copy(place(3))} (nil {Operand})) (place ta))")],

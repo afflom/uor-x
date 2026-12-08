@@ -211,6 +211,10 @@ for i, k in enumerate(KINDS):
 CLASSES = ["ordinary", "array", "function", "error", "arguments", "arrow"]
 for i, c in enumerate(CLASSES):
     CONSTANTS.append(("class" + c[0].upper() + c[1:], i, f"an object's cls: {c}"))
+# an object's heap cell: an adt of these fields, in this order (Js.Runtime's
+# encodeObj and objAt; Js.Lower reads a function's closure there in place)
+OBJECT_FIELDS = ["props", "proto", "call", "elements"]
+CONSTANTS.append(("objectCallField", OBJECT_FIELDS.index("call"), "the field of an object's heap cell that holds what calling it calls"))
 # integrity levels, as prelude/lib/object.js lists them (__object_LEVELS)
 # and passes them to __setIntegrity
 INTEGRITY = prelude_strings("prelude/lib/object.js", "__object_LEVELS")

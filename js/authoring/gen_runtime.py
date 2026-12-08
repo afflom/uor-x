@@ -32,7 +32,7 @@ pushes that function's frame and answers `resume`.
 """
 import pathlib
 from lex import *  # noqa
-from gen_constants import VALUE, HINTS as HINT_NAMES
+from gen_constants import VALUE, HINTS as HINT_NAMES, OBJECT_FIELDS
 
 generating("Js.Runtime")
 
@@ -138,8 +138,17 @@ def fields(vs, names, body, default):
 
 D(definition("nthOr", [("vs", LV), ("i", "Nat")], V, at("vs", "i")))
 # an entry found under key (its stored key is key's string, so not read back)
+ENTRY = ["k", "value", "enumerable", "getter", "setter", "writable", "configurable"]  # encodeProp's order
+ENTRY_FLAGS = ["enumerable", "writable", "configurable"]
+
+
+def entry_record(read):
+    return "(record JsProp {key := key, %s})" % ", ".join(f"{f} := " + (f"(boolOf {read(f)})" if f in ENTRY_FLAGS else read(f)) for f in ENTRY[1:])
+
+
 D(definition("decodeEntry", [("v", V), ("key", LN)], "JsProp",
-             f"(let fs : {LV} := (tupleOf v); (record JsProp {{key := key, value := (nthOr fs 1), enumerable := (boolOf (nthOr fs 2)), getter := (nthOr fs 3), setter := (nthOr fs 4), writable := (boolOf (nthOr fs 5)), configurable := (boolOf (nthOr fs 6))}}))"))
+             f"(let fs : {LV} := (tupleOf v); "
+             + fields("fs", ENTRY, entry_record(lambda f: f), entry_record(lambda f: f"(nthOr fs {ENTRY.index(f)})")) + ")"))
 D(definition("entryKey", [("e", V)], LN, "(codesOf (nthOr (tupleOf e) 0))"))
 D(definition("decodeProp", [("v", V)], "JsProp", "(decodeEntry v (entryKey v))"))
 # ------------------------------------------------------------- elements --
@@ -296,15 +305,15 @@ D(definition("decodeProps", [("vs", LV)], "(List JsProp)",
              match("vs", "List", {"nil": ([], "(nil JsProp)"), "cons": (["h", "t"], "(cons (decodeProp h) (decodeProps t))")}), recursive="vs"))
 D(definition("propList", [("ps", V)], "(List JsProp)", "(decodeProps (propsEntryList ps))"))
 D(definition("encodeObj", [("o", "Obj")], V,
-             f"(ctor {V}.adt \"object\" (record {C}Signed {{negative := false, magnitude := (project o cls)}}) (cons (project o props) (cons (project o proto) (cons (project o call) (cons (project o elements) (nil {V}))))))"))
+             f"(ctor {V}.adt \"object\" (record {C}Signed {{negative := false, magnitude := (project o cls)}}) {lst(V, [f'(project o {f})' for f in OBJECT_FIELDS])})"))
 D(definition("emptyObj", [("cls", "Nat"), ("proto", V)], "Obj",
              f"(record Obj {{cls := cls, props := (emptyProps), proto := proto, call := {UNDEF}, elements := (emptyElems)}})"))
 D(definition("objAt", [("store", Store), ("addr", "Nat")], "Obj",
              match(f"({E}heapGet store addr)", "Option", {
                  "none": ([], f"(emptyObj (Js.Constants::classOrdinary) (jsNull))"),
                  "some": (["cell"], match("cell", V, {"adt": (["name", "d", "fs"],
-                     fields("fs", ["props", "proto", "call", "elements"], "(record Obj {cls := (project d magnitude), props := props, proto := proto, call := call, elements := elements})",
-                            f"(record Obj {{cls := (project d magnitude), props := {at('fs', 0)}, proto := {at('fs', 1)}, call := {at('fs', 2)}, elements := {at('fs', 3)}}})"))},
+                     fields("fs", OBJECT_FIELDS, "(record Obj {cls := (project d magnitude), %s})" % ", ".join(f"{f} := {f}" for f in OBJECT_FIELDS),
+                            "(record Obj {cls := (project d magnitude), %s})" % ", ".join(f"{f} := {at('fs', i)}" for i, f in enumerate(OBJECT_FIELDS))))},
                      default="(emptyObj (Js.Constants::classOrdinary) (jsNull))"))})))
 D(definition("putObj", [("store", Store), ("addr", "Nat"), ("o", "Obj")], Store,
              f"({E}heapSet store addr (encodeObj o))"))
@@ -415,17 +424,25 @@ D(definition("typeError", [("store", Store), ("message", LN)], Native, "(throwEr
 # stops the native with Outcome.effect "uor.load" [path] and the store the
 # native began with: once the host has added the body, the run steps that
 # native call again and finds it.
+# a JS function's frame arguments: its captures, `this`, the arguments'
+# tuple, then each argument again in its own local (as Js.Lower's calls pass
+# them, so that its parameters are found in place)
+D(definition("frameArgs", [("caps", LV), ("this", V), ("args", LV)], LV,
+             f"(cons (ctor {V}.tuple caps) (cons this (cons (ctor {V}.tuple args) args)))"))
 D(definition("pushCall", [("call", Call), ("store", Store), ("fnv", V), ("this", V), ("args", LV)], Native,
              lets([("o", "Obj", "(objAt store (addrOf fnv))")], match("(project o call)", V, {
                  "closure": (["path", "caps"], match(f"({E}findBody (project (project call program) bodies) path)", "Option", {
                      "none": ([], f"(ctor {Native}.stop ({E}loadBody path (project call store)))"),
-                     "some": (["body"], f"(ctor {Native}.resume ({E}pushFrame store ({E}enterFrame body (cons (ctor {V}.tuple caps) (cons this (cons (ctor {V}.tuple args) (nil {V})))) (project call destination) (project call target) (project call unwind) (ctor Option.none [String]) (nil {V}) (project call site))))")}))},
+                     "some": (["body"], f"(ctor {Native}.resume ({E}pushFrame store ({E}enterFrame body (frameArgs caps this args) (project call destination) (project call target) (project call unwind) (ctor Option.none [String]) (nil {V}) (project call site))))")}))},
                  default=f"(typeError store {units('is not a function')})"))))
 
 # ---------------------------------------------------------- conversions --
 
-D(definition("isCallable", [("store", Store), ("v", V)], "Bool",
-             "(if ((kindOf v) =? (Js.Constants::kindObject)) then ((kindOf (project (objAt store (addrOf v)) call)) =? (Js.Constants::kindOther)) else false)"))
+# what calling v calls: an object's closure (undefined, or a closure)
+D(definition("callOf", [("store", Store), ("v", V)], V,
+             f"(if ((kindOf v) =? (Js.Constants::kindObject)) then (project (objAt store (addrOf v)) call) else {UNDEF})"))
+D(definition("isClosure", [("c", V)], "Bool", "((kindOf c) =? (Js.Constants::kindOther))"))
+D(definition("isCallable", [("store", Store), ("v", V)], "Bool", "(isClosure (callOf store v))"))
 D(definition("isFunctionClass", [("c", "Nat")], "Bool", "((c =? (Js.Constants::classFunction)) || (c =? (Js.Constants::classArrow)))"))
 D(definition("typeofCodes", [("store", Store), ("v", V)], LN,
              "(let k : Nat := (kindOf v); (if (k =? (Js.Constants::kindUndefined)) then %s else (if (k =? (Js.Constants::kindNull)) then %s else (if (k =? (Js.Constants::kindBoolean)) then %s else (if (k =? (Js.Constants::kindNumber)) then %s else (if (k =? (Js.Constants::kindString)) then %s else (if (k =? (Js.Constants::kindSymbol)) then %s else (if (isCallable store v) then %s else %s))))))))"
@@ -663,10 +680,24 @@ D(definition("keyCodes", [("store", Store), ("k", V)], "Codes",
 # V8's wording, e.g. Cannot read properties of null (reading 'x')
 D(definition("readFailure", [("base", V), ("key", LN), ("verb", LN)], LN,
              f"(join2 {units('Cannot ')} (join2 verb (join2 {units(' properties of ')} (join2 (primString base) (join2 {units(' (')} (join2 verb (join2 {units('ing ' + chr(39))} (join2 key {units(chr(39) + ')')}))))))))"))
-native("js.getProp", with_codes("(keyCodes store b)", "key",
-       f"(if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key {units('read')})) else " + match("(getFrom store a key)", "Got", {
-           "value": (["v"], done("v")), "missing": ([], done(UNDEF)),
-           "getter": (["g", "recv"], f"(if ((kindOf g) =? (Js.Constants::kindUndefined)) then {done(UNDEF)} else (pushCall call store g recv (nil {V})))")}) + ")"))
+# A callee: a callable object's closure (core calls that), any other value as
+# it is (the call's js.callTarget then raises, after the arguments, as the
+# language has it). js.getMethod and js.globalCallee read a callee so; a
+# getter's result is a function object, which goes through js.callTarget.
+D(definition("calleeOf", [("store", Store), ("v", V)], V,
+             f"(let target : {V} := (callOf store v); (if (isClosure target) then target else v))"))
+
+
+def read_prop(found):
+    """js.getProp's body, the value it finds (not a getter's) given to `found`"""
+    return with_codes("(keyCodes store b)", "key",
+                      f"(if ((kindOf a) <=? (Js.Constants::kindNull)) then (typeError store (readFailure a key {units('read')})) else " + match("(getFrom store a key)", "Got", {
+                          "value": (["v"], done(found("v"))), "missing": ([], done(UNDEF)),
+                          "getter": (["g", "recv"], f"(if ((kindOf g) =? (Js.Constants::kindUndefined)) then {done(UNDEF)} else (pushCall call store g recv (nil {V})))")}) + ")")
+
+
+native("js.getProp", read_prop(lambda v: v))
+native("js.getMethod", read_prop(lambda v: f"(calleeOf store {v})"))
 native("js.toPropertyKey", with_codes("(keyCodes store a)", "key", done("(jsString key)")))
 # write through an own or inherited setter, or define/replace an own data property
 D(definition("ctorName", [("store", Store), ("addr", "Nat")], LN,
@@ -700,9 +731,17 @@ native("js.deleteProp", with_codes("(keyCodes store b)", "key",
 
 # globals
 D(definition("globalAddr", [("store", Store)], "Nat", "(addrOf (global store))"))
-native("js.getGlobal", lets([("key", LN, "(Js.Values::textUnits (textOf a))")], match("(lookup (chainBound store) store (globalAddr store) key)", "Option", {
-    "none": ([], f"(throwError store (referenceErrorProto store) (join2 key {units(' is not defined')}))"),
-    "some": (["p"], f"(if (isAccessor p) then (pushCall call store (project p getter) (global store) (nil {V})) else {done('(project p value)')})")})))
+
+
+def read_global(found):
+    """js.getGlobal's body, the value of a data property given to `found`"""
+    return lets([("key", LN, "(Js.Values::textUnits (textOf a))")], match("(lookup (chainBound store) store (globalAddr store) key)", "Option", {
+        "none": ([], f"(throwError store (referenceErrorProto store) (join2 key {units(' is not defined')}))"),
+        "some": (["p"], f"(if (isAccessor p) then (pushCall call store (project p getter) (global store) (nil {V})) else {done(found('(project p value)'))})")}))
+
+
+native("js.getGlobal", read_global(lambda v: v))
+native("js.globalCallee", read_global(lambda v: f"(calleeOf store {v})"))
 native("js.setGlobal", lets([("key", LN, "(Js.Values::textUnits (textOf a))")], match("(lookup (chainBound store) store (globalAddr store) key)", "Option", {
     "none": ([], f"(throwError store (referenceErrorProto store) (join2 key {units(' is not defined')}))"),
     "some": (["p"], "(putValue call store (global store) key b)")})))
@@ -741,7 +780,7 @@ D(definition("functionObject", [("store", Store), ("clo", V), ("name", LN), ("ar
                    ("props", "(List JsProp)", f"(cons (dataProp {units('length')} (jsNumber ({N}fromNat arity)) false) (cons (dataProp {units('name')} (jsString name) false) (if withPrototype then (cons (dataProp {units('prototype')} (jsObject (project pa addr)) false) (nil JsProp)) else (nil JsProp))))")],
                   f"(newObj s1 (record Obj {{cls := (Js.Constants::classFunction), props := (propsOf props), proto := (functionProto store), call := clo, elements := (emptyElems)}}))")))
 native("js.makeFunction", f"(let al : Alloc := (functionObject store a (Js.Values::textUnits (textOf b)) (natOf c) true); {done('(jsObject (project al addr))', '(project al store)')})")
-native("js.callTarget", f"(if (isCallable store a) then {done('(project (objAt store (addrOf a)) call)')} else (typeError store (join2 (primString a) {units(' is not a function')})))".replace("(primString a)", "(typeofCodes store a)"))
+native("js.callTarget", f"(let target : {V} := (callOf store a); (if (isClosure target) then {done('target')} else (typeError store (join2 (typeofCodes store a) {units(' is not a function')}))))")
 native("js.constructThis", f"(if ((isCallable store a) && (not ((project (objAt store (addrOf a)) cls) =? (Js.Constants::classArrow)))) then (match (getFrom store a {units('prototype')})\n      | Got.value p => (allocObj store (emptyObj (Js.Constants::classOrdinary) (if ((kindOf p) =? (Js.Constants::kindObject)) then p else (objectProto store))))\n      | Got.getter g r => (allocObj store (emptyObj (Js.Constants::classOrdinary) (objectProto store)))\n      | Got.missing => (allocObj store (emptyObj (Js.Constants::classOrdinary) (objectProto store)))) else (typeError store {units('is not a constructor')}))")
 native("js.constructResult", done("(if ((kindOf a) =? (Js.Constants::kindObject)) then a else b)"))
 # for-in: the enumerable string keys of the object and its prototypes
@@ -1272,7 +1311,7 @@ D(definition("enterJs", [("call", Call), ("store", Store), ("fname", "String"), 
                  "none": ([], f"(ctor {Native}.stop (ctor {C}Outcome.undefined (Js.Syntax::textAppend \"the prelude function \" fname)))"),
                  "some": (["clo"], match("clo", V, {"closure": (["path", "caps"], match(f"({E}findBody (project (project call program) bodies) path)", "Option", {
                      "none": ([], f"(ctor {Native}.stop ({E}loadBody path (project call store)))"),
-                     "some": (["body"], f"(ctor {Native}.resume ({E}pushFrame store ({E}enterFrame body (cons (ctor {V}.tuple caps) (cons this (cons (ctor {V}.tuple args) (nil {V})))) (project call destination) target (project call unwind) onReturn ctx (project call site))))")}))}, default=f"(ctor {Native}.stop (ctor {C}Outcome.undefined (Js.Syntax::textAppend \"the prelude function \" fname)))"))})))
+                     "some": (["body"], f"(ctor {Native}.resume ({E}pushFrame store ({E}enterFrame body (frameArgs caps this args) (project call destination) target (project call unwind) onReturn ctx (project call site))))")}))}, default=f"(ctor {Native}.stop (ctor {C}Outcome.undefined (Js.Syntax::textAppend \"the prelude function \" fname)))"))})))
 HINTS = lst(V, [f"(jsString {units(h)})" for h in HINT_NAMES])
 # a native's answer, the conversion protocol's requests carried out: the call's
 # frame depth and block (of store0, the store it was called with) are read only
