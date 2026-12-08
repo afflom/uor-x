@@ -521,6 +521,23 @@ fn cells_set(cells: &V, index: &V, value: &V, node: u32) -> V {
     }
 }
 
+/// `cells_put` (uor-x's jet of core's Eval.cellsPut): the tree with the value at `index` replaced when the tree holds
+/// `index`, none when it does not (an empty tree reached).
+fn cells_put(cells: &V, index: &V, value: &V) -> V {
+    fn put(cells: &V, index: &V, value: &V) -> Option<V> {
+        match cells {
+            V::Ctor(tag, fields) if fields.len() == CELL_FIELDS => Some(match branch_of(index) {
+                Branch::Here => ctor(*tag, [value.clone(), fields[CELL_LEFT].clone(), fields[CELL_RIGHT].clone()]),
+                Branch::Odd(next) => ctor(*tag, [fields[CELL_VALUE].clone(), put(&fields[CELL_LEFT], &next, value)?, fields[CELL_RIGHT].clone()]),
+                Branch::Even(next) => ctor(*tag, [fields[CELL_VALUE].clone(), fields[CELL_LEFT].clone(), put(&fields[CELL_RIGHT], &next, value)?]),
+            }),
+            V::Ctor(_, fields) if fields.is_empty() => None,
+            _ => trap(),
+        }
+    }
+    option(put(cells, index, value))
+}
+
 /// A constructor tag the program passes as a natural: a program word.
 fn tag(v: &V) -> u32 {
     match small(v).and_then(|n| u32::try_from(n).ok()) {
@@ -1964,6 +1981,7 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         operation::BITS => bits(&v[0], &v[1]),
         operation::CELLS_GET => cells_get(&v[0], &v[1]),
         operation::CELLS_SET => cells_set(&v[0], &v[1], &v[2], tag(&v[3])),
+        operation::CELLS_PUT => cells_put(&v[0], &v[1], &v[2]),
         operation::BT_GET => bt_get(&v[0], &v[1], &v[2], &Shapes::of(&v[3..])),
         operation::BT_SET => bt_set(&v[0], &v[1], &v[2], &v[3], &Shapes::of(&v[4..])),
         operation::BT_OF => bt_of(&v[0], &v[1], &Shapes::of(&v[2..])),

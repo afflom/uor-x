@@ -807,6 +807,20 @@ definition{
 }
 
 definition{
+  name: cellsPut,
+  parameters: [cells : Syntax::Cells, index : Nat, value : Syntax::Value],
+  result: (Option Syntax::Cells),
+  body: (match cells
+    | Syntax::Cells.empty => (ctor Option.none [Syntax::Cells])
+    | Syntax::Cells.node old left right => (if (index =? 0) then (ctor Option.some [Syntax::Cells] (ctor Syntax::Cells.node value left right)) else (if ((prim remainder index (braunBranches) 0 : Nat) =? 1) then (match (cellsPut left (prim quotient index (braunBranches) 0 : Nat) value)
+      | Option.none => (ctor Option.none [Syntax::Cells])
+      | Option.some placed => (ctor Option.some [Syntax::Cells] (ctor Syntax::Cells.node old placed right))) else (match (cellsPut right (prim subtract (prim quotient index (braunBranches) 0 : Nat) 1 : Nat) value)
+      | Option.none => (ctor Option.none [Syntax::Cells])
+      | Option.some placed => (ctor Option.some [Syntax::Cells] (ctor Syntax::Cells.node old left placed)))))),
+  recursive_argument: cells
+}
+
+definition{
   name: arrayGet,
   parameters: [array : Syntax::Heap, index : Nat],
   result: (Option Syntax::Value),
@@ -955,9 +969,9 @@ definition{
   name: withLocal,
   parameters: [frame : Syntax::Frame, base : Nat, value : Syntax::Value],
   result: Syntax::Frame,
-  body: (let locals : Syntax::Cells := (project frame locals); (match (cellsGet locals base)
+  body: (match (cellsPut (project frame locals) base value)
     | Option.none => frame
-    | Option.some old => (withLocals frame (cellsSet locals base value))))
+    | Option.some locals => (withLocals frame locals))
 }
 
 definition{
@@ -1701,9 +1715,9 @@ definition{
   body: (match evaluated
     | Evaluated.stop outcome => (ctor Moved.stop outcome)
     | Evaluated.found result => (match (project target projection)
-      | List.nil => (match (cellsGet (project frame locals) (project target base))
+      | List.nil => (match (cellsPut (project frame locals) (project target base) result)
         | Option.none => (ctor Moved.stop (writeNothing))
-        | Option.some whole => (ctor Moved.advanced store (record Syntax::Frame {block := (project frame block), statement := ((project frame statement) + 1), locals := (cellsSet (project frame locals) (project target base) result), activation := (project frame activation)})))
+        | Option.some locals => (ctor Moved.advanced store (record Syntax::Frame {block := (project frame block), statement := ((project frame statement) + 1), locals := locals, activation := (project frame activation)})))
       | List.cons step rest => (match (writeProjected (project frame locals) target result)
         | Landing.written locals => (ctor Moved.advanced store (advanceWith frame locals))
         | Landing.missing => (ctor Moved.stop (writeNothing))
@@ -1735,9 +1749,9 @@ definition{
     | Option.some block => (match (project store frames)
       | List.nil => (ctor Moved.stop (finishPlace store destination block value))
       | List.cons top rest => (match (project destination projection)
-        | List.nil => (match (cellsGet (project top locals) (project destination base))
+        | List.nil => (match (cellsPut (project top locals) (project destination base) value)
           | Option.none => (ctor Moved.stop (writeNothing))
-          | Option.some whole => (ctor Moved.jumped store (landWith top block (cellsSet (project top locals) (project destination base) value))))
+          | Option.some locals => (ctor Moved.jumped store (landWith top block locals)))
         | List.cons step more => (match (writeProjected (project top locals) destination value)
           | Landing.written locals => (ctor Moved.jumped store (landWith top block locals))
           | Landing.missing => (ctor Moved.stop (writeNothing))
@@ -1918,9 +1932,9 @@ definition{
     | List.cons caller below => (if (prim equal (project (project (project caller activation) body) path) "" : Bool) then (ctor Moved.stop (ctor Syntax::Outcome.returned result)) else (let entered : Syntax::Activation := (project top activation); (match (project entered target)
       | Option.none => (ctor Moved.stop (callNeverReturns))
       | Option.some block => (let back : Syntax::Store := (withStack store rest (prim subtract (project store height) 1 : Nat)); (let destination : Syntax::Place := (project entered destination); (match (project destination projection)
-        | List.nil => (match (cellsGet (project caller locals) (project destination base))
+        | List.nil => (match (cellsPut (project caller locals) (project destination base) result)
           | Option.none => (ctor Moved.stop (returnNothing))
-          | Option.some whole => (ctor Moved.jumped back (landWith caller block (cellsSet (project caller locals) (project destination base) result))))
+          | Option.some locals => (ctor Moved.jumped back (landWith caller block locals)))
         | List.cons step more => (match (writeProjected (project caller locals) destination result)
           | Landing.written locals => (ctor Moved.jumped back (landWith caller block locals))
           | Landing.missing => (ctor Moved.stop (returnNothing))

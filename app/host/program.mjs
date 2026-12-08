@@ -34,7 +34,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:93a6600eaf2137251960e8cfafba5d11ff7caf4f42bf17b277e1ef4c1943e01e",
+  kappa: "blake3:15c497fbb26c2542e988f9571b88eacfb925bd988968d7e3952e86d46fcd753c",
 });
 
 /** The evaluator guest's bytes, admitted only when they have the pinned κ. */
@@ -147,6 +147,7 @@ const LEXICAL = ["quote", "backslash", "percent", "deleteControl", "controlCount
  * trees of a script's nodes, functions and blocks are the same Braun trees (a leaf, or a branch of an item and its two
  * subtrees), read and written by treeNode, treeFunction, blockAt, setNode, setFunction and setBlock as cellsGet and
  * cellsSet do, so the guest runs them with the same primitives.
+ * `cells_put` is cellsPut, a frame's write to a local it holds (none for one it does not), in one walk.
  * `bt_get` and `bt_set` walk JavaScript's arrays and strings, Braun trees of `Value.tuple [value, odd, even]` nodes,
  * as Js.Values btGet and btSet do, one unit of fuel a level; they take the tags of a tuple and of the unit.
  * `find_body` walks a program's bodies for the first with a path, as core's findBody does, and Rust's Mir findBody
@@ -197,6 +198,7 @@ export const JETS = Object.freeze({
   "blake3:e839cd213675dcd06ffb1311a540671f682fc2f4fb3409b78495d12211e11b7c": { op: "cells_set", order: [0, 1, 2], extra: [{ module: "UorXJs.Js.Lower", name: "NodeTree.branch" }], name: "UorXJs.Js.Lower::setNode" },
   "blake3:1db411771d00017d5a32bbc939e7f4eb6b648910909b4b9f981c05b54fdfbe5b": { op: "cells_set", order: [0, 1, 2], extra: [{ module: "UorXJs.Js.Lower", name: "FunctionTree.branch" }], name: "UorXJs.Js.Lower::setFunction" },
   "blake3:925f5772b24d4a31b22e23785ce8dc7af0e1c8ae32c90567ab4f86fb514883a9": { op: "cells_set", order: [0, 1, 2], extra: [{ module: "UorXJs.Js.Lower", name: "BlockTree.branch" }], name: "UorXJs.Js.Lower::setBlock" },
+  "blake3:238530dbcbc65d04529731d30d7f2dda5e8eef73370c8f87b621dded8f8995a9": { op: "cells_put", order: [0, 1, 2], name: "UorXCore.Eval::cellsPut" },
   "blake3:e82cd0edbe6b3461f0ff54cf4be561bdd1f3aa8e871a85cf3486c77a9f10adc0": { op: "bt_get", order: [0, 1, 2], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::btGet" },
   "blake3:263025126dc173b57fc95e7d975f71b4d64d70716b51f445d95142fad03391fe": { op: "bt_set", order: [0, 1, 2, 3], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::btSet" },
   "blake3:2046a9546be5b6fd2572b724c5ef1bea17b65575236ec5c80c52b3044a52071b": { op: "find_body", order: [0, 1], extra: [{ field: "path" }], name: "UorXCore.Eval::findBody" },
