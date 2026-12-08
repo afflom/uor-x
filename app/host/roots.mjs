@@ -78,7 +78,8 @@ for (const language of languages) {
     for (const unit of units.filter((u) => u.expect === "pass")) {
       const library = libraryFor(unit.language);
       const run = async (u) => { const { request, preload } = requestOf(u, base, library); return { answer: Buffer.from(await root.answer(request, { library, preload })) }; };
-      fuels.set(unit.name, (await leastFuel(unit, base, { root, library, store }, run)).fuel);
+      const runFor = ({ request, preload }) => root.runFor(request, { library, preload });
+      fuels.set(unit.name, (await leastFuel(unit, base, { runFor, library, store }, run)).fuel);
     }
   }
   const results = await checkUnits(units, base, { root, libraryFor, snapshot, fuels });

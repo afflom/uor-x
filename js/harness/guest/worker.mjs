@@ -62,8 +62,8 @@ function requestOf(name, script, fuel) {
 
 /**
  * `file`'s unit name, and its answer with the least fuel with which it finishes (app/host/check.mjs fuelToFinish),
- * measured on the guest from `guess` (a power of two, or none) the first time the root, library and program are seen
- * and then read back from the store. The unit has one test, so its answer holds one response and differs from another answer just when the response
+ * measured on the guest from `guess` (a power of two, or none) the first time the root's guest, checkpoint, library
+ * and program are seen (app/host/verdant.mjs runFor) and then read back from the store. The unit has one test, so its answer holds one response and differs from another answer just when the response
  * does: the answers stand for the responses, and none is read while the fuel is measured.
  */
 async function run(file, guess) {
@@ -76,7 +76,7 @@ async function run(file, guess) {
     const answer = await root.answer(requestOf(unit, script, fuel), { preload, round });
     return { got: answer, responses: [new TextDecoder().decode(answer)] };
   };
-  const { fuel, got } = await fuelToFinish({ root: root.root, checkpoint: root.checkpoint, library: root.library, unfuelled: requestOf(unit, script, 0) }, store, attempt, guess);
+  const { fuel, got } = await fuelToFinish(root.runFor(requestOf(unit, script, 0), { preload }), store, attempt, guess);
   if (process.env.UORX_REQUESTS) fs.writeFileSync(path.join(process.env.UORX_REQUESTS, path.basename(file) + ".request"), requestOf(unit, script, fuel));
   return { unit, fuel, answer: store.put(got) };
 }

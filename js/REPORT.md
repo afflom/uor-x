@@ -89,10 +89,10 @@ response is no longer the one it gives with no fuel, and more fuel never
 changes a finished outcome, so the search starts from the fuel the last
 program took (most take alike) and doubles while the program does not
 finish, halves while it still does; with no guess it doubles from 1. The
-fuel is a pure function of the root, the library and the program, so the
-store keeps it under their κ beside the answers: a run again on the same
-roots reads both back, and a change to the lowering or to core measures again
-only the programs whose root it changes. The measure compares answers, not
+fuel is a pure function of the root's guest, its checkpoint, the library and
+the program, so the store keeps it under their κ beside the answers: a run
+again on the same roots reads both back, and a change to the lowering, to core
+or to the encoding measures again only the programs whose guest it changes. The measure compares answers, not
 responses (a unit of one test), so LexLean reads only each program's final
 answer: the runner reads all the answers that have come in in one LexLean
 run, and keeps each reading by κ in the store

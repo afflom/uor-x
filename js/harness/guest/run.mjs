@@ -5,9 +5,9 @@
 // outcome gives (corpus/expected.tsv, refusals from corpus/refused.tsv).
 //   node harness/guest/run.mjs CATALOG STORE [FILE...]   (from js/)
 // CATALOG and STORE are what tools/roots.sh STORE OUT javascript writes. A
-// program's fuel is measured on the guest the first time its root, library
-// and program are seen, and kept by κ in STORE with the answers
-// (app/host/check.mjs fuelToFinish), so a run again on the same roots reads
+// program's fuel is measured on the guest the first time its guest,
+// checkpoint, library and program are seen, and kept by κ in STORE with the
+// answers (app/host/check.mjs fuelToFinish), so a run again on the same roots reads
 // both back, and an interrupted run resumes. The answers the workers give are
 // read by LexLean here, all that have come in at once, and each reading is
 // kept by κ in STORE too (app/host/check.mjs readAnswers). Prints

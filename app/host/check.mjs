@@ -16,8 +16,9 @@
 // reads (host/model.mjs vectorsOf). When a guest traps, the reference evaluator (host/reference.mjs) answers the
 // same unit, loading the same library, to compare with.
 import { readFileSync } from "node:fs";
-import { kappa } from "prism-code";
+import { CHECKPOINT_CONTRACT, kappa } from "prism-code";
 import { resolve } from "node:path";
+import { recall, remember, runOf } from "./kappa.mjs";
 import { container, definesOf } from "./unit.mjs";
 import { withLibrary } from "./library.mjs";
 import { vectorsOf, vectorsOfAnswers } from "./model.mjs";
@@ -59,17 +60,17 @@ const responsesOf = (answer, name) => vectorsOf(answer, name).map((v) => v.respo
 /**
  * The acceptance vectors of each of `answers` ({ answer, unit }: `answer` the κ of a vectors answer of the root `root`,
  * kept in `store`; `unit` its unit's name, a name no other unit of `answers` has). Reading an answer is a function of
- * its bytes and of the model they name, the root's, so each reading is kept by κ in `store`, and the answers not read
- * before are read together, in one LexLean run (host/model.mjs vectorsOfAnswers).
+ * its bytes, of the module it is read as (its unit's) and of the model they name, the root's, so each reading is kept
+ * by κ in `store`, and the answers not read before are read together, in one LexLean run (host/model.mjs
+ * vectorsOfAnswers).
  */
 export function readAnswers(answers, root, store) {
-  const keyOf = (answer) => kappa(new TextEncoder().encode(`uor-x/vectors/1\n${root}\n${answer}`));
-  const keptOf = (answer) => {
-    const label = store.bound(keyOf(answer));
-    const kept = label && store.get(label);
-    return kept && kappa(kept) === label ? JSON.parse(new TextDecoder().decode(kept)) : null;
+  const inputsOf = ({ answer, unit }) => ({ of: "vectors", model: root, answer, unit });
+  const keptOf = (a) => {
+    const kept = recall(store, inputsOf(a));
+    return kept && JSON.parse(new TextDecoder().decode(kept));
   };
-  const unread = [...new Map(answers.filter(({ answer }) => !keptOf(answer)).map((a) => [a.answer, a])).values()];
+  const unread = [...new Map(answers.filter((a) => !keptOf(a)).map((a) => [a.answer, a])).values()];
   const bytesOf = (answer) => {
     const bytes = store.get(answer);
     if (!bytes || kappa(bytes) !== answer) throw new Error(`the κ store holds no answer ${answer}`);
@@ -77,9 +78,9 @@ export function readAnswers(answers, root, store) {
   };
   if (unread.length) {
     const read = vectorsOfAnswers(unread.map(({ answer, unit }) => ({ answer: bytesOf(answer), unit })));
-    unread.forEach(({ answer }, i) => store.bind(keyOf(answer), store.put(new TextEncoder().encode(JSON.stringify(read[i])))));
+    unread.forEach((a, i) => remember(store, inputsOf(a), new TextEncoder().encode(JSON.stringify(read[i]))));
   }
-  return answers.map(({ answer }) => keptOf(answer));
+  return answers.map(keptOf);
 }
 /** True when `responses` hold tests and every one passes. */
 const passes = (responses) => responses.length > 0 && responses.every((r) => r.startsWith(PASS));
@@ -95,15 +96,16 @@ const LEAST_FUEL = 1;
  * finishes with a fuel finishes with every greater one, and the least power of two is found from any power of two
  * `from` (a guess, such as the fuel of a like request): doubled while the request does not finish, halved while it
  * still does. From 1, the fuel is doubled from 1. A request that never finishes is not refused: no fuel shows that
- * it never will. The fuel is a pure function of the root, the state a session starts from (`checkpoint`: a realm is
- * reused only by a run of at least its fuel, App.Drive realmFor), the library and the request, so `store` keeps it
- * under their κ (`unfuelled` is the request with fuel 0), and a request measured before is run once, with it.
+ * it never will. The fuel is a pure function of what the run is a function of but its fuel: `run`, those of the
+ * request with fuel 0 (host/kappa.mjs runOf: the guest, the state a session starts from, since a realm is reused only
+ * by a run of at least its fuel, App.Drive realmFor, the library, the bodies sent first and the request). So `store`
+ * keeps it under their κ, and a request measured before is run once, with it.
  * Returns { fuel, got, responses }, what `attempt` gave for that fuel.
  */
-export async function fuelToFinish({ root, checkpoint = null, library, unfuelled }, store, attempt, from = LEAST_FUEL) {
-  const key = kappa(new TextEncoder().encode(`uor-x/least-fuel/2\n${root}\n${checkpoint ?? ""}\n${library ?? ""}\n${kappa(unfuelled)}`));
-  const kept = store.bound(key) && store.get(store.bound(key));
-  if (kept && kappa(kept) === store.bound(key)) {
+export async function fuelToFinish(run, store, attempt, from = LEAST_FUEL) {
+  const inputs = { of: "least-fuel", ...run };
+  const kept = recall(store, inputs);
+  if (kept) {
     const fuel = Number(new TextDecoder().decode(kept));
     return { fuel, ...(await attempt(fuel)) };
   }
@@ -127,18 +129,19 @@ export async function fuelToFinish({ root, checkpoint = null, library, unfuelled
     do tried = await finished((fuel *= 2));
     while (!tried);
   }
-  store.bind(key, store.put(new TextEncoder().encode(String(fuel))));
+  remember(store, inputs, new TextEncoder().encode(String(fuel)));
   return { fuel, ...tried };
 }
 
 /**
- * The least fuel, a power of two, with which the "pass" `unit` (its paths relative to `base`) finishes on the root
- * `root` with `library`, when `run(u)` answers its variant `u` (`fuelToFinish`): the fuel it is checked with,
- * measured rather than stated. A unit that finishes without passing is refused. Returns { fuel, got }, `got` what
- * `run` gave for that fuel.
+ * The least fuel, a power of two, with which the "pass" `unit` (its paths relative to `base`) finishes with
+ * `library`, when `run(u)` answers its variant `u` (`fuelToFinish`): the fuel it is checked with, measured rather
+ * than stated. `runFor({ request, preload })` is what `run` is a function of but the fuel (host/kappa.mjs runOf), given
+ * the unit's request with fuel 0 and the paths it names. A unit that finishes without passing is refused. Returns
+ * { fuel, got }, `got` what `run` gave for that fuel.
  */
-export async function leastFuel(unit, base, { root, library, store }, run) {
-  const unfuelled = requestOf({ ...unit, fuel: 0 }, base, library).request;
+export async function leastFuel(unit, base, { runFor, library, store }, run) {
+  const unfuelled = requestOf({ ...unit, fuel: 0 }, base, library);
   // The responses of each answer read so far, by its text: runs that stop alike give one answer whatever their fuel,
   // so LexLean reads it once.
   const read = new Map();
@@ -148,7 +151,7 @@ export async function leastFuel(unit, base, { root, library, store }, run) {
     if (!read.has(text)) read.set(text, responsesOf(got.answer, unit.name));
     return { got, responses: read.get(text) };
   };
-  const { fuel, got, responses } = await fuelToFinish({ root: root.root, library: library?.label, unfuelled }, store, attempt);
+  const { fuel, got, responses } = await fuelToFinish(runFor(unfuelled), store, attempt);
   const failed = responses.find((r) => !r.startsWith(PASS));
   if (!passes(responses)) throw new Error(`the unit ${unit.name} does not pass with fuel ${fuel}: ${failed ?? "no tests"}`);
   return { fuel, got };
@@ -175,7 +178,10 @@ export async function warmState(units, base, { root, libraryFor, store }) {
       const answer = Buffer.from(await withLibrary(session.step, library, request, [...preload, ...every]));
       return { answer, state: session.state() };
     };
-    const { fuel, got } = await leastFuel(unit, base, { root, library, store }, run);
+    const start = state && kappa(state);
+    const runFor = ({ request, preload }) =>
+      runOf({ guest: root.guests[CHECKPOINT_CONTRACT], state: start, library: library?.label, preload: [...preload, ...every], request });
+    const { fuel, got } = await leastFuel(unit, base, { runFor, library, store }, run);
     state = got.state;
     fuels.set(unit.name, fuel);
     if (library) warmed.add(library.label);

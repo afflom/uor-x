@@ -121,9 +121,12 @@ libraries are separate: Rust's bodies and JavaScript's prelude functions, loaded
 them. A unit loads only the objects its language's root reaches: a Rust unit never
 reads a JavaScript object.
 
-`host/verdant.mjs` opens the root a unit's language needs. Every object is checked against its κ as
-it is read, and the objects are linked to the evaluator guest by `host/program.mjs` (prism-code's `encodeProgram`,
-with constants as long as their values) and prism-code's `linkGuest`, then run by prism-code's runtime. Every answer is kept by κ, under κ(root) and κ(request).
+A root is made after its objects are linked to the evaluator guest by `host/program.mjs` (prism-code's
+`encodeProgram`, with constants as long as their values) and prism-code's `linkGuest`, and it names the program and
+a guest for each world it serves by κ, so a change to the encoding or the link is a new root. `host/verdant.mjs`
+opens the root a unit's language needs, checks the guest it names against its κ, and runs it on prism-code's
+runtime. Every answer is kept by κ, under the κ of everything it is a function of: the guest, the checkpoint, the
+library, the bodies sent first and the request (`host/kappa.mjs` keyOf, runOf).
 A conversion already made is read back, not run again (3.8 s, and 0.5 s from the store). Library
 bodies (Rust's core and std) are κ objects too. A unit carries only its own bodies. When a run reaches
 one it lacks, the answer is `load: <path>...`. The host (`host/library.mjs`) finds each path in the
@@ -186,7 +189,7 @@ theorem lives in the member's equation scope:
 * `sh tools/equations.sh MEMBER [STORE_DIR]` checks the scope and runs `host/equations.mjs`: each theorem's
   statement, from LexLean's snapshot, becomes a κ-root whose session's initial state is the list of its equations'
   sides. Its objects are stored by κ as the language roots' are, it folds no call at link, so the guest evaluates
-  every side, and its state is kept by κ under the root, so an unchanged theorem is not run again. The guest writes
+  every side, and its state is kept by κ under the root's guest, so an unchanged theorem is not run again. The guest writes
   each distinct value of a state once (`guest/src/state.rs`), so an equation holds when its sides are one value.
   Every equation whose sides differ is listed with both values (`host/term.mjs` value), and a statement that is
   not closed, not an equation, or not proved by computing is refused by name.

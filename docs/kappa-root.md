@@ -27,10 +27,11 @@ These are the project's settled choices, and what prism-code and Verdant Engine 
   verdicts by declaration κ. So a uor-x object is a definition, as prism-code already sees it.
 * **Linking is prism-code's.** `encodeProgram` writes the definitions an entry reaches, and `linkGuest`
   attaches them to the pinned evaluator guest. The guest itself loads nothing, so linking happens
-  when a root is opened. It reads the objects from the κ store, the same steps `prism-code build` takes.
+  when a root is made, and the root names what it made. It reads the objects back from the κ store, the
+  same steps `prism-code build` takes.
 * **Verdant names its pieces by κ** (capsules, catalog pins, `core-wasm@3` checkpoints) and memoizes
-  transitions by κ. A root is a catalog entry, and an answer is a transition kept under κ(root) and
-  κ(request).
+  transitions by κ. A root is a catalog entry, and an answer is a transition kept under the κ of the guest
+  the root names, of the request and of everything else the run reads (`app/host/kappa.mjs` keyOf).
 * **No bloat.** Objects that two roots share are stored once, and nothing carries a copy.
 
 ## What is built
@@ -39,11 +40,13 @@ These are the project's settled choices, and what prism-code and Verdant Engine 
   semantic snapshot, usually a single definition. Every name in it is written with its module. A
   `calls` map names, by κ, each object it calls. Groups make cycles impossible, so the objects form a
   Merkle DAG: a change re-addresses only the objects that rest on it.
-* **Root** (`uor-x/kappa-root/2`): the evaluator guest's κ, the κ of the jet table its program is encoded
-  with (`app/host/program.mjs` JETS: definitions the guest runs as one primitive, by closure digest), the
-  application and entry (name and object κ), the session's step and initial state when the model offers one,
-  the snapshot's identity (`semantic_id`, compiler semantics), and every source file by κ. Everything a link
-  reads is named by the root, so the linked guest is a pure function of it.
+* **Root** (`uor-x/kappa-root/3`): the application and entry (name and object κ), the session's step and
+  initial state when the model offers one, the snapshot's identity (`semantic_id`, compiler semantics), every
+  source file by κ, and what linking them made: the evaluator guest's κ, the program's κ (`app/host/program.mjs`
+  encodeProgram, with its jets: definitions the guest runs as one primitive, by closure digest) and its tables'
+  (the names a value the guest gives back reads by), and the κ of the linked guest for each world the root
+  serves. The root is made after the link, so whatever code encodes or links, a change to what it makes is a
+  new root, and nothing kept under the root or its guest is read for it.
 * **Checkpoint**: the state a session of a root holds after its warm-up units (`app/host/check.mjs`
   warmState), as the guest writes it (`app/guest/src/state.rs`), stored by κ.
 * **Catalog** (`uor-x/kappa-catalog/1`): language to root κ, library language to its index κ, and session
@@ -54,11 +57,9 @@ These are the project's settled choices, and what prism-code and Verdant Engine 
   (`app/host/kappa.mjs`), opens the root, and replays its acceptance vectors and runs real units
   (`app/host/check.mjs`) before the catalog names it.
 * `app/host/verdant.mjs`: `openCatalog(path, store).rootFor(language)` opens a root. Each object is
-  checked against its κ as it is read. The objects are encoded by `app/host/program.mjs`, linked to the
-  root's evaluator guest (checked against the κ the root names) by prism-code's `linkGuest`, and run by
-  its runtime.
-  The linked guest is kept under κ(root), so a root is linked once per store, and every answer is
-  kept by κ.
+  checked against its κ as it is read. The guest the root names is read from the store, checked against
+  its κ, and run by prism-code's runtime. Every answer, least fuel and reading is kept under the κ of its
+  inputs by name (`app/host/kappa.mjs` keyOf): no key is versioned by hand.
 
 Roots share most of their objects, since each object is named by its κ. Before the catalog names a
 root, the root replays its acceptance vectors and runs the units in app/host/examples/checks.json end

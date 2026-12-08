@@ -1,7 +1,7 @@
 // uor-x as κ objects: every declaration of the model is an object in a κ store, and a holo is a κ-root
-// that names its evaluator, the jets its program runs with (host/program.mjs JETS) and its entry. Nothing is packaged: a run links the objects its entry
-// reaches, so a unit loads only what its language reaches, and objects that two roots share are
-// stored once.
+// that names its entry, the program those objects encode to and the guests that run it. Nothing is packaged: a root
+// names the objects its entry reaches, so a unit loads only what its language reaches, and objects that two roots
+// share are stored once.
 //
 // The unit is prism-code's own: a declaration and the declarations it calls (model-guest.mjs's
 // `closureDigest`, which keys jets). Declarations that call each other form one object, a strongly
@@ -11,15 +11,17 @@
 // Linking follows prism-code's: the objects reached are read back as a semantic snapshot, and
 // `encodeProgram` (host/program.mjs) and prism-code's `linkGuest` attach them to uor-x's evaluator guest
 // (app/guest: prism-code's, with integers as wide as their values), the same steps `prism-code build`
-// takes. The guest is then run by prism-code's runtime (`compileGuest`, `runGuest`), the runtime Verdant
-// Engine vendors.
+// takes. The root is made after the link and names its result, the program and a guest for each world it serves,
+// by κ: what a run reads is named by the root, whatever code made it, so a change to the encoding or the link
+// re-addresses the root and everything kept under it. The guest is then run by prism-code's runtime
+// (`compileGuest`, `runGuest`), the runtime Verdant Engine vendors.
 import { CHECKPOINT_CONTRACT, canonicalJson, compileGuest, grantOf, kappa, readState, restoreState, runGuest, runStep } from "prism-code";
 import { journey } from "./prism.mjs";
-import { encodeProgram, evaluatorBytes, JETS, sessionOf } from "./program.mjs";
+import { encodeProgram, evaluatorBytes, sessionOf } from "./program.mjs";
 import { linkGuest, STATELESS_CONTRACT } from "./link.mjs";
 
 export const OBJECT_SCHEMA = "uor-x/kappa-object/1";
-export const ROOT_SCHEMA = "uor-x/kappa-root/2";
+export const ROOT_SCHEMA = "uor-x/kappa-root/3";
 export const CATALOG_SCHEMA = "uor-x/kappa-catalog/1";
 
 const encoder = new TextEncoder();
@@ -30,6 +32,41 @@ const { modelProgram, SNAPSHOT_SPEC } = await journey("model-eval.mjs");
 
 const json = (value) => encoder.encode(canonicalJson(value));
 const parse = (bytes) => JSON.parse(decoder.decode(bytes));
+
+/** The bytes `store` holds as `label`, checked against it; `what` names them when it holds none. */
+function held(store, label, what) {
+  const bytes = store.get(label);
+  if (!bytes) throw new Error(`the κ store holds no ${what} ${label}`);
+  if (kappa(bytes) !== label) throw new Error(`the κ store's ${what} ${label} hashes to ${kappa(bytes)}`);
+  return bytes;
+}
+
+/**
+ * The key a store keeps a value made from others under (`store.bind`): the κ of `inputs`, every input the value is a
+ * function of, by name, with `of` naming what the value is. A change to any input is another key, and a key that
+ * takes one more input is another key, so no key is versioned by hand.
+ */
+export const keyOf = (inputs) => kappa(json(inputs));
+/** The bytes `store` keeps under the key of `inputs` (`keyOf`), checked against their κ, or null. */
+export function recall(store, inputs) {
+  const label = store.bound(keyOf(inputs));
+  const bytes = label && store.get(label);
+  return bytes && kappa(bytes) === label ? bytes : null;
+}
+/** Keep `bytes` in `store` under the key of `inputs` (`keyOf`). Gives `bytes`. */
+export function remember(store, inputs, bytes) {
+  store.bind(keyOf(inputs), store.put(bytes));
+  return bytes;
+}
+
+/**
+ * What a unit's answer is a function of (host/verdant.mjs `answer`), and so its least fuel (host/check.mjs
+ * fuelToFinish): the κ of the guest that runs it, the κ of the state its session starts from (null for none), the
+ * label of the library whose bodies answer its loads (null for none), the paths sent with its first round, and the
+ * request's κ.
+ */
+export const runOf = ({ guest, state = null, library = null, preload = [], request }) =>
+  ({ guest, state, library, preload: [...preload], request: kappa(request) });
 
 /** Every name a term calls or builds with, each written out with its module, so an object reads alone. */
 function qualified(term, here, reach) {
@@ -96,7 +133,8 @@ function groups(names, edges) {
 /**
  * The κ objects of a semantic snapshot's definitions, put into `store`, and the κ-root of its text
  * application. `sources` is the sources the root records, or a function from the names of the modules the root
- * reaches to them. `fold: false` makes a root whose program folds no call at link (host/program.mjs encodeProgram),
+ * reaches to them. The objects are read back and linked (`link`), and the root names the program and the guests
+ * by κ. `fold: false` makes a root whose program folds no call at link (host/program.mjs encodeProgram),
  * so the guest evaluates every call: an equation's root (host/equations.mjs). Returns `{ root, objects, kappaOf }`:
  * `root` the root's κ, `objects` how many objects the root reaches, `kappaOf` each definition's object κ by qualified name.
  */
@@ -143,19 +181,18 @@ export function storeModel(snapshot, store, { name, sources = [], fold = true } 
   }
   // The sources LexLean read for the modules whose declarations the root reaches.
   const read = typeof sources === "function" ? sources(new Set([...reached].map((n) => definitions.get(n).module))) : sources;
-  const evaluator = store.put(evaluatorBytes());
-  const jets = store.put(json(JETS));
-  const root = {
-    schema: ROOT_SCHEMA,
-    name,
+  const reaches = {
     snapshot: { spec: snapshot.spec, semantic_id: snapshot.semantic_id, compiler_semantics_id: snapshot.compiler_semantics_id },
-    evaluator,
-    jets,
     application: { name: applicationName, object: kappaOf.get(applicationName) },
     entry: { name: program.entry, object: kappaOf.get(program.entry) },
     ...(session ? { session: { step: { name: session.step, object: kappaOf.get(session.step) }, initial: { name: session.initial, object: kappaOf.get(session.initial) } } } : {}),
+  };
+  const root = {
+    schema: ROOT_SCHEMA,
+    name,
+    ...reaches,
+    ...link(reaches, store, fold),
     sources: Object.fromEntries(read.map(({ path, bytes }) => [path, store.put(bytes)])),
-    ...(fold ? {} : { fold: false }),
   };
   return { root: store.put(json(root)), objects: new Set(kappaOf.values()).size, kappaOf };
 }
@@ -210,10 +247,7 @@ function reachFrom(labels, store) {
   while (pending.length) {
     const label = pending.pop();
     if (seen.has(label)) continue;
-    const bytes = store.get(label);
-    if (!bytes) throw new Error(`the κ store holds no ${label}`);
-    if (kappa(bytes) !== label) throw new Error(`the κ store's ${label} hashes to ${kappa(bytes)}`);
-    const object = parse(bytes);
+    const object = parse(held(store, label, "object"));
     if (object.schema !== OBJECT_SCHEMA) throw new Error(`${label} is not a ${OBJECT_SCHEMA}`);
     seen.set(label, object);
     pending.push(...Object.values(object.calls));
@@ -221,12 +255,15 @@ function reachFrom(labels, store) {
   return [...seen.values()];
 }
 
-/** The root `label`'s objects read back as its semantic snapshot. Returns `{ root, snapshot, program }`. */
-export function snapshotOf(label, store) {
-  const bytes = store.get(label);
-  if (!bytes || kappa(bytes) !== label) throw new Error(`the κ store holds no root ${label}`);
-  const root = parse(bytes);
+/** The root `label`, read from `store` and checked. */
+function rootAt(label, store) {
+  const root = parse(held(store, label, "root"));
   if (root.schema !== ROOT_SCHEMA) throw new Error(`${label} is not a ${ROOT_SCHEMA}`);
+  return root;
+}
+
+/** The objects a root's `application`, `entry` and `session` reach, read back from `store` as a semantic snapshot: `{ snapshot, program }`. */
+function readBack(root, store) {
   const modules = new Map();
   const session = root.session ? [root.session.step.object, root.session.initial.object] : [];
   for (const object of reachFrom([root.application.object, root.entry.object, ...session], store)) {
@@ -237,55 +274,57 @@ export function snapshotOf(label, store) {
   }
   const snapshot = { ...root.snapshot, spec: root.snapshot.spec ?? SNAPSHOT_SPEC, modules: [...modules.values()] };
   const program = modelProgram(snapshot);
-  if (program.entry !== root.entry.name) throw new Error(`${label} names the entry ${root.entry.name}, but its application's is ${program.entry}`);
-  return { root, snapshot, program };
+  if (program.entry !== root.entry.name) throw new Error(`a root names the entry ${root.entry.name}, but its application's is ${program.entry}`);
+  return { snapshot, program };
+}
+
+/** The root `label`'s objects read back as its semantic snapshot. Returns `{ root, snapshot, program }`. */
+export function snapshotOf(label, store) {
+  const root = rootAt(label, store);
+  return { root, ...readBack(root, store) };
 }
 
 /**
- * The root `label`'s program as its pinned evaluator guest runs it: `{ root, snapshot, program, evaluator, encoded }`,
- * `encoded` host/program.mjs encodeProgram's result with the jets the root names. Everything it is made from is
- * named by the root, so it is a pure function of the root.
+ * Link what a root `reaches` (its snapshot, application, entry and session, by κ in `store`): its objects read back
+ * (`readBack`), encoded as the evaluator guest's program (host/program.mjs encodeProgram, `fold` as storeModel takes
+ * it) and attached to the pinned evaluator guest for each world the root serves (host/link.mjs linkGuest): the
+ * stateless world, and the checkpoint world (hologram:guest/core-wasm@3) when it has a session. Everything is put
+ * into `store`, and the root's parts that name it are returned: `{ evaluator, program: { bytes, tables }, guests }`,
+ * `tables` encodeProgram's tables (what a value the guest gives back names) and `guests` each world's guest by contract.
+ */
+function link(reaches, store, fold) {
+  const evaluator = evaluatorBytes();
+  const { bytes, ...tables } = encodeProgram(readBack(reaches, store).snapshot, { fold });
+  const worlds = [STATELESS_CONTRACT, ...(reaches.session ? [CHECKPOINT_CONTRACT] : [])];
+  return {
+    evaluator: store.put(evaluator),
+    program: { bytes: store.put(bytes), tables: store.put(json(tables)) },
+    guests: Object.fromEntries(worlds.map((contract) => [contract, store.put(linkGuest(evaluator, bytes, contract))])),
+  };
+}
+
+/**
+ * The root `label`'s program as the evaluator guest runs it, read from `store`: `{ root, encoded }`, `encoded`
+ * host/program.mjs encodeProgram's result (its bytes and tables) as the root names it.
  */
 export function programOf(label, store) {
-  const { root, snapshot, program } = snapshotOf(label, store);
-  const evaluator = store.get(root.evaluator);
-  if (!evaluator || kappa(evaluator) !== root.evaluator) throw new Error(`the κ store holds no evaluator guest ${root.evaluator}`);
-  const jets = store.get(root.jets);
-  if (!jets || kappa(jets) !== root.jets) throw new Error(`the κ store holds no jet table ${root.jets}`);
-  return { root, snapshot, program, evaluator, encoded: encodeProgram(snapshot, { jets: parse(jets), fold: root.fold ?? true }) };
-}
-
-/** The root's snapshot, and the guest linked from it for each world the root serves (link.mjs): by contract. */
-function link(label, store) {
-  const { root, program, evaluator, encoded } = programOf(label, store);
-  const guests = { [STATELESS_CONTRACT]: linkGuest(evaluator, encoded.bytes, STATELESS_CONTRACT) };
-  if (root.session) guests[CHECKPOINT_CONTRACT] = linkGuest(evaluator, encoded.bytes, CHECKPOINT_CONTRACT);
-  return { program, guests };
+  const root = rootAt(label, store);
+  const tables = parse(held(store, root.program.tables, "program's tables"));
+  return { root, encoded: { bytes: held(store, root.program.bytes, "program"), ...tables } };
 }
 
 /**
- * Open the κ-root `label` from `store`: link the objects its application and entry reach to the pinned
- * evaluator guest. The linked guests are a pure function of the root, so each is kept by κ under the root
- * and its world, and linked again only when the store lacks it. Returns `{ root, name, session, dispatch(request),
- * acceptance(), open(state) }`. When the root has a session (hologram:guest/core-wasm@3),
+ * Open the κ-root `label` from `store`: its guests are the ones it names, each checked against its κ. Returns
+ * `{ root, name, session, guests, dispatch(request), acceptance(), open(state) }`, `guests` the κ of the guest of each
+ * world it serves, by contract. When the root has a session (hologram:guest/core-wasm@3),
  * `open(state)` starts one on a fresh instance, empty or holding the state bytes `state`: `{ step(request), state() }`,
  * `step` answering a request with the model's step and `state` giving the resident state's bytes.
  */
 export async function openRoot(label, store) {
-  const bytes = store.get(label);
-  if (!bytes || kappa(bytes) !== label) throw new Error(`the κ store holds no root ${label}`);
-  const root = parse(bytes);
-  if (root.schema !== ROOT_SCHEMA) throw new Error(`${label} is not a ${ROOT_SCHEMA}`);
-  let linked = null;
+  const root = rootAt(label, store);
   const guestFor = (contract) => {
-    const key = kappa(encoder.encode(`uor-x/guest/3\n${label}\n${contract}`));
-    const kept = store.bound(key);
-    const guest = kept ? store.get(kept) : null;
-    if (guest && kappa(guest) === kept) return guest;
-    linked ??= link(label, store);
-    const made = linked.guests[contract];
-    store.bind(key, store.put(made));
-    return made;
+    if (!Object.hasOwn(root.guests, contract)) throw new Error(`the root ${label} serves no world ${contract}`);
+    return held(store, root.guests[contract], `guest for ${contract}`);
   };
   // The stateless guest is linked and compiled when the first request needs it: a root run only in sessions (an
   // equation's) never links it.
@@ -295,8 +334,7 @@ export async function openRoot(label, store) {
     return new Uint8Array(runGuest(module, request));
   };
   const acceptance = async () => {
-    linked ??= link(label, store);
-    const vectors = linked.program.application.acceptanceVectors;
+    const vectors = readBack(root, store).program.application.acceptanceVectors;
     let passed = 0;
     for (const { request, response } of vectors) {
       const answer = await dispatch(request);
@@ -319,20 +357,20 @@ export async function openRoot(label, store) {
       state: () => readState(instance),
     };
   };
-  return { root: label, name: root.name, session: Boolean(root.session), dispatch, acceptance, open };
+  return { root: label, name: root.name, session: Boolean(root.session), guests: root.guests, dispatch, acceptance, open };
 }
 
 /**
  * The state the session of the root `label` settles in: its initial state, stepped with an empty request until a
- * step leaves it as it was (a session module's own step keeps it at once). The state is a pure function of the root,
- * so it is kept by κ under the root, and a root whose state is kept is not run again.
+ * step leaves it as it was (a session module's own step keeps it at once). The state is a pure function of the
+ * root's session guest, so it is kept by κ under that guest, and a guest whose state is kept is not run again.
  */
 export async function settledState(label, store) {
-  const key = kappa(encoder.encode(`uor-x/settled-state/1\n${label}`));
-  const kept = store.bound(key);
-  const known = kept && store.get(kept);
-  if (known && kappa(known) === kept) return known;
-  const session = await (await openRoot(label, store)).open();
+  const opened = await openRoot(label, store);
+  const inputs = { of: "settled-state", guest: opened.guests[CHECKPOINT_CONTRACT] };
+  const known = recall(store, inputs);
+  if (known) return known;
+  const session = await opened.open();
   const none = new Uint8Array();
   let state = session.state();
   for (let previous = null; !previous || !Buffer.from(state).equals(Buffer.from(previous));) {
@@ -340,6 +378,5 @@ export async function settledState(label, store) {
     await session.step(none);
     state = session.state();
   }
-  store.bind(key, store.put(state));
-  return state;
+  return remember(store, inputs, state);
 }

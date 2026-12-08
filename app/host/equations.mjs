@@ -14,7 +14,8 @@
 // objects are the definitions the sides reach, stored by κ as the language roots' are, so objects that roots share
 // are stored once. The root folds no call at link (`fold: false`): every call runs on the guest. Its state is read
 // from a fresh session on the pinned evaluator guest (app/guest, hologram:guest/core-wasm@3); a state is a pure
-// function of its root, so it is kept by κ under the root, and a theorem whose root is unchanged is not run again.
+// function of the guest its root names, so it is kept by κ under that guest (host/kappa.mjs settledState), and a
+// theorem whose guest is unchanged is not run again.
 //
 // The state's bytes (app/guest/src/state.rs) write each distinct value once, so an equation holds exactly when its
 // two sides are written at one position: the guest's own equality of values. Every equation whose sides differ is
