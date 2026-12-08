@@ -248,6 +248,17 @@ principles:
   `state.numbers.kind` `list`, magic `UXS2`): its elements' positions, read back as the cells it was. Equal lists
   are still one value, so the bytes stay canonical and equations.mjs still reads equality as one position. The
   JavaScript checkpoint is 322,893 bytes (40,578 values where it took 61,812).
+* **Measured** (8 Dec, at 4ec28e7, the corpus's 181 programs, each run once at its least fuel from the checkpoint, its reads
+  counted as working-set.mjs counts them). A program read 1,884,894 bytes and now reads 1,217,207: the checkpoint
+  940,760 then 322,893; the library index 57,583 then 117 (the path trie above); the bodies 7.3 KB (11 on average)
+  then 10.6 KB (27: the prelude's setup functions a run reaches are fetched now, with their reach); its code and the
+  guest as they were. It takes 2.77 rounds where it took 2.68. A run's guest steps are as they were but where it
+  reaches what the prelude's setup ran (`arrays/11` above). The corpus took 76 s where it took 94 (on a loaded
+  machine, 194 s of processor time where it took 162): fuel search's probes below the realm's fuel run the prelude
+  again, and now fetch and lower its bodies. What is left is the realm's heap, which every JavaScript run reads
+  whole: 1,762 cells, most of them function objects and their prototype objects that a run never touches. Read
+  on demand, as code is, it would be the next cut: a cell a κ object of its own that the guest links when a run
+  first reads it.
 * **Measured** (7 Dec, `app/host/profile.mjs`, which counts each function's own steps on a profiling build
   of the guest, `tools/guest.sh profile`). The js-true unit went from 20 rounds and 20.0 billion steps
   (18 min) to 2 rounds and 0.39 billion steps (22 s). Two changes did this: reach, and folding constant
