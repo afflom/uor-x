@@ -1039,10 +1039,30 @@ definition{
 }
 
 definition{
-  name: numberIn,
-  parameters: [st : LState, stack : (List Frame), t : Nat],
+  name: copies,
+  parameters: [ts : (List Nat)],
+  result: (List UorXCore.Syntax::Operand),
+  body: (match ts
+    | List.nil => (nil UorXCore.Syntax::Operand)
+    | List.cons t rest => (cons (ctor UorXCore.Syntax::Operand.copy (place t)) (copies rest))),
+  recursive_argument: ts
+}
+
+definition{
+  name: toNumericsTo,
+  parameters: [st : LState, stack : (List Frame), ts : (List Nat), target : Nat],
   result: LState,
-  body: (let bNumber : Nat := (project st nextBlock); (let bNative : Nat := ((project st nextBlock) + 1); (let tk : Nat := (project st nextTemp); (let s1 : LState := (assign (temps (blocks st 2) 1) (place tk) (ctor UorXCore.Syntax::Rvalue.kind (ctor UorXCore.Syntax::Operand.copy (place t)) (ctor UorXCore.Syntax::Ty.int (Js.Constants::numberBits) false))); (let s2 : LState := (withTemp (seal s1 (ctor UorXCore.Syntax::Terminator.switch (ctor UorXCore.Syntax::Operand.copy (place tk)) (cons (record UorXCore.Syntax::Arm {value := (UorXCore.Syntax::intKind), target := bNumber}) (nil UorXCore.Syntax::Arm)) bNative)) tk); (let s3 : LState := (nativeTo (open s2 bNative) stack "js.toNumeric" (cons (ctor UorXCore.Syntax::Operand.copy (place t)) (nil UorXCore.Syntax::Operand)) t bNumber); (open s3 bNumber)))))))
+  body: (match ts
+    | List.nil => (jump st target)
+    | List.cons t rest => (let next : Nat := (project st nextBlock); (toNumericsTo (open (nativeTo (blocks st 1) stack "js.toNumeric" (cons (ctor UorXCore.Syntax::Operand.copy (place t)) (nil UorXCore.Syntax::Operand)) t next) next) stack rest target))),
+  recursive_argument: ts
+}
+
+definition{
+  name: numbersIn,
+  parameters: [st : LState, stack : (List Frame), ts : (List Nat)],
+  result: LState,
+  body: (let bNumber : Nat := (project st nextBlock); (let bConvert : Nat := ((project st nextBlock) + 1); (let s1 : LState := (seal (blocks st 2) (ctor UorXCore.Syntax::Terminator.whenKind (copies ts) (UorXCore.Syntax::intKind) bNumber bConvert)); (let s2 : LState := (toNumericsTo (open s1 bConvert) stack ts bNumber); (open s2 bNumber)))))
 }
 
 definition{
@@ -1051,7 +1071,9 @@ definition{
   result: LState,
   body: (match (numberOp op)
     | Option.none => (native st stack (binaryName op) (cons (ctor UorXCore.Syntax::Operand.copy (place a)) (cons (ctor UorXCore.Syntax::Operand.copy (place b)) (nil UorXCore.Syntax::Operand))) dest)
-    | Option.some fop => (let inCore : Bool := ((aNumber && bNumber) || ((isArithmetic op) && (aNumber || bNumber))); (if inCore then (assign (if bNumber then (if aNumber then st else (numberIn st stack a)) else (numberIn st stack b)) (place dest) (ctor UorXCore.Syntax::Rvalue.floatBinary (Js.Constants::exponentBits) (Js.Constants::fractionBits) fop (ctor UorXCore.Syntax::Operand.copy (place a)) (ctor UorXCore.Syntax::Operand.copy (place b)))) else (native st stack (binaryName op) (cons (ctor UorXCore.Syntax::Operand.copy (place a)) (cons (ctor UorXCore.Syntax::Operand.copy (place b)) (nil UorXCore.Syntax::Operand))) dest))))
+    | Option.some fop => (let unknown : (List Nat) := (if aNumber then (if bNumber then (nil Nat) else (cons b (nil Nat))) else (cons a (if bNumber then (nil Nat) else (cons b (nil Nat))))); (let bFloat : Nat := (project st nextBlock); (let bNative : Nat := ((project st nextBlock) + 1); (let bJoin : Nat := ((project st nextBlock) + 2); (match unknown
+    | List.nil => (assign st (place dest) (ctor UorXCore.Syntax::Rvalue.floatBinary (Js.Constants::exponentBits) (Js.Constants::fractionBits) fop (ctor UorXCore.Syntax::Operand.copy (place a)) (ctor UorXCore.Syntax::Operand.copy (place b))))
+    | List.cons first more => (if (isArithmetic op) then (assign (numbersIn st stack unknown) (place dest) (ctor UorXCore.Syntax::Rvalue.floatBinary (Js.Constants::exponentBits) (Js.Constants::fractionBits) fop (ctor UorXCore.Syntax::Operand.copy (place a)) (ctor UorXCore.Syntax::Operand.copy (place b)))) else (open (nativeTo (open (jump (assign (open (seal (blocks st 3) (ctor UorXCore.Syntax::Terminator.whenKind (copies unknown) (UorXCore.Syntax::intKind) bFloat bNative)) bFloat) (place dest) (ctor UorXCore.Syntax::Rvalue.floatBinary (Js.Constants::exponentBits) (Js.Constants::fractionBits) fop (ctor UorXCore.Syntax::Operand.copy (place a)) (ctor UorXCore.Syntax::Operand.copy (place b)))) bJoin) bNative) stack (binaryName op) (cons (ctor UorXCore.Syntax::Operand.copy (place a)) (cons (ctor UorXCore.Syntax::Operand.copy (place b)) (nil UorXCore.Syntax::Operand))) dest bJoin) bJoin))))))))
 }
 
 definition{
@@ -1126,7 +1148,7 @@ definition{
     | Js.Syntax::Node.assign op target v => (let loc : Loc := (targetLoc fn target st); (let sp : LState := (go r script ns fn stack (ctor Task.prepare target) st); (match op
     | Option.none => (writeLoc (go r script ns fn stack (ctor Task.expr v dest) sp) stack loc dest)
     | Option.some o => (let told : Nat := (project sp nextTemp); (let tv : Nat := ((project sp nextTemp) + 1); (let s1 : LState := (readLoc (temps sp 2) stack loc told); (let s2 : LState := (go r script ns fn stack (ctor Task.expr v tv) s1); (let s3 : LState := (binaryInto s2 stack o told tv false (isNumberNode script v) dest); (writeLoc s3 stack loc dest)))))))))
-    | Js.Syntax::Node.update op prefix target => (let loc : Loc := (targetLoc fn target st); (let sp : LState := (go r script ns fn stack (ctor Task.prepare target) st); (let told : Nat := (project sp nextTemp); (let tnew : Nat := ((project sp nextTemp) + 1); (let s1 : LState := (readLoc (temps sp 2) stack loc told); (let s3 : LState := (assign (numberIn s1 stack told) (place tnew) (ctor UorXCore.Syntax::Rvalue.floatBinary (Js.Constants::exponentBits) (Js.Constants::fractionBits) (match op
+    | Js.Syntax::Node.update op prefix target => (let loc : Loc := (targetLoc fn target st); (let sp : LState := (go r script ns fn stack (ctor Task.prepare target) st); (let told : Nat := (project sp nextTemp); (let tnew : Nat := ((project sp nextTemp) + 1); (let s1 : LState := (readLoc (temps sp 2) stack loc told); (let s3 : LState := (assign (numbersIn s1 stack (cons told (nil Nat))) (place tnew) (ctor UorXCore.Syntax::Rvalue.floatBinary (Js.Constants::exponentBits) (Js.Constants::fractionBits) (match op
     | Js.Syntax::UpdateOp.increment => (ctor UorXCore.Syntax::BinOp.add)
     | Js.Syntax::UpdateOp.decrement => (ctor UorXCore.Syntax::BinOp.sub)) (ctor UorXCore.Syntax::Operand.copy (place told)) (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.value (numberValue (Js.Constants::oneBits)))))); (let s4 : LState := (writeLoc s3 stack loc tnew); (assign s4 (place dest) (ctor UorXCore.Syntax::Rvalue.value (ctor UorXCore.Syntax::Operand.copy (place (if prefix then tnew else told))))))))))))
     | Js.Syntax::Node.deleteProp target => (let loc : Loc := (targetLoc fn target st); (let sp : LState := (go r script ns fn stack (ctor Task.prepare target) st); (match loc

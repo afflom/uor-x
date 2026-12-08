@@ -452,7 +452,7 @@ EXPR["update"] = (["op", "prefix", "target"], with_target("target", lambda loc, 
     ("told", "Nat", f"(project {sp} nextTemp)"), ("tnew", "Nat", f"((project {sp} nextTemp) + 1)"),
     ("s1", LState, f"(readLoc (temps {sp} 2) stack {loc} told)"),
     # told := ToNumeric(told) (a number is kept as it is), then tnew := told +/- 1 in core
-    ("s3", LState, f"(assign (numberIn s1 stack told) (place tnew) {FLOAT_BINARY} %s {copy(place('told'))} {const('(numberValue (Js.Constants::oneBits))')}))"
+    ("s3", LState, f"(assign (numbersIn s1 stack (cons told (nil Nat))) (place tnew) {FLOAT_BINARY} %s {copy(place('told'))} {const('(numberValue (Js.Constants::oneBits))')}))"
      % match("op", J + "UpdateOp", {"increment": ([], ctor(C + "BinOp.add")), "decrement": ([], ctor(C + "BinOp.sub"))})),
     ("s4", LState, f"(writeLoc s3 stack {loc} tnew)")],
     f"(assign s4 (place dest) {rv_value(copy(place('(if prefix then tnew else told)')))})")))
@@ -696,14 +696,12 @@ D(definition("binaryName", [("op", J + "BinaryOp")], "String",
 # Number operators in core. A JS number is the one JS value that is a core
 # Value.int (Js.Runtime's kindOf), and an operator on two numbers is core's
 # floatBinary, the same binary64 operation (Float's) its native applies to
-# them. A core statement costs about a third of a native call, so an operator
-# runs in core only where few tests decide it: an operand the lowering knows
-# to be a number (a literal, or an operator whose every result is one) needs
-# none, and an operand of an arithmetic-only operator (whose native is
-# ToNumeric of each operand, then the float operation) needs one kind test,
-# which a value other than a number fails into js.toNumeric. Any other
-# operator or operands take the operator's native (a string's +, a
-# comparison's conversions, a symbol's TypeError).
+# them. An operand the lowering knows to be a number (a literal, or an
+# operator whose every result is one) needs no test; the others take one
+# Terminator.whenKind together (binaryInto), a step where a native call costs
+# about three. Any operand that is not a number takes the operator's native
+# (or, for an arithmetic-only operator, js.toNumeric of each operand): a
+# string's +, a comparison's conversions, a symbol's TypeError.
 NUMBER_OPS = {"add": "add", "sub": "sub", "mul": "mul", "div": "div", "rem": "rem",
               "lt": "lt", "le": "le", "gt": "gt", "ge": "ge",
               "strictEq": "eq", "strictNe": "ne", "looseEq": "eq", "looseNe": "ne"}
@@ -739,25 +737,49 @@ D(definition("isBooleanNode", [("script", "Arena"), ("index", "Nat")], "Bool",
                  "binary": (["op", "a", "b"], "(givesBoolean op)"),
                  "unary": (["op", "a"], match("op", J + "UnaryOp", {"logicalNot": ([], "true")}, default="false"))},
                  default="false"))})))
-# local t := ToNumeric(t), a number kept as it is: a kind test (the kind in a
-# temporary the statement drops, read as an unsigned integer of a number's
-# width), and js.toNumeric for any other value
-D(definition("numberIn", [("st", LState), ("stack", "(List Frame)"), ("t", "Nat")], LState,
-             lets([("bNumber", "Nat", "(project st nextBlock)"), ("bNative", "Nat", "((project st nextBlock) + 1)"),
-                   ("tk", "Nat", "(project st nextTemp)"),
-                   ("s1", LState, f"(assign (temps (blocks st 2) 1) (place tk) (ctor {C}Rvalue.kind {copy(place('t'))} (ctor {C}Ty.int (Js.Constants::numberBits) false)))"),
-                   ("s2", LState, f"(withTemp (seal s1 (ctor {C}Terminator.switch {copy(place('tk'))} (cons (record {C}Arm {{value := ({C}intKind), target := bNumber}}) (nil {C}Arm)) bNative)) tk)"),
-                   ("s3", LState, "(nativeTo (open s2 bNative) stack \"js.toNumeric\" %s t bNumber)" % ops(copy(place("t"))))],
-                  "(open s3 bNumber)")))
+# the operands of temporaries ts, in order
+D(definition("copies", [("ts", "(List Nat)")], f"(List {Operand})",
+             match("ts", "List", {"nil": ([], f"(nil {Operand})"), "cons": (["t", "rest"], f"(cons {copy(place('t'))} (copies rest))")}),
+             recursive="ts"))
+# each local t of ts := ToNumeric(t), in order, then on to block `target`
+D(definition("toNumericsTo", [("st", LState), ("stack", "(List Frame)"), ("ts", "(List Nat)"), ("target", "Nat")], LState,
+             match("ts", "List", {"nil": ([], "(jump st target)"),
+                                   "cons": (["t", "rest"], lets([("next", "Nat", "(project st nextBlock)")],
+                                       "(toNumericsTo (open (nativeTo (blocks st 1) stack \"js.toNumeric\" %s t next) next) stack rest target)" % ops(copy(place("t")))))}),
+             recursive="ts"))
+# every local t of ts := ToNumeric(t), a number kept as it is: one whenKind on
+# them all, and js.toNumeric of each in order when any is another value
+D(definition("numbersIn", [("st", LState), ("stack", "(List Frame)"), ("ts", "(List Nat)")], LState,
+             lets([("bNumber", "Nat", "(project st nextBlock)"), ("bConvert", "Nat", "((project st nextBlock) + 1)"),
+                   ("s1", LState, f"(seal (blocks st 2) (ctor {C}Terminator.whenKind (copies ts) ({C}intKind) bNumber bConvert))"),
+                   ("s2", LState, "(toNumericsTo (open s1 bConvert) stack ts bNumber)")],
+                  "(open s2 bNumber)")))
 BINARY_NATIVE = "(native st stack (binaryName op) %s dest)" % ops(copy(place("a")), copy(place("b")))
-# dest := a op b, where aNumber and bNumber tell an operand the lowering knows to be a number
+
+
+def float_into(st):
+    """st, then dest := a fop b, core's float statement"""
+    return f"(assign {st} (place dest) {FLOAT_BINARY} fop {copy(place('a'))} {copy(place('b'))}))"
+
+
+# dest := a op b, where aNumber and bNumber tell an operand the lowering knows
+# to be a number; the others (`unknown`) take one whenKind. Two numbers go to
+# the operator's float statement. Another value goes, for an arithmetic-only
+# operator (whose native is ToNumeric of each operand, then the float
+# operation), through js.toNumeric of each into that statement, and for any
+# other (a string's +, a comparison's conversions) to the operator's native,
+# both branches then joining.
 D(definition("binaryInto", [("st", LState), ("stack", "(List Frame)"), ("op", J + "BinaryOp"), ("a", "Nat"), ("b", "Nat"),
                             ("aNumber", "Bool"), ("bNumber", "Bool"), ("dest", "Nat")], LState,
              match("(numberOp op)", "Option", {
                  "none": ([], BINARY_NATIVE),
-                 "some": (["fop"], lets([("inCore", "Bool", "((aNumber && bNumber) || ((isArithmetic op) && (aNumber || bNumber)))")],
-                     "(if inCore then (assign (if bNumber then (if aNumber then st else (numberIn st stack a)) else (numberIn st stack b)) (place dest) %s fop %s %s)) else %s)"
-                     % (FLOAT_BINARY, copy(place("a")), copy(place("b")), BINARY_NATIVE)))})))
+                 "some": (["fop"], lets([
+                     ("unknown", "(List Nat)", "(if aNumber then (if bNumber then (nil Nat) else (cons b (nil Nat))) else (cons a (if bNumber then (nil Nat) else (cons b (nil Nat)))))"),
+                     ("bFloat", "Nat", "(project st nextBlock)"), ("bNative", "Nat", "((project st nextBlock) + 1)"), ("bJoin", "Nat", "((project st nextBlock) + 2)")],
+                     match("unknown", "List", {
+                         "nil": ([], float_into("st")),
+                         "cons": (["first", "more"], f"(if (isArithmetic op) then {float_into('(numbersIn st stack unknown)')} else "
+                                  f"(open (nativeTo (open (jump {float_into(f'(open (seal (blocks st 3) (ctor {C}Terminator.whenKind (copies unknown) ({C}intKind) bFloat bNative)) bFloat)')} bJoin) bNative) stack (binaryName op) {ops(copy(place('a')), copy(place('b')))} dest bJoin) bJoin))")})))})))
 # local t := ToBoolean(t), where node `index` evaluated into t: nothing to do
 # for a node that always evaluates to a boolean
 D(definition("truthyIn", [("st", LState), ("stack", "(List Frame)"), ("script", "Arena"), ("index", "Nat"), ("t", "Nat")], LState,
