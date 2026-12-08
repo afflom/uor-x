@@ -1643,17 +1643,6 @@ definition{
 }
 
 definition{
-  name: writeLocals,
-  parameters: [frame : Syntax::Frame, target : Syntax::Place, value : Syntax::Value],
-  result: Landing,
-  body: (match (project target projection)
-    | List.nil => (match (cellsGet (project frame locals) (project target base))
-      | Option.none => (ctor Landing.missing)
-      | Option.some whole => (ctor Landing.written (cellsSet (project frame locals) (project target base) value)))
-    | List.cons step rest => (writeProjected (project frame locals) target value))
-}
-
-definition{
   name: writeDeref,
   parameters: [frame : Syntax::Frame, depth : Nat, target : Syntax::Place, value : Syntax::Value],
   result: Landing,
@@ -1711,13 +1700,17 @@ definition{
   result: Moved,
   body: (match evaluated
     | Evaluated.stop outcome => (ctor Moved.stop outcome)
-    | Evaluated.found result => (match (writeLocals frame target result)
-      | Landing.written locals => (ctor Moved.advanced store (advanceWith frame locals))
-      | Landing.missing => (ctor Moved.stop (writeNothing))
-      | Landing.elsewhere => (match (writeDeref frame (depthOf store) target result)
+    | Evaluated.found result => (match (project target projection)
+      | List.nil => (match (cellsGet (project frame locals) (project target base))
+        | Option.none => (ctor Moved.stop (writeNothing))
+        | Option.some whole => (ctor Moved.advanced store (record Syntax::Frame {block := (project frame block), statement := ((project frame statement) + 1), locals := (cellsSet (project frame locals) (project target base) result), activation := (project frame activation)})))
+      | List.cons step rest => (match (writeProjected (project frame locals) target result)
         | Landing.written locals => (ctor Moved.advanced store (advanceWith frame locals))
         | Landing.missing => (ctor Moved.stop (writeNothing))
-        | Landing.elsewhere => (ctor Moved.stop (assignPlace (withTop store frame) target result)))))
+        | Landing.elsewhere => (match (writeDeref frame (depthOf store) target result)
+          | Landing.written locals => (ctor Moved.advanced store (advanceWith frame locals))
+          | Landing.missing => (ctor Moved.stop (writeNothing))
+          | Landing.elsewhere => (ctor Moved.stop (assignPlace (withTop store frame) target result))))))
 }
 
 definition{
@@ -1741,13 +1734,17 @@ definition{
     | Option.none => (ctor Moved.stop (callNeverReturns))
     | Option.some block => (match (project store frames)
       | List.nil => (ctor Moved.stop (finishPlace store destination block value))
-      | List.cons top rest => (match (writeLocals top destination value)
-        | Landing.written locals => (ctor Moved.jumped store (landWith top block locals))
-        | Landing.missing => (ctor Moved.stop (writeNothing))
-        | Landing.elsewhere => (match (writeDeref top (depthOf store) destination value)
+      | List.cons top rest => (match (project destination projection)
+        | List.nil => (match (cellsGet (project top locals) (project destination base))
+          | Option.none => (ctor Moved.stop (writeNothing))
+          | Option.some whole => (ctor Moved.jumped store (landWith top block (cellsSet (project top locals) (project destination base) value))))
+        | List.cons step more => (match (writeProjected (project top locals) destination value)
           | Landing.written locals => (ctor Moved.jumped store (landWith top block locals))
           | Landing.missing => (ctor Moved.stop (writeNothing))
-          | Landing.elsewhere => (ctor Moved.stop (finishPlace store destination block value))))))
+          | Landing.elsewhere => (match (writeDeref top (depthOf store) destination value)
+            | Landing.written locals => (ctor Moved.jumped store (landWith top block locals))
+            | Landing.missing => (ctor Moved.stop (writeNothing))
+            | Landing.elsewhere => (ctor Moved.stop (finishPlace store destination block value)))))))
 }
 
 definition{
@@ -1920,13 +1917,17 @@ definition{
     | List.nil => (ctor Moved.stop (ctor Syntax::Outcome.returned result))
     | List.cons caller below => (if (prim equal (project (project (project caller activation) body) path) "" : Bool) then (ctor Moved.stop (ctor Syntax::Outcome.returned result)) else (let entered : Syntax::Activation := (project top activation); (match (project entered target)
       | Option.none => (ctor Moved.stop (callNeverReturns))
-      | Option.some block => (let back : Syntax::Store := (withStack store rest (prim subtract (project store height) 1 : Nat)); (match (writeLocals caller (project entered destination) result)
-        | Landing.written locals => (ctor Moved.jumped back (landWith caller block locals))
-        | Landing.missing => (ctor Moved.stop (returnNothing))
-        | Landing.elsewhere => (match (writeDeref caller (depthOf back) (project entered destination) result)
+      | Option.some block => (let back : Syntax::Store := (withStack store rest (prim subtract (project store height) 1 : Nat)); (let destination : Syntax::Place := (project entered destination); (match (project destination projection)
+        | List.nil => (match (cellsGet (project caller locals) (project destination base))
+          | Option.none => (ctor Moved.stop (returnNothing))
+          | Option.some whole => (ctor Moved.jumped back (landWith caller block (cellsSet (project caller locals) (project destination base) result))))
+        | List.cons step more => (match (writeProjected (project caller locals) destination result)
           | Landing.written locals => (ctor Moved.jumped back (landWith caller block locals))
           | Landing.missing => (ctor Moved.stop (returnNothing))
-          | Landing.elsewhere => (ctor Moved.stop (returnPlace back (project entered destination) block result)))))))))
+          | Landing.elsewhere => (match (writeDeref caller (depthOf back) destination result)
+            | Landing.written locals => (ctor Moved.jumped back (landWith caller block locals))
+            | Landing.missing => (ctor Moved.stop (returnNothing))
+            | Landing.elsewhere => (ctor Moved.stop (returnPlace back destination block result)))))))))))
 }
 
 definition{
