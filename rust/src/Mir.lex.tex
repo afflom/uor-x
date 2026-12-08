@@ -476,6 +476,62 @@ definition{
 }
 
 definition{
+  name: byteBits,
+  parameters: [],
+  result: Nat,
+  body: 8
+}
+
+definition{
+  name: byteValues,
+  parameters: [],
+  result: Nat,
+  body: (pow2 (byteBits))
+}
+
+definition{
+  name: charBytes,
+  parameters: [],
+  result: Nat,
+  body: 4
+}
+
+definition{
+  name: scalarMax,
+  parameters: [],
+  result: Nat,
+  body: 1114111
+}
+
+definition{
+  name: surrogateFirst,
+  parameters: [],
+  result: Nat,
+  body: 55296
+}
+
+definition{
+  name: surrogatePast,
+  parameters: [],
+  result: Nat,
+  body: 57344
+}
+
+definition{
+  name: vtableSizeEntry,
+  parameters: [],
+  result: Nat,
+  body: 1
+}
+
+definition{
+  name: vtableAlignEntry,
+  parameters: [],
+  result: Nat,
+  body: 2
+}
+
+definition{
   name: signBit,
   parameters: [bits : Nat],
   result: Nat,
@@ -2003,7 +2059,7 @@ definition{
   result: Nat,
   body: (match bytes
     | Nat.zero => 0
-    | Nat.succ rest => ((prim multiply (prim remainder n (pow2 8) 0 : Nat) (pow2 (prim multiply 8 rest : Nat)) : Nat) + (byteSwap rest (prim quotient n (pow2 8) 0 : Nat)))),
+    | Nat.succ rest => ((prim multiply (prim remainder n (byteValues) 0 : Nat) (pow2 (prim multiply (byteBits) rest : Nat)) : Nat) + (byteSwap rest (prim quotient n (byteValues) 0 : Nat)))),
   recursive_argument: bytes
 }
 
@@ -2028,7 +2084,7 @@ definition{
   parameters: [name : String, value : Value, width : (Option Nat)],
   result: (Option Evaluated),
   body: (match value
-    | Value.int bits signed repr => (if (prim equal name "ctpop" : Bool) then (ctor Option.some [Evaluated] (countInto width (popCount bits repr))) else (if (prim equal name "ctlz" : Bool) then (ctor Option.some [Evaluated] (countInto width (leadingZeros bits repr))) else (if (prim equal name "cttz" : Bool) then (ctor Option.some [Evaluated] (countInto width (trailingZeros bits repr))) else (if (prim equal name "ctlz_nonzero" : Bool) then (if (repr =? 0) then (ctor Option.some [Evaluated] (ctor Evaluated.stop (ctor Outcome.ub "a count of zero bits of zero"))) else (ctor Option.some [Evaluated] (countInto width (leadingZeros bits repr)))) else (if (prim equal name "cttz_nonzero" : Bool) then (if (repr =? 0) then (ctor Option.some [Evaluated] (ctor Evaluated.stop (ctor Outcome.ub "a count of zero bits of zero"))) else (ctor Option.some [Evaluated] (countInto width (trailingZeros bits repr)))) else (if (prim equal name "bswap" : Bool) then (ctor Option.some [Evaluated] (ctor Evaluated.found (ctor Value.int bits signed (byteSwap (prim quotient bits 8 0 : Nat) repr)))) else (if (prim equal name "bitreverse" : Bool) then (ctor Option.some [Evaluated] (ctor Evaluated.found (ctor Value.int bits signed (bitReverse bits repr)))) else (ctor Option.none [Evaluated]))))))))
+    | Value.int bits signed repr => (if (prim equal name "ctpop" : Bool) then (ctor Option.some [Evaluated] (countInto width (popCount bits repr))) else (if (prim equal name "ctlz" : Bool) then (ctor Option.some [Evaluated] (countInto width (leadingZeros bits repr))) else (if (prim equal name "cttz" : Bool) then (ctor Option.some [Evaluated] (countInto width (trailingZeros bits repr))) else (if (prim equal name "ctlz_nonzero" : Bool) then (if (repr =? 0) then (ctor Option.some [Evaluated] (ctor Evaluated.stop (ctor Outcome.ub "a count of zero bits of zero"))) else (ctor Option.some [Evaluated] (countInto width (leadingZeros bits repr)))) else (if (prim equal name "cttz_nonzero" : Bool) then (if (repr =? 0) then (ctor Option.some [Evaluated] (ctor Evaluated.stop (ctor Outcome.ub "a count of zero bits of zero"))) else (ctor Option.some [Evaluated] (countInto width (trailingZeros bits repr)))) else (if (prim equal name "bswap" : Bool) then (ctor Option.some [Evaluated] (ctor Evaluated.found (ctor Value.int bits signed (byteSwap (prim quotient bits (byteBits) 0 : Nat) repr)))) else (if (prim equal name "bitreverse" : Bool) then (ctor Option.some [Evaluated] (ctor Evaluated.found (ctor Value.int bits signed (bitReverse bits repr)))) else (ctor Option.none [Evaluated]))))))))
     | Value.boolean p => (ctor Option.none [Evaluated])
     | Value.character p => (ctor Option.none [Evaluated])
     | Value.unit => (ctor Option.none [Evaluated])
@@ -2599,7 +2655,7 @@ definition{
   result: Outcome,
   body: (if (prim equal name "unreachable" : Bool) then (ctor Outcome.ub "an unreachable intrinsic reached") else (if (prim equal name "abort" : Bool) then (ctor Outcome.aborted) else (match (evalOperands program frames args)
     | EvaluatedList.stop outcome => outcome
-    | EvaluatedList.found values => (if (prim equal name "copy" : Bool) then (copyElements frames values destination target) else (if (prim equal name "copy_nonoverlapping" : Bool) then (copyApart frames values destination target) else (if (prim equal name "vtable_size" : Bool) then (vtableEntry frames values 1 destination target) else (if (prim equal name "vtable_align" : Bool) then (vtableEntry frames values 2 destination target) else (if (prim equal name "aggregate_raw_ptr" : Bool) then (sliceFromParts frames values destination target) else (if (prim equal name "compare_bytes" : Bool) then (compareBytes frames values destination target) else (if (prim equal name "ptr_offset_from" : Bool) then (pointerOffset program frames values false destination target) else (if (prim equal name "ptr_offset_from_unsigned" : Bool) then (pointerOffset program frames values true destination target) else (if (prim equal name "const_eval_select" : Bool) then (selectRuntime program frames values destination target caller) else (if (prim equal name "slice_get_unchecked" : Bool) then (sliceElement frames values destination target) else (if ((prim equal name "read_via_copy" : Bool) || ((prim equal name "volatile_load" : Bool) || ((prim equal name "volatile_store" : Bool) || ((prim equal name "atomic_load" : Bool) || ((prim equal name "atomic_store" : Bool) || ((prim equal name "atomic_xchg" : Bool) || ((prim equal name "atomic_xadd" : Bool) || ((prim equal name "atomic_xsub" : Bool) || ((prim equal name "atomic_and" : Bool) || ((prim equal name "atomic_or" : Bool) || ((prim equal name "atomic_xor" : Bool) || ((prim equal name "atomic_nand" : Bool) || ((prim equal name "atomic_max" : Bool) || ((prim equal name "atomic_min" : Bool) || ((prim equal name "atomic_umax" : Bool) || ((prim equal name "atomic_umin" : Bool) || ((prim equal name "atomic_cxchg" : Bool) || ((prim equal name "atomic_cxchgweak" : Bool) || ((prim equal name "atomic_fence" : Bool) || (prim equal name "atomic_singlethreadfence" : Bool)))))))))))))))))))) then (evalAtomic frames name values destination target) else (match (if (prim equal name "discriminant_value" : Bool) then (ctor Option.some [Evaluated] (discriminantValue frames values)) else (intrinsicValue name values (resultWidth frames destination)))
+    | EvaluatedList.found values => (if (prim equal name "copy" : Bool) then (copyElements frames values destination target) else (if (prim equal name "copy_nonoverlapping" : Bool) then (copyApart frames values destination target) else (if (prim equal name "vtable_size" : Bool) then (vtableEntry frames values (vtableSizeEntry) destination target) else (if (prim equal name "vtable_align" : Bool) then (vtableEntry frames values (vtableAlignEntry) destination target) else (if (prim equal name "aggregate_raw_ptr" : Bool) then (sliceFromParts frames values destination target) else (if (prim equal name "compare_bytes" : Bool) then (compareBytes frames values destination target) else (if (prim equal name "ptr_offset_from" : Bool) then (pointerOffset program frames values false destination target) else (if (prim equal name "ptr_offset_from_unsigned" : Bool) then (pointerOffset program frames values true destination target) else (if (prim equal name "const_eval_select" : Bool) then (selectRuntime program frames values destination target caller) else (if (prim equal name "slice_get_unchecked" : Bool) then (sliceElement frames values destination target) else (if ((prim equal name "read_via_copy" : Bool) || ((prim equal name "volatile_load" : Bool) || ((prim equal name "volatile_store" : Bool) || ((prim equal name "atomic_load" : Bool) || ((prim equal name "atomic_store" : Bool) || ((prim equal name "atomic_xchg" : Bool) || ((prim equal name "atomic_xadd" : Bool) || ((prim equal name "atomic_xsub" : Bool) || ((prim equal name "atomic_and" : Bool) || ((prim equal name "atomic_or" : Bool) || ((prim equal name "atomic_xor" : Bool) || ((prim equal name "atomic_nand" : Bool) || ((prim equal name "atomic_max" : Bool) || ((prim equal name "atomic_min" : Bool) || ((prim equal name "atomic_umax" : Bool) || ((prim equal name "atomic_umin" : Bool) || ((prim equal name "atomic_cxchg" : Bool) || ((prim equal name "atomic_cxchgweak" : Bool) || ((prim equal name "atomic_fence" : Bool) || (prim equal name "atomic_singlethreadfence" : Bool)))))))))))))))))))) then (evalAtomic frames name values destination target) else (match (if (prim equal name "discriminant_value" : Bool) then (ctor Option.some [Evaluated] (discriminantValue frames values)) else (intrinsicValue name values (resultWidth frames destination)))
       | Option.none => (ctor Outcome.unlinked name)
       | Option.some result => (match result
         | Evaluated.stop outcome => outcome
@@ -2621,7 +2677,7 @@ definition{
   body: (match layout
     | Layout.int size signed => size
     | Layout.boolean => 1
-    | Layout.character => 4
+    | Layout.character => (charBytes)
     | Layout.pointer size => size
     | Layout.record size adt offsets layouts => size
     | Layout.array element count stride => (prim multiply count stride : Nat)
@@ -2630,7 +2686,7 @@ definition{
     | Layout.ranged base low high => (match base
       | Layout.int size signed => size
       | Layout.boolean => 1
-      | Layout.character => 4
+      | Layout.character => (charBytes)
       | Layout.pointer size => size
       | Layout.record size adt offsets layouts => size
       | Layout.array element count stride => (prim multiply count stride : Nat)
@@ -2655,7 +2711,7 @@ definition{
   result: (List Byte),
   body: (match size
     | Nat.zero => (nil Byte)
-    | Nat.succ rest => (cons (ctor Byte.init (prim remainder n 256 0 : Nat)) (littleBytes rest (prim quotient n 256 0 : Nat)))),
+    | Nat.succ rest => (cons (ctor Byte.init (prim remainder n (byteValues) 0 : Nat)) (littleBytes rest (prim quotient n (byteValues) 0 : Nat)))),
   recursive_argument: size
 }
 
@@ -2739,7 +2795,7 @@ definition{
     | List.cons head rest => (match head
       | Byte.init n => (match (littleNumber rest)
         | Option.none => (ctor Option.none [Nat])
-        | Option.some high => (ctor Option.some [Nat] (n + (prim multiply 256 high : Nat))))
+        | Option.some high => (ctor Option.some [Nat] (n + (prim multiply (byteValues) high : Nat))))
       | Byte.fragment v i => (ctor Option.none [Nat])
       | Byte.uninit => (ctor Option.none [Nat]))),
   recursive_argument: bytes
@@ -2867,14 +2923,14 @@ definition{
   name: variantTag,
   parameters: [tagBytes : Nat, niche : Bool, untagged : Nat, lowest : Nat, start : Nat, index : Nat, discriminant : Signed],
   result: (Option Nat),
-  body: (if niche then (if (index =? untagged) then (ctor Option.none [Nat]) else (ctor Option.some [Nat] (wrapBits (prim multiply 8 tagBytes : Nat) (start + (prim subtract index lowest : Nat))))) else (ctor Option.some [Nat] (reprOf (prim multiply 8 tagBytes : Nat) discriminant)))
+  body: (if niche then (if (index =? untagged) then (ctor Option.none [Nat]) else (ctor Option.some [Nat] (wrapBits (prim multiply (byteBits) tagBytes : Nat) (start + (prim subtract index lowest : Nat))))) else (ctor Option.some [Nat] (reprOf (prim multiply (byteBits) tagBytes : Nat) discriminant)))
 }
 
 definition{
   name: tagVariant,
   parameters: [tagBytes : Nat, tagSigned : Bool, niche : Bool, untagged : Nat, lowest : Nat, highest : Nat, start : Nat, discriminants : (List Signed), tag : Nat],
   result: (Option Nat),
-  body: (if niche then (let relative : Nat := (wrapBits (prim multiply 8 tagBytes : Nat) (prim subtract (tag + (pow2 (prim multiply 8 tagBytes : Nat))) start : Nat)); (if (relative <=? (prim subtract highest lowest : Nat)) then (ctor Option.some [Nat] (lowest + relative)) else (ctor Option.some [Nat] untagged))) else (discriminantIndex discriminants (signedOf (prim multiply 8 tagBytes : Nat) tagSigned tag)))
+  body: (if niche then (let relative : Nat := (wrapBits (prim multiply (byteBits) tagBytes : Nat) (prim subtract (tag + (pow2 (prim multiply (byteBits) tagBytes : Nat))) start : Nat)); (if (relative <=? (prim subtract highest lowest : Nat)) then (ctor Option.some [Nat] (lowest + relative)) else (ctor Option.some [Nat] untagged))) else (discriminantIndex discriminants (signedOf (prim multiply (byteBits) tagBytes : Nat) tagSigned tag)))
 }
 
 definition{
@@ -3017,7 +3073,7 @@ definition{
       | List.nil => (ctor Encoded.found bytes)
       | List.cons piece others => (let work : (List Piece) := others; (match (project piece layout)
         | Layout.int size signed => (match (project piece value)
-          | Value.int bits signed2 repr => (if (bits =? (prim multiply 8 size : Nat)) then (encodeWork rest big work (spliceBytes bytes (project piece offset) (orderBytes big (littleBytes size repr)))) else (ctor Encoded.stop (ctor Outcome.undefined "a transmute of a value its layout does not hold")))
+          | Value.int bits signed2 repr => (if (bits =? (prim multiply (byteBits) size : Nat)) then (encodeWork rest big work (spliceBytes bytes (project piece offset) (orderBytes big (littleBytes size repr)))) else (ctor Encoded.stop (ctor Outcome.undefined "a transmute of a value its layout does not hold")))
           | Value.boolean p => (ctor Encoded.stop (ctor Outcome.undefined "a transmute of a value its layout does not hold"))
           | Value.character p => (ctor Encoded.stop (ctor Outcome.undefined "a transmute of a value its layout does not hold"))
           | Value.unit => (ctor Encoded.stop (ctor Outcome.undefined "a transmute of a value its layout does not hold"))
@@ -3043,7 +3099,7 @@ definition{
         | Layout.character => (match (project piece value)
           | Value.int p q r => (ctor Encoded.stop (ctor Outcome.undefined "a transmute of a value its layout does not hold"))
           | Value.boolean p => (ctor Encoded.stop (ctor Outcome.undefined "a transmute of a value its layout does not hold"))
-          | Value.character code => (encodeWork rest big work (spliceBytes bytes (project piece offset) (orderBytes big (littleBytes 4 code))))
+          | Value.character code => (encodeWork rest big work (spliceBytes bytes (project piece offset) (orderBytes big (littleBytes (charBytes) code))))
           | Value.unit => (ctor Encoded.stop (ctor Outcome.undefined "a transmute of a value its layout does not hold"))
           | Value.tuple p => (ctor Encoded.stop (ctor Outcome.undefined "a transmute of a value its layout does not hold"))
           | Value.adt p q r => (ctor Encoded.stop (ctor Outcome.undefined "a transmute of a value its layout does not hold"))
@@ -3154,7 +3210,7 @@ definition{
           | Value.character p => (ctor Encoded.stop (ctor Outcome.undefined "a transmute of a value its layout does not hold"))
           | Value.unit => (ctor Encoded.stop (ctor Outcome.undefined "a transmute of a value its layout does not hold"))
           | Value.tuple p => (ctor Encoded.stop (ctor Outcome.undefined "a transmute of a value its layout does not hold"))
-          | Value.adt variant discriminant fields => (encodeWork rest big work (spliceBytes bytes (project piece offset) (orderBytes big (littleBytes size (reprOf (prim multiply 8 size : Nat) discriminant)))))
+          | Value.adt variant discriminant fields => (encodeWork rest big work (spliceBytes bytes (project piece offset) (orderBytes big (littleBytes size (reprOf (prim multiply (byteBits) size : Nat) discriminant)))))
           | Value.pointer p q r => (ctor Encoded.stop (ctor Outcome.undefined "a transmute of a value its layout does not hold"))
           | Value.reference p => (ctor Encoded.stop (ctor Outcome.undefined "a transmute of a value its layout does not hold"))
           | Value.function p => (ctor Encoded.stop (ctor Outcome.undefined "a transmute of a value its layout does not hold"))
@@ -3240,7 +3296,7 @@ definition{
   name: validChar,
   parameters: [code : Nat],
   result: Bool,
-  body: ((code <=? 1114111) && (((code + 1) <=? 55296) || (57344 <=? code)))
+  body: ((code <=? (scalarMax)) && (((code + 1) <=? (surrogateFirst)) || ((surrogatePast) <=? code)))
 }
 
 definition{
@@ -3267,7 +3323,7 @@ definition{
         | Task.piece offset layout => (let region : (List Byte) := (takeBytes (layoutSize layout) (dropBytes offset bytes)); (match layout
           | Layout.int size signed => (if (hasFragment region) then (ctor Evaluated.stop (ctor Outcome.undefined "a transmute of a pointer's bytes to a scalar")) else (match (littleNumber (orderBytes big region))
             | Option.none => (ctor Evaluated.stop (ctor Outcome.ub "a transmute of uninitialized bytes to a scalar"))
-            | Option.some n => (decodeWork rest big bytes tasks (cons (ctor Value.int (prim multiply 8 size : Nat) signed n) stack))))
+            | Option.some n => (decodeWork rest big bytes tasks (cons (ctor Value.int (prim multiply (byteBits) size : Nat) signed n) stack))))
           | Layout.boolean => (if (hasFragment region) then (ctor Evaluated.stop (ctor Outcome.undefined "a transmute of a pointer's bytes to a scalar")) else (match (littleNumber (orderBytes big region))
             | Option.none => (ctor Evaluated.stop (ctor Outcome.ub "a transmute of uninitialized bytes to a scalar"))
             | Option.some n => (if (n <=? 1) then (decodeWork rest big bytes tasks (cons (ctor Value.boolean (n =? 1)) stack)) else (ctor Evaluated.stop (ctor Outcome.ub "a transmute to a bool of a byte that is neither 0 nor 1")))))
@@ -3284,7 +3340,7 @@ definition{
           | Layout.array element count stride => (decodeWork rest big bytes (elementTasks count offset stride element (cons (ctor Task.tuple count) tasks)) stack)
           | Layout.enumeration size signed names discriminants => (if (hasFragment region) then (ctor Evaluated.stop (ctor Outcome.undefined "a transmute of a pointer's bytes to a scalar")) else (match (littleNumber (orderBytes big region))
             | Option.none => (ctor Evaluated.stop (ctor Outcome.ub "a transmute of uninitialized bytes to a scalar"))
-            | Option.some n => (match (variantOf names discriminants (signedOf (prim multiply 8 size : Nat) signed n)) | Option.none => (ctor Evaluated.stop (ctor Outcome.ub "a transmute to an enum of a discriminant it does not have")) | Option.some v => (decodeWork rest big bytes tasks (cons v stack)))))
+            | Option.some n => (match (variantOf names discriminants (signedOf (prim multiply (byteBits) size : Nat) signed n)) | Option.none => (ctor Evaluated.stop (ctor Outcome.ub "a transmute to an enum of a discriminant it does not have")) | Option.some v => (decodeWork rest big bytes tasks (cons v stack)))))
           | Layout.tagged size tagAt tagBytes tagSigned niche untagged lowest highest start names discriminants variants => (let tagRegion : (List Byte) := (takeBytes tagBytes (dropBytes (offset + tagAt) bytes)); (match (if (hasFragment tagRegion) then (if niche then (ctor Option.some [Nat] untagged) else (ctor Option.none [Nat])) else (match (littleNumber (orderBytes big tagRegion))
             | Option.none => (ctor Option.none [Nat])
             | Option.some tag => (tagVariant tagBytes tagSigned niche untagged lowest highest start discriminants tag)))
@@ -3385,7 +3441,7 @@ definition{
             | Option.none => (ctor Outcome.ub "a write_bytes of a byte that is not an integer")
             | Option.some b => (match (scalarOf count)
               | Option.none => (ctor Outcome.ub "a write_bytes of a count that is not an integer")
-              | Option.some n => (match (transmuteValue big (ctor Layout.array (ctor Layout.int 1 false) (layoutSize element) 1) element (ctor Value.tuple (repeatValue (layoutSize element) (ctor Value.int 8 false (project b magnitude)))))
+              | Option.some n => (match (transmuteValue big (ctor Layout.array (ctor Layout.int 1 false) (layoutSize element) 1) element (ctor Value.tuple (repeatValue (layoutSize element) (ctor Value.int (byteBits) false (project b magnitude)))))
                 | Evaluated.stop outcome => outcome
                 | Evaluated.found filled => (match (writeRun frames loc filled (project n magnitude))
                   | Option.none => (ctor Outcome.ub "a write_bytes to a place that holds no value")
@@ -3509,7 +3565,7 @@ definition{
   parameters: [layout : Layout, n : Nat],
   result: (Option Value),
   body: (match layout
-    | Layout.int size signed => (let bits : Nat := (prim multiply 8 size : Nat); (if ((n + 1) <=? (if signed then (signBit bits) else (pow2 bits))) then (ctor Option.some [Value] (ctor Value.int bits signed n)) else (ctor Option.none [Value])))
+    | Layout.int size signed => (let bits : Nat := (prim multiply (byteBits) size : Nat); (if ((n + 1) <=? (if signed then (signBit bits) else (pow2 bits))) then (ctor Option.some [Value] (ctor Value.int bits signed n)) else (ctor Option.none [Value])))
     | Layout.boolean => (ctor Option.none [Value])
     | Layout.character => (ctor Option.none [Value])
     | Layout.pointer size => (ctor Option.none [Value])

@@ -182,7 +182,11 @@ Every bound comes from the input or from a named, typed source:
   `embed` refuses dumps that record no data layout.
 * An intrinsic's result width is its signature's: ctpop, ctlz, cttz and
   compare_bytes write an integer as wide as the local the call writes
-  (`Mir.resultWidth`). Lowered generic keys take the program's `pointerWidth`.
+  (`Mir.resultWidth`). Facts of Rust and Unicode the evaluator reads are
+  named: `Mir.byteBits` (a byte is a u8), `byteValues`, `charBytes` (a
+  char is 4 bytes), `scalarMax`, `surrogateFirst` and `surrogatePast`
+  (Unicode scalar values), `vtableSizeEntry` and `vtableAlignEntry`
+  (rustc's common vtable entries: drop, size, align). Lowered generic keys take the program's `pointerWidth`.
 * LexLean's `[limits]` are the widest values LexLean reads (an i64), written by
   `../tools/project.py` from the project `lexlean init` makes: no scope is
   bounded by a size of ours.
