@@ -69,13 +69,13 @@ definition{
   result: (Option ((List Nat) * Nat)),
   body: (match fuel
     | Nat.zero => (ctor Option.none [((List Nat) * Nat)])
-    | Nat.succ more => (let heldCount : Nat := count; (match heldCount
+    | Nat.succ more => (match count
       | Nat.zero => (ctor Option.some [((List Nat) * Nat)] ((nil Nat), offset))
       | Nat.succ fewer => (match (App.Decode.Packed::natAt source offset)
       | Option.none => (ctor Option.none [((List Nat) * Nat)])
       | Option.some head => (match (decodeItemsListNat source more (second head) fewer)
         | Option.none => (ctor Option.none [((List Nat) * Nat)])
-        | Option.some tail => (ctor Option.some [((List Nat) * Nat)] ((cons (first head) (first tail)), (second tail)))))))),
+        | Option.some tail => (ctor Option.some [((List Nat) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
   recursive_argument: fuel,
   axioms: [Quot.sound, propext]
 }
@@ -142,13 +142,13 @@ definition{
   result: (Option ((List UorXCore.Syntax::Value) * Nat)),
   body: (match fuel
     | Nat.zero => (ctor Option.none [((List UorXCore.Syntax::Value) * Nat)])
-    | Nat.succ more => (let heldCount : Nat := count; (match heldCount
+    | Nat.succ more => (match count
       | Nat.zero => (ctor Option.some [((List UorXCore.Syntax::Value) * Nat)] ((nil UorXCore.Syntax::Value), offset))
       | Nat.succ fewer => (match (decodeAtValue source more offset)
       | Option.none => (ctor Option.none [((List UorXCore.Syntax::Value) * Nat)])
       | Option.some head => (match (decodeItemsListValue source more (second head) fewer)
         | Option.none => (ctor Option.none [((List UorXCore.Syntax::Value) * Nat)])
-        | Option.some tail => (ctor Option.some [((List UorXCore.Syntax::Value) * Nat)] ((cons (first head) (first tail)), (second tail)))))))),
+        | Option.some tail => (ctor Option.some [((List UorXCore.Syntax::Value) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
   mutual: DecodeValue,
   recursive_argument: fuel,
   axioms: [Classical.choice, Quot.sound, propext]
@@ -238,13 +238,13 @@ definition{
   result: (Option ((List UorXCore.Syntax::Proj) * Nat)),
   body: (match fuel
     | Nat.zero => (ctor Option.none [((List UorXCore.Syntax::Proj) * Nat)])
-    | Nat.succ more => (let heldCount : Nat := count; (match heldCount
+    | Nat.succ more => (match count
       | Nat.zero => (ctor Option.some [((List UorXCore.Syntax::Proj) * Nat)] ((nil UorXCore.Syntax::Proj), offset))
       | Nat.succ fewer => (match (decodeAtProj source more offset)
       | Option.none => (ctor Option.none [((List UorXCore.Syntax::Proj) * Nat)])
       | Option.some head => (match (decodeItemsListProj source more (second head) fewer)
         | Option.none => (ctor Option.none [((List UorXCore.Syntax::Proj) * Nat)])
-        | Option.some tail => (ctor Option.some [((List UorXCore.Syntax::Proj) * Nat)] ((cons (first head) (first tail)), (second tail)))))))),
+        | Option.some tail => (ctor Option.some [((List UorXCore.Syntax::Proj) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
   recursive_argument: fuel,
   axioms: [Classical.choice, Quot.sound, propext]
 }
@@ -333,13 +333,13 @@ definition{
   result: (Option ((List UorXCore.Syntax::Operand) * Nat)),
   body: (match fuel
     | Nat.zero => (ctor Option.none [((List UorXCore.Syntax::Operand) * Nat)])
-    | Nat.succ more => (let heldCount : Nat := count; (match heldCount
+    | Nat.succ more => (match count
       | Nat.zero => (ctor Option.some [((List UorXCore.Syntax::Operand) * Nat)] ((nil UorXCore.Syntax::Operand), offset))
       | Nat.succ fewer => (match (decodeAtOperand source more offset)
       | Option.none => (ctor Option.none [((List UorXCore.Syntax::Operand) * Nat)])
       | Option.some head => (match (decodeItemsListOperand source more (second head) fewer)
         | Option.none => (ctor Option.none [((List UorXCore.Syntax::Operand) * Nat)])
-        | Option.some tail => (ctor Option.some [((List UorXCore.Syntax::Operand) * Nat)] ((cons (first head) (first tail)), (second tail)))))))),
+        | Option.some tail => (ctor Option.some [((List UorXCore.Syntax::Operand) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
   recursive_argument: fuel,
   axioms: [Classical.choice, Quot.sound, propext]
 }
@@ -562,13 +562,13 @@ definition{
   result: (Option ((List UorXCore.Syntax::Arm) * Nat)),
   body: (match fuel
     | Nat.zero => (ctor Option.none [((List UorXCore.Syntax::Arm) * Nat)])
-    | Nat.succ more => (let heldCount : Nat := count; (match heldCount
+    | Nat.succ more => (match count
       | Nat.zero => (ctor Option.some [((List UorXCore.Syntax::Arm) * Nat)] ((nil UorXCore.Syntax::Arm), offset))
       | Nat.succ fewer => (match (decodeAtArm source more offset)
       | Option.none => (ctor Option.none [((List UorXCore.Syntax::Arm) * Nat)])
       | Option.some head => (match (decodeItemsListArm source more (second head) fewer)
         | Option.none => (ctor Option.none [((List UorXCore.Syntax::Arm) * Nat)])
-        | Option.some tail => (ctor Option.some [((List UorXCore.Syntax::Arm) * Nat)] ((cons (first head) (first tail)), (second tail)))))))),
+        | Option.some tail => (ctor Option.some [((List UorXCore.Syntax::Arm) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
   recursive_argument: fuel,
   axioms: [Quot.sound, propext]
 }
@@ -631,13 +631,13 @@ definition{
   result: (Option ((List UorXCore.Syntax::Statement) * Nat)),
   body: (match fuel
     | Nat.zero => (ctor Option.none [((List UorXCore.Syntax::Statement) * Nat)])
-    | Nat.succ more => (let heldCount : Nat := count; (match heldCount
+    | Nat.succ more => (match count
       | Nat.zero => (ctor Option.some [((List UorXCore.Syntax::Statement) * Nat)] ((nil UorXCore.Syntax::Statement), offset))
       | Nat.succ fewer => (match (decodeAtStatement source more offset)
       | Option.none => (ctor Option.none [((List UorXCore.Syntax::Statement) * Nat)])
       | Option.some head => (match (decodeItemsListStatement source more (second head) fewer)
         | Option.none => (ctor Option.none [((List UorXCore.Syntax::Statement) * Nat)])
-        | Option.some tail => (ctor Option.some [((List UorXCore.Syntax::Statement) * Nat)] ((cons (first head) (first tail)), (second tail)))))))),
+        | Option.some tail => (ctor Option.some [((List UorXCore.Syntax::Statement) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
   recursive_argument: fuel,
   axioms: [Classical.choice, Quot.sound, propext]
 }
@@ -703,13 +703,13 @@ definition{
   result: (Option ((List UorXCore.Syntax::Ty) * Nat)),
   body: (match fuel
     | Nat.zero => (ctor Option.none [((List UorXCore.Syntax::Ty) * Nat)])
-    | Nat.succ more => (let heldCount : Nat := count; (match heldCount
+    | Nat.succ more => (match count
       | Nat.zero => (ctor Option.some [((List UorXCore.Syntax::Ty) * Nat)] ((nil UorXCore.Syntax::Ty), offset))
       | Nat.succ fewer => (match (decodeAtTy source more offset)
       | Option.none => (ctor Option.none [((List UorXCore.Syntax::Ty) * Nat)])
       | Option.some head => (match (decodeItemsListTy source more (second head) fewer)
         | Option.none => (ctor Option.none [((List UorXCore.Syntax::Ty) * Nat)])
-        | Option.some tail => (ctor Option.some [((List UorXCore.Syntax::Ty) * Nat)] ((cons (first head) (first tail)), (second tail)))))))),
+        | Option.some tail => (ctor Option.some [((List UorXCore.Syntax::Ty) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
   recursive_argument: fuel,
   axioms: [Classical.choice, Quot.sound, propext]
 }
@@ -730,13 +730,13 @@ definition{
   result: (Option ((List UorXCore.Syntax::Block) * Nat)),
   body: (match fuel
     | Nat.zero => (ctor Option.none [((List UorXCore.Syntax::Block) * Nat)])
-    | Nat.succ more => (let heldCount : Nat := count; (match heldCount
+    | Nat.succ more => (match count
       | Nat.zero => (ctor Option.some [((List UorXCore.Syntax::Block) * Nat)] ((nil UorXCore.Syntax::Block), offset))
       | Nat.succ fewer => (match (decodeAtBlock source more offset)
       | Option.none => (ctor Option.none [((List UorXCore.Syntax::Block) * Nat)])
       | Option.some head => (match (decodeItemsListBlock source more (second head) fewer)
         | Option.none => (ctor Option.none [((List UorXCore.Syntax::Block) * Nat)])
-        | Option.some tail => (ctor Option.some [((List UorXCore.Syntax::Block) * Nat)] ((cons (first head) (first tail)), (second tail)))))))),
+        | Option.some tail => (ctor Option.some [((List UorXCore.Syntax::Block) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
   recursive_argument: fuel,
   axioms: [Classical.choice, Quot.sound, propext]
 }
@@ -803,13 +803,13 @@ definition{
   result: (Option ((List UorXCore.Syntax::Body) * Nat)),
   body: (match fuel
     | Nat.zero => (ctor Option.none [((List UorXCore.Syntax::Body) * Nat)])
-    | Nat.succ more => (let heldCount : Nat := count; (match heldCount
+    | Nat.succ more => (match count
       | Nat.zero => (ctor Option.some [((List UorXCore.Syntax::Body) * Nat)] ((nil UorXCore.Syntax::Body), offset))
       | Nat.succ fewer => (match (decodeAtBody source more offset)
       | Option.none => (ctor Option.none [((List UorXCore.Syntax::Body) * Nat)])
       | Option.some head => (match (decodeItemsListBody source more (second head) fewer)
         | Option.none => (ctor Option.none [((List UorXCore.Syntax::Body) * Nat)])
-        | Option.some tail => (ctor Option.some [((List UorXCore.Syntax::Body) * Nat)] ((cons (first head) (first tail)), (second tail)))))))),
+        | Option.some tail => (ctor Option.some [((List UorXCore.Syntax::Body) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
   recursive_argument: fuel,
   axioms: [Classical.choice, Quot.sound, propext]
 }
@@ -830,13 +830,13 @@ definition{
   result: (Option ((List UorXCore.Syntax::Binding) * Nat)),
   body: (match fuel
     | Nat.zero => (ctor Option.none [((List UorXCore.Syntax::Binding) * Nat)])
-    | Nat.succ more => (let heldCount : Nat := count; (match heldCount
+    | Nat.succ more => (match count
       | Nat.zero => (ctor Option.some [((List UorXCore.Syntax::Binding) * Nat)] ((nil UorXCore.Syntax::Binding), offset))
       | Nat.succ fewer => (match (decodeAtBinding source more offset)
       | Option.none => (ctor Option.none [((List UorXCore.Syntax::Binding) * Nat)])
       | Option.some head => (match (decodeItemsListBinding source more (second head) fewer)
         | Option.none => (ctor Option.none [((List UorXCore.Syntax::Binding) * Nat)])
-        | Option.some tail => (ctor Option.some [((List UorXCore.Syntax::Binding) * Nat)] ((cons (first head) (first tail)), (second tail)))))))),
+        | Option.some tail => (ctor Option.some [((List UorXCore.Syntax::Binding) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
   recursive_argument: fuel,
   axioms: [Classical.choice, Quot.sound, propext]
 }
@@ -925,13 +925,13 @@ definition{
   result: (Option ((List UorXCore.Syntax::Frame) * Nat)),
   body: (match fuel
     | Nat.zero => (ctor Option.none [((List UorXCore.Syntax::Frame) * Nat)])
-    | Nat.succ more => (let heldCount : Nat := count; (match heldCount
+    | Nat.succ more => (match count
       | Nat.zero => (ctor Option.some [((List UorXCore.Syntax::Frame) * Nat)] ((nil UorXCore.Syntax::Frame), offset))
       | Nat.succ fewer => (match (decodeAtFrame source more offset)
       | Option.none => (ctor Option.none [((List UorXCore.Syntax::Frame) * Nat)])
       | Option.some head => (match (decodeItemsListFrame source more (second head) fewer)
         | Option.none => (ctor Option.none [((List UorXCore.Syntax::Frame) * Nat)])
-        | Option.some tail => (ctor Option.some [((List UorXCore.Syntax::Frame) * Nat)] ((cons (first head) (first tail)), (second tail)))))))),
+        | Option.some tail => (ctor Option.some [((List UorXCore.Syntax::Frame) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
   recursive_argument: fuel,
   axioms: [Classical.choice, Quot.sound, propext]
 }

@@ -383,8 +383,8 @@ def decoders(types, module, other):
         cons = (f"(match {head}\n      | Option.none => {none(f'({result} * Nat)')}\n      | Option.some head => "
                 f"(match ({items} source more (second head) fewer)\n        | Option.none => {none(f'({result} * Nat)')}\n"
                 f"        | Option.some tail => {found(result, '(cons (first head) (first tail))', '(second tail)')}))")
-        body = (f"(let heldCount : Nat := count; (match heldCount\n      | Nat.zero => {found(result, f'(nil {ety})', 'offset')}\n"
-                f"      | Nat.succ fewer => {cons}))")
+        body = (f"(match count\n      | Nat.zero => {found(result, f'(nil {ety})', 'offset')}\n"
+                f"      | Nat.succ fewer => {cons})")
         emit(items, result, body, {callee, items}, True, mutual, "source : Bytes, fuel : Nat, offset : Nat, count : Nat")
         start = (f"(match ({P}::natAt source offset)\n      | Option.none => {none(f'({result} * Nat)')}\n"
                  f"      | Option.some count => ({items} source {fuel} (second count) (first count)))")
