@@ -435,6 +435,15 @@ D(definition("findJump", [("stack", "(List Frame)"), ("label", "(Option String)"
              recursive="stack"))
 
 UN = {"neg": "js.neg", "plus": "js.toNumber", "logicalNot": "js.not", "bitNot": "js.bitNot", "typeOf": "js.typeof", "void": "js.void"}
+# the unary operators whose natives never call back into JS nor raise
+QUIET_UNARY = ["typeOf", "logicalNot"]
+# The globals ES5 makes non-writable and non-configurable (15.1.1): a read
+# of one that no binding shadows is its value, a constant
+D(definition("globalValue", [("name", "String")], f"(Option {Value})",
+             f'(if (prim equal name "undefined" : Bool) then {some(Value, UNDEF)} else (if (prim equal name "NaN" : Bool) then {some(Value, "(numberValue (Js.Constants::nanBits))")} else '
+             f'(if (prim equal name "Infinity" : Bool) then {some(Value, "(numberValue (Js.Constants::infinityBits))")} else {none(Value)})))'))
+D(definition("readConstant", [("rf", J + "Ref")], f"(Option {Value})",
+             match("rf", J + "Ref", {"global": (["name"], "(globalValue name)")}, default=none(Value))))
 
 # node classification
 D(definition("isLoop", [("node", J + "Node")], "Bool",
@@ -503,7 +512,8 @@ EXPR["stringLit"] = (["text"], f"(assign st (place dest) {rv_value(const('(textV
 EXPR["boolLit"] = (["b"], f"(assign st (place dest) {rv_value(const(ctor(C + 'Value.boolean', 'b')))})")
 EXPR["nullLit"] = ([], f"(assign st (place dest) {rv_value(const('(nullValue)'))})")
 EXPR["thisLit"] = ([], f"(assign st (place dest) {rv_value(local(2))})")
-EXPR["read"] = (["rf"], "(readLoc st stack (refLoc script rf) dest)")
+EXPR["read"] = (["rf"], match("(readConstant rf)", "Option", {"some": (["v"], f"(assign st (place dest) {rv_value(const('v'))})"),
+                                                              "none": ([], "(readLoc st stack (refLoc script rf) dest)")}))
 EXPR["typeofGlobal"] = (["name"], f"(nativeHere st \"js.typeofGlobal\" {ops(const(ctor(C + 'Value.text', 'name')))} (place dest))")
 EXPR["arrayLit"] = (["ids"], lets([
     ("k", "Nat", "(countNats ids)"), ("start", "Nat", "(project st nextTemp)"),
@@ -520,16 +530,28 @@ def quiet_into(node, t, st):
     return f"(if (isQuiet script fn {node}) then {st} else {G(T('expr', node, t), st)})"
 
 
+# void is undefined once its operand has run; typeof and ! never call back
+# into JS nor raise, so their natives are statements (nativeHere)
 EXPR["unary"] = (["op", "a"], lets([("ta", "Nat", "(project st nextTemp)"),
-                                    ("s1", LState, quiet_into("a", "ta", "(temps st 1)"))],
-                                   "(native s1 stack (unaryName op) (cons (operandOr script fn a ta) (nil %s)) dest)" % Operand))
+                                    ("s1", LState, quiet_into("a", "ta", "(temps st 1)")),
+                                    ("operand", f"(List {Operand})", f"(cons (operandOr script fn a ta) (nil {Operand}))")],
+                                   match("op", J + "UnaryOp", {
+                                       "void": ([], f"(assign s1 (place dest) {rv_value(const(UNDEF))})"),
+                                       **{k: ([], "(nativeHere s1 (unaryName op) operand (place dest))") for k in QUIET_UNARY}},
+                                       default="(native s1 stack (unaryName op) operand dest)")))
 # a is read where it is used when it is quiet and evaluating b can write no
 # own binding (writesNoLocal)
-EXPR["binary"] = (["op", "a", "b"], lets([("ta", "Nat", "(project st nextTemp)"), ("tb", "Nat", "((project st nextTemp) + 1)"),
+# typeof x === "number" (or "boolean", "undefined"), x read where it is used,
+# is one test of x's kind (typeofTest), and no typeof is made
+EXPR["binary"] = (["op", "a", "b"], match("(if (isStrict op) then (typeofTest script fn a b) else (ctor Option.none [KindTest]))", "Option", {
+    "some": (["test"], "(kindIs st op (project test operand) (project test kind) dest)"),
+    "none": ([], lets([("ta", "Nat", "(project st nextTemp)"), ("tb", "Nat", "((project st nextTemp) + 1)"),
                                           ("aDirect", "Bool", "((isQuiet script fn a) && (writesNoLocal script (cons b (nil Nat))))"),
                                           ("s1", LState, f"(if aDirect then (temps st 2) else {G(T('expr', 'a', 'ta'), '(temps st 2)')})"),
                                           ("s2", LState, quiet_into("b", "tb", "s1"))],
-                                         f"(binaryInto s2 stack op (if aDirect then (operandOr script fn a ta) else {local('ta')}) (operandOr script fn b tb) (isNumberNode script a) (isNumberNode script b) dest)"))
+                                         f"(let ao : {Operand} := (if aDirect then (operandOr script fn a ta) else {local('ta')}); (let bo : {Operand} := (operandOr script fn b tb); "
+                                         f"(if (isStrict op) then (strictInto s2 stack op ao bo (isUndefinedNode script a) (isUndefinedNode script b) ((isOtherConstant script a) || (isOtherConstant script b)) (isNumberNode script a) (isNumberNode script b) dest) "
+                                         f"else (binaryInto s2 stack op ao bo (isNumberNode script a) (isNumberNode script b) dest))))"))}))
 EXPR["logical"] = (["op", "a", "b"], lets([
     ("tt", "Nat", "(project st nextTemp)"),
     ("s1", LState, G(T("expr", "a", "dest"), "(temps st 1)")),
@@ -936,6 +958,7 @@ def ops_test(name, members):
 ops_test("isArithmetic", ARITHMETIC_OPS)
 ops_test("givesNumber", NUMBER_RESULTS)
 ops_test("givesBoolean", BOOLEAN_RESULTS)
+ops_test("isStrict", ["strictEq", "strictNe"])
 D(definition("numberOp", [("op", J + "BinaryOp")], f"(Option {C}BinOp)",
              match("op", J + "BinaryOp", {k: ([], some(C + "BinOp", ctor(C + "BinOp." + v))) for k, v in NUMBER_OPS.items()},
                    default=none(C + "BinOp"))))
@@ -1011,8 +1034,24 @@ D(definition("binaryInto", [("st", LState), ("stack", "(List Frame)"), ("op", J 
                              ("s1", LState, f"(jumpOpen (floatInto (sealOpen (blocks (temps st 2) 3) (ctor {C}Terminator.whenKind unknown ({C}intKind) bFloat bOther) bFloat) fop a b dest) bJoin bOther)"),
                              ("c1", LState, "(if aNumber then s1 else (toNumericInto s1 stack a ta))"),
                              ("c2", LState, "(if bNumber then c1 else (toNumericInto c1 stack b tb))")],
-                             "(open (if (isArithmetic op) then (jump (floatInto c2 fop (if aNumber then a else %s) (if bNumber then b else %s) dest) bJoin) else (nativeTo s1 stack (binaryName op) %s dest bJoin)) bJoin)"
-                             % (local("ta"), local("tb"), ops("a", "b"))))})))})))
+                             "(open (if (isArithmetic op) then (jump (floatInto c2 fop (if aNumber then a else %s) (if bNumber then b else %s) dest) bJoin) else (if (isStrict op) then (jump (nativeHere s1 (binaryName op) %s (place dest)) bJoin) else (nativeTo s1 stack (binaryName op) %s dest bJoin))) bJoin)"
+                             % (local("ta"), local("tb"), ops("a", "b"), ops("a", "b"))))})))})))
+# Strict equality. Its native never calls back into JS nor raises: a
+# statement (nativeHere). Undefined is the one JS value whose core kind is
+# the unit's (Js.Runtime's kindOf), so a comparison with undefined is one of
+# the other operand's kind; a comparison with another constant that is no
+# number (a string, null, a boolean) is its native alone, no number test.
+D(definition("unitKind", [], "Nat", f"({C}valueKind {UNDEF})"))
+D(definition("strictBinOp", [("op", J + "BinaryOp")], C + "BinOp",
+             match("op", J + "BinaryOp", {"strictEq": ([], ctor(C + "BinOp.eq"))}, default=ctor(C + "BinOp.ne"))))
+KIND_TY = f"(ctor {C}Ty.int (Js.Constants::numberBits) false)"
+D(definition("kindIs", [("st", LState), ("op", J + "BinaryOp"), ("x", Operand), ("kind", "Nat"), ("dest", "Nat")], LState,
+             lets([("t", "Nat", "(project st nextTemp)")],
+                  f"(assign (assign (temps st 1) (place t) (ctor {C}Rvalue.kind x {KIND_TY})) (place dest) (ctor {C}Rvalue.binary (strictBinOp op) {local('t')} {const(f'(ctor {C}Value.int (Js.Constants::numberBits) false kind)')}))")))
+D(definition("strictInto", [("st", LState), ("stack", "(List Frame)"), ("op", J + "BinaryOp"), ("a", Operand), ("b", Operand), ("aUndefined", "Bool"), ("bUndefined", "Bool"),
+                            ("otherConstant", "Bool"), ("aNumber", "Bool"), ("bNumber", "Bool"), ("dest", "Nat")], LState,
+             "(if aUndefined then (kindIs st op b (unitKind) dest) else (if bUndefined then (kindIs st op a (unitKind) dest) else "
+             "(if otherConstant then (nativeHere st (binaryName op) %s (place dest)) else (binaryInto st stack op a b aNumber bNumber dest))))" % ops("a", "b")))
 D(definition("switchOn", [("st", LState), ("test", Operand), ("yes", "Nat"), ("no", "Nat")], LState,
              f"(seal st (ctor {C}Terminator.switch test (cons (record {C}Arm {{value := 1, target := yes}}) (nil {C}Arm)) no))"))
 # end the open block with a branch on ToBoolean(value), node `index`'s value:
@@ -1044,10 +1083,44 @@ D(definition("constantOperand", [("node", J + "Node")], f"(Option {Operand})",
                  "nullLit": ([], some(Operand, const("(nullValue)"))),
                  "thisLit": ([], some(Operand, local(2)))},
                  default=none(Operand))))
+# void of a constant (TypeScript's emit of undefined is void 0): undefined
+D(definition("voidOperand", [("script", "Arena"), ("index", "Nat")], f"(Option {Operand})",
+             match("(treeNode (project script nodes) index)", "Option", {"none": ([], none(Operand)), "some": (["node"], match("(constantOperand node)", "Option", {
+                 "none": ([], none(Operand)), "some": (["o"], some(Operand, const(UNDEF)))}))})))
+# whether node `index` is undefined, a constant (a constant global, or void of a constant)
+D(definition("isUndefinedNode", [("script", "Arena"), ("index", "Nat")], "Bool",
+             match("(treeNode (project script nodes) index)", "Option", {"none": ([], "false"), "some": (["node"], match("node", J + "Node", {
+                 "read": (["rf"], match("(readConstant rf)", "Option", {"none": ([], "false"), "some": (["v"], f"(({C}valueKind v) =? (unitKind))")})),
+                 "unary": (["op", "a"], match("(voidOperand script a)", "Option", {"none": ([], "false"), "some": (["o"], match("op", J + "UnaryOp", {"void": ([], "true")}, default="false"))}))},
+                 default="false"))})))
+# whether node `index` is a constant that is no number: a string, null or a boolean
+D(definition("isOtherConstant", [("script", "Arena"), ("index", "Nat")], "Bool",
+             match("(treeNode (project script nodes) index)", "Option", {"none": ([], "false"), "some": (["node"], match("node", J + "Node", {
+                 "textLit": (["units"], "true"), "stringLit": (["text"], "true"), "nullLit": ([], "true"), "boolLit": (["b"], "true")},
+                 default="false"))})))
 D(definition("nodeOperand", [("script", "Arena"), ("fn", J + "Function"), ("index", "Nat")], f"(Option {Operand})",
              match("(treeNode (project script nodes) index)", "Option", {"none": ([], none(Operand)), "some": (["node"], match("node", J + "Node", {
-                 "read": (["rf"], match("(ownLocal script rf)", "Option", {"none": ([], none(Operand)), "some": (["n"], some(Operand, local("n")))}))},
+                 "read": (["rf"], match("(ownLocal script rf)", "Option", {
+                     "none": ([], match("(readConstant rf)", "Option", {"none": ([], none(Operand)), "some": (["v"], some(Operand, const("v")))})),
+                     "some": (["n"], some(Operand, local("n")))})),
+                 "unary": (["op", "a"], match("op", J + "UnaryOp", {"void": ([], "(voidOperand script a)")}, default=none(Operand)))},
                  default="(constantOperand node)"))})))
+# the core kind of the values whose typeof is the text of node `index`, for
+# the types that are one kind (Js.Runtime's kindOf)
+D(definition("typeKind", [("script", "Arena"), ("index", "Nat")], "(Option Nat)",
+             match("(treeNode (project script nodes) index)", "Option", {"none": ([], none("Nat")), "some": (["node"], match("node", J + "Node", {
+                 "stringLit": (["text"], f'(if (prim equal text "number" : Bool) then {some("Nat", f"({C}intKind)")} else (if (prim equal text "boolean" : Bool) then {some("Nat", f"({C}valueKind (ctor {C}Value.boolean true))")} else '
+                                         f'(if (prim equal text "undefined" : Bool) then {some("Nat", "(unitKind)")} else {none("Nat")})))')},
+                 default=none("Nat")))})))
+D(structure("KindTest", [("operand", Operand), ("kind", "Nat")]))
+# typeof of a value read where it is used (nodeOperand), compared with a type that is one kind
+D(definition("typeofSide", [("script", "Arena"), ("fn", J + "Function"), ("t", "Nat"), ("lit", "Nat")], "(Option KindTest)",
+             match("(treeNode (project script nodes) t)", "Option", {"none": ([], none("KindTest")), "some": (["node"], match("node", J + "Node", {
+                 "unary": (["op", "x"], match("op", J + "UnaryOp", {"typeOf": ([], match("(nodeOperand script fn x)", "Option", {"none": ([], none("KindTest")), "some": (["o"],
+                     match("(typeKind script lit)", "Option", {"none": ([], none("KindTest")), "some": (["k"], some("KindTest", "(record KindTest {operand := o, kind := k})"))}))}))},
+                     default=none("KindTest")))}, default=none("KindTest")))})))
+D(definition("typeofTest", [("script", "Arena"), ("fn", J + "Function"), ("a", "Nat"), ("b", "Nat")], "(Option KindTest)",
+             match("(typeofSide script fn a b)", "Option", {"none": ([], "(typeofSide script fn b a)"), "some": (["t"], some("KindTest", "t"))})))
 # the name node `index` reads when it reads a global
 D(definition("globalName", [("script", "Arena"), ("index", "Nat")], "(Option String)",
              match("(treeNode (project script nodes) index)", "Option", {"none": ([], none("String")), "some": (["node"], match("node", J + "Node", {
@@ -1187,6 +1260,31 @@ D(definition("fillBlocks", [("tree", "BlockTree"), ("done", "(List Emitted)")], 
              match("done", "List", {"nil": ([], "tree"),
                                      "cons": (["h", "t"], "(setBlock (fillBlocks tree t) (project h index) (project h block))")}),
              recursive="done"))
+# Where a jump to block j goes: on through blocks that hold no statement and
+# only jump (an if's arm with nothing after it, a loop body's end), to the
+# first that does something. `fuel` (the block count) bounds the walk, so a
+# loop of such blocks (an empty `while (true)`) ends it. A block's catch is
+# read only when a raise lands there (its unwind), never on a jump.
+D(definition("finalTarget", [("fuel", "Nat"), ("tree", "BlockTree"), ("j", "Nat")], "Nat",
+             "(match fuel\n    | Nat.zero => j\n    | Nat.succ r => "
+             + lets([("blk", Block, "(getBlock tree j)")],
+                    match("(project blk statements)", "List", {"nil": ([], match("(project blk terminator)", Term, {"jump": (["k"], "(finalTarget r tree k)")}, default="j")),
+                                                               "cons": (["h", "t"], "j")}))
+             + ")", recursive="fuel"))
+D(definition("retargetArms", [("fuel", "Nat"), ("tree", "BlockTree"), ("arms", f"(List {C}Arm)")], f"(List {C}Arm)",
+             match("arms", "List", {"nil": ([], f"(nil {C}Arm)"),
+                                     "cons": (["a", "t"], f"(cons (record {C}Arm {{value := (project a value), target := (finalTarget fuel tree (project a target))}}) (retargetArms fuel tree t))")}),
+             recursive="arms"))
+# a branch whose every way on goes where its jump would (finalTarget); a
+# call's return is left where it is, a block of its own as a rule, as
+# lowering is paid on every load
+D(definition("retarget", [("fuel", "Nat"), ("tree", "BlockTree"), ("term", Term)], Term,
+             match("term", Term, {
+                 "jump": (["j"], f"(ctor {C}Terminator.jump (finalTarget fuel tree j))"),
+                 "switch": (["op", "arms", "otherwise"], f"(ctor {C}Terminator.switch op (retargetArms fuel tree arms) (finalTarget fuel tree otherwise))"),
+                 "whenKind": (["ops", "kind", "yes", "no"], f"(ctor {C}Terminator.whenKind ops kind (finalTarget fuel tree yes) (finalTarget fuel tree no))"),
+},
+                   default="term")))
 # A block that ends in a jump to a block whose terminator is not a native call
 # takes that block's statements and terminator in place of the jump (a native
 # call keeps a block of its own, see callWith): a join, a loop's test, runs one
@@ -1196,17 +1294,18 @@ D(definition("fillBlocks", [("tree", "BlockTree"), ("done", "(List Emitted)")], 
 D(definition("appendStatements", [("front", f"(List {Statement})"), ("back", f"(List {Statement})")], f"(List {Statement})",
              match("front", "List", {"nil": ([], "back"), "cons": (["h", "t"], "(cons h (appendStatements t back))")}),
              recursive="front"))
-THREADED = f"(record {Block} {{statements := (appendStatements (project b statements) (project next statements)), terminator := (project next terminator), catch := (project b catch)}})"
-D(definition("threadBlock", [("tree", "BlockTree"), ("b", Block)], Block,
+THREADED = f"(record {Block} {{statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)}})"
+RETARGETED = f"(record {Block} {{statements := (project b statements), terminator := (retarget fuel tree (project b terminator)), catch := (project b catch)}})"
+D(definition("threadBlock", [("fuel", "Nat"), ("tree", "BlockTree"), ("b", Block)], Block,
              match("(project b terminator)", Term, {
-                 "jump": (["j"], lets([("next", Block, "(getBlock tree j)")],
-                                      match("(project next terminator)", Term, {"call": (["c"], match("(project c callee)", C + "Callee", {"native": (["name"], "b")}, default=THREADED))}, default=THREADED)))},
-                   default="b")))
-D(definition("threadedBlocks", [("count", "Nat"), ("i", "Nat"), ("tree", "BlockTree")], f"(List {Block})",
-             f"(match count\n    | Nat.zero => (nil {Block})\n    | Nat.succ r => (cons (threadBlock tree (getBlock tree i)) (threadedBlocks r (i + 1) tree)))",
+                 "jump": (["j"], lets([("next", Block, "(getBlock tree (finalTarget fuel tree j))")],
+                                      match("(project next terminator)", Term, {"call": (["c"], match("(project c callee)", C + "Callee", {"native": (["name"], RETARGETED)}, default=THREADED))}, default=THREADED)))},
+                   default=RETARGETED)))
+D(definition("threadedBlocks", [("count", "Nat"), ("i", "Nat"), ("tree", "BlockTree"), ("fuel", "Nat")], f"(List {Block})",
+             f"(match count\n    | Nat.zero => (nil {Block})\n    | Nat.succ r => (cons (threadBlock fuel tree (getBlock tree i)) (threadedBlocks r (i + 1) tree fuel)))",
              recursive="count"))
 D(definition("assembleBlocks", [("count", "Nat"), ("done", "(List Emitted)")], f"(List {Block})",
-             "(threadedBlocks count 0 (fillBlocks (project (blankTwin count count) smaller) done))"))
+             "(threadedBlocks count 0 (fillBlocks (project (blankTwin count count) smaller) done) count)"))
 D(definition("localTypes", [("count", "Nat")], f"(List {C}Ty)",
              f"(match count\n    | Nat.zero => (nil {C}Ty)\n    | Nat.succ r => (cons (ctor {C}Ty.other \"js\") (localTypes r)))",
              recursive="count"))

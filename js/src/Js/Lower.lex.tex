@@ -839,50 +839,67 @@ definition{
 }
 
 definition{
+  name: globalValue,
+  parameters: [name : String],
+  result: (Option UorXCore.Syntax::Value),
+  body: (if (prim equal name "undefined" : Bool) then (ctor Option.some [UorXCore.Syntax::Value] (ctor UorXCore.Syntax::Value.unit)) else (if (prim equal name "NaN" : Bool) then (ctor Option.some [UorXCore.Syntax::Value] (numberValue (Js.Constants::nanBits))) else (if (prim equal name "Infinity" : Bool) then (ctor Option.some [UorXCore.Syntax::Value] (numberValue (Js.Constants::infinityBits))) else (ctor Option.none [UorXCore.Syntax::Value]))))
+}
+
+definition{
+  name: readConstant,
+  parameters: [rf : Js.Syntax::Ref],
+  result: (Option UorXCore.Syntax::Value),
+  body: (match rf
+    | Js.Syntax::Ref.local u5 => (ctor Option.none [UorXCore.Syntax::Value])
+    | Js.Syntax::Ref.capture u6 => (ctor Option.none [UorXCore.Syntax::Value])
+    | Js.Syntax::Ref.global name => (globalValue name))
+}
+
+definition{
   name: isLoop,
   parameters: [node : Js.Syntax::Node],
   result: Bool,
   body: (match node
-    | Js.Syntax::Node.numberLit u5 => false
-    | Js.Syntax::Node.textLit u6 => false
-    | Js.Syntax::Node.stringLit u7 => false
-    | Js.Syntax::Node.boolLit u8 => false
+    | Js.Syntax::Node.numberLit u7 => false
+    | Js.Syntax::Node.textLit u8 => false
+    | Js.Syntax::Node.stringLit u9 => false
+    | Js.Syntax::Node.boolLit u10 => false
     | Js.Syntax::Node.nullLit => false
     | Js.Syntax::Node.thisLit => false
-    | Js.Syntax::Node.read u9 => false
-    | Js.Syntax::Node.typeofGlobal u10 => false
-    | Js.Syntax::Node.arrayLit u11 => false
-    | Js.Syntax::Node.objectLit u12 => false
-    | Js.Syntax::Node.functionLit u13 => false
-    | Js.Syntax::Node.unary u14 u15 => false
-    | Js.Syntax::Node.binary u16 u17 u18 => false
-    | Js.Syntax::Node.logical u19 u20 u21 => false
-    | Js.Syntax::Node.conditional u22 u23 u24 => false
-    | Js.Syntax::Node.assign u25 u26 u27 => false
-    | Js.Syntax::Node.update u28 u29 u30 => false
-    | Js.Syntax::Node.deleteProp u31 => false
-    | Js.Syntax::Node.member u32 u33 => false
-    | Js.Syntax::Node.index u34 u35 => false
-    | Js.Syntax::Node.call u36 u37 => false
-    | Js.Syntax::Node.callMember u38 u39 u40 => false
-    | Js.Syntax::Node.construct u41 u42 => false
-    | Js.Syntax::Node.sequence u43 => false
-    | Js.Syntax::Node.exprStmt u44 => false
-    | Js.Syntax::Node.blockStmt u45 => false
+    | Js.Syntax::Node.read u11 => false
+    | Js.Syntax::Node.typeofGlobal u12 => false
+    | Js.Syntax::Node.arrayLit u13 => false
+    | Js.Syntax::Node.objectLit u14 => false
+    | Js.Syntax::Node.functionLit u15 => false
+    | Js.Syntax::Node.unary u16 u17 => false
+    | Js.Syntax::Node.binary u18 u19 u20 => false
+    | Js.Syntax::Node.logical u21 u22 u23 => false
+    | Js.Syntax::Node.conditional u24 u25 u26 => false
+    | Js.Syntax::Node.assign u27 u28 u29 => false
+    | Js.Syntax::Node.update u30 u31 u32 => false
+    | Js.Syntax::Node.deleteProp u33 => false
+    | Js.Syntax::Node.member u34 u35 => false
+    | Js.Syntax::Node.index u36 u37 => false
+    | Js.Syntax::Node.call u38 u39 => false
+    | Js.Syntax::Node.callMember u40 u41 u42 => false
+    | Js.Syntax::Node.construct u43 u44 => false
+    | Js.Syntax::Node.sequence u45 => false
+    | Js.Syntax::Node.exprStmt u46 => false
+    | Js.Syntax::Node.blockStmt u47 => false
     | Js.Syntax::Node.emptyStmt => false
-    | Js.Syntax::Node.ifStmt u46 u47 u48 => false
+    | Js.Syntax::Node.ifStmt u48 u49 u50 => false
     | Js.Syntax::Node.whileStmt a b => true
     | Js.Syntax::Node.doWhileStmt a b => true
     | Js.Syntax::Node.forStmt a b c d => true
     | Js.Syntax::Node.forInStmt a b c => true
-    | Js.Syntax::Node.returnStmt u49 => false
-    | Js.Syntax::Node.breakStmt u50 => false
-    | Js.Syntax::Node.continueStmt u51 => false
-    | Js.Syntax::Node.throwStmt u52 => false
-    | Js.Syntax::Node.tryStmt u53 u54 u55 u56 => false
-    | Js.Syntax::Node.switchStmt u57 u58 => false
-    | Js.Syntax::Node.labeledStmt u59 u60 => false
-    | Js.Syntax::Node.unsupported u61 => false)
+    | Js.Syntax::Node.returnStmt u51 => false
+    | Js.Syntax::Node.breakStmt u52 => false
+    | Js.Syntax::Node.continueStmt u53 => false
+    | Js.Syntax::Node.throwStmt u54 => false
+    | Js.Syntax::Node.tryStmt u55 u56 u57 u58 => false
+    | Js.Syntax::Node.switchStmt u59 u60 => false
+    | Js.Syntax::Node.labeledStmt u61 u62 => false
+    | Js.Syntax::Node.unsupported u63 => false)
 }
 
 definition{
@@ -1027,6 +1044,35 @@ definition{
 }
 
 definition{
+  name: isStrict,
+  parameters: [op : Js.Syntax::BinaryOp],
+  result: Bool,
+  body: (match op
+    | Js.Syntax::BinaryOp.add => false
+    | Js.Syntax::BinaryOp.sub => false
+    | Js.Syntax::BinaryOp.mul => false
+    | Js.Syntax::BinaryOp.div => false
+    | Js.Syntax::BinaryOp.rem => false
+    | Js.Syntax::BinaryOp.exp => false
+    | Js.Syntax::BinaryOp.looseEq => false
+    | Js.Syntax::BinaryOp.looseNe => false
+    | Js.Syntax::BinaryOp.strictEq => true
+    | Js.Syntax::BinaryOp.strictNe => true
+    | Js.Syntax::BinaryOp.lt => false
+    | Js.Syntax::BinaryOp.le => false
+    | Js.Syntax::BinaryOp.gt => false
+    | Js.Syntax::BinaryOp.ge => false
+    | Js.Syntax::BinaryOp.bitAnd => false
+    | Js.Syntax::BinaryOp.bitOr => false
+    | Js.Syntax::BinaryOp.bitXor => false
+    | Js.Syntax::BinaryOp.shl => false
+    | Js.Syntax::BinaryOp.shr => false
+    | Js.Syntax::BinaryOp.ushr => false
+    | Js.Syntax::BinaryOp.instanceOf => false
+    | Js.Syntax::BinaryOp.hasIn => false)
+}
+
+definition{
   name: numberOp,
   parameters: [op : Js.Syntax::BinaryOp],
   result: (Option UorXCore.Syntax::BinOp),
@@ -1063,16 +1109,16 @@ definition{
     | Option.none => false
     | Option.some node => (match node
     | Js.Syntax::Node.numberLit bits => true
-    | Js.Syntax::Node.textLit u198 => false
-    | Js.Syntax::Node.stringLit u199 => false
-    | Js.Syntax::Node.boolLit u200 => false
+    | Js.Syntax::Node.textLit u200 => false
+    | Js.Syntax::Node.stringLit u201 => false
+    | Js.Syntax::Node.boolLit u202 => false
     | Js.Syntax::Node.nullLit => false
     | Js.Syntax::Node.thisLit => false
-    | Js.Syntax::Node.read u201 => false
-    | Js.Syntax::Node.typeofGlobal u202 => false
-    | Js.Syntax::Node.arrayLit u203 => false
-    | Js.Syntax::Node.objectLit u204 => false
-    | Js.Syntax::Node.functionLit u205 => false
+    | Js.Syntax::Node.read u203 => false
+    | Js.Syntax::Node.typeofGlobal u204 => false
+    | Js.Syntax::Node.arrayLit u205 => false
+    | Js.Syntax::Node.objectLit u206 => false
+    | Js.Syntax::Node.functionLit u207 => false
     | Js.Syntax::Node.unary op a => (match op
     | Js.Syntax::UnaryOp.neg => true
     | Js.Syntax::UnaryOp.plus => true
@@ -1081,35 +1127,35 @@ definition{
     | Js.Syntax::UnaryOp.typeOf => false
     | Js.Syntax::UnaryOp.void => false)
     | Js.Syntax::Node.binary op a b => (givesNumber op)
-    | Js.Syntax::Node.logical u206 u207 u208 => false
-    | Js.Syntax::Node.conditional u209 u210 u211 => false
+    | Js.Syntax::Node.logical u208 u209 u210 => false
+    | Js.Syntax::Node.conditional u211 u212 u213 => false
     | Js.Syntax::Node.assign op target v => (match op
     | Option.none => false
     | Option.some o => (givesNumber o))
     | Js.Syntax::Node.update op prefix target => true
-    | Js.Syntax::Node.deleteProp u212 => false
-    | Js.Syntax::Node.member u213 u214 => false
-    | Js.Syntax::Node.index u215 u216 => false
-    | Js.Syntax::Node.call u217 u218 => false
-    | Js.Syntax::Node.callMember u219 u220 u221 => false
-    | Js.Syntax::Node.construct u222 u223 => false
-    | Js.Syntax::Node.sequence u224 => false
-    | Js.Syntax::Node.exprStmt u225 => false
-    | Js.Syntax::Node.blockStmt u226 => false
+    | Js.Syntax::Node.deleteProp u214 => false
+    | Js.Syntax::Node.member u215 u216 => false
+    | Js.Syntax::Node.index u217 u218 => false
+    | Js.Syntax::Node.call u219 u220 => false
+    | Js.Syntax::Node.callMember u221 u222 u223 => false
+    | Js.Syntax::Node.construct u224 u225 => false
+    | Js.Syntax::Node.sequence u226 => false
+    | Js.Syntax::Node.exprStmt u227 => false
+    | Js.Syntax::Node.blockStmt u228 => false
     | Js.Syntax::Node.emptyStmt => false
-    | Js.Syntax::Node.ifStmt u227 u228 u229 => false
-    | Js.Syntax::Node.whileStmt u230 u231 => false
-    | Js.Syntax::Node.doWhileStmt u232 u233 => false
-    | Js.Syntax::Node.forStmt u234 u235 u236 u237 => false
-    | Js.Syntax::Node.forInStmt u238 u239 u240 => false
-    | Js.Syntax::Node.returnStmt u241 => false
-    | Js.Syntax::Node.breakStmt u242 => false
-    | Js.Syntax::Node.continueStmt u243 => false
-    | Js.Syntax::Node.throwStmt u244 => false
-    | Js.Syntax::Node.tryStmt u245 u246 u247 u248 => false
-    | Js.Syntax::Node.switchStmt u249 u250 => false
-    | Js.Syntax::Node.labeledStmt u251 u252 => false
-    | Js.Syntax::Node.unsupported u253 => false))
+    | Js.Syntax::Node.ifStmt u229 u230 u231 => false
+    | Js.Syntax::Node.whileStmt u232 u233 => false
+    | Js.Syntax::Node.doWhileStmt u234 u235 => false
+    | Js.Syntax::Node.forStmt u236 u237 u238 u239 => false
+    | Js.Syntax::Node.forInStmt u240 u241 u242 => false
+    | Js.Syntax::Node.returnStmt u243 => false
+    | Js.Syntax::Node.breakStmt u244 => false
+    | Js.Syntax::Node.continueStmt u245 => false
+    | Js.Syntax::Node.throwStmt u246 => false
+    | Js.Syntax::Node.tryStmt u247 u248 u249 u250 => false
+    | Js.Syntax::Node.switchStmt u251 u252 => false
+    | Js.Syntax::Node.labeledStmt u253 u254 => false
+    | Js.Syntax::Node.unsupported u255 => false))
 }
 
 definition{
@@ -1119,17 +1165,17 @@ definition{
   body: (match (treeNode (project script nodes) index)
     | Option.none => false
     | Option.some node => (match node
-    | Js.Syntax::Node.numberLit u254 => false
-    | Js.Syntax::Node.textLit u255 => false
-    | Js.Syntax::Node.stringLit u256 => false
+    | Js.Syntax::Node.numberLit u256 => false
+    | Js.Syntax::Node.textLit u257 => false
+    | Js.Syntax::Node.stringLit u258 => false
     | Js.Syntax::Node.boolLit b => true
     | Js.Syntax::Node.nullLit => false
     | Js.Syntax::Node.thisLit => false
-    | Js.Syntax::Node.read u257 => false
-    | Js.Syntax::Node.typeofGlobal u258 => false
-    | Js.Syntax::Node.arrayLit u259 => false
-    | Js.Syntax::Node.objectLit u260 => false
-    | Js.Syntax::Node.functionLit u261 => false
+    | Js.Syntax::Node.read u259 => false
+    | Js.Syntax::Node.typeofGlobal u260 => false
+    | Js.Syntax::Node.arrayLit u261 => false
+    | Js.Syntax::Node.objectLit u262 => false
+    | Js.Syntax::Node.functionLit u263 => false
     | Js.Syntax::Node.unary op a => (match op
     | Js.Syntax::UnaryOp.neg => false
     | Js.Syntax::UnaryOp.plus => false
@@ -1138,33 +1184,33 @@ definition{
     | Js.Syntax::UnaryOp.typeOf => false
     | Js.Syntax::UnaryOp.void => false)
     | Js.Syntax::Node.binary op a b => (givesBoolean op)
-    | Js.Syntax::Node.logical u262 u263 u264 => false
-    | Js.Syntax::Node.conditional u265 u266 u267 => false
-    | Js.Syntax::Node.assign u268 u269 u270 => false
-    | Js.Syntax::Node.update u271 u272 u273 => false
-    | Js.Syntax::Node.deleteProp u274 => false
-    | Js.Syntax::Node.member u275 u276 => false
-    | Js.Syntax::Node.index u277 u278 => false
-    | Js.Syntax::Node.call u279 u280 => false
-    | Js.Syntax::Node.callMember u281 u282 u283 => false
-    | Js.Syntax::Node.construct u284 u285 => false
-    | Js.Syntax::Node.sequence u286 => false
-    | Js.Syntax::Node.exprStmt u287 => false
-    | Js.Syntax::Node.blockStmt u288 => false
+    | Js.Syntax::Node.logical u264 u265 u266 => false
+    | Js.Syntax::Node.conditional u267 u268 u269 => false
+    | Js.Syntax::Node.assign u270 u271 u272 => false
+    | Js.Syntax::Node.update u273 u274 u275 => false
+    | Js.Syntax::Node.deleteProp u276 => false
+    | Js.Syntax::Node.member u277 u278 => false
+    | Js.Syntax::Node.index u279 u280 => false
+    | Js.Syntax::Node.call u281 u282 => false
+    | Js.Syntax::Node.callMember u283 u284 u285 => false
+    | Js.Syntax::Node.construct u286 u287 => false
+    | Js.Syntax::Node.sequence u288 => false
+    | Js.Syntax::Node.exprStmt u289 => false
+    | Js.Syntax::Node.blockStmt u290 => false
     | Js.Syntax::Node.emptyStmt => false
-    | Js.Syntax::Node.ifStmt u289 u290 u291 => false
-    | Js.Syntax::Node.whileStmt u292 u293 => false
-    | Js.Syntax::Node.doWhileStmt u294 u295 => false
-    | Js.Syntax::Node.forStmt u296 u297 u298 u299 => false
-    | Js.Syntax::Node.forInStmt u300 u301 u302 => false
-    | Js.Syntax::Node.returnStmt u303 => false
-    | Js.Syntax::Node.breakStmt u304 => false
-    | Js.Syntax::Node.continueStmt u305 => false
-    | Js.Syntax::Node.throwStmt u306 => false
-    | Js.Syntax::Node.tryStmt u307 u308 u309 u310 => false
-    | Js.Syntax::Node.switchStmt u311 u312 => false
-    | Js.Syntax::Node.labeledStmt u313 u314 => false
-    | Js.Syntax::Node.unsupported u315 => false))
+    | Js.Syntax::Node.ifStmt u291 u292 u293 => false
+    | Js.Syntax::Node.whileStmt u294 u295 => false
+    | Js.Syntax::Node.doWhileStmt u296 u297 => false
+    | Js.Syntax::Node.forStmt u298 u299 u300 u301 => false
+    | Js.Syntax::Node.forInStmt u302 u303 u304 => false
+    | Js.Syntax::Node.returnStmt u305 => false
+    | Js.Syntax::Node.breakStmt u306 => false
+    | Js.Syntax::Node.continueStmt u307 => false
+    | Js.Syntax::Node.throwStmt u308 => false
+    | Js.Syntax::Node.tryStmt u309 u310 u311 u312 => false
+    | Js.Syntax::Node.switchStmt u313 u314 => false
+    | Js.Syntax::Node.labeledStmt u315 u316 => false
+    | Js.Syntax::Node.unsupported u317 => false))
 }
 
 definition{
@@ -1230,7 +1276,57 @@ definition{
     | Option.none => (native st stack (binaryName op) (cons a (cons b (nil UorXCore.Syntax::Operand))) dest)
     | Option.some fop => (let unknown : (List UorXCore.Syntax::Operand) := (unknownOf a aNumber (unknownOf b bNumber (nil UorXCore.Syntax::Operand))); (let bFloat : Nat := (project st nextBlock); (let bOther : Nat := ((project st nextBlock) + 1); (let bJoin : Nat := ((project st nextBlock) + 2); (let ta : Nat := (project st nextTemp); (let tb : Nat := ((project st nextTemp) + 1); (match unknown
     | List.nil => (floatInto st fop a b dest)
-    | List.cons first more => (let s1 : LState := (jumpOpen (floatInto (sealOpen (blocks (temps st 2) 3) (ctor UorXCore.Syntax::Terminator.whenKind unknown (UorXCore.Syntax::intKind) bFloat bOther) bFloat) fop a b dest) bJoin bOther); (let c1 : LState := (if aNumber then s1 else (toNumericInto s1 stack a ta)); (let c2 : LState := (if bNumber then c1 else (toNumericInto c1 stack b tb)); (open (if (isArithmetic op) then (jump (floatInto c2 fop (if aNumber then a else (ctor UorXCore.Syntax::Operand.local ta)) (if bNumber then b else (ctor UorXCore.Syntax::Operand.local tb)) dest) bJoin) else (nativeTo s1 stack (binaryName op) (cons a (cons b (nil UorXCore.Syntax::Operand))) dest bJoin)) bJoin))))))))))))
+    | List.cons first more => (let s1 : LState := (jumpOpen (floatInto (sealOpen (blocks (temps st 2) 3) (ctor UorXCore.Syntax::Terminator.whenKind unknown (UorXCore.Syntax::intKind) bFloat bOther) bFloat) fop a b dest) bJoin bOther); (let c1 : LState := (if aNumber then s1 else (toNumericInto s1 stack a ta)); (let c2 : LState := (if bNumber then c1 else (toNumericInto c1 stack b tb)); (open (if (isArithmetic op) then (jump (floatInto c2 fop (if aNumber then a else (ctor UorXCore.Syntax::Operand.local ta)) (if bNumber then b else (ctor UorXCore.Syntax::Operand.local tb)) dest) bJoin) else (if (isStrict op) then (jump (nativeHere s1 (binaryName op) (cons a (cons b (nil UorXCore.Syntax::Operand))) (place dest)) bJoin) else (nativeTo s1 stack (binaryName op) (cons a (cons b (nil UorXCore.Syntax::Operand))) dest bJoin))) bJoin))))))))))))
+}
+
+definition{
+  name: unitKind,
+  parameters: [],
+  result: Nat,
+  body: (UorXCore.Syntax::valueKind (ctor UorXCore.Syntax::Value.unit))
+}
+
+definition{
+  name: strictBinOp,
+  parameters: [op : Js.Syntax::BinaryOp],
+  result: UorXCore.Syntax::BinOp,
+  body: (match op
+    | Js.Syntax::BinaryOp.add => (ctor UorXCore.Syntax::BinOp.ne)
+    | Js.Syntax::BinaryOp.sub => (ctor UorXCore.Syntax::BinOp.ne)
+    | Js.Syntax::BinaryOp.mul => (ctor UorXCore.Syntax::BinOp.ne)
+    | Js.Syntax::BinaryOp.div => (ctor UorXCore.Syntax::BinOp.ne)
+    | Js.Syntax::BinaryOp.rem => (ctor UorXCore.Syntax::BinOp.ne)
+    | Js.Syntax::BinaryOp.exp => (ctor UorXCore.Syntax::BinOp.ne)
+    | Js.Syntax::BinaryOp.looseEq => (ctor UorXCore.Syntax::BinOp.ne)
+    | Js.Syntax::BinaryOp.looseNe => (ctor UorXCore.Syntax::BinOp.ne)
+    | Js.Syntax::BinaryOp.strictEq => (ctor UorXCore.Syntax::BinOp.eq)
+    | Js.Syntax::BinaryOp.strictNe => (ctor UorXCore.Syntax::BinOp.ne)
+    | Js.Syntax::BinaryOp.lt => (ctor UorXCore.Syntax::BinOp.ne)
+    | Js.Syntax::BinaryOp.le => (ctor UorXCore.Syntax::BinOp.ne)
+    | Js.Syntax::BinaryOp.gt => (ctor UorXCore.Syntax::BinOp.ne)
+    | Js.Syntax::BinaryOp.ge => (ctor UorXCore.Syntax::BinOp.ne)
+    | Js.Syntax::BinaryOp.bitAnd => (ctor UorXCore.Syntax::BinOp.ne)
+    | Js.Syntax::BinaryOp.bitOr => (ctor UorXCore.Syntax::BinOp.ne)
+    | Js.Syntax::BinaryOp.bitXor => (ctor UorXCore.Syntax::BinOp.ne)
+    | Js.Syntax::BinaryOp.shl => (ctor UorXCore.Syntax::BinOp.ne)
+    | Js.Syntax::BinaryOp.shr => (ctor UorXCore.Syntax::BinOp.ne)
+    | Js.Syntax::BinaryOp.ushr => (ctor UorXCore.Syntax::BinOp.ne)
+    | Js.Syntax::BinaryOp.instanceOf => (ctor UorXCore.Syntax::BinOp.ne)
+    | Js.Syntax::BinaryOp.hasIn => (ctor UorXCore.Syntax::BinOp.ne))
+}
+
+definition{
+  name: kindIs,
+  parameters: [st : LState, op : Js.Syntax::BinaryOp, x : UorXCore.Syntax::Operand, kind : Nat, dest : Nat],
+  result: LState,
+  body: (let t : Nat := (project st nextTemp); (assign (assign (temps st 1) (place t) (ctor UorXCore.Syntax::Rvalue.kind x (ctor UorXCore.Syntax::Ty.int (Js.Constants::numberBits) false))) (place dest) (ctor UorXCore.Syntax::Rvalue.binary (strictBinOp op) (ctor UorXCore.Syntax::Operand.local t) (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.int (Js.Constants::numberBits) false kind)))))
+}
+
+definition{
+  name: strictInto,
+  parameters: [st : LState, stack : (List Frame), op : Js.Syntax::BinaryOp, a : UorXCore.Syntax::Operand, b : UorXCore.Syntax::Operand, aUndefined : Bool, bUndefined : Bool, otherConstant : Bool, aNumber : Bool, bNumber : Bool, dest : Nat],
+  result: LState,
+  body: (if aUndefined then (kindIs st op b (unitKind) dest) else (if bUndefined then (kindIs st op a (unitKind) dest) else (if otherConstant then (nativeHere st (binaryName op) (cons a (cons b (nil UorXCore.Syntax::Operand))) (place dest)) else (binaryInto st stack op a b aNumber bNumber dest))))
 }
 
 definition{
@@ -1253,8 +1349,8 @@ definition{
   result: (Option Nat),
   body: (match rf
     | Js.Syntax::Ref.local slot => (if (isCaptured script slot) then (ctor Option.none [Nat]) else (ctor Option.some [Nat] (4 + slot)))
-    | Js.Syntax::Ref.capture u316 => (ctor Option.none [Nat])
-    | Js.Syntax::Ref.global u317 => (ctor Option.none [Nat]))
+    | Js.Syntax::Ref.capture u318 => (ctor Option.none [Nat])
+    | Js.Syntax::Ref.global u319 => (ctor Option.none [Nat]))
 }
 
 definition{
@@ -1263,9 +1359,9 @@ definition{
   result: (Option Nat),
   body: (match target
     | Js.Syntax::Target.binding rf => (ownLocal script rf)
-    | Js.Syntax::Target.member u318 u319 => (ctor Option.none [Nat])
-    | Js.Syntax::Target.index u320 u321 => (ctor Option.none [Nat])
-    | Js.Syntax::Target.unsupported u322 => (ctor Option.none [Nat]))
+    | Js.Syntax::Target.member u320 u321 => (ctor Option.none [Nat])
+    | Js.Syntax::Target.index u322 u323 => (ctor Option.none [Nat])
+    | Js.Syntax::Target.unsupported u324 => (ctor Option.none [Nat]))
 }
 
 definition{
@@ -1279,41 +1375,160 @@ definition{
     | Js.Syntax::Node.boolLit b => (ctor Option.some [UorXCore.Syntax::Operand] (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.boolean b)))
     | Js.Syntax::Node.nullLit => (ctor Option.some [UorXCore.Syntax::Operand] (ctor UorXCore.Syntax::Operand.value (nullValue)))
     | Js.Syntax::Node.thisLit => (ctor Option.some [UorXCore.Syntax::Operand] (ctor UorXCore.Syntax::Operand.local 2))
-    | Js.Syntax::Node.read u323 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.typeofGlobal u324 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.arrayLit u325 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.objectLit u326 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.functionLit u327 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.unary u328 u329 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.binary u330 u331 u332 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.logical u333 u334 u335 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.conditional u336 u337 u338 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.assign u339 u340 u341 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.update u342 u343 u344 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.deleteProp u345 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.member u346 u347 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.index u348 u349 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.call u350 u351 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.callMember u352 u353 u354 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.construct u355 u356 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.sequence u357 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.exprStmt u358 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.blockStmt u359 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.read u325 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.typeofGlobal u326 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.arrayLit u327 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.objectLit u328 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.functionLit u329 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.unary u330 u331 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.binary u332 u333 u334 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.logical u335 u336 u337 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.conditional u338 u339 u340 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.assign u341 u342 u343 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.update u344 u345 u346 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.deleteProp u347 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.member u348 u349 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.index u350 u351 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.call u352 u353 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.callMember u354 u355 u356 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.construct u357 u358 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.sequence u359 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.exprStmt u360 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.blockStmt u361 => (ctor Option.none [UorXCore.Syntax::Operand])
     | Js.Syntax::Node.emptyStmt => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.ifStmt u360 u361 u362 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.whileStmt u363 u364 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.doWhileStmt u365 u366 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.forStmt u367 u368 u369 u370 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.forInStmt u371 u372 u373 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.returnStmt u374 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.breakStmt u375 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.continueStmt u376 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.throwStmt u377 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.tryStmt u378 u379 u380 u381 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.switchStmt u382 u383 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.labeledStmt u384 u385 => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Js.Syntax::Node.unsupported u386 => (ctor Option.none [UorXCore.Syntax::Operand])),
+    | Js.Syntax::Node.ifStmt u362 u363 u364 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.whileStmt u365 u366 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.doWhileStmt u367 u368 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.forStmt u369 u370 u371 u372 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.forInStmt u373 u374 u375 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.returnStmt u376 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.breakStmt u377 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.continueStmt u378 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.throwStmt u379 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.tryStmt u380 u381 u382 u383 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.switchStmt u384 u385 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.labeledStmt u386 u387 => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::Node.unsupported u388 => (ctor Option.none [UorXCore.Syntax::Operand])),
   axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: voidOperand,
+  parameters: [script : Arena, index : Nat],
+  result: (Option UorXCore.Syntax::Operand),
+  body: (match (treeNode (project script nodes) index)
+    | Option.none => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Option.some node => (match (constantOperand node)
+    | Option.none => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Option.some o => (ctor Option.some [UorXCore.Syntax::Operand] (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.unit)))))
+}
+
+definition{
+  name: isUndefinedNode,
+  parameters: [script : Arena, index : Nat],
+  result: Bool,
+  body: (match (treeNode (project script nodes) index)
+    | Option.none => false
+    | Option.some node => (match node
+    | Js.Syntax::Node.numberLit u389 => false
+    | Js.Syntax::Node.textLit u390 => false
+    | Js.Syntax::Node.stringLit u391 => false
+    | Js.Syntax::Node.boolLit u392 => false
+    | Js.Syntax::Node.nullLit => false
+    | Js.Syntax::Node.thisLit => false
+    | Js.Syntax::Node.read rf => (match (readConstant rf)
+    | Option.none => false
+    | Option.some v => ((UorXCore.Syntax::valueKind v) =? (unitKind)))
+    | Js.Syntax::Node.typeofGlobal u393 => false
+    | Js.Syntax::Node.arrayLit u394 => false
+    | Js.Syntax::Node.objectLit u395 => false
+    | Js.Syntax::Node.functionLit u396 => false
+    | Js.Syntax::Node.unary op a => (match (voidOperand script a)
+    | Option.none => false
+    | Option.some o => (match op
+    | Js.Syntax::UnaryOp.neg => false
+    | Js.Syntax::UnaryOp.plus => false
+    | Js.Syntax::UnaryOp.logicalNot => false
+    | Js.Syntax::UnaryOp.bitNot => false
+    | Js.Syntax::UnaryOp.typeOf => false
+    | Js.Syntax::UnaryOp.void => true))
+    | Js.Syntax::Node.binary u397 u398 u399 => false
+    | Js.Syntax::Node.logical u400 u401 u402 => false
+    | Js.Syntax::Node.conditional u403 u404 u405 => false
+    | Js.Syntax::Node.assign u406 u407 u408 => false
+    | Js.Syntax::Node.update u409 u410 u411 => false
+    | Js.Syntax::Node.deleteProp u412 => false
+    | Js.Syntax::Node.member u413 u414 => false
+    | Js.Syntax::Node.index u415 u416 => false
+    | Js.Syntax::Node.call u417 u418 => false
+    | Js.Syntax::Node.callMember u419 u420 u421 => false
+    | Js.Syntax::Node.construct u422 u423 => false
+    | Js.Syntax::Node.sequence u424 => false
+    | Js.Syntax::Node.exprStmt u425 => false
+    | Js.Syntax::Node.blockStmt u426 => false
+    | Js.Syntax::Node.emptyStmt => false
+    | Js.Syntax::Node.ifStmt u427 u428 u429 => false
+    | Js.Syntax::Node.whileStmt u430 u431 => false
+    | Js.Syntax::Node.doWhileStmt u432 u433 => false
+    | Js.Syntax::Node.forStmt u434 u435 u436 u437 => false
+    | Js.Syntax::Node.forInStmt u438 u439 u440 => false
+    | Js.Syntax::Node.returnStmt u441 => false
+    | Js.Syntax::Node.breakStmt u442 => false
+    | Js.Syntax::Node.continueStmt u443 => false
+    | Js.Syntax::Node.throwStmt u444 => false
+    | Js.Syntax::Node.tryStmt u445 u446 u447 u448 => false
+    | Js.Syntax::Node.switchStmt u449 u450 => false
+    | Js.Syntax::Node.labeledStmt u451 u452 => false
+    | Js.Syntax::Node.unsupported u453 => false))
+}
+
+definition{
+  name: isOtherConstant,
+  parameters: [script : Arena, index : Nat],
+  result: Bool,
+  body: (match (treeNode (project script nodes) index)
+    | Option.none => false
+    | Option.some node => (match node
+    | Js.Syntax::Node.numberLit u454 => false
+    | Js.Syntax::Node.textLit units => true
+    | Js.Syntax::Node.stringLit text => true
+    | Js.Syntax::Node.boolLit b => true
+    | Js.Syntax::Node.nullLit => true
+    | Js.Syntax::Node.thisLit => false
+    | Js.Syntax::Node.read u455 => false
+    | Js.Syntax::Node.typeofGlobal u456 => false
+    | Js.Syntax::Node.arrayLit u457 => false
+    | Js.Syntax::Node.objectLit u458 => false
+    | Js.Syntax::Node.functionLit u459 => false
+    | Js.Syntax::Node.unary u460 u461 => false
+    | Js.Syntax::Node.binary u462 u463 u464 => false
+    | Js.Syntax::Node.logical u465 u466 u467 => false
+    | Js.Syntax::Node.conditional u468 u469 u470 => false
+    | Js.Syntax::Node.assign u471 u472 u473 => false
+    | Js.Syntax::Node.update u474 u475 u476 => false
+    | Js.Syntax::Node.deleteProp u477 => false
+    | Js.Syntax::Node.member u478 u479 => false
+    | Js.Syntax::Node.index u480 u481 => false
+    | Js.Syntax::Node.call u482 u483 => false
+    | Js.Syntax::Node.callMember u484 u485 u486 => false
+    | Js.Syntax::Node.construct u487 u488 => false
+    | Js.Syntax::Node.sequence u489 => false
+    | Js.Syntax::Node.exprStmt u490 => false
+    | Js.Syntax::Node.blockStmt u491 => false
+    | Js.Syntax::Node.emptyStmt => false
+    | Js.Syntax::Node.ifStmt u492 u493 u494 => false
+    | Js.Syntax::Node.whileStmt u495 u496 => false
+    | Js.Syntax::Node.doWhileStmt u497 u498 => false
+    | Js.Syntax::Node.forStmt u499 u500 u501 u502 => false
+    | Js.Syntax::Node.forInStmt u503 u504 u505 => false
+    | Js.Syntax::Node.returnStmt u506 => false
+    | Js.Syntax::Node.breakStmt u507 => false
+    | Js.Syntax::Node.continueStmt u508 => false
+    | Js.Syntax::Node.throwStmt u509 => false
+    | Js.Syntax::Node.tryStmt u510 u511 u512 u513 => false
+    | Js.Syntax::Node.switchStmt u514 u515 => false
+    | Js.Syntax::Node.labeledStmt u516 u517 => false
+    | Js.Syntax::Node.unsupported u518 => false))
 }
 
 definition{
@@ -1323,49 +1538,184 @@ definition{
   body: (match (treeNode (project script nodes) index)
     | Option.none => (ctor Option.none [UorXCore.Syntax::Operand])
     | Option.some node => (match node
-    | Js.Syntax::Node.numberLit u387 => (constantOperand node)
-    | Js.Syntax::Node.textLit u388 => (constantOperand node)
-    | Js.Syntax::Node.stringLit u389 => (constantOperand node)
-    | Js.Syntax::Node.boolLit u390 => (constantOperand node)
+    | Js.Syntax::Node.numberLit u519 => (constantOperand node)
+    | Js.Syntax::Node.textLit u520 => (constantOperand node)
+    | Js.Syntax::Node.stringLit u521 => (constantOperand node)
+    | Js.Syntax::Node.boolLit u522 => (constantOperand node)
     | Js.Syntax::Node.nullLit => (constantOperand node)
     | Js.Syntax::Node.thisLit => (constantOperand node)
     | Js.Syntax::Node.read rf => (match (ownLocal script rf)
+    | Option.none => (match (readConstant rf)
     | Option.none => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Option.some v => (ctor Option.some [UorXCore.Syntax::Operand] (ctor UorXCore.Syntax::Operand.value v)))
     | Option.some n => (ctor Option.some [UorXCore.Syntax::Operand] (ctor UorXCore.Syntax::Operand.local n)))
-    | Js.Syntax::Node.typeofGlobal u391 => (constantOperand node)
-    | Js.Syntax::Node.arrayLit u392 => (constantOperand node)
-    | Js.Syntax::Node.objectLit u393 => (constantOperand node)
-    | Js.Syntax::Node.functionLit u394 => (constantOperand node)
-    | Js.Syntax::Node.unary u395 u396 => (constantOperand node)
-    | Js.Syntax::Node.binary u397 u398 u399 => (constantOperand node)
-    | Js.Syntax::Node.logical u400 u401 u402 => (constantOperand node)
-    | Js.Syntax::Node.conditional u403 u404 u405 => (constantOperand node)
-    | Js.Syntax::Node.assign u406 u407 u408 => (constantOperand node)
-    | Js.Syntax::Node.update u409 u410 u411 => (constantOperand node)
-    | Js.Syntax::Node.deleteProp u412 => (constantOperand node)
-    | Js.Syntax::Node.member u413 u414 => (constantOperand node)
-    | Js.Syntax::Node.index u415 u416 => (constantOperand node)
-    | Js.Syntax::Node.call u417 u418 => (constantOperand node)
-    | Js.Syntax::Node.callMember u419 u420 u421 => (constantOperand node)
-    | Js.Syntax::Node.construct u422 u423 => (constantOperand node)
-    | Js.Syntax::Node.sequence u424 => (constantOperand node)
-    | Js.Syntax::Node.exprStmt u425 => (constantOperand node)
-    | Js.Syntax::Node.blockStmt u426 => (constantOperand node)
+    | Js.Syntax::Node.typeofGlobal u523 => (constantOperand node)
+    | Js.Syntax::Node.arrayLit u524 => (constantOperand node)
+    | Js.Syntax::Node.objectLit u525 => (constantOperand node)
+    | Js.Syntax::Node.functionLit u526 => (constantOperand node)
+    | Js.Syntax::Node.unary op a => (match op
+    | Js.Syntax::UnaryOp.neg => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::UnaryOp.plus => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::UnaryOp.logicalNot => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::UnaryOp.bitNot => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::UnaryOp.typeOf => (ctor Option.none [UorXCore.Syntax::Operand])
+    | Js.Syntax::UnaryOp.void => (voidOperand script a))
+    | Js.Syntax::Node.binary u527 u528 u529 => (constantOperand node)
+    | Js.Syntax::Node.logical u530 u531 u532 => (constantOperand node)
+    | Js.Syntax::Node.conditional u533 u534 u535 => (constantOperand node)
+    | Js.Syntax::Node.assign u536 u537 u538 => (constantOperand node)
+    | Js.Syntax::Node.update u539 u540 u541 => (constantOperand node)
+    | Js.Syntax::Node.deleteProp u542 => (constantOperand node)
+    | Js.Syntax::Node.member u543 u544 => (constantOperand node)
+    | Js.Syntax::Node.index u545 u546 => (constantOperand node)
+    | Js.Syntax::Node.call u547 u548 => (constantOperand node)
+    | Js.Syntax::Node.callMember u549 u550 u551 => (constantOperand node)
+    | Js.Syntax::Node.construct u552 u553 => (constantOperand node)
+    | Js.Syntax::Node.sequence u554 => (constantOperand node)
+    | Js.Syntax::Node.exprStmt u555 => (constantOperand node)
+    | Js.Syntax::Node.blockStmt u556 => (constantOperand node)
     | Js.Syntax::Node.emptyStmt => (constantOperand node)
-    | Js.Syntax::Node.ifStmt u427 u428 u429 => (constantOperand node)
-    | Js.Syntax::Node.whileStmt u430 u431 => (constantOperand node)
-    | Js.Syntax::Node.doWhileStmt u432 u433 => (constantOperand node)
-    | Js.Syntax::Node.forStmt u434 u435 u436 u437 => (constantOperand node)
-    | Js.Syntax::Node.forInStmt u438 u439 u440 => (constantOperand node)
-    | Js.Syntax::Node.returnStmt u441 => (constantOperand node)
-    | Js.Syntax::Node.breakStmt u442 => (constantOperand node)
-    | Js.Syntax::Node.continueStmt u443 => (constantOperand node)
-    | Js.Syntax::Node.throwStmt u444 => (constantOperand node)
-    | Js.Syntax::Node.tryStmt u445 u446 u447 u448 => (constantOperand node)
-    | Js.Syntax::Node.switchStmt u449 u450 => (constantOperand node)
-    | Js.Syntax::Node.labeledStmt u451 u452 => (constantOperand node)
-    | Js.Syntax::Node.unsupported u453 => (constantOperand node))),
+    | Js.Syntax::Node.ifStmt u557 u558 u559 => (constantOperand node)
+    | Js.Syntax::Node.whileStmt u560 u561 => (constantOperand node)
+    | Js.Syntax::Node.doWhileStmt u562 u563 => (constantOperand node)
+    | Js.Syntax::Node.forStmt u564 u565 u566 u567 => (constantOperand node)
+    | Js.Syntax::Node.forInStmt u568 u569 u570 => (constantOperand node)
+    | Js.Syntax::Node.returnStmt u571 => (constantOperand node)
+    | Js.Syntax::Node.breakStmt u572 => (constantOperand node)
+    | Js.Syntax::Node.continueStmt u573 => (constantOperand node)
+    | Js.Syntax::Node.throwStmt u574 => (constantOperand node)
+    | Js.Syntax::Node.tryStmt u575 u576 u577 u578 => (constantOperand node)
+    | Js.Syntax::Node.switchStmt u579 u580 => (constantOperand node)
+    | Js.Syntax::Node.labeledStmt u581 u582 => (constantOperand node)
+    | Js.Syntax::Node.unsupported u583 => (constantOperand node))),
   axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: typeKind,
+  parameters: [script : Arena, index : Nat],
+  result: (Option Nat),
+  body: (match (treeNode (project script nodes) index)
+    | Option.none => (ctor Option.none [Nat])
+    | Option.some node => (match node
+    | Js.Syntax::Node.numberLit u584 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.textLit u585 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.stringLit text => (if (prim equal text "number" : Bool) then (ctor Option.some [Nat] (UorXCore.Syntax::intKind)) else (if (prim equal text "boolean" : Bool) then (ctor Option.some [Nat] (UorXCore.Syntax::valueKind (ctor UorXCore.Syntax::Value.boolean true))) else (if (prim equal text "undefined" : Bool) then (ctor Option.some [Nat] (unitKind)) else (ctor Option.none [Nat]))))
+    | Js.Syntax::Node.boolLit u586 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.nullLit => (ctor Option.none [Nat])
+    | Js.Syntax::Node.thisLit => (ctor Option.none [Nat])
+    | Js.Syntax::Node.read u587 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.typeofGlobal u588 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.arrayLit u589 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.objectLit u590 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.functionLit u591 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.unary u592 u593 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.binary u594 u595 u596 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.logical u597 u598 u599 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.conditional u600 u601 u602 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.assign u603 u604 u605 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.update u606 u607 u608 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.deleteProp u609 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.member u610 u611 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.index u612 u613 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.call u614 u615 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.callMember u616 u617 u618 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.construct u619 u620 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.sequence u621 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.exprStmt u622 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.blockStmt u623 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.emptyStmt => (ctor Option.none [Nat])
+    | Js.Syntax::Node.ifStmt u624 u625 u626 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.whileStmt u627 u628 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.doWhileStmt u629 u630 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.forStmt u631 u632 u633 u634 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.forInStmt u635 u636 u637 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.returnStmt u638 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.breakStmt u639 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.continueStmt u640 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.throwStmt u641 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.tryStmt u642 u643 u644 u645 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.switchStmt u646 u647 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.labeledStmt u648 u649 => (ctor Option.none [Nat])
+    | Js.Syntax::Node.unsupported u650 => (ctor Option.none [Nat])))
+}
+
+structure{
+  name: KindTest,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: operand, type: UorXCore.Syntax::Operand},
+    {name: kind, type: Nat}
+  ]
+}
+
+definition{
+  name: typeofSide,
+  parameters: [script : Arena, fn : Js.Syntax::Function, t : Nat, lit : Nat],
+  result: (Option KindTest),
+  body: (match (treeNode (project script nodes) t)
+    | Option.none => (ctor Option.none [KindTest])
+    | Option.some node => (match node
+    | Js.Syntax::Node.numberLit u651 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.textLit u652 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.stringLit u653 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.boolLit u654 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.nullLit => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.thisLit => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.read u655 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.typeofGlobal u656 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.arrayLit u657 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.objectLit u658 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.functionLit u659 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.unary op x => (match op
+    | Js.Syntax::UnaryOp.neg => (ctor Option.none [KindTest])
+    | Js.Syntax::UnaryOp.plus => (ctor Option.none [KindTest])
+    | Js.Syntax::UnaryOp.logicalNot => (ctor Option.none [KindTest])
+    | Js.Syntax::UnaryOp.bitNot => (ctor Option.none [KindTest])
+    | Js.Syntax::UnaryOp.typeOf => (match (nodeOperand script fn x)
+    | Option.none => (ctor Option.none [KindTest])
+    | Option.some o => (match (typeKind script lit)
+    | Option.none => (ctor Option.none [KindTest])
+    | Option.some k => (ctor Option.some [KindTest] (record KindTest {operand := o, kind := k}))))
+    | Js.Syntax::UnaryOp.void => (ctor Option.none [KindTest]))
+    | Js.Syntax::Node.binary u660 u661 u662 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.logical u663 u664 u665 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.conditional u666 u667 u668 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.assign u669 u670 u671 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.update u672 u673 u674 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.deleteProp u675 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.member u676 u677 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.index u678 u679 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.call u680 u681 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.callMember u682 u683 u684 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.construct u685 u686 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.sequence u687 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.exprStmt u688 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.blockStmt u689 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.emptyStmt => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.ifStmt u690 u691 u692 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.whileStmt u693 u694 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.doWhileStmt u695 u696 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.forStmt u697 u698 u699 u700 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.forInStmt u701 u702 u703 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.returnStmt u704 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.breakStmt u705 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.continueStmt u706 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.throwStmt u707 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.tryStmt u708 u709 u710 u711 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.switchStmt u712 u713 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.labeledStmt u714 u715 => (ctor Option.none [KindTest])
+    | Js.Syntax::Node.unsupported u716 => (ctor Option.none [KindTest])))
+}
+
+definition{
+  name: typeofTest,
+  parameters: [script : Arena, fn : Js.Syntax::Function, a : Nat, b : Nat],
+  result: (Option KindTest),
+  body: (match (typeofSide script fn a b)
+    | Option.none => (typeofSide script fn b a)
+    | Option.some t => (ctor Option.some [KindTest] t))
 }
 
 definition{
@@ -1375,49 +1725,49 @@ definition{
   body: (match (treeNode (project script nodes) index)
     | Option.none => (ctor Option.none [String])
     | Option.some node => (match node
-    | Js.Syntax::Node.numberLit u456 => (ctor Option.none [String])
-    | Js.Syntax::Node.textLit u457 => (ctor Option.none [String])
-    | Js.Syntax::Node.stringLit u458 => (ctor Option.none [String])
-    | Js.Syntax::Node.boolLit u459 => (ctor Option.none [String])
+    | Js.Syntax::Node.numberLit u719 => (ctor Option.none [String])
+    | Js.Syntax::Node.textLit u720 => (ctor Option.none [String])
+    | Js.Syntax::Node.stringLit u721 => (ctor Option.none [String])
+    | Js.Syntax::Node.boolLit u722 => (ctor Option.none [String])
     | Js.Syntax::Node.nullLit => (ctor Option.none [String])
     | Js.Syntax::Node.thisLit => (ctor Option.none [String])
     | Js.Syntax::Node.read rf => (match rf
-    | Js.Syntax::Ref.local u454 => (ctor Option.none [String])
-    | Js.Syntax::Ref.capture u455 => (ctor Option.none [String])
+    | Js.Syntax::Ref.local u717 => (ctor Option.none [String])
+    | Js.Syntax::Ref.capture u718 => (ctor Option.none [String])
     | Js.Syntax::Ref.global name => (ctor Option.some [String] name))
-    | Js.Syntax::Node.typeofGlobal u460 => (ctor Option.none [String])
-    | Js.Syntax::Node.arrayLit u461 => (ctor Option.none [String])
-    | Js.Syntax::Node.objectLit u462 => (ctor Option.none [String])
-    | Js.Syntax::Node.functionLit u463 => (ctor Option.none [String])
-    | Js.Syntax::Node.unary u464 u465 => (ctor Option.none [String])
-    | Js.Syntax::Node.binary u466 u467 u468 => (ctor Option.none [String])
-    | Js.Syntax::Node.logical u469 u470 u471 => (ctor Option.none [String])
-    | Js.Syntax::Node.conditional u472 u473 u474 => (ctor Option.none [String])
-    | Js.Syntax::Node.assign u475 u476 u477 => (ctor Option.none [String])
-    | Js.Syntax::Node.update u478 u479 u480 => (ctor Option.none [String])
-    | Js.Syntax::Node.deleteProp u481 => (ctor Option.none [String])
-    | Js.Syntax::Node.member u482 u483 => (ctor Option.none [String])
-    | Js.Syntax::Node.index u484 u485 => (ctor Option.none [String])
-    | Js.Syntax::Node.call u486 u487 => (ctor Option.none [String])
-    | Js.Syntax::Node.callMember u488 u489 u490 => (ctor Option.none [String])
-    | Js.Syntax::Node.construct u491 u492 => (ctor Option.none [String])
-    | Js.Syntax::Node.sequence u493 => (ctor Option.none [String])
-    | Js.Syntax::Node.exprStmt u494 => (ctor Option.none [String])
-    | Js.Syntax::Node.blockStmt u495 => (ctor Option.none [String])
+    | Js.Syntax::Node.typeofGlobal u723 => (ctor Option.none [String])
+    | Js.Syntax::Node.arrayLit u724 => (ctor Option.none [String])
+    | Js.Syntax::Node.objectLit u725 => (ctor Option.none [String])
+    | Js.Syntax::Node.functionLit u726 => (ctor Option.none [String])
+    | Js.Syntax::Node.unary u727 u728 => (ctor Option.none [String])
+    | Js.Syntax::Node.binary u729 u730 u731 => (ctor Option.none [String])
+    | Js.Syntax::Node.logical u732 u733 u734 => (ctor Option.none [String])
+    | Js.Syntax::Node.conditional u735 u736 u737 => (ctor Option.none [String])
+    | Js.Syntax::Node.assign u738 u739 u740 => (ctor Option.none [String])
+    | Js.Syntax::Node.update u741 u742 u743 => (ctor Option.none [String])
+    | Js.Syntax::Node.deleteProp u744 => (ctor Option.none [String])
+    | Js.Syntax::Node.member u745 u746 => (ctor Option.none [String])
+    | Js.Syntax::Node.index u747 u748 => (ctor Option.none [String])
+    | Js.Syntax::Node.call u749 u750 => (ctor Option.none [String])
+    | Js.Syntax::Node.callMember u751 u752 u753 => (ctor Option.none [String])
+    | Js.Syntax::Node.construct u754 u755 => (ctor Option.none [String])
+    | Js.Syntax::Node.sequence u756 => (ctor Option.none [String])
+    | Js.Syntax::Node.exprStmt u757 => (ctor Option.none [String])
+    | Js.Syntax::Node.blockStmt u758 => (ctor Option.none [String])
     | Js.Syntax::Node.emptyStmt => (ctor Option.none [String])
-    | Js.Syntax::Node.ifStmt u496 u497 u498 => (ctor Option.none [String])
-    | Js.Syntax::Node.whileStmt u499 u500 => (ctor Option.none [String])
-    | Js.Syntax::Node.doWhileStmt u501 u502 => (ctor Option.none [String])
-    | Js.Syntax::Node.forStmt u503 u504 u505 u506 => (ctor Option.none [String])
-    | Js.Syntax::Node.forInStmt u507 u508 u509 => (ctor Option.none [String])
-    | Js.Syntax::Node.returnStmt u510 => (ctor Option.none [String])
-    | Js.Syntax::Node.breakStmt u511 => (ctor Option.none [String])
-    | Js.Syntax::Node.continueStmt u512 => (ctor Option.none [String])
-    | Js.Syntax::Node.throwStmt u513 => (ctor Option.none [String])
-    | Js.Syntax::Node.tryStmt u514 u515 u516 u517 => (ctor Option.none [String])
-    | Js.Syntax::Node.switchStmt u518 u519 => (ctor Option.none [String])
-    | Js.Syntax::Node.labeledStmt u520 u521 => (ctor Option.none [String])
-    | Js.Syntax::Node.unsupported u522 => (ctor Option.none [String])))
+    | Js.Syntax::Node.ifStmt u759 u760 u761 => (ctor Option.none [String])
+    | Js.Syntax::Node.whileStmt u762 u763 => (ctor Option.none [String])
+    | Js.Syntax::Node.doWhileStmt u764 u765 => (ctor Option.none [String])
+    | Js.Syntax::Node.forStmt u766 u767 u768 u769 => (ctor Option.none [String])
+    | Js.Syntax::Node.forInStmt u770 u771 u772 => (ctor Option.none [String])
+    | Js.Syntax::Node.returnStmt u773 => (ctor Option.none [String])
+    | Js.Syntax::Node.breakStmt u774 => (ctor Option.none [String])
+    | Js.Syntax::Node.continueStmt u775 => (ctor Option.none [String])
+    | Js.Syntax::Node.throwStmt u776 => (ctor Option.none [String])
+    | Js.Syntax::Node.tryStmt u777 u778 u779 u780 => (ctor Option.none [String])
+    | Js.Syntax::Node.switchStmt u781 u782 => (ctor Option.none [String])
+    | Js.Syntax::Node.labeledStmt u783 u784 => (ctor Option.none [String])
+    | Js.Syntax::Node.unsupported u785 => (ctor Option.none [String])))
 }
 
 definition{
@@ -1476,9 +1826,9 @@ definition{
     | Js.Syntax::Node.binary op a b => (writesNoLocalFrom r script (cons a (cons b rest)))
     | Js.Syntax::Node.logical op a b => (writesNoLocalFrom r script (cons a (cons b rest)))
     | Js.Syntax::Node.conditional c a b => (writesNoLocalFrom r script (cons c (cons a (cons b rest))))
-    | Js.Syntax::Node.assign u523 u524 u525 => false
-    | Js.Syntax::Node.update u526 u527 u528 => false
-    | Js.Syntax::Node.deleteProp u529 => false
+    | Js.Syntax::Node.assign u786 u787 u788 => false
+    | Js.Syntax::Node.update u789 u790 u791 => false
+    | Js.Syntax::Node.deleteProp u792 => false
     | Js.Syntax::Node.member o key => (writesNoLocalFrom r script (cons o rest))
     | Js.Syntax::Node.index o k => (writesNoLocalFrom r script (cons o (cons k rest)))
     | Js.Syntax::Node.call callee args => (writesNoLocalFrom r script (cons callee (appendNats args rest)))
@@ -1487,22 +1837,22 @@ definition{
     | Js.Syntax::Key.computed kn => (cons kn rest)))))
     | Js.Syntax::Node.construct callee args => (writesNoLocalFrom r script (cons callee (appendNats args rest)))
     | Js.Syntax::Node.sequence ids => (writesNoLocalFrom r script (appendNats ids rest))
-    | Js.Syntax::Node.exprStmt u530 => false
-    | Js.Syntax::Node.blockStmt u531 => false
+    | Js.Syntax::Node.exprStmt u793 => false
+    | Js.Syntax::Node.blockStmt u794 => false
     | Js.Syntax::Node.emptyStmt => false
-    | Js.Syntax::Node.ifStmt u532 u533 u534 => false
-    | Js.Syntax::Node.whileStmt u535 u536 => false
-    | Js.Syntax::Node.doWhileStmt u537 u538 => false
-    | Js.Syntax::Node.forStmt u539 u540 u541 u542 => false
-    | Js.Syntax::Node.forInStmt u543 u544 u545 => false
-    | Js.Syntax::Node.returnStmt u546 => false
-    | Js.Syntax::Node.breakStmt u547 => false
-    | Js.Syntax::Node.continueStmt u548 => false
-    | Js.Syntax::Node.throwStmt u549 => false
-    | Js.Syntax::Node.tryStmt u550 u551 u552 u553 => false
-    | Js.Syntax::Node.switchStmt u554 u555 => false
-    | Js.Syntax::Node.labeledStmt u556 u557 => false
-    | Js.Syntax::Node.unsupported u558 => false)))),
+    | Js.Syntax::Node.ifStmt u795 u796 u797 => false
+    | Js.Syntax::Node.whileStmt u798 u799 => false
+    | Js.Syntax::Node.doWhileStmt u800 u801 => false
+    | Js.Syntax::Node.forStmt u802 u803 u804 u805 => false
+    | Js.Syntax::Node.forInStmt u806 u807 u808 => false
+    | Js.Syntax::Node.returnStmt u809 => false
+    | Js.Syntax::Node.breakStmt u810 => false
+    | Js.Syntax::Node.continueStmt u811 => false
+    | Js.Syntax::Node.throwStmt u812 => false
+    | Js.Syntax::Node.tryStmt u813 u814 u815 u816 => false
+    | Js.Syntax::Node.switchStmt u817 u818 => false
+    | Js.Syntax::Node.labeledStmt u819 u820 => false
+    | Js.Syntax::Node.unsupported u821 => false)))),
   recursive_argument: fuel
 }
 
@@ -1598,36 +1948,36 @@ definition{
     | Js.Syntax::Node.typeofGlobal x0 => true
     | Js.Syntax::Node.arrayLit x0 => true
     | Js.Syntax::Node.objectLit x0 => true
-    | Js.Syntax::Node.functionLit u559 => false
+    | Js.Syntax::Node.functionLit u822 => false
     | Js.Syntax::Node.unary x0 x1 => true
     | Js.Syntax::Node.binary x0 x1 x2 => true
-    | Js.Syntax::Node.logical u560 u561 u562 => false
-    | Js.Syntax::Node.conditional u563 u564 u565 => false
-    | Js.Syntax::Node.assign u566 u567 u568 => false
-    | Js.Syntax::Node.update u569 u570 u571 => false
-    | Js.Syntax::Node.deleteProp u572 => false
+    | Js.Syntax::Node.logical u823 u824 u825 => false
+    | Js.Syntax::Node.conditional u826 u827 u828 => false
+    | Js.Syntax::Node.assign u829 u830 u831 => false
+    | Js.Syntax::Node.update u832 u833 u834 => false
+    | Js.Syntax::Node.deleteProp u835 => false
     | Js.Syntax::Node.member x0 x1 => true
     | Js.Syntax::Node.index x0 x1 => true
     | Js.Syntax::Node.call x0 x1 => true
     | Js.Syntax::Node.callMember x0 x1 x2 => true
     | Js.Syntax::Node.construct x0 x1 => true
-    | Js.Syntax::Node.sequence u573 => false
-    | Js.Syntax::Node.exprStmt u574 => false
-    | Js.Syntax::Node.blockStmt u575 => false
+    | Js.Syntax::Node.sequence u836 => false
+    | Js.Syntax::Node.exprStmt u837 => false
+    | Js.Syntax::Node.blockStmt u838 => false
     | Js.Syntax::Node.emptyStmt => false
-    | Js.Syntax::Node.ifStmt u576 u577 u578 => false
-    | Js.Syntax::Node.whileStmt u579 u580 => false
-    | Js.Syntax::Node.doWhileStmt u581 u582 => false
-    | Js.Syntax::Node.forStmt u583 u584 u585 u586 => false
-    | Js.Syntax::Node.forInStmt u587 u588 u589 => false
-    | Js.Syntax::Node.returnStmt u590 => false
-    | Js.Syntax::Node.breakStmt u591 => false
-    | Js.Syntax::Node.continueStmt u592 => false
-    | Js.Syntax::Node.throwStmt u593 => false
-    | Js.Syntax::Node.tryStmt u594 u595 u596 u597 => false
-    | Js.Syntax::Node.switchStmt u598 u599 => false
-    | Js.Syntax::Node.labeledStmt u600 u601 => false
-    | Js.Syntax::Node.unsupported u602 => false))
+    | Js.Syntax::Node.ifStmt u839 u840 u841 => false
+    | Js.Syntax::Node.whileStmt u842 u843 => false
+    | Js.Syntax::Node.doWhileStmt u844 u845 => false
+    | Js.Syntax::Node.forStmt u846 u847 u848 u849 => false
+    | Js.Syntax::Node.forInStmt u850 u851 u852 => false
+    | Js.Syntax::Node.returnStmt u853 => false
+    | Js.Syntax::Node.breakStmt u854 => false
+    | Js.Syntax::Node.continueStmt u855 => false
+    | Js.Syntax::Node.throwStmt u856 => false
+    | Js.Syntax::Node.tryStmt u857 u858 u859 u860 => false
+    | Js.Syntax::Node.switchStmt u861 u862 => false
+    | Js.Syntax::Node.labeledStmt u863 u864 => false
+    | Js.Syntax::Node.unsupported u865 => false))
 }
 
 definition{
@@ -1677,13 +2027,23 @@ definition{
     | Js.Syntax::Node.boolLit b => (assign st (place dest) (ctor UorXCore.Syntax::Rvalue.value (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.boolean b))))
     | Js.Syntax::Node.nullLit => (assign st (place dest) (ctor UorXCore.Syntax::Rvalue.value (ctor UorXCore.Syntax::Operand.value (nullValue))))
     | Js.Syntax::Node.thisLit => (assign st (place dest) (ctor UorXCore.Syntax::Rvalue.value (ctor UorXCore.Syntax::Operand.local 2)))
-    | Js.Syntax::Node.read rf => (readLoc st stack (refLoc script rf) dest)
+    | Js.Syntax::Node.read rf => (match (readConstant rf)
+    | Option.none => (readLoc st stack (refLoc script rf) dest)
+    | Option.some v => (assign st (place dest) (ctor UorXCore.Syntax::Rvalue.value (ctor UorXCore.Syntax::Operand.value v))))
     | Js.Syntax::Node.typeofGlobal name => (nativeHere st "js.typeofGlobal" (cons (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.text name)) (nil UorXCore.Syntax::Operand)) (place dest))
     | Js.Syntax::Node.arrayLit ids => (let k : Nat := (countNats ids); (let start : Nat := (project st nextTemp); (let direct : (List Bool) := (directOf script fn ids); (let s1 : LState := (go r script ns fn stack (ctor Task.exprs ids start direct) (temps st k)); (nativeHere s1 "js.makeArray" (listOperands script fn ids start direct) (place dest))))))
     | Js.Syntax::Node.objectLit props => (let k : Nat := (countProps props); (let start : Nat := (project st nextTemp); (let s1 : LState := (go r script ns fn stack (ctor Task.props props start) (temps st k)); (nativeHere s1 "js.makeObject" (propOperands props start) (place dest)))))
     | Js.Syntax::Node.functionLit index => (makeClosure st script ns index dest)
-    | Js.Syntax::Node.unary op a => (let ta : Nat := (project st nextTemp); (let s1 : LState := (if (isQuiet script fn a) then (temps st 1) else (go r script ns fn stack (ctor Task.expr a ta) (temps st 1))); (native s1 stack (unaryName op) (cons (operandOr script fn a ta) (nil UorXCore.Syntax::Operand)) dest)))
-    | Js.Syntax::Node.binary op a b => (let ta : Nat := (project st nextTemp); (let tb : Nat := ((project st nextTemp) + 1); (let aDirect : Bool := ((isQuiet script fn a) && (writesNoLocal script (cons b (nil Nat)))); (let s1 : LState := (if aDirect then (temps st 2) else (go r script ns fn stack (ctor Task.expr a ta) (temps st 2))); (let s2 : LState := (if (isQuiet script fn b) then s1 else (go r script ns fn stack (ctor Task.expr b tb) s1)); (binaryInto s2 stack op (if aDirect then (operandOr script fn a ta) else (ctor UorXCore.Syntax::Operand.local ta)) (operandOr script fn b tb) (isNumberNode script a) (isNumberNode script b) dest))))))
+    | Js.Syntax::Node.unary op a => (let ta : Nat := (project st nextTemp); (let s1 : LState := (if (isQuiet script fn a) then (temps st 1) else (go r script ns fn stack (ctor Task.expr a ta) (temps st 1))); (let operand : (List UorXCore.Syntax::Operand) := (cons (operandOr script fn a ta) (nil UorXCore.Syntax::Operand)); (match op
+    | Js.Syntax::UnaryOp.neg => (native s1 stack (unaryName op) operand dest)
+    | Js.Syntax::UnaryOp.plus => (native s1 stack (unaryName op) operand dest)
+    | Js.Syntax::UnaryOp.logicalNot => (nativeHere s1 (unaryName op) operand (place dest))
+    | Js.Syntax::UnaryOp.bitNot => (native s1 stack (unaryName op) operand dest)
+    | Js.Syntax::UnaryOp.typeOf => (nativeHere s1 (unaryName op) operand (place dest))
+    | Js.Syntax::UnaryOp.void => (assign s1 (place dest) (ctor UorXCore.Syntax::Rvalue.value (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.unit))))))))
+    | Js.Syntax::Node.binary op a b => (match (if (isStrict op) then (typeofTest script fn a b) else (ctor Option.none [KindTest]))
+    | Option.none => (let ta : Nat := (project st nextTemp); (let tb : Nat := ((project st nextTemp) + 1); (let aDirect : Bool := ((isQuiet script fn a) && (writesNoLocal script (cons b (nil Nat)))); (let s1 : LState := (if aDirect then (temps st 2) else (go r script ns fn stack (ctor Task.expr a ta) (temps st 2))); (let s2 : LState := (if (isQuiet script fn b) then s1 else (go r script ns fn stack (ctor Task.expr b tb) s1)); (let ao : UorXCore.Syntax::Operand := (if aDirect then (operandOr script fn a ta) else (ctor UorXCore.Syntax::Operand.local ta)); (let bo : UorXCore.Syntax::Operand := (operandOr script fn b tb); (if (isStrict op) then (strictInto s2 stack op ao bo (isUndefinedNode script a) (isUndefinedNode script b) ((isOtherConstant script a) || (isOtherConstant script b)) (isNumberNode script a) (isNumberNode script b) dest) else (binaryInto s2 stack op ao bo (isNumberNode script a) (isNumberNode script b) dest)))))))))
+    | Option.some test => (kindIs st op (project test operand) (project test kind) dest))
     | Js.Syntax::Node.logical op a b => (let tt : Nat := (project st nextTemp); (let s1 : LState := (go r script ns fn stack (ctor Task.expr a dest) (temps st 1)); (let bRight : Nat := (project s1 nextBlock); (let bJoin : Nat := ((project s1 nextBlock) + 1); (let s3 : LState := (match op
     | Js.Syntax::LogicalOp.conjunction => (branchTruthy (blocks s1 2) script a (ctor UorXCore.Syntax::Operand.local dest) tt bRight bJoin)
     | Js.Syntax::LogicalOp.disjunction => (branchTruthy (blocks s1 2) script a (ctor UorXCore.Syntax::Operand.local dest) tt bJoin bRight)
@@ -1700,13 +2060,13 @@ definition{
     | Loc.place p => (let s3 : LState := (assign s2 p (ctor UorXCore.Syntax::Rvalue.floatBinary (Js.Constants::exponentBits) (Js.Constants::fractionBits) (match op
     | Js.Syntax::UpdateOp.increment => (ctor UorXCore.Syntax::BinOp.add)
     | Js.Syntax::UpdateOp.decrement => (ctor UorXCore.Syntax::BinOp.sub)) (ctor UorXCore.Syntax::Operand.local told) (ctor UorXCore.Syntax::Operand.value (numberValue (Js.Constants::oneBits))))); (assign s3 (place dest) (ctor UorXCore.Syntax::Rvalue.value (readOf (if prefix then p else (place told))))))
-    | Loc.global u62 => (let s3 : LState := (assign s2 (place tnew) (ctor UorXCore.Syntax::Rvalue.floatBinary (Js.Constants::exponentBits) (Js.Constants::fractionBits) (match op
+    | Loc.global u64 => (let s3 : LState := (assign s2 (place tnew) (ctor UorXCore.Syntax::Rvalue.floatBinary (Js.Constants::exponentBits) (Js.Constants::fractionBits) (match op
     | Js.Syntax::UpdateOp.increment => (ctor UorXCore.Syntax::BinOp.add)
     | Js.Syntax::UpdateOp.decrement => (ctor UorXCore.Syntax::BinOp.sub)) (ctor UorXCore.Syntax::Operand.local told) (ctor UorXCore.Syntax::Operand.value (numberValue (Js.Constants::oneBits))))); (let s4 : LState := (writeLoc s3 stack loc tnew); (assign s4 (place dest) (ctor UorXCore.Syntax::Rvalue.value (ctor UorXCore.Syntax::Operand.local (if prefix then tnew else told))))))
-    | Loc.property u63 u64 => (let s3 : LState := (assign s2 (place tnew) (ctor UorXCore.Syntax::Rvalue.floatBinary (Js.Constants::exponentBits) (Js.Constants::fractionBits) (match op
+    | Loc.property u65 u66 => (let s3 : LState := (assign s2 (place tnew) (ctor UorXCore.Syntax::Rvalue.floatBinary (Js.Constants::exponentBits) (Js.Constants::fractionBits) (match op
     | Js.Syntax::UpdateOp.increment => (ctor UorXCore.Syntax::BinOp.add)
     | Js.Syntax::UpdateOp.decrement => (ctor UorXCore.Syntax::BinOp.sub)) (ctor UorXCore.Syntax::Operand.local told) (ctor UorXCore.Syntax::Operand.value (numberValue (Js.Constants::oneBits))))); (let s4 : LState := (writeLoc s3 stack loc tnew); (assign s4 (place dest) (ctor UorXCore.Syntax::Rvalue.value (ctor UorXCore.Syntax::Operand.local (if prefix then tnew else told))))))
-    | Loc.invalid u65 => (let s3 : LState := (assign s2 (place tnew) (ctor UorXCore.Syntax::Rvalue.floatBinary (Js.Constants::exponentBits) (Js.Constants::fractionBits) (match op
+    | Loc.invalid u67 => (let s3 : LState := (assign s2 (place tnew) (ctor UorXCore.Syntax::Rvalue.floatBinary (Js.Constants::exponentBits) (Js.Constants::fractionBits) (match op
     | Js.Syntax::UpdateOp.increment => (ctor UorXCore.Syntax::BinOp.add)
     | Js.Syntax::UpdateOp.decrement => (ctor UorXCore.Syntax::BinOp.sub)) (ctor UorXCore.Syntax::Operand.local told) (ctor UorXCore.Syntax::Operand.value (numberValue (Js.Constants::oneBits))))); (let s4 : LState := (writeLoc s3 stack loc tnew); (assign s4 (place dest) (ctor UorXCore.Syntax::Rvalue.value (ctor UorXCore.Syntax::Operand.local (if prefix then tnew else told)))))))))))))
     | Js.Syntax::Node.deleteProp target => (let loc : Loc := (targetLoc script target st); (let sp : LState := (go r script ns fn stack (ctor Task.prepare target) st); (match loc
@@ -1728,21 +2088,21 @@ definition{
     | Js.Syntax::Key.computed kn => (ctor UorXCore.Syntax::Operand.local tk)); (let s3 : LState := (quietNative s2 stack "js.getMethod" (cons oOp (cons keyOp (nil UorXCore.Syntax::Operand))) tf); (let s4 : LState := (go r script ns fn stack (ctor Task.exprs args start direct) s3); (let ta : Nat := (project s4 nextTemp); (let argOps : (List UorXCore.Syntax::Operand) := (listOperands script fn args start direct); (let c1 : LState := (assign (temps s4 1) (place ta) (ctor UorXCore.Syntax::Rvalue.aggregate (ctor UorXCore.Syntax::Agg.tuple) argOps)); (let bCall : Nat := (project c1 nextBlock); (let bOther : Nat := ((project c1 nextBlock) + 1); (let c2 : LState := (sealOpen (blocks c1 2) (ctor UorXCore.Syntax::Terminator.whenKind (cons (ctor UorXCore.Syntax::Operand.local tf) (nil UorXCore.Syntax::Operand)) (UorXCore.Syntax::closureKind) bCall bOther) bOther); (let c3 : LState := (jumpOpen (nativeOrRaise c2 stack "js.callTarget" (cons (ctor UorXCore.Syntax::Operand.local tf) (nil UorXCore.Syntax::Operand)) (place tf)) bCall bCall); (callHere c3 stack (ctor UorXCore.Syntax::Callee.value (ctor UorXCore.Syntax::Operand.local tf)) (cons oOp (cons (ctor UorXCore.Syntax::Operand.local ta) argOps)) (place dest)))))))))))))))))))))))
     | Js.Syntax::Node.construct callee args => (let tf : Nat := (project st nextTemp); (let tobj : Nat := ((project st nextTemp) + 1); (let tr : Nat := ((project st nextTemp) + 2); (let k : Nat := (countNats args); (let start : Nat := ((project st nextTemp) + 3); (let s1 : LState := (go r script ns fn stack (ctor Task.expr callee tf) (temps st (k + 3))); (let direct : (List Bool) := (directOf script fn args); (let s2 : LState := (go r script ns fn stack (ctor Task.exprs args start direct) s1); (let s3 : LState := (nativeOrRaise s2 stack "js.constructThis" (cons (ctor UorXCore.Syntax::Operand.local tf) (nil UorXCore.Syntax::Operand)) (place tobj)); (let ta : Nat := (project s3 nextTemp); (let argOps : (List UorXCore.Syntax::Operand) := (listOperands script fn args start direct); (let s5 : LState := (assign (temps s3 1) (place ta) (ctor UorXCore.Syntax::Rvalue.aggregate (ctor UorXCore.Syntax::Agg.tuple) argOps)); (let s6 : LState := (callHere s5 stack (ctor UorXCore.Syntax::Callee.value (callField (ctor UorXCore.Syntax::Operand.local tf))) (cons (ctor UorXCore.Syntax::Operand.local tobj) (cons (ctor UorXCore.Syntax::Operand.local ta) argOps)) (place tr)); (nativeHere s6 "js.constructResult" (cons (ctor UorXCore.Syntax::Operand.local tr) (cons (ctor UorXCore.Syntax::Operand.local tobj) (nil UorXCore.Syntax::Operand))) (place dest)))))))))))))))
     | Js.Syntax::Node.sequence ids => (go r script ns fn stack (ctor Task.each ids dest true) st)
-    | Js.Syntax::Node.exprStmt u70 => (other st "a statement in expression position")
-    | Js.Syntax::Node.blockStmt u71 => (other st "a statement in expression position")
+    | Js.Syntax::Node.exprStmt u72 => (other st "a statement in expression position")
+    | Js.Syntax::Node.blockStmt u73 => (other st "a statement in expression position")
     | Js.Syntax::Node.emptyStmt => (other st "a statement in expression position")
-    | Js.Syntax::Node.ifStmt u72 u73 u74 => (other st "a statement in expression position")
-    | Js.Syntax::Node.whileStmt u75 u76 => (other st "a statement in expression position")
-    | Js.Syntax::Node.doWhileStmt u77 u78 => (other st "a statement in expression position")
-    | Js.Syntax::Node.forStmt u79 u80 u81 u82 => (other st "a statement in expression position")
-    | Js.Syntax::Node.forInStmt u83 u84 u85 => (other st "a statement in expression position")
-    | Js.Syntax::Node.returnStmt u86 => (other st "a statement in expression position")
-    | Js.Syntax::Node.breakStmt u87 => (other st "a statement in expression position")
-    | Js.Syntax::Node.continueStmt u88 => (other st "a statement in expression position")
-    | Js.Syntax::Node.throwStmt u89 => (other st "a statement in expression position")
-    | Js.Syntax::Node.tryStmt u90 u91 u92 u93 => (other st "a statement in expression position")
-    | Js.Syntax::Node.switchStmt u94 u95 => (other st "a statement in expression position")
-    | Js.Syntax::Node.labeledStmt u96 u97 => (other st "a statement in expression position")
+    | Js.Syntax::Node.ifStmt u74 u75 u76 => (other st "a statement in expression position")
+    | Js.Syntax::Node.whileStmt u77 u78 => (other st "a statement in expression position")
+    | Js.Syntax::Node.doWhileStmt u79 u80 => (other st "a statement in expression position")
+    | Js.Syntax::Node.forStmt u81 u82 u83 u84 => (other st "a statement in expression position")
+    | Js.Syntax::Node.forInStmt u85 u86 u87 => (other st "a statement in expression position")
+    | Js.Syntax::Node.returnStmt u88 => (other st "a statement in expression position")
+    | Js.Syntax::Node.breakStmt u89 => (other st "a statement in expression position")
+    | Js.Syntax::Node.continueStmt u90 => (other st "a statement in expression position")
+    | Js.Syntax::Node.throwStmt u91 => (other st "a statement in expression position")
+    | Js.Syntax::Node.tryStmt u92 u93 u94 u95 => (other st "a statement in expression position")
+    | Js.Syntax::Node.switchStmt u96 u97 => (other st "a statement in expression position")
+    | Js.Syntax::Node.labeledStmt u98 u99 => (other st "a statement in expression position")
     | Js.Syntax::Node.unsupported what => (other st what)))
     | Task.each ids dest used => (match ids
     | List.nil => st
@@ -1752,21 +2112,21 @@ definition{
     | Task.effect nid dest => (match (treeNode (project script nodes) nid)
     | Option.none => (other st "node index")
     | Option.some node => (match node
-    | Js.Syntax::Node.numberLit u98 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.textLit u99 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.stringLit u100 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.boolLit u101 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.numberLit u100 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.textLit u101 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.stringLit u102 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.boolLit u103 => (go r script ns fn stack (ctor Task.expr nid dest) st)
     | Js.Syntax::Node.nullLit => (go r script ns fn stack (ctor Task.expr nid dest) st)
     | Js.Syntax::Node.thisLit => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.read u102 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.typeofGlobal u103 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.arrayLit u104 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.objectLit u105 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.functionLit u106 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.unary u107 u108 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.binary u109 u110 u111 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.logical u112 u113 u114 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.conditional u115 u116 u117 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.read u104 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.typeofGlobal u105 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.arrayLit u106 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.objectLit u107 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.functionLit u108 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.unary u109 u110 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.binary u111 u112 u113 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.logical u114 u115 u116 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.conditional u117 u118 u119 => (go r script ns fn stack (ctor Task.expr nid dest) st)
     | Js.Syntax::Node.assign op target v => (let loc : Loc := (targetLoc script target st); (let sp : LState := (go r script ns fn stack (ctor Task.prepare target) st); (match (targetOwn script target)
     | Option.none => (match op
     | Option.none => (writeLoc (go r script ns fn stack (ctor Task.expr v dest) sp) stack loc dest)
@@ -1779,71 +2139,71 @@ definition{
     | Loc.place p => (let s3 : LState := (assign s2 p (ctor UorXCore.Syntax::Rvalue.floatBinary (Js.Constants::exponentBits) (Js.Constants::fractionBits) (match op
     | Js.Syntax::UpdateOp.increment => (ctor UorXCore.Syntax::BinOp.add)
     | Js.Syntax::UpdateOp.decrement => (ctor UorXCore.Syntax::BinOp.sub)) (ctor UorXCore.Syntax::Operand.local told) (ctor UorXCore.Syntax::Operand.value (numberValue (Js.Constants::oneBits))))); s3)
-    | Loc.global u66 => (let s3 : LState := (assign s2 (place tnew) (ctor UorXCore.Syntax::Rvalue.floatBinary (Js.Constants::exponentBits) (Js.Constants::fractionBits) (match op
+    | Loc.global u68 => (let s3 : LState := (assign s2 (place tnew) (ctor UorXCore.Syntax::Rvalue.floatBinary (Js.Constants::exponentBits) (Js.Constants::fractionBits) (match op
     | Js.Syntax::UpdateOp.increment => (ctor UorXCore.Syntax::BinOp.add)
     | Js.Syntax::UpdateOp.decrement => (ctor UorXCore.Syntax::BinOp.sub)) (ctor UorXCore.Syntax::Operand.local told) (ctor UorXCore.Syntax::Operand.value (numberValue (Js.Constants::oneBits))))); (let s4 : LState := (writeLoc s3 stack loc tnew); s4))
-    | Loc.property u67 u68 => (let s3 : LState := (assign s2 (place tnew) (ctor UorXCore.Syntax::Rvalue.floatBinary (Js.Constants::exponentBits) (Js.Constants::fractionBits) (match op
+    | Loc.property u69 u70 => (let s3 : LState := (assign s2 (place tnew) (ctor UorXCore.Syntax::Rvalue.floatBinary (Js.Constants::exponentBits) (Js.Constants::fractionBits) (match op
     | Js.Syntax::UpdateOp.increment => (ctor UorXCore.Syntax::BinOp.add)
     | Js.Syntax::UpdateOp.decrement => (ctor UorXCore.Syntax::BinOp.sub)) (ctor UorXCore.Syntax::Operand.local told) (ctor UorXCore.Syntax::Operand.value (numberValue (Js.Constants::oneBits))))); (let s4 : LState := (writeLoc s3 stack loc tnew); s4))
-    | Loc.invalid u69 => (let s3 : LState := (assign s2 (place tnew) (ctor UorXCore.Syntax::Rvalue.floatBinary (Js.Constants::exponentBits) (Js.Constants::fractionBits) (match op
+    | Loc.invalid u71 => (let s3 : LState := (assign s2 (place tnew) (ctor UorXCore.Syntax::Rvalue.floatBinary (Js.Constants::exponentBits) (Js.Constants::fractionBits) (match op
     | Js.Syntax::UpdateOp.increment => (ctor UorXCore.Syntax::BinOp.add)
     | Js.Syntax::UpdateOp.decrement => (ctor UorXCore.Syntax::BinOp.sub)) (ctor UorXCore.Syntax::Operand.local told) (ctor UorXCore.Syntax::Operand.value (numberValue (Js.Constants::oneBits))))); (let s4 : LState := (writeLoc s3 stack loc tnew); s4)))))))
     | Option.some n => (assign (numbersIn sp stack (cons n (nil Nat))) (place n) (ctor UorXCore.Syntax::Rvalue.floatBinary (Js.Constants::exponentBits) (Js.Constants::fractionBits) (match op
     | Js.Syntax::UpdateOp.increment => (ctor UorXCore.Syntax::BinOp.add)
     | Js.Syntax::UpdateOp.decrement => (ctor UorXCore.Syntax::BinOp.sub)) (ctor UorXCore.Syntax::Operand.local n) (ctor UorXCore.Syntax::Operand.value (numberValue (Js.Constants::oneBits))))))))
-    | Js.Syntax::Node.deleteProp u118 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.member u119 u120 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.index u121 u122 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.call u123 u124 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.callMember u125 u126 u127 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.construct u128 u129 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.deleteProp u120 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.member u121 u122 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.index u123 u124 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.call u125 u126 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.callMember u127 u128 u129 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.construct u130 u131 => (go r script ns fn stack (ctor Task.expr nid dest) st)
     | Js.Syntax::Node.sequence ids => (go r script ns fn stack (ctor Task.each ids dest false) st)
-    | Js.Syntax::Node.exprStmt u130 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.blockStmt u131 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.exprStmt u132 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.blockStmt u133 => (go r script ns fn stack (ctor Task.expr nid dest) st)
     | Js.Syntax::Node.emptyStmt => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.ifStmt u132 u133 u134 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.whileStmt u135 u136 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.doWhileStmt u137 u138 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.forStmt u139 u140 u141 u142 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.forInStmt u143 u144 u145 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.returnStmt u146 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.breakStmt u147 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.continueStmt u148 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.throwStmt u149 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.tryStmt u150 u151 u152 u153 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.switchStmt u154 u155 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.labeledStmt u156 u157 => (go r script ns fn stack (ctor Task.expr nid dest) st)
-    | Js.Syntax::Node.unsupported u158 => (go r script ns fn stack (ctor Task.expr nid dest) st)))
+    | Js.Syntax::Node.ifStmt u134 u135 u136 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.whileStmt u137 u138 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.doWhileStmt u139 u140 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.forStmt u141 u142 u143 u144 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.forInStmt u145 u146 u147 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.returnStmt u148 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.breakStmt u149 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.continueStmt u150 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.throwStmt u151 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.tryStmt u152 u153 u154 u155 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.switchStmt u156 u157 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.labeledStmt u158 u159 => (go r script ns fn stack (ctor Task.expr nid dest) st)
+    | Js.Syntax::Node.unsupported u160 => (go r script ns fn stack (ctor Task.expr nid dest) st)))
     | Task.exprs ids start direct => (match ids
     | List.nil => st
     | List.cons h t => (go r script ns fn stack (ctor Task.exprs t (start + 1) (tailOf direct)) (if (headOr direct) then st else (go r script ns fn stack (ctor Task.expr h start) st))))
     | Task.stmt nid labels => (match (treeNode (project script nodes) nid)
     | Option.none => (other st "node index")
     | Option.some node => (match node
-    | Js.Syntax::Node.numberLit u159 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
-    | Js.Syntax::Node.textLit u160 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
-    | Js.Syntax::Node.stringLit u161 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
-    | Js.Syntax::Node.boolLit u162 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
+    | Js.Syntax::Node.numberLit u161 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
+    | Js.Syntax::Node.textLit u162 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
+    | Js.Syntax::Node.stringLit u163 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
+    | Js.Syntax::Node.boolLit u164 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
     | Js.Syntax::Node.nullLit => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
     | Js.Syntax::Node.thisLit => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
-    | Js.Syntax::Node.read u163 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
-    | Js.Syntax::Node.typeofGlobal u164 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
-    | Js.Syntax::Node.arrayLit u165 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
-    | Js.Syntax::Node.objectLit u166 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
-    | Js.Syntax::Node.functionLit u167 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
-    | Js.Syntax::Node.unary u168 u169 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
-    | Js.Syntax::Node.binary u170 u171 u172 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
-    | Js.Syntax::Node.logical u173 u174 u175 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
-    | Js.Syntax::Node.conditional u176 u177 u178 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
-    | Js.Syntax::Node.assign u179 u180 u181 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
-    | Js.Syntax::Node.update u182 u183 u184 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
-    | Js.Syntax::Node.deleteProp u185 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
-    | Js.Syntax::Node.member u186 u187 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
-    | Js.Syntax::Node.index u188 u189 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
-    | Js.Syntax::Node.call u190 u191 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
-    | Js.Syntax::Node.callMember u192 u193 u194 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
-    | Js.Syntax::Node.construct u195 u196 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
-    | Js.Syntax::Node.sequence u197 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
+    | Js.Syntax::Node.read u165 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
+    | Js.Syntax::Node.typeofGlobal u166 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
+    | Js.Syntax::Node.arrayLit u167 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
+    | Js.Syntax::Node.objectLit u168 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
+    | Js.Syntax::Node.functionLit u169 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
+    | Js.Syntax::Node.unary u170 u171 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
+    | Js.Syntax::Node.binary u172 u173 u174 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
+    | Js.Syntax::Node.logical u175 u176 u177 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
+    | Js.Syntax::Node.conditional u178 u179 u180 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
+    | Js.Syntax::Node.assign u181 u182 u183 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
+    | Js.Syntax::Node.update u184 u185 u186 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
+    | Js.Syntax::Node.deleteProp u187 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
+    | Js.Syntax::Node.member u188 u189 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
+    | Js.Syntax::Node.index u190 u191 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
+    | Js.Syntax::Node.call u192 u193 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
+    | Js.Syntax::Node.callMember u194 u195 u196 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
+    | Js.Syntax::Node.construct u197 u198 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
+    | Js.Syntax::Node.sequence u199 => (go r script ns fn stack (ctor Task.expr nid (project st nextTemp)) (temps st 1))
     | Js.Syntax::Node.exprStmt e => (go r script ns fn stack (ctor Task.effect e (project st nextTemp)) (temps st 1))
     | Js.Syntax::Node.blockStmt ids => (go r script ns fn stack (ctor Task.stmts ids) st)
     | Js.Syntax::Node.emptyStmt => st
@@ -1994,6 +2354,53 @@ definition{
 }
 
 definition{
+  name: finalTarget,
+  parameters: [fuel : Nat, tree : BlockTree, j : Nat],
+  result: Nat,
+  body: (match fuel
+    | Nat.zero => j
+    | Nat.succ r => (let blk : UorXCore.Syntax::Block := (getBlock tree j); (match (project blk statements)
+    | List.nil => (match (project blk terminator)
+    | UorXCore.Syntax::Terminator.jump k => (finalTarget r tree k)
+    | UorXCore.Syntax::Terminator.switch u866 u867 u868 => j
+    | UorXCore.Syntax::Terminator.whenKind u869 u870 u871 u872 => j
+    | UorXCore.Syntax::Terminator.exit => j
+    | UorXCore.Syntax::Terminator.unreachable => j
+    | UorXCore.Syntax::Terminator.call u873 => j
+    | UorXCore.Syntax::Terminator.check u874 u875 u876 u877 => j
+    | UorXCore.Syntax::Terminator.raise u878 => j
+    | UorXCore.Syntax::Terminator.other u879 u880 => j)
+    | List.cons h t => j))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: retargetArms,
+  parameters: [fuel : Nat, tree : BlockTree, arms : (List UorXCore.Syntax::Arm)],
+  result: (List UorXCore.Syntax::Arm),
+  body: (match arms
+    | List.nil => (nil UorXCore.Syntax::Arm)
+    | List.cons a t => (cons (record UorXCore.Syntax::Arm {value := (project a value), target := (finalTarget fuel tree (project a target))}) (retargetArms fuel tree t))),
+  recursive_argument: arms
+}
+
+definition{
+  name: retarget,
+  parameters: [fuel : Nat, tree : BlockTree, term : UorXCore.Syntax::Terminator],
+  result: UorXCore.Syntax::Terminator,
+  body: (match term
+    | UorXCore.Syntax::Terminator.jump j => (ctor UorXCore.Syntax::Terminator.jump (finalTarget fuel tree j))
+    | UorXCore.Syntax::Terminator.switch op arms otherwise => (ctor UorXCore.Syntax::Terminator.switch op (retargetArms fuel tree arms) (finalTarget fuel tree otherwise))
+    | UorXCore.Syntax::Terminator.whenKind ops kind yes no => (ctor UorXCore.Syntax::Terminator.whenKind ops kind (finalTarget fuel tree yes) (finalTarget fuel tree no))
+    | UorXCore.Syntax::Terminator.exit => term
+    | UorXCore.Syntax::Terminator.unreachable => term
+    | UorXCore.Syntax::Terminator.call u881 => term
+    | UorXCore.Syntax::Terminator.check u882 u883 u884 u885 => term
+    | UorXCore.Syntax::Terminator.raise u886 => term
+    | UorXCore.Syntax::Terminator.other u887 u888 => term)
+}
+
+definition{
   name: appendStatements,
   parameters: [front : (List UorXCore.Syntax::Statement), back : (List UorXCore.Syntax::Statement)],
   result: (List UorXCore.Syntax::Statement),
@@ -2005,41 +2412,41 @@ definition{
 
 definition{
   name: threadBlock,
-  parameters: [tree : BlockTree, b : UorXCore.Syntax::Block],
+  parameters: [fuel : Nat, tree : BlockTree, b : UorXCore.Syntax::Block],
   result: UorXCore.Syntax::Block,
   body: (match (project b terminator)
-    | UorXCore.Syntax::Terminator.jump j => (let next : UorXCore.Syntax::Block := (getBlock tree j); (match (project next terminator)
-    | UorXCore.Syntax::Terminator.jump u607 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (project next terminator), catch := (project b catch)})
-    | UorXCore.Syntax::Terminator.switch u608 u609 u610 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (project next terminator), catch := (project b catch)})
-    | UorXCore.Syntax::Terminator.whenKind u611 u612 u613 u614 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (project next terminator), catch := (project b catch)})
-    | UorXCore.Syntax::Terminator.exit => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (project next terminator), catch := (project b catch)})
-    | UorXCore.Syntax::Terminator.unreachable => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (project next terminator), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.jump j => (let next : UorXCore.Syntax::Block := (getBlock tree (finalTarget fuel tree j)); (match (project next terminator)
+    | UorXCore.Syntax::Terminator.jump u893 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.switch u894 u895 u896 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.whenKind u897 u898 u899 u900 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.exit => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.unreachable => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
     | UorXCore.Syntax::Terminator.call c => (match (project c callee)
-    | UorXCore.Syntax::Callee.body u603 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (project next terminator), catch := (project b catch)})
-    | UorXCore.Syntax::Callee.value u604 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (project next terminator), catch := (project b catch)})
-    | UorXCore.Syntax::Callee.bound u605 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (project next terminator), catch := (project b catch)})
-    | UorXCore.Syntax::Callee.native name => b
-    | UorXCore.Syntax::Callee.host u606 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (project next terminator), catch := (project b catch)}))
-    | UorXCore.Syntax::Terminator.check u615 u616 u617 u618 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (project next terminator), catch := (project b catch)})
-    | UorXCore.Syntax::Terminator.raise u619 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (project next terminator), catch := (project b catch)})
-    | UorXCore.Syntax::Terminator.other u620 u621 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (project next terminator), catch := (project b catch)})))
-    | UorXCore.Syntax::Terminator.switch u622 u623 u624 => b
-    | UorXCore.Syntax::Terminator.whenKind u625 u626 u627 u628 => b
-    | UorXCore.Syntax::Terminator.exit => b
-    | UorXCore.Syntax::Terminator.unreachable => b
-    | UorXCore.Syntax::Terminator.call u629 => b
-    | UorXCore.Syntax::Terminator.check u630 u631 u632 u633 => b
-    | UorXCore.Syntax::Terminator.raise u634 => b
-    | UorXCore.Syntax::Terminator.other u635 u636 => b)
+    | UorXCore.Syntax::Callee.body u889 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Callee.value u890 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Callee.bound u891 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Callee.native name => (record UorXCore.Syntax::Block {statements := (project b statements), terminator := (retarget fuel tree (project b terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Callee.host u892 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)}))
+    | UorXCore.Syntax::Terminator.check u901 u902 u903 u904 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.raise u905 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.other u906 u907 => (record UorXCore.Syntax::Block {statements := (appendStatements (project b statements) (project next statements)), terminator := (retarget fuel tree (project next terminator)), catch := (project b catch)})))
+    | UorXCore.Syntax::Terminator.switch u908 u909 u910 => (record UorXCore.Syntax::Block {statements := (project b statements), terminator := (retarget fuel tree (project b terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.whenKind u911 u912 u913 u914 => (record UorXCore.Syntax::Block {statements := (project b statements), terminator := (retarget fuel tree (project b terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.exit => (record UorXCore.Syntax::Block {statements := (project b statements), terminator := (retarget fuel tree (project b terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.unreachable => (record UorXCore.Syntax::Block {statements := (project b statements), terminator := (retarget fuel tree (project b terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.call u915 => (record UorXCore.Syntax::Block {statements := (project b statements), terminator := (retarget fuel tree (project b terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.check u916 u917 u918 u919 => (record UorXCore.Syntax::Block {statements := (project b statements), terminator := (retarget fuel tree (project b terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.raise u920 => (record UorXCore.Syntax::Block {statements := (project b statements), terminator := (retarget fuel tree (project b terminator)), catch := (project b catch)})
+    | UorXCore.Syntax::Terminator.other u921 u922 => (record UorXCore.Syntax::Block {statements := (project b statements), terminator := (retarget fuel tree (project b terminator)), catch := (project b catch)}))
 }
 
 definition{
   name: threadedBlocks,
-  parameters: [count : Nat, i : Nat, tree : BlockTree],
+  parameters: [count : Nat, i : Nat, tree : BlockTree, fuel : Nat],
   result: (List UorXCore.Syntax::Block),
   body: (match count
     | Nat.zero => (nil UorXCore.Syntax::Block)
-    | Nat.succ r => (cons (threadBlock tree (getBlock tree i)) (threadedBlocks r (i + 1) tree))),
+    | Nat.succ r => (cons (threadBlock fuel tree (getBlock tree i)) (threadedBlocks r (i + 1) tree fuel))),
   recursive_argument: count
 }
 
@@ -2047,7 +2454,7 @@ definition{
   name: assembleBlocks,
   parameters: [count : Nat, done : (List Emitted)],
   result: (List UorXCore.Syntax::Block),
-  body: (threadedBlocks count 0 (fillBlocks (project (blankTwin count count) smaller) done))
+  body: (threadedBlocks count 0 (fillBlocks (project (blankTwin count count) smaller) done) count)
 }
 
 definition{
