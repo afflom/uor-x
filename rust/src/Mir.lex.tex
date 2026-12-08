@@ -544,7 +544,9 @@ definition{
   name: signedOf,
   parameters: [bits : Nat, signed : Bool, repr : Nat],
   result: Signed,
-  body: (record Signed {negative := (match signed | Bool.true => ((UorXCore.Bits::signBit bits) <=? repr) | Bool.false => false), magnitude := (match signed | Bool.true => (if ((UorXCore.Bits::signBit bits) <=? repr) then (prim subtract (UorXCore.Bits::pow2 bits) repr : Nat) else repr) | Bool.false => repr)})
+  body: (match signed
+    | Bool.true => (if ((UorXCore.Bits::signBit bits) <=? repr) then (record Signed {negative := true, magnitude := (prim subtract (UorXCore.Bits::pow2 bits) repr : Nat)}) else (record Signed {negative := false, magnitude := repr}))
+    | Bool.false => (record Signed {negative := false, magnitude := repr}))
 }
 
 definition{
