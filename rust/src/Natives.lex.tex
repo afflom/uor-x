@@ -22,7 +22,7 @@ definition{
   result: UorXCore.Syntax::Body,
   body: (if (prim equal path "" : Bool) then (UorXCore.Eval::globalsBody) else (match (UorXCore.Eval::findBody (project program bodies) path)
     | Option.some found => found
-    | Option.none => (record UorXCore.Syntax::Body {path := path, arity := 0, locals := (nil UorXCore.Syntax::Ty), blocks := (nil UorXCore.Syntax::Block), entry := 0, tracked := (ctor Option.none [Bool])})))
+    | Option.none => (UorXCore.Eval::bodyOf path 0 (nil UorXCore.Syntax::Ty) (nil UorXCore.Syntax::Block) 0 (ctor Option.none [Bool]))))
 }
 
 definition{

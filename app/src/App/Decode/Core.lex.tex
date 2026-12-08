@@ -691,6 +691,25 @@ definition{
 }
 
 definition{
+  name: decodeAtCells,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (UorXCore.Syntax::Cells * Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(UorXCore.Syntax::Cells * Nat)])
+    | Nat.succ more => (match (prim index source offset : (Option UInt8))
+      | Option.none => (ctor Option.none [(UorXCore.Syntax::Cells * Nat)])
+      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 1) then (ctor Option.some [(UorXCore.Syntax::Cells * Nat)] ((ctor UorXCore.Syntax::Cells.empty), (offset + 1))) else (if (position =? 1) then (match (decodeAtValue source more (offset + 1))
+      | Option.none => (ctor Option.none [(UorXCore.Syntax::Cells * Nat)])
+      | Option.some r0 => (match (decodeAtCells source more (second r0))
+      | Option.none => (ctor Option.none [(UorXCore.Syntax::Cells * Nat)])
+      | Option.some r1 => (match (decodeAtCells source more (second r1))
+      | Option.none => (ctor Option.none [(UorXCore.Syntax::Cells * Nat)])
+      | Option.some r2 => (ctor Option.some [(UorXCore.Syntax::Cells * Nat)] ((ctor UorXCore.Syntax::Cells.node (first r0) (first r1) (first r2)), (second r2)))))) else (ctor Option.none [(UorXCore.Syntax::Cells * Nat)])))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
   name: decodeItemsListTy,
   parameters: [source : Bytes, fuel : Nat, offset : Nat, count : Nat],
   result: (Option ((List UorXCore.Syntax::Ty) * Nat)),
@@ -770,13 +789,15 @@ definition{
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Body * Nat)])
       | Option.some r1 => (match (decodeAtListTy source fuel (second r1))
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Body * Nat)])
-      | Option.some r2 => (match (decodeAtListBlock source fuel (second r2))
+      | Option.some r2 => (match (decodeAtCells source fuel (second r2))
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Body * Nat)])
-      | Option.some r3 => (match (App.Decode.Packed::natAt source (second r3))
+      | Option.some r3 => (match (decodeAtListBlock source fuel (second r3))
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Body * Nat)])
-      | Option.some r4 => (match (decodeAtOptionBool source fuel (second r4))
+      | Option.some r4 => (match (App.Decode.Packed::natAt source (second r4))
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Body * Nat)])
-      | Option.some r5 => (ctor Option.some [(UorXCore.Syntax::Body * Nat)] ((record UorXCore.Syntax::Body {path := (first r0), arity := (first r1), locals := (first r2), blocks := (first r3), entry := (first r4), tracked := (first r5)}), (second r5))))))))),
+      | Option.some r5 => (match (decodeAtOptionBool source fuel (second r5))
+      | Option.none => (ctor Option.none [(UorXCore.Syntax::Body * Nat)])
+      | Option.some r6 => (ctor Option.some [(UorXCore.Syntax::Body * Nat)] ((record UorXCore.Syntax::Body {path := (first r0), arity := (first r1), locals := (first r2), blank := (first r3), blocks := (first r4), entry := (first r5), tracked := (first r6)}), (second r6)))))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -865,25 +886,6 @@ definition{
       | Option.some r3 => (match (App.Decode.Packed::natAt source (second r3))
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Program * Nat)])
       | Option.some r4 => (ctor Option.some [(UorXCore.Syntax::Program * Nat)] ((record UorXCore.Syntax::Program {bodies := (first r0), dictionary := (first r1), pointerWidth := (first r2), bigEndian := (first r3), globals := (first r4)}), (second r4)))))))),
-  axioms: [Classical.choice, Quot.sound, propext]
-}
-
-definition{
-  name: decodeAtCells,
-  parameters: [source : Bytes, fuel : Nat, offset : Nat],
-  result: (Option (UorXCore.Syntax::Cells * Nat)),
-  body: (match fuel
-    | Nat.zero => (ctor Option.none [(UorXCore.Syntax::Cells * Nat)])
-    | Nat.succ more => (match (prim index source offset : (Option UInt8))
-      | Option.none => (ctor Option.none [(UorXCore.Syntax::Cells * Nat)])
-      | Option.some byte => (let position : Nat := (prim to_nat byte : Nat); (if (position <? 1) then (ctor Option.some [(UorXCore.Syntax::Cells * Nat)] ((ctor UorXCore.Syntax::Cells.empty), (offset + 1))) else (if (position =? 1) then (match (decodeAtValue source more (offset + 1))
-      | Option.none => (ctor Option.none [(UorXCore.Syntax::Cells * Nat)])
-      | Option.some r0 => (match (decodeAtCells source more (second r0))
-      | Option.none => (ctor Option.none [(UorXCore.Syntax::Cells * Nat)])
-      | Option.some r1 => (match (decodeAtCells source more (second r1))
-      | Option.none => (ctor Option.none [(UorXCore.Syntax::Cells * Nat)])
-      | Option.some r2 => (ctor Option.some [(UorXCore.Syntax::Cells * Nat)] ((ctor UorXCore.Syntax::Cells.node (first r0) (first r1) (first r2)), (second r2)))))) else (ctor Option.none [(UorXCore.Syntax::Cells * Nat)])))))),
-  recursive_argument: fuel,
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -1263,6 +1265,16 @@ definition{
 }
 
 definition{
+  name: decodeCells,
+  parameters: [source : Bytes],
+  result: (Option UorXCore.Syntax::Cells),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtCells source (size + 1) 0)
+    | Option.none => (ctor Option.none [UorXCore.Syntax::Cells])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXCore.Syntax::Cells] (first read)) else (ctor Option.none [UorXCore.Syntax::Cells])))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
   name: decodeBody,
   parameters: [source : Bytes],
   result: (Option UorXCore.Syntax::Body),
@@ -1289,16 +1301,6 @@ definition{
   body: (let size : Nat := (prim length source : Nat); (match (decodeAtProgram source (size + 1) 0)
     | Option.none => (ctor Option.none [UorXCore.Syntax::Program])
     | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXCore.Syntax::Program] (first read)) else (ctor Option.none [UorXCore.Syntax::Program])))),
-  axioms: [Classical.choice, Quot.sound, propext]
-}
-
-definition{
-  name: decodeCells,
-  parameters: [source : Bytes],
-  result: (Option UorXCore.Syntax::Cells),
-  body: (let size : Nat := (prim length source : Nat); (match (decodeAtCells source (size + 1) 0)
-    | Option.none => (ctor Option.none [UorXCore.Syntax::Cells])
-    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXCore.Syntax::Cells] (first read)) else (ctor Option.none [UorXCore.Syntax::Cells])))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 

@@ -3,6 +3,7 @@
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{Mir}
 \importmodule{UorXCore.Syntax}
+\importmodule{UorXCore.Eval}
 \title{-}
 \begin{semanticmodule}
 definition{
@@ -444,7 +445,7 @@ definition{
   name: bodyTo,
   parameters: [program : Mir::Program, b : Mir::Body],
   result: UorXCore.Syntax::Body,
-  body: (record UorXCore.Syntax::Body {path := (project b path), arity := (project b arity), locals := (tysTo (project b locals)), blocks := (blocksTo program (project b path) 0 (project b blocks)), entry := (project b entry), tracked := (project b tracked)})
+  body: (UorXCore.Eval::bodyOf (project b path) (project b arity) (tysTo (project b locals)) (blocksTo program (project b path) 0 (project b blocks)) (project b entry) (project b tracked))
 }
 
 definition{

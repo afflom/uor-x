@@ -1372,6 +1372,43 @@
     ]
    ]
   },
+  "UorXCore.Syntax::Cells": {
+   "constructors": [
+    [
+     "empty",
+     []
+    ],
+    [
+     "node",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Value"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Cells"
+       },
+       "arguments": []
+      },
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Cells"
+       },
+       "arguments": []
+      }
+     ]
+    ]
+   ]
+  },
   "UorXCore.Syntax::Body": {
    "fields": [
     [
@@ -1398,6 +1435,17 @@
        },
        "arguments": []
       }
+     }
+    ],
+    [
+     "blank",
+     {
+      "kind": "named",
+      "member": {
+       "module": "UorXCore.Syntax",
+       "name": "Cells"
+      },
+      "arguments": []
      }
     ],
     [
@@ -1494,43 +1542,6 @@
      {
       "kind": "nat"
      }
-    ]
-   ]
-  },
-  "UorXCore.Syntax::Cells": {
-   "constructors": [
-    [
-     "empty",
-     []
-    ],
-    [
-     "node",
-     [
-      {
-       "kind": "named",
-       "member": {
-        "module": "UorXCore.Syntax",
-        "name": "Value"
-       },
-       "arguments": []
-      },
-      {
-       "kind": "named",
-       "member": {
-        "module": "UorXCore.Syntax",
-        "name": "Cells"
-       },
-       "arguments": []
-      },
-      {
-       "kind": "named",
-       "member": {
-        "module": "UorXCore.Syntax",
-        "name": "Cells"
-       },
-       "arguments": []
-      }
-     ]
     ]
    ]
   },

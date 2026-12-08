@@ -869,6 +869,13 @@ definition{
 }
 
 definition{
+  name: bodyOf,
+  parameters: [path : String, arity : Nat, locals : (List Syntax::Ty), blocks : (List Syntax::Block), entry : Nat, tracked : (Option Bool)],
+  result: Syntax::Body,
+  body: (record Syntax::Body {path := path, arity := arity, locals := locals, blank := (blankCells (prim length locals : Nat)), blocks := blocks, entry := entry, tracked := tracked})
+}
+
+definition{
   name: placeValues,
   parameters: [cells : Syntax::Cells, values : (List Syntax::Value), index : Nat],
   result: Syntax::Cells,
@@ -1475,10 +1482,10 @@ definition{
 }
 
 definition{
-  name: localsSize,
+  name: blankFor,
   parameters: [callee : Syntax::Body, given : Nat],
-  result: Nat,
-  body: (let declared : Nat := (prim length (project callee locals) : Nat); (if (given <? declared) then declared else (given + 1)))
+  result: Syntax::Cells,
+  body: (if (given <? (prim length (project callee locals) : Nat)) then (project callee blank) else (blankCells (given + 1)))
 }
 
 definition{
@@ -1492,7 +1499,7 @@ definition{
   name: enterFrame,
   parameters: [callee : Syntax::Body, args : (List Syntax::Value), destination : Syntax::Place, target : (Option Nat), unwind : (Option Nat), onReturn : (Option String), context : (List Syntax::Value), caller : (Option Syntax::Span)],
   result: Syntax::Frame,
-  body: (frameFor callee (placeValues (blankCells (localsSize callee (countValues args))) args 1) destination target unwind onReturn context caller)
+  body: (frameFor callee (placeValues (blankFor callee (countValues args)) args 1) destination target unwind onReturn context caller)
 }
 
 inductive{
@@ -1813,7 +1820,7 @@ definition{
   result: Moved,
   body: (match (evalOperands store frame (project call context))
     | EvaluatedList.stop outcome => (ctor Moved.stop outcome)
-    | EvaluatedList.found context => (let given : Nat := (countValues front); (match (fillOperands store frame (project call args) (placeValues (blankCells (localsSize callee (given + (prim length (project call args) : Nat)))) front 1) (given + 1))
+    | EvaluatedList.found context => (let given : Nat := (countValues front); (match (fillOperands store frame (project call args) (placeValues (blankFor callee (given + (prim length (project call args) : Nat))) front 1) (given + 1))
       | Filled.stop outcome => (ctor Moved.stop outcome)
       | Filled.found cells => (let entered : Syntax::Frame := (frameFor callee cells (project call destination) (project call target) (project call unwind) (project call onReturn) context caller); (ctor Moved.jumped (pushAbove store frame entered) entered)))))
 }
@@ -2224,7 +2231,7 @@ definition{
   name: globalsBody,
   parameters: [],
   result: Syntax::Body,
-  body: (record Syntax::Body {path := "", arity := 0, locals := (nil Syntax::Ty), blocks := (nil Syntax::Block), entry := 0, tracked := (ctor Option.some [Bool] false)})
+  body: (bodyOf "" 0 (nil Syntax::Ty) (nil Syntax::Block) 0 (ctor Option.some [Bool] false))
 }
 
 definition{

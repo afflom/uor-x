@@ -360,6 +360,13 @@ structure{
   fields: [{name: statements, type: (List Statement)}, {name: terminator, type: Terminator}, {name: catch, type: (Option Place)}]
 }
 
+inductive{
+  name: Cells,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: empty, fields: []}, {name: node, fields: [Value, Cells, Cells]}]
+}
+
 structure{
   name: Body,
   type_parameters: [],
@@ -368,6 +375,7 @@ structure{
     {name: path, type: String},
     {name: arity, type: Nat},
     {name: locals, type: (List Ty)},
+    {name: blank, type: Cells},
     {name: blocks, type: (List Block)},
     {name: entry, type: Nat},
     {name: tracked, type: (Option Bool)}
@@ -392,13 +400,6 @@ structure{
     {name: bigEndian, type: Bool},
     {name: globals, type: Nat}
   ]
-}
-
-inductive{
-  name: Cells,
-  type_parameters: [],
-  parameters: [],
-  constructors: [{name: empty, fields: []}, {name: node, fields: [Value, Cells, Cells]}]
 }
 
 structure{

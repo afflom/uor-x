@@ -82,7 +82,10 @@ sh tools/verify.sh core          # the kernel scope, then the equation scope on 
   `Outcome.native`, answered by the language, see Natives), `host operation` (an effect: evaluation stops with
   `Outcome.effect operation args`; the effects facet lists these).
 * `Block {statements, terminator, catch}`.
-* `Body {path, arity, locals, blocks, entry, tracked}`.
+* `Body {path, arity, locals, blank, blocks, entry, tracked}`: `blank` is
+  the locals a call of the body starts from, `Eval::blankCells` of `locals`'
+  length; build a body with `Eval::bodyOf path arity locals blocks entry
+  tracked`, which lays it out once.
 * `Program {bodies, dictionary, pointerWidth, bigEndian, globals}`.
 * Unsupported constructs are explicit `other` nodes carrying the construct's
   name; evaluating one gives `Outcome.undefined name`. The coverage facet can
@@ -108,10 +111,12 @@ slot, and no size is rebuilt with it. `cellsOf (List Value)` lays a list out,
 size (from the tree's shape, O(log² n)); the `Heap` helpers (`arrayGet`,
 `arraySet` (no-op past the end), `arrayPush`, `arrayOf`, `arrayList`) work on
 any `Heap`. Locals are read and written in O(log n). A called body's locals
-are laid out uninit at once (`blankCells n`: the tree of `n` uninits shares
-its equal subtrees, so it takes O(log n) nodes) and the arguments are
-evaluated straight into their slots (`fillOperands`); the result equals
-`cellsOf` of the same list (checks `blankCells*IsPushed`).
+start from its `blank` (`blankCells n`: the tree of `n` uninits shares its
+equal subtrees, so it takes O(log n) nodes, laid out once when the body is
+built; a call given more arguments than the body has locals lays out one of
+its own, `blankFor`) and the arguments are evaluated straight into their
+slots (`fillOperands`); the result equals `cellsOf` of the same list (checks
+`blankCells*IsPushed`).
 `Store.height` is the number of frames, kept by core as frames are pushed
 and popped, so the frame at depth `d` (`Root.local d b`, 0 the bottom) is
 `height - 1 - d` frames from the top: the current frame is reached at once

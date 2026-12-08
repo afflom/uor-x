@@ -365,6 +365,17 @@ definition{
 }
 
 definition{
+  name: piecesCells,
+  parameters: [value : UorXCore.Syntax::Cells, after : (List Bytes)],
+  result: (List Bytes),
+  body: (match value
+    | UorXCore.Syntax::Cells.empty => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Cells.empty)") after)
+    | UorXCore.Syntax::Cells.node a0 a1 a2 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Cells.node") (cons (UorXCore.Bits::bytes " ") (piecesValue a0 (cons (UorXCore.Bits::bytes " ") (piecesCells a1 (cons (UorXCore.Bits::bytes " ") (piecesCells a2 (cons (UorXCore.Bits::bytes ")") after))))))))),
+  recursive_argument: value,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
   name: piecesListTy,
   parameters: [items : (List UorXCore.Syntax::Ty), after : (List Bytes)],
   result: (List Bytes),
@@ -399,7 +410,7 @@ definition{
   name: piecesBody,
   parameters: [value : UorXCore.Syntax::Body, after : (List Bytes)],
   result: (List Bytes),
-  body: (cons (UorXCore.Bits::bytes "(record UorXCore.Syntax::Body {") (cons (UorXCore.Bits::bytes "path := ") (cons (Facets.Text::lexString (prim utf8_encode (project value path) : Bytes)) (cons (UorXCore.Bits::bytes ", arity := ") (cons (Facets.Text::decimal (project value arity)) (cons (UorXCore.Bits::bytes ", locals := ") (piecesListTy (project value locals) (cons (UorXCore.Bits::bytes ", blocks := ") (piecesListBlock (project value blocks) (cons (UorXCore.Bits::bytes ", entry := ") (cons (Facets.Text::decimal (project value entry)) (cons (UorXCore.Bits::bytes ", tracked := ") (piecesOptionBool (project value tracked) (cons (UorXCore.Bits::bytes "})") after)))))))))))))),
+  body: (cons (UorXCore.Bits::bytes "(record UorXCore.Syntax::Body {") (cons (UorXCore.Bits::bytes "path := ") (cons (Facets.Text::lexString (prim utf8_encode (project value path) : Bytes)) (cons (UorXCore.Bits::bytes ", arity := ") (cons (Facets.Text::decimal (project value arity)) (cons (UorXCore.Bits::bytes ", locals := ") (piecesListTy (project value locals) (cons (UorXCore.Bits::bytes ", blank := ") (piecesCells (project value blank) (cons (UorXCore.Bits::bytes ", blocks := ") (piecesListBlock (project value blocks) (cons (UorXCore.Bits::bytes ", entry := ") (cons (Facets.Text::decimal (project value entry)) (cons (UorXCore.Bits::bytes ", tracked := ") (piecesOptionBool (project value tracked) (cons (UorXCore.Bits::bytes "})") after)))))))))))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -438,17 +449,6 @@ definition{
   parameters: [value : UorXCore.Syntax::Program, after : (List Bytes)],
   result: (List Bytes),
   body: (cons (UorXCore.Bits::bytes "(record UorXCore.Syntax::Program {") (cons (UorXCore.Bits::bytes "bodies := ") (piecesListBody (project value bodies) (cons (UorXCore.Bits::bytes ", dictionary := ") (piecesListBinding (project value dictionary) (cons (UorXCore.Bits::bytes ", pointerWidth := ") (cons (Facets.Text::decimal (project value pointerWidth)) (cons (UorXCore.Bits::bytes ", bigEndian := ") (cons (if (project value bigEndian) then (UorXCore.Bits::bytes "true") else (UorXCore.Bits::bytes "false")) (cons (UorXCore.Bits::bytes ", globals := ") (cons (Facets.Text::decimal (project value globals)) (cons (UorXCore.Bits::bytes "})") after)))))))))))),
-  axioms: [Quot.sound, propext]
-}
-
-definition{
-  name: piecesCells,
-  parameters: [value : UorXCore.Syntax::Cells, after : (List Bytes)],
-  result: (List Bytes),
-  body: (match value
-    | UorXCore.Syntax::Cells.empty => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Cells.empty)") after)
-    | UorXCore.Syntax::Cells.node a0 a1 a2 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Cells.node") (cons (UorXCore.Bits::bytes " ") (piecesValue a0 (cons (UorXCore.Bits::bytes " ") (piecesCells a1 (cons (UorXCore.Bits::bytes " ") (piecesCells a2 (cons (UorXCore.Bits::bytes ")") after))))))))),
-  recursive_argument: value,
   axioms: [Quot.sound, propext]
 }
 
@@ -691,6 +691,14 @@ definition{
 }
 
 definition{
+  name: printCells,
+  parameters: [value : UorXCore.Syntax::Cells],
+  result: Bytes,
+  body: (Facets.Text::join (piecesCells value (nil Bytes))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
   name: printBody,
   parameters: [value : UorXCore.Syntax::Body],
   result: Bytes,
@@ -711,14 +719,6 @@ definition{
   parameters: [value : UorXCore.Syntax::Program],
   result: Bytes,
   body: (Facets.Text::join (piecesProgram value (nil Bytes))),
-  axioms: [Quot.sound, propext]
-}
-
-definition{
-  name: printCells,
-  parameters: [value : UorXCore.Syntax::Cells],
-  result: Bytes,
-  body: (Facets.Text::join (piecesCells value (nil Bytes))),
   axioms: [Quot.sound, propext]
 }
 

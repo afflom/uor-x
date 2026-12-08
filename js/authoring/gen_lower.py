@@ -1016,9 +1016,8 @@ D(definition("countProps", [("items", f"(List {J}Property)")], "Nat",
 
 # ------------------------------------------------------- functions, program --
 
-def body_record(path, arity, locals_, blocks):
-    return (f"(record {C}Body {{path := {path}, arity := {arity}, locals := {locals_}, blocks := {blocks}, "
-            f"entry := 0, tracked := (ctor Option.none [Bool])}})")
+def body_of(path, arity, locals_, blocks):
+    return f"(UorXCore.Eval::bodyOf {path} {arity} {locals_} {blocks} 0 (ctor Option.none [Bool]))"
 
 
 # a function's blocks by index: a Braun tree of the right size, each emitted
@@ -1110,7 +1109,7 @@ D(definition("lowerFunction", [("script", "Arena"), ("ns", "String"), ("index", 
         "none": ([], const(UNDEF)),
         "some": (["slot"], f"(if isEntry then {copy('(slotPlace fn slot)')} else {const(UNDEF)})")})),
     ("s7", LState, f"(seal (assign s6 (place 0) (ctor {C}Rvalue.value result)) (ctor {C}Terminator.exit))")],
-    body_record("(pathOf script ns index)", 3, "(localTypes (project s7 maxTemp))",
+    body_of("(pathOf script ns index)", 3, "(localTypes (project s7 maxTemp))",
                 "(assembleBlocks (project s7 nextBlock) 0 (project s7 done))"))))
 D(definition("lowerFunctions", [("script", "Arena"), ("ns", "String"), ("fns", f"(List {J}Function)"), ("index", "Nat")], f"(List {C}Body)",
              match("fns", "List", {"nil": ([], f"(nil {C}Body)"),
@@ -1118,7 +1117,7 @@ D(definition("lowerFunctions", [("script", "Arena"), ("ns", "String"), ("fns", f
              recursive="fns"))
 # js/native: the body every built-in function object's closure names; the
 # closure's one capture names the built-in
-D(definition("nativeBody", [], C + "Body", body_record(
+D(definition("nativeBody", [], C + "Body", body_of(
     '"js/native"', 3, "(localTypes 4)", lst(Block, [
         block([], call_term(place(0), f'(ctor {C}Callee.native "js.invokeBuiltin")',
                             [copy(place(1)), copy(place(2)), copy(place(3))], 1)),
@@ -1130,7 +1129,7 @@ D(definition("arenaOf", [("script", J + "Script")], "Arena",
 # stops the run with Outcome.effect "js" [the arguments] and the store;
 # Verdant performs the capability the first argument names and resumes the
 # run with its answer (UorXCore.Eval::resumeEffect), which __host returns.
-D(definition("hostBody", [], C + "Body", body_record(
+D(definition("hostBody", [], C + "Body", body_of(
     '"js/host"', 3, "(localTypes 4)", lst(Block, [
         block([], call_term(place(0), f'(ctor {C}Callee.host "js")', [copy(place(3))], 1)),
         block([], EXIT)]))))
@@ -1141,7 +1140,7 @@ D(definition("hostBody", [], C + "Body", body_record(
 # the same for every program: the host keeps it as a κ checkpoint and starts
 # later units there (Js.Driver::fromCheckpoint).
 D(definition("preludeCheckpoint", [], "String", '"js.prelude"'))
-D(definition("linkedMain", [("prelude", "String"), ("program", "String")], C + "Body", body_record(
+D(definition("linkedMain", [("prelude", "String"), ("program", "String")], C + "Body", body_of(
     '"js/main"', 0, "(localTypes 4)", lst(Block, [
         block([], call_term(place(1), f'(ctor {C}Callee.native "js.realm")', [], 1)),
         block([f"(ctor {C}Statement.assign {place(2)} (ctor {C}Rvalue.aggregate (ctor {C}Agg.tuple) (nil {Operand})))"],
@@ -1170,9 +1169,9 @@ D(definition("lowerScript", [("script", J + "Script")], C + "Program",
 D(definition("lowerLibrary", [("body", J + "Body")], C + "Body",
              lets([("unit", J + "Script", "(project body script)"), ("a", "Arena", "(arenaOf unit)")],
                   match("(project unit functions)", "List", {
-                      "nil": ([], f"(record {C}Body {{path := (project body path), arity := 3, locals := (nil {C}Ty), blocks := (nil {Block}), entry := 0, tracked := (ctor Option.none [Bool])}})"),
+                      "nil": ([], body_of("(project body path)", 3, f"(nil {C}Ty)", f"(nil {Block})")),
                       "cons": (["f", "rest"], f"(lowerFunction (record Arena {{nodes := (project a nodes), functions := (project a functions), entry := (project a entry), resultSlot := (project a resultSlot), size := (project a size), paths := (project body paths)}}) \"p\" 0 f)")}))))
 
 out = ROOT / "src/Js/Lower.lex.tex"
-out.write_text(module("Js.Lower", ["Js.Constants", "UorXCore.Syntax", "Js.Syntax", "Js.Values"], decls))
+out.write_text(module("Js.Lower", ["Js.Constants", "UorXCore.Syntax", "UorXCore.Eval", "Js.Syntax", "Js.Values"], decls))
 print("wrote", out, sum(len(d) for d in decls), "bytes")

@@ -32,7 +32,7 @@ definition{
   name: body,
   parameters: [path : String, arity : Nat, locals : Nat, blocks : (List Syntax::Block)],
   result: Syntax::Body,
-  body: (record Syntax::Body {path := path, arity := arity, locals := (Eval::repeatTy locals), blocks := blocks, entry := 0, tracked := (ctor Option.none [Bool])})
+  body: (Eval::bodyOf path arity (Eval::repeatTy locals) blocks 0 (ctor Option.none [Bool]))
 }
 
 definition{
