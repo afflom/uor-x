@@ -924,6 +924,135 @@ fn utf8_units(fuel: &V, bytes: &[u8], i: &V, u: &Utf8) -> V {
     list(&units)
 }
 
+// ---- uor-x's jets of two more of JavaScript's pure leaves (app/host/program.mjs JETS): Js.Number shortestGo, the
+// shortest decimal digits that read back as a binary64, and Js.Values unitsIn, a string's code units over a range of
+// its Braun tree. Each follows its definition term by term on the guest's integers, so it gives the model's value for
+// every input; the constants and constructor tags they read are passed after the call's own arguments.
+
+/// The constants Js.Number shortestGo reads, in the order JETS `extra` passes them: Js.Constants decimalOffset and
+/// decimalBase, then roundRatio's (`Binary64`).
+struct Decimal {
+    offset: V,
+    base: V,
+    binary64: Binary64,
+}
+
+impl Decimal {
+    fn of(constants: &[V]) -> Decimal {
+        let binary64 = Binary64::of(constants.get(2..).unwrap_or_else(|| trap()));
+        Decimal { offset: given(constants, 0), base: given(constants, 1), binary64 }
+    }
+
+    /// Js.Number pow10: the base to `ex`, as powBy gives it with `ex + 1` units of fuel.
+    fn pow10(&self, ex: &V) -> V {
+        power(&self.base, ex, &plus(ex, &V::Num(1)))
+    }
+
+    /// Js.Number decimalRoundTrips: whether the digits `s`, the last at decimal offset `j_off`, read back as `bits`.
+    fn round_trips(&self, bits: &V, s: &V, j_off: &V) -> bool {
+        let read = if at_most(&self.offset, j_off) {
+            round_ratio(&V::Bool(false), &times(s, &self.pow10(&monus(j_off, &self.offset))), &V::Num(1), &self.binary64)
+        } else {
+            round_ratio(&V::Bool(false), s, &self.pow10(&monus(&self.offset, j_off)), &self.binary64)
+        };
+        equal(&read, bits)
+    }
+
+    /// Js.Number normalizeDigits: `k` digits `s` that rounded up to `k + 1` lose their last, a zero.
+    fn normalize(&self, k: &V, s: &V, j_off: &V) -> V {
+        if at_most(&self.pow10(k), s) {
+            ctor(PROD_MK, [over(s, &self.base, false), plus(j_off, &V::Num(1))])
+        } else {
+            ctor(PROD_MK, [s.clone(), j_off.clone()])
+        }
+    }
+}
+
+/// `shortest_go` (uor-x's jet of Js.Number shortestGo): the fewest digits, from `k` on and at most `fuel` tries, of
+/// `num / den` rounded to nearest (or the other way, when it is not exact) that read back as `bits`, with the decimal
+/// offset of the last; `(0, decimalOffset)` when the fuel runs out first.
+fn shortest_go(fuel: &V, k: &V, bits: &V, num: &V, den: &V, n_off: &V, d: &Decimal) -> V {
+    let (mut fuel, mut k) = (fuel.clone(), k.clone());
+    loop {
+        fuel = match spend(&fuel) {
+            Some(rest) => rest,
+            None => return ctor(PROD_MK, [V::Num(0), d.offset.clone()]),
+        };
+        let j_off = monus(n_off, &k);
+        let whole = at_most(&d.offset, &j_off);
+        let sn = if whole { num.clone() } else { times(num, &d.pow10(&monus(&d.offset, &j_off))) };
+        let sd = if whole { times(den, &d.pow10(&monus(&j_off, &d.offset))) } else { den.clone() };
+        let fl = over(&sn, &sd, false);
+        let near = round_half_even(&sn, &sd);
+        if d.round_trips(bits, &near, &j_off) {
+            return d.normalize(&k, &near, &j_off);
+        }
+        let other = if equal(&near, &fl) { plus(&fl, &V::Num(1)) } else { fl };
+        if !is_zero(&over(&sn, &sd, true)) && d.round_trips(bits, &other, &j_off) {
+            return d.normalize(&k, &other, &j_off);
+        }
+        k = plus(&k, &V::Num(1));
+    }
+}
+
+/// Where `Value.int` keeps its magnitude, a code unit's value.
+const INT_MAGNITUDE: usize = 2;
+
+/// The first index of a Braun tree no walk reaches: two to the number of its levels, less one (a node at level `l`,
+/// from one, has an index below two to `l`, less one). It walks every node once, with a worklist, not the Rust stack.
+fn unreached(t: &V, shapes: &Shapes) -> V {
+    let mut levels: usize = 0;
+    let mut work = Vec::from([(t.clone(), 1usize)]);
+    while let Some((node, level)) = work.pop() {
+        if let Some(fields) = shapes.fields(&node) {
+            levels = levels.max(level);
+            for at in [BT_ODD, BT_EVEN] {
+                if let Some(subtree) = item(fields, at) {
+                    work.push((subtree, level + 1));
+                }
+            }
+        }
+    }
+    let levels = int(levels as i128);
+    minus(&power(&V::Num(2), &levels, &plus(&levels, &V::Num(1))), &V::Num(1))
+}
+
+/// `units_in` (uor-x's jet of Js.Values unitsIn): the magnitudes of the `Value.int`s at indices `lo` ..
+/// `lo + count - 1` of the tree `t`, in order, in front of `acc`; an index unitAt finds no `Value.int` at gives none.
+/// Each index is walked as unitAt walks it (btGet with one more unit of fuel than the index); once one is missing the
+/// walk stops at the first index none reaches, which every later index is past, so a count past the tree costs no
+/// more than it.
+fn units_in(count: &V, t: &V, lo: &V, acc: &V, shapes: &Shapes, int_tag: u32) -> V {
+    let mut units = Vec::new();
+    let (mut rest, mut i) = (count.clone(), lo.clone());
+    let mut reach: Option<V> = None;
+    loop {
+        rest = match spend(&rest) {
+            Some(rest) => rest,
+            None => break,
+        };
+        if matches!(&reach, Some(end) if !below(&i, end)) {
+            break;
+        }
+        match bt_get(&plus(&i, &V::Num(1)), t, &i, shapes) {
+            V::Ctor(OPTION_SOME, found) => {
+                if let V::Ctor(tag, fields) = &found[0] {
+                    if *tag == int_tag {
+                        units.push(fields[INT_MAGNITUDE].clone());
+                    }
+                }
+            }
+            _ => {
+                if reach.is_none() {
+                    reach = Some(unreached(t, shapes));
+                }
+            }
+        }
+        i = plus(&i, &V::Num(1));
+    }
+    before(&units, acc.clone())
+}
+
 fn is_zero(v: &V) -> bool {
     matches!(v, V::Num(0))
 }
@@ -1363,6 +1492,8 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         operation::ROUND_RATIO => round_ratio(&v[0], &v[1], &v[2], &Binary64::of(&v[3..])),
         operation::UTF8_UNITS => utf8_units(&v[0], bytes(&v[1]), &v[2], &Utf8::of(&v[3..])),
         operation::KEY_MATCHES => key_matches(&v[0], &v[1], tag(&given(v, 2))),
+        operation::SHORTEST_GO => shortest_go(&v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &Decimal::of(&v[6..])),
+        operation::UNITS_IN => units_in(&v[0], &v[1], &v[2], &v[3], &Shapes::of(&v[4..]), tag(&given(v, 6))),
         _ => trap(),
     }
 }

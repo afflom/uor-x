@@ -33,7 +33,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:9263ea62dfe9bb57086becffb06de25c91b814f79c684a1ae9aeedea1e07de50",
+  kappa: "blake3:d2418384b50a591c12ebd671c931891edf4ef56d3f908bff19917bc4470a7eea",
 });
 
 /** The evaluator guest's bytes, admitted only when they have the pinned κ. */
@@ -128,6 +128,8 @@ const jsConstants = (...names) => names.map((name) => ({ constant: { module: "Uo
 const BINARY64 = jsConstants("signBit", "infinityBits", "integralExponent", "fractionBits", "integerBits", "twoPow52", "twoPow53", "maxBiasedExponent");
 /** The Js.Constants utf8Units reads, in the order the guest's `utf8_units` takes them. */
 const UTF8 = jsConstants("asciiLimit", "utf8TwoLead", "utf8ThreeLead", "utf8FourLead", "utf8TwoBytes", "utf8ThreeBytes", "utf8FourBytes", "supplementary", "highSurrogate", "lowSurrogate", "surrogateSpan");
+/** The Js.Constants shortestGo reads, in the order the guest's `shortest_go` takes them: its own, then roundRatio's. */
+const DECIMAL = [...jsConstants("decimalOffset", "decimalBase"), ...BINARY64];
 
 /**
  * The jets the guest runs, by the closure digest of the definition as a κ-root's objects hold it (its calls
@@ -150,6 +152,10 @@ const UTF8 = jsConstants("asciiLimit", "utf8TwoLead", "utf8ThreeLead", "utf8Four
  * nearest a ratio), Js.Values utf8Units (UTF-8 bytes as UTF-16 units) and Js.Runtime keyMatches (a property key's
  * comparison with a tuple). The constants their definitions read are passed after the arguments as `extra` entries
  * `{ constant }`, each the model's own value, so the guest holds none of them.
+ * `shortest_go` is Js.Number shortestGo, the fewest decimal digits of a ratio that read back as a binary64, with
+ * the whole of what it calls (roundHalfEven, decimalRoundTrips, normalizeDigits, pow10, roundRatio); `units_in` is
+ * Js.Values unitsIn, a string's code units over a range of its Braun tree, unitAt by unitAt, which takes the tags of
+ * a tuple, the unit and `Value.int`.
  */
 export const JETS = Object.freeze({
   ...Object.fromEntries(Object.entries(PRISM_JETS).map(([digest, op]) => [digest, { op, order: [0] }])),
@@ -175,6 +181,8 @@ export const JETS = Object.freeze({
   "blake3:d52c0a103cd4d50cd55a56864d71de4d854a1a7324d886cf5fb9c4f0a19bd0fe": { op: "round_ratio", order: [0, 1, 2], extra: BINARY64, name: "UorXJs.Js.Number::roundRatio" },
   "blake3:6e33923291cbfa593384e0cc6a1b7aefa46f0010c928a62797b6e944958ad814": { op: "utf8_units", order: [0, 1, 2], extra: UTF8, name: "UorXJs.Js.Values::utf8Units" },
   "blake3:ff4bf7eed838501cfdfc17351196d7ce16386f72a14fdca5d5fc82834cf26312": { op: "key_matches", order: [0, 1], extra: [{ module: "UorXCore.Syntax", name: "Value.int" }], name: "UorXJs.Js.Runtime::keyMatches" },
+  "blake3:b2b3be786123ce8e342191aba887f470eb34999e5bd36c55e8af0bf66cd71fb3": { op: "shortest_go", order: [0, 1, 2, 3, 4, 5], extra: DECIMAL, name: "UorXJs.Js.Number::shortestGo" },
+  "blake3:f342c0941420e52ef7789e3551cebe6f8e983598dd93dae8f60f1444a835a973": { op: "units_in", order: [0, 1, 2, 3], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }, { module: "UorXCore.Syntax", name: "Value.int" }], name: "UorXJs.Js.Values::unitsIn" },
 });
 // The definitions uor-x's own jets name: a program that calls one whose closure no longer has its pinned digest is
 // refused, so a change to one is seen, held to `power`, and pinned again, never run slowly unnoticed.
