@@ -11,10 +11,7 @@
     "result": "u32",
     "file": "WalkMir/B07da33832de0ca87bbe970f1a67d7470.lex.tex",
     "blocked": [],
-    "bound": [
-      "<&[u8] as IntoIterator>::into_iter",
-      "<std::slice::Iter<'_, u8> as Iterator>::next"
-    ]
+    "bound": []
   },
   {
     "path": "count",
@@ -41,10 +38,7 @@
     "result": "std::option::Option<u32>",
     "file": "WalkMir/B18335819f286fdc5d6a3018d574fdf23.lex.tex",
     "blocked": [],
-    "bound": [
-      "<&[u32] as IntoIterator>::into_iter",
-      "<std::slice::Iter<'_, u32> as Iterator>::next"
-    ]
+    "bound": []
   },
   {
     "path": "above",
@@ -73,10 +67,7 @@
     "result": "bool",
     "file": "WalkMir/B664f8af0ccfa9b18fc50a010cb1f3fb1.lex.tex",
     "blocked": [],
-    "bound": [
-      "<std::slice::Iter<'_, u32> as Iterator>::any::<{closure@src/lib.rs:167:39: 167:42}>",
-      "core::slice::<impl [u32]>::iter"
-    ]
+    "bound": []
   },
   {
     "path": "largest",
@@ -142,10 +133,7 @@
     "result": "std::option::Option<&str>",
     "file": "WalkMir/B883ee524a90c311e9f67ed10578fb930.lex.tex",
     "blocked": [],
-    "bound": [
-      "<std::slice::Iter<'_, &str> as Iterator>::find::<{closure@src/lib.rs:180:23: 180:26}>",
-      "core::slice::<impl [&str]>::iter"
-    ]
+    "bound": []
   },
   {
     "path": "any_above::{closure#0}",
@@ -213,10 +201,7 @@
     "result": "bool",
     "file": "WalkMir/Bb619152119b928035f4f9a93e46c090e.lex.tex",
     "blocked": [],
-    "bound": [
-      "<&[u32] as IntoIterator>::into_iter",
-      "<std::slice::Iter<'_, u32> as Iterator>::next"
-    ]
+    "bound": []
   },
   {
     "path": "second_known",
@@ -1598,6 +1583,19 @@
     "bound": []
   },
   {
+    "path": "core::num::<impl at library/core/src/num/mod.rs:1447:1: 1447:11>::unchecked_sub",
+    "kappa": "2c4ae24b2a538233eb6b540db3127a6a9d663e32fb6a27b883d4686e406467bc",
+    "name": "b2c4ae24b2a538233eb6b540db3127a6a",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B2c4ae24b2a538233eb6b540db3127a6a.lex.tex",
+    "blocked": [],
+    "bound": [
+      "num::<impl usize>::unchecked_sub::precondition_check"
+    ]
+  },
+  {
     "path": "core::ptr::mut_ptr::<impl at library/core/src/ptr/mut_ptr.rs:8:1: 8:29>::add",
     "kappa": "2ce5255b7a541ede419ab18155a9d4868335dc5b95bbf5fe760e6ee97717d7ab",
     "name": "b2ce5255b7a541ede419ab18155a9d486",
@@ -1916,6 +1914,17 @@
     ]
   },
   {
+    "path": "core::non_null::<impl at library/core/src/ptr/non_null.rs:1710:1: 1710:47>::eq",
+    "kappa": "4afb0a26fa10b239da99022822b3790841533082506668d1105c87eb4558adfa",
+    "name": "b4afb0a26fa10b239da99022822b37908",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B4afb0a26fa10b239da99022822b37908.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
     "path": "core::ptr::read",
     "kappa": "4b89ab8413c48cb5db2b69bcc106953da0de5871a66504524fa2b77740149410",
     "name": "b4b89ab8413c48cb5db2b69bcc106953d",
@@ -1945,6 +1954,17 @@
     "args": [],
     "result": "",
     "file": "RustLibrary/B51d1cfaec7e9bcf2c43d11afcec079ff.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::non_null::<impl at library/core/src/ptr/non_null.rs:202:1: 202:33>::add",
+    "kappa": "53f9e694cb129768cc93324e233b25b2ef59590c212f478f577e0feaa730c2d3",
+    "name": "b53f9e694cb129768cc93324e233b25b2",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B53f9e694cb129768cc93324e233b25b2.lex.tex",
     "blocked": [],
     "bound": []
   },
@@ -2161,6 +2181,19 @@
     "file": "RustLibrary/B6d1e96f425173234a925ee4cd69d99e9.lex.tex",
     "blocked": [],
     "bound": []
+  },
+  {
+    "path": "core::slice::iter::<impl at library/core/src/slice/iter/macros.rs:153:9: 153:46>::any#b6e6f132ba94e7202901224169761e5b7",
+    "kappa": "6e6f132ba94e7202901224169761e5b7e8395206eecb8dd1d518a5fe8cbfd05f",
+    "name": "b6e6f132ba94e7202901224169761e5b7",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B6e6f132ba94e7202901224169761e5b7.lex.tex",
+    "blocked": [],
+    "bound": [
+      "<F as function::FnMut<(&T,)>>::call_mut"
+    ]
   },
   {
     "path": "core::ptr::copy_nonoverlapping",
@@ -2398,6 +2431,17 @@
       "&'b mut fmt::Formatter<'c>",
       "<T as fmt::Display>::fmt as for<'a, 'b, 'c> fn"
     ]
+  },
+  {
+    "path": "core::non_null::<impl at library/core/src/ptr/non_null.rs:202:1: 202:33>::as_ref",
+    "kappa": "881a17fa261ddbc9df0e2c0371e76956e7ad956dddac5a35be970d1846f350a3",
+    "name": "b881a17fa261ddbc9df0e2c0371e76956",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/B881a17fa261ddbc9df0e2c0371e76956.lex.tex",
+    "blocked": [],
+    "bound": []
   },
   {
     "path": "core::maybe_uninit::<impl at library/core/src/mem/maybe_uninit.rs:384:1: 384:23>::assume_init_read",
@@ -2706,6 +2750,19 @@
     "bound": []
   },
   {
+    "path": "core::slice::iter::<impl at library/core/src/slice/iter/macros.rs:153:9: 153:46>::find#bb11eac6ee58de9c3c17a60741758016f",
+    "kappa": "b11eac6ee58de9c3c17a60741758016f8d3193e72e179719b11ef9c52c09b9f6",
+    "name": "bb11eac6ee58de9c3c17a60741758016f",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bb11eac6ee58de9c3c17a60741758016f.lex.tex",
+    "blocked": [],
+    "bound": [
+      "<P as function::FnMut<(&&T,)>>::call_mut"
+    ]
+  },
+  {
     "path": "core::unique::<impl at library/core/src/ptr/unique.rs:79:1: 79:32>::as_non_null_ptr",
     "kappa": "b1adb20017d87234c9fbbc9647a63e729a65548921ceb70ae8b5362896162b53",
     "name": "bb1adb20017d87234c9fbbc9647a63e72",
@@ -2917,6 +2974,17 @@
     "args": [],
     "result": "",
     "file": "RustLibrary/Bcc692e6944e70fcda5a1848920c56a9d.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::slice::iter::<impl at library/core/src/slice/iter/macros.rs:153:9: 153:46>::next#bce4f0e9375dfdf9948692d7c0b427684",
+    "kappa": "ce4f0e9375dfdf9948692d7c0b427684584a12a15c35a110d19a22931922f40b",
+    "name": "bce4f0e9375dfdf9948692d7c0b427684",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bce4f0e9375dfdf9948692d7c0b427684.lex.tex",
     "blocked": [],
     "bound": []
   },
@@ -3262,6 +3330,17 @@
     "args": [],
     "result": "",
     "file": "RustLibrary/Bfedba571b83f05bcae2f5f113b1ae339.lex.tex",
+    "blocked": [],
+    "bound": []
+  },
+  {
+    "path": "core::slice::iter::<impl at library/core/src/slice/iter.rs:19:1: 19:37>::into_iter",
+    "kappa": "ff936207758bbe42968ec78ac529116a73a08f941c5a14f8b61b40c51c9ef56e",
+    "name": "bff936207758bbe42968ec78ac529116a",
+    "module": "core",
+    "args": [],
+    "result": "",
+    "file": "RustLibrary/Bff936207758bbe42968ec78ac529116a.lex.tex",
     "blocked": [],
     "bound": []
   }

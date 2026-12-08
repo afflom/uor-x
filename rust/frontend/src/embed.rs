@@ -5270,6 +5270,7 @@ fn embed_linked(
         read.push((module, texts));
     }
     let link = crate::mir::link::CoreLink::new(
+        krate,
         // A crate's own declarations with those of the crates it builds on:
         // its bodies make values of their enums.
         if krate == "core" {
@@ -5303,16 +5304,26 @@ fn embed_linked(
         // (`aho_corasick::MatchKind` of `util::search::MatchKind`), a
         // re-export of a re-export as well.
         // Each round adds a path no round had, of finitely many uses.
+        // A use's module and target are qualified by their crate's name:
+        // those of `dep`'s own items, as by_path keys them, are without it.
+        let own = |path: &str| -> Option<String> {
+            let rest = path.strip_prefix(dep.as_str())?;
+            match rest.strip_prefix("::") {
+                Some(r) => Some(r.to_string()),
+                None => rest.is_empty().then(String::new),
+            }
+        };
         loop {
             let more: Vec<(String, Vec<(String, i128)>)> = decls
                 .uses()
                 .filter_map(|(module, name, target)| {
+                    let module = own(module)?;
                     let at = if module.is_empty() {
                         name.to_string()
                     } else {
                         format!("{module}::{name}")
                     };
-                    let variants = by_path.get(target)?;
+                    let variants = by_path.get(&own(target)?)?;
                     (!by_path.contains_key(&at)).then(|| (at, variants.clone()))
                 })
                 .collect();

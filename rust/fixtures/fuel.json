@@ -148,7 +148,7 @@
   "same9x4": 8
  },
  "walk": {
-  "same0x0": 8,
+  "same0x0": 16,
   "same10x0": 2,
   "same11x0": 16,
   "same12x0": 16,
@@ -163,7 +163,7 @@
   "same19x0": 4,
   "same1x0": 16,
   "same20x0": 64,
-  "same2x0": 8,
+  "same2x0": 16,
   "same3x0": 32,
   "same4x0": 16,
   "same5x0": 16,

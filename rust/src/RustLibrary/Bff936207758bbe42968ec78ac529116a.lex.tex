@@ -1,0 +1,14 @@
+\begin{lexlean}{RustLibrary.Bff936207758bbe42968ec78ac529116a}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{Mir}
+\title{-}
+\begin{semanticmodule}
+definition{
+  name: bff936207758bbe42968ec78ac529116a,
+  parameters: [],
+  result: Mir::Body,
+  body: (record Mir::Body {path := "core::slice::iter::<impl at library/core/src/slice/iter.rs:19:1: 19:37>::into_iter", arity := 1, locals := (prim append (cons (ctor Mir::Ty.other "slice::iter::Iter<'_, T>") (nil Mir::Ty)) (cons (ctor Mir::Ty.other "&[T]") (cons (ctor Mir::Ty.other "&[T]") (nil Mir::Ty))) : (List Mir::Ty)), blocks := (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.marker "StatementKind::StorageLive") (cons (ctor Mir::Statement.assign (record Mir::Place {base := 2, projection := (nil Mir::Proj)}) (ctor Mir::Rvalue.borrow (ctor Mir::BorrowKind.shared) (record Mir::Place {base := 1, projection := (cons (ctor Mir::Proj.deref) (nil Mir::Proj))}))) (nil Mir::Statement))), terminator := (ctor Mir::Terminator.call (record Mir::Place {base := 0, projection := (nil Mir::Proj)}) (ctor Mir::Callee.instance "core::slice::<impl at library/core/src/slice/mod.rs:101:1: 101:12>::iter" (prim append (cons (ctor Mir::Generic.slot 0) (nil Mir::Generic)) (cons (ctor Mir::Generic.slot 1) (cons (ctor Mir::Generic.slot 2) (nil Mir::Generic))) : (List Mir::Generic))) (cons (ctor Mir::Operand.move (record Mir::Place {base := 2, projection := (nil Mir::Proj)})) (nil Mir::Operand)) (ctor Option.some [Nat] 1) (ctor Option.none [Mir::Span]))}) (cons (record Mir::Block {statements := (cons (ctor Mir::Statement.marker "StatementKind::StorageDead") (nil Mir::Statement)), terminator := (ctor Mir::Terminator.exit)}) (nil Mir::Block))), entry := 0, tracked := (ctor Option.none [Bool])})
+}
+\end{semanticmodule}
+\end{lexlean}

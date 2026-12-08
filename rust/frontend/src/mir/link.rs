@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 
 use super::core::CoreDecls;
 use super::parse::{split_path, split_top};
+use super::paths::Paths;
 use super::stdlib::{substitute, unify, Instance};
 
 /// Core's bodies and declarations, for one census.
@@ -51,12 +52,18 @@ pub(crate) struct CoreLink {
     /// Every type a local of any of core's bodies has, as its dump prints
     /// it: the instances a call into another module's body needs in scope.
     pub(crate) locals: std::collections::BTreeSet<String>,
+    /// The crate whose bodies these are, which prints its own items
+    /// without its name.
+    krate: String,
+    /// Each library type's one path, which two crates' prints of it share.
+    paths: Paths,
 }
 
 impl CoreLink {
-    /// The link of core's dumps `texts` (one body each), with core's
-    /// declarations.
+    /// The link of the crate `krate`'s dumps `texts` (one body each), with
+    /// its declarations.
     pub(crate) fn new<'t>(
+        krate: &str,
         decls: CoreDecls,
         root: &std::path::Path,
         texts: impl IntoIterator<Item = (&'t str, &'t String)>,
@@ -571,6 +578,8 @@ impl CoreLink {
             index,
             root: root.to_path_buf(),
             locals,
+            krate: krate.to_string(),
+            paths: Paths::new(root),
         }
     }
 
@@ -963,7 +972,9 @@ impl CoreLink {
                     // path: `range::RangeInclusive<T>` is not
                     // `ops::range::RangeInclusive<usize>`.
                     // With whether it is a struct core declares.
-                    let head = |t: &str| -> Option<(String, bool)> {
+                    // With its one path, where a library crate declares
+                    // it: `std::slice::Iter` is `core::slice::iter::Iter`.
+                    let head = |t: &str| -> Option<(String, bool, Option<String>)> {
                         let t = t
                             .trim()
                             .trim_start_matches('&')
@@ -973,18 +984,19 @@ impl CoreLink {
                         if !name.contains("::") {
                             return None;
                         }
+                        let canonical = self.paths.canonical(&self.krate, name);
                         // The struct core declares at that path, or the one
                         // whose path it ends: `alignment::Alignment` is
                         // `mem::alignment::Alignment`.
                         let tail = format!("::{name}");
                         let structs = &self.decls.structs;
                         if structs.iter().any(|s| s.path == name) {
-                            return Some((name.to_string(), true));
+                            return Some((name.to_string(), true, canonical));
                         }
                         let mut ends = structs.iter().filter(|s| s.path.ends_with(&tail));
                         Some(match (ends.next(), ends.next()) {
-                            (Some(s), None) => (s.path.clone(), true),
-                            _ => (name.to_string(), false),
+                            (Some(s), None) => (s.path.clone(), true, canonical),
+                            _ => (name.to_string(), false, canonical),
                         })
                     };
                     let pairs = params
@@ -995,13 +1007,22 @@ impl CoreLink {
                         .chain(std::iter::once((ret.as_str(), dest)));
                     let mut differ = false;
                     for (p, a) in pairs {
-                        // A type that is no struct (a union, a type a macro
-                        // declares) is the one its shorter path ends.
-                        if let (Some((x, kx)), Some((y, ky))) = (head(p), head(a)) {
-                            let ends =
-                                x.ends_with(&format!("::{y}")) || y.ends_with(&format!("::{x}"));
-                            differ |= x != y && (kx && ky || !ends);
-                        }
+                        let (Some((x, kx, cx)), Some((y, ky, cy))) = (head(p), head(a)) else {
+                            continue;
+                        };
+                        differ |= match (cx, cy) {
+                            // Two types a library declares are one exactly
+                            // where their one paths are.
+                            (Some(cx), Some(cy)) => cx != cy,
+                            // A type that is no struct (a union, a type a
+                            // macro declares) is the one its shorter path
+                            // ends.
+                            _ => {
+                                let ends = x.ends_with(&format!("::{y}"))
+                                    || y.ends_with(&format!("::{x}"));
+                                x != y && (kx && ky || !ends)
+                            }
+                        };
                     }
                     (!declared && !differ).then(|| (p.clone(), text, g))
                 })
@@ -1289,6 +1310,7 @@ mod link_tests {
             .collect();
         texts.sort();
         CoreLink::new(
+            "core",
             super::super::core::core_decls(&root),
             &root,
             texts.iter().map(|(n, t)| (n.as_str(), t)),

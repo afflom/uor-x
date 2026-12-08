@@ -25,7 +25,7 @@ library body lowered when a run first calls it.
 | accept | 25 | 14 | 5 | 0 | 0 | 0 | 0 | 6 | 0 |
 | core-bool | 4 | 0 | 0 | 0 | 4 | 0 | 0 | 0 | 0 |
 | corpus | 113 | 102 | 9 | 0 | 2 | 0 | 0 | 0 | 0 |
-| walk | 25 | 8 | 0 | 0 | 14 | 0 | 3 | 0 | 0 |
+| walk | 25 | 8 | 0 | 0 | 17 | 0 | 0 | 0 | 0 |
 
 167 cases; 0 differ from UORust's evaluator.
 
@@ -34,10 +34,8 @@ library body lowered when a run first calls it.
 * core-bool, 4: ub: a switch on a value that is not a scalar
 * corpus, 1: ub: a dereference of an uninitialized pointer
 * corpus, 1: ub: a read of a place that holds no value
-* walk, 12: ub: a dereference of an uninitialized pointer
+* walk, 15: ub: a dereference of an uninitialized pointer
 * walk, 2: ub: a read of an uninitialized value
-* walk, 2: unlinked: <&[u32] as IntoIterator>::into_iter
-* walk, 1: unlinked: <&[u8] as IntoIterator>::into_iter
 
 ## accept: a unit's own tests
 

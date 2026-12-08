@@ -930,16 +930,34 @@
     "name": "b32ed1cba7ebe814287549394fefc8e0f"
   },
   {
+    "path": "core::non_null::<impl at library/core/src/ptr/non_null.rs:1710:1: 1710:47>::eq",
+    "kappa": "4afb0a26fa10b239da99022822b3790841533082506668d1105c87eb4558adfa",
+    "module": "RustLibrary.B4afb0a26fa10b239da99022822b37908",
+    "name": "b4afb0a26fa10b239da99022822b37908"
+  },
+  {
     "path": "core::non_null::<impl at library/core/src/ptr/non_null.rs:1755:1: 1755:56>::from",
     "kappa": "42abd964a8d1e7221fa28400da737b05e9f03591282dfc1392012fbaee016c99",
     "module": "RustLibrary.B42abd964a8d1e7221fa28400da737b05",
     "name": "b42abd964a8d1e7221fa28400da737b05"
   },
   {
+    "path": "core::non_null::<impl at library/core/src/ptr/non_null.rs:202:1: 202:33>::add",
+    "kappa": "53f9e694cb129768cc93324e233b25b2ef59590c212f478f577e0feaa730c2d3",
+    "module": "RustLibrary.B53f9e694cb129768cc93324e233b25b2",
+    "name": "b53f9e694cb129768cc93324e233b25b2"
+  },
+  {
     "path": "core::non_null::<impl at library/core/src/ptr/non_null.rs:202:1: 202:33>::as_ptr",
     "kappa": "ec2ec23dd5624757e1006500c468f9fa0da7ef024f900440c0031ba4e5057d66",
     "module": "RustLibrary.Bec2ec23dd5624757e1006500c468f9fa",
     "name": "bec2ec23dd5624757e1006500c468f9fa"
+  },
+  {
+    "path": "core::non_null::<impl at library/core/src/ptr/non_null.rs:202:1: 202:33>::as_ref",
+    "kappa": "881a17fa261ddbc9df0e2c0371e76956e7ad956dddac5a35be970d1846f350a3",
+    "module": "RustLibrary.B881a17fa261ddbc9df0e2c0371e76956",
+    "name": "b881a17fa261ddbc9df0e2c0371e76956"
   },
   {
     "path": "core::non_null::<impl at library/core/src/ptr/non_null.rs:202:1: 202:33>::cast",
@@ -1030,6 +1048,12 @@
     "kappa": "ad5458f4d1343ea324ca0fb74ed8877442a7ecf00d7ad6ac98675ce4c4a39f90",
     "module": "RustLibrary.Bad5458f4d1343ea324ca0fb74ed88774",
     "name": "bad5458f4d1343ea324ca0fb74ed88774"
+  },
+  {
+    "path": "core::num::<impl at library/core/src/num/mod.rs:1447:1: 1447:11>::unchecked_sub",
+    "kappa": "2c4ae24b2a538233eb6b540db3127a6a9d663e32fb6a27b883d4686e406467bc",
+    "module": "RustLibrary.B2c4ae24b2a538233eb6b540db3127a6a",
+    "name": "b2c4ae24b2a538233eb6b540db3127a6a"
   },
   {
     "path": "core::num::<impl at library/core/src/num/mod.rs:424:1: 424:9>::is_negative",
@@ -1452,10 +1476,34 @@
     "name": "b064b1027839030d0c45b38857d46e9df"
   },
   {
+    "path": "core::slice::iter::<impl at library/core/src/slice/iter.rs:19:1: 19:37>::into_iter",
+    "kappa": "ff936207758bbe42968ec78ac529116a73a08f941c5a14f8b61b40c51c9ef56e",
+    "module": "RustLibrary.Bff936207758bbe42968ec78ac529116a",
+    "name": "bff936207758bbe42968ec78ac529116a"
+  },
+  {
     "path": "core::slice::iter::<impl at library/core/src/slice/iter.rs:92:1: 92:24>::new",
     "kappa": "a423533fe8e9f768adf00cea2f59ca8860bee78b842798a115b1dbd5ed22673a",
     "module": "RustLibrary.Ba423533fe8e9f768adf00cea2f59ca88",
     "name": "ba423533fe8e9f768adf00cea2f59ca88"
+  },
+  {
+    "path": "core::slice::iter::<impl at library/core/src/slice/iter/macros.rs:153:9: 153:46>::any#b6e6f132ba94e7202901224169761e5b7",
+    "kappa": "6e6f132ba94e7202901224169761e5b7e8395206eecb8dd1d518a5fe8cbfd05f",
+    "module": "RustLibrary.B6e6f132ba94e7202901224169761e5b7",
+    "name": "b6e6f132ba94e7202901224169761e5b7"
+  },
+  {
+    "path": "core::slice::iter::<impl at library/core/src/slice/iter/macros.rs:153:9: 153:46>::find#bb11eac6ee58de9c3c17a60741758016f",
+    "kappa": "b11eac6ee58de9c3c17a60741758016f8d3193e72e179719b11ef9c52c09b9f6",
+    "module": "RustLibrary.Bb11eac6ee58de9c3c17a60741758016f",
+    "name": "bb11eac6ee58de9c3c17a60741758016f"
+  },
+  {
+    "path": "core::slice::iter::<impl at library/core/src/slice/iter/macros.rs:153:9: 153:46>::next#bce4f0e9375dfdf9948692d7c0b427684",
+    "kappa": "ce4f0e9375dfdf9948692d7c0b427684584a12a15c35a110d19a22931922f40b",
+    "module": "RustLibrary.Bce4f0e9375dfdf9948692d7c0b427684",
+    "name": "bce4f0e9375dfdf9948692d7c0b427684"
   },
   {
     "path": "core::str::<impl at library/core/src/str/mod.rs:130:1: 130:9>::as_bytes",

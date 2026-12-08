@@ -4,7 +4,7 @@
 
 bodies = 17
 evaluable = 17
-bound = 6
+bound = 1
 
 [[construct]]
 construct = "AggregateKind::Adt"

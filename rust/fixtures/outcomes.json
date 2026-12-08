@@ -1423,11 +1423,11 @@
   "case": "same0x0",
   "differs": {},
   "fixture": "walk",
-  "fuel": 8,
-  "loads": 0,
+  "fuel": 16,
+  "loads": 1,
   "outcome": {
-   "detail": "<&[u8] as IntoIterator>::into_iter",
-   "kind": "unlinked"
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
   }
  },
  {
@@ -1445,11 +1445,11 @@
   "case": "same2x0",
   "differs": {},
   "fixture": "walk",
-  "fuel": 8,
-  "loads": 0,
+  "fuel": 16,
+  "loads": 1,
   "outcome": {
-   "detail": "<&[u32] as IntoIterator>::into_iter",
-   "kind": "unlinked"
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
   }
  },
  {
@@ -1616,10 +1616,10 @@
   "differs": {},
   "fixture": "walk",
   "fuel": 8,
-  "loads": 0,
+  "loads": 1,
   "outcome": {
-   "detail": "<&[u32] as IntoIterator>::into_iter",
-   "kind": "unlinked"
+   "detail": "a dereference of an uninitialized pointer",
+   "kind": "ub"
   }
  },
  {

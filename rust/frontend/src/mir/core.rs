@@ -124,6 +124,8 @@ pub(crate) struct CoreDecls {
     /// through the function's (`try_statx::STATX_STATE`): kept apart from
     /// `structs`, which names are looked up in by their last segment.
     pub(crate) locals: Vec<CoreStruct>,
+    /// Each name a `use` brings into a module, by (module, name), with the
+    /// path it names, each qualified by its crate's name ([`uses_of`]).
     uses: BTreeMap<(String, String), String>,
     /// Each free function's generic parameters, types and constants in the
     /// order its signature declares them, by its path from core's root.
@@ -170,7 +172,7 @@ pub(crate) struct CoreDecls {
 
 impl CoreDecls {
     /// Each name a `use` brings into a module, by (module, name), with the
-    /// path from the crate's root it names.
+    /// path it names, each qualified by its crate's name.
     pub(crate) fn uses(&self) -> impl Iterator<Item = (&str, &str, &str)> {
         self.uses
             .iter()
@@ -178,10 +180,68 @@ impl CoreDecls {
     }
 }
 
-/// Each name a `use` tree binds in `module`, with the path from core's root
-/// it names: `crate::`, `core::`, `self::` and `super::` as Rust reads
-/// them, and any other path relative to the module.
+/// The crates a crate's paths name by their first segment, its extern
+/// prelude, each by the name it is written as: the crates the language
+/// gives every crate ([`IMPLICIT_CRATES`]) and those an `extern crate` item
+/// at its root names (`extern crate alloc as alloc_crate`, `extern crate
+/// self as core`).
+#[derive(Clone, Debug)]
+pub(crate) struct UseScope {
+    krate: String,
+    externs: BTreeMap<String, String>,
+}
+
+/// The crates in every crate's extern prelude, each with whether a
+/// `#![no_std]` crate has it: `core` always, `std` unless `no_std`.
+const IMPLICIT_CRATES: [(&str, bool); 2] = [("core", true), ("std", false)];
+
+impl UseScope {
+    /// The scope of `krate`, whose root file has the inner attributes
+    /// `attrs` and the items `items`.
+    fn of(krate: &str, attrs: &[syn::Attribute], items: &[syn::Item]) -> Self {
+        let no_std = attrs.iter().any(|a| a.path().is_ident("no_std"));
+        let mut externs: BTreeMap<String, String> = IMPLICIT_CRATES
+            .iter()
+            .filter(|(_, in_no_std)| *in_no_std || !no_std)
+            .map(|(k, _)| (k.to_string(), k.to_string()))
+            .collect();
+        for item in items {
+            if let syn::Item::ExternCrate(e) = item {
+                let named = e.ident.to_string();
+                let target = if named == "self" {
+                    krate.to_string()
+                } else {
+                    named.clone()
+                };
+                let name = e.rename.as_ref().map_or(named, |(_, r)| r.to_string());
+                externs.insert(name, target);
+            }
+        }
+        UseScope {
+            krate: krate.to_string(),
+            externs,
+        }
+    }
+
+    /// `module`'s segments (a path in the crate) under the crate's name.
+    fn qualified(&self, module: &[String]) -> Vec<String> {
+        std::iter::once(self.krate.clone())
+            .chain(module.iter().cloned())
+            .collect()
+    }
+
+    /// The path of `module`'s item or module under the crate's name.
+    pub(crate) fn path(&self, module: &[String]) -> String {
+        self.qualified(module).join("::")
+    }
+}
+
+/// Each name a `use` tree binds in `module` of `scope`'s crate, with the
+/// path it names, qualified by its crate's name: `crate::`, `self::` and
+/// `super::` as Rust reads them, a crate of the extern prelude by its root,
+/// and any other path relative to the module.
 fn use_names(
+    scope: &UseScope,
     module: &[String],
     prefix: &[String],
     tree: &syn::UseTree,
@@ -192,45 +252,109 @@ fn use_names(
         p.push(s);
         p
     };
-    let use_target = |module: &[String], path: &[String]| -> Vec<String> {
-        let mut at: Vec<String> = module.to_vec();
-        let mut rest = path;
-        match rest.first().map(String::as_str) {
-            Some("crate" | "core") => {
-                at.clear();
-                rest = &rest[1..];
+    let use_target = |path: &[String]| -> String {
+        let (mut at, rest): (Vec<String>, &[String]) = match path.split_first() {
+            Some((first, rest)) if first == "crate" => (vec![scope.krate.clone()], rest),
+            Some((first, rest)) if first == "self" => (scope.qualified(module), rest),
+            Some((first, rest)) if scope.externs.contains_key(first) => {
+                (vec![scope.externs[first].clone()], rest)
             }
-            Some("self") => rest = &rest[1..],
-            _ => {}
-        }
-        while rest.first().map(String::as_str) == Some("super") {
+            _ => (scope.qualified(module), path),
+        };
+        let mut rest = rest;
+        while let Some(("super", after)) = rest.split_first().map(|(f, r)| (f.as_str(), r)) {
             at.pop();
-            rest = &rest[1..];
+            rest = after;
         }
         at.extend(rest.iter().cloned());
-        at
+        at.join("::")
     };
     match tree {
-        syn::UseTree::Path(p) => use_names(module, &with(p.ident.to_string()), &p.tree, out),
+        syn::UseTree::Path(p) => use_names(scope, module, &with(p.ident.to_string()), &p.tree, out),
         syn::UseTree::Name(n) if n.ident == "self" => {
             if let Some(last) = prefix.last() {
-                out.push((last.clone(), use_target(module, prefix).join("::")));
+                out.push((last.clone(), use_target(prefix)));
             }
         }
-        syn::UseTree::Name(n) => out.push((
-            n.ident.to_string(),
-            use_target(module, &with(n.ident.to_string())).join("::"),
-        )),
-        syn::UseTree::Rename(r) => out.push((
-            r.rename.to_string(),
-            use_target(module, &with(r.ident.to_string())).join("::"),
-        )),
+        syn::UseTree::Name(n) => {
+            out.push((n.ident.to_string(), use_target(&with(n.ident.to_string()))))
+        }
+        syn::UseTree::Rename(r) => {
+            out.push((r.rename.to_string(), use_target(&with(r.ident.to_string()))))
+        }
         syn::UseTree::Group(g) => {
             for t in &g.items {
-                use_names(module, prefix, t, out);
+                use_names(scope, module, prefix, t, out);
             }
         }
         syn::UseTree::Glob(_) => {}
+    }
+}
+
+/// Each name the `use` item `u` of `module` binds, by the module's path
+/// and the name, with the path it names, each qualified by its crate's
+/// name ([`use_names`]).
+pub(crate) fn uses_of(
+    scope: &UseScope,
+    module: &[String],
+    u: &syn::ItemUse,
+) -> Vec<((String, String), String)> {
+    let mut names = Vec::new();
+    use_names(scope, module, &[], &u.tree, &mut names);
+    let at = scope.path(module);
+    names
+        .into_iter()
+        .map(|(name, target)| ((at.clone(), name), target))
+        .collect()
+}
+
+/// Each source file of the library crate `krate` under `root`
+/// (`library/<krate>/src`), parsed, by the path of the module it is in the
+/// crate (`slice::iter`; the root's is empty), in the order of their paths.
+pub(crate) fn crate_sources(root: &Path, krate: &str) -> Vec<(Vec<String>, syn::File)> {
+    fn walk(dir: &Path, files: &mut Vec<PathBuf>) {
+        let Ok(entries) = crate::embed::dir_paths(dir) else {
+            return;
+        };
+        for p in entries {
+            if p.is_dir() {
+                walk(&p, files);
+            } else if p.extension().is_some_and(|x| x == "rs") {
+                files.push(p);
+            }
+        }
+    }
+    let src = root.join("library").join(krate).join("src");
+    let mut files = Vec::new();
+    walk(&src, &mut files);
+    files.sort();
+    let mut out = Vec::new();
+    for file in files {
+        let Ok(text) = crate::embed::read_text(&file) else {
+            continue;
+        };
+        let Some(parsed) = parse_source(&text) else {
+            continue;
+        };
+        let rel = file.strip_prefix(&src).unwrap_or(&file).with_extension("");
+        let mut module: Vec<String> = rel
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy().into_owned())
+            .collect();
+        if matches!(module.last().map(String::as_str), Some("mod" | "lib")) {
+            module.pop();
+        }
+        out.push((module, parsed));
+    }
+    out
+}
+
+/// The scope of the crate whose sources `crate_sources` read: its root
+/// file's.
+pub(crate) fn crate_scope(krate: &str, sources: &[(Vec<String>, syn::File)]) -> UseScope {
+    match sources.iter().find(|(m, _)| m.is_empty()) {
+        Some((_, lib)) => UseScope::of(krate, &lib.attrs, &lib.items),
+        None => UseScope::of(krate, &[], &[]),
     }
 }
 
@@ -325,19 +449,7 @@ pub(crate) fn core_decls(root: &Path) -> CoreDecls {
 /// same path under that crate's name (`core::option::Option`), which a
 /// path's suffix finds ([`crate::embed::same_item`]).
 pub(crate) fn library_decls(root: &Path, krates: &[&str]) -> CoreDecls {
-    fn walk(dir: &Path, files: &mut Vec<PathBuf>) {
-        let Ok(entries) = crate::embed::dir_paths(dir) else {
-            return;
-        };
-        for p in entries {
-            if p.is_dir() {
-                walk(&p, files);
-            } else if p.extension().is_some_and(|x| x == "rs") {
-                files.push(p);
-            }
-        }
-    }
-    fn items(module: &[String], list: &[syn::Item], out: &mut CoreDecls) {
+    fn items(scope: &UseScope, module: &[String], list: &[syn::Item], out: &mut CoreDecls) {
         // The representations the `#[repr(..)]` attributes of an item name:
         // each name at the list's top level (`repr(C, align(8))`), `align`'s
         // argument not being one.
@@ -664,7 +776,7 @@ pub(crate) fn library_decls(root: &Path, krates: &[&str]) -> CoreDecls {
                         let mut local = CoreDecls::default();
                         let mut path = module.to_vec();
                         path.push(f.sig.ident.to_string());
-                        items(&path, &inner, &mut local);
+                        items(scope, &path, &inner, &mut local);
                         out.locals.extend(local.structs);
                         out.locals.extend(local.locals);
                     }
@@ -714,53 +826,31 @@ pub(crate) fn library_decls(root: &Path, krates: &[&str]) -> CoreDecls {
                     }
                 }
                 syn::Item::Use(u) => {
-                    let mut names = Vec::new();
-                    use_names(module, &[], &u.tree, &mut names);
-                    for (name, target) in names {
-                        out.uses.insert((module.join("::"), name), target);
-                    }
+                    out.uses.extend(uses_of(scope, module, u));
                 }
                 syn::Item::Mod(m) => {
                     if let Some((_, inner)) = &m.content {
                         let mut path = module.to_vec();
                         path.push(m.ident.to_string());
-                        items(&path, inner, out);
+                        items(scope, &path, inner, out);
                     }
                 }
                 _ => {}
             }
         }
     }
-    let mut files = Vec::new();
-    for krate in krates {
-        let src = root.join("library").join(krate).join("src");
-        let mut found = Vec::new();
-        walk(&src, &mut found);
-        found.sort();
-        files.extend(found.into_iter().map(|f| (src.clone(), f)));
-    }
     let mut out = CoreDecls::default();
     // Every file first, for the macros each declares; each file's items
     // are then read with its invocations of them expanded.
-    let mut read: Vec<(Vec<String>, Vec<syn::Item>)> = Vec::new();
+    let mut read: Vec<(UseScope, Vec<String>, Vec<syn::Item>)> = Vec::new();
     let mut macros = crate::expand::Macros::default();
-    for (src, file) in files {
-        let Ok(text) = crate::embed::read_text(&file) else {
-            continue;
-        };
-        let Some(parsed) = parse_source(&text) else {
-            continue;
-        };
-        macros.collect(&parsed.items);
-        let rel = file.strip_prefix(&src).unwrap_or(&file).with_extension("");
-        let mut module: Vec<String> = rel
-            .components()
-            .map(|c| c.as_os_str().to_string_lossy().into_owned())
-            .collect();
-        if matches!(module.last().map(String::as_str), Some("mod" | "lib")) {
-            module.pop();
+    for krate in krates {
+        let sources = crate_sources(root, krate);
+        let scope = crate_scope(krate, &sources);
+        for (module, parsed) in sources {
+            macros.collect(&parsed.items);
+            read.push((scope.clone(), module, parsed.items));
         }
-        read.push((module, parsed.items));
     }
     let reread = |tokens: proc_macro2::TokenStream| {
         syn::parse2::<syn::File>(tokens.clone())
@@ -768,8 +858,8 @@ pub(crate) fn library_decls(root: &Path, krates: &[&str]) -> CoreDecls {
             .ok()
             .map(|f| f.items)
     };
-    for (module, parsed) in read {
-        items(&module, &macros.expand(parsed, &reread), &mut out);
+    for (scope, module, parsed) in read {
+        items(&scope, &module, &macros.expand(parsed, &reread), &mut out);
     }
     out
 }
