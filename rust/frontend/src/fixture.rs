@@ -114,22 +114,6 @@ fn cons_list(items: &[String], ty: &str) -> String {
         })
 }
 
-/// A `(List ty)` term of `items` whose nesting grows with the logarithm of
-/// their count: LexLean reads a module as JSON, which bounds its nesting.
-fn balanced(items: &[String], ty: &str) -> String {
-    match items {
-        [] | [_] => cons_list(items, ty),
-        _ => {
-            let (left, right) = items.split_at(items.len() / 2);
-            format!(
-                "(prim append {} {} : (List {ty}))",
-                balanced(left, ty),
-                balanced(right, ty)
-            )
-        }
-    }
-}
-
 /// A module of the rust package: `decls` framed as module `name`, with the
 /// imports `imports`.
 fn module(name: &str, imports: &[String], decls: &[String]) -> String {
@@ -337,7 +321,7 @@ pub fn write(
             &format!(
                 "(record {} {{bodies := {}, dictionary := (nil {}), ubChecks := {}, contractChecks := {}, overflowChecks := {}, pointerWidth := {}, bigEndian := {}, globals := {}}})",
                 mir_name("Program"),
-                balanced(&items, &mir_name("Body")),
+                cons_list(&items, &mir_name("Body")),
                 mir_name("Binding"),
                 boolean(facts.ub_checks),
                 boolean(facts.contract_checks),
@@ -637,14 +621,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn lists_nest_by_halves() {
-        let items: Vec<String> = ["a", "b", "c"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(cons_list(&items[..2], "T"), "(cons a (cons b (nil T)))");
-        assert_eq!(balanced(&[], "T"), "(nil T)");
-        assert_eq!(
-            balanced(&items, "T"),
-            "(prim append (cons a (nil T)) (prim append (cons b (nil T)) (cons c (nil T)) : (List T)) : (List T))"
-        );
+    fn lists_are_conses() {
+        let items: Vec<String> = ["a", "b"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(cons_list(&[], "T"), "(nil T)");
+        assert_eq!(cons_list(&items, "T"), "(cons a (cons b (nil T)))");
     }
 
     #[test]

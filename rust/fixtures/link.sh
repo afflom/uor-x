@@ -6,7 +6,10 @@
 # RustLibrary/, <Fixture>Identity, <Fixture>Unit), the JSON to <fixture>/. core's MIR is dumped from rust-src with
 # the pinned toolchain (about 30 s, 28k bodies), into a temporary directory.
 #
-#   ./link.sh            # walk, corpus, accept, core-bool
+#   ./link.sh            # every fixture of inputs/
+# A fixture is a directory of inputs/: a crate (src/, mir/, perhaps Cargo.toml), embedded beside rust-src's core,
+# alloc and std with core linked; or library/ and mir/, a crate of Rust's own library (library/<crate>/) embedded on
+# its own, as it is the library.
 # Needs rustup's 1.97.1 toolchain with rust-src.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -33,8 +36,13 @@ embed() { # name, input dir, extra dump flags
   [ -f "$in/Cargo.toml" ] && cp "$in/Cargo.toml" "$lib/$name/"
   "$port" embed "$name" "$lib" "$in/mir" "$here/$name" --src "$src" --link core="$work/core-mir"
 }
-embed walk "$here/inputs/walk"
-embed corpus "$here/inputs/corpus"
-embed accept "$here/inputs/accept"
-# core-bool: UORust's core fixture, embedded on its own (it is core).
-"$port" embed core "$here/inputs/core-bool/library" "$here/inputs/core-bool/mir" "$here/core-bool" --src "$src"
+for in in "$here"/inputs/*/; do
+  in=${in%/} name=$(basename "$in")
+  if [ -d "$in/library" ]; then
+    for crate in "$in"/library/*/; do
+      "$port" embed "$(basename "$crate")" "$in/library" "$in/mir" "$here/$name" --src "$src"
+    done
+  else
+    embed "$name" "$in"
+  fi
+done

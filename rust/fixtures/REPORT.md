@@ -11,7 +11,7 @@ embeds each fixture, its cases in `<fixture>/cases.json`; all but core-bool
 are embedded with Rust's `core` library linked, so calls into `core` run
 `core`'s own MIR.
 
-* core-bool: UORust tests/fixtures/core (4 generic bool methods), which is
+* core-bool: UORust tests/fixtures/core (generic bool methods), which is
   core itself, run with no arguments.
 * walk: UORust tests/fixtures/mir-path, with core linked; bodies with
   non-scalar parameters run with no arguments, so most stop at their first
@@ -50,7 +50,7 @@ are embedded with Rust's `core` library linked, so calls into `core` run
 
 ## accept: a unit's own tests
 
-`inputs/accept` is a crate with seven `#[test]`s (two `#[should_panic]`, one
+`inputs/accept` is a crate with its own `#[test]`s (some `#[should_panic]`, one
 `#[ignore]`d). `uorx-mir dump --tests` builds it as its test target, keeps the
 test functions, drops the harness (descriptors, their thunks, `main`) and
 writes `tests.json`; `embed` copies it to `accept/` and writes the unit's
@@ -58,7 +58,7 @@ module from it.
 `UorXRust.AcceptUnit` (written by the front end) holds the unit's
 `Structure` (package, lib target, modules, effects = `Census.hostCalls` of the
 lowered program, tests), and `UorXRust.AcceptTheorems` (written by
-`authoring/fixtures.py`) proves for each of the six tests that run
+`authoring/fixtures.py`) proves for each test that runs
 
     Census.passes (Testing.runOne fuel program test) = true
 

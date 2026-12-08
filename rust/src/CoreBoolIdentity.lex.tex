@@ -9,14 +9,14 @@ definition{
   name: program,
   parameters: [],
   result: Mir::Program,
-  body: (record Mir::Program {bodies := (prim append (prim append (cons (CoreMir.BoolPart0::b21e6bdfad85904a19225d50993597f35) (nil Mir::Body)) (cons (CoreMir.BoolPart0::b8ffa9a2400205d5dd8879bd2a3e54da7) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CoreMir.BoolPart0::be20341a5a4099d3a455849bc675641fe) (nil Mir::Body)) (cons (CoreMir.BoolPart0::be425c1f7a6dc71e9a0b4e0c088e83df9) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)), dictionary := (nil Mir::Binding), ubChecks := false, contractChecks := false, overflowChecks := true, pointerWidth := 64, bigEndian := false, globals := 0})
+  body: (record Mir::Program {bodies := (cons (CoreMir.BoolPart0::b21e6bdfad85904a19225d50993597f35) (cons (CoreMir.BoolPart0::b8ffa9a2400205d5dd8879bd2a3e54da7) (cons (CoreMir.BoolPart0::be20341a5a4099d3a455849bc675641fe) (cons (CoreMir.BoolPart0::be425c1f7a6dc71e9a0b4e0c088e83df9) (nil Mir::Body))))), dictionary := (nil Mir::Binding), ubChecks := false, contractChecks := false, overflowChecks := true, pointerWidth := 64, bigEndian := false, globals := 0})
 }
 
 definition{
   name: own,
   parameters: [],
   result: Mir::Program,
-  body: (record Mir::Program {bodies := (prim append (prim append (cons (CoreMir.BoolPart0::b21e6bdfad85904a19225d50993597f35) (nil Mir::Body)) (cons (CoreMir.BoolPart0::b8ffa9a2400205d5dd8879bd2a3e54da7) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CoreMir.BoolPart0::be20341a5a4099d3a455849bc675641fe) (nil Mir::Body)) (cons (CoreMir.BoolPart0::be425c1f7a6dc71e9a0b4e0c088e83df9) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)), dictionary := (nil Mir::Binding), ubChecks := false, contractChecks := false, overflowChecks := true, pointerWidth := 64, bigEndian := false, globals := 0})
+  body: (record Mir::Program {bodies := (cons (CoreMir.BoolPart0::b21e6bdfad85904a19225d50993597f35) (cons (CoreMir.BoolPart0::b8ffa9a2400205d5dd8879bd2a3e54da7) (cons (CoreMir.BoolPart0::be20341a5a4099d3a455849bc675641fe) (cons (CoreMir.BoolPart0::be425c1f7a6dc71e9a0b4e0c088e83df9) (nil Mir::Body))))), dictionary := (nil Mir::Binding), ubChecks := false, contractChecks := false, overflowChecks := true, pointerWidth := 64, bigEndian := false, globals := 0})
 }
 
 definition{
@@ -79,7 +79,7 @@ definition{
   name: cases,
   parameters: [],
   result: Mir::Program,
-  body: (record Mir::Program {bodies := (prim append (prim append (prim append (cons (CoreMir.BoolPart0::b21e6bdfad85904a19225d50993597f35) (nil Mir::Body)) (cons (CoreMir.BoolPart0::b8ffa9a2400205d5dd8879bd2a3e54da7) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (CoreMir.BoolPart0::be20341a5a4099d3a455849bc675641fe) (nil Mir::Body)) (cons (CoreMir.BoolPart0::be425c1f7a6dc71e9a0b4e0c088e83df9) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) (prim append (prim append (cons (case0x0) (nil Mir::Body)) (cons (case1x0) (nil Mir::Body)) : (List Mir::Body)) (prim append (cons (case2x0) (nil Mir::Body)) (cons (case3x0) (nil Mir::Body)) : (List Mir::Body)) : (List Mir::Body)) : (List Mir::Body)), dictionary := (nil Mir::Binding), ubChecks := false, contractChecks := false, overflowChecks := true, pointerWidth := 64, bigEndian := false, globals := 0})
+  body: (record Mir::Program {bodies := (cons (CoreMir.BoolPart0::b21e6bdfad85904a19225d50993597f35) (cons (CoreMir.BoolPart0::b8ffa9a2400205d5dd8879bd2a3e54da7) (cons (CoreMir.BoolPart0::be20341a5a4099d3a455849bc675641fe) (cons (CoreMir.BoolPart0::be425c1f7a6dc71e9a0b4e0c088e83df9) (cons (case0x0) (cons (case1x0) (cons (case2x0) (cons (case3x0) (nil Mir::Body))))))))), dictionary := (nil Mir::Binding), ubChecks := false, contractChecks := false, overflowChecks := true, pointerWidth := 64, bigEndian := false, globals := 0})
 }
 \end{semanticmodule}
 \end{lexlean}
