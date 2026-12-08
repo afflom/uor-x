@@ -1653,9 +1653,9 @@ fn utf8_units(fuel: &V, bytes: &[u8], i: &V, u: &Utf8) -> V {
     list(&units)
 }
 
-// ---- uor-x's jets of two more of JavaScript's pure leaves (app/host/program.mjs JETS): Js.Number shortestGo, the
-// shortest decimal digits that read back as a binary64, and Js.Values unitsIn, a string's code units over a range of
-// its Braun tree. Each follows its definition term by term on the guest's integers, so it gives the model's value for
+// ---- uor-x's jets of more of JavaScript's pure leaves (app/host/program.mjs JETS): Js.Number shortestGo, the
+// shortest decimal digits that read back as a binary64, Js.Number decimalCodes, a natural's decimal digits, and
+// Js.Values unitsIn, a string's code units over a range of its Braun tree. Each follows its definition term by term on the guest's integers, so it gives the model's value for
 // every input; the constants and constructor tags they read are passed after the call's own arguments.
 
 /// The constants Js.Number shortestGo reads, in the order JETS `extra` passes them: Js.Constants decimalOffset and
@@ -1722,6 +1722,25 @@ fn shortest_go(fuel: &V, k: &V, bits: &V, num: &V, den: &V, n_off: &V, d: &Decim
         }
         k = plus(&k, &V::Num(1));
     }
+}
+
+/// `decimal_codes` (uor-x's jet of Js.Number decimalCodes, with decimalGo): the code units of `n`'s digits in `base`
+/// (Js.Constants decimalBase), most significant first, each `zero` (Js.Constants codeZero) plus its digit, as
+/// decimalGo finds them, least significant first, with `n + 1` units of fuel. Every number written as a string (an
+/// index key, an integer concatenated) is written so.
+fn decimal_codes(n: &V, zero: &V, base: &V) -> V {
+    let mut codes = Vec::new();
+    let (mut fuel, mut n) = (plus(n, &V::Num(1)), n.clone());
+    while let Some(rest) = spend(&fuel) {
+        fuel = rest;
+        codes.push(plus(zero, &over(&n, base, true)));
+        if below(&n, base) {
+            break;
+        }
+        n = over(&n, base, false);
+    }
+    codes.reverse();
+    list(&codes)
 }
 
 /// Where `Value.int` keeps its magnitude, a code unit's value.
@@ -2253,6 +2272,7 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         operation::NAT_AT => nat_at(&v[0], &v[1], &given(v, 2)),
         operation::GLUE => glue(&v[0]),
         operation::DECIMAL => decimal(&v[0], &given(v, 1), &given(v, 2)),
+        operation::DECIMAL_CODES => decimal_codes(&v[0], &given(v, 1), &given(v, 2)),
         operation::BITS_AND => bitwise(BitOp::And, &v[0], &v[1], &v[2], &given(v, 3)),
         operation::BITS_OR => bitwise(BitOp::Or, &v[0], &v[1], &v[2], &given(v, 3)),
         operation::BITS_XOR => bitwise(BitOp::Xor, &v[0], &v[1], &v[2], &given(v, 3)),

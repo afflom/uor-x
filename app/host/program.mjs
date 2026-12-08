@@ -34,7 +34,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:1ea56cf5666dda6d1412e561462c5fa3fe04266f45cb33435a4866c9f7885e61",
+  kappa: "blake3:5f076da08c3f80d01a2daf7f713711f955cfc7666550de7adffa41759bd020ac",
 });
 
 let admitted = null;
@@ -169,7 +169,9 @@ const LEXICAL = ["quote", "backslash", "percent", "deleteControl", "controlCount
  * comparison with a tuple). The constants their definitions read are passed after the arguments as `extra` entries
  * `{ constant }`, each the model's own value, so the guest holds none of them.
  * `shortest_go` is Js.Number shortestGo, the fewest decimal digits of a ratio that read back as a binary64, with
- * the whole of what it calls (roundHalfEven, decimalRoundTrips, normalizeDigits, pow10, roundRatio); `units_in` is
+ * the whole of what it calls (roundHalfEven, decimalRoundTrips, normalizeDigits, pow10, roundRatio), and
+ * `decimal_codes` Js.Number decimalCodes (with decimalGo), a natural's decimal digits as code units (every index key
+ * and integer written as a string), which takes Js.Constants codeZero and decimalBase; `units_in` is
  * Js.Values unitsIn, a string's code units over a range of its Braun tree, unitAt by unitAt, which takes the tags of
  * a tuple, the unit and `Value.int`. `crit_leaf` is Js.Runtime critLeaf, the walk of a property store's crit-bit trie
  * to the leaf a key leads to, which takes the tags of a tuple and of `Value.int`. `bt_of` is Js.Values btOf, the
@@ -242,6 +244,7 @@ export const JETS = Object.freeze({
   "blake3:6e33923291cbfa593384e0cc6a1b7aefa46f0010c928a62797b6e944958ad814": { op: "utf8_units", order: [0, 1, 2], extra: UTF8, name: "UorXJs.Js.Values::utf8Units" },
   "blake3:ff4bf7eed838501cfdfc17351196d7ce16386f72a14fdca5d5fc82834cf26312": { op: "key_matches", order: [0, 1], extra: [{ module: "UorXCore.Syntax", name: "Value.int" }], name: "UorXJs.Js.Runtime::keyMatches" },
   "blake3:b2b3be786123ce8e342191aba887f470eb34999e5bd36c55e8af0bf66cd71fb3": { op: "shortest_go", order: [0, 1, 2, 3, 4, 5], extra: DECIMAL, name: "UorXJs.Js.Number::shortestGo" },
+  "blake3:e13601887da83b02c75736649047a09f7e44caeeba81081fba9bcf278fdc747f": { op: "decimal_codes", order: [0], extra: jsConstants("codeZero", "decimalBase"), name: "UorXJs.Js.Number::decimalCodes" },
   "blake3:f342c0941420e52ef7789e3551cebe6f8e983598dd93dae8f60f1444a835a973": { op: "units_in", order: [0, 1, 2, 3], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }, { module: "UorXCore.Syntax", name: "Value.int" }], name: "UorXJs.Js.Values::unitsIn" },
   "blake3:eae4cdfae0b6329c0245f95b3dd1a4b65892173877dc9dbc7a96c6c222808021": { op: "crit_leaf", order: [0, 1, 2], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.int" }], name: "UorXJs.Js.Runtime::critLeaf" },
   "blake3:c8b526e06b9f3c727ea54f582320c0fec8f4052282b6ed44a8b0293f462cd4a0": { op: "bt_of", order: [0, 1], extra: [{ module: "UorXCore.Syntax", name: "Value.tuple" }, { module: "UorXCore.Syntax", name: "Value.unit" }], name: "UorXJs.Js.Values::btOf" },
