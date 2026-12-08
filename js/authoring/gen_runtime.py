@@ -1181,7 +1181,7 @@ D(definition("nRealm", [("call", Call), ("store", Store), ("a", V), ("b", V), ("
 # ------------------------------------------------------------- the table --
 # ------------------------------------------- natives that call into JS --
 # js.memo: the return of a conversion frame (see userPrim)
-native("js.memo", lets([("ctx", LV, match("(project store frames)", "List", {"nil": ([], f"(nil {V})"), "cons": (["f", "t"], "(project f context)")})),
+native("js.memo", lets([("ctx", LV, match("(project store frames)", "List", {"nil": ([], f"(nil {V})"), "cons": (["f", "t"], "(project (project f activation) context)")})),
                         ("entry", V, f"(ctor {V}.tuple (cons (nthOr ctx 0) (cons (nthOr ctx 1) (cons (rawNat (addrOf (nthOr ctx 2))) (cons (nthOr ctx 3) (cons a (nil {V})))))))"),
                         ("s1", Store, f"(setSlot store {SLOT['convCache']} (ctor {V}.tuple (cons entry (cacheEntries store))))")],
                        done("a", f"(setSlot s1 {SLOT['retryMark']} (ctor {V}.tuple (cons (nthOr ctx 0) (cons (nthOr ctx 1) (nil {V})))))")))

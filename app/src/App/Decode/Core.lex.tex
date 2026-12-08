@@ -1073,6 +1073,33 @@ definition{
 }
 
 definition{
+  name: decodeActivation,
+  parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
+  result: (Option UorXCore.Syntax::Activation),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [UorXCore.Syntax::Activation])
+    | Nat.succ more => (match (App.Decode.Term::recordFields env term (UorXCore.Bits::bytes "Activation"))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Activation])
+      | Option.some fields => (match (decodeBody env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "body")))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Activation])
+      | Option.some v0 => (match (decodePlace env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "destination")))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Activation])
+      | Option.some v1 => (match (decodeOptionNat env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "target")))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Activation])
+      | Option.some v2 => (match (decodeOptionNat env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "unwind")))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Activation])
+      | Option.some v3 => (match (decodeOptionString env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "onReturn")))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Activation])
+      | Option.some v4 => (match (decodeListValue env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "context")))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Activation])
+      | Option.some v5 => (match (decodeOptionSpan env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "caller")))
+      | Option.none => (ctor Option.none [UorXCore.Syntax::Activation])
+      | Option.some v6 => (ctor Option.some [UorXCore.Syntax::Activation] (record UorXCore.Syntax::Activation {body := v0, destination := v1, target := v2, unwind := v3, onReturn := v4, context := v5, caller := v6}))))))))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
   name: decodeFrame,
   parameters: [env : (List (Bytes * App.Decode.Term::Term)), fuel : Nat, term : App.Decode.Term::Term],
   result: (Option UorXCore.Syntax::Frame),
@@ -1080,27 +1107,15 @@ definition{
     | Nat.zero => (ctor Option.none [UorXCore.Syntax::Frame])
     | Nat.succ more => (match (App.Decode.Term::recordFields env term (UorXCore.Bits::bytes "Frame"))
       | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])
-      | Option.some fields => (match (decodeBody env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "body")))
+      | Option.some fields => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "block")))
       | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])
-      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "block")))
+      | Option.some v0 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "statement")))
       | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])
-      | Option.some v1 => (match (App.Decode.Term::natOf (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "statement")))
+      | Option.some v1 => (match (decodeHeap env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "locals")))
       | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])
-      | Option.some v2 => (match (decodeHeap env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "locals")))
+      | Option.some v2 => (match (decodeActivation env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "activation")))
       | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])
-      | Option.some v3 => (match (decodePlace env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "destination")))
-      | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])
-      | Option.some v4 => (match (decodeOptionNat env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "target")))
-      | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])
-      | Option.some v5 => (match (decodeOptionNat env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "unwind")))
-      | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])
-      | Option.some v6 => (match (decodeOptionString env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "onReturn")))
-      | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])
-      | Option.some v7 => (match (decodeListValue env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "context")))
-      | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])
-      | Option.some v8 => (match (decodeOptionSpan env more (App.Decode.Term::fieldOf fields (UorXCore.Bits::bytes "caller")))
-      | Option.none => (ctor Option.none [UorXCore.Syntax::Frame])
-      | Option.some v9 => (ctor Option.some [UorXCore.Syntax::Frame] (record UorXCore.Syntax::Frame {body := v0, block := v1, statement := v2, locals := v3, destination := v4, target := v5, unwind := v6, onReturn := v7, context := v8, caller := v9})))))))))))))),
+      | Option.some v3 => (ctor Option.some [UorXCore.Syntax::Frame] (record UorXCore.Syntax::Frame {block := v0, statement := v1, locals := v2, activation := v3})))))))),
   recursive_argument: fuel,
   axioms: [Classical.choice, Quot.sound, propext]
 }

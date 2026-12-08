@@ -146,19 +146,10 @@ definition{
 }
 
 definition{
-  name: withTopBody,
-  parameters: [store : UorXCore.Syntax::Store, body : UorXCore.Syntax::Body],
-  result: UorXCore.Syntax::Store,
-  body: (match (project store frames)
-    | List.nil => store
-    | List.cons f t => (record UorXCore.Syntax::Store {frames := (cons (record UorXCore.Syntax::Frame {body := body, block := (project f block), statement := (project f statement), locals := (project f locals), destination := (project f destination), target := (project f target), unwind := (project f unwind), onReturn := (project f onReturn), context := (project f context), caller := (project f caller)}) t), height := (project store height), heap := (project store heap), state := (project store state)}))
-}
-
-definition{
   name: resumeRealm,
   parameters: [language : App.Language::Language, cache : App.Session::Cache, fuel : Nat, program : UorXCore.Syntax::Program, body : UorXCore.Syntax::Body, held : App.Session::Realm],
   result: UorXCore.Syntax::Outcome,
-  body: (let grown : UorXCore.Syntax::Program := (withBodies program (project held loaded)); (drive fuel language cache grown (UorXCore.Eval::resumeEffect fuel grown (withTopBody (project held store) body) (project held answer)))),
+  body: (let grown : UorXCore.Syntax::Program := (withBodies program (project held loaded)); (drive fuel language cache grown (UorXCore.Eval::resumeEffect fuel grown (UorXCore.Eval::withTopBody (project held store) body) (project held answer)))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 

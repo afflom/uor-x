@@ -61,11 +61,8 @@ decls = [
                "(drive fuel program (UorXCore.Eval::resumeEffect fuel program store value))"),
     # The store of a "js.prelude" stop is the same for every unit: the host
     # keeps it once, and a unit starts there with its own js/main.
-    definition("withMain", [("store", f"{C}Store"), ("main", f"{C}Body")], f"{C}Store",
-               match("(project store frames)", "List", {"nil": ([], "store"),
-                     "cons": (["f", "t"], f"(record {C}Store {{frames := (cons (record {C}Frame {{body := main, block := (project f block), statement := (project f statement), locals := (project f locals), destination := (project f destination), target := (project f target), unwind := (project f unwind), onReturn := (project f onReturn), context := (project f context), caller := (project f caller)}}) t), height := (project store height), heap := (project store heap), state := (project store state)}})")})),
     definition("fromCheckpoint", [("fuel", "Nat"), ("program", f"{C}Program"), ("checkpoint", f"{C}Store"), ("script", "Js.Syntax::Script")], O,
-               f"(resumeHost fuel program (withMain checkpoint (Js.Lower::programMain script)) (ctor {C}Value.unit))"),
+               f"(resumeHost fuel program (UorXCore.Eval::withTopBody checkpoint (Js.Lower::programMain script)) (ctor {C}Value.unit))"),
 ]
 out = ROOT / "src/Js/Driver.lex.tex"
 out.write_text(module("Js.Driver", ["Js.Constants", "UorXCore.Syntax", "UorXCore.Eval", "Js.Syntax", "Js.Values", "Js.Lower", "Js.Runtime"], decls))

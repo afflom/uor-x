@@ -459,10 +459,18 @@ definition{
 }
 
 definition{
+  name: piecesActivation,
+  parameters: [value : UorXCore.Syntax::Activation, after : (List Bytes)],
+  result: (List Bytes),
+  body: (cons (UorXCore.Bits::bytes "(record UorXCore.Syntax::Activation {") (cons (UorXCore.Bits::bytes "body := ") (piecesBody (project value body) (cons (UorXCore.Bits::bytes ", destination := ") (piecesPlace (project value destination) (cons (UorXCore.Bits::bytes ", target := ") (piecesOptionNat (project value target) (cons (UorXCore.Bits::bytes ", unwind := ") (piecesOptionNat (project value unwind) (cons (UorXCore.Bits::bytes ", onReturn := ") (piecesOptionString (project value onReturn) (cons (UorXCore.Bits::bytes ", context := ") (piecesListValue (project value context) (cons (UorXCore.Bits::bytes ", caller := ") (piecesOptionSpan (project value caller) (cons (UorXCore.Bits::bytes "})") after)))))))))))))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
   name: piecesFrame,
   parameters: [value : UorXCore.Syntax::Frame, after : (List Bytes)],
   result: (List Bytes),
-  body: (cons (UorXCore.Bits::bytes "(record UorXCore.Syntax::Frame {") (cons (UorXCore.Bits::bytes "body := ") (piecesBody (project value body) (cons (UorXCore.Bits::bytes ", block := ") (cons (Facets.Text::decimal (project value block)) (cons (UorXCore.Bits::bytes ", statement := ") (cons (Facets.Text::decimal (project value statement)) (cons (UorXCore.Bits::bytes ", locals := ") (piecesHeap (project value locals) (cons (UorXCore.Bits::bytes ", destination := ") (piecesPlace (project value destination) (cons (UorXCore.Bits::bytes ", target := ") (piecesOptionNat (project value target) (cons (UorXCore.Bits::bytes ", unwind := ") (piecesOptionNat (project value unwind) (cons (UorXCore.Bits::bytes ", onReturn := ") (piecesOptionString (project value onReturn) (cons (UorXCore.Bits::bytes ", context := ") (piecesListValue (project value context) (cons (UorXCore.Bits::bytes ", caller := ") (piecesOptionSpan (project value caller) (cons (UorXCore.Bits::bytes "})") after)))))))))))))))))))))),
+  body: (cons (UorXCore.Bits::bytes "(record UorXCore.Syntax::Frame {") (cons (UorXCore.Bits::bytes "block := ") (cons (Facets.Text::decimal (project value block)) (cons (UorXCore.Bits::bytes ", statement := ") (cons (Facets.Text::decimal (project value statement)) (cons (UorXCore.Bits::bytes ", locals := ") (piecesHeap (project value locals) (cons (UorXCore.Bits::bytes ", activation := ") (piecesActivation (project value activation) (cons (UorXCore.Bits::bytes "})") after)))))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -717,6 +725,14 @@ definition{
   parameters: [value : UorXCore.Syntax::Heap],
   result: Bytes,
   body: (Facets.Text::join (piecesHeap value (nil Bytes))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: printActivation,
+  parameters: [value : UorXCore.Syntax::Activation],
+  result: Bytes,
+  body: (Facets.Text::join (piecesActivation value (nil Bytes))),
   axioms: [Quot.sound, propext]
 }
 

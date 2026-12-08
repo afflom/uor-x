@@ -915,7 +915,7 @@ definition{
   name: withLocals,
   parameters: [frame : Syntax::Frame, locals : Syntax::Heap],
   result: Syntax::Frame,
-  body: (record Syntax::Frame {body := (project frame body), block := (project frame block), statement := (project frame statement), locals := locals, destination := (project frame destination), target := (project frame target), unwind := (project frame unwind), onReturn := (project frame onReturn), context := (project frame context), caller := (project frame caller)})
+  body: (record Syntax::Frame {block := (project frame block), statement := (project frame statement), locals := locals, activation := (project frame activation)})
 }
 
 definition{
@@ -954,6 +954,15 @@ definition{
   parameters: [store : Syntax::Store, frames : (List Syntax::Frame)],
   result: Syntax::Store,
   body: (withStack store frames (project store height))
+}
+
+definition{
+  name: withTopBody,
+  parameters: [store : Syntax::Store, body : Syntax::Body],
+  result: Syntax::Store,
+  body: (match (project store frames)
+    | List.nil => store
+    | List.cons top below => (let entered : Syntax::Activation := (project top activation); (withFrames store (cons (record Syntax::Frame {block := (project top block), statement := (project top statement), locals := (project top locals), activation := (record Syntax::Activation {body := body, destination := (project entered destination), target := (project entered target), unwind := (project entered unwind), onReturn := (project entered onReturn), context := (project entered context), caller := (project entered caller)})}) below))))
 }
 
 definition{
@@ -1279,7 +1288,7 @@ definition{
     | Syntax::Operand.copy source => (readHere store frame source)
     | Syntax::Operand.move source => (readHere store frame source)
     | Syntax::Operand.constant value => (evalConstant value)
-    | Syntax::Operand.context index => (ctor Evaluated.found (fieldAt (project frame context) index)))
+    | Syntax::Operand.context index => (ctor Evaluated.found (fieldAt (project (project frame activation) context) index)))
 }
 
 definition{
@@ -1414,7 +1423,7 @@ definition{
   name: frameFor,
   parameters: [callee : Syntax::Body, locals : Syntax::Heap, destination : Syntax::Place, target : (Option Nat), unwind : (Option Nat), onReturn : (Option String), context : (List Syntax::Value), caller : (Option Syntax::Span)],
   result: Syntax::Frame,
-  body: (record Syntax::Frame {body := callee, block := (project callee entry), statement := 0, locals := locals, destination := destination, target := target, unwind := unwind, onReturn := onReturn, context := context, caller := caller})
+  body: (record Syntax::Frame {block := (project callee entry), statement := 0, locals := locals, activation := (record Syntax::Activation {body := callee, destination := destination, target := target, unwind := unwind, onReturn := onReturn, context := context, caller := caller})})
 }
 
 definition{
@@ -1447,28 +1456,28 @@ definition{
   name: moveTo,
   parameters: [frame : Syntax::Frame, block : Nat],
   result: Syntax::Frame,
-  body: (record Syntax::Frame {body := (project frame body), block := block, statement := 0, locals := (project frame locals), destination := (project frame destination), target := (project frame target), unwind := (project frame unwind), onReturn := (project frame onReturn), context := (project frame context), caller := (project frame caller)})
+  body: (record Syntax::Frame {block := block, statement := 0, locals := (project frame locals), activation := (project frame activation)})
 }
 
 definition{
   name: advanceFrame,
   parameters: [frame : Syntax::Frame],
   result: Syntax::Frame,
-  body: (record Syntax::Frame {body := (project frame body), block := (project frame block), statement := ((project frame statement) + 1), locals := (project frame locals), destination := (project frame destination), target := (project frame target), unwind := (project frame unwind), onReturn := (project frame onReturn), context := (project frame context), caller := (project frame caller)})
+  body: (record Syntax::Frame {block := (project frame block), statement := ((project frame statement) + 1), locals := (project frame locals), activation := (project frame activation)})
 }
 
 definition{
   name: advanceWith,
   parameters: [frame : Syntax::Frame, locals : Syntax::Heap],
   result: Syntax::Frame,
-  body: (record Syntax::Frame {body := (project frame body), block := (project frame block), statement := ((project frame statement) + 1), locals := locals, destination := (project frame destination), target := (project frame target), unwind := (project frame unwind), onReturn := (project frame onReturn), context := (project frame context), caller := (project frame caller)})
+  body: (record Syntax::Frame {block := (project frame block), statement := ((project frame statement) + 1), locals := locals, activation := (project frame activation)})
 }
 
 definition{
   name: landWith,
   parameters: [frame : Syntax::Frame, block : Nat, locals : Syntax::Heap],
   result: Syntax::Frame,
-  body: (record Syntax::Frame {body := (project frame body), block := block, statement := 0, locals := locals, destination := (project frame destination), target := (project frame target), unwind := (project frame unwind), onReturn := (project frame onReturn), context := (project frame context), caller := (project frame caller)})
+  body: (record Syntax::Frame {block := block, statement := 0, locals := locals, activation := (project frame activation)})
 }
 
 definition{
@@ -1646,7 +1655,7 @@ definition{
   name: landIn,
   parameters: [store : Syntax::Store, caller : Syntax::Frame, below : (List Syntax::Frame), height : Nat, block : Nat, payload : Syntax::Value],
   result: Syntax::Outcome,
-  body: (let back : Syntax::Store := (withStack store (cons (moveTo caller block) below) height); (match (nthBlock (project (project caller body) blocks) block)
+  body: (let back : Syntax::Store := (withStack store (cons (moveTo caller block) below) height); (match (nthBlock (project (project (project caller activation) body) blocks) block)
     | Option.none => (ctor Syntax::Outcome.ub "an unwind to a block the body does not have")
     | Option.some landing => (match (project landing catch)
       | Option.none => (ctor Syntax::Outcome.running back)
@@ -1665,7 +1674,7 @@ definition{
     | List.nil => (ctor Syntax::Outcome.raised payload)
     | List.cons top rest => (match rest
       | List.nil => (ctor Syntax::Outcome.raised payload)
-      | List.cons caller below => (if (prim equal (project (project caller body) path) "" : Bool) then (ctor Syntax::Outcome.raised payload) else (match (project top unwind)
+      | List.cons caller below => (if (prim equal (project (project (project caller activation) body) path) "" : Bool) then (ctor Syntax::Outcome.raised payload) else (match (project (project top activation) unwind)
         | Option.none => (unwindTo store rest (prim subtract height 1 : Nat) payload)
         | Option.some block => (landIn store caller below (prim subtract height 1 : Nat) block payload))))),
   recursive_argument: frames
@@ -1693,9 +1702,9 @@ definition{
   name: passedCaller,
   parameters: [frame : Syntax::Frame, site : (Option Syntax::Span)],
   result: (Option Syntax::Span),
-  body: (match (project (project frame body) tracked)
+  body: (match (project (project (project frame activation) body) tracked)
     | Option.none => (ctor Option.none [Syntax::Span])
-    | Option.some tracked => (if tracked then (project frame caller) else site))
+    | Option.some tracked => (if tracked then (project (project frame activation) caller) else site))
 }
 
 definition{
@@ -1810,15 +1819,15 @@ definition{
   result: Syntax::Outcome,
   body: (match rest
     | List.nil => (ctor Syntax::Outcome.returned result)
-    | List.cons caller below => (if (prim equal (project (project caller body) path) "" : Bool) then (ctor Syntax::Outcome.returned result) else (match (project top target)
+    | List.cons caller below => (if (prim equal (project (project (project caller activation) body) path) "" : Bool) then (ctor Syntax::Outcome.returned result) else (match (project (project top activation) target)
       | Option.none => (ctor Syntax::Outcome.ub "a return from a call that does not return")
-      | Option.some block => (let callerHeight : Nat := (prim subtract (project store height) 1 : Nat); (match (writeLocals caller (project top destination) result)
+      | Option.some block => (let callerHeight : Nat := (prim subtract (project store height) 1 : Nat); (match (writeLocals caller (project (project top activation) destination) result)
         | Landing.written locals => (ctor Syntax::Outcome.running (withStack store (cons (landWith caller block locals) below) callerHeight))
         | Landing.missing => (returnNothing)
-        | Landing.elsewhere => (match (writeDeref caller (prim subtract callerHeight 1 : Nat) (project top destination) result)
+        | Landing.elsewhere => (match (writeDeref caller (prim subtract callerHeight 1 : Nat) (project (project top activation) destination) result)
           | Landing.written locals => (ctor Syntax::Outcome.running (withStack store (cons (landWith caller block locals) below) callerHeight))
           | Landing.missing => (returnNothing)
-          | Landing.elsewhere => (returnPlace (withStack store rest callerHeight) (project top destination) block result)))))))
+          | Landing.elsewhere => (returnPlace (withStack store rest callerHeight) (project (project top activation) destination) block result)))))))
 }
 
 definition{
@@ -1829,9 +1838,9 @@ definition{
     | List.nil => (ctor Syntax::Outcome.ub "a return with no frame")
     | List.cons top rest => (match (arrayGet (project top locals) 0)
       | Option.none => (ctor Syntax::Outcome.ub "a return with no return place")
-      | Option.some returned => (match (project top onReturn)
+      | Option.some returned => (match (project (project top activation) onReturn)
         | Option.none => (returnInto store top rest returned)
-        | Option.some name => (ctor Syntax::Outcome.native (ctor Syntax::Resumption.atReturn) (nativeCall program name (cons returned (nil Syntax::Value)) (project top destination) (project top target) (project top unwind) (project top caller) 0 store)))))
+        | Option.some name => (ctor Syntax::Outcome.native (ctor Syntax::Resumption.atReturn) (nativeCall program name (cons returned (nil Syntax::Value)) (project (project top activation) destination) (project (project top activation) target) (project (project top activation) unwind) (project (project top activation) caller) 0 store)))))
 }
 
 definition{
@@ -1895,7 +1904,7 @@ definition{
       | Evaluated.found initial => (assignHere (allocate store initial) frame rest target (ctor Syntax::Value.pointer (ctor Syntax::Root.heap (heapSize store)) (nil Nat))))
     | Syntax::Rvalue.native name ops => (match (evalOperands store frame ops)
       | EvaluatedList.stop outcome => outcome
-      | EvaluatedList.found values => (ctor Syntax::Outcome.native (ctor Syntax::Resumption.atAssign) (nativeCall program name values target (ctor Option.none [Nat]) (ctor Option.none [Nat]) (project frame caller) 0 store)))
+      | EvaluatedList.found values => (ctor Syntax::Outcome.native (ctor Syntax::Resumption.atAssign) (nativeCall program name values target (ctor Option.none [Nat]) (ctor Option.none [Nat]) (project (project frame activation) caller) 0 store)))
     | Syntax::Rvalue.value a => (assignEvaluated store frame rest target (evalRvalue store frame value))
     | Syntax::Rvalue.address a => (assignEvaluated store frame rest target (evalRvalue store frame value))
     | Syntax::Rvalue.binary a b c => (assignEvaluated store frame rest target (evalRvalue store frame value))
@@ -1933,7 +1942,7 @@ definition{
   result: Syntax::Outcome,
   body: (match (project store frames)
     | List.nil => (ctor Syntax::Outcome.ub "a step with no frame")
-    | List.cons frame rest => (match (nthBlock (project (project frame body) blocks) (project frame block))
+    | List.cons frame rest => (match (nthBlock (project (project (project frame activation) body) blocks) (project frame block))
       | Option.none => (ctor Syntax::Outcome.ub "a jump to a block the body does not have")
       | Option.some block => (match (nthStatement (project block statements) (project frame statement))
         | Option.some statement => (evalStatement program store frame rest statement)
@@ -1966,7 +1975,7 @@ definition{
   result: (Option Syntax::Call),
   body: (match (project store frames)
     | List.nil => (ctor Option.none [Syntax::Call])
-    | List.cons frame rest => (match (nthBlock (project (project frame body) blocks) (project frame block))
+    | List.cons frame rest => (match (nthBlock (project (project (project frame activation) body) blocks) (project frame block))
       | Option.none => (ctor Option.none [Syntax::Call])
       | Option.some block => (match (nthStatement (project block statements) (project frame statement))
         | Option.some statement => (ctor Option.none [Syntax::Call])
@@ -2049,10 +2058,17 @@ definition{
 }
 
 definition{
+  name: globalsBody,
+  parameters: [],
+  result: Syntax::Body,
+  body: (record Syntax::Body {path := "", arity := 0, locals := (nil Syntax::Ty), blocks := (nil Syntax::Block), entry := 0, tracked := (ctor Option.some [Bool] false)})
+}
+
+definition{
   name: globalsFrame,
   parameters: [count : Nat],
   result: Syntax::Frame,
-  body: (record Syntax::Frame {body := (record Syntax::Body {path := "", arity := 0, locals := (nil Syntax::Ty), blocks := (nil Syntax::Block), entry := 0, tracked := (ctor Option.some [Bool] false)}), block := 0, statement := 0, locals := (blankArray count), destination := (record Syntax::Place {base := 0, projection := (nil Syntax::Proj)}), target := (ctor Option.none [Nat]), unwind := (ctor Option.none [Nat]), onReturn := (ctor Option.none [String]), context := (nil Syntax::Value), caller := (ctor Option.none [Syntax::Span])})
+  body: (record Syntax::Frame {block := 0, statement := 0, locals := (blankArray count), activation := (record Syntax::Activation {body := (globalsBody), destination := (record Syntax::Place {base := 0, projection := (nil Syntax::Proj)}), target := (ctor Option.none [Nat]), unwind := (ctor Option.none [Nat]), onReturn := (ctor Option.none [String]), context := (nil Syntax::Value), caller := (ctor Option.none [Syntax::Span])})})
 }
 
 definition{

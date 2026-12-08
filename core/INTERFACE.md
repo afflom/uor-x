@@ -105,6 +105,12 @@ and popped, so the frame at depth `d` (`Root.local d b`, 0 the bottom) is
 and an outer one by its distance, never by counting the list. A language
 that changes the frames goes through `withFrames store frames` (same
 height), `pushFrame store frame` or `withStack store frames height`.
+A `Frame {block, statement, locals, activation}` keeps apart what a statement
+changes from what the call fixed when it entered its body: `activation :
+Activation {body, destination, target, unwind, onReturn, context, caller}`, so
+a step rebuilds a four-field frame and shares the activation.
+`withTopBody store body` gives the top frame another body (a host that keeps a
+store and starts each unit there with its own entry).
 A statement is evaluated against the top frame it was stepped from: a place
 that is one of that frame's locals under field, downcast, index and
 constant-index-from-the-start projections (`stepsHere`) is read and written in its locals

@@ -120,19 +120,10 @@ definition{
 }
 
 definition{
-  name: withMain,
-  parameters: [store : UorXCore.Syntax::Store, main : UorXCore.Syntax::Body],
-  result: UorXCore.Syntax::Store,
-  body: (match (project store frames)
-    | List.nil => store
-    | List.cons f t => (record UorXCore.Syntax::Store {frames := (cons (record UorXCore.Syntax::Frame {body := main, block := (project f block), statement := (project f statement), locals := (project f locals), destination := (project f destination), target := (project f target), unwind := (project f unwind), onReturn := (project f onReturn), context := (project f context), caller := (project f caller)}) t), height := (project store height), heap := (project store heap), state := (project store state)}))
-}
-
-definition{
   name: fromCheckpoint,
   parameters: [fuel : Nat, program : UorXCore.Syntax::Program, checkpoint : UorXCore.Syntax::Store, script : Js.Syntax::Script],
   result: UorXCore.Syntax::Outcome,
-  body: (resumeHost fuel program (withMain checkpoint (Js.Lower::programMain script)) (ctor UorXCore.Syntax::Value.unit)),
+  body: (resumeHost fuel program (UorXCore.Eval::withTopBody checkpoint (Js.Lower::programMain script)) (ctor UorXCore.Syntax::Value.unit)),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 \end{semanticmodule}

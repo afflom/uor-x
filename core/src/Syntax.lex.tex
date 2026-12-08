@@ -304,20 +304,29 @@ structure{
 }
 
 structure{
-  name: Frame,
+  name: Activation,
   type_parameters: [],
   parameters: [],
   fields: [
     {name: body, type: Body},
-    {name: block, type: Nat},
-    {name: statement, type: Nat},
-    {name: locals, type: Heap},
     {name: destination, type: Place},
     {name: target, type: (Option Nat)},
     {name: unwind, type: (Option Nat)},
     {name: onReturn, type: (Option String)},
     {name: context, type: (List Value)},
     {name: caller, type: (Option Span)}
+  ]
+}
+
+structure{
+  name: Frame,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: block, type: Nat},
+    {name: statement, type: Nat},
+    {name: locals, type: Heap},
+    {name: activation, type: Activation}
   ]
 }
 

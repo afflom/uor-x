@@ -20,7 +20,7 @@ definition{
   name: coreBodyOf,
   parameters: [program : UorXCore.Syntax::Program, path : String],
   result: UorXCore.Syntax::Body,
-  body: (if (prim equal path "" : Bool) then (project (UorXCore.Eval::globalsFrame (project program globals)) body) else (match (UorXCore.Eval::findBody (project program bodies) path)
+  body: (if (prim equal path "" : Bool) then (UorXCore.Eval::globalsBody) else (match (UorXCore.Eval::findBody (project program bodies) path)
     | Option.some found => found
     | Option.none => (record UorXCore.Syntax::Body {path := path, arity := 0, locals := (nil UorXCore.Syntax::Ty), blocks := (nil UorXCore.Syntax::Block), entry := 0, tracked := (ctor Option.none [Bool])})))
 }
@@ -166,7 +166,7 @@ definition{
   name: frameBack,
   parameters: [mir : Mir::Program, exposed : (List Mir::Value), f : UorXCore.Syntax::Frame],
   result: Mir::Frame,
-  body: (record Mir::Frame {body := (mirBodyOf mir (project (project f body) path)), block := (project f block), statement := (project f statement), locals := (Lower::valuesBack (UorXCore.Eval::arrayList (project f locals))), destination := (Lower::placeBack (project f destination)), target := (project f target), pinned := (isPin (project f onReturn)), generics := (decodeGenerics mir (project f context)), exposed := exposed, caller := (spanBack (project f caller))})
+  body: (let entered : UorXCore.Syntax::Activation := (project f activation); (record Mir::Frame {body := (mirBodyOf mir (project (project entered body) path)), block := (project f block), statement := (project f statement), locals := (Lower::valuesBack (UorXCore.Eval::arrayList (project f locals))), destination := (Lower::placeBack (project entered destination)), target := (project entered target), pinned := (isPin (project entered onReturn)), generics := (decodeGenerics mir (project entered context)), exposed := exposed, caller := (spanBack (project entered caller))}))
 }
 
 definition{
@@ -183,7 +183,7 @@ definition{
   name: frameTo,
   parameters: [program : UorXCore.Syntax::Program, old : (Option UorXCore.Syntax::Frame), f : Mir::Frame],
   result: UorXCore.Syntax::Frame,
-  body: (record UorXCore.Syntax::Frame {body := (coreBodyOf program (project (project f body) path)), block := (project f block), statement := (project f statement), locals := (UorXCore.Eval::arrayOf (Lower::valuesTo (project f locals))), destination := (Lower::placeTo (project f destination)), target := (project f target), unwind := (ctor Option.none [Nat]), onReturn := (if (project f pinned) then (ctor Option.some [String] "rust.pin") else (ctor Option.none [String])), context := (match old | Option.none => (nil UorXCore.Syntax::Value) | Option.some was => (project was context)), caller := (Lower::spanTo (project f caller))})
+  body: (record UorXCore.Syntax::Frame {block := (project f block), statement := (project f statement), locals := (UorXCore.Eval::arrayOf (Lower::valuesTo (project f locals))), activation := (record UorXCore.Syntax::Activation {body := (coreBodyOf program (project (project f body) path)), destination := (Lower::placeTo (project f destination)), target := (project f target), unwind := (ctor Option.none [Nat]), onReturn := (if (project f pinned) then (ctor Option.some [String] "rust.pin") else (ctor Option.none [String])), context := (match old | Option.none => (nil UorXCore.Syntax::Value) | Option.some was => (project (project was activation) context)), caller := (Lower::spanTo (project f caller))})})
 }
 
 definition{
