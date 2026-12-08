@@ -14,7 +14,7 @@ import sys
 
 _root = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_root.parent / "tools"))
-from project import TITLE  # noqa: E402  (the title every uor-x module carries)
+from project import GLOSSARIES, TITLE  # noqa: E402  (the frame every uor-x module carries)
 from project import string_literal as string  # noqa: E402,F401  (a LexLean string literal of a text)
 
 CORE = "UorXCore.Syntax::"
@@ -169,7 +169,7 @@ def structure(name, fields):
 
 def module(name, imports, decls):
     assert name == _writing["module"], f"{name} is written while generating {_writing['module']}"
-    head = f"\\begin{{lexlean}}{{{name}}}\n\\useglossary{{lexlean.std.bool@1.2.0}}\n\\useglossary{{lexlean.std.nat@1.2.0}}\n"
+    head = f"\\begin{{lexlean}}{{{name}}}\n" + GLOSSARIES
     head += "".join(f"\\importmodule{{{m}}}\n" for m in imports)
     head += f"\\title{{{TITLE}}}\n\\begin{{semanticmodule}}\n"
     return head + "\n".join(decls) + "\\end{semanticmodule}\n\\end{lexlean}\n"

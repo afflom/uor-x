@@ -14,7 +14,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { preludeArena } from "./prelude.mjs";
-import { scriptTerm, natList, lexString, definition, TITLE } from "./emit-lex.mjs";
+import { scriptTerm, natList, lexString, definition } from "./emit-lex.mjs";
+import { header } from "./frame.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "..");
@@ -270,8 +271,7 @@ export function libraryModule() {
     defs.push(definition(`pf${i}`, "UorXCore.Syntax::Body", `(Js.Lower::lowerLibrary (pf${i}Source))`, axioms[`pf${i}`]));
     objects.push({ path: pathOf(i), text });
   }
-  const head = "\\begin{lexlean}{" + MODULE + "}\n\\useglossary{lexlean.std.bool@1.2.0}\n\\useglossary{lexlean.std.nat@1.2.0}\n" +
-    "\\importmodule{UorXCore.Syntax}\n\\importmodule{Js.Syntax}\n\\importmodule{Js.Lower}\n\\title{" + TITLE + "}\n\\begin{semanticmodule}\n";
+  const head = header(MODULE, ["UorXCore.Syntax", "Js.Syntax", "Js.Lower"]);
   const body = defs.join("\n");
   return { text: head + body + "\\end{semanticmodule}\n\\end{lexlean}\n", objects };
 }

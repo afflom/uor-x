@@ -5,6 +5,7 @@
     python3 tools/project.py --beside SCOPE.toml OUT.toml SOURCE_ROOT
     python3 tools/project.py --equations MEMBER
     python3 tools/project.py --equations-scope MEMBER
+    python3 tools/project.py --frame
 
 The first writes MEMBER/lexlean.toml with every MEMBER/src/**/*.lex.tex as an entrypoint (run from the workspace
 root). `write()` is the same for a scope of chosen entrypoints (rust's model, laws and fixtures scopes). The second
@@ -14,7 +15,8 @@ MEMBER/equations.lexlean.toml, the member's equation scope: every MEMBER/equatio
 with the member's own src/ (a module there imports what it states facts about). LexLean checks the scope (types,
 elaboration, linked IR) but nothing kernel-verifies it: its theorems are closed equations that the Verdant guest
 evaluates (app/host/equations.mjs, tools/equations.sh), not Lean's kernel. The fourth prints that scope's file and
-source root, or nothing for a member with no equation module.
+source root, or nothing for a member with no equation module. The fifth prints the module frame (tools/module.toml:
+its title and glossaries) as JSON, for the JavaScript front end (js/frontend/frame.mjs).
 
 Nothing in the file is a number or a version of ours. `lexlean init` (the LexLean tools/lexlean.sh gives)
 makes a project, and its file supplies the schema, the Lean toolchain and the names of the [limits] LexLean
@@ -23,7 +25,7 @@ each is set to the widest integer TOML holds, which is the widest LexLean can be
 model by a size of ours: every model is bounded by its own fuel. The language is 1.2, the language of
 source packages, which every scope but core's uses.
 """
-import functools, pathlib, subprocess, sys, tempfile, tomllib
+import functools, json, pathlib, subprocess, sys, tempfile, tomllib
 
 TOOLS = pathlib.Path(__file__).resolve().parent
 LANGUAGE = "1.2"
@@ -31,7 +33,7 @@ LANGUAGE = "1.2"
 TOML_INTEGER_BITS = 64
 WIDEST = 2 ** (TOML_INTEGER_BITS - 1) - 1
 # The frame every uor-x module carries (tools/module.toml says why): its title, and its glossaries' lines.
-# js/frontend/emit-lex.mjs (TITLE) writes the same.
+# js/frontend/frame.mjs reads it from `project.py --frame`, which prints it as JSON.
 FRAME = tomllib.loads((TOOLS / "module.toml").read_text())
 TITLE = FRAME["title"]
 GLOSSARIES = "".join("\\useglossary{%s}\n" % g for g in FRAME["glossaries"])
@@ -152,7 +154,9 @@ def equation_scope(member):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["--beside"]:
+    if sys.argv[1:2] == ["--frame"]:
+        print(json.dumps(FRAME))
+    elif sys.argv[1:2] == ["--beside"]:
         beside(*sys.argv[2:])
     elif sys.argv[1:2] == ["--equations"]:
         equations(*sys.argv[2:])
