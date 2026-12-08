@@ -17,21 +17,36 @@ computes, and that is proved once for the whole language (`Run::widthFree`, veri
 
 * `Ty`: `integer bits signed`, `float exponent fraction` (IEEE 754 binary), `boolean`, `address bytes` (a
   pointer's size from rustc's target layout). Bit counts come from the package, never from us.
-* `Value`: `word n` (a bit pattern) or `pointer allocation offset` (provenance is the allocation).
+* `Value`: `word n` (a bit pattern), `pointer allocation offset` (provenance is the allocation), or `loose address`
+  (an address with no provenance, `ptr::without_provenance`; it can't be dereferenced).
 * `Outcome`: `ok value`, `raised value` (panic, JS throw), `faulted fault` (typed: `unreachable`, `noBlock`,
   `noRegister`, `noChannel`, `noCandidate`, `noAllocation`, `outOfBounds`, `notAWord`, `notAPointer`,
-  `exposedAddress`). A fault poisons its lane only.
-* `Kernel`: a per-lane program, `blocks` (each `statements` then a `terminator`, like MIR basic blocks) and an
-  `entry` block. Lane memory is a list of allocations of `Byte`s; a `Byte` is `plain n` or `piece allocation
-  offset part` (a pointer's bytes keep their provenance).
+  `exposedAddress`, `uninitialized`, `readOnly`, `freed`, `terminated`, `notUnwinding`). A fault poisons its lane
+  only.
+* `Kernel`: a per-lane program: `blocks` (each `statements` then a `terminator`, like MIR basic blocks), an
+  `entry` block, and `statics`: read-only `Static {align, bytes}` allocations (constants, string literals) that
+  every lane points into without a copy. Mutable statics and thread-locals are per-lane allocations the code makes.
+* Memory: a lane's `memory` is a list of `Allocation {base, bytes, live}`. Allocation indices below the number of
+  statics name the kernel's statics. Every allocation has a deterministic address: statics are laid out from the
+  first address after null in order, each aligned, and a lane's allocations follow from its `top`, each at
+  `alignUp(top, align)`; the same at every width. A `Byte` is `plain n`, `piece allocation offset part` (a
+  pointer's bytes keep provenance) or `uninit`; reading `uninit` as a word is the fault `uninitialized`.
   * `Stmt`: `unary`, `binary`, `ternary` (fma, select), `pick dst channel index` (read any column at a per-lane
-    index, mod its length), `lookup dst table index` (out of range gives 0), `allocate`, `advance` (pointer plus
-    a signed offset), `load ty pointer`, `store ty pointer value`.
-  * `Term`: `goto`, `branch`, `switch`, `call entry args result next`, `dispatch selector candidates args result
-    next` (dyn and fn pointers: a per-lane index into a candidate table; out of range is the fault
+    index, mod its length), `lookup dst table index` (out of range gives 0), `allocate dst size align` (bytes
+    start `uninit`), `free pointer` (the allocation is dead: later use is the fault `freed`), `advance` (pointer
+    plus a signed offset), `address dst pointer` (`ptr.addr()`, no exposure needed), `withAddress dst pointer
+    address` (`ptr.with_addr`), `fromAddress dst address` (exposed provenance: the live allocation containing the
+    address, else a `loose` value), `load ty pointer`, `store ty pointer value`, `copy target source count`
+    (memmove semantics), `fill target byte count`, `compare dst ty a b count` (unsigned bytewise, −1/0/1 in
+    `ty`), `caught dst` (the value being unwound, in a cleanup or catch block). Converting a pointer to an
+    integer gives its address; an integer to a pointer resolves it like `fromAddress`.
+  * `Term`: `goto`, `branch`, `switch`, `call entry args result next unwind`, `dispatch selector candidates args
+    result next unwind` (dyn and fn pointers: a per-lane index into a candidate table; out of range is the fault
     `noCandidate`), `effect operation args result next` (a host import: the lane waits), `return`, `raise`,
-    `unreachable`.
-* `State`: one lane's checkpoint: `index`, `block`, `registers`, `stack` of `Frame`s, `memory`, `status`
+    `resumeUnwind` (MIR's UnwindResume), `unreachable`. `unwind` is MIR's unwind action: `continue` (propagate
+    to the caller's frame), `cleanup block` (the caller continues there, holding the raised value),
+    `terminate` (the fault `terminated`), `unreachable`.
+* `State`: one lane's checkpoint: `index`, `block`, `registers`, `stack` of `Frame`s (each with its unwind action), `memory`, `top` (the next free address), `raising` (the value being unwound), `status`
   (`running`, `waiting operation args result next`, `done outcome`). Session state is a channel of these.
 * `Cell`: a column element, `outcome o` or `lane state`. A channel is a `List Cell`; a rule maps channels to
   channels.

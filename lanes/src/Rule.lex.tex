@@ -19,7 +19,7 @@ inductive{
   name: Value,
   type_parameters: [],
   parameters: [],
-  constructors: [{name: word, fields: [Nat]}, {name: pointer, fields: [Nat, Nat]}]
+  constructors: [{name: word, fields: [Nat]}, {name: pointer, fields: [Nat, Nat]}, {name: loose, fields: [Nat]}]
 }
 
 inductive{
@@ -36,7 +36,12 @@ inductive{
     {name: outOfBounds, fields: []},
     {name: notAWord, fields: []},
     {name: notAPointer, fields: []},
-    {name: exposedAddress, fields: []}
+    {name: exposedAddress, fields: []},
+    {name: uninitialized, fields: []},
+    {name: readOnly, fields: []},
+    {name: freed, fields: []},
+    {name: terminated, fields: []},
+    {name: notUnwinding, fields: []}
   ]
 }
 
@@ -127,10 +132,18 @@ inductive{
     {name: ternary, fields: [Nat, Op3, Ty, Operand, Operand, Operand]},
     {name: pick, fields: [Nat, Nat, Operand]},
     {name: lookup, fields: [Nat, (List Value), Operand]},
-    {name: allocate, fields: [Nat, Operand]},
+    {name: allocate, fields: [Nat, Operand, Operand]},
+    {name: free, fields: [Operand]},
     {name: advance, fields: [Nat, Operand, Ty, Operand]},
+    {name: address, fields: [Nat, Operand]},
+    {name: withAddress, fields: [Nat, Operand, Operand]},
+    {name: fromAddress, fields: [Nat, Operand]},
     {name: load, fields: [Nat, Ty, Operand]},
-    {name: store, fields: [Ty, Operand, Operand]}
+    {name: store, fields: [Ty, Operand, Operand]},
+    {name: copy, fields: [Operand, Operand, Operand]},
+    {name: fill, fields: [Operand, Operand, Operand]},
+    {name: compare, fields: [Nat, Ty, Operand, Operand, Operand]},
+    {name: caught, fields: [Nat]}
   ]
 }
 
@@ -142,6 +155,18 @@ structure{
 }
 
 inductive{
+  name: Unwind,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: continue, fields: []},
+    {name: cleanup, fields: [Nat]},
+    {name: terminate, fields: []},
+    {name: unreachable, fields: []}
+  ]
+}
+
+inductive{
   name: Term,
   type_parameters: [],
   parameters: [],
@@ -149,11 +174,12 @@ inductive{
     {name: goto, fields: [Nat]},
     {name: branch, fields: [Operand, Nat, Nat]},
     {name: switch, fields: [Operand, (List Arm), Nat]},
-    {name: call, fields: [Nat, (List Operand), Nat, Nat]},
-    {name: dispatch, fields: [Operand, (List Nat), (List Operand), Nat, Nat]},
+    {name: call, fields: [Nat, (List Operand), Nat, Nat, Unwind]},
+    {name: dispatch, fields: [Operand, (List Nat), (List Operand), Nat, Nat, Unwind]},
     {name: effect, fields: [String, (List Operand), Nat, Nat]},
     {name: return, fields: [Operand]},
     {name: raise, fields: [Operand]},
+    {name: resumeUnwind, fields: []},
     {name: unreachable, fields: []}
   ]
 }
@@ -165,25 +191,39 @@ structure{
   fields: [{name: statements, type: (List Stmt)}, {name: terminator, type: Term}]
 }
 
-structure{
-  name: Kernel,
-  type_parameters: [],
-  parameters: [],
-  fields: [{name: blocks, type: (List Block)}, {name: entry, type: Nat}]
-}
-
 inductive{
   name: Byte,
   type_parameters: [],
   parameters: [],
-  constructors: [{name: plain, fields: [Nat]}, {name: piece, fields: [Nat, Nat, Nat]}]
+  constructors: [{name: plain, fields: [Nat]}, {name: piece, fields: [Nat, Nat, Nat]}, {name: uninit, fields: []}]
+}
+
+structure{
+  name: Static,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: align, type: Nat}, {name: bytes, type: (List Byte)}]
+}
+
+structure{
+  name: Allocation,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: base, type: Nat}, {name: bytes, type: (List Byte)}, {name: live, type: Bool}]
+}
+
+structure{
+  name: Kernel,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: blocks, type: (List Block)}, {name: entry, type: Nat}, {name: statics, type: (List Static)}]
 }
 
 structure{
   name: Frame,
   type_parameters: [],
   parameters: [],
-  fields: [{name: registers, type: (List Value)}, {name: result, type: Nat}, {name: next, type: Nat}]
+  fields: [{name: registers, type: (List Value)}, {name: result, type: Nat}, {name: next, type: Nat}, {name: unwind, type: Unwind}]
 }
 
 inductive{
@@ -206,7 +246,9 @@ structure{
     {name: block, type: Nat},
     {name: registers, type: (List Value)},
     {name: stack, type: (List Frame)},
-    {name: memory, type: (List (List Byte))},
+    {name: memory, type: (List Allocation)},
+    {name: top, type: Nat},
+    {name: raising, type: (Option Value)},
     {name: status, type: Status}
   ]
 }

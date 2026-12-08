@@ -7,6 +7,13 @@
 \importmodule{Ops}
 \title{-}
 \begin{semanticmodule}
+inductive{
+  name: Order,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: less, fields: []}, {name: same, fields: []}, {name: greater, fields: []}]
+}
+
 definition{
   name: isRunning,
   parameters: [lane : Rule::State],
@@ -18,20 +25,38 @@ definition{
 }
 
 definition{
-  name: isDone,
-  parameters: [lane : Rule::State],
-  result: Bool,
-  body: (match (project lane status)
-    | Rule::Status.running => false
-    | Rule::Status.waiting operation args result next => false
-    | Rule::Status.done outcome => true)
-}
-
-definition{
   name: withStatus,
   parameters: [lane : Rule::State, status : Rule::Status],
   result: Rule::State,
-  body: (record Rule::State {index := (project lane index), block := (project lane block), registers := (project lane registers), stack := (project lane stack), memory := (project lane memory), status := status})
+  body: (record Rule::State {index := (project lane index), block := (project lane block), registers := (project lane registers), stack := (project lane stack), memory := (project lane memory), top := (project lane top), raising := (project lane raising), status := status})
+}
+
+definition{
+  name: withRegisters,
+  parameters: [lane : Rule::State, registers : (List Rule::Value)],
+  result: Rule::State,
+  body: (record Rule::State {index := (project lane index), block := (project lane block), registers := registers, stack := (project lane stack), memory := (project lane memory), top := (project lane top), raising := (project lane raising), status := (project lane status)})
+}
+
+definition{
+  name: jump,
+  parameters: [lane : Rule::State, block : Nat],
+  result: Rule::State,
+  body: (record Rule::State {index := (project lane index), block := block, registers := (project lane registers), stack := (project lane stack), memory := (project lane memory), top := (project lane top), raising := (project lane raising), status := (project lane status)})
+}
+
+definition{
+  name: withRaising,
+  parameters: [lane : Rule::State, raising : (Option Rule::Value)],
+  result: Rule::State,
+  body: (record Rule::State {index := (project lane index), block := (project lane block), registers := (project lane registers), stack := (project lane stack), memory := (project lane memory), top := (project lane top), raising := raising, status := (project lane status)})
+}
+
+definition{
+  name: withMemory,
+  parameters: [lane : Rule::State, memory : (List Rule::Allocation), top : Nat],
+  result: Rule::State,
+  body: (record Rule::State {index := (project lane index), block := (project lane block), registers := (project lane registers), stack := (project lane stack), memory := memory, top := top, raising := (project lane raising), status := (project lane status)})
 }
 
 definition{
@@ -39,27 +64,6 @@ definition{
   parameters: [lane : Rule::State, reason : Rule::Fault],
   result: Rule::State,
   body: (withStatus lane (ctor Rule::Status.done (ctor Rule::Outcome.faulted reason)))
-}
-
-definition{
-  name: withRegisters,
-  parameters: [lane : Rule::State, registers : (List Rule::Value)],
-  result: Rule::State,
-  body: (record Rule::State {index := (project lane index), block := (project lane block), registers := registers, stack := (project lane stack), memory := (project lane memory), status := (project lane status)})
-}
-
-definition{
-  name: jump,
-  parameters: [lane : Rule::State, block : Nat],
-  result: Rule::State,
-  body: (record Rule::State {index := (project lane index), block := block, registers := (project lane registers), stack := (project lane stack), memory := (project lane memory), status := (project lane status)})
-}
-
-definition{
-  name: withMemory,
-  parameters: [lane : Rule::State, memory : (List (List Rule::Byte))],
-  result: Rule::State,
-  body: (record Rule::State {index := (project lane index), block := (project lane block), registers := (project lane registers), stack := (project lane stack), memory := memory, status := (project lane status)})
 }
 
 definition{
@@ -127,7 +131,8 @@ definition{
     | Option.none => (ctor Result.error [Nat, Rule::Fault] (ctor Rule::Fault.noRegister))
     | Option.some value => (match value
       | Rule::Value.word word => (ctor Result.ok [Nat, Rule::Fault] word)
-      | Rule::Value.pointer allocation offset => (ctor Result.error [Nat, Rule::Fault] (ctor Rule::Fault.notAWord))))
+      | Rule::Value.pointer allocation offset => (ctor Result.error [Nat, Rule::Fault] (ctor Rule::Fault.notAWord))
+      | Rule::Value.loose address => (ctor Result.error [Nat, Rule::Fault] (ctor Rule::Fault.notAWord))))
 }
 
 definition{
@@ -140,69 +145,228 @@ definition{
 }
 
 definition{
-  name: unaryStep,
-  parameters: [lane : Rule::State, at : Nat, op : Rule::Op1, ty : Rule::Ty, a : Rule::Operand],
-  result: Rule::State,
-  body: (match (wordOperand lane a)
-    | Result.error reason => (match (operand lane a)
-      | Option.none => (fault lane reason)
-      | Option.some value => (match value
-        | Rule::Value.word word => (fault lane reason)
-        | Rule::Value.pointer allocation offset => (match op
-          | Rule::Op1.bitcast target => (match target
-            | Rule::Ty.address size => (assign lane at value)
-            | Rule::Ty.integer bits signed => (fault lane (ctor Rule::Fault.exposedAddress))
-            | Rule::Ty.float e m => (fault lane (ctor Rule::Fault.exposedAddress))
-            | Rule::Ty.boolean => (fault lane (ctor Rule::Fault.exposedAddress)))
-          | Rule::Op1.convert target => (match target
-            | Rule::Ty.address size => (assign lane at value)
-            | Rule::Ty.integer bits signed => (fault lane (ctor Rule::Fault.exposedAddress))
-            | Rule::Ty.float e m => (fault lane (ctor Rule::Fault.exposedAddress))
-            | Rule::Ty.boolean => (fault lane (ctor Rule::Fault.exposedAddress)))
-          | Rule::Op1.not => (fault lane reason)
-          | Rule::Op1.neg => (fault lane reason)
-          | Rule::Op1.abs => (fault lane reason)
-          | Rule::Op1.popcount => (fault lane reason)
-          | Rule::Op1.leadingZeros => (fault lane reason)
-          | Rule::Op1.trailingZeros => (fault lane reason)
-          | Rule::Op1.swapBytes => (fault lane reason)
-          | Rule::Op1.reverseBits => (fault lane reason)
-          | Rule::Op1.sqrt => (fault lane reason)
-          | Rule::Op1.ceil => (fault lane reason)
-          | Rule::Op1.floor => (fault lane reason)
-          | Rule::Op1.trunc => (fault lane reason)
-          | Rule::Op1.nearest => (fault lane reason))))
-    | Result.ok x => (settleWord lane at (Ops::unaryWord op ty x)))
+  name: alignUp,
+  parameters: [at : Nat, align : Nat],
+  result: Nat,
+  body: (if (align =? 0) then at else (prim multiply (prim quotient (at + (prim subtract align 1 : Nat)) align 0 : Nat) align : Nat))
 }
 
 definition{
-  name: samePointer,
-  parameters: [a : Rule::Value, b : Rule::Value],
-  result: Bool,
-  body: (match a
-    | Rule::Value.word x => (match b
-      | Rule::Value.word y => (x =? y)
-      | Rule::Value.pointer allocation offset => false)
-    | Rule::Value.pointer allocation offset => (match b
-      | Rule::Value.word y => false
-      | Rule::Value.pointer other at => ((allocation =? other) && (offset =? at))))
+  name: byteCount,
+  parameters: [bytes : (List Rule::Byte)],
+  result: Nat,
+  body: (match bytes
+    | List.nil => 0
+    | List.cons head rest => ((byteCount rest) + 1)),
+  recursive_argument: bytes
+}
+
+definition{
+  name: nullAddress,
+  parameters: [],
+  result: Nat,
+  body: 0
+}
+
+definition{
+  name: firstAddress,
+  parameters: [],
+  result: Nat,
+  body: ((nullAddress) + 1)
+}
+
+definition{
+  name: placeStatics,
+  parameters: [statics : (List Rule::Static), top : Nat],
+  result: (List Rule::Allocation),
+  body: (match statics
+    | List.nil => (nil Rule::Allocation)
+    | List.cons head rest => (let base : Nat := (alignUp top (project head align)); (cons (record Rule::Allocation {base := base, bytes := (project head bytes), live := true}) (placeStatics rest (base + (byteCount (project head bytes))))))),
+  recursive_argument: statics
+}
+
+definition{
+  name: topOf,
+  parameters: [placed : (List Rule::Allocation), top : Nat],
+  result: Nat,
+  body: (match placed
+    | List.nil => top
+    | List.cons head rest => (topOf rest ((project head base) + (byteCount (project head bytes))))),
+  recursive_argument: placed
+}
+
+definition{
+  name: allocationCount,
+  parameters: [memory : (List Rule::Allocation)],
+  result: Nat,
+  body: (match memory
+    | List.nil => 0
+    | List.cons head rest => ((allocationCount rest) + 1)),
+  recursive_argument: memory
+}
+
+definition{
+  name: allocationIn,
+  parameters: [memory : (List Rule::Allocation), at : Nat],
+  result: (Option Rule::Allocation),
+  body: (match memory
+    | List.nil => (ctor Option.none [Rule::Allocation])
+    | List.cons head rest => (match at
+      | Nat.zero => (ctor Option.some [Rule::Allocation] head)
+      | Nat.succ before => (allocationIn rest before))),
+  recursive_argument: memory
+}
+
+definition{
+  name: allocationAt,
+  parameters: [statics : (List Rule::Allocation), lane : Rule::State, at : Nat],
+  result: (Result Rule::Allocation Rule::Fault),
+  body: (let count : Nat := (allocationCount statics); (match (allocationIn (if (at <? count) then statics else (project lane memory)) (if (at <? count) then at else (prim subtract at count : Nat)))
+    | Option.none => (ctor Result.error [Rule::Allocation, Rule::Fault] (ctor Rule::Fault.noAllocation))
+    | Option.some found => (if (project found live) then (ctor Result.ok [Rule::Allocation, Rule::Fault] found) else (ctor Result.error [Rule::Allocation, Rule::Fault] (ctor Rule::Fault.freed)))))
+}
+
+definition{
+  name: addressOf,
+  parameters: [statics : (List Rule::Allocation), lane : Rule::State, value : Rule::Value],
+  result: (Result Nat Rule::Fault),
+  body: (match value
+    | Rule::Value.word word => (ctor Result.error [Nat, Rule::Fault] (ctor Rule::Fault.notAPointer))
+    | Rule::Value.loose address => (ctor Result.ok [Nat, Rule::Fault] address)
+    | Rule::Value.pointer allocation offset => (let count : Nat := (allocationCount statics); (match (allocationIn (if (allocation <? count) then statics else (project lane memory)) (if (allocation <? count) then allocation else (prim subtract allocation count : Nat)))
+      | Option.none => (ctor Result.error [Nat, Rule::Fault] (ctor Rule::Fault.noAllocation))
+      | Option.some found => (ctor Result.ok [Nat, Rule::Fault] ((project found base) + offset)))))
+}
+
+definition{
+  name: containing,
+  parameters: [memory : (List Rule::Allocation), index : Nat, address : Nat],
+  result: Rule::Value,
+  body: (match memory
+    | List.nil => (ctor Rule::Value.loose address)
+    | List.cons head rest => (if (((project head live) && ((project head base) <=? address)) && (address <=? ((project head base) + (byteCount (project head bytes))))) then (ctor Rule::Value.pointer index (prim subtract address (project head base) : Nat)) else (containing rest (index + 1) address))),
+  recursive_argument: memory
+}
+
+definition{
+  name: resolve,
+  parameters: [statics : (List Rule::Allocation), lane : Rule::State, address : Nat],
+  result: Rule::Value,
+  body: (match (containing statics 0 address)
+    | Rule::Value.loose other => (containing (project lane memory) (allocationCount statics) address)
+    | Rule::Value.word word => (ctor Rule::Value.loose address)
+    | Rule::Value.pointer allocation offset => (ctor Rule::Value.pointer allocation offset))
+}
+
+definition{
+  name: valueOperand,
+  parameters: [lane : Rule::State, given : Rule::Operand],
+  result: (Result Rule::Value Rule::Fault),
+  body: (match (operand lane given)
+    | Option.none => (ctor Result.error [Rule::Value, Rule::Fault] (ctor Rule::Fault.noRegister))
+    | Option.some value => (ctor Result.ok [Rule::Value, Rule::Fault] value))
+}
+
+definition{
+  name: pointerTo,
+  parameters: [statics : (List Rule::Allocation), lane : Rule::State, at : Nat, target : Rule::Ty, value : Rule::Value],
+  result: Rule::State,
+  body: (match target
+    | Rule::Ty.address size => (assign lane at value)
+    | Rule::Ty.integer bits signed => (match (addressOf statics lane value)
+      | Result.error reason => (fault lane reason)
+      | Result.ok address => (assign lane at (ctor Rule::Value.word (UorXCore.Bits::wrapBits bits address))))
+    | Rule::Ty.float e m => (fault lane (ctor Rule::Fault.notAWord))
+    | Rule::Ty.boolean => (fault lane (ctor Rule::Fault.notAWord)))
+}
+
+definition{
+  name: pointerUnary,
+  parameters: [statics : (List Rule::Allocation), lane : Rule::State, at : Nat, op : Rule::Op1, value : Rule::Value],
+  result: Rule::State,
+  body: (match op
+    | Rule::Op1.convert target => (pointerTo statics lane at target value)
+    | Rule::Op1.bitcast target => (pointerTo statics lane at target value)
+    | Rule::Op1.not => (fault lane (ctor Rule::Fault.notAWord))
+    | Rule::Op1.neg => (fault lane (ctor Rule::Fault.notAWord))
+    | Rule::Op1.abs => (fault lane (ctor Rule::Fault.notAWord))
+    | Rule::Op1.popcount => (fault lane (ctor Rule::Fault.notAWord))
+    | Rule::Op1.leadingZeros => (fault lane (ctor Rule::Fault.notAWord))
+    | Rule::Op1.trailingZeros => (fault lane (ctor Rule::Fault.notAWord))
+    | Rule::Op1.swapBytes => (fault lane (ctor Rule::Fault.notAWord))
+    | Rule::Op1.reverseBits => (fault lane (ctor Rule::Fault.notAWord))
+    | Rule::Op1.sqrt => (fault lane (ctor Rule::Fault.notAWord))
+    | Rule::Op1.ceil => (fault lane (ctor Rule::Fault.notAWord))
+    | Rule::Op1.floor => (fault lane (ctor Rule::Fault.notAWord))
+    | Rule::Op1.trunc => (fault lane (ctor Rule::Fault.notAWord))
+    | Rule::Op1.nearest => (fault lane (ctor Rule::Fault.notAWord)))
+}
+
+definition{
+  name: unaryStep,
+  parameters: [statics : (List Rule::Allocation), lane : Rule::State, at : Nat, op : Rule::Op1, ty : Rule::Ty, a : Rule::Operand],
+  result: Rule::State,
+  body: (match (valueOperand lane a)
+    | Result.error reason => (fault lane reason)
+    | Result.ok value => (match value
+      | Rule::Value.word x => (match op
+        | Rule::Op1.convert target => (match target
+          | Rule::Ty.address size => (assign lane at (resolve statics lane x))
+          | Rule::Ty.integer bits signed => (settleWord lane at (Ops::unaryWord op ty x))
+          | Rule::Ty.float e m => (settleWord lane at (Ops::unaryWord op ty x))
+          | Rule::Ty.boolean => (settleWord lane at (Ops::unaryWord op ty x)))
+        | Rule::Op1.bitcast target => (match target
+          | Rule::Ty.address size => (assign lane at (resolve statics lane x))
+          | Rule::Ty.integer bits signed => (settleWord lane at (Ops::unaryWord op ty x))
+          | Rule::Ty.float e m => (settleWord lane at (Ops::unaryWord op ty x))
+          | Rule::Ty.boolean => (settleWord lane at (Ops::unaryWord op ty x)))
+        | Rule::Op1.not => (settleWord lane at (Ops::unaryWord op ty x))
+        | Rule::Op1.neg => (settleWord lane at (Ops::unaryWord op ty x))
+        | Rule::Op1.abs => (settleWord lane at (Ops::unaryWord op ty x))
+        | Rule::Op1.popcount => (settleWord lane at (Ops::unaryWord op ty x))
+        | Rule::Op1.leadingZeros => (settleWord lane at (Ops::unaryWord op ty x))
+        | Rule::Op1.trailingZeros => (settleWord lane at (Ops::unaryWord op ty x))
+        | Rule::Op1.swapBytes => (settleWord lane at (Ops::unaryWord op ty x))
+        | Rule::Op1.reverseBits => (settleWord lane at (Ops::unaryWord op ty x))
+        | Rule::Op1.sqrt => (settleWord lane at (Ops::unaryWord op ty x))
+        | Rule::Op1.ceil => (settleWord lane at (Ops::unaryWord op ty x))
+        | Rule::Op1.floor => (settleWord lane at (Ops::unaryWord op ty x))
+        | Rule::Op1.trunc => (settleWord lane at (Ops::unaryWord op ty x))
+        | Rule::Op1.nearest => (settleWord lane at (Ops::unaryWord op ty x)))
+      | Rule::Value.pointer allocation offset => (pointerUnary statics lane at op value)
+      | Rule::Value.loose address => (pointerUnary statics lane at op value)))
+}
+
+definition{
+  name: sameAddress,
+  parameters: [statics : (List Rule::Allocation), lane : Rule::State, a : Rule::Value, b : Rule::Value],
+  result: (Result Bool Rule::Fault),
+  body: (match (addressOf statics lane a)
+    | Result.error reason => (ctor Result.error [Bool, Rule::Fault] reason)
+    | Result.ok x => (match (addressOf statics lane b)
+      | Result.error reason => (ctor Result.error [Bool, Rule::Fault] reason)
+      | Result.ok y => (ctor Result.ok [Bool, Rule::Fault] (x =? y))))
 }
 
 definition{
   name: binaryStep,
-  parameters: [lane : Rule::State, at : Nat, op : Rule::Op2, ty : Rule::Ty, a : Rule::Operand, b : Rule::Operand],
+  parameters: [statics : (List Rule::Allocation), lane : Rule::State, at : Nat, op : Rule::Op2, ty : Rule::Ty, a : Rule::Operand, b : Rule::Operand],
   result: Rule::State,
   body: (match (wordOperand lane a)
     | Result.ok x => (match (wordOperand lane b)
       | Result.ok y => (settleWord lane at (Ops::wordBinary op ty x y))
       | Result.error reason => (fault lane reason))
-    | Result.error reason => (match (operand lane a)
-      | Option.none => (fault lane reason)
-      | Option.some left => (match (operand lane b)
-        | Option.none => (fault lane (ctor Rule::Fault.noRegister))
-        | Option.some right => (match op
-          | Rule::Op2.eq => (assign lane at (ctor Rule::Value.word (Ops::truth (samePointer left right))))
-          | Rule::Op2.ne => (assign lane at (ctor Rule::Value.word (Ops::truth (not (samePointer left right)))))
+    | Result.error reason => (match (valueOperand lane a)
+      | Result.error missing => (fault lane missing)
+      | Result.ok left => (match (valueOperand lane b)
+        | Result.error missing => (fault lane missing)
+        | Result.ok right => (match op
+          | Rule::Op2.eq => (match (sameAddress statics lane left right)
+            | Result.error why => (fault lane why)
+            | Result.ok same => (assign lane at (ctor Rule::Value.word (Ops::truth same))))
+          | Rule::Op2.ne => (match (sameAddress statics lane left right)
+            | Result.error why => (fault lane why)
+            | Result.ok same => (assign lane at (ctor Rule::Value.word (Ops::truth (not same)))))
           | Rule::Op2.add => (fault lane reason)
           | Rule::Op2.sub => (fault lane reason)
           | Rule::Op2.mul => (fault lane reason)
@@ -318,59 +482,134 @@ definition{
 }
 
 definition{
-  name: zeros,
+  name: uninitBytes,
   parameters: [count : Nat],
   result: (List Rule::Byte),
   body: (match count
     | Nat.zero => (nil Rule::Byte)
-    | Nat.succ rest => (cons (ctor Rule::Byte.plain 0) (zeros rest))),
+    | Nat.succ rest => (cons (ctor Rule::Byte.uninit) (uninitBytes rest))),
   recursive_argument: count
 }
 
 definition{
-  name: allocationCount,
-  parameters: [memory : (List (List Rule::Byte))],
-  result: Nat,
-  body: (match memory
-    | List.nil => 0
-    | List.cons head rest => ((allocationCount rest) + 1)),
-  recursive_argument: memory
-}
-
-definition{
   name: appendAllocation,
-  parameters: [memory : (List (List Rule::Byte)), allocation : (List Rule::Byte)],
-  result: (List (List Rule::Byte)),
+  parameters: [memory : (List Rule::Allocation), allocation : Rule::Allocation],
+  result: (List Rule::Allocation),
   body: (match memory
-    | List.nil => (cons allocation (nil (List Rule::Byte)))
+    | List.nil => (cons allocation (nil Rule::Allocation))
     | List.cons head rest => (cons head (appendAllocation rest allocation))),
   recursive_argument: memory
 }
 
 definition{
   name: allocateStep,
-  parameters: [lane : Rule::State, at : Nat, size : Rule::Operand],
+  parameters: [statics : (List Rule::Allocation), lane : Rule::State, at : Nat, size : Rule::Operand, align : Rule::Operand],
   result: Rule::State,
   body: (match (wordOperand lane size)
     | Result.error reason => (fault lane reason)
-    | Result.ok count => (assign (withMemory lane (appendAllocation (project lane memory) (zeros count))) at (ctor Rule::Value.pointer (allocationCount (project lane memory)) 0)))
+    | Result.ok count => (match (wordOperand lane align)
+      | Result.error reason => (fault lane reason)
+      | Result.ok alignment => (let base : Nat := (alignUp (project lane top) alignment); (assign (withMemory lane (appendAllocation (project lane memory) (record Rule::Allocation {base := base, bytes := (uninitBytes count), live := true})) (base + count)) at (ctor Rule::Value.pointer ((allocationCount statics) + (allocationCount (project lane memory))) 0)))))
+}
+
+definition{
+  name: replaceAllocation,
+  parameters: [memory : (List Rule::Allocation), at : Nat, allocation : Rule::Allocation],
+  result: (List Rule::Allocation),
+  body: (match memory
+    | List.nil => (nil Rule::Allocation)
+    | List.cons head rest => (match at
+      | Nat.zero => (cons allocation rest)
+      | Nat.succ before => (cons head (replaceAllocation rest before allocation)))),
+  recursive_argument: memory
+}
+
+definition{
+  name: pointerOperand,
+  parameters: [lane : Rule::State, given : Rule::Operand],
+  result: (Result (Nat * Nat) Rule::Fault),
+  body: (match (operand lane given)
+    | Option.none => (ctor Result.error [(Nat * Nat), Rule::Fault] (ctor Rule::Fault.noRegister))
+    | Option.some value => (match value
+      | Rule::Value.word word => (ctor Result.error [(Nat * Nat), Rule::Fault] (ctor Rule::Fault.notAPointer))
+      | Rule::Value.loose address => (ctor Result.error [(Nat * Nat), Rule::Fault] (ctor Rule::Fault.noAllocation))
+      | Rule::Value.pointer allocation offset => (ctor Result.ok [(Nat * Nat), Rule::Fault] (allocation, offset))))
+}
+
+definition{
+  name: writable,
+  parameters: [statics : (List Rule::Allocation), lane : Rule::State, allocation : Nat],
+  result: (Result Nat Rule::Fault),
+  body: (if (allocation <? (allocationCount statics)) then (ctor Result.error [Nat, Rule::Fault] (ctor Rule::Fault.readOnly)) else (match (allocationAt statics lane allocation)
+    | Result.error reason => (ctor Result.error [Nat, Rule::Fault] reason)
+    | Result.ok found => (ctor Result.ok [Nat, Rule::Fault] (prim subtract allocation (allocationCount statics) : Nat))))
+}
+
+definition{
+  name: freeStep,
+  parameters: [statics : (List Rule::Allocation), lane : Rule::State, address : Rule::Operand],
+  result: Rule::State,
+  body: (match (pointerOperand lane address)
+    | Result.error reason => (fault lane reason)
+    | Result.ok place => (if (not ((second place) =? 0)) then (fault lane (ctor Rule::Fault.outOfBounds)) else (match (writable statics lane (first place))
+      | Result.error reason => (fault lane reason)
+      | Result.ok index => (match (allocationIn (project lane memory) index)
+        | Option.none => (fault lane (ctor Rule::Fault.noAllocation))
+        | Option.some found => (withMemory lane (replaceAllocation (project lane memory) index (record Rule::Allocation {base := (project found base), bytes := (nil Rule::Byte), live := false})) (project lane top))))))
 }
 
 definition{
   name: advanceStep,
   parameters: [lane : Rule::State, at : Nat, base : Rule::Operand, ty : Rule::Ty, delta : Rule::Operand],
   result: Rule::State,
-  body: (match (operand lane base)
-    | Option.none => (fault lane (ctor Rule::Fault.noRegister))
-    | Option.some value => (match value
-      | Rule::Value.word word => (fault lane (ctor Rule::Fault.notAPointer))
-      | Rule::Value.pointer allocation offset => (match (wordOperand lane delta)
-        | Result.error reason => (fault lane reason)
-        | Result.ok d => (match ty
-          | Rule::Ty.integer bits signed => (let step : UorXCore.Syntax::Signed := (Ops::intOf bits signed d); (if (project step negative) then (if ((project step magnitude) <=? offset) then (assign lane at (ctor Rule::Value.pointer allocation (prim subtract offset (project step magnitude) : Nat))) else (fault lane (ctor Rule::Fault.outOfBounds))) else (assign lane at (ctor Rule::Value.pointer allocation (offset + (project step magnitude))))))
-          | Rule::Ty.float e m => (fault lane (ctor Rule::Fault.notAWord))
-          | Rule::Ty.boolean => (fault lane (ctor Rule::Fault.notAWord))
-          | Rule::Ty.address size => (fault lane (ctor Rule::Fault.notAWord))))))
+  body: (match (valueOperand lane base)
+    | Result.error reason => (fault lane reason)
+    | Result.ok value => (match (wordOperand lane delta)
+      | Result.error reason => (fault lane reason)
+      | Result.ok d => (match ty
+        | Rule::Ty.integer bits signed => (let step : UorXCore.Syntax::Signed := (Ops::intOf bits signed d); (match value
+          | Rule::Value.word word => (fault lane (ctor Rule::Fault.notAPointer))
+          | Rule::Value.loose address => (if (project step negative) then (assign lane at (ctor Rule::Value.loose (prim subtract address (project step magnitude) : Nat))) else (assign lane at (ctor Rule::Value.loose (address + (project step magnitude)))))
+          | Rule::Value.pointer allocation offset => (if (project step negative) then (if ((project step magnitude) <=? offset) then (assign lane at (ctor Rule::Value.pointer allocation (prim subtract offset (project step magnitude) : Nat))) else (fault lane (ctor Rule::Fault.outOfBounds))) else (assign lane at (ctor Rule::Value.pointer allocation (offset + (project step magnitude)))))))
+        | Rule::Ty.float e m => (fault lane (ctor Rule::Fault.notAWord))
+        | Rule::Ty.boolean => (fault lane (ctor Rule::Fault.notAWord))
+        | Rule::Ty.address size => (fault lane (ctor Rule::Fault.notAWord)))))
+}
+
+definition{
+  name: addressStep,
+  parameters: [statics : (List Rule::Allocation), lane : Rule::State, at : Nat, given : Rule::Operand],
+  result: Rule::State,
+  body: (match (valueOperand lane given)
+    | Result.error reason => (fault lane reason)
+    | Result.ok value => (match (addressOf statics lane value)
+      | Result.error reason => (fault lane reason)
+      | Result.ok address => (assign lane at (ctor Rule::Value.word address))))
+}
+
+definition{
+  name: withAddressStep,
+  parameters: [statics : (List Rule::Allocation), lane : Rule::State, at : Nat, given : Rule::Operand, address : Rule::Operand],
+  result: Rule::State,
+  body: (match (valueOperand lane given)
+    | Result.error reason => (fault lane reason)
+    | Result.ok value => (match (wordOperand lane address)
+      | Result.error reason => (fault lane reason)
+      | Result.ok target => (match value
+        | Rule::Value.word word => (fault lane (ctor Rule::Fault.notAPointer))
+        | Rule::Value.loose other => (assign lane at (ctor Rule::Value.loose target))
+        | Rule::Value.pointer allocation offset => (match (addressOf statics lane value)
+          | Result.error reason => (fault lane reason)
+          | Result.ok here => (let base : Nat := (prim subtract here offset : Nat); (if (base <=? target) then (assign lane at (ctor Rule::Value.pointer allocation (prim subtract target base : Nat))) else (assign lane at (ctor Rule::Value.loose target))))))))
+}
+
+definition{
+  name: fromAddressStep,
+  parameters: [statics : (List Rule::Allocation), lane : Rule::State, at : Nat, address : Rule::Operand],
+  result: Rule::State,
+  body: (match (wordOperand lane address)
+    | Result.error reason => (fault lane reason)
+    | Result.ok target => (assign lane at (resolve statics lane target)))
 }
 
 definition{
@@ -386,45 +625,45 @@ definition{
 }
 
 definition{
-  name: allocationAt,
-  parameters: [memory : (List (List Rule::Byte)), at : Nat],
-  result: (Option (List Rule::Byte)),
-  body: (match memory
-    | List.nil => (ctor Option.none [(List Rule::Byte)])
-    | List.cons head rest => (match at
-      | Nat.zero => (ctor Option.some [(List Rule::Byte)] head)
-      | Nat.succ before => (allocationAt rest before))),
-  recursive_argument: memory
-}
-
-definition{
-  name: readWord,
+  name: readBytes,
   parameters: [count : Nat, bytes : (List Rule::Byte), at : Nat],
-  result: (Result Nat Rule::Fault),
+  result: (Option (List Rule::Byte)),
   body: (match count
-    | Nat.zero => (ctor Result.ok [Nat, Rule::Fault] 0)
+    | Nat.zero => (ctor Option.some [(List Rule::Byte)] (nil Rule::Byte))
     | Nat.succ rest => (match (byteAt bytes at)
-      | Option.none => (ctor Result.error [Nat, Rule::Fault] (ctor Rule::Fault.outOfBounds))
-      | Option.some byte => (match byte
-        | Rule::Byte.piece allocation offset part => (ctor Result.error [Nat, Rule::Fault] (ctor Rule::Fault.exposedAddress))
-        | Rule::Byte.plain low => (match (readWord rest bytes (at + 1))
-          | Result.error reason => (ctor Result.error [Nat, Rule::Fault] reason)
-          | Result.ok high => (ctor Result.ok [Nat, Rule::Fault] (low + (prim multiply high (Ops::byteRadix) : Nat))))))),
+      | Option.none => (ctor Option.none [(List Rule::Byte)])
+      | Option.some byte => (match (readBytes rest bytes (at + 1))
+        | Option.none => (ctor Option.none [(List Rule::Byte)])
+        | Option.some more => (ctor Option.some [(List Rule::Byte)] (cons byte more))))),
   recursive_argument: count
 }
 
 definition{
-  name: readPointer,
-  parameters: [count : Nat, part : Nat, bytes : (List Rule::Byte), at : Nat, allocation : Nat, offset : Nat],
+  name: wordOf,
+  parameters: [bytes : (List Rule::Byte)],
+  result: (Result Nat Rule::Fault),
+  body: (match bytes
+    | List.nil => (ctor Result.ok [Nat, Rule::Fault] 0)
+    | List.cons head rest => (match head
+      | Rule::Byte.uninit => (ctor Result.error [Nat, Rule::Fault] (ctor Rule::Fault.uninitialized))
+      | Rule::Byte.piece allocation offset part => (ctor Result.error [Nat, Rule::Fault] (ctor Rule::Fault.exposedAddress))
+      | Rule::Byte.plain low => (match (wordOf rest)
+        | Result.error reason => (ctor Result.error [Nat, Rule::Fault] reason)
+        | Result.ok high => (ctor Result.ok [Nat, Rule::Fault] (low + (prim multiply high (Ops::byteRadix) : Nat)))))),
+  recursive_argument: bytes
+}
+
+definition{
+  name: piecesOf,
+  parameters: [bytes : (List Rule::Byte), part : Nat, allocation : Nat, offset : Nat],
   result: Bool,
-  body: (match count
-    | Nat.zero => true
-    | Nat.succ rest => (match (byteAt bytes at)
-      | Option.none => false
-      | Option.some byte => (match byte
-        | Rule::Byte.plain low => false
-        | Rule::Byte.piece a o p => ((((a =? allocation) && (o =? offset)) && (p =? part)) && (readPointer rest (part + 1) bytes (at + 1) allocation offset))))),
-  recursive_argument: count
+  body: (match bytes
+    | List.nil => true
+    | List.cons head rest => (match head
+      | Rule::Byte.plain low => false
+      | Rule::Byte.uninit => false
+      | Rule::Byte.piece a o p => ((((a =? allocation) && (o =? offset)) && (p =? part)) && (piecesOf rest (part + 1) allocation offset)))),
+  recursive_argument: bytes
 }
 
 definition{
@@ -437,18 +676,21 @@ definition{
 }
 
 definition{
-  name: loadValue,
-  parameters: [ty : Rule::Ty, bytes : (List Rule::Byte), at : Nat],
+  name: decodeValue,
+  parameters: [ty : Rule::Ty, bytes : (List Rule::Byte)],
   result: (Result Rule::Value Rule::Fault),
   body: (match ty
-    | Rule::Ty.address size => (match (byteAt bytes at)
-      | Option.none => (ctor Result.error [Rule::Value, Rule::Fault] (ctor Rule::Fault.outOfBounds))
-      | Option.some opening => (match opening
-        | Rule::Byte.plain low => (ctor Result.error [Rule::Value, Rule::Fault] (ctor Rule::Fault.notAPointer))
-        | Rule::Byte.piece allocation offset part => (if (readPointer size 0 bytes at allocation offset) then (ctor Result.ok [Rule::Value, Rule::Fault] (ctor Rule::Value.pointer allocation offset)) else (ctor Result.error [Rule::Value, Rule::Fault] (ctor Rule::Fault.notAPointer)))))
-    | Rule::Ty.integer bits signed => (wordValue (readWord (Ops::bytesFor (Ops::bitsOf ty)) bytes at))
-    | Rule::Ty.float e m => (wordValue (readWord (Ops::bytesFor (Ops::bitsOf ty)) bytes at))
-    | Rule::Ty.boolean => (wordValue (readWord (Ops::bytesFor (Ops::bitsOf ty)) bytes at)))
+    | Rule::Ty.address size => (match bytes
+      | List.nil => (ctor Result.error [Rule::Value, Rule::Fault] (ctor Rule::Fault.notAPointer))
+      | List.cons opening rest => (match opening
+        | Rule::Byte.plain low => (match (wordOf bytes)
+          | Result.error reason => (ctor Result.error [Rule::Value, Rule::Fault] reason)
+          | Result.ok address => (ctor Result.ok [Rule::Value, Rule::Fault] (ctor Rule::Value.loose address)))
+        | Rule::Byte.uninit => (ctor Result.error [Rule::Value, Rule::Fault] (ctor Rule::Fault.uninitialized))
+        | Rule::Byte.piece allocation offset part => (if (piecesOf bytes 0 allocation offset) then (ctor Result.ok [Rule::Value, Rule::Fault] (ctor Rule::Value.pointer allocation offset)) else (ctor Result.error [Rule::Value, Rule::Fault] (ctor Rule::Fault.notAPointer)))))
+    | Rule::Ty.integer bits signed => (wordValue (wordOf bytes))
+    | Rule::Ty.float e m => (wordValue (wordOf bytes))
+    | Rule::Ty.boolean => (wordValue (wordOf bytes)))
 }
 
 definition{
@@ -481,6 +723,11 @@ definition{
       | Rule::Ty.integer bits signed => (ctor Option.some [(List Rule::Byte)] (wordBytes (Ops::bytesFor (Ops::bitsOf ty)) word))
       | Rule::Ty.float e m => (ctor Option.some [(List Rule::Byte)] (wordBytes (Ops::bytesFor (Ops::bitsOf ty)) word))
       | Rule::Ty.boolean => (ctor Option.some [(List Rule::Byte)] (wordBytes (Ops::bytesFor (Ops::bitsOf ty)) word)))
+    | Rule::Value.loose address => (match ty
+      | Rule::Ty.address size => (ctor Option.some [(List Rule::Byte)] (wordBytes size address))
+      | Rule::Ty.integer bits signed => (ctor Option.none [(List Rule::Byte)])
+      | Rule::Ty.float e m => (ctor Option.none [(List Rule::Byte)])
+      | Rule::Ty.boolean => (ctor Option.none [(List Rule::Byte)]))
     | Rule::Value.pointer allocation offset => (match ty
       | Rule::Ty.address size => (ctor Option.some [(List Rule::Byte)] (pointerBytes size 0 allocation offset))
       | Rule::Ty.integer bits signed => (ctor Option.none [(List Rule::Byte)])
@@ -509,81 +756,173 @@ definition{
 }
 
 definition{
-  name: replaceAllocation,
-  parameters: [memory : (List (List Rule::Byte)), at : Nat, allocation : (List Rule::Byte)],
-  result: (List (List Rule::Byte)),
-  body: (match memory
-    | List.nil => (nil (List Rule::Byte))
-    | List.cons head rest => (match at
-      | Nat.zero => (cons allocation rest)
-      | Nat.succ before => (cons head (replaceAllocation rest before allocation)))),
-  recursive_argument: memory
+  name: readAt,
+  parameters: [statics : (List Rule::Allocation), lane : Rule::State, place : (Nat * Nat), count : Nat],
+  result: (Result (List Rule::Byte) Rule::Fault),
+  body: (match (allocationAt statics lane (first place))
+    | Result.error reason => (ctor Result.error [(List Rule::Byte), Rule::Fault] reason)
+    | Result.ok found => (match (readBytes count (project found bytes) (second place))
+      | Option.none => (ctor Result.error [(List Rule::Byte), Rule::Fault] (ctor Rule::Fault.outOfBounds))
+      | Option.some bytes => (ctor Result.ok [(List Rule::Byte), Rule::Fault] bytes)))
 }
 
 definition{
-  name: pointerOperand,
-  parameters: [lane : Rule::State, given : Rule::Operand],
-  result: (Result (Nat * Nat) Rule::Fault),
-  body: (match (operand lane given)
-    | Option.none => (ctor Result.error [(Nat * Nat), Rule::Fault] (ctor Rule::Fault.noRegister))
-    | Option.some value => (match value
-      | Rule::Value.word word => (ctor Result.error [(Nat * Nat), Rule::Fault] (ctor Rule::Fault.notAPointer))
-      | Rule::Value.pointer allocation offset => (ctor Result.ok [(Nat * Nat), Rule::Fault] (allocation, offset))))
+  name: writeAt,
+  parameters: [statics : (List Rule::Allocation), lane : Rule::State, place : (Nat * Nat), written : (List Rule::Byte)],
+  result: Rule::State,
+  body: (match (writable statics lane (first place))
+    | Result.error reason => (fault lane reason)
+    | Result.ok index => (match (allocationIn (project lane memory) index)
+      | Option.none => (fault lane (ctor Rule::Fault.noAllocation))
+      | Option.some found => (match (overwrite (project found bytes) (second place) written)
+        | Option.none => (fault lane (ctor Rule::Fault.outOfBounds))
+        | Option.some changed => (withMemory lane (replaceAllocation (project lane memory) index (record Rule::Allocation {base := (project found base), bytes := changed, live := true})) (project lane top)))))
 }
 
 definition{
   name: loadStep,
-  parameters: [lane : Rule::State, at : Nat, ty : Rule::Ty, address : Rule::Operand],
+  parameters: [statics : (List Rule::Allocation), lane : Rule::State, at : Nat, ty : Rule::Ty, address : Rule::Operand],
   result: Rule::State,
   body: (match (pointerOperand lane address)
     | Result.error reason => (fault lane reason)
-    | Result.ok place => (match (allocationAt (project lane memory) (first place))
-      | Option.none => (fault lane (ctor Rule::Fault.noAllocation))
-      | Option.some bytes => (match (loadValue ty bytes (second place))
+    | Result.ok place => (match (readAt statics lane place (Ops::bytesFor (Ops::bitsOf ty)))
+      | Result.error reason => (fault lane reason)
+      | Result.ok bytes => (match (decodeValue ty bytes)
         | Result.error reason => (fault lane reason)
         | Result.ok value => (assign lane at value))))
 }
 
 definition{
   name: storeStep,
-  parameters: [lane : Rule::State, ty : Rule::Ty, address : Rule::Operand, given : Rule::Operand],
+  parameters: [statics : (List Rule::Allocation), lane : Rule::State, ty : Rule::Ty, address : Rule::Operand, given : Rule::Operand],
   result: Rule::State,
   body: (match (pointerOperand lane address)
     | Result.error reason => (fault lane reason)
-    | Result.ok place => (match (operand lane given)
-      | Option.none => (fault lane (ctor Rule::Fault.noRegister))
-      | Option.some value => (match (encodeValue ty value)
+    | Result.ok place => (match (valueOperand lane given)
+      | Result.error reason => (fault lane reason)
+      | Result.ok value => (match (encodeValue ty value)
         | Option.none => (fault lane (ctor Rule::Fault.notAWord))
-        | Option.some written => (match (allocationAt (project lane memory) (first place))
-          | Option.none => (fault lane (ctor Rule::Fault.noAllocation))
-          | Option.some bytes => (match (overwrite bytes (second place) written)
-            | Option.none => (fault lane (ctor Rule::Fault.outOfBounds))
-            | Option.some changed => (withMemory lane (replaceAllocation (project lane memory) (first place) changed)))))))
+        | Option.some written => (writeAt statics lane place written))))
+}
+
+definition{
+  name: copyStep,
+  parameters: [statics : (List Rule::Allocation), lane : Rule::State, target : Rule::Operand, source : Rule::Operand, count : Rule::Operand],
+  result: Rule::State,
+  body: (match (pointerOperand lane target)
+    | Result.error reason => (fault lane reason)
+    | Result.ok into => (match (pointerOperand lane source)
+      | Result.error reason => (fault lane reason)
+      | Result.ok from => (match (wordOperand lane count)
+        | Result.error reason => (fault lane reason)
+        | Result.ok n => (match (readAt statics lane from n)
+          | Result.error reason => (fault lane reason)
+          | Result.ok bytes => (writeAt statics lane into bytes)))))
+}
+
+definition{
+  name: repeatByte,
+  parameters: [count : Nat, byte : Rule::Byte],
+  result: (List Rule::Byte),
+  body: (match count
+    | Nat.zero => (nil Rule::Byte)
+    | Nat.succ rest => (cons byte (repeatByte rest byte))),
+  recursive_argument: count
+}
+
+definition{
+  name: fillStep,
+  parameters: [statics : (List Rule::Allocation), lane : Rule::State, target : Rule::Operand, byte : Rule::Operand, count : Rule::Operand],
+  result: Rule::State,
+  body: (match (pointerOperand lane target)
+    | Result.error reason => (fault lane reason)
+    | Result.ok into => (match (wordOperand lane byte)
+      | Result.error reason => (fault lane reason)
+      | Result.ok value => (match (wordOperand lane count)
+        | Result.error reason => (fault lane reason)
+        | Result.ok n => (writeAt statics lane into (repeatByte n (ctor Rule::Byte.plain (prim remainder value (Ops::byteRadix) 0 : Nat)))))))
+}
+
+definition{
+  name: orderBytes,
+  parameters: [left : (List Rule::Byte), right : (List Rule::Byte)],
+  result: (Result Order Rule::Fault),
+  body: (match left
+    | List.nil => (ctor Result.ok [Order, Rule::Fault] (ctor Order.same))
+    | List.cons a rest => (match right
+      | List.nil => (ctor Result.ok [Order, Rule::Fault] (ctor Order.greater))
+      | List.cons b more => (match a
+        | Rule::Byte.plain x => (match b
+          | Rule::Byte.plain y => (if (x =? y) then (orderBytes rest more) else (if (x <? y) then (ctor Result.ok [Order, Rule::Fault] (ctor Order.less)) else (ctor Result.ok [Order, Rule::Fault] (ctor Order.greater))))
+          | Rule::Byte.uninit => (ctor Result.error [Order, Rule::Fault] (ctor Rule::Fault.uninitialized))
+          | Rule::Byte.piece c o p => (ctor Result.error [Order, Rule::Fault] (ctor Rule::Fault.exposedAddress)))
+        | Rule::Byte.uninit => (ctor Result.error [Order, Rule::Fault] (ctor Rule::Fault.uninitialized))
+        | Rule::Byte.piece c o p => (ctor Result.error [Order, Rule::Fault] (ctor Rule::Fault.exposedAddress))))),
+  recursive_argument: left
+}
+
+definition{
+  name: compareStep,
+  parameters: [statics : (List Rule::Allocation), lane : Rule::State, at : Nat, ty : Rule::Ty, a : Rule::Operand, b : Rule::Operand, count : Rule::Operand],
+  result: Rule::State,
+  body: (match (pointerOperand lane a)
+    | Result.error reason => (fault lane reason)
+    | Result.ok left => (match (pointerOperand lane b)
+      | Result.error reason => (fault lane reason)
+      | Result.ok right => (match (wordOperand lane count)
+        | Result.error reason => (fault lane reason)
+        | Result.ok n => (match (readAt statics lane left n)
+          | Result.error reason => (fault lane reason)
+          | Result.ok x => (match (readAt statics lane right n)
+            | Result.error reason => (fault lane reason)
+            | Result.ok y => (match (orderBytes x y)
+              | Result.error reason => (fault lane reason)
+              | Result.ok order => (assign lane at (ctor Rule::Value.word (match order
+                | Order.less => (Ops::allOnes (Ops::bitsOf ty))
+                | Order.same => 0
+                | Order.greater => 1)))))))))
+}
+
+definition{
+  name: caughtStep,
+  parameters: [lane : Rule::State, at : Nat],
+  result: Rule::State,
+  body: (match (project lane raising)
+    | Option.none => (fault lane (ctor Rule::Fault.notUnwinding))
+    | Option.some value => (withRaising (assign lane at value) (ctor Option.none [Rule::Value])))
 }
 
 definition{
   name: statement,
-  parameters: [channels : (List (List Rule::Cell)), lane : Rule::State, stmt : Rule::Stmt],
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), lane : Rule::State, stmt : Rule::Stmt],
   result: Rule::State,
   body: (match stmt
-    | Rule::Stmt.unary at op ty a => (unaryStep lane at op ty a)
-    | Rule::Stmt.binary at op ty a b => (binaryStep lane at op ty a b)
+    | Rule::Stmt.unary at op ty a => (unaryStep statics lane at op ty a)
+    | Rule::Stmt.binary at op ty a b => (binaryStep statics lane at op ty a b)
     | Rule::Stmt.ternary at op ty a b c => (ternaryStep lane at op ty a b c)
     | Rule::Stmt.pick at channel index => (pickStep channels lane at channel index)
     | Rule::Stmt.lookup at table index => (lookupStep lane at table index)
-    | Rule::Stmt.allocate at size => (allocateStep lane at size)
+    | Rule::Stmt.allocate at size align => (allocateStep statics lane at size align)
+    | Rule::Stmt.free address => (freeStep statics lane address)
     | Rule::Stmt.advance at base ty delta => (advanceStep lane at base ty delta)
-    | Rule::Stmt.load at ty address => (loadStep lane at ty address)
-    | Rule::Stmt.store ty address given => (storeStep lane ty address given))
+    | Rule::Stmt.address at given => (addressStep statics lane at given)
+    | Rule::Stmt.withAddress at given address => (withAddressStep statics lane at given address)
+    | Rule::Stmt.fromAddress at address => (fromAddressStep statics lane at address)
+    | Rule::Stmt.load at ty address => (loadStep statics lane at ty address)
+    | Rule::Stmt.store ty address given => (storeStep statics lane ty address given)
+    | Rule::Stmt.copy target source count => (copyStep statics lane target source count)
+    | Rule::Stmt.fill target byte count => (fillStep statics lane target byte count)
+    | Rule::Stmt.compare at ty a b count => (compareStep statics lane at ty a b count)
+    | Rule::Stmt.caught at => (caughtStep lane at))
 }
 
 definition{
   name: statements,
-  parameters: [channels : (List (List Rule::Cell)), stmts : (List Rule::Stmt), lane : Rule::State],
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), stmts : (List Rule::Stmt), lane : Rule::State],
   result: Rule::State,
   body: (match stmts
     | List.nil => lane
-    | List.cons head rest => (if (isRunning lane) then (statements channels rest (statement channels lane head)) else lane)),
+    | List.cons head rest => (if (isRunning lane) then (statements channels statics rest (statement channels statics lane head)) else lane)),
   recursive_argument: stmts
 }
 
@@ -611,11 +950,11 @@ definition{
 
 definition{
   name: enter,
-  parameters: [lane : Rule::State, entry : Nat, args : (List Rule::Operand), result : Nat, next : Nat],
+  parameters: [lane : Rule::State, entry : Nat, args : (List Rule::Operand), result : Nat, next : Nat, unwind : Rule::Unwind],
   result: Rule::State,
   body: (match (operands lane args)
     | Option.none => (fault lane (ctor Rule::Fault.noRegister))
-    | Option.some values => (record Rule::State {index := (project lane index), block := entry, registers := values, stack := (cons (record Rule::Frame {registers := (project lane registers), result := result, next := next}) (project lane stack)), memory := (project lane memory), status := (project lane status)}))
+    | Option.some values => (record Rule::State {index := (project lane index), block := entry, registers := values, stack := (cons (record Rule::Frame {registers := (project lane registers), result := result, next := next, unwind := unwind}) (project lane stack)), memory := (project lane memory), top := (project lane top), raising := (project lane raising), status := (project lane status)}))
 }
 
 definition{
@@ -626,7 +965,21 @@ definition{
     | Option.none => (fault lane (ctor Rule::Fault.noRegister))
     | Option.some value => (match (project lane stack)
       | List.nil => (withStatus lane (ctor Rule::Status.done (ctor Rule::Outcome.ok value)))
-      | List.cons frame rest => (record Rule::State {index := (project lane index), block := (project frame next), registers := (setAt (project frame result) (project frame registers) value), stack := rest, memory := (project lane memory), status := (project lane status)})))
+      | List.cons frame rest => (record Rule::State {index := (project lane index), block := (project frame next), registers := (setAt (project frame result) (project frame registers) value), stack := rest, memory := (project lane memory), top := (project lane top), raising := (project lane raising), status := (project lane status)})))
+}
+
+definition{
+  name: unwindFrames,
+  parameters: [lane : Rule::State, value : Rule::Value, frames : (List Rule::Frame)],
+  result: Rule::State,
+  body: (match frames
+    | List.nil => (record Rule::State {index := (project lane index), block := (project lane block), registers := (project lane registers), stack := (nil Rule::Frame), memory := (project lane memory), top := (project lane top), raising := (ctor Option.none [Rule::Value]), status := (ctor Rule::Status.done (ctor Rule::Outcome.raised value))})
+    | List.cons frame rest => (match (project frame unwind)
+      | Rule::Unwind.continue => (unwindFrames lane value rest)
+      | Rule::Unwind.cleanup target => (record Rule::State {index := (project lane index), block := target, registers := (project frame registers), stack := rest, memory := (project lane memory), top := (project lane top), raising := (ctor Option.some [Rule::Value] value), status := (project lane status)})
+      | Rule::Unwind.terminate => (fault (withRaising lane (ctor Option.none [Rule::Value])) (ctor Rule::Fault.terminated))
+      | Rule::Unwind.unreachable => (fault (withRaising lane (ctor Option.none [Rule::Value])) (ctor Rule::Fault.unreachable)))),
+  recursive_argument: frames
 }
 
 definition{
@@ -641,27 +994,30 @@ definition{
     | Rule::Term.switch given arms otherwise => (match (wordOperand lane given)
       | Result.error reason => (fault lane reason)
       | Result.ok word => (jump lane (armTarget arms word otherwise)))
-    | Rule::Term.call entry args result next => (enter lane entry args result next)
-    | Rule::Term.dispatch selector candidates args result next => (match (wordOperand lane selector)
+    | Rule::Term.call entry args result next unwind => (enter lane entry args result next unwind)
+    | Rule::Term.dispatch selector candidates args result next unwind => (match (wordOperand lane selector)
       | Result.error reason => (fault lane reason)
       | Result.ok word => (match (candidateAt candidates word)
         | Option.none => (fault lane (ctor Rule::Fault.noCandidate))
-        | Option.some entry => (enter lane entry args result next)))
+        | Option.some entry => (enter lane entry args result next unwind)))
     | Rule::Term.effect operation args result next => (match (operands lane args)
       | Option.none => (fault lane (ctor Rule::Fault.noRegister))
       | Option.some values => (withStatus lane (ctor Rule::Status.waiting operation values result next)))
     | Rule::Term.return given => (leave lane given)
     | Rule::Term.raise given => (match (operand lane given)
       | Option.none => (fault lane (ctor Rule::Fault.noRegister))
-      | Option.some value => (withStatus lane (ctor Rule::Status.done (ctor Rule::Outcome.raised value))))
+      | Option.some value => (unwindFrames lane value (project lane stack)))
+    | Rule::Term.resumeUnwind => (match (project lane raising)
+      | Option.none => (fault lane (ctor Rule::Fault.notUnwinding))
+      | Option.some value => (unwindFrames lane value (project lane stack)))
     | Rule::Term.unreachable => (fault lane (ctor Rule::Fault.unreachable)))
 }
 
 definition{
   name: runBlock,
-  parameters: [channels : (List (List Rule::Cell)), block : Rule::Block, lane : Rule::State],
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), block : Rule::Block, lane : Rule::State],
   result: Rule::State,
-  body: (let after : Rule::State := (statements channels (project block statements) lane); (if (isRunning after) then (terminate after (project block terminator)) else after))
+  body: (let after : Rule::State := (statements channels statics (project block statements) lane); (if (isRunning after) then (terminate after (project block terminator)) else after))
 }
 
 definition{
@@ -671,7 +1027,7 @@ definition{
   body: (match (project lane status)
     | Rule::Status.running => lane
     | Rule::Status.done outcome => lane
-    | Rule::Status.waiting operation args result next => (record Rule::State {index := (project lane index), block := next, registers := (setAt result (project lane registers) value), stack := (project lane stack), memory := (project lane memory), status := (ctor Rule::Status.running)}))
+    | Rule::Status.waiting operation args result next => (record Rule::State {index := (project lane index), block := next, registers := (setAt result (project lane registers) value), stack := (project lane stack), memory := (project lane memory), top := (project lane top), raising := (project lane raising), status := (ctor Rule::Status.running)}))
 }
 \end{semanticmodule}
 \end{lexlean}

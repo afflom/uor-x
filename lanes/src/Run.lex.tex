@@ -48,8 +48,10 @@ definition{
   result: Rule::Cell,
   body: (match a
     | Rule::Value.pointer allocation offset => (failed (ctor Rule::Fault.notAWord))
+    | Rule::Value.loose address => (failed (ctor Rule::Fault.notAWord))
     | Rule::Value.word x => (match b
       | Rule::Value.pointer allocation offset => (failed (ctor Rule::Fault.notAWord))
+      | Rule::Value.loose address => (failed (ctor Rule::Fault.notAWord))
       | Rule::Value.word y => (match (Ops::wordBinary op ty x y)
         | Option.none => (failed (ctor Rule::Fault.notAWord))
         | Option.some z => (ctor Rule::Cell.outcome (ctor Rule::Outcome.ok (ctor Rule::Value.word z))))))
@@ -66,6 +68,7 @@ definition{
       | Rule::Outcome.faulted reason => false
       | Rule::Outcome.ok value => (match value
         | Rule::Value.pointer allocation offset => false
+        | Rule::Value.loose address => false
         | Rule::Value.word word => (word =? count))))
 }
 
@@ -112,11 +115,11 @@ definition{
 
 definition{
   name: applyBlock,
-  parameters: [channels : (List (List Rule::Cell)), k : Nat, block : Rule::Block, work : Work],
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), k : Nat, block : Rule::Block, work : Work],
   result: Work,
   body: (match work
     | Work.lane at state => (match ((at =? k) && (Lane::isRunning state))
-      | Bool.true => (ctor Work.lane at (Lane::runBlock channels block state))
+      | Bool.true => (ctor Work.lane at (Lane::runBlock channels statics block state))
       | Bool.false => work)
     | Work.pair combine a b => work
     | Work.fold combine cells => work
@@ -127,41 +130,41 @@ definition{
 
 definition{
   name: applyAll,
-  parameters: [channels : (List (List Rule::Cell)), k : Nat, block : Rule::Block, works : (List Work)],
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), k : Nat, block : Rule::Block, works : (List Work)],
   result: (List Work),
   body: (match works
     | List.nil => (nil Work)
-    | List.cons head rest => (cons (applyBlock channels k block head) (applyAll channels k block rest))),
+    | List.cons head rest => (cons (applyBlock channels statics k block head) (applyAll channels statics k block rest))),
   recursive_argument: works
 }
 
 definition{
   name: sweepAll,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), k : Nat, works : (List Work)],
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), k : Nat, works : (List Work)],
   result: (List Work),
   body: (match blocks
     | List.nil => works
-    | List.cons head rest => (sweepAll channels rest (k + 1) (applyAll channels k head works))),
+    | List.cons head rest => (sweepAll channels statics rest (k + 1) (applyAll channels statics k head works))),
   recursive_argument: blocks
 }
 
 definition{
   name: sweepOne,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), k : Nat, work : Work],
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), k : Nat, work : Work],
   result: Work,
   body: (match blocks
     | List.nil => work
-    | List.cons head rest => (sweepOne channels rest (k + 1) (applyBlock channels k head work))),
+    | List.cons head rest => (sweepOne channels statics rest (k + 1) (applyBlock channels statics k head work))),
   recursive_argument: blocks
 }
 
 definition{
   name: sweepEach,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), k : Nat, works : (List Work)],
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), k : Nat, works : (List Work)],
   result: (List Work),
   body: (match works
     | List.nil => (nil Work)
-    | List.cons head rest => (cons (sweepOne channels blocks k head) (sweepEach channels blocks k rest))),
+    | List.cons head rest => (cons (sweepOne channels statics blocks k head) (sweepEach channels statics blocks k rest))),
   recursive_argument: works
 }
 
@@ -235,54 +238,54 @@ definition{
 
 definition{
   name: performOne,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), work : Work],
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), work : Work],
   result: Work,
-  body: (finishOne channels (blockCount blocks) (sweepOne channels blocks 0 work))
+  body: (finishOne channels (blockCount blocks) (sweepOne channels statics blocks 0 work))
 }
 
 definition{
   name: performEach,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), works : (List Work)],
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), works : (List Work)],
   result: (List Work),
   body: (match works
     | List.nil => (nil Work)
-    | List.cons head rest => (cons (performOne channels blocks head) (performEach channels blocks rest))),
+    | List.cons head rest => (cons (performOne channels statics blocks head) (performEach channels statics blocks rest))),
   recursive_argument: works
 }
 
 definition{
   name: performAll,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), works : (List Work)],
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), works : (List Work)],
   result: (List Work),
-  body: (actives (performEach channels blocks works))
+  body: (actives (performEach channels statics blocks works))
 }
 
 definition{
   name: chunk,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), works : (List Work)],
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), works : (List Work)],
   result: (List Work),
-  body: (actives (finishAll channels (blockCount blocks) (sweepAll channels blocks 0 works)))
+  body: (actives (finishAll channels (blockCount blocks) (sweepAll channels statics blocks 0 works)))
 }
 
 definition{
   name: strip,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), extra : Nat, room : Nat, buffer : (List Work), works : (List Work)],
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), extra : Nat, room : Nat, buffer : (List Work), works : (List Work)],
   result: (List Work),
   body: (match works
     | List.nil => (match buffer
       | List.nil => (nil Work)
-      | List.cons head rest => (chunk channels blocks (join buffer (idles (room + 1)))))
+      | List.cons head rest => (chunk channels statics blocks (join buffer (idles (room + 1)))))
     | List.cons head rest => (match room
-      | Nat.zero => (join (chunk channels blocks (join buffer (cons head (nil Work)))) (strip channels blocks extra extra (nil Work) rest))
-      | Nat.succ fewer => (strip channels blocks extra fewer (join buffer (cons head (nil Work))) rest))),
+      | Nat.zero => (join (chunk channels statics blocks (join buffer (cons head (nil Work)))) (strip channels statics blocks extra extra (nil Work) rest))
+      | Nat.succ fewer => (strip channels statics blocks extra fewer (join buffer (cons head (nil Work))) rest))),
   recursive_argument: works
 }
 
 definition{
   name: stripAt,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), extra : Nat, works : (List Work)],
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), extra : Nat, works : (List Work)],
   result: (List Work),
-  body: (strip channels blocks extra extra (nil Work) works)
+  body: (strip channels statics blocks extra extra (nil Work) works)
 }
 
 definition{
@@ -306,6 +309,13 @@ definition{
     | List.nil => (nil Rule::Cell)
     | List.cons head rest => (cons (cellOf head) (cellsOf rest))),
   recursive_argument: works
+}
+
+definition{
+  name: noStatics,
+  parameters: [],
+  result: (List Rule::Allocation),
+  body: (nil Rule::Allocation)
 }
 
 definition{
@@ -343,7 +353,7 @@ definition{
   name: level,
   parameters: [channels : (List (List Rule::Cell)), extra : Nat, combine : Combine, carry : Bool, cells : (List Rule::Cell)],
   result: (List Rule::Cell),
-  body: (cellsOf (stripAt channels (noBlocks) extra (pairsOf combine carry (ctor Option.none [Rule::Cell]) cells)))
+  body: (cellsOf (stripAt channels (noStatics) (noBlocks) extra (pairsOf combine carry (ctor Option.none [Rule::Cell]) cells)))
 }
 
 definition{
@@ -453,7 +463,7 @@ definition{
   name: scanColumn,
   parameters: [channels : (List (List Rule::Cell)), extra : Nat, combine : Combine, mask : (List Bool), cells : (List Rule::Cell)],
   result: (List Rule::Cell),
-  body: (let levels : (List (List Rule::Cell)) := (levelsUp channels extra combine (height (Lane::cellCount cells)) cells); (cellsOf (stripAt channels (noBlocks) extra (scanWorks (reverseLevels levels (nil (List Rule::Cell))) combine mask 0))))
+  body: (let levels : (List (List Rule::Cell)) := (levelsUp channels extra combine (height (Lane::cellCount cells)) cells); (cellsOf (stripAt channels (noStatics) (noBlocks) extra (scanWorks (reverseLevels levels (nil (List Rule::Cell))) combine mask 0))))
 }
 
 definition{
@@ -478,6 +488,7 @@ definition{
           | Rule::Outcome.faulted reason => verdict
           | Rule::Outcome.ok value => (match value
             | Rule::Value.pointer allocation offset => (failed (ctor Rule::Fault.notAWord))
+            | Rule::Value.loose address => (failed (ctor Rule::Fault.notAWord))
             | Rule::Value.word word => (ctor Rule::Cell.outcome (ctor Rule::Outcome.ok (ctor Rule::Value.word (if (word =? 0) then count else index))))))) else (ctor Rule::Cell.outcome (ctor Rule::Outcome.ok (ctor Rule::Value.word count)))) (admits more rest (index + 1) count)))),
   recursive_argument: mask
 }
@@ -510,20 +521,20 @@ definition{
 
 definition{
   name: startLane,
-  parameters: [channels : (List (List Rule::Cell)), entry : Nat, args : (List Nat), index : Nat],
+  parameters: [channels : (List (List Rule::Cell)), top : Nat, entry : Nat, args : (List Nat), index : Nat],
   result: Rule::Cell,
   body: (match (argValues channels args index)
     | Result.error failure => (ctor Rule::Cell.outcome failure)
-    | Result.ok values => (ctor Rule::Cell.lane (record Rule::State {index := index, block := entry, registers := values, stack := (nil Rule::Frame), memory := (nil (List Rule::Byte)), status := (ctor Rule::Status.running)})))
+    | Result.ok values => (ctor Rule::Cell.lane (record Rule::State {index := index, block := entry, registers := values, stack := (nil Rule::Frame), memory := (nil Rule::Allocation), top := top, raising := (ctor Option.none [Rule::Value]), status := (ctor Rule::Status.running)})))
 }
 
 definition{
   name: startLanes,
-  parameters: [channels : (List (List Rule::Cell)), entry : Nat, args : (List Nat), mask : (List Bool), index : Nat],
+  parameters: [channels : (List (List Rule::Cell)), top : Nat, entry : Nat, args : (List Nat), mask : (List Bool), index : Nat],
   result: (List Rule::Cell),
   body: (match mask
     | List.nil => (nil Rule::Cell)
-    | List.cons on more => (cons (if on then (startLane channels entry args index) else (pad)) (startLanes channels entry args more (index + 1)))),
+    | List.cons on more => (cons (if on then (startLane channels top entry args index) else (pad)) (startLanes channels top entry args more (index + 1)))),
   recursive_argument: mask
 }
 
@@ -566,11 +577,11 @@ definition{
 
 definition{
   name: foldSweeps,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), extra : Nat, count : Nat, mask : (List Bool), cells : (List Rule::Cell)],
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), extra : Nat, count : Nat, mask : (List Bool), cells : (List Rule::Cell)],
   result: (List Rule::Cell),
   body: (match count
     | Nat.zero => cells
-    | Nat.succ fewer => (foldSweeps channels blocks extra fewer mask (cellsOf (stripAt channels blocks extra (laneWorks mask cells))))),
+    | Nat.succ fewer => (foldSweeps channels statics blocks extra fewer mask (cellsOf (stripAt channels statics blocks extra (laneWorks mask cells))))),
   recursive_argument: count
 }
 
@@ -639,6 +650,7 @@ definition{
         | Rule::Outcome.faulted reason => (ctor Work.cell (ctor Rule::Cell.outcome outcome))
         | Rule::Outcome.ok value => (match value
           | Rule::Value.pointer allocation offset => (ctor Work.cell (failed (ctor Rule::Fault.notAWord)))
+          | Rule::Value.loose address => (ctor Work.cell (failed (ctor Rule::Fault.notAWord)))
           | Rule::Value.word word => (ctor Work.pick source word)))))
 }
 
@@ -727,6 +739,7 @@ definition{
           | Rule::Outcome.faulted reason => false
           | Rule::Outcome.ok value => (match value
             | Rule::Value.pointer allocation offset => false
+            | Rule::Value.loose address => false
             | Rule::Value.word word => (UorXCore.Bits::sameBool (word =? 0) wantZero))))) (tagged more rest wantZero)))),
   recursive_argument: mask
 }
@@ -742,6 +755,7 @@ definition{
       | Rule::Outcome.faulted reason => tag
       | Rule::Outcome.ok value => (match value
         | Rule::Value.pointer allocation offset => (failed (ctor Rule::Fault.notAWord))
+        | Rule::Value.loose address => (failed (ctor Rule::Fault.notAWord))
         | Rule::Value.word word => (if (word =? 0) then left else right))))
 }
 
@@ -784,16 +798,23 @@ definition{
 }
 
 definition{
+  name: placed,
+  parameters: [kernel : Rule::Kernel],
+  result: (List Rule::Allocation),
+  body: (Lane::placeStatics (project kernel statics) (Lane::firstAddress))
+}
+
+definition{
   name: eval,
   parameters: [extra : Nat, rule : Rule::Rule, mask : (List Bool), channels : (List (List Rule::Cell))],
   result: (List (List Rule::Cell)),
   body: (match rule
     | Rule::Rule.columns at => (picked channels at)
-    | Rule::Rule.start kernel args => (cons (startLanes channels (project kernel entry) args mask 0) (nil (List Rule::Cell)))
-    | Rule::Rule.foldN count kernel source => (cons (foldSweeps channels (project kernel blocks) extra count mask (column channels source)) (nil (List Rule::Cell)))
+    | Rule::Rule.start kernel args => (cons (startLanes channels (Lane::topOf (placed kernel) (Lane::firstAddress)) (project kernel entry) args mask 0) (nil (List Rule::Cell)))
+    | Rule::Rule.foldN count kernel source => (cons (foldSweeps channels (placed kernel) (project kernel blocks) extra count mask (column channels source)) (nil (List Rule::Cell)))
     | Rule::Rule.settle source => (cons (settleColumn mask (column channels source)) (nil (List Rule::Cell)))
     | Rule::Rule.resume source replies => (cons (resumeColumn mask (column channels source) (column channels replies)) (nil (List Rule::Cell)))
-    | Rule::Rule.permute source map => (cons (cellsOf (stripAt channels (noBlocks) extra (pickWorks channels source map mask 0))) (nil (List Rule::Cell)))
+    | Rule::Rule.permute source map => (cons (cellsOf (stripAt channels (noStatics) (noBlocks) extra (pickWorks channels source map mask 0))) (nil (List Rule::Cell)))
     | Rule::Rule.scan op ty source => (cons (scanColumn channels extra (ctor Combine.by op ty) mask (column channels source)) (nil (List Rule::Cell)))
     | Rule::Rule.treeFold op ty source => (cons (treeColumn channels extra (ctor Combine.by op ty) (activeCells mask (column channels source))) (nil (List Rule::Cell)))
     | Rule::Rule.firstAdmit test => (let verdicts : (List (List Rule::Cell)) := (eval extra test mask channels); (let count : Nat := (maskCount mask); (cons (firstOf count (treeColumn channels extra (ctor Combine.earliest count) (admits mask (column verdicts 0) 0 count))) (nil (List Rule::Cell)))))
@@ -840,8 +861,8 @@ theorem{
 
 theorem{
   name: sweepEachNil,
-  parameters: [channels : (List (List Rule::Cell)), k : Nat, works : (List Work)],
-  statement: ((sweepEach channels (nil Rule::Block) k works) = works),
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), k : Nat, works : (List Work)],
+  statement: ((sweepEach channels statics (nil Rule::Block) k works) = works),
   proof: induction{
     branches: [
       {proof: simplify{definitions: [sweepEach]}, binders: [], constructor: nil},
@@ -854,8 +875,8 @@ theorem{
 
 theorem{
   name: sweepEachApply,
-  parameters: [channels : (List (List Rule::Cell)), block : Rule::Block, blocks : (List Rule::Block), k : Nat, works : (List Work)],
-  statement: ((sweepEach channels blocks (k + 1) (applyAll channels k block works)) = (sweepEach channels (cons block blocks) k works)),
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), block : Rule::Block, blocks : (List Rule::Block), k : Nat, works : (List Work)],
+  statement: ((sweepEach channels statics blocks (k + 1) (applyAll channels statics k block works)) = (sweepEach channels statics (cons block blocks) k works)),
   proof: induction{
     branches: [
       {proof: simplify{definitions: [applyAll, sweepEach]}, binders: [], constructor: nil},
@@ -868,8 +889,8 @@ theorem{
 
 theorem{
   name: interchange,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), k : Nat, works : (List Work)],
-  statement: ((sweepAll channels blocks k works) = (sweepEach channels blocks k works)),
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), k : Nat, works : (List Work)],
+  statement: ((sweepAll channels statics blocks k works) = (sweepEach channels statics blocks k works)),
   proof: induction{
     branches: [
       {proof: simplify{definitions: [sweepAll, sweepEachNil]}, binders: [], constructor: nil},
@@ -883,8 +904,8 @@ theorem{
 
 theorem{
   name: finishSweep,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), works : (List Work)],
-  statement: ((finishAll channels (blockCount blocks) (sweepEach channels blocks 0 works)) = (performEach channels blocks works)),
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), works : (List Work)],
+  statement: ((finishAll channels (blockCount blocks) (sweepEach channels statics blocks 0 works)) = (performEach channels statics blocks works)),
   proof: induction{
     branches: [
       {proof: simplify{definitions: [finishAll, performEach, sweepEach]}, binders: [], constructor: nil},
@@ -897,16 +918,16 @@ theorem{
 
 theorem{
   name: chunkIsPerform,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), works : (List Work)],
-  statement: ((chunk channels blocks works) = (performAll channels blocks works)),
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), works : (List Work)],
+  statement: ((chunk channels statics blocks works) = (performAll channels statics blocks works)),
   proof: simplify{definitions: [chunk, finishSweep, interchange, performAll]},
   axioms: [propext]
 }
 
 theorem{
   name: sweepOneIdle,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), k : Nat],
-  statement: ((sweepOne channels blocks k (ctor Work.idle)) = (ctor Work.idle)),
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), k : Nat],
+  statement: ((sweepOne channels statics blocks k (ctor Work.idle)) = (ctor Work.idle)),
   proof: induction{
     branches: [
       {proof: simplify{definitions: [sweepOne]}, binders: [], constructor: nil},
@@ -920,8 +941,8 @@ theorem{
 
 theorem{
   name: performIdles,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), count : Nat],
-  statement: ((performEach channels blocks (idles count)) = (idles count)),
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), count : Nat],
+  statement: ((performEach channels statics blocks (idles count)) = (idles count)),
   proof: induction{
     branches: [
       {proof: simplify{definitions: [idles, performEach]}, binders: [], constructor: zero},
@@ -948,8 +969,8 @@ theorem{
 
 theorem{
   name: performEachJoin,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), a : (List Work), b : (List Work)],
-  statement: ((performEach channels blocks (join a b)) = (join (performEach channels blocks a) (performEach channels blocks b))),
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), a : (List Work), b : (List Work)],
+  statement: ((performEach channels statics blocks (join a b)) = (join (performEach channels statics blocks a) (performEach channels statics blocks b))),
   proof: induction{
     branches: [
       {proof: simplify{definitions: [join, performEach]}, binders: [], constructor: nil},
@@ -976,40 +997,40 @@ theorem{
 
 theorem{
   name: performAllJoin,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), a : (List Work), b : (List Work)],
-  statement: ((performAll channels blocks (join a b)) = (join (performAll channels blocks a) (performAll channels blocks b))),
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), a : (List Work), b : (List Work)],
+  statement: ((performAll channels statics blocks (join a b)) = (join (performAll channels statics blocks a) (performAll channels statics blocks b))),
   proof: simplify{definitions: [activesJoin, performAll, performEachJoin]},
   axioms: [propext]
 }
 
 theorem{
   name: performAllNil,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block)],
-  statement: ((performAll channels blocks (nil Work)) = (nil Work)),
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block)],
+  statement: ((performAll channels statics blocks (nil Work)) = (nil Work)),
   proof: simplify{definitions: [actives, performAll, performEach]},
   axioms: [propext]
 }
 
 theorem{
   name: performAllCons,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), head : Work, rest : (List Work)],
-  statement: ((performAll channels blocks (cons head rest)) = (join (keep (performOne channels blocks head)) (performAll channels blocks rest))),
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), head : Work, rest : (List Work)],
+  statement: ((performAll channels statics blocks (cons head rest)) = (join (keep (performOne channels statics blocks head)) (performAll channels statics blocks rest))),
   proof: simplify{definitions: [actives, performAll, performEach]},
   axioms: [propext]
 }
 
 theorem{
   name: performAllPad,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), works : (List Work), count : Nat],
-  statement: ((performAll channels blocks (join works (idles count))) = (performAll channels blocks works)),
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), works : (List Work), count : Nat],
+  statement: ((performAll channels statics blocks (join works (idles count))) = (performAll channels statics blocks works)),
   proof: simplify{definitions: [activesIdles, activesJoin, joinNil, performAll, performEachJoin, performIdles]},
   axioms: [propext]
 }
 
 theorem{
   name: stripIsPerform,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), extra : Nat, room : Nat, buffer : (List Work), works : (List Work)],
-  statement: ((strip channels blocks extra room buffer works) = (performAll channels blocks (join buffer works))),
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), extra : Nat, room : Nat, buffer : (List Work), works : (List Work)],
+  statement: ((strip channels statics blocks extra room buffer works) = (performAll channels statics blocks (join buffer works))),
   proof: induction{
     branches: [
       {proof: cases{
@@ -1035,16 +1056,16 @@ theorem{
 
 theorem{
   name: stripAtIsPerform,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), extra : Nat, works : (List Work)],
-  statement: ((stripAt channels blocks extra works) = (performAll channels blocks works)),
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), extra : Nat, works : (List Work)],
+  statement: ((stripAt channels statics blocks extra works) = (performAll channels statics blocks works)),
   proof: simplify{definitions: [join, stripAt, stripIsPerform]},
   axioms: [propext]
 }
 
 theorem{
   name: stripAtWidthFree,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), extra : Nat, works : (List Work)],
-  statement: ((stripAt channels blocks extra works) = (stripAt channels blocks 0 works)),
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), extra : Nat, works : (List Work)],
+  statement: ((stripAt channels statics blocks extra works) = (stripAt channels statics blocks 0 works)),
   proof: simplify{definitions: [stripAtIsPerform]},
   axioms: [propext]
 }
@@ -1089,8 +1110,8 @@ theorem{
 
 theorem{
   name: foldSweepsWidthFree,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), extra : Nat, count : Nat, mask : (List Bool), cells : (List Rule::Cell)],
-  statement: ((foldSweeps channels blocks extra count mask cells) = (foldSweeps channels blocks 0 count mask cells)),
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), extra : Nat, count : Nat, mask : (List Bool), cells : (List Rule::Cell)],
+  statement: ((foldSweeps channels statics blocks extra count mask cells) = (foldSweeps channels statics blocks 0 count mask cells)),
   proof: induction{
     branches: [
       {proof: simplify{definitions: [foldSweeps]}, binders: [], constructor: zero},
@@ -1182,8 +1203,8 @@ theorem{
 
 theorem{
   name: sweepKeepsSettled,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), k : Nat, at : Nat, state : Rule::State, outcome : Rule::Outcome],
-  statement: ((sweepOne channels blocks k (ctor Work.lane at (Lane::withStatus state (ctor Rule::Status.done outcome)))) = (ctor Work.lane at (Lane::withStatus state (ctor Rule::Status.done outcome)))),
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), k : Nat, at : Nat, state : Rule::State, outcome : Rule::Outcome],
+  statement: ((sweepOne channels statics blocks k (ctor Work.lane at (Lane::withStatus state (ctor Rule::Status.done outcome)))) = (ctor Work.lane at (Lane::withStatus state (ctor Rule::Status.done outcome)))),
   proof: induction{
     branches: [
       {proof: simplify{definitions: [sweepOne]}, binders: [], constructor: nil},
@@ -1197,8 +1218,8 @@ theorem{
 
 theorem{
   name: settledStays,
-  parameters: [channels : (List (List Rule::Cell)), blocks : (List Rule::Block), at : Nat, state : Rule::State, outcome : Rule::Outcome],
-  statement: ((performOne channels blocks (ctor Work.lane at (Lane::withStatus state (ctor Rule::Status.done outcome)))) = (ctor Work.lane at (Lane::withStatus state (ctor Rule::Status.done outcome)))),
+  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), at : Nat, state : Rule::State, outcome : Rule::Outcome],
+  statement: ((performOne channels statics blocks (ctor Work.lane at (Lane::withStatus state (ctor Rule::Status.done outcome)))) = (ctor Work.lane at (Lane::withStatus state (ctor Rule::Status.done outcome)))),
   proof: simplify{definitions: [doneIsSettled, falseAnd, finishOne, performOne, sweepKeepsSettled]},
   axioms: [propext]
 }
