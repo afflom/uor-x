@@ -4,6 +4,7 @@
 \importmodule{UorXCore.Bits}
 \importmodule{UorXRust.Mir}
 \importmodule{UorXRust.Lower}
+\importmodule{UorXCore.Syntax}
 \importmodule{App.Model}
 \importmodule{App.Container}
 \importmodule{App.Decode.Mir}
@@ -18,13 +19,13 @@ structure{
 
 definition{
   name: libraryBodies,
-  parameters: [ready : App.Container::Prepared, payloads : (List Bytes)],
+  parameters: [payloads : (List Bytes)],
   result: (Option (List UorXRust.Mir::Body)),
   body: (match payloads
     | List.nil => (ctor Option.some [(List UorXRust.Mir::Body)] (nil UorXRust.Mir::Body))
     | List.cons payload tail => (match (App.Decode.Mir::decodeBody payload)
       | Option.none => (ctor Option.none [(List UorXRust.Mir::Body)])
-      | Option.some body => (match (libraryBodies ready tail)
+      | Option.some body => (match (libraryBodies tail)
         | Option.none => (ctor Option.none [(List UorXRust.Mir::Body)])
         | Option.some rest => (ctor Option.some [(List UorXRust.Mir::Body)] (cons body rest))))),
   recursive_argument: payloads,
@@ -46,11 +47,28 @@ definition{
     | Option.none => (ctor Option.none [Loaded])
     | Option.some packed => (match (App.Decode.Mir::decodeProgram packed)
       | Option.none => (ctor Option.none [Loaded])
-      | Option.some own => (match (libraryBodies ready (App.Container::allOf (project ready entries) (UorXCore.Bits::bytes "body")))
+      | Option.some own => (match (libraryBodies (App.Container::allOf (project ready entries) (UorXCore.Bits::bytes "body")))
         | Option.none => (ctor Option.none [Loaded])
         | Option.some library => (let mir : UorXRust.Mir::Program := (withLibrary own library); (match (App.Container::unitOf ready (UorXRust.Lower::lower mir))
           | Option.none => (ctor Option.none [Loaded])
           | Option.some unit => (ctor Option.some [Loaded] (record Loaded {mir := mir, unit := unit}))))))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: lowered,
+  parameters: [program : UorXCore.Syntax::Program, bodies : (List UorXCore.Syntax::Body)],
+  result: UorXCore.Syntax::Program,
+  body: (record UorXCore.Syntax::Program {bodies := (prim append (project program bodies) bodies : (List UorXCore.Syntax::Body)), dictionary := (project program dictionary), pointerWidth := (project program pointerWidth), bigEndian := (project program bigEndian), globals := (project program globals)})
+}
+
+definition{
+  name: more,
+  parameters: [mir : UorXRust.Mir::Program, unit : App.Model::Source, entries : (List (Bytes * Bytes))],
+  result: (Option Loaded),
+  body: (match (libraryBodies (App.Container::allOf entries (UorXCore.Bits::bytes "body")))
+    | Option.none => (ctor Option.none [Loaded])
+    | Option.some library => (let extended : UorXRust.Mir::Program := (withLibrary mir library); (ctor Option.some [Loaded] (record Loaded {mir := extended, unit := (App.Container::grown unit (lowered (project unit program) (UorXRust.Lower::bodiesTo extended library)) entries)})))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 \end{semanticmodule}

@@ -18,7 +18,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkpointBytes, kappa } from "prism-code";
 import { CATALOG_SCHEMA, CHECKPOINT, openRoot, recall, remember, runOf, STATELESS } from "./kappa.mjs";
-import { openLibrary, withLibrary } from "./library.mjs";
+import { continuing, openLibrary, withLibrary } from "./library.mjs";
 
 const hexOf = (label) => label.slice("blake3:".length);
 
@@ -75,7 +75,7 @@ export async function openKappa(label, store, { library = null, checkpoint = nul
     const kept = recall(store, inputs);
     if (kept) return kept;
     const session = await app.open(state);
-    return remember(store, inputs, await withLibrary(timed(session.step), bodies, request, preload));
+    return remember(store, inputs, await withLibrary(continuing(timed(session.step)), bodies, request, preload));
   };
   return { root: label, checkpoint, library: library?.label ?? null, session: app.session, dispatch, answer, runFor, acceptance: app.acceptance, open: app.open };
 }

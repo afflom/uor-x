@@ -10,12 +10,12 @@
 // names one (host/verdant.mjs), and the steps of every round are summed. The profiling guest is linked with the root's
 // skeleton and links code on demand, as the pinned one does (host/kappa.mjs openRoot). Prints each function's
 // own steps (the nodes of its body), most first, with its share of the whole, for every function that took a
-// step; and the steps and time of each round.
+// step; and the bytes sent, steps and time of each round (a session's rounds after the first send a load reply).
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { checkpointBytes } from "prism-code";
 import { CATALOG_SCHEMA, namesOf, openRoot } from "./kappa.mjs";
-import { openLibrary, withLibrary } from "./library.mjs";
+import { continuing, openLibrary, withLibrary } from "./library.mjs";
 import { folderStore, rootOf } from "./verdant.mjs";
 import { CHECKS, requestOf } from "./check.mjs";
 
@@ -66,31 +66,32 @@ const counted = (out, before) => {
   }
   return { answer: out.slice(0, answerLength), counts, total };
 };
-const timed = async (run, before) => {
+// A round's request (bytes), sent to `run`.
+const timed = async (run, request, before) => {
   const started = performance.now();
-  const out = await run();
+  const out = await run(request);
   const ms = performance.now() - started;
   const got = counted(out, before);
-  rounds.push({ ms, total: got.total });
+  rounds.push({ ms, total: got.total, bytes: request.length });
   return got;
 };
 let dispatch;
 if (checkpoint) {
   const session = await opened.open(await checkpointBytes(checkpoint, store));
   let before = null;
-  dispatch = async (r) => {
-    const got = await timed(() => session.step(r), before);
+  dispatch = continuing(async (r) => {
+    const got = await timed(session.step, r, before);
     before = got.counts;
     return got.answer;
-  };
+  });
 } else {
-  dispatch = async (r) => (await timed(() => opened.dispatch(r), null)).answer;
+  dispatch = async (r) => (await timed(opened.dispatch, r, null)).answer;
 }
 const answer = await withLibrary(dispatch, library, request, preload);
 
 const whole = [...steps.values()].reduce((a, b) => a + b, 0);
 console.log(`answer: ${Buffer.from(answer).toString().split("\n")[0]}`);
-rounds.forEach((r, i) => console.log(`round ${i + 1}: ${r.total} steps, ${Math.round(r.ms)} ms`));
+rounds.forEach((r, i) => console.log(`round ${i + 1}: ${r.bytes} bytes, ${r.total} steps, ${Math.round(r.ms)} ms`));
 console.log(`${whole} steps in ${steps.size} functions:`);
 for (const [f, n] of [...steps].sort((a, b) => b[1] - a[1]).filter(([, n]) => n > 0)) {
   console.log(`  ${(n / whole * 100).toFixed(1).padStart(5)}%  ${n}  ${f}`);

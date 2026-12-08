@@ -71,14 +71,16 @@ read is refused with `refused: this uor-x holo does not read a <language> progra
 | `App.Read.Json`, `App.Read.Toml` | JSON (and lenient JSONC) and TOML readers |
 | `App.Read.Cargo`, `App.Read.Npm`, `App.Read.Tsconfig` | manifests and lock files to a `Structure` |
 | `App.Model` | a unit (`Source`) and the structure its manifests and program give |
-| `App.Container` | the unit container: its records, `prepare` and `unitOf` |
+| `App.Bodies` | the library bodies a session holds, decoded, by payload and by path |
+| `App.Container` | the unit container: its records, `prepare` and `unitOf`; a load reply (`reply`) and the unit it grows (`grown`) |
 | `App.Load.*` | a unit's program read and lowered: core, Rust MIR, JavaScript |
-| `App.Language` | the language tag, `load` and `answer`; `.Core`, `.Rust`, `.JavaScript` for one root each |
+| `App.Language` | the language tag, `load`, `more` (the unit a load reply grows) and `answer`; `.Core`, `.Rust`, `.JavaScript` for one root each |
+| `App.Session` | a session's state: its bodies, the realm a prelude leaves, and the request that waits on a load reply (`Waiting`) |
 | `App.Drive` | the one drive loop over `Outcome.native` (`driveOn`, ending in the state a run stops in, which `continued` takes up again), `runTests`, and the library loads a run stops on (`loads`, `loadAnswer`, `settled`) |
 | `App.Generate` | `generate mediaType unit runs`, the dispatcher, `testsOf` (the tests a request runs) and `answer` |
 | `App.Bundle.*` | CRC-32, SHA-256/512, stored ZIP and the BagIt bag |
 | `App.Decode.Packed` | reads a packed natural number, bytes and string; `Core`, `Structure`, `Mir`, `Js` are the generated typed decoders |
-| `App.Export` | `run`: a request to its answer; `step`, the same in a session, which keeps the runs a request stopped at a load and continues them in the round that brings the bodies (`resumed`), and once the request is answered keeps only the realm (`App.Session::answered`) |
+| `App.Export` | `run`: a request to its answer; `step`, the same in a session, which keeps the unit it read and the runs a request stopped at a load, continues them when the next step is the load reply that brings the bodies (`answerReply`), and once the request is answered keeps only the realm (`App.Session::answered`) |
 | `App.Holo` | the text application: `dispatch` and its acceptance vectors; it states no request, response or allocation bound |
 
 ## Building and running
@@ -138,7 +140,7 @@ bodies (Rust's core and std) are κ objects too. A unit carries only its own bod
 one it lacks, the answer is `load: <path>...`. The host (`host/library.mjs`) finds each path in the
 language's library index, which the catalog names under `libraries`, and asks again with the bodies
 appended as `body` records. A path the index lacks is appended as an `absent` record and runs as
-`unlinked` (design in `docs/kappa-root.md`). Rust's library is the RustLibrary modules of its fixtures
+`unlinked`. A session is sent only the records a round adds, as a load reply (`uor-x-load 1\n` and the records), and continues the runs the last round stopped (design in `docs/kappa-root.md`). Rust's library is the RustLibrary modules of its fixtures
 project, and JavaScript's the `Js.Library` module the front end writes from the prelude, each read through
 LexLean. `host/unit.mjs` assembles a container from LexLean modules (by name, in a workspace member's
 project) and manifests. `--structure-json FILE` takes the front

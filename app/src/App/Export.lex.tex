@@ -1,7 +1,6 @@
 \begin{lexlean}{App.Export}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{UorXCore.Bits}
 \importmodule{UorXFacets.Facets.Text}
 \importmodule{App.Container}
 \importmodule{App.Language}
@@ -14,80 +13,54 @@
 \title{-}
 \begin{semanticmodule}
 definition{
-  name: loadRecord,
-  parameters: [tag : Bytes],
-  result: Bool,
-  body: ((UorXFacets.Facets.Text::same tag (UorXCore.Bits::bytes "body")) || (UorXFacets.Facets.Text::same tag (UorXCore.Bits::bytes "absent")))
-}
-
-definition{
-  name: loadsAfter,
-  parameters: [entries : (List (Bytes * Bytes)), skip : Nat],
-  result: Bool,
-  body: (match entries
-    | List.nil => true
-    | List.cons head rest => (if (skip =? 0) then ((loadRecord (first head)) && (loadsAfter rest 0)) else (loadsAfter rest (prim subtract skip 1 : Nat)))),
-  recursive_argument: entries
-}
-
-definition{
-  name: recordCount,
-  parameters: [entries : (List (Bytes * Bytes))],
-  result: Nat,
-  body: (match entries
-    | List.nil => 0
-    | List.cons head rest => ((recordCount rest) + 1)),
-  recursive_argument: entries
-}
-
-definition{
-  name: resumed,
-  parameters: [waiting : (Option App.Session::Waiting), request : Bytes, entries : (List (Bytes * Bytes))],
-  result: (Option App.Session::Waiting),
-  body: (match waiting
-    | Option.none => (ctor Option.none [App.Session::Waiting])
-    | Option.some held => (if ((UorXFacets.Facets.Text::begins request (project held asked)) && (loadsAfter entries (project held entries))) then waiting else (ctor Option.none [App.Session::Waiting])))
-}
-
-definition{
-  name: keptPrelude,
-  parameters: [kept : (Option App.Session::Waiting)],
-  result: (Option App.Session::Prelude),
-  body: (match kept
-    | Option.none => (ctor Option.none [App.Session::Prelude])
-    | Option.some held => (project held prelude))
-}
-
-definition{
-  name: keptRuns,
-  parameters: [kept : (Option App.Session::Waiting)],
-  result: (List (Option App.Session::Stop)),
-  body: (match kept
-    | Option.none => (nil (Option App.Session::Stop))
-    | Option.some held => (project held runs))
-}
-
-definition{
   name: tested,
-  parameters: [language : App.Language::Language, cache : App.Session::Cache, request : Bytes, entries : (List (Bytes * Bytes)), ask : Bytes, unit : App.Model::Source, tests : (List UorXCore.Structure::Test)],
+  parameters: [language : App.Language::Language, cache : App.Session::Cache, ask : Bytes, spoken : Bytes, unit : App.Model::Source, tests : (List UorXCore.Structure::Test), prelude : (Option App.Session::Prelude), kept : (List (Option App.Session::Stop))],
   result: (App.Session::Cache * Bytes),
-  body: (let kept : (Option App.Session::Waiting) := (resumed (project cache waiting) request entries); (let warmed : (App.Session::Cache * App.Drive::Phase) := (App.Drive::warm language cache (project unit fuel) (project unit program) (keptPrelude kept)); (let done : (List App.Drive::Ran) := (App.Drive::runTests language (first warmed) (project unit fuel) (project unit program) (second warmed) tests (keptRuns kept)); (let runs : (List UorXCore.Census::TestRun) := (App.Drive::settled (project unit absent) (App.Drive::runsOf done)); ((match (App.Drive::loads runs)
+  body: (let warmed : (App.Session::Cache * App.Drive::Phase) := (App.Drive::warm language cache (project unit fuel) (project unit program) prelude); (let done : (List App.Drive::Ran) := (App.Drive::runTests language (first warmed) (project unit fuel) (project unit program) (second warmed) tests kept); (let runs : (List UorXCore.Census::TestRun) := (App.Drive::settled (project unit absent) (App.Drive::runsOf done)); ((match (App.Drive::loads runs)
       | List.nil => (App.Session::answered (first warmed))
-      | List.cons path paths => (App.Session::withWaiting (first warmed) (ctor Option.some [App.Session::Waiting] (record App.Session::Waiting {asked := request, entries := (recordCount entries), prelude := (App.Drive::waitingPrelude (second warmed)), runs := (App.Drive::keptOf done)})))), (App.Generate::answer ask unit runs)))))),
+      | List.cons path paths => (App.Session::withWaiting (first warmed) (ctor Option.some [App.Session::Waiting] (record App.Session::Waiting {ask := ask, language := spoken, runtime := language, unit := unit, prelude := (App.Drive::waitingPrelude (second warmed)), runs := (App.Drive::keptOf done)})))), (App.Generate::answer ask unit runs))))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: answerLoaded,
+  parameters: [cache : App.Session::Cache, ask : Bytes, spoken : Bytes, loaded : App.Language::Loaded, prelude : (Option App.Session::Prelude), kept : (List (Option App.Session::Stop))],
+  result: (App.Session::Cache * Bytes),
+  body: (let unit : App.Model::Source := (project loaded unit); (let held : App.Session::Cache := (App.Session::withBodies cache (project loaded bodies)); (match (App.Generate::testsOf ask unit)
+    | List.nil => ((App.Session::answered held), (App.Generate::answer ask unit (nil UorXCore.Census::TestRun)))
+    | List.cons head rest => (tested (project loaded runtime) held ask spoken unit (cons head rest) prelude kept)))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
   name: answerUnit,
-  parameters: [cache : App.Session::Cache, request : Bytes, ask : Bytes, source : Bytes],
+  parameters: [cache : App.Session::Cache, ask : Bytes, source : Bytes],
   result: (App.Session::Cache * Bytes),
-  body: (match (App.Container::prepare cache source)
+  body: (match (App.Container::prepare (project cache bodies) source)
     | Option.none => (cache, (App.Container::refusedUnit))
     | Option.some ready => (match (App.Language::load ready)
-      | Option.none => (cache, (App.Container::refusedLanguage ready))
-      | Option.some loaded => (let unit : App.Model::Source := (project loaded unit); (match (App.Generate::testsOf ask unit)
-        | List.nil => ((App.Session::answered (project loaded cache)), (App.Generate::answer ask unit (nil UorXCore.Census::TestRun)))
-        | List.cons head rest => (tested (project loaded runtime) (project loaded cache) request (project ready entries) ask unit (cons head rest)))))),
+      | Option.none => (cache, (App.Container::refusedLanguage (project ready language)))
+      | Option.some loaded => (answerLoaded cache ask (project ready language) loaded (ctor Option.none [App.Session::Prelude]) (nil (Option App.Session::Stop))))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: answerRequest,
+  parameters: [cache : App.Session::Cache, request : Bytes],
+  result: (App.Session::Cache * Bytes),
+  body: (match (UorXFacets.Facets.Text::find request (UorXFacets.Facets.Text::newline))
+    | Option.none => (answerUnit cache request (App.Container::bareUnit))
+    | Option.some stop => (answerUnit cache (UorXFacets.Facets.Text::piece request 0 stop) (UorXFacets.Facets.Text::rest request (stop + (prim length (UorXFacets.Facets.Text::newline) : Nat))))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: answerReply,
+  parameters: [cache : App.Session::Cache, waiting : App.Session::Waiting, entries : (List (Bytes * Bytes))],
+  result: (App.Session::Cache * Bytes),
+  body: (match (App.Language::more (project waiting runtime) (project cache bodies) (project waiting unit) entries)
+    | Option.none => (cache, (App.Container::refusedLanguage (project waiting language)))
+    | Option.some loaded => (answerLoaded cache (project waiting ask) (project waiting language) loaded (project waiting prelude) (project waiting runs))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -95,9 +68,11 @@ definition{
   name: step,
   parameters: [cache : App.Session::Cache, request : Bytes],
   result: (App.Session::Cache * Bytes),
-  body: (match (UorXFacets.Facets.Text::find request (UorXFacets.Facets.Text::newline))
-    | Option.none => (answerUnit cache request request (App.Container::bareUnit))
-    | Option.some stop => (answerUnit cache request (UorXFacets.Facets.Text::piece request 0 stop) (UorXFacets.Facets.Text::rest request (stop + (prim length (UorXFacets.Facets.Text::newline) : Nat))))),
+  body: (let cleared : App.Session::Cache := (App.Session::withWaiting cache (ctor Option.none [App.Session::Waiting])); (match (project cache waiting)
+    | Option.none => (answerRequest cleared request)
+    | Option.some waiting => (match (App.Container::reply request)
+      | Option.none => (answerRequest cleared request)
+      | Option.some entries => (answerReply cleared waiting entries)))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 

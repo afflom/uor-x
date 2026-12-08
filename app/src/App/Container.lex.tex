@@ -7,7 +7,7 @@
 \importmodule{UorXFacets.Facets.Text}
 \importmodule{App.Model}
 \importmodule{App.Decode.Structure}
-\importmodule{App.Session}
+\importmodule{App.Bodies}
 \title{-}
 \begin{semanticmodule}
 definition{
@@ -70,6 +70,40 @@ definition{
 }
 
 definition{
+  name: loaded,
+  parameters: [tag : Bytes],
+  result: Bool,
+  body: (if (UorXFacets.Facets.Text::same tag (UorXCore.Bits::bytes "body")) then true else (UorXFacets.Facets.Text::same tag (UorXCore.Bits::bytes "absent")))
+}
+
+definition{
+  name: replyMagic,
+  parameters: [],
+  result: Bytes,
+  body: (UorXCore.Bits::bytes "uor-x-load 1\n")
+}
+
+definition{
+  name: allLoaded,
+  parameters: [entries : (List (Bytes * Bytes))],
+  result: Bool,
+  body: (match entries
+    | List.nil => true
+    | List.cons entry tail => ((loaded (first entry)) && (allLoaded tail))),
+  recursive_argument: entries
+}
+
+definition{
+  name: reply,
+  parameters: [source : Bytes],
+  result: (Option (List (Bytes * Bytes))),
+  body: (if (UorXFacets.Facets.Text::begins source (replyMagic)) then (match (records source (prim length (replyMagic) : Nat) ((prim length source : Nat) + 1))
+    | Option.none => (ctor Option.none [(List (Bytes * Bytes))])
+    | Option.some entries => (if (allLoaded entries) then (ctor Option.some [(List (Bytes * Bytes))] entries) else (ctor Option.none [(List (Bytes * Bytes))]))) else (ctor Option.none [(List (Bytes * Bytes))])),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
   name: firstOf,
   parameters: [entries : (List (Bytes * Bytes)), tag : Bytes],
   result: (Option Bytes),
@@ -87,13 +121,6 @@ definition{
     | List.nil => (nil Bytes)
     | List.cons entry tail => (if (UorXFacets.Facets.Text::same (first entry) tag) then (cons (second entry) (allOf tail tag)) else (allOf tail tag))),
   recursive_argument: entries
-}
-
-definition{
-  name: loaded,
-  parameters: [tag : Bytes],
-  result: Bool,
-  body: (if (UorXFacets.Facets.Text::same tag (UorXCore.Bits::bytes "body")) then true else (UorXFacets.Facets.Text::same tag (UorXCore.Bits::bytes "absent")))
 }
 
 definition{
@@ -196,18 +223,18 @@ structure{
   name: Prepared,
   type_parameters: [],
   parameters: [],
-  fields: [{name: entries, type: (List (Bytes * Bytes))}, {name: language, type: Bytes}, {name: program, type: (Option Bytes)}, {name: cache, type: App.Session::Cache}]
+  fields: [{name: entries, type: (List (Bytes * Bytes))}, {name: language, type: Bytes}, {name: program, type: (Option Bytes)}, {name: bodies, type: App.Bodies::Bodies}]
 }
 
 definition{
   name: prepare,
-  parameters: [cache : App.Session::Cache, source : Bytes],
+  parameters: [bodies : App.Bodies::Bodies, source : Bytes],
   result: (Option Prepared),
   body: (match (container source)
     | Option.none => (ctor Option.none [Prepared])
     | Option.some entries => (ctor Option.some [Prepared] (record Prepared {entries := entries, language := (match (firstOf entries (UorXCore.Bits::bytes "language"))
         | Option.none => (UorXCore.Bits::bytes "core")
-        | Option.some given => given), program := (firstOf entries (UorXCore.Bits::bytes "program")), cache := cache}))),
+        | Option.some given => given), program := (firstOf entries (UorXCore.Bits::bytes "program")), bodies := bodies}))),
   axioms: [Quot.sound, propext]
 }
 
@@ -224,6 +251,13 @@ definition{
 }
 
 definition{
+  name: grown,
+  parameters: [unit : App.Model::Source, program : UorXCore.Syntax::Program, entries : (List (Bytes * Bytes))],
+  result: App.Model::Source,
+  body: (record App.Model::Source {name := (project unit name), program := program, structure := (project unit structure), manifests := (project unit manifests), fuel := (project unit fuel), absent := (prim append (project unit absent) (allOf entries (UorXCore.Bits::bytes "absent")) : (List Bytes))})
+}
+
+definition{
   name: speaks,
   parameters: [ready : Prepared, language : Bytes],
   result: Bool,
@@ -232,9 +266,9 @@ definition{
 
 definition{
   name: refusedLanguage,
-  parameters: [ready : Prepared],
+  parameters: [language : Bytes],
   result: Bytes,
-  body: (UorXFacets.Facets.Text::join (cons (UorXCore.Bits::bytes "refused: this uor-x holo does not read a ") (cons (project ready language) (cons (UorXCore.Bits::bytes " program") (nil Bytes)))))
+  body: (UorXFacets.Facets.Text::join (cons (UorXCore.Bits::bytes "refused: this uor-x holo does not read a ") (cons language (cons (UorXCore.Bits::bytes " program") (nil Bytes)))))
 }
 
 definition{

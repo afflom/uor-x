@@ -1,8 +1,9 @@
 // A language's library as κ objects: one object per body, plus the index that names each body's κ by
 // its path. A unit carries only its own bodies. When a run reaches a body the unit lacks, core stops with
 // `effect "uor.load" [text path]` and the app answers "load: <path>\n..." (App.Drive::loadAnswer). The
-// host then finds each path here and asks again, with the bodies appended as `body` records. A path the
-// index lacks goes back as an `absent` record, and the run reads it as `unlinked path`, as core does.
+// host then finds each path here and asks again, with the bodies appended as `body` records (a session is sent those
+// records alone, as a load reply: withLibrary). A path the index lacks goes back as an `absent` record, and the run
+// reads it as `unlinked path`, as core does.
 //
 // A body object is the packed body (host/packed.mjs), exactly the bytes App.Decode.Mir::decodeBody (or
 // Js::decodeBody) reads, and its κ is the κ of those bytes. The body is self-contained: records and constructors,
@@ -95,6 +96,8 @@ export function bodyAt(store, label, path) {
 }
 
 const LOAD = "load: ";
+// The first line of a load reply (App.Container::replyMagic): the records a round adds follow it.
+const REPLY = "uor-x-load 1\n";
 const record = (tag, bytes) => [new TextEncoder().encode(`${tag} ${bytes.length}\n`), bytes, new TextEncoder().encode("\n")];
 const concat = (parts) => {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
@@ -111,10 +114,12 @@ const concat = (parts) => {
  * (unit.mjs definesOf gives them for a unit of LexLean definitions). Each round adds a path not given before, so the library's size bounds the rounds; a path
  * asked for after it was given is refused, because its body did not satisfy the run.
  *
- * Every round sends the whole container, the bodies of earlier rounds included, so a session's step (which keeps
- * the bodies it decoded, App.Session) answers what the stateless entry answers: a unit's default fuel is the length
- * of its own records. A round's request is the previous round's followed by body and absent records only, so a
- * session continues the runs the previous round stopped (App.Export resumed) instead of running them again.
+ * `dispatch(request, reply)` is given each round's whole request (the first round's followed by every body and absent
+ * record given since), and after the first round the round's load reply too: only the records the round adds, after
+ * the reply's first line (App.Container::reply). The stateless entry answers the whole request: it keeps nothing, so
+ * each of its rounds runs from the start, and a unit's default fuel is the length of its own records. A session
+ * answers the reply (`continuing`): it continues the runs the last round stopped, with the unit as it read it then,
+ * so a round reads and lowers only the bodies it brings.
  */
 export async function withLibrary(dispatch, library, request, preload = []) {
   const given = new Set();
@@ -125,13 +130,24 @@ export async function withLibrary(dispatch, library, request, preload = []) {
     return body ? record("body", body) : record("absent", new TextEncoder().encode(p));
   }));
   let asked = concat([request, ...give(preload.filter((p) => library?.has(p)))]);
+  let reply;
   for (;;) {
-    const answer = await dispatch(asked);
+    const answer = await dispatch(asked, reply);
     const text = new TextDecoder().decode(answer.subarray(0, LOAD.length));
     if (text !== LOAD) return answer;
     const paths = new TextDecoder().decode(answer.subarray(LOAD.length)).split("\n").filter(Boolean);
     const again = paths.find((path) => given.has(path));
     if (again) throw new Error(`the run asked again for ${again} after it was given`);
-    asked = concat([asked, ...give(paths)]);
+    const added = give(paths);
+    asked = concat([asked, ...added]);
+    reply = concat([new TextEncoder().encode(REPLY), ...added]);
   }
 }
+
+/**
+ * A session's `step` as `withLibrary`'s dispatch: the first round's request, then each round's load reply. The session
+ * (App.Export::step) keeps the unit it read and the runs a round stopped (App.Session::Waiting) for the next step
+ * alone: a reply continues them, any other request drops them. Its answer to the last reply is the stateless entry's
+ * to the whole request.
+ */
+export const continuing = (step) => (request, reply) => step(reply ?? request);

@@ -4,6 +4,7 @@
 \importmodule{App.Drive}
 \importmodule{App.Language}
 \importmodule{App.Session}
+\importmodule{App.Bodies}
 \importmodule{UorXCore.Bits}
 \importmodule{UorXCore.Syntax}
 \importmodule{UorXCore.Checks}
@@ -20,7 +21,7 @@ definition{
   name: lent,
   parameters: [],
   result: App.Session::Cache,
-  body: (App.Session::keep (App.Session::empty) (UorXCore.Bits::bytes "elsewhere") (UorXCore.Checks::elsewhere))
+  body: (App.Session::withBodies (App.Session::empty) (App.Bodies::keep (App.Bodies::empty) (UorXCore.Bits::bytes "elsewhere") (UorXCore.Checks::elsewhere)))
 }
 
 definition{

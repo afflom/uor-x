@@ -20,7 +20,7 @@ import { kappa } from "prism-code";
 import { resolve } from "node:path";
 import { CHECKPOINT, recall, remember, runOf } from "./kappa.mjs";
 import { container, definesOf } from "./unit.mjs";
-import { withLibrary } from "./library.mjs";
+import { continuing, withLibrary } from "./library.mjs";
 import { vectorsOf, vectorsOfAnswers } from "./model.mjs";
 import { referenceAnswer } from "./reference.mjs";
 
@@ -174,7 +174,7 @@ export async function warmState(units, base, { root, libraryFor, store }) {
     const run = async (u) => {
       const session = await root.open(state);
       const { request, preload } = requestOf(u, base, library);
-      const answer = Buffer.from(await withLibrary(session.step, library, request, preload));
+      const answer = Buffer.from(await withLibrary(continuing(session.step), library, request, preload));
       return { answer, state: session.state() };
     };
     const start = state && kappa(state);

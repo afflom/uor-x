@@ -142,20 +142,54 @@ principles:
   rounds where it took 20.
 * **Rounds continue.** A run stopped at a load is a state of the drive (`App.Session::Stop`: the rounds
   left, the program with the bodies loaded so far, the outcome it stopped on), and the drive is a function
-  of that state, the language and the session's bodies (`App.Drive::driveOn`). So a session keeps each run
-  of a request that answered `load:` (`App.Session::Waiting`, with the JavaScript prelude's own stopped run
-  when the prelude stopped first), keyed by what it is a function of: the request it answered. The next request that is that request followed by `body` and `absent` records only
-  (`App.Export::resumed`, as withLibrary's rounds are) continues each kept run where it stopped
-  (`App.Drive::continued`), with the bodies the request adds, as a run's own load does when the session
-  already holds the body: a finished run is kept as it is, and nothing runs twice. A load's body comes from
-  the language (`App.Language::library`): JavaScript's from the session's decoded bodies, Rust's from the
-  MIR the request carries, lowered as it is loaded. A run that is begun again from the start passes through
-  the same state, since the bodies it found before are found again, so a continued run ends where a rerun
-  ends (the equation `a_kept_stop_continues_as_a_rerun`, app/equations/App/Drive). The stateless entry
-  (`App.Export::run`) keeps nothing, so its rounds still run from the start, and its answers are unchanged.
+  of that state, the language and the session's bodies (`App.Drive::driveOn`), and a request's answer is a
+  function of the unit as read (`App.Language::Loaded`: the runtime, the `App.Model::Source`) and its runs.
+  So a session keeps, for a request that answered `load:`, the unit as it read and lowered it and each run
+  (`App.Session::Waiting`: the ask, the runtime, the unit, the JavaScript prelude's own stopped run when the
+  prelude stopped first, the runs), and only for the next step. That step is either a *load reply*,
+  `uor-x-load 1\n` followed by the `body` and `absent` records the round adds (`App.Container::reply`), which
+  continues what waits (`App.Export::answerReply`), or any other request, which drops it and is read from
+  the start. A reply names no request, so it can only continue the one the session answered last, and no
+  other request ever reads what was kept. The reply grows the kept unit by its records alone
+  (`App.Language::more`): Rust decodes the new MIR bodies, appends them to the MIR and their lowering to the
+  unit's program (lowering is per body, `UorXRust.Lower::bodyTo`, so this is the program `lower` gives for
+  the whole request); JavaScript decodes and lowers the new bodies into the session's bodies; every
+  language appends the absent paths. Then each kept run continues where it stopped (`App.Drive::continued`),
+  as a run's own load does when the session already holds the body: a finished run is kept as it is, and
+  nothing runs or is read twice. A load's body comes from the language (`App.Language::library`):
+  JavaScript's from the session's decoded bodies, Rust's from the unit's lowered program. A run that is
+  begun again from the start passes through the same state, since the bodies it found before are found
+  again, so a continued run ends where a rerun ends (`a_kept_stop_continues_as_a_rerun`,
+  app/equations/App/Drive), and a reply answers as the request with its records does
+  (`a_reply_continues_as_a_rerun_with_the_body`, `..._without_an_absent_body`, app/equations/App/Export;
+  a reply with nothing waiting is refused as the stateless entry refuses it). The stateless entry
+  (`App.Export::run`) keeps nothing, so its rounds still send the whole request and run from the start
+  (`withLibrary` gives a dispatch both, and `continuing` makes a session's step take the reply), and its
+  answers are unchanged.
   A Rust run that stops inside a native step (a MIR body the step needs) is continued at that step, where a
   rerun with the body would not have stopped: the outcome is the same, and only the fuel spent around the
   load differs (core's fuel law).
+* **A round reads only what it brings** (8 Dec, guest steps on the profiling guest, each session from its
+  catalog's checkpoint, answers byte-identical before and after and to the stateless entry's). Before, every
+  round sent the whole request and the session read it whole again: the Walk unit's second round decoded the
+  unit's MIR program and every body record and lowered them all, 451,080 steps and 49,664 bytes, to find that
+  only an absent record was new; now its reply is 38 bytes and the round takes 13,047 steps (the vectors'
+  printing). Over the 64 JavaScript corpus programs that take more than one round, the 324 rounds after the
+  first went from 181.1 to 131.5 million steps (about 153 thousand per round no longer spent decoding and
+  lowering the script and checking every body sent before) and from 6.08 MB to 0.72 MB sent;
+  `unicode/04-normalize`'s six later rounds from 10.43 to 9.82 million steps and 361 KB to 120 KB,
+  `objects/17-integrity-and-reflection`'s eighteen from 9.45 to 2.68 million steps and 529 KB to 11 KB. The
+  whole corpus went from 339.6 to 290.0 million steps. What a later round costs now is its new bodies and
+  the evaluation they let continue.
+* **Lowering stays in the session.** A lowered body could be a κ object the host fetches instead of the syntax
+  it is lowered from. Measured on `unicode/04-normalize`'s later rounds: their 120 KB of bodies cost 193
+  thousand steps to decode and 432 thousand to lower. A lowered core body is 3.5 times the bytes of its packed
+  object (*A checkpoint holds no body*, below), so fetching lowered bodies would read 420 KB and spend about 675
+  thousand steps decoding them, more steps and 3.5 times the bytes. Rust is further from it: the Walk unit's
+  first round spends 329 thousand steps decoding MIR and 64 thousand lowering it, and the natives read the MIR
+  bodies anyway (`UorXRust.Natives`), so lowered objects would add bytes without saving the decode. A library
+  object stays the syntax the front end gives, its κ independent of how uor-x lowers it, and a session lowers
+  each body once, when it is first sent.
 * **The index is a trie of κ objects** (`app/host/trie.mjs`, 8 Dec). A flat map of every path is read whole by
   every run, so what a run read grew with the library (57.6 KB for the prelude's 549 bodies) even once its bodies
   came on demand. The index is a path-compressed trie over each path's UTF-8 bytes, branching by byte, in which
@@ -201,8 +235,8 @@ principles:
   is 3.5 times the bytes of the packed object it is lowered from, and every unit read all 40 whether its runs
   reached them or not. So a body is a κ object and nothing else: the realm is its store, the answer it stops with
   and its fuel (`App.Session::Realm`), and a run that calls a prelude function loads its body as it loads any
-  library body. A session keeps the bodies it decodes while a request's rounds continue, which every round
-  sends again, and once the request is answered keeps only the realm (`App.Session::answered`, from
+  library body. A session keeps the bodies it decodes while a request's rounds continue (each load reply
+  adds to them), and once the request is answered keeps only the realm (`App.Session::answered`, from
   `App.Export::tested`): what is kept across requests is what no request carries. The JavaScript checkpoint is
   449,011 bytes, the realm's heap alone, and a unit's guest evaluation is as it was (`json/01`: 2.44 million
   steps either way; `unicode/04`: 10.87 million where it took 10.78; `arrays/11`, which reaches the bodies of

@@ -1,21 +1,12 @@
 \begin{lexlean}{App.Session}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{UorXCore.Bits}
 \importmodule{UorXCore.Syntax}
-\importmodule{UorXFacets.Facets.Text}
+\importmodule{App.Bodies}
+\importmodule{App.Language}
+\importmodule{App.Model}
 \title{-}
 \begin{semanticmodule}
-inductive{
-  name: Shelf,
-  type_parameters: [],
-  parameters: [],
-  constructors: [
-    {name: empty, fields: []},
-    {name: node, fields: [Bytes, UorXCore.Syntax::Body, Shelf, Shelf]}
-  ]
-}
-
 structure{
   name: Realm,
   type_parameters: [],
@@ -41,106 +32,49 @@ structure{
   name: Waiting,
   type_parameters: [],
   parameters: [],
-  fields: [{name: asked, type: Bytes}, {name: entries, type: Nat}, {name: prelude, type: (Option Prelude)}, {name: runs, type: (List (Option Stop))}]
+  fields: [{name: ask, type: Bytes}, {name: language, type: Bytes}, {name: runtime, type: App.Language::Language}, {name: unit, type: App.Model::Source}, {name: prelude, type: (Option Prelude)}, {name: runs, type: (List (Option Stop))}]
 }
 
 structure{
   name: Cache,
   type_parameters: [],
   parameters: [],
-  fields: [{name: decoded, type: Shelf}, {name: bodies, type: Shelf}, {name: realm, type: (Option Realm)}, {name: waiting, type: (Option Waiting)}]
+  fields: [{name: bodies, type: App.Bodies::Bodies}, {name: realm, type: (Option Realm)}, {name: waiting, type: (Option Waiting)}]
 }
 
 definition{
   name: empty,
   parameters: [],
   result: Cache,
-  body: (record Cache {decoded := (ctor Shelf.empty), bodies := (ctor Shelf.empty), realm := (ctor Option.none [Realm]), waiting := (ctor Option.none [Waiting])})
+  body: (record Cache {bodies := (App.Bodies::empty), realm := (ctor Option.none [Realm]), waiting := (ctor Option.none [Waiting])})
 }
 
 definition{
-  name: found,
-  parameters: [shelf : Shelf, wanted : Bytes],
-  result: (Option UorXCore.Syntax::Body),
-  body: (match shelf
-    | Shelf.empty => (ctor Option.none [UorXCore.Syntax::Body])
-    | Shelf.node key body below above => (if (prim equal wanted key : Bool) then (ctor Option.some [UorXCore.Syntax::Body] body) else (if (UorXFacets.Facets.Text::before wanted key) then (found below wanted) else (found above wanted)))),
-  recursive_argument: shelf,
-  axioms: [propext]
-}
-
-definition{
-  name: shelve,
-  parameters: [shelf : Shelf, wanted : Bytes, body : UorXCore.Syntax::Body],
-  result: Shelf,
-  body: (match shelf
-    | Shelf.empty => (ctor Shelf.node wanted body (ctor Shelf.empty) (ctor Shelf.empty))
-    | Shelf.node key held below above => (if (prim equal wanted key : Bool) then (ctor Shelf.node key held below above) else (if (UorXFacets.Facets.Text::before wanted key) then (ctor Shelf.node key held (shelve below wanted body) above) else (ctor Shelf.node key held below (shelve above wanted body))))),
-  recursive_argument: shelf,
-  axioms: [propext]
-}
-
-definition{
-  name: has,
-  parameters: [cache : Cache, payload : Bytes],
-  result: Bool,
-  body: (match (found (project cache decoded) payload)
-    | Option.none => false
-    | Option.some body => true),
-  axioms: [propext]
-}
-
-definition{
-  name: library,
-  parameters: [cache : Cache, path : String],
-  result: (Option UorXCore.Syntax::Body),
-  body: (found (project cache bodies) (prim utf8_encode path : Bytes)),
-  axioms: [propext]
-}
-
-definition{
-  name: keep,
-  parameters: [cache : Cache, payload : Bytes, body : UorXCore.Syntax::Body],
+  name: withBodies,
+  parameters: [cache : Cache, bodies : App.Bodies::Bodies],
   result: Cache,
-  body: (record Cache {decoded := (shelve (project cache decoded) payload body), bodies := (shelve (project cache bodies) (prim utf8_encode (project body path) : Bytes) body), realm := (project cache realm), waiting := (project cache waiting)}),
-  axioms: [propext]
+  body: (record Cache {bodies := bodies, realm := (project cache realm), waiting := (project cache waiting)})
 }
 
 definition{
   name: withRealm,
   parameters: [cache : Cache, realm : Realm],
   result: Cache,
-  body: (record Cache {decoded := (project cache decoded), bodies := (project cache bodies), realm := (ctor Option.some [Realm] realm), waiting := (project cache waiting)})
+  body: (record Cache {bodies := (project cache bodies), realm := (ctor Option.some [Realm] realm), waiting := (project cache waiting)})
 }
 
 definition{
   name: answered,
   parameters: [cache : Cache],
   result: Cache,
-  body: (record Cache {decoded := (ctor Shelf.empty), bodies := (ctor Shelf.empty), realm := (project cache realm), waiting := (ctor Option.none [Waiting])})
+  body: (record Cache {bodies := (App.Bodies::empty), realm := (project cache realm), waiting := (ctor Option.none [Waiting])})
 }
 
 definition{
   name: withWaiting,
   parameters: [cache : Cache, waiting : (Option Waiting)],
   result: Cache,
-  body: (record Cache {decoded := (project cache decoded), bodies := (project cache bodies), realm := (project cache realm), waiting := waiting})
-}
-
-theorem{
-  name: an_empty_cache_has_nothing,
-  parameters: [],
-  statement: ((has (empty) (UorXCore.Bits::bytes "a")) = false),
-  proof: reflexivity{},
-  axioms: [propext]
-}
-
-theorem{
-  name: an_empty_cache_holds_no_library_body,
-  parameters: [],
-  statement: ((library (empty) "a") = (ctor Option.none [UorXCore.Syntax::Body])),
-  proof: reflexivity{},
-  axioms: [propext]
+  body: (record Cache {bodies := (project cache bodies), realm := (project cache realm), waiting := waiting})
 }
 \end{semanticmodule}
 \end{lexlean}

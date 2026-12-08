@@ -19,7 +19,7 @@ import { CHECKPOINT_CONTRACT, checkpointBytes, compileGuest, grantOf, readState,
 import { namesOf, openRoot, snapshotOf, stockGuest, stockProgram } from "./kappa.mjs";
 import { FORMAT, magicOf } from "./program.mjs";
 import { STATELESS_CONTRACT } from "./link.mjs";
-import { openLibrary, withLibrary } from "./library.mjs";
+import { continuing, openLibrary, withLibrary } from "./library.mjs";
 import { folderStore, rootOf } from "./verdant.mjs";
 import { CHECKS, requestOf } from "./check.mjs";
 
@@ -82,7 +82,7 @@ for (const [name, label] of Object.entries(catalog.roots)) {
     const { request, preload } = requestOf(unit, dirname(CHECKS.pathname), library);
     if (state) {
       const mine = await lazy.open(state), theirs = stockSession(state);
-      const identical = same(await withLibrary(mine.step, library, request, preload), await withLibrary(theirs.step, library, request, preload))
+      const identical = same(await withLibrary(continuing(mine.step), library, request, preload), await withLibrary(continuing(theirs.step), library, request, preload))
         && same(valueOf(mine.state()), valueOf(theirs.state()));
       report(`unit ${unit.name}`, identical, `from the checkpoint, ${counted()}`);
     } else {

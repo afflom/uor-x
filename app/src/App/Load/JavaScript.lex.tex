@@ -7,14 +7,14 @@
 \importmodule{App.Container}
 \importmodule{UorXCore.Syntax}
 \importmodule{App.Decode.Js}
-\importmodule{App.Session}
+\importmodule{App.Bodies}
 \title{-}
 \begin{semanticmodule}
 structure{
   name: Loaded,
   type_parameters: [],
   parameters: [],
-  fields: [{name: unit, type: App.Model::Source}, {name: cache, type: App.Session::Cache}]
+  fields: [{name: unit, type: App.Model::Source}, {name: bodies, type: App.Bodies::Bodies}]
 }
 
 definition{
@@ -29,13 +29,13 @@ definition{
 
 definition{
   name: libraryBodies,
-  parameters: [cache : App.Session::Cache, payloads : (List Bytes)],
-  result: (Option App.Session::Cache),
+  parameters: [bodies : App.Bodies::Bodies, payloads : (List Bytes)],
+  result: (Option App.Bodies::Bodies),
   body: (match payloads
-    | List.nil => (ctor Option.some [App.Session::Cache] cache)
-    | List.cons payload tail => (if (App.Session::has cache payload) then (libraryBodies cache tail) else (match (libraryBody payload)
-      | Option.none => (ctor Option.none [App.Session::Cache])
-      | Option.some body => (libraryBodies (App.Session::keep cache payload body) tail)))),
+    | List.nil => (ctor Option.some [App.Bodies::Bodies] bodies)
+    | List.cons payload tail => (if (App.Bodies::has bodies payload) then (libraryBodies bodies tail) else (match (libraryBody payload)
+      | Option.none => (ctor Option.none [App.Bodies::Bodies])
+      | Option.some body => (libraryBodies (App.Bodies::keep bodies payload body) tail)))),
   recursive_argument: payloads,
   axioms: [Classical.choice, Quot.sound, propext]
 }
@@ -48,11 +48,21 @@ definition{
     | Option.none => (ctor Option.none [Loaded])
     | Option.some packed => (match (App.Decode.Js::decodeScript packed)
       | Option.none => (ctor Option.none [Loaded])
-      | Option.some script => (match (libraryBodies (project ready cache) (App.Container::allOf (project ready entries) (UorXCore.Bits::bytes "body")))
+      | Option.some script => (match (libraryBodies (project ready bodies) (App.Container::allOf (project ready entries) (UorXCore.Bits::bytes "body")))
         | Option.none => (ctor Option.none [Loaded])
-        | Option.some cache => (match (App.Container::unitOf ready (UorXJs.Js.Lower::lowerScript script))
+        | Option.some kept => (match (App.Container::unitOf ready (UorXJs.Js.Lower::lowerScript script))
           | Option.none => (ctor Option.none [Loaded])
-          | Option.some unit => (ctor Option.some [Loaded] (record Loaded {unit := unit, cache := cache})))))),
+          | Option.some unit => (ctor Option.some [Loaded] (record Loaded {unit := unit, bodies := kept})))))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: more,
+  parameters: [bodies : App.Bodies::Bodies, unit : App.Model::Source, entries : (List (Bytes * Bytes))],
+  result: (Option Loaded),
+  body: (match (libraryBodies bodies (App.Container::allOf entries (UorXCore.Bits::bytes "body")))
+    | Option.none => (ctor Option.none [Loaded])
+    | Option.some kept => (ctor Option.some [Loaded] (record Loaded {unit := (App.Container::grown unit (project unit program) entries), bodies := kept}))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 \end{semanticmodule}

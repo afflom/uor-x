@@ -5,7 +5,7 @@
 \importmodule{App.Model}
 \importmodule{App.Container}
 \importmodule{App.Load.Core}
-\importmodule{App.Session}
+\importmodule{App.Bodies}
 \title{-}
 \begin{semanticmodule}
 inductive{
@@ -21,7 +21,7 @@ structure{
   name: Loaded,
   type_parameters: [],
   parameters: [],
-  fields: [{name: runtime, type: Language}, {name: unit, type: App.Model::Source}, {name: cache, type: App.Session::Cache}]
+  fields: [{name: runtime, type: Language}, {name: unit, type: App.Model::Source}, {name: bodies, type: App.Bodies::Bodies}]
 }
 
 definition{
@@ -30,8 +30,16 @@ definition{
   result: (Option Loaded),
   body: (match (App.Load.Core::load ready)
         | Option.none => (ctor Option.none [Loaded])
-        | Option.some unit => (ctor Option.some [Loaded] (record Loaded {runtime := (ctor Language.bare), unit := unit, cache := (project ready cache)}))),
+        | Option.some unit => (ctor Option.some [Loaded] (record Loaded {runtime := (ctor Language.bare), unit := unit, bodies := (project ready bodies)}))),
   axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: more,
+  parameters: [language : Language, bodies : App.Bodies::Bodies, unit : App.Model::Source, entries : (List (Bytes * Bytes))],
+  result: (Option Loaded),
+  body: (match language
+    | Language.bare => (ctor Option.some [Loaded] (record Loaded {runtime := language, unit := (App.Container::grown unit (project unit program) entries), bodies := bodies})))
 }
 
 definition{
@@ -44,10 +52,10 @@ definition{
 
 definition{
   name: library,
-  parameters: [language : Language, cache : App.Session::Cache, path : String],
+  parameters: [language : Language, bodies : App.Bodies::Bodies, path : String],
   result: (Option UorXCore.Syntax::Body),
   body: (match language
-    | Language.bare => (App.Session::library cache path)),
+    | Language.bare => (App.Bodies::library bodies path)),
   axioms: [propext]
 }
 
