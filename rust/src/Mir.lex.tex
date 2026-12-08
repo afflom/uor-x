@@ -998,7 +998,7 @@ definition{
   name: floatUnchecked,
   parameters: [e : Nat, m : Nat, bits : Nat, signed : Bool, x : Nat],
   result: Evaluated,
-  body: (if (UorXCore.Float::floatIsFinite e m x) then (let mag : Nat := (UorXCore.Float::floatToNat e m (bits + 1) (UorXCore.Float::floatAbs e m x)); (let half : Nat := (UorXCore.Float::floatPow2 (prim subtract bits 1 : Nat)); (let fits : Bool := (if (UorXCore.Float::floatNegative e m x) then (if signed then (mag <=? half) else (mag =? 0)) else (if signed then (mag <? half) else (mag <? (UorXCore.Float::floatPow2 bits)))); (if fits then (ctor Evaluated.found (ctor Value.int bits signed (if signed then (UorXCore.Float::floatToInt e m bits x) else (UorXCore.Float::floatToNat e m bits x)))) else (ctor Evaluated.stop (ctor Outcome.ub "a float_to_int_unchecked of a value out of its integer's range")))))) else (ctor Evaluated.stop (ctor Outcome.ub "a float_to_int_unchecked of a value that is not finite")))
+  body: (if (UorXCore.Float::floatIsFinite e m x) then (let mag : Nat := (UorXCore.Float::floatToNat e m (bits + 1) (UorXCore.Float::floatAbs e m x)); (let half : Nat := (pow2 (prim subtract bits 1 : Nat)); (let fits : Bool := (if (UorXCore.Float::floatNegative e m x) then (if signed then (mag <=? half) else (mag =? 0)) else (if signed then (mag <? half) else (mag <? (pow2 bits)))); (if fits then (ctor Evaluated.found (ctor Value.int bits signed (if signed then (UorXCore.Float::floatToInt e m bits x) else (UorXCore.Float::floatToNat e m bits x)))) else (ctor Evaluated.stop (ctor Outcome.ub "a float_to_int_unchecked of a value out of its integer's range")))))) else (ctor Evaluated.stop (ctor Outcome.ub "a float_to_int_unchecked of a value that is not finite")))
 }
 
 definition{
