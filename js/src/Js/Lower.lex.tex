@@ -1420,7 +1420,8 @@ definition{
     | Option.none => (ctor Option.none [UorXCore.Syntax::Operand])
     | Option.some node => (match (constantOperand node)
     | Option.none => (ctor Option.none [UorXCore.Syntax::Operand])
-    | Option.some o => (ctor Option.some [UorXCore.Syntax::Operand] (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.unit)))))
+    | Option.some o => (ctor Option.some [UorXCore.Syntax::Operand] (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.unit))))),
+  axioms: [Quot.sound, propext]
 }
 
 definition{
@@ -1479,7 +1480,8 @@ definition{
     | Js.Syntax::Node.tryStmt u445 u446 u447 u448 => false
     | Js.Syntax::Node.switchStmt u449 u450 => false
     | Js.Syntax::Node.labeledStmt u451 u452 => false
-    | Js.Syntax::Node.unsupported u453 => false))
+    | Js.Syntax::Node.unsupported u453 => false)),
+  axioms: [Quot.sound, propext]
 }
 
 definition{
@@ -1706,7 +1708,8 @@ definition{
     | Js.Syntax::Node.tryStmt u708 u709 u710 u711 => (ctor Option.none [KindTest])
     | Js.Syntax::Node.switchStmt u712 u713 => (ctor Option.none [KindTest])
     | Js.Syntax::Node.labeledStmt u714 u715 => (ctor Option.none [KindTest])
-    | Js.Syntax::Node.unsupported u716 => (ctor Option.none [KindTest])))
+    | Js.Syntax::Node.unsupported u716 => (ctor Option.none [KindTest]))),
+  axioms: [Quot.sound, propext]
 }
 
 definition{
@@ -1715,7 +1718,8 @@ definition{
   result: (Option KindTest),
   body: (match (typeofSide script fn a b)
     | Option.none => (typeofSide script fn b a)
-    | Option.some t => (ctor Option.some [KindTest] t))
+    | Option.some t => (ctor Option.some [KindTest] t)),
+  axioms: [Quot.sound, propext]
 }
 
 definition{
