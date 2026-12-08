@@ -14,6 +14,7 @@ import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { CHECKPOINT_CONTRACT, checkpointBytes, compileGuest, grantOf, restoreState, runStep } from "prism-code";
 import { CATALOG_SCHEMA, programOf } from "./kappa.mjs";
+import { LAYOUT, WORD as PROGRAM_WORD, wordsOf } from "./program.mjs";
 import { linkGuest } from "./link.mjs";
 import { openLibrary, withLibrary } from "./library.mjs";
 import { folderStore, ROOT_OF } from "./verdant.mjs";
@@ -45,11 +46,11 @@ const evaluator = readFileSync(guestPath);
 
 // Each function's nodes: its body is the last node it emitted, so function i owns the nodes after i-1's body.
 const view = new DataView(program.bytes.buffer);
-const word = (i) => view.getUint32(4 * i, true);
-const HEADER = word(3);
+const word = (i) => view.getUint32(PROGRAM_WORD * i, true);
+const functionsAt = word(LAYOUT.header.functions_at);
 const ownerOf = new Uint32Array(program.nodes);
 for (let f = 0, from = 0; f < program.functions; f += 1) {
-  const body = word(HEADER + 3 * f + 2);
+  const body = word(functionsAt + wordsOf("function") * f + LAYOUT.function.body);
   ownerOf.fill(f, from, body + 1);
   from = body + 1;
 }

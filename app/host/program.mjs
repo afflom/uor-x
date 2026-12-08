@@ -2,15 +2,17 @@
 // guest reads in place. This is prism-code's `encodeProgram` (model-guest.mjs, at the version package.json pins) with the one change the
 // guest makes: an integer constant takes as many bytes as its value needs, so no number is refused for its
 // width, and it names the functions of a session (hologram:guest/core-wasm@3), which the guest keeps a state for.
-// The program says which guest it is for with its magic, "UEV2".
+// The program says which guest it is for with its magic. Its numbers, the magic's included, are app/guest/format.json's
+// (`FORMAT`), which the guest is built from too.
 //
-// The layout, word by word: the magic, the number of functions, 0 (the entry, function 0), where the functions start,
-// where the nodes start, where the auxiliary words start, where the byte pool starts, the total, and the session's
-// step and initial state functions, each its index plus one, 0 when the model offers no session (`sessionOf`); then three words per function
-// (parameters, slots, body node), the auxiliary words, four words per node (kind, x, y, z), and the pool. A
-// constant is a NUM node whose x is its magnitude's offset in the pool, y its length in bytes (least significant
-// first) and z 1 when it is negative. A VAR node's x is its slot, and its y 1 when it is the slot's last read on every
-// path from it (`markLastReads`), so the guest moves the value out rather than sharing it.
+// The layout, word by word: the header (the magic, the number of functions, the entry, function 0, where the
+// functions start, where the nodes start, where the auxiliary words start, where the byte pool starts, the total, and
+// the session's step and initial state functions, each its index plus one, 0 when the model offers no session
+// (`sessionOf`)); then each function's words (parameters, slots, body node), the auxiliary words, each node's words
+// (kind, x, y, z), and the pool. A constant is a NUM node whose x is its magnitude's offset in the pool, y its length
+// in bytes (least significant first) and z 1 when it is negative. A VAR node's x is its slot, and its y `last` when it
+// is the slot's last read on every path from it (`markLastReads`), so the guest moves the value out rather than
+// sharing it.
 //
 // A call whose arguments are all constants, to a definition whose result is a number, bytes, a string or a
 // truth value, is replaced by its value (`constantOf`): the language is pure and total, so the value is what
@@ -31,7 +33,7 @@ const { modelProgram, ModelEvalRefused, PRIMITIVES, equal } = await journey("mod
 /** uor-x's evaluator guest: app/guest built by tools/guest.sh, admitted only with this κ. */
 export const EVALUATOR = Object.freeze({
   file: new URL("../guest/evaluator.wasm", import.meta.url),
-  kappa: "blake3:d8dca2006d6e2eaf62a95faf712cb81391079298139443646e8155e5969fb338",
+  kappa: "blake3:9263ea62dfe9bb57086becffb06de25c91b814f79c684a1ae9aeedea1e07de50",
 });
 
 /** The evaluator guest's bytes, admitted only when they have the pinned κ. */
@@ -41,26 +43,71 @@ export function evaluatorBytes() {
   return bytes;
 }
 
-const MAGIC = 0x32564555; // "UEV2", as app/guest reads it
-const KIND = Object.freeze({ var: 0, num: 1, bytes: 2, string: 3, bool: 4, unit: 5, constructor: 6, record: 7, project: 8, call: 9, if: 10, let: 11, match: 12, and: 13, or: 14, not: 15, add: 16, beq: 17, ble: 18, blt: 19, primitive: 20, first: 21, second: 22 });
-const TAG = Object.freeze({ "Option.none": 0, "Option.some": 1, "List.nil": 2, "List.cons": 3, "Nat.zero": 4, "Nat.succ": 5, "Bool.false": 6, "Bool.true": 7, "Ordering.lt": 8, "Ordering.eq": 9, "Ordering.gt": 10, "Prod.mk": 11 });
+/**
+ * uor-x's program and state formats (app/guest/format.json), the one source of their numbers: app/guest/build.rs
+ * makes the guest's constants of it. Every list numbers its names by position; a list of groups
+ * (`{ group, names }`) numbers on across them, in order.
+ */
+export const FORMAT = Object.freeze(JSON.parse(readFileSync(new URL("../guest/format.json", import.meta.url), "utf8")));
+/** The names of a format's list, or of its list of groups one after another. */
+const namesOf = (list) => list.flatMap((item) => (typeof item === "string" ? [item] : item.names));
+/** Each name of a format's list (`namesOf`) to its number, its position. */
+export const numbered = (list) => Object.freeze(Object.fromEntries(namesOf(list).map((name, i) => [name, i])));
+/** The names of the group `group` of a format's list of groups. */
+const groupOf = (list, group) => {
+  const found = list.find((g) => g.group === group);
+  if (!found) throw new Error(`app/guest/format.json has no group ${group}`);
+  return found.names;
+};
+/** A format's magic: its ASCII bytes. */
+export const magicOf = (format) => new TextEncoder().encode(format.magic);
+
+const BYTE = 8n;
+const BYTE_MASK = (1n << BYTE) - 1n;
+// The program's words (u32, little-endian, as app/guest reads them), and where each part of a table's entry is among
+// its words (`LAYOUT`, format.json `program.words`): the header's, a function's (parameters, slots, body), a node's
+// (kind, x, y, z), a match branch's (tag, body, binders, slot list) and a record field's (field id, value node).
+export const WORD = Uint32Array.BYTES_PER_ELEMENT;
+export const LAYOUT = Object.freeze(Object.fromEntries(Object.entries(FORMAT.program.words).map(([table, parts]) => [table, numbered(parts)])));
+/** How many words an entry of the table `table` takes. */
+export const wordsOf = (table) => FORMAT.program.words[table].length;
+/** An entry of the table `table` as its words, from its parts by name. */
+const entryOf = (table, parts) => FORMAT.program.words[table].map((part) => {
+  if (parts[part] === undefined) throw new Error(`a program's ${table} has no ${part}`);
+  return parts[part];
+});
+// The program's magic, its first word, read as app/guest reads it.
+const MAGIC = new DataView(magicOf(FORMAT.program).buffer).getUint32(0, true);
+const KIND = numbered(FORMAT.program.numbers.kind);
+const TAG = numbered(FORMAT.program.numbers.tag);
 // A model's own constructors are numbered after the ones the guest knows.
 const FIRST_OWN_TAG = Object.keys(TAG).length;
-const RESULT = Object.freeze({ nat: 0, int: 1, uint8: 2, uint16: 3, uint32: 4, uint64: 5, int8: 6, int16: 7, int32: 8, int64: 9 });
+const RESULT = numbered(FORMAT.program.numbers.result);
+const FIXED = new Set(groupOf(FORMAT.program.numbers.result, "fixed"));
 const FIXED_ONLY = new Set(["checked_add", "checked_subtract", "checked_multiply", "checked_negate", "checked_quotient", "checked_convert", "bit_and", "bit_or", "bit_xor", "bit_not", "shift_left", "shift_right"]);
 const OPTIONAL = new Set(["checked_add", "checked_subtract", "checked_multiply", "checked_negate", "checked_quotient", "checked_convert", "shift_left", "shift_right"]);
 const resultKind = (t) => {
   const kind = (OPTIONAL.has(t.operation) ? (t.result.element ?? t.result.value ?? t.result.argument) : t.result)?.kind;
-  if (FIXED_ONLY.has(t.operation)) return RESULT[kind] >= 2 ? kind : null;
+  if (FIXED_ONLY.has(t.operation)) return FIXED.has(kind) ? kind : null;
   if (t.operation === "quotient" || t.operation === "remainder") return kind === "nat" || kind === "int" ? kind : null;
   if (t.operation === "subtract" || t.operation === "multiply" || t.operation === "negate") return RESULT[kind] === undefined ? null : kind;
   return "nat";
 };
 const refuse = (code, message) => { throw new ModelEvalRefused(code, message); };
 
-// The guest's primitives: prism-code's, then uor-x's own, numbered on from them.
-const OWN_PRIMITIVES = ["power", "bits", "cells_get", "cells_set", "bt_get", "bt_set", "find_body", "float_add", "float_sub", "float_mul", "float_div", "float_round", "pow2", "float_sign", "float_emax", "float_inf", "float_mag", "float_field", "round_ratio", "utf8_units", "key_matches"];
-const GUEST_PRIMITIVES = Object.freeze({ ...PRISM_PRIMITIVES, ...Object.fromEntries(OWN_PRIMITIVES.map((name, i) => [name, Object.keys(PRISM_PRIMITIVES).length + i])) });
+// The guest's primitives (format.json `program.numbers.operation`): prism-code's, then uor-x's own, numbered on from
+// them. prism-code's must be its GUEST_PRIMITIVES, each with its number there, or the guest's would not be its.
+const GUEST_PRIMITIVES = numbered(FORMAT.program.numbers.operation);
+const PRISM_GROUP = numbered(groupOf(FORMAT.program.numbers.operation, "prism-code"));
+if (JSON.stringify(Object.entries(PRISM_GROUP)) !== JSON.stringify(Object.entries(PRISM_PRIMITIVES))) {
+  throw new Error(`app/guest/format.json numbers prism-code's primitives ${JSON.stringify(PRISM_GROUP)}, but prism-code's GUEST_PRIMITIVES are ${JSON.stringify(PRISM_PRIMITIVES)}: make them agree`);
+}
+// A primitive node's x (format.json `program.primitive`): its operation and its result type, each an equal share of
+// its bits, the first the least significant.
+const PRIMITIVE = numbered(FORMAT.program.primitive);
+const PRIMITIVE_BITS = (Number(BYTE) * WORD) / FORMAT.program.primitive.length;
+const primitiveX = (operation, result) =>
+  ((GUEST_PRIMITIVES[operation] << (PRIMITIVE_BITS * PRIMITIVE.operation)) | (RESULT[result] << (PRIMITIVE_BITS * PRIMITIVE.result))) >>> 0;
 
 /**
  * The widths core's IEEE rounding works in, as the model defines them (Float floatPrecision m, floatGuardRoundBits,
@@ -133,18 +180,6 @@ export const JETS = Object.freeze({
 // The definitions uor-x's own jets name: a program that calls one whose closure no longer has its pinned digest is
 // refused, so a change to one is seen, held to `power`, and pinned again, never run slowly unnoticed.
 const JETTED = new Set(Object.values(JETS).map((j) => j.name).filter(Boolean));
-const BYTE = 8n;
-const BYTE_MASK = (1n << BYTE) - 1n;
-// The program's words (u32, little-endian, as app/guest reads them), a function's words (parameters, slots, body),
-// a node's (kind, x, y, z), and the bits of a primitive node's x that hold the primitive: its low half, below the
-// result type.
-const WORD = Uint32Array.BYTES_PER_ELEMENT;
-const FUNCTION_WORDS = 3;
-const NODE_WORDS = 4;
-// A record node's words per field (field id, value node) and a match's per branch (tag, body, binders, slot list).
-const RECORD_PAIR_WORDS = 2;
-const BRANCH_WORDS = 4;
-const PRIMITIVE_BITS = 8 * Uint16Array.BYTES_PER_ELEMENT;
 
 /**
  * The program of a model, as uor-x's guest reads it. Returns `{ bytes, functions, nodes, names, constructors, fields }`,
@@ -206,8 +241,8 @@ export function encodeProgram(snapshot, { jets = JETS, fold = true } = {}) {
 
   // The header's words: the magic, the number of functions, the entry, where each table starts, the total, and the
   // session's step and initial state.
-  const HEADER = ["magic", "functions", "entry", "functionsAt", "nodesAt", "auxAt", "poolAt", "total", "step", "initial"].length;
-  const auxBase = HEADER + FUNCTION_WORDS * order.length;
+  const HEADER = wordsOf("header");
+  const auxBase = HEADER + wordsOf("function") * order.length;
   const aux = [];
   const nodes = [];
   const pool = [];
@@ -226,7 +261,7 @@ export function encodeProgram(snapshot, { jets = JETS, fold = true } = {}) {
     return pooled.get(key);
   };
   const list = (words) => { const at = auxBase + aux.length; aux.push(...words); return at; };
-  const emit = (kind, x = 0, y = 0, z = 0) => { nodes.push([kind, x, y, z]); return nodes.length - 1; };
+  const emit = (kind, x = 0, y = 0, z = 0) => { nodes.push({ kind, x, y, z }); return nodes.length - 1; };
   // A constant's magnitude, least significant byte first, as many bytes as it has.
   const number = (text) => {
     const value = BigInt(text);
@@ -271,7 +306,7 @@ export function encodeProgram(snapshot, { jets = JETS, fold = true } = {}) {
         case "first": return emit(KIND.first, go(t.value));
         case "second": return emit(KIND.second, go(t.value));
         case "constructor": { const parts = t.arguments.map(go); return emit(KIND.constructor, tagOf(constructorName(here, t.constructor)), list(parts), parts.length); }
-        case "record": { const pairs = t.fields.flatMap((f) => [fieldId(f.field), go(f.value)]); return emit(KIND.record, list(pairs), t.fields.length); }
+        case "record": { const pairs = t.fields.flatMap((f) => entryOf("field", { name: fieldId(f.field), value: go(f.value) })); return emit(KIND.record, list(pairs), t.fields.length); }
         case "project": return emit(KIND.project, fieldId(t.field), go(t.value));
         case "call": {
           const folded = constantOf(t, here);
@@ -289,7 +324,7 @@ export function encodeProgram(snapshot, { jets = JETS, fold = true } = {}) {
               return number(String(c.field !== undefined ? fieldId(c.field) : tagOf(constructorName(declared.get(callee).module, c))));
             });
             const args = [...jet.order.map((i) => parts[i]), ...extra];
-            return emit(KIND.primitive, GUEST_PRIMITIVES[jet.op] | (RESULT.nat << PRIMITIVE_BITS), list(args), args.length);
+            return emit(KIND.primitive, primitiveX(jet.op, "nat"), list(args), args.length);
           }
           return emit(KIND.call, indexOf.get(callee), list(parts), parts.length);
         }
@@ -305,25 +340,30 @@ export function encodeProgram(snapshot, { jets = JETS, fold = true } = {}) {
             return { tag: tagOf(constructorName(here, b.constructor)), taken, body: compile(b.body, scope) };
           }));
           const slotLists = branches.map((b) => list(b.taken));
-          return emit(KIND.match, scrutinee, list(branches.flatMap((b, i) => [b.tag, b.body, b.taken.length, slotLists[i]])), branches.length);
+          return emit(KIND.match, scrutinee, list(branches.flatMap((b, i) => entryOf("branch", { tag: b.tag, body: b.body, binders: b.taken.length, slots: slotLists[i] }))), branches.length);
         }
-        case "primitive": { const parts = t.arguments.map(go); return emit(KIND.primitive, GUEST_PRIMITIVES[t.operation] | (RESULT[resultKind(t)] << PRIMITIVE_BITS), list(parts), parts.length); }
+        case "primitive": { const parts = t.arguments.map(go); return emit(KIND.primitive, primitiveX(t.operation, resultKind(t)), list(parts), parts.length); }
         default: return refuse("guest.uncovered", `term ${t.kind} is not run by the evaluator guest`);
       }
     };
     const body = compile(d.body, new Map(d.parameters.map((p, i) => [p.name, i])));
     markLastReads(nodes, (at) => aux[at - auxBase], body);
-    return [d.parameters.length, slots, body];
+    return entryOf("function", { parameters: d.parameters.length, slots, body });
   });
 
   for (const [name, jet] of jetOf) {
     if (jet === undefined && JETTED.has(name)) refuse("guest.jet", `${name} is called, but its closure is not the one its jet pins (${closureDigest(program.reach, name)}): hold it to the guest's primitive and pin its digest in JETS`);
   }
   const nodesAt = auxBase + aux.length;
-  const poolAt = WORD * (nodesAt + NODE_WORDS * nodes.length);
+  const poolAt = WORD * (nodesAt + wordsOf("node") * nodes.length);
   const total = poolAt + pool.length;
-  const sessionWords = session ? [indexOf.get(session.step) + 1, indexOf.get(session.initial) + 1] : [0, 0];
-  const words = [MAGIC, order.length, 0, HEADER, nodesAt, auxBase, poolAt, total, ...sessionWords, ...functions.flat(), ...aux, ...nodes.flat()];
+  // A session's functions, each its index plus one; 0 when the model offers none.
+  const sessionWord = (name) => (session ? indexOf.get(session[name]) + 1 : 0);
+  const header = entryOf("header", {
+    magic: MAGIC, functions: order.length, entry: indexOf.get(program.entry), functions_at: HEADER, nodes_at: nodesAt,
+    aux_at: auxBase, pool_at: poolAt, total, step: sessionWord("step"), initial: sessionWord("initial"),
+  });
+  const words = [...header, ...functions.flat(), ...aux, ...nodes.flatMap((n) => entryOf("node", n))];
   const bytes = new Uint8Array(total);
   const view = new DataView(bytes.buffer);
   words.forEach((w, i) => view.setUint32(WORD * i, w >>> 0, true));
@@ -333,14 +373,17 @@ export function encodeProgram(snapshot, { jets = JETS, fold = true } = {}) {
   return { bytes, functions: order.length, nodes: nodes.length, names: order, session, constructors, fields: fieldNames };
 }
 
-/** A VAR node's y when it is the last read of its slot on every path from it: the guest moves the value out. */
-const LAST_READ = 1;
+/**
+ * A VAR node's y (format.json `program.numbers.read`): `last` when it is the last read of its slot on every path from
+ * it, so the guest moves the value out.
+ */
+const READ = numbered(FORMAT.program.numbers.read);
 
 /**
  * Mark each VAR node of the body `body` that reads its slot last, on every path the guest's evaluation can take from
- * it, with `LAST_READ`: nothing reads the slot again before the call returns or a binder writes it. The guest
+ * it, with `READ.last`: nothing reads the slot again before the call returns or a binder writes it. The guest
  * evaluates a node's parts left to right and a deciding node's first part before the rest, so a read is last when its
- * slot is not live after it, walking the body backwards. `nodes` are the program's `[kind, x, y, z]`, `auxWord` reads
+ * slot is not live after it, walking the body backwards. `nodes` are the program's `{ kind, x, y, z }`, `auxWord` reads
  * an auxiliary word by its index in the program. Returns nothing; the nodes are marked in place.
  */
 function markLastReads(nodes, auxWord, body) {
@@ -349,14 +392,14 @@ function markLastReads(nodes, auxWord, body) {
   const union = (sets) => { const out = new Set(); for (const set of sets) for (const s of set) out.add(s); return out; };
   // The slots live before node `i` is evaluated, given those live after it.
   const liveBefore = (i, after) => {
-    const [kind, x, y, z] = nodes[i];
+    const { kind, x, y, z } = nodes[i];
     const inOrder = (parts) => parts.reduceRight((live, part) => liveBefore(part, live), after);
     switch (kind) {
       case KIND.var:
-        if (!after.has(x)) nodes[i][2] = LAST_READ;
+        if (!after.has(x)) nodes[i].y = READ.last;
         return union([after, [x]]);
       case KIND.constructor: case KIND.call: case KIND.primitive: return inOrder(listed(y, z));
-      case KIND.record: return inOrder(listed(x + 1, y, RECORD_PAIR_WORDS));
+      case KIND.record: return inOrder(listed(x + LAYOUT.field.value, y, wordsOf("field")));
       case KIND.project: return liveBefore(y, after);
       case KIND.not: case KIND.first: case KIND.second: return liveBefore(x, after);
       case KIND.add: case KIND.beq: case KIND.ble: case KIND.blt: return inOrder([x, y]);
@@ -364,8 +407,12 @@ function markLastReads(nodes, auxWord, body) {
       case KIND.if: return liveBefore(x, union([liveBefore(y, after), liveBefore(z, after)]));
       case KIND.let: return liveBefore(y, without(liveBefore(z, after), [x]));
       case KIND.match: {
-        const branches = Array.from({ length: z }, (_, b) => listed(y + b * BRANCH_WORDS, BRANCH_WORDS));
-        return liveBefore(x, union(branches.map(([, branchBody, binders, slotsAt]) => without(liveBefore(branchBody, after), listed(slotsAt, binders)))));
+        const branches = Array.from({ length: z }, (_, b) => {
+          const at = y + b * wordsOf("branch");
+          const part = (name) => auxWord(at + LAYOUT.branch[name]);
+          return without(liveBefore(part("body"), after), listed(part("slots"), part("binders")));
+        });
+        return liveBefore(x, union(branches));
       }
       default: return after;
     }

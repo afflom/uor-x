@@ -10,6 +10,10 @@ publish = false
 # Count each node's evaluations and append them to the response (tools/guest.sh profile). Never pinned.
 profile = []
 
+# build.rs reads format.json, the program and state formats app/host/program.mjs reads too.
+[build-dependencies]
+serde_json = "1"
+
 [lib]
 crate-type = ["cdylib"]
 

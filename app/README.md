@@ -231,12 +231,14 @@ Each one is derived from the input, or comes from a named source:
   spec's: positions and counts are `usize` (`try_from`, so one past every address is `none`, not a trap), the
   allocator's classes are `usize::BITS + 1`, its least block `size_of::<usize>()`, its page WebAssembly's, and so is its
   Rust stack, one page (`tools/guest.sh`, from `host/link.mjs` PAGE: the machine's stacks are in the heap); the
-  fixed widths are the Rust types' `BITS`; SHA-256/512's block and length-field sizes are FIPS 180-4's; the
-  primitives and result types are numbered as prism-code's `GUEST_PRIMITIVES` and `RESULT`.
-* **The program.** `host/program.mjs` names the guest's word layout (a word is a `u32`, three per function, four per
-  node, the header's fields counted) and numbers a model's own constructors after the guest's built-in tags.
-* **Equation checks.** `host/equations.mjs` reads a session's state as `guest/src/state.rs` writes it: its magic,
-  SHA-256's digest length, LEB128's seven bits a byte and the kinds state.rs numbers. An equation is bounded by
+  fixed widths are the Rust types' `BITS`; SHA-256/512's block and length-field sizes are FIPS 180-4's.
+* **The formats.** `guest/format.json` is the one source of the program's and the state's numbers: their magics,
+  the program's word layout (a word is a `u32`), its node kinds, built-in constructor tags, result types and
+  primitives (prism-code's `GUEST_PRIMITIVES`, which `host/program.mjs` checks, then uor-x's own), and a state's
+  value kinds, each numbered by its position. `guest/build.rs` makes the guest's constants of it; `host/program.mjs`
+  reads it and numbers a model's own constructors after the guest's built-in tags.
+* **Equation checks.** `host/equations.mjs` reads a session's state as `guest/src/state.rs` writes it: its magic
+  and kinds (`guest/format.json`), SHA-256's digest length and LEB128's seven bits a byte. An equation is bounded by
   nothing of ours: its sides run on the guest to their end.
 * **Reading a module.** `host/model.mjs` reads a module an answer carries in a LexLean scope of its own process
   (`tools/project.py --beside`), so no reader waits on another, and nothing is timed.

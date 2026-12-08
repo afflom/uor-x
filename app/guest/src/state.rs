@@ -6,9 +6,10 @@
 //! equal are written as the same bytes, however their parts were shared when they were built, so a host can name a
 //! state by the κ of its bytes. Read back, every value written once is one shared value again.
 //!
-//! The bytes begin with the magic "UXS1" and the SHA-256 of the program the state belongs to: a state is a value of
-//! one program's types (its constructor tags and field names are that program's numbering), so a state is restored
-//! only into the program that wrote it. Then the number of values, then each value: its kind, then
+//! The bytes begin with the magic (format.json `state.magic`) and the SHA-256 of the program the state belongs to: a
+//! state is a value of one program's types (its constructor tags and field names are that program's numbering), so a
+//! state is restored only into the program that wrote it. Then the number of values, then each value: its kind
+//! (format.json `state.numbers.kind`), then
 //!   a number: its sign and its magnitude's bytes, least significant first (`Num` and `Big` alike);
 //!   bytes or a string: its length and its bytes;
 //!   a truth value: 0 or 1;
@@ -21,14 +22,9 @@ use crate::{norm, sha256, trap, Fields, Items, SHA256_BYTES, V};
 use alloc::rc::Rc;
 use alloc::vec::Vec;
 
-const MAGIC: &[u8] = b"UXS1";
-const NUMBER: u8 = 0;
-const BYTES: u8 = 1;
-const STRING: u8 = 2;
-const TRUTH: u8 = 3;
-const UNIT: u8 = 4;
-const CONSTRUCTOR: u8 = 5;
-const RECORD: u8 = 6;
+/// The magic and a value's kinds (format.json `state`), which app/host/equations.mjs reads by it too.
+use crate::format::state::kind::{BYTES, CONSTRUCTOR, NUMBER, RECORD, STRING, TRUTH, UNIT};
+const MAGIC: &[u8] = &crate::format::state::MAGIC;
 
 /// LEB128: seven bits of a number to each byte, least significant first; the top bit says another byte follows.
 const SEVEN: u32 = 7;

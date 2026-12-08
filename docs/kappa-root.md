@@ -16,7 +16,8 @@ These are the project's settled choices, and what prism-code and Verdant Engine 
   traps past them, while its reference evaluator (model-eval.mjs) holds any integer. uor-x's guest
   (`app/guest`, built by `tools/guest.sh`) is prism-code's guest with that cap removed: a number is
   as many 32-bit limbs as its value needs, and a constant is written in as many bytes as it has
-  (`app/host/program.mjs`, program magic `UEV1`). The nodes, primitives and ABI are prism-code's, and
+  (`app/host/program.mjs`; its magic and numbers are `app/guest/format.json`'s, which the guest is
+  built from too). The nodes, primitives and ABI are prism-code's, and
   its answers are the reference evaluator's. Deep values are compared and freed with a worklist, so
   their depth is bounded by memory and not by the wasm stack. The remaining widths are the target's:
   a position, a length and the request and response sizes are wasm32 addresses (`u32`), which bound

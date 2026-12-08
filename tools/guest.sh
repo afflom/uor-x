@@ -1,7 +1,8 @@
 #!/bin/sh
 # Build uor-x's evaluator guest (app/guest) and put it at app/guest/evaluator.wasm: tools/guest.sh
-# The toolchain and target are app/guest/rust-toolchain.toml's and .cargo/config.toml's (prism-code's), so the
-# build is reproducible. app/host/program.mjs admits only the κ it pins (EVALUATOR.kappa); this prints the κ
+# The toolchain and target are app/guest/rust-toolchain.toml's and .cargo/config.toml's (prism-code's), and the
+# formats' constants app/guest/build.rs makes from app/guest/format.json (with Cargo.lock's serde_json) are a
+# function of that file alone, so the build is reproducible. app/host/program.mjs admits only the κ it pins (EVALUATOR.kappa); this prints the κ
 # built, to compare or to pin after a change to app/guest.
 # The guest's Rust stack is one WebAssembly page (app/host/link.mjs PAGE, the unit memory grows by): the machine
 # keeps its own stacks in the heap and drops values from a worklist, so no Rust call nests with a model's depth.

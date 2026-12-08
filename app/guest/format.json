@@ -1,0 +1,33 @@
+{
+  "about": "uor-x's evaluator program and state formats, the one source of their numbers: app/guest/build.rs makes the guest's constants of it and app/host/program.mjs reads it. Every list numbers its names by position from 0; a list of groups numbers on across them, in order. A magic is four ASCII bytes (the program's, read as one little-endian word).",
+  "program": {
+    "magic": "UEV2",
+    "words": {
+      "header": ["magic", "functions", "entry", "functions_at", "nodes_at", "aux_at", "pool_at", "total", "step", "initial"],
+      "function": ["parameters", "slots", "body"],
+      "node": ["kind", "x", "y", "z"],
+      "branch": ["tag", "body", "binders", "slots"],
+      "field": ["name", "value"]
+    },
+    "primitive": ["operation", "result"],
+    "numbers": {
+      "kind": ["var", "num", "bytes", "string", "bool", "unit", "constructor", "record", "project", "call", "if", "let", "match", "and", "or", "not", "add", "beq", "ble", "blt", "primitive", "first", "second"],
+      "read": ["shared", "last"],
+      "tag": ["Option.none", "Option.some", "List.nil", "List.cons", "Nat.zero", "Nat.succ", "Bool.false", "Bool.true", "Ordering.lt", "Ordering.eq", "Ordering.gt", "Prod.mk"],
+      "result": [
+        { "group": "exact", "names": ["nat", "int"] },
+        { "group": "fixed", "names": ["uint8", "uint16", "uint32", "uint64", "int8", "int16", "int32", "int64"] }
+      ],
+      "operation": [
+        { "group": "prism-code", "names": ["subtract", "multiply", "quotient", "remainder", "to_nat", "to_int", "equal", "append", "length", "index", "slice", "compare_bytes", "negate", "checked_add", "checked_subtract", "checked_multiply", "checked_negate", "checked_quotient", "checked_convert", "bit_and", "bit_or", "bit_xor", "bit_not", "shift_left", "shift_right", "utf8_encode", "utf8_decode", "sha256", "sha512"] },
+        { "group": "uor-x", "names": ["power", "bits", "cells_get", "cells_set", "bt_get", "bt_set", "find_body", "float_add", "float_sub", "float_mul", "float_div", "float_round", "pow2", "float_sign", "float_emax", "float_inf", "float_mag", "float_field", "round_ratio", "utf8_units", "key_matches"] }
+      ]
+    }
+  },
+  "state": {
+    "magic": "UXS1",
+    "numbers": {
+      "kind": ["number", "bytes", "string", "truth", "unit", "constructor", "record"]
+    }
+  }
+}

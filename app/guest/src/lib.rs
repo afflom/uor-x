@@ -3,8 +3,9 @@
 //! It is prism-code's evaluator guest (prism-code 0.11.14, `guest/evaluator`, which this file was copied from and
 //! whose build reproduces prism-code's pinned κ) with one change: an integer is as wide as its value. prism-code's
 //! guest holds 128 signed bits and traps past them; its reference evaluator (`model-eval.mjs`) holds any integer,
-//! and so does this guest (`int.rs`). A program says so with its own magic, "UEV1", and spells a constant with as
-//! many bytes as it needs (app/host/program.mjs writes it), so neither guest runs the other's programs.
+//! and so does this guest (`int.rs`). A program says so with its own magic (format.json `program.magic`), and spells
+//! a constant with as many bytes as it needs (app/host/program.mjs writes it), so neither guest runs the other's
+//! programs. The program's and state's numbers are format.json's, which the host reads too (build.rs).
 //!
 //! Nothing is compiled for an app. The program, written from the model's semantic snapshot, is attached to this
 //! module as one data segment at `__heap_base`. A request runs the program's entry on the request bytes and
@@ -19,6 +20,13 @@ extern crate alloc;
 mod float;
 mod int;
 mod state;
+
+/// The program and state formats' numbers, made by build.rs from format.json, which app/host/program.mjs reads too:
+/// `format::program` and `format::state`, each its magic and a module of numbers for each of its lists.
+#[allow(dead_code)]
+mod format {
+    include!(concat!(env!("OUT_DIR"), "/format.rs"));
+}
 
 use alloc::rc::Rc;
 use alloc::vec::Vec;
@@ -53,29 +61,17 @@ fn word(index: usize) -> u32 {
     unsafe { core::ptr::read_unaligned((base() + WORD * index) as *const u32) }
 }
 
-const MAGIC: u32 = 0x3256_4555; // "UEV2"
+/// The program's layout (format.json `program.words`), as app/host/program.mjs writes it: the header (`header`),
+/// a function's words (`function`: its parameters, its slots and its body node), a node's (`node`: its kind and
+/// three operands), a match branch's (`branch`: its tag, its body, its binder count and where its slots are listed)
+/// and a record field's (`field`: its field id and its value node). The header's `step` and `initial` are a
+/// session's functions, each as its index plus one (zero when the program has none): the step, from a state and a
+/// request to the next state and the answer, and the state a session starts in.
+use format::program::{branch, field, function, header, node, primitive};
+/// The program's magic: its first word.
+const MAGIC: u32 = u32::from_le_bytes(format::program::MAGIC);
 /// The program's words, as app/host/program.mjs writes them.
 const WORD: usize = core::mem::size_of::<u32>();
-/// A function's words: its parameters, its slots and its body node.
-const FUNCTION_WORDS: usize = 3;
-const F_SLOTS: usize = 1;
-const F_BODY: usize = 2;
-/// A node's words: its kind and three operands.
-const NODE_WORDS: usize = 4;
-/// A match branch's words: its tag, its body, its binder count and where its slots are listed.
-const BRANCH_WORDS: usize = 4;
-/// A record field's words: its field id and its value node.
-const RECORD_PAIR_WORDS: usize = 2;
-const H_FUNCTIONS: usize = 1;
-const H_ENTRY: usize = 2;
-const H_FUNCS: usize = 3;
-const H_NODES: usize = 4;
-const H_POOL: usize = 6;
-const H_TOTAL: usize = 7;
-/// A session's functions, each as its index plus one (zero when the program has none): the step, from a state and a
-/// request to the next state and the answer, and the state a session starts in.
-const H_STEP: usize = 8;
-const H_INITIAL: usize = 9;
 
 /// An allocator of power-of-two blocks, one free list for each size: a block a value drops is the next one of its
 /// size, so a request holds the memory its live values take, not all it ever made. A host runs every request on a
@@ -105,7 +101,7 @@ fn bump(size: usize, align: usize) -> *mut u8 {
     unsafe {
         let mut next = core::ptr::read(core::ptr::addr_of!(NEXT));
         if next == 0 {
-            next = base() + if word(0) == MAGIC { word(H_TOTAL) as usize } else { 0 };
+            next = base() + if word(header::MAGIC) == MAGIC { word(header::TOTAL) as usize } else { 0 };
         }
         let at = match next.checked_add(align - 1) {
             Some(up) => up & !(align - 1),
@@ -169,18 +165,11 @@ enum V {
     Rec(Rc<Fields>),
 }
 
-const NONE: u32 = 0;
-const SOME: u32 = 1;
-const NIL: u32 = 2;
-const CONS: u32 = 3;
-const ZERO: u32 = 4;
-const SUCC: u32 = 5;
-const FALSE: u32 = 6;
-const TRUE: u32 = 7;
-const LT: u32 = 8;
-const EQ: u32 = 9;
-const GT: u32 = 10;
-const PAIR: u32 = 11;
+/// The constructors the guest knows (format.json `program.numbers.tag`); a model's own are numbered after them.
+use format::program::tag::{
+    BOOL_FALSE, BOOL_TRUE, LIST_CONS, LIST_NIL, NAT_SUCC, NAT_ZERO, OPTION_NONE, OPTION_SOME, ORDERING_EQ, ORDERING_GT,
+    ORDERING_LT, PROD_MK,
+};
 
 /// The constructor `tag` of `args`, a vector or an array, in one block.
 fn ctor(tag: u32, args: impl Into<Rc<[V]>>) -> V {
@@ -589,7 +578,7 @@ impl Shapes {
 /// The item at `at` of a list, as `prim index` gives it.
 fn item(list: &V, at: usize) -> Option<V> {
     match from(list, at) {
-        Some(V::Ctor(CONS, parts)) => Some(parts[0].clone()),
+        Some(V::Ctor(LIST_CONS, parts)) => Some(parts[0].clone()),
         _ => None,
     }
 }
@@ -686,7 +675,7 @@ fn find_body(bodies: &V, path: &V, field: u32) -> V {
     let mut rest = bodies.clone();
     loop {
         let next = match &rest {
-            V::Ctor(CONS, parts) => {
+            V::Ctor(LIST_CONS, parts) => {
                 let found = match &parts[0] {
                     V::Rec(fields) => match fields.iter().find(|f| f.0 == field) {
                         Some(f) => equal(&f.1, path),
@@ -699,7 +688,7 @@ fn find_body(bodies: &V, path: &V, field: u32) -> V {
                 }
                 parts[1].clone()
             }
-            V::Ctor(NIL, _) => return option(None),
+            V::Ctor(LIST_NIL, _) => return option(None),
             _ => trap(),
         };
         rest = next;
@@ -834,9 +823,9 @@ fn key_matches(vs: &V, key: &V, int: u32) -> V {
     let (mut vs, mut key) = (vs.clone(), key.clone());
     loop {
         let (v, k) = match (&vs, &key) {
-            (V::Ctor(NIL, _), V::Ctor(NIL, _)) => return V::Bool(true),
-            (V::Ctor(CONS, v), V::Ctor(CONS, k)) => (v.clone(), k.clone()),
-            (V::Ctor(NIL | CONS, _), V::Ctor(NIL | CONS, _)) => return V::Bool(false),
+            (V::Ctor(LIST_NIL, _), V::Ctor(LIST_NIL, _)) => return V::Bool(true),
+            (V::Ctor(LIST_CONS, v), V::Ctor(LIST_CONS, k)) => (v.clone(), k.clone()),
+            (V::Ctor(LIST_NIL | LIST_CONS, _), V::Ctor(LIST_NIL | LIST_CONS, _)) => return V::Bool(false),
             _ => trap(),
         };
         match &v[0] {
@@ -962,34 +951,17 @@ fn size(n: i128) -> Option<usize> {
     usize::try_from(n).ok()
 }
 
-// ---- The program's nodes: four words each, the kind and three operands.
+// ---- The program's nodes: the kind and three operands (`node`).
 
-const VAR: u32 = 0;
-const NUM: u32 = 1;
-const BYTES: u32 = 2;
-const STR: u32 = 3;
-const BOOL: u32 = 4;
-const UNIT: u32 = 5;
-const CTOR: u32 = 6;
-const RECORD: u32 = 7;
-const PROJECT: u32 = 8;
-const CALL: u32 = 9;
-const IF: u32 = 10;
-const LET: u32 = 11;
-const MATCH: u32 = 12;
-const AND: u32 = 13;
-const OR: u32 = 14;
-const NOT: u32 = 15;
-const ADD: u32 = 16;
-const BEQ: u32 = 17;
-const BLE: u32 = 18;
-const BLT: u32 = 19;
-const PRIM: u32 = 20;
-const FIRST: u32 = 21;
-const SECOND: u32 = 22;
+/// A node's kinds (format.json `program.numbers.kind`).
+use format::program::kind::{
+    ADD, AND, BEQ, BLE, BLT, BOOL, BYTES, CALL, CONSTRUCTOR, FIRST, IF, LET, MATCH, NOT, NUM, OR, PRIMITIVE, PROJECT, RECORD,
+    SECOND, STRING, UNIT, VAR,
+};
 
-/// A VAR node's y when it is the last read of its slot on every path from it (app/host/program.mjs markLastReads).
-const LAST_READ: u32 = 1;
+/// A VAR node's y (format.json `program.numbers.read`): `read::LAST` when it is the last read of its slot on every
+/// path from it (app/host/program.mjs markLastReads).
+use format::program::read;
 
 struct Node {
     kind: u32,
@@ -998,25 +970,20 @@ struct Node {
     z: u32,
 }
 
-/// Where a node's operands are among its words, after its kind.
-const N_X: u32 = 1;
-const N_Y: u32 = 2;
-const N_Z: u32 = 3;
-
 fn node(index: u32) -> Node {
-    let at = word(H_NODES) as usize + NODE_WORDS * index as usize;
-    Node { kind: word(at), x: word(at + N_X as usize), y: word(at + N_Y as usize), z: word(at + N_Z as usize) }
+    let at = word(header::NODES_AT) as usize + node::WORDS * index as usize;
+    Node { kind: word(at + node::KIND), x: word(at + node::X), y: word(at + node::Y), z: word(at + node::Z) }
 }
 
 fn pool(offset: u32, length: u32) -> Vec<u8> {
-    let start = base() + word(H_POOL) as usize + offset as usize;
+    let start = base() + word(header::POOL_AT) as usize + offset as usize;
     // SAFETY: the linker wrote `length` bytes of the pool at this offset.
     unsafe { core::slice::from_raw_parts(start as *const u8, length as usize) }.to_vec()
 }
 
 /// What a request has already worked out, kept for the rest of it: the value of each constant node (NUM, BYTES,
-/// STR), built the first time it is reached, and the value of each definition with no parameters, evaluated the first
-/// time it is called. The language is pure and total, so either is what every later evaluation would give.
+/// STRING), built the first time it is reached, and the value of each definition with no parameters, evaluated the
+/// first time it is called. The language is pure and total, so either is what every later evaluation would give.
 struct Kept {
     constants: Vec<Option<V>>,
     results: Vec<Option<V>>,
@@ -1030,14 +997,14 @@ fn kept() -> &'static mut Kept {
     let k = unsafe { &mut KEPT };
     if k.constants.is_empty() {
         k.constants.resize(node_count(), None);
-        k.results.resize(word(H_FUNCTIONS) as usize, None);
+        k.results.resize(word(header::FUNCTIONS) as usize, None);
     }
     k
 }
 
-/// The number of nodes: they lie between the node table's first word and the pool's first byte, four words each.
+/// The number of nodes: they lie between the node table's first word and the pool's first byte, `node::WORDS` each.
 fn node_count() -> usize {
-    (word(H_POOL) as usize / WORD - word(H_NODES) as usize) / NODE_WORDS
+    (word(header::POOL_AT) as usize / WORD - word(header::NODES_AT) as usize) / node::WORDS
 }
 
 /// The value of a constant node, built once.
@@ -1076,8 +1043,8 @@ fn move_onto(values: &mut Vec<V>, from: usize, into: &mut Vec<V>) {
 /// return to. A call its caller makes last, with nothing of the caller's left to finish (no frame above the caller's
 /// own `Return`), is a tail call: the callee's slots take the caller's place, which are dropped. Returns the body.
 fn enter(f: u32, values: &mut Vec<V>, from: usize, slots: &mut Vec<V>, base: &mut usize, stack: &mut Vec<Frame>) -> u32 {
-    let at = word(H_FUNCS) as usize + FUNCTION_WORDS * f as usize;
-    let count = word(at + F_SLOTS) as usize;
+    let at = word(header::FUNCTIONS_AT) as usize + function::WORDS * f as usize;
+    let count = word(at + function::SLOTS) as usize;
     if values.len() - from > count {
         trap();
     }
@@ -1090,7 +1057,7 @@ fn enter(f: u32, values: &mut Vec<V>, from: usize, slots: &mut Vec<V>, base: &mu
     }
     move_onto(values, from, slots);
     slots.resize_with(*base + count, || V::Unit);
-    word(at + F_BODY)
+    word(at + function::BODY)
 }
 
 /// Where the parts a strict node evaluates, left to right, before it is finished lie: `count` program words from
@@ -1105,13 +1072,13 @@ struct Parts {
 impl Parts {
     /// The parts of the strict node `n`, numbered `index`.
     fn of(n: &Node, index: u32) -> Parts {
-        let own = (word(H_NODES) as usize + NODE_WORDS * index as usize) as u32;
+        let own = (word(header::NODES_AT) as usize + node::WORDS * index as usize) as u32;
         let (start, count, stride) = match n.kind {
-            CTOR | CALL | PRIM => (n.y, n.z, 1),
-            RECORD => (n.x + 1, n.y, RECORD_PAIR_WORDS as u32),
-            PROJECT => (own + N_Y, 1, 1),
-            NOT | FIRST | SECOND => (own + N_X, 1, 1),
-            ADD | BEQ | BLE | BLT => (own + N_X, 2, 1),
+            CONSTRUCTOR | CALL | PRIMITIVE => (n.y, n.z, 1),
+            RECORD => (n.x + field::VALUE as u32, n.y, field::WORDS as u32),
+            PROJECT => (own + node::Y as u32, 1, 1),
+            NOT | FIRST | SECOND => (own + node::X as u32, 1, 1),
+            ADD | BEQ | BLE | BLT => (own + node::X as u32, 2, 1),
             _ => trap(),
         };
         Parts { start, count, stride }
@@ -1123,30 +1090,23 @@ impl Parts {
     }
 }
 
-// ---- Result types, as the program names them (prism-code's RESULT): Nat, Int, then the fixed widths.
+// ---- Result types, as the program names them (format.json `program.numbers.result`, prism-code's RESULT): Nat,
+// Int, then the fixed widths.
 
-const R_NAT: u32 = 0;
-const R_UINT8: u32 = 2;
-const R_UINT16: u32 = 3;
-const R_UINT32: u32 = 4;
-const R_UINT64: u32 = 5;
-const R_INT8: u32 = 6;
-const R_INT16: u32 = 7;
-const R_INT32: u32 = 8;
-const R_INT64: u32 = 9;
+use format::program::result;
 
 /// The bits of a fixed-width type and whether it is signed, from the Rust type of the same width; `None` for Nat
 /// and Int.
 fn fixed(kind: u32) -> Option<(u32, bool)> {
     match kind {
-        R_UINT8 => Some((u8::BITS, false)),
-        R_UINT16 => Some((u16::BITS, false)),
-        R_UINT32 => Some((u32::BITS, false)),
-        R_UINT64 => Some((u64::BITS, false)),
-        R_INT8 => Some((i8::BITS, true)),
-        R_INT16 => Some((i16::BITS, true)),
-        R_INT32 => Some((i32::BITS, true)),
-        R_INT64 => Some((i64::BITS, true)),
+        result::UINT8 => Some((u8::BITS, false)),
+        result::UINT16 => Some((u16::BITS, false)),
+        result::UINT32 => Some((u32::BITS, false)),
+        result::UINT64 => Some((u64::BITS, false)),
+        result::INT8 => Some((i8::BITS, true)),
+        result::INT16 => Some((i16::BITS, true)),
+        result::INT32 => Some((i32::BITS, true)),
+        result::INT64 => Some((i64::BITS, true)),
         _ => None,
     }
 }
@@ -1170,8 +1130,8 @@ fn checked(kind: u32, value: Option<i128>) -> V {
     };
     let (least, greatest) = if signed { (-(1i128 << (bits - 1)), (1i128 << (bits - 1)) - 1) } else { (0, (1i128 << bits) - 1) };
     match value {
-        Some(n) if n >= least && n <= greatest => ctor(SOME, [int(n)]),
-        _ => ctor(NONE, []),
+        Some(n) if n >= least && n <= greatest => ctor(OPTION_SOME, [int(n)]),
+        _ => ctor(OPTION_NONE, []),
     }
 }
 
@@ -1185,11 +1145,11 @@ fn items(v: &V) -> Vec<V> {
     let mut cell = v.clone();
     loop {
         let next = match &cell {
-            V::Ctor(CONS, parts) => {
+            V::Ctor(LIST_CONS, parts) => {
                 out.push(parts[0].clone());
                 parts[1].clone()
             }
-            V::Ctor(NIL, _) => return out,
+            V::Ctor(LIST_NIL, _) => return out,
             _ => trap(),
         };
         cell = next;
@@ -1201,8 +1161,8 @@ fn from(v: &V, start: usize) -> Option<&V> {
     let mut cell = v;
     for _ in 0..start {
         match cell {
-            V::Ctor(CONS, parts) => cell = &parts[1],
-            V::Ctor(NIL, _) => return None,
+            V::Ctor(LIST_CONS, parts) => cell = &parts[1],
+            V::Ctor(LIST_NIL, _) => return None,
             _ => trap(),
         }
     }
@@ -1215,11 +1175,11 @@ fn take(v: &V, count: usize) -> Option<Vec<V>> {
     let mut cell = v;
     while out.len() < count {
         match cell {
-            V::Ctor(CONS, parts) => {
+            V::Ctor(LIST_CONS, parts) => {
                 out.push(parts[0].clone());
                 cell = &parts[1];
             }
-            V::Ctor(NIL, _) => return None,
+            V::Ctor(LIST_NIL, _) => return None,
             _ => trap(),
         }
     }
@@ -1231,11 +1191,11 @@ fn count(v: &V) -> usize {
     let mut cell = v;
     loop {
         match cell {
-            V::Ctor(CONS, parts) => {
+            V::Ctor(LIST_CONS, parts) => {
                 n += 1;
                 cell = &parts[1];
             }
-            V::Ctor(NIL, _) => return n,
+            V::Ctor(LIST_NIL, _) => return n,
             _ => trap(),
         }
     }
@@ -1245,19 +1205,19 @@ fn count(v: &V) -> usize {
 fn before(values: &[V], tail: V) -> V {
     let mut out = tail;
     for value in values.iter().rev() {
-        out = ctor(CONS, [value.clone(), out]);
+        out = ctor(LIST_CONS, [value.clone(), out]);
     }
     out
 }
 
 fn list(values: &[V]) -> V {
-    before(values, ctor(NIL, []))
+    before(values, ctor(LIST_NIL, []))
 }
 
 fn option(value: Option<V>) -> V {
     match value {
-        Some(v) => ctor(SOME, [v]),
-        None => ctor(NONE, []),
+        Some(v) => ctor(OPTION_SOME, [v]),
+        None => ctor(OPTION_NONE, []),
     }
 }
 
@@ -1265,73 +1225,24 @@ fn option(value: Option<V>) -> V {
 const UTF8_TAIL_MASK: u8 = 0b1100_0000;
 const UTF8_TAIL: u8 = 0b1000_0000;
 
-// ---- Primitives, numbered as app/host/program.mjs numbers them: prism-code's GUEST_PRIMITIVES, then uor-x's own
-// (OWN_PRIMITIVES) on from them.
+// ---- Primitives, numbered by format.json `program.numbers.operation`: prism-code's GUEST_PRIMITIVES, then uor-x's
+// own on from them.
 
-const P_SUBTRACT: u32 = 0;
-const P_MULTIPLY: u32 = 1;
-const P_QUOTIENT: u32 = 2;
-const P_REMAINDER: u32 = 3;
-const P_TO_NAT: u32 = 4;
-const P_TO_INT: u32 = 5;
-const P_EQUAL: u32 = 6;
-const P_APPEND: u32 = 7;
-const P_LENGTH: u32 = 8;
-const P_INDEX: u32 = 9;
-const P_SLICE: u32 = 10;
-const P_COMPARE_BYTES: u32 = 11;
-const P_NEGATE: u32 = 12;
-const P_CHECKED_ADD: u32 = 13;
-const P_CHECKED_SUBTRACT: u32 = 14;
-const P_CHECKED_MULTIPLY: u32 = 15;
-const P_CHECKED_NEGATE: u32 = 16;
-const P_CHECKED_QUOTIENT: u32 = 17;
-const P_CHECKED_CONVERT: u32 = 18;
-const P_BIT_AND: u32 = 19;
-const P_BIT_OR: u32 = 20;
-const P_BIT_XOR: u32 = 21;
-const P_BIT_NOT: u32 = 22;
-const P_SHIFT_LEFT: u32 = 23;
-const P_SHIFT_RIGHT: u32 = 24;
-const P_UTF8_ENCODE: u32 = 25;
-const P_UTF8_DECODE: u32 = 26;
-const P_SHA256: u32 = 27;
-const P_SHA512: u32 = 28;
-const P_POWER: u32 = 29;
-const P_BITS: u32 = 30;
-const P_CELLS_GET: u32 = 31;
-const P_CELLS_SET: u32 = 32;
-const P_BT_GET: u32 = 33;
-const P_BT_SET: u32 = 34;
-const P_FIND_BODY: u32 = 35;
-const P_FLOAT_ADD: u32 = 36;
-const P_FLOAT_SUB: u32 = 37;
-const P_FLOAT_MUL: u32 = 38;
-const P_FLOAT_DIV: u32 = 39;
-const P_FLOAT_ROUND: u32 = 40;
-const P_POW2: u32 = 41;
-const P_FLOAT_SIGN: u32 = 42;
-const P_FLOAT_EMAX: u32 = 43;
-const P_FLOAT_INF: u32 = 44;
-const P_FLOAT_MAG: u32 = 45;
-const P_FLOAT_FIELD: u32 = 46;
-const P_ROUND_RATIO: u32 = 47;
-const P_UTF8_UNITS: u32 = 48;
-const P_KEY_MATCHES: u32 = 49;
+use format::program::operation;
 
 fn primitive(op: u32, kind: u32, v: &[V]) -> V {
     match op {
         // subtract: Nat stops at zero, Int does not, a fixed width wraps.
-        P_SUBTRACT => {
+        operation::SUBTRACT => {
             if fixed(kind).is_some() {
                 at(kind, exact(num(&v[0]).checked_sub(num(&v[1]))))
             } else {
                 let d = minus(&v[0], &v[1]);
-                if kind == R_NAT && negative(&d) { V::Num(0) } else { d }
+                if kind == result::NAT && negative(&d) { V::Num(0) } else { d }
             }
         }
         // A fixed width wraps, so a product past 127 bits is still exact once reduced; Nat and Int are exact.
-        P_MULTIPLY => {
+        operation::MULTIPLY => {
             if fixed(kind).is_some() {
                 int(wrap(kind, num(&v[0]).wrapping_mul(num(&v[1]))))
             } else {
@@ -1339,11 +1250,11 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
             }
         }
         // quotient and remainder: a zero divisor answers the stated zero case; both round toward zero.
-        P_QUOTIENT => if is_zero(&v[1]) { v[2].clone() } else { divide(&v[0], &v[1], false) },
-        P_REMAINDER => if is_zero(&v[1]) { v[2].clone() } else { divide(&v[0], &v[1], true) },
-        P_TO_NAT | P_TO_INT => v[0].clone(),
-        P_EQUAL => V::Bool(equal(&v[0], &v[1])),
-        P_APPEND => match &v[0] {
+        operation::QUOTIENT => if is_zero(&v[1]) { v[2].clone() } else { divide(&v[0], &v[1], false) },
+        operation::REMAINDER => if is_zero(&v[1]) { v[2].clone() } else { divide(&v[0], &v[1], true) },
+        operation::TO_NAT | operation::TO_INT => v[0].clone(),
+        operation::EQUAL => V::Bool(equal(&v[0], &v[1])),
+        operation::APPEND => match &v[0] {
             V::Bytes(left) => {
                 let mut out = (**left).clone();
                 out.extend_from_slice(bytes(&v[1]));
@@ -1351,23 +1262,23 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
             }
             _ => before(&items(&v[0]), v[1].clone()),
         },
-        P_LENGTH => int(match &v[0] {
+        operation::LENGTH => int(match &v[0] {
             V::Bytes(b) => b.len() as i128,
             // String.length counts characters: every byte that does not continue one.
             V::Str(text) => text.iter().filter(|byte| (**byte & UTF8_TAIL_MASK) != UTF8_TAIL).count() as i128,
             _ => count(&v[0]) as i128,
         }),
-        P_INDEX => {
+        operation::INDEX => {
             let i = small(&v[1]).unwrap_or(-1);
             match &v[0] {
                 V::Bytes(b) => option(if i >= 0 && i < b.len() as i128 { Some(V::Num(i64::from(b[i as usize]))) } else { None }),
                 _ => option(match usize::try_from(i).ok().and_then(|i| from(&v[0], i)) {
-                    Some(V::Ctor(CONS, parts)) => Some(parts[0].clone()),
+                    Some(V::Ctor(LIST_CONS, parts)) => Some(parts[0].clone()),
                     _ => None,
                 }),
             }
         }
-        P_SLICE => {
+        operation::SLICE => {
             let (start, count) = match (small(&v[1]), small(&v[2])) {
                 (Some(s), Some(c)) => (s, c),
                 _ => return option(None),
@@ -1387,71 +1298,71 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
                 }),
             }
         }
-        P_COMPARE_BYTES => ctor(
+        operation::COMPARE_BYTES => ctor(
             match bytes(&v[0]).as_slice().cmp(bytes(&v[1]).as_slice()) {
-                core::cmp::Ordering::Less => LT,
-                core::cmp::Ordering::Equal => EQ,
-                core::cmp::Ordering::Greater => GT,
+                core::cmp::Ordering::Less => ORDERING_LT,
+                core::cmp::Ordering::Equal => ORDERING_EQ,
+                core::cmp::Ordering::Greater => ORDERING_GT,
             },
             [],
         ),
-        P_NEGATE => if fixed(kind).is_some() { at(kind, exact(num(&v[0]).checked_neg())) } else { negated(&v[0]) },
+        operation::NEGATE => if fixed(kind).is_some() { at(kind, exact(num(&v[0]).checked_neg())) } else { negated(&v[0]) },
         // Checked arithmetic: none outside the type.
-        P_CHECKED_ADD => checked(kind, num(&v[0]).checked_add(num(&v[1]))),
-        P_CHECKED_SUBTRACT => checked(kind, num(&v[0]).checked_sub(num(&v[1]))),
-        P_CHECKED_MULTIPLY => checked(kind, num(&v[0]).checked_mul(num(&v[1]))),
-        P_CHECKED_NEGATE => checked(kind, num(&v[0]).checked_neg()),
-        P_CHECKED_QUOTIENT => checked(kind, if num(&v[1]) == 0 { None } else { num(&v[0]).checked_div(num(&v[1])) }),
-        P_CHECKED_CONVERT => checked(kind, small(&v[0])),
-        P_BIT_AND => int(wrap(kind, num(&v[0]) & num(&v[1]))),
-        P_BIT_OR => int(wrap(kind, num(&v[0]) | num(&v[1]))),
-        P_BIT_XOR => int(wrap(kind, num(&v[0]) ^ num(&v[1]))),
-        P_BIT_NOT => int(wrap(kind, !num(&v[0]))),
+        operation::CHECKED_ADD => checked(kind, num(&v[0]).checked_add(num(&v[1]))),
+        operation::CHECKED_SUBTRACT => checked(kind, num(&v[0]).checked_sub(num(&v[1]))),
+        operation::CHECKED_MULTIPLY => checked(kind, num(&v[0]).checked_mul(num(&v[1]))),
+        operation::CHECKED_NEGATE => checked(kind, num(&v[0]).checked_neg()),
+        operation::CHECKED_QUOTIENT => checked(kind, if num(&v[1]) == 0 { None } else { num(&v[0]).checked_div(num(&v[1])) }),
+        operation::CHECKED_CONVERT => checked(kind, small(&v[0])),
+        operation::BIT_AND => int(wrap(kind, num(&v[0]) & num(&v[1]))),
+        operation::BIT_OR => int(wrap(kind, num(&v[0]) | num(&v[1]))),
+        operation::BIT_XOR => int(wrap(kind, num(&v[0]) ^ num(&v[1]))),
+        operation::BIT_NOT => int(wrap(kind, !num(&v[0]))),
         // A shift of the width or more is refused.
-        P_SHIFT_LEFT | P_SHIFT_RIGHT => {
+        operation::SHIFT_LEFT | operation::SHIFT_RIGHT => {
             let (bits, _) = match fixed(kind) {
                 Some(shape) => shape,
                 None => trap(),
             };
             let amount = num(&v[1]);
             option(if amount >= 0 && amount < bits as i128 {
-                Some(int(wrap(kind, if op == P_SHIFT_LEFT { num(&v[0]) << amount as u32 } else { num(&v[0]) >> amount as u32 })))
+                Some(int(wrap(kind, if op == operation::SHIFT_LEFT { num(&v[0]) << amount as u32 } else { num(&v[0]) >> amount as u32 })))
             } else {
                 None
             })
         }
-        P_UTF8_ENCODE => match &v[0] {
+        operation::UTF8_ENCODE => match &v[0] {
             V::Str(text) => V::Bytes(text.clone()),
             _ => trap(),
         },
-        P_UTF8_DECODE => {
+        operation::UTF8_DECODE => {
             let b = bytes(&v[0]);
             option(if core::str::from_utf8(b).is_ok() { Some(V::Str(b.clone())) } else { None })
         }
         // FIPS 180-4 SHA-256 and SHA-512, the digest's bytes in the order the standard prints them.
-        P_SHA256 => V::Bytes(Rc::new(sha256(bytes(&v[0])).to_vec())),
-        P_SHA512 => V::Bytes(Rc::new(sha512(bytes(&v[0])).to_vec())),
-        P_POWER => power(&v[0], &v[1], &v[2]),
-        P_BITS => bits(&v[0], &v[1]),
-        P_CELLS_GET => cells_get(&v[0], &v[1]),
-        P_CELLS_SET => cells_set(&v[0], &v[1], &v[2], tag(&v[3])),
-        P_BT_GET => bt_get(&v[0], &v[1], &v[2], &Shapes::of(&v[3..])),
-        P_BT_SET => bt_set(&v[0], &v[1], &v[2], &v[3], &Shapes::of(&v[4..])),
-        P_FIND_BODY => find_body(&v[0], &v[1], tag(&v[2])),
-        P_FLOAT_ADD => float::arithmetic(float::Arithmetic::Add, v),
-        P_FLOAT_SUB => float::arithmetic(float::Arithmetic::Sub, v),
-        P_FLOAT_MUL => float::arithmetic(float::Arithmetic::Mul, v),
-        P_FLOAT_DIV => float::arithmetic(float::Arithmetic::Div, v),
-        P_FLOAT_ROUND => float::round(v),
-        P_POW2 => float::pow2(&v[0]),
-        P_FLOAT_SIGN => float::sign(&v[0], &v[1]),
-        P_FLOAT_EMAX => float::emax(&v[0]),
-        P_FLOAT_INF => float::inf(&v[0], &v[1]),
-        P_FLOAT_MAG => float::mag(&v[0], &v[1], &v[2]),
-        P_FLOAT_FIELD => float::field(&v[0], &v[1], &v[2]),
-        P_ROUND_RATIO => round_ratio(&v[0], &v[1], &v[2], &Binary64::of(&v[3..])),
-        P_UTF8_UNITS => utf8_units(&v[0], bytes(&v[1]), &v[2], &Utf8::of(&v[3..])),
-        P_KEY_MATCHES => key_matches(&v[0], &v[1], tag(&given(v, 2))),
+        operation::SHA256 => V::Bytes(Rc::new(sha256(bytes(&v[0])).to_vec())),
+        operation::SHA512 => V::Bytes(Rc::new(sha512(bytes(&v[0])).to_vec())),
+        operation::POWER => power(&v[0], &v[1], &v[2]),
+        operation::BITS => bits(&v[0], &v[1]),
+        operation::CELLS_GET => cells_get(&v[0], &v[1]),
+        operation::CELLS_SET => cells_set(&v[0], &v[1], &v[2], tag(&v[3])),
+        operation::BT_GET => bt_get(&v[0], &v[1], &v[2], &Shapes::of(&v[3..])),
+        operation::BT_SET => bt_set(&v[0], &v[1], &v[2], &v[3], &Shapes::of(&v[4..])),
+        operation::FIND_BODY => find_body(&v[0], &v[1], tag(&v[2])),
+        operation::FLOAT_ADD => float::arithmetic(float::Arithmetic::Add, v),
+        operation::FLOAT_SUB => float::arithmetic(float::Arithmetic::Sub, v),
+        operation::FLOAT_MUL => float::arithmetic(float::Arithmetic::Mul, v),
+        operation::FLOAT_DIV => float::arithmetic(float::Arithmetic::Div, v),
+        operation::FLOAT_ROUND => float::round(v),
+        operation::POW2 => float::pow2(&v[0]),
+        operation::FLOAT_SIGN => float::sign(&v[0], &v[1]),
+        operation::FLOAT_EMAX => float::emax(&v[0]),
+        operation::FLOAT_INF => float::inf(&v[0], &v[1]),
+        operation::FLOAT_MAG => float::mag(&v[0], &v[1], &v[2]),
+        operation::FLOAT_FIELD => float::field(&v[0], &v[1], &v[2]),
+        operation::ROUND_RATIO => round_ratio(&v[0], &v[1], &v[2], &Binary64::of(&v[3..])),
+        operation::UTF8_UNITS => utf8_units(&v[0], bytes(&v[1]), &v[2], &Utf8::of(&v[3..])),
+        operation::KEY_MATCHES => key_matches(&v[0], &v[1], tag(&given(v, 2))),
         _ => trap(),
     }
 }
@@ -1627,8 +1538,8 @@ fn field(v: &V, name: u32) -> V {
 /// The value of a strict node whose parts are `values` from `from` on, which it takes off.
 fn finish(n: &Node, values: &mut Vec<V>, from: usize) -> V {
     match n.kind {
-        CTOR => return V::Ctor(n.x, Items::of(values.drain(from..).collect())),
-        RECORD => return V::Rec(Fields::of(values.drain(from..).enumerate().map(|(i, value)| (word(n.x as usize + RECORD_PAIR_WORDS * i), value)).collect())),
+        CONSTRUCTOR => return V::Ctor(n.x, Items::of(values.drain(from..).collect())),
+        RECORD => return V::Rec(Fields::of(values.drain(from..).enumerate().map(|(i, value)| (word(n.x as usize + field::WORDS * i + field::NAME), value)).collect())),
         _ => {}
     }
     let value = operate(n, &values[from..]);
@@ -1636,12 +1547,19 @@ fn finish(n: &Node, values: &mut Vec<V>, from: usize) -> V {
     value
 }
 
+/// The part `part` of a primitive node's x (format.json `program.primitive`): its x is cut into `primitive::PARTS`
+/// equal shares of its bits, the first the least significant.
+fn share(x: u32, part: u32) -> u32 {
+    let bits = u32::BITS / primitive::PARTS;
+    (x >> (bits * part)) & (u32::MAX >> (u32::BITS - bits))
+}
+
 /// The value of a strict node that neither builds a constructor nor a record, from its parts.
 fn operate(n: &Node, v: &[V]) -> V {
     match n.kind {
         PROJECT => field(&v[0], n.x),
         FIRST | SECOND => match &v[0] {
-            V::Ctor(PAIR, items) => items[(n.kind - FIRST) as usize].clone(),
+            V::Ctor(PROD_MK, items) => items[(n.kind - FIRST) as usize].clone(),
             _ => trap(),
         },
         NOT => V::Bool(!truth(&v[0])),
@@ -1649,7 +1567,7 @@ fn operate(n: &Node, v: &[V]) -> V {
         BEQ => V::Bool(equal(&v[0], &v[1])),
         BLE => V::Bool(order(&v[0], &v[1]) != Ordering::Greater),
         BLT => V::Bool(order(&v[0], &v[1]) == Ordering::Less),
-        PRIM => primitive(n.x & u16::MAX as u32, n.x >> u16::BITS, v),
+        PRIMITIVE => primitive(share(n.x, primitive::OPERATION), share(n.x, primitive::RESULT), v),
         _ => trap(),
     }
 }
@@ -1658,12 +1576,13 @@ fn operate(n: &Node, v: &[V]) -> V {
 /// in. A constructor's items move into their binders when nothing else holds them.
 fn branch(n: &Node, value: V, here: &mut [V]) -> u32 {
     for i in 0..n.z {
-        let at = n.y as usize + BRANCH_WORDS * i as usize;
-        let (tag, body, binders, slots) = (word(at), word(at + 1), word(at + 2), word(at + 3));
+        let at = n.y as usize + branch::WORDS * i as usize;
+        let part = |p: usize| word(at + p);
+        let (tag, body, binders, slots) = (part(branch::TAG), part(branch::BODY), part(branch::BINDERS), part(branch::SLOTS));
         let taken = match &value {
-            V::Num(k) => (tag == ZERO && *k == 0) || (tag == SUCC && *k > 0),
-            V::Big(k) => tag == SUCC && !k.neg,
-            V::Bool(b) => tag == if *b { TRUE } else { FALSE },
+            V::Num(k) => (tag == NAT_ZERO && *k == 0) || (tag == NAT_SUCC && *k > 0),
+            V::Big(k) => tag == NAT_SUCC && !k.neg,
+            V::Bool(b) => tag == if *b { BOOL_TRUE } else { BOOL_FALSE },
             V::Ctor(t, _) => *t == tag,
             _ => false,
         };
@@ -1706,7 +1625,7 @@ fn leaf(index: u32, here: &mut [V]) -> Option<V> {
     let n = node(index);
     let value = match n.kind {
         VAR => read(&n, here),
-        NUM | BYTES | STR => constant(index, &n),
+        NUM | BYTES | STRING => constant(index, &n),
         BOOL => V::Bool(n.x != 0),
         UNIT => V::Unit,
         PROJECT => field_of_variable(&n, here)?,
@@ -1720,7 +1639,7 @@ fn leaf(index: u32, here: &mut [V]) -> Option<V> {
 /// The value of the VAR node `n`, a slot of `here`: moved out, leaving unit, when it is the slot's last read.
 fn read(n: &Node, here: &mut [V]) -> V {
     let slot = &mut here[n.x as usize];
-    if n.y == LAST_READ { core::mem::replace(slot, V::Unit) } else { slot.clone() }
+    if n.y == read::LAST { core::mem::replace(slot, V::Unit) } else { slot.clone() }
 }
 
 /// The value of the PROJECT node `n` when it reads a field of a variable of `here`, in place; none for a field of
@@ -1793,7 +1712,7 @@ fn run(f: u32, mut args: Vec<V>) -> V {
             match n.kind {
                 VAR => value = read(&n, &mut slots[base..]),
                 // A constant: a NUM node holds its magnitude's bytes, least significant first, and its sign.
-                NUM | BYTES | STR => value = constant(index, &n),
+                NUM | BYTES | STRING => value = constant(index, &n),
                 BOOL => value = V::Bool(n.x != 0),
                 UNIT => value = V::Unit,
                 IF | LET | MATCH | AND | OR => {
@@ -1892,7 +1811,7 @@ pub extern "C" fn holo_alloc(length: u32) -> u32 {
 }
 
 fn program() {
-    if word(0) != MAGIC {
+    if word(header::MAGIC) != MAGIC {
         trap();
     }
 }
@@ -1905,7 +1824,8 @@ fn written(offset: u32, length: u32) -> Vec<u8> {
 
 /// Run function `f` on `args` and give its value.
 fn call(f: u32, args: Vec<V>) -> V {
-    if args.len() != word(word(H_FUNCS) as usize + FUNCTION_WORDS * f as usize) as usize {
+    let at = word(header::FUNCTIONS_AT) as usize + function::WORDS * f as usize;
+    if args.len() != word(at + function::PARAMETERS) as usize {
         trap();
     }
     run(f, args)
@@ -1924,7 +1844,7 @@ fn hand(bytes: Vec<u8>) -> u64 {
 #[no_mangle]
 pub extern "C" fn holo_run(offset: u32, length: u32) -> u64 {
     program();
-    match call(word(H_ENTRY), alloc::vec![V::Bytes(Rc::new(written(offset, length)))]) {
+    match call(word(header::ENTRY), alloc::vec![V::Bytes(Rc::new(written(offset, length)))]) {
         V::Bytes(ref bytes) => {
             #[cfg(feature = "profile")]
             let bytes = &Rc::new(profile::appended(bytes));
@@ -1945,8 +1865,8 @@ enum Resident {
 
 static mut RESIDENT: Resident = Resident::Fresh;
 
-fn session_function(header: usize) -> u32 {
-    match word(header) {
+fn session_function(at: usize) -> u32 {
+    match word(at) {
         0 => trap(),
         f => f - 1,
     }
@@ -1954,8 +1874,8 @@ fn session_function(header: usize) -> u32 {
 
 /// The digest of the program a state belongs to: SHA-256 of the program's words and pool.
 fn program_digest() -> [u8; SHA256_BYTES] {
-    // SAFETY: the linker placed the program's `word(H_TOTAL)` bytes at `base()`.
-    let bytes = unsafe { core::slice::from_raw_parts(base() as *const u8, word(H_TOTAL) as usize) };
+    // SAFETY: the linker placed the program's `word(header::TOTAL)` bytes at `base()`.
+    let bytes = unsafe { core::slice::from_raw_parts(base() as *const u8, word(header::TOTAL) as usize) };
     state::program_digest(bytes)
 }
 
@@ -1966,7 +1886,7 @@ fn resident() -> V {
     let held = unsafe { &mut RESIDENT };
     let v = match held {
         Resident::Held(v) => return v.clone(),
-        Resident::Fresh => call(session_function(H_INITIAL), Vec::new()),
+        Resident::Fresh => call(session_function(header::INITIAL), Vec::new()),
         Resident::Restored(offset, length) => state::read(&written(*offset, *length), &program_digest()),
     };
     *held = Resident::Held(v.clone());
@@ -1981,8 +1901,8 @@ fn resident() -> V {
 pub extern "C" fn holo_step(offset: u32, length: u32) -> u64 {
     let request = written(offset, length);
     let state = resident();
-    match call(session_function(H_STEP), alloc::vec![state, V::Bytes(Rc::new(request))]) {
-        V::Ctor(PAIR, ref parts) => {
+    match call(session_function(header::STEP), alloc::vec![state, V::Bytes(Rc::new(request))]) {
+        V::Ctor(PROD_MK, ref parts) => {
             let answer = match &parts[1] {
                 V::Bytes(b) => b.clone(),
                 _ => trap(),
@@ -2027,7 +1947,7 @@ pub extern "C" fn holo_restore(length: u32) -> u32 {
 /// splits them off and names them by function.
 #[cfg(feature = "profile")]
 mod profile {
-    use super::{word, H_NODES, H_POOL, NODE_WORDS, WORD};
+    use super::{header, node, word, WORD};
     use alloc::vec::Vec;
 
     static mut STEPS: Vec<u64> = Vec::new();
@@ -2037,8 +1957,8 @@ mod profile {
         // SAFETY: a guest is single-threaded.
         let steps = unsafe { &mut STEPS };
         if steps.is_empty() {
-            // The nodes lie between the node table's first word and the pool's first byte, four words each.
-            steps.resize((word(H_POOL) as usize / WORD - word(H_NODES) as usize) / NODE_WORDS, 0);
+            // The nodes lie between the node table's first word and the pool's first byte, `node::WORDS` each.
+            steps.resize((word(header::POOL_AT) as usize / WORD - word(header::NODES_AT) as usize) / node::WORDS, 0);
         }
         steps[index as usize] += 1;
     }

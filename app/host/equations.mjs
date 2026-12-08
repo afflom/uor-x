@@ -21,6 +21,7 @@
 // listed with both values (host/term.mjs value), and the command exits 1.
 import { listTerm, programOf, sessionModule, settledState, storeModel } from "./kappa.mjs";
 import { snapshot } from "./model.mjs";
+import { FORMAT, magicOf, numbered } from "./program.mjs";
 import { value } from "./term.mjs";
 import { folderStore } from "./verdant.mjs";
 
@@ -28,13 +29,13 @@ import { folderStore } from "./verdant.mjs";
 const COMPUTED = new Set(["reflexivity", "decide"]);
 
 // The state's bytes, as app/guest/src/state.rs writes them: the magic, the SHA-256 of the program, the number of
-// values, then each value by its kind.
+// values, then each value by its kind. The magic and the kinds are app/guest/format.json's (`state`), the guest's too.
 // A number's magnitude is its bytes, least significant first; every count is LEB128, seven bits a byte and the top
 // bit saying another follows. The program's digest is SHA-256's, 256 bits (FIPS 180-4).
-const STATE_MAGIC = new TextEncoder().encode("UXS1");
+const STATE_MAGIC = magicOf(FORMAT.state);
 const BYTE = BigInt(8 * Uint8Array.BYTES_PER_ELEMENT);
 const SHA256_BYTES = 256 / Number(BYTE);
-const KIND = Object.freeze({ number: 0, bytes: 1, string: 2, truth: 3, unit: 4, constructor: 5, record: 6 });
+const KIND = numbered(FORMAT.state.numbers.kind);
 const LEB_BITS = BYTE - 1n;
 const LEB_MORE = 1 << Number(LEB_BITS);
 
