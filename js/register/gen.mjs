@@ -25,6 +25,10 @@
 //                            heading ecmarkup rejects (get RegExp.prototype.flags, Array.prototype
 //                            [ %Symbol.iterator% ] ( ), Promise Resolve Functions), named by its title.
 //                            Anywhere, a clause whose heading names a well-known intrinsic (%ThrowTypeError%)
+//   built-in clauses         every other leaf clause in the built-in scope, named by its title: instance
+//                            layouts (Properties of X Instances), record and interface shapes, and the
+//                            properties whose headings ecmarkup rejects and whose value is another
+//                            intrinsic or a string (Array ( . . . ), Math [ %Symbol.toStringTag% ])
 //   Unicode properties       every row of the property tables §22.2 imports for \p{...}
 //   annex changes            every other leaf clause, or clause with steps, of a normative annex (Annex B:
 //                            B.2's escape and String.prototype.substr, B.1.2's RegExp semantics, B.3's
@@ -34,8 +38,8 @@
 // the Well-Known Intrinsic Objects table, says the objects' properties are "defined by the specification
 // of each object in clauses <first> through <last>"; the scope is those sibling clauses, plus every
 // clause the table itself cites as an intrinsic's definition (For-In Iterator Objects in §14).
-// In-scope leaf clauses with neither a heading ecmarkup parses nor steps are listed in the header
-// (headingsEcmarkupRejects), so nothing leaves the register unseen.
+// Rows named by the clause title, not by ecmarkup's header parser, carry heading: "title" and are counted
+// in the totals (namedByTitle).
 // Every row starts "open"; a lowering marks it "lowered: <function>" (register/check.mjs holds it to that).
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -76,6 +80,7 @@ const PRODUCTION_KIND = new Map([
   [G.ColonColonColonToken, "numeric string production"],
 ]);
 const KIND_BUILT_IN = "built-in";
+const KIND_BUILT_IN_CLAUSE = "built-in clause";
 const KIND_UNICODE_PROPERTY = "unicode property";
 const KIND_NORMATIVE_ANNEX = "normative annex change";
 const KIND_AOID = "abstract operation";
@@ -242,24 +247,25 @@ function classify(clause, intrinsics) {
     if (params || ((clause.leaf || clause.steps) && !clause.definesTerms)) return { kind: KIND_BUILT_IN, name: heading.name, heading: "parsed" };
     return null;
   }
-  return clause.steps ? { kind: KIND_BUILT_IN, name: clause.title, heading: "title" } : null;
+  if (clause.steps) return { kind: KIND_BUILT_IN, name: clause.title, heading: "title" };
+  // every other leaf clause in the scope states semantics the compile carries: an instance layout
+  // (Properties of X Instances), a record or interface shape, a property whose value is another
+  // intrinsic or a string (Array ( . . . ), Math [ %Symbol.toStringTag% ])
+  return clause.leaf ? { kind: KIND_BUILT_IN_CLAUSE, name: clause.title, heading: "title" } : null;
 }
 
 function clauseRows(clauses, intrinsics) {
   const rows = [];
-  const rejected = [];
   for (const clause of clauses) {
     let row = classify(clause, intrinsics);
     // what a normative annex changes is a row of its own when no rule above registers it (a clause that
     // also defines grammar, such as B.1.1 HTML-like Comments, keeps its production rows beside this one)
-    if (row === null && clause.normativeAnnex && (clause.leaf || clause.steps)) row = { kind: KIND_NORMATIVE_ANNEX, name: clause.title };
+    if (row === null && clause.normativeAnnex && (clause.leaf || clause.steps)) row = { kind: KIND_NORMATIVE_ANNEX, name: clause.title, heading: "title" };
     if (row !== null) {
       rows.push({ id: clause.id, kind: row.kind, clause: clause.id, section: clause.section, name: row.name, ...(row.heading && { heading: row.heading }) });
-    } else if (clause.builtInScope && clause.leaf && clause.heading === null && clause.type === null) {
-      rejected.push({ id: clause.id, section: clause.section, title: clause.title });
     }
   }
-  return { rows, rejected };
+  return rows;
 }
 
 // ---- rows from grammars ----
@@ -363,7 +369,8 @@ export function totals(rows) {
     for (const row of rows) m.set(row[key], (m.get(row[key]) ?? 0) + 1);
     return Object.fromEntries([...m].sort(([a], [b]) => a.localeCompare(b)));
   };
-  return { rows: rows.length, byKind: count("kind"), byStatus: count("status") };
+  const namedByTitle = rows.filter((row) => row.heading === "title").length;
+  return { rows: rows.length, namedByTitle, byKind: count("kind"), byStatus: count("status") };
 }
 
 export async function generate() {
@@ -380,9 +387,8 @@ export async function generate() {
   const scope = builtInScope(document, clauses, byNode, parents);
   const productions = await productionRows(document, source, parents, byNode);
   const annexA = checkGrammarSummary(document, productions.defined, parents, byNode);
-  const fromClauses = clauseRows(clauses, scope.intrinsics);
   const order = new Map(clauses.map((c, i) => [c.id, i]));
-  const rows = [...fromClauses.rows, ...productions.rows, ...(await importRows(document, parents, byNode))]
+  const rows = [...clauseRows(clauses, scope.intrinsics), ...productions.rows, ...(await importRows(document, parents, byNode))]
     .sort((a, b) => order.get(a.clause) - order.get(b.clause))
     .map((row) => ({ ...row, status: STATUS_OPEN }));
   const rowIds = new Set();
@@ -398,7 +404,6 @@ export async function generate() {
       clauses: clauses.length,
       builtInScope: { anchor: INTRINSICS_TABLE, intrinsics: scope.intrinsics.size, range: scope.range, alsoCited: scope.cited },
       annexA,
-      headingsEcmarkupRejects: fromClauses.rejected,
       totals: totals(rows),
     },
     clauses: clauses.filter((c) => used.has(c.id)).map((c) => ({ id: c.id, section: c.section, title: c.title })),
@@ -429,7 +434,7 @@ export function markdown(register) {
     "",
     `${header.totals.rows} rows from ${header.clauses} clauses. Built-in scope: \`${scope.range[0]}\` through \`${scope.range[1]}\` (as CreateIntrinsics cites them beside \`${scope.anchor}\`, ${scope.intrinsics} intrinsics), plus ${scope.alsoCited.map((id) => `\`${id}\``).join(", ") || "nothing"} cited by the table.`,
     `Annex A (\`${annexA.summary}\`) lists ${annexA.nonterminals} nonterminals, all defined; defined in the body but not listed there: ${annexA.bodyDefinitionsNotListed.join(", ") || "none"}.`,
-    `${header.headingsEcmarkupRejects.length} leaf clauses in the built-in scope have a heading ecmarkup's header parser rejects and no steps; they are listed at the end.`,
+    `${header.totals.namedByTitle} rows are named by their clause title, where ecmarkup's header parser rejects the heading; the rest by ecmarkup, grammarkdown or the table they come from.`,
     "",
     "| Kind | Rows |",
     "|---|---|",
@@ -452,9 +457,6 @@ export function markdown(register) {
     }
     lines.push("");
   }
-  lines.push("## Leaf clauses in the built-in scope whose heading ecmarkup rejects, without steps", "", "| Section | Id | Title |", "|---|---|---|");
-  for (const c of header.headingsEcmarkupRejects) lines.push(`| ${c.section} | \`${c.id}\` | ${cell(c.title)} |`);
-  lines.push("");
   return lines.join("\n");
 }
 

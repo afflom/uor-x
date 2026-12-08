@@ -14,14 +14,15 @@ TypeScript's own syntax (erasable types, enums, namespaces, decorators, paramete
 | `https://raw.githubusercontent.com/tc39/ecma262/es2025/table-binary-unicode-properties.html` | `a839144ad1c169dbb94d103f94652214d1d680559dacd429f69e570124ce66fb` |
 | `https://raw.githubusercontent.com/tc39/ecma262/es2025/table-binary-unicode-properties-of-strings.html` | `d438f691783b01b1c0c45111df3cc06c0a127c3bde9da5b0262745b4d45b2a33` |
 
-2862 rows from 2237 clauses. Built-in scope: `sec-global-object` through `sec-reflection` (as CreateIntrinsics cites them beside `table-well-known-intrinsic-objects`, 72 intrinsics), plus `sec-for-in-iterator-objects` cited by the table.
+2985 rows from 2237 clauses. Built-in scope: `sec-global-object` through `sec-reflection` (as CreateIntrinsics cites them beside `table-well-known-intrinsic-objects`, 72 intrinsics), plus `sec-for-in-iterator-objects` cited by the table.
 Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in the body but not listed there: NativeFunction, NativeFunctionAccessor.
-123 leaf clauses in the built-in scope have a heading ecmarkup's header parser rejects and no steps; they are listed at the end.
+255 rows are named by their clause title, where ecmarkup's header parser rejects the heading; the rest by ecmarkup, grammarkdown or the table they come from.
 
 | Kind | Rows |
 |---|---|
 | abstract operation | 480 |
 | built-in | 614 |
+| built-in clause | 123 |
 | concrete method | 48 |
 | host-defined abstract operation | 16 |
 | implementation-defined abstract operation | 4 |
@@ -36,7 +37,7 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 
 | Status | Rows |
 |---|---|
-| open | 2862 |
+| open | 2985 |
 
 ## 5.2.3.1 Completion ( _completionRecord_ ) (`sec-completion-ao`)
 
@@ -4020,6 +4021,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-%foriniteratorprototype%.next `` | built-in | %ForInIteratorPrototype%.next | open |
 
+## 14.7.5.10.3 Properties of For-In Iterator Instances (`sec-properties-of-for-in-iterator-instances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-for-in-iterator-instances `` | built-in clause | Properties of For-In Iterator Instances | open |
+
 ## 14.8 The `continue` Statement (`sec-continue-statement`)
 
 | Id | Kind | Name | Status |
@@ -5077,6 +5084,258 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-parsehexoctet `` | abstract operation | ParseHexOctet | open |
 
+## 19.3.1 AggregateError ( . . . ) (`sec-constructor-properties-of-the-global-object-aggregate-error`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-aggregate-error `` | built-in clause | AggregateError ( . . . ) | open |
+
+## 19.3.2 Array ( . . . ) (`sec-constructor-properties-of-the-global-object-array`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-array `` | built-in clause | Array ( . . . ) | open |
+
+## 19.3.3 ArrayBuffer ( . . . ) (`sec-constructor-properties-of-the-global-object-arraybuffer`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-arraybuffer `` | built-in clause | ArrayBuffer ( . . . ) | open |
+
+## 19.3.4 BigInt ( . . . ) (`sec-constructor-properties-of-the-global-object-bigint`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-bigint `` | built-in clause | BigInt ( . . . ) | open |
+
+## 19.3.5 BigInt64Array ( . . . ) (`sec-constructor-properties-of-the-global-object-bigint64array`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-bigint64array `` | built-in clause | BigInt64Array ( . . . ) | open |
+
+## 19.3.6 BigUint64Array ( . . . ) (`sec-constructor-properties-of-the-global-object-biguint64array`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-biguint64array `` | built-in clause | BigUint64Array ( . . . ) | open |
+
+## 19.3.7 Boolean ( . . . ) (`sec-constructor-properties-of-the-global-object-boolean`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-boolean `` | built-in clause | Boolean ( . . . ) | open |
+
+## 19.3.8 DataView ( . . . ) (`sec-constructor-properties-of-the-global-object-dataview`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-dataview `` | built-in clause | DataView ( . . . ) | open |
+
+## 19.3.9 Date ( . . . ) (`sec-constructor-properties-of-the-global-object-date`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-date `` | built-in clause | Date ( . . . ) | open |
+
+## 19.3.10 Error ( . . . ) (`sec-constructor-properties-of-the-global-object-error`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-error `` | built-in clause | Error ( . . . ) | open |
+
+## 19.3.11 EvalError ( . . . ) (`sec-constructor-properties-of-the-global-object-evalerror`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-evalerror `` | built-in clause | EvalError ( . . . ) | open |
+
+## 19.3.12 FinalizationRegistry ( . . . ) (`sec-constructor-properties-of-the-global-object-finalization-registry`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-finalization-registry `` | built-in clause | FinalizationRegistry ( . . . ) | open |
+
+## 19.3.13 Float16Array ( . . . ) (`sec-float16array`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-float16array `` | built-in clause | Float16Array ( . . . ) | open |
+
+## 19.3.14 Float32Array ( . . . ) (`sec-float32array`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-float32array `` | built-in clause | Float32Array ( . . . ) | open |
+
+## 19.3.15 Float64Array ( . . . ) (`sec-float64array`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-float64array `` | built-in clause | Float64Array ( . . . ) | open |
+
+## 19.3.16 Function ( . . . ) (`sec-constructor-properties-of-the-global-object-function`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-function `` | built-in clause | Function ( . . . ) | open |
+
+## 19.3.17 Int8Array ( . . . ) (`sec-int8array`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-int8array `` | built-in clause | Int8Array ( . . . ) | open |
+
+## 19.3.18 Int16Array ( . . . ) (`sec-int16array`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-int16array `` | built-in clause | Int16Array ( . . . ) | open |
+
+## 19.3.19 Int32Array ( . . . ) (`sec-int32array`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-int32array `` | built-in clause | Int32Array ( . . . ) | open |
+
+## 19.3.20 Iterator ( . . . ) (`sec-constructor-properties-of-the-global-object-iterator`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-iterator `` | built-in clause | Iterator ( . . . ) | open |
+
+## 19.3.21 Map ( . . . ) (`sec-map`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-map `` | built-in clause | Map ( . . . ) | open |
+
+## 19.3.22 Number ( . . . ) (`sec-constructor-properties-of-the-global-object-number`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-number `` | built-in clause | Number ( . . . ) | open |
+
+## 19.3.23 Object ( . . . ) (`sec-constructor-properties-of-the-global-object-object`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-object `` | built-in clause | Object ( . . . ) | open |
+
+## 19.3.24 Promise ( . . . ) (`sec-constructor-properties-of-the-global-object-promise`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-promise `` | built-in clause | Promise ( . . . ) | open |
+
+## 19.3.25 Proxy ( . . . ) (`sec-constructor-properties-of-the-global-object-proxy`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-proxy `` | built-in clause | Proxy ( . . . ) | open |
+
+## 19.3.26 RangeError ( . . . ) (`sec-constructor-properties-of-the-global-object-rangeerror`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-rangeerror `` | built-in clause | RangeError ( . . . ) | open |
+
+## 19.3.27 ReferenceError ( . . . ) (`sec-constructor-properties-of-the-global-object-referenceerror`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-referenceerror `` | built-in clause | ReferenceError ( . . . ) | open |
+
+## 19.3.28 RegExp ( . . . ) (`sec-constructor-properties-of-the-global-object-regexp`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-regexp `` | built-in clause | RegExp ( . . . ) | open |
+
+## 19.3.29 Set ( . . . ) (`sec-set`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-set `` | built-in clause | Set ( . . . ) | open |
+
+## 19.3.30 SharedArrayBuffer ( . . . ) (`sec-constructor-properties-of-the-global-object-sharedarraybuffer`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-sharedarraybuffer `` | built-in clause | SharedArrayBuffer ( . . . ) | open |
+
+## 19.3.31 String ( . . . ) (`sec-constructor-properties-of-the-global-object-string`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-string `` | built-in clause | String ( . . . ) | open |
+
+## 19.3.32 Symbol ( . . . ) (`sec-constructor-properties-of-the-global-object-symbol`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-symbol `` | built-in clause | Symbol ( . . . ) | open |
+
+## 19.3.33 SyntaxError ( . . . ) (`sec-constructor-properties-of-the-global-object-syntaxerror`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-syntaxerror `` | built-in clause | SyntaxError ( . . . ) | open |
+
+## 19.3.34 TypeError ( . . . ) (`sec-constructor-properties-of-the-global-object-typeerror`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-typeerror `` | built-in clause | TypeError ( . . . ) | open |
+
+## 19.3.35 Uint8Array ( . . . ) (`sec-uint8array`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-uint8array `` | built-in clause | Uint8Array ( . . . ) | open |
+
+## 19.3.36 Uint8ClampedArray ( . . . ) (`sec-uint8clampedarray`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-uint8clampedarray `` | built-in clause | Uint8ClampedArray ( . . . ) | open |
+
+## 19.3.37 Uint16Array ( . . . ) (`sec-uint16array`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-uint16array `` | built-in clause | Uint16Array ( . . . ) | open |
+
+## 19.3.38 Uint32Array ( . . . ) (`sec-uint32array`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-uint32array `` | built-in clause | Uint32Array ( . . . ) | open |
+
+## 19.3.39 URIError ( . . . ) (`sec-constructor-properties-of-the-global-object-urierror`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-urierror `` | built-in clause | URIError ( . . . ) | open |
+
+## 19.3.40 WeakMap ( . . . ) (`sec-constructor-properties-of-the-global-object-weakmap`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-weakmap `` | built-in clause | WeakMap ( . . . ) | open |
+
+## 19.3.41 WeakRef ( . . . ) (`sec-constructor-properties-of-the-global-object-weakref`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-weakref `` | built-in clause | WeakRef ( . . . ) | open |
+
+## 19.3.42 WeakSet ( . . . ) (`sec-constructor-properties-of-the-global-object-weakset`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-constructor-properties-of-the-global-object-weakset `` | built-in clause | WeakSet ( . . . ) | open |
+
 ## 19.4.1 Atomics (`sec-atomics`)
 
 | Id | Kind | Name | Status |
@@ -5341,6 +5600,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-object.prototype.__lookupSetter__ `` | built-in | Object.prototype.__lookupSetter__ | open |
 
+## 20.1.4 Properties of Object Instances (`sec-properties-of-object-instances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-object-instances `` | built-in clause | Properties of Object Instances | open |
+
 ## 20.2.1.1 Function ( ..._parameterArgs_, _bodyArg_ ) (`sec-function-p1-p2-pn-body`)
 
 | Id | Kind | Name | Status |
@@ -5457,6 +5722,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 | Id | Kind | Name | Status |
 |---|---|---|---|
 | `` sec-thisbooleanvalue `` | abstract operation | ThisBooleanValue | open |
+
+## 20.3.4 Properties of Boolean Instances (`sec-properties-of-boolean-instances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-boolean-instances `` | built-in clause | Properties of Boolean Instances | open |
 
 ## 20.4.1.1 Symbol ( [ _description_ ] ) (`sec-symbol-description`)
 
@@ -5602,6 +5873,18 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-symbol.prototype-%symbol.toprimitive% `` | built-in | Symbol.prototype [ %Symbol.toPrimitive% ] ( _hint_ ) | open |
 
+## 20.4.3.6 Symbol.prototype [ %Symbol.toStringTag% ] (`sec-symbol.prototype-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-symbol.prototype-%symbol.tostringtag% `` | built-in clause | Symbol.prototype [ %Symbol.toStringTag% ] | open |
+
+## 20.4.4 Properties of Symbol Instances (`sec-properties-of-symbol-instances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-symbol-instances `` | built-in clause | Properties of Symbol Instances | open |
+
 ## 20.4.5.1 KeyForSymbol ( _sym_ ) (`sec-keyforsymbol`)
 
 | Id | Kind | Name | Status |
@@ -5644,6 +5927,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-error.prototype.tostring `` | built-in | Error.prototype.toString | open |
 
+## 20.5.4 Properties of Error Instances (`sec-properties-of-error-instances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-error-instances `` | built-in clause | Properties of Error Instances | open |
+
 ## 20.5.6.1.1 _NativeError_ ( _message_ [ , _options_ ] ) (`sec-nativeerror`)
 
 | Id | Kind | Name | Status |
@@ -5674,6 +5963,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-nativeerror.prototype.name `` | built-in | _NativeError_.prototype.name | open |
 
+## 20.5.6.4 Properties of _NativeError_ Instances (`sec-properties-of-nativeerror-instances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-nativeerror-instances `` | built-in clause | Properties of _NativeError_ Instances | open |
+
 ## 20.5.7.1.1 AggregateError ( _errors_, _message_ [ , _options_ ] ) (`sec-aggregate-error`)
 
 | Id | Kind | Name | Status |
@@ -5703,6 +5998,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 | Id | Kind | Name | Status |
 |---|---|---|---|
 | `` sec-aggregate-error.prototype.name `` | built-in | AggregateError.prototype.name | open |
+
+## 20.5.7.4 Properties of AggregateError Instances (`sec-properties-of-aggregate-error-instances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-aggregate-error-instances `` | built-in clause | Properties of AggregateError Instances | open |
 
 ## 20.5.8.1 InstallErrorCause ( _O_, _options_ ) (`sec-installerrorcause`)
 
@@ -5854,6 +6155,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-thisnumbervalue `` | abstract operation | ThisNumberValue | open |
 
+## 21.1.4 Properties of Number Instances (`sec-properties-of-number-instances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-number-instances `` | built-in clause | Properties of Number Instances | open |
+
 ## 21.2.1.1 BigInt ( _value_ ) (`sec-bigint-constructor-number-value`)
 
 | Id | Kind | Name | Status |
@@ -5914,6 +6221,18 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-thisbigintvalue `` | abstract operation | ThisBigIntValue | open |
 
+## 21.2.3.5 BigInt.prototype [ %Symbol.toStringTag% ] (`sec-bigint.prototype-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-bigint.prototype-%symbol.tostringtag% `` | built-in clause | BigInt.prototype [ %Symbol.toStringTag% ] | open |
+
+## 21.2.4 Properties of BigInt Instances (`sec-properties-of-bigint-instances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-bigint-instances `` | built-in clause | Properties of BigInt Instances | open |
+
 ## 21.3.1.1 Math.E (`sec-math.e`)
 
 | Id | Kind | Name | Status |
@@ -5961,6 +6280,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 | Id | Kind | Name | Status |
 |---|---|---|---|
 | `` sec-math.sqrt2 `` | built-in | Math.SQRT2 | open |
+
+## 21.3.1.9 Math [ %Symbol.toStringTag% ] (`sec-math-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-math-%symbol.tostringtag% `` | built-in clause | Math [ %Symbol.toStringTag% ] | open |
 
 ## 21.3.2.1 Math.abs ( _x_ ) (`sec-math.abs`)
 
@@ -6178,6 +6503,18 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-math.trunc `` | built-in | Math.trunc | open |
 
+## 21.4.1.1 Time Values and Time Range (`sec-time-values-and-time-range`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-time-values-and-time-range `` | built-in clause | Time Values and Time Range | open |
+
+## 21.4.1.2 Time-related Constants (`sec-time-related-constants`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-time-related-constants `` | built-in clause | Time-related Constants | open |
+
 ## 21.4.1.3 Day ( _t_ ) (`sec-day`)
 
 | Id | Kind | Name | Status |
@@ -6274,6 +6611,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-getutcepochnanoseconds `` | abstract operation | GetUTCEpochNanoseconds | open |
 
+## 21.4.1.19 Time Zone Identifiers (`sec-time-zone-identifiers`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-time-zone-identifiers `` | built-in clause | Time Zone Identifiers | open |
+
 ## 21.4.1.20 GetNamedTimeZoneEpochNanoseconds ( _timeZoneIdentifier_, _year_, _month_, _day_, _hour_, _minute_, _second_, _millisecond_, _microsecond_, _nanosecond_ ) (`sec-getnamedtimezoneepochnanoseconds`)
 
 | Id | Kind | Name | Status |
@@ -6285,6 +6628,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 | Id | Kind | Name | Status |
 |---|---|---|---|
 | `` sec-getnamedtimezoneoffsetnanoseconds `` | implementation-defined abstract operation | GetNamedTimeZoneOffsetNanoseconds | open |
+
+## 21.4.1.22 Time Zone Identifier Record (`sec-time-zone-identifier-record`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-time-zone-identifier-record `` | built-in clause | Time Zone Identifier Record | open |
 
 ## 21.4.1.23 AvailableNamedTimeZoneIdentifiers ( ) (`sec-availablenamedtimezoneidentifiers`)
 
@@ -6339,6 +6688,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 | Id | Kind | Name | Status |
 |---|---|---|---|
 | `` sec-timeclip `` | abstract operation | TimeClip | open |
+
+## 21.4.1.32.1 Expanded Years (`sec-expanded-years`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-expanded-years `` | built-in clause | Expanded Years | open |
 
 ## 21.4.1.33 Time Zone Offset String Format (`sec-time-zone-offset-strings`)
 
@@ -6713,6 +7068,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-date.prototype-%symbol.toprimitive% `` | built-in | Date.prototype [ %Symbol.toPrimitive% ] ( _hint_ ) | open |
 
+## 21.4.5 Properties of Date Instances (`sec-properties-of-date-instances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-date-instances `` | built-in clause | Properties of Date Instances | open |
+
 ## 22.1.1.1 String ( _value_ ) (`sec-string-constructor-string-value`)
 
 | Id | Kind | Name | Status |
@@ -7007,6 +7368,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-%stringiteratorprototype%.next `` | built-in | %StringIteratorPrototype%.next | open |
 
+## 22.1.5.1.2 %StringIteratorPrototype% [ %Symbol.toStringTag% ] (`sec-%stringiteratorprototype%-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-%stringiteratorprototype%-%symbol.tostringtag% `` | built-in clause | %StringIteratorPrototype% [ %Symbol.toStringTag% ] | open |
+
 ## 22.2.1 Patterns (`sec-patterns`)
 
 | Id | Kind | Name | Status |
@@ -7210,6 +7577,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 | `` sec-patterns:ClassSetReservedPunctuator:13 `` | lexical production | ClassSetReservedPunctuator → one of `&grave;` | open |
 | `` sec-patterns:ClassSetReservedPunctuator:14 `` | lexical production | ClassSetReservedPunctuator → one of `~` | open |
 
+## 22.2.1.1 Static Semantics: Early Errors (`sec-patterns-static-semantics-early-errors`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-patterns-static-semantics-early-errors `` | built-in clause | Static Semantics: Early Errors | open |
+
 ## 22.2.1.2 Static Semantics: CountLeftCapturingParensWithin ( _node_ ) (`sec-countleftcapturingparenswithin`)
 
 | Id | Kind | Name | Status |
@@ -7275,6 +7648,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 | Id | Kind | Name | Status |
 |---|---|---|---|
 | `` sec-regexpidentifiercodepoint `` | sdo | RegExpIdentifierCodePoint | open |
+
+## 22.2.2.1.1 RegExp Records (`sec-regexp-records`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-regexp-records `` | built-in clause | RegExp Records | open |
 
 ## 22.2.2.2 Runtime Semantics: CompilePattern ( _rer_ ) (`sec-compilepattern`)
 
@@ -7747,6 +8126,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-getstringindex `` | abstract operation | GetStringIndex | open |
 
+## 22.2.7.5 Match Records (`sec-match-records`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-match-records `` | built-in clause | Match Records | open |
+
 ## 22.2.7.6 GetMatchString ( _S_, _match_ ) (`sec-getmatchstring`)
 
 | Id | Kind | Name | Status |
@@ -7782,6 +8167,18 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 | Id | Kind | Name | Status |
 |---|---|---|---|
 | `` sec-%regexpstringiteratorprototype%.next `` | built-in | %RegExpStringIteratorPrototype%.next | open |
+
+## 22.2.9.2.2 %RegExpStringIteratorPrototype% [ %Symbol.toStringTag% ] (`sec-%regexpstringiteratorprototype%-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-%regexpstringiteratorprototype%-%symbol.tostringtag% `` | built-in clause | %RegExpStringIteratorPrototype% [ %Symbol.toStringTag% ] | open |
+
+## 22.2.9.2.3 Properties of RegExp String Iterator Instances (`sec-properties-of-regexp-string-iterator-instances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-regexp-string-iterator-instances `` | built-in clause | Properties of RegExp String Iterator Instances | open |
 
 ## 23.1.1.1 Array ( ..._values_ ) (`sec-array`)
 
@@ -8083,6 +8480,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-array.prototype.with `` | built-in | Array.prototype.with | open |
 
+## 23.1.3.40 Array.prototype [ %Symbol.iterator% ] ( ) (`sec-array.prototype-%symbol.iterator%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-array.prototype-%symbol.iterator% `` | built-in clause | Array.prototype [ %Symbol.iterator% ] ( ) | open |
+
 ## 23.1.3.41 Array.prototype [ %Symbol.unscopables% ] (`sec-array.prototype-%symbol.unscopables%`)
 
 | Id | Kind | Name | Status |
@@ -8106,6 +8509,18 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 | Id | Kind | Name | Status |
 |---|---|---|---|
 | `` sec-%arrayiteratorprototype%.next `` | built-in | %ArrayIteratorPrototype%.next | open |
+
+## 23.1.5.2.2 %ArrayIteratorPrototype% [ %Symbol.toStringTag% ] (`sec-%arrayiteratorprototype%-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-%arrayiteratorprototype%-%symbol.tostringtag% `` | built-in clause | %ArrayIteratorPrototype% [ %Symbol.toStringTag% ] | open |
+
+## 23.1.5.2.3 Properties of Array Iterator Instances (`sec-properties-of-array-iterator-instances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-array-iterator-instances `` | built-in clause | Properties of Array Iterator Instances | open |
 
 ## 23.2.1.1 %TypedArray% ( ) (`sec-%typedarray%`)
 
@@ -8365,6 +8780,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-%typedarray%.prototype.with `` | built-in | %TypedArray%.prototype.with | open |
 
+## 23.2.3.37 %TypedArray%.prototype [ %Symbol.iterator% ] ( ) (`sec-%typedarray%.prototype-%symbol.iterator%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-%typedarray%.prototype-%symbol.iterator% `` | built-in clause | %TypedArray%.prototype [ %Symbol.iterator% ] ( ) | open |
+
 ## 23.2.3.38 get %TypedArray%.prototype [ %Symbol.toStringTag% ] (`sec-get-%typedarray%.prototype-%symbol.tostringtag%`)
 
 | Id | Kind | Name | Status |
@@ -8479,6 +8900,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-typedarray.prototype.constructor `` | built-in | _TypedArray_.prototype.constructor | open |
 
+## 23.2.8 Properties of _TypedArray_ Instances (`sec-properties-of-typedarray-instances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-typedarray-instances `` | built-in clause | Properties of _TypedArray_ Instances | open |
+
 ## 24.1.1.1 Map ( [ _iterable_ ] ) (`sec-map-iterable`)
 
 | Id | Kind | Name | Status |
@@ -8575,6 +9002,24 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-map.prototype.values `` | built-in | Map.prototype.values | open |
 
+## 24.1.3.12 Map.prototype [ %Symbol.iterator% ] ( ) (`sec-map.prototype-%symbol.iterator%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-map.prototype-%symbol.iterator% `` | built-in clause | Map.prototype [ %Symbol.iterator% ] ( ) | open |
+
+## 24.1.3.13 Map.prototype [ %Symbol.toStringTag% ] (`sec-map.prototype-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-map.prototype-%symbol.tostringtag% `` | built-in clause | Map.prototype [ %Symbol.toStringTag% ] | open |
+
+## 24.1.4 Properties of Map Instances (`sec-properties-of-map-instances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-map-instances `` | built-in clause | Properties of Map Instances | open |
+
 ## 24.1.5.1 CreateMapIterator ( _map_, _kind_ ) (`sec-createmapiterator`)
 
 | Id | Kind | Name | Status |
@@ -8586,6 +9031,18 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 | Id | Kind | Name | Status |
 |---|---|---|---|
 | `` sec-%mapiteratorprototype%.next `` | built-in | %MapIteratorPrototype%.next | open |
+
+## 24.1.5.2.2 %MapIteratorPrototype% [ %Symbol.toStringTag% ] (`sec-%mapiteratorprototype%-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-%mapiteratorprototype%-%symbol.tostringtag% `` | built-in clause | %MapIteratorPrototype% [ %Symbol.toStringTag% ] | open |
+
+## 24.2.1.1 Set Records (`sec-set-records`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-set-records `` | built-in clause | Set Records | open |
 
 ## 24.2.1.2 GetSetRecord ( _obj_ ) (`sec-getsetrecord`)
 
@@ -8731,6 +9188,24 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-set.prototype.values `` | built-in | Set.prototype.values | open |
 
+## 24.2.4.18 Set.prototype [ %Symbol.iterator% ] ( ) (`sec-set.prototype-%symbol.iterator%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-set.prototype-%symbol.iterator% `` | built-in clause | Set.prototype [ %Symbol.iterator% ] ( ) | open |
+
+## 24.2.4.19 Set.prototype [ %Symbol.toStringTag% ] (`sec-set.prototype-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-set.prototype-%symbol.tostringtag% `` | built-in clause | Set.prototype [ %Symbol.toStringTag% ] | open |
+
+## 24.2.5 Properties of Set Instances (`sec-properties-of-set-instances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-set-instances `` | built-in clause | Properties of Set Instances | open |
+
 ## 24.2.6.1 CreateSetIterator ( _set_, _kind_ ) (`sec-createsetiterator`)
 
 | Id | Kind | Name | Status |
@@ -8742,6 +9217,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 | Id | Kind | Name | Status |
 |---|---|---|---|
 | `` sec-%setiteratorprototype%.next `` | built-in | %SetIteratorPrototype%.next | open |
+
+## 24.2.6.2.2 %SetIteratorPrototype% [ %Symbol.toStringTag% ] (`sec-%setiteratorprototype%-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-%setiteratorprototype%-%symbol.tostringtag% `` | built-in clause | %SetIteratorPrototype% [ %Symbol.toStringTag% ] | open |
 
 ## 24.3.1.1 WeakMap ( [ _iterable_ ] ) (`sec-weakmap-iterable`)
 
@@ -8785,6 +9266,18 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-weakmap.prototype.set `` | built-in | WeakMap.prototype.set | open |
 
+## 24.3.3.6 WeakMap.prototype [ %Symbol.toStringTag% ] (`sec-weakmap.prototype-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-weakmap.prototype-%symbol.tostringtag% `` | built-in clause | WeakMap.prototype [ %Symbol.toStringTag% ] | open |
+
+## 24.3.4 Properties of WeakMap Instances (`sec-properties-of-weakmap-instances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-weakmap-instances `` | built-in clause | Properties of WeakMap Instances | open |
+
 ## 24.4.1.1 WeakSet ( [ _iterable_ ] ) (`sec-weakset-iterable`)
 
 | Id | Kind | Name | Status |
@@ -8821,11 +9314,29 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-weakset.prototype.has `` | built-in | WeakSet.prototype.has | open |
 
+## 24.4.3.5 WeakSet.prototype [ %Symbol.toStringTag% ] (`sec-weakset.prototype-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-weakset.prototype-%symbol.tostringtag% `` | built-in clause | WeakSet.prototype [ %Symbol.toStringTag% ] | open |
+
+## 24.4.4 Properties of WeakSet Instances (`sec-properties-of-weakset-instances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-weakset-instances `` | built-in clause | Properties of WeakSet Instances | open |
+
 ## 24.5.1 CanonicalizeKeyedCollectionKey ( _key_ ) (`sec-canonicalizekeyedcollectionkey`)
 
 | Id | Kind | Name | Status |
 |---|---|---|---|
 | `` sec-canonicalizekeyedcollectionkey `` | abstract operation | CanonicalizeKeyedCollectionKey | open |
+
+## 25.1.2 Fixed-length and Resizable ArrayBuffer Objects (`sec-fixed-length-and-resizable-arraybuffer-objects`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-fixed-length-and-resizable-arraybuffer-objects `` | built-in clause | Fixed-length and Resizable ArrayBuffer Objects | open |
 
 ## 25.1.3.1 AllocateArrayBuffer ( _constructor_, _byteLength_ [ , _maxByteLength_ ] ) (`sec-allocatearraybuffer`)
 
@@ -9019,6 +9530,30 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-arraybuffer.prototype.transfertofixedlength `` | built-in | ArrayBuffer.prototype.transferToFixedLength | open |
 
+## 25.1.6.10 ArrayBuffer.prototype [ %Symbol.toStringTag% ] (`sec-arraybuffer.prototype-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-arraybuffer.prototype-%symbol.tostringtag% `` | built-in clause | ArrayBuffer.prototype [ %Symbol.toStringTag% ] | open |
+
+## 25.1.7 Properties of ArrayBuffer Instances (`sec-properties-of-the-arraybuffer-instances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-the-arraybuffer-instances `` | built-in clause | Properties of ArrayBuffer Instances | open |
+
+## 25.1.8 Resizable ArrayBuffer Guidelines (`sec-resizable-arraybuffer-guidelines`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-resizable-arraybuffer-guidelines `` | built-in clause | Resizable ArrayBuffer Guidelines | open |
+
+## 25.2.1 Fixed-length and Growable SharedArrayBuffer Objects (`sec-fixed-length-and-growable-sharedarraybuffer-objects`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-fixed-length-and-growable-sharedarraybuffer-objects `` | built-in clause | Fixed-length and Growable SharedArrayBuffer Objects | open |
+
 ## 25.2.2.1 AllocateSharedArrayBuffer ( _constructor_, _byteLength_ [ , _maxByteLength_ ] ) (`sec-allocatesharedarraybuffer`)
 
 | Id | Kind | Name | Status |
@@ -9090,6 +9625,30 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 | Id | Kind | Name | Status |
 |---|---|---|---|
 | `` sec-sharedarraybuffer.prototype.slice `` | built-in | SharedArrayBuffer.prototype.slice | open |
+
+## 25.2.5.7 SharedArrayBuffer.prototype [ %Symbol.toStringTag% ] (`sec-sharedarraybuffer.prototype-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-sharedarraybuffer.prototype-%symbol.tostringtag% `` | built-in clause | SharedArrayBuffer.prototype [ %Symbol.toStringTag% ] | open |
+
+## 25.2.6 Properties of SharedArrayBuffer Instances (`sec-properties-of-the-sharedarraybuffer-instances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-the-sharedarraybuffer-instances `` | built-in clause | Properties of SharedArrayBuffer Instances | open |
+
+## 25.2.7 Growable SharedArrayBuffer Guidelines (`sec-growable-sharedarraybuffer-guidelines`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-growable-sharedarraybuffer-guidelines `` | built-in clause | Growable SharedArrayBuffer Guidelines | open |
+
+## 25.3.1.1 DataView With Buffer Witness Records (`sec-dataview-with-buffer-witness-records`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-dataview-with-buffer-witness-records `` | built-in clause | DataView With Buffer Witness Records | open |
 
 ## 25.3.1.2 MakeDataViewWithBufferWitnessRecord ( _obj_, _order_ ) (`sec-makedataviewwithbufferwitnessrecord`)
 
@@ -9289,6 +9848,30 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-dataview.prototype.setuint32 `` | built-in | DataView.prototype.setUint32 | open |
 
+## 25.3.4.27 DataView.prototype [ %Symbol.toStringTag% ] (`sec-dataview.prototype-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-dataview.prototype-%symbol.tostringtag% `` | built-in clause | DataView.prototype [ %Symbol.toStringTag% ] | open |
+
+## 25.3.5 Properties of DataView Instances (`sec-properties-of-dataview-instances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-dataview-instances `` | built-in clause | Properties of DataView Instances | open |
+
+## 25.4.1 Waiter Record (`sec-waiter-record`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-waiter-record `` | built-in clause | Waiter Record | open |
+
+## 25.4.2 WaiterList Records (`sec-waiterlist-records`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-waiterlist-records `` | built-in clause | WaiterList Records | open |
+
 ## 25.4.3.1 ValidateIntegerTypedArray ( _typedArray_, _waitable_ ) (`sec-validateintegertypedarray`)
 
 | Id | Kind | Name | Status |
@@ -9481,6 +10064,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-atomics.xor `` | built-in | Atomics.xor | open |
 
+## 25.4.17 Atomics [ %Symbol.toStringTag% ] (`sec-atomics-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-atomics-%symbol.tostringtag% `` | built-in clause | Atomics [ %Symbol.toStringTag% ] | open |
+
 ## 25.5.1 JSON.parse ( _text_ [ , _reviver_ ] ) (`sec-json.parse`)
 
 | Id | Kind | Name | Status |
@@ -9504,6 +10093,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 | Id | Kind | Name | Status |
 |---|---|---|---|
 | `` sec-json.stringify `` | built-in | JSON.stringify | open |
+
+## 25.5.2.1 JSON Serialization Record (`sec-json-serialization-record`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-json-serialization-record `` | built-in clause | JSON Serialization Record | open |
 
 ## 25.5.2.2 SerializeJSONProperty ( _state_, _key_, _holder_ ) (`sec-serializejsonproperty`)
 
@@ -9535,6 +10130,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-serializejsonarray `` | abstract operation | SerializeJSONArray | open |
 
+## 25.5.3 JSON [ %Symbol.toStringTag% ] (`sec-json-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-json-%symbol.tostringtag% `` | built-in clause | JSON [ %Symbol.toStringTag% ] | open |
+
 ## 26.1.1.1 WeakRef ( _target_ ) (`sec-weak-ref-target`)
 
 | Id | Kind | Name | Status |
@@ -9559,11 +10160,23 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-weak-ref.prototype.deref `` | built-in | WeakRef.prototype.deref | open |
 
+## 26.1.3.3 WeakRef.prototype [ %Symbol.toStringTag% ] (`sec-weak-ref.prototype-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-weak-ref.prototype-%symbol.tostringtag% `` | built-in clause | WeakRef.prototype [ %Symbol.toStringTag% ] | open |
+
 ## 26.1.4.1 WeakRefDeref ( _weakRef_ ) (`sec-weakrefderef`)
 
 | Id | Kind | Name | Status |
 |---|---|---|---|
 | `` sec-weakrefderef `` | abstract operation | WeakRefDeref | open |
+
+## 26.1.5 Properties of WeakRef Instances (`sec-properties-of-weak-ref-instances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-weak-ref-instances `` | built-in clause | Properties of WeakRef Instances | open |
 
 ## 26.2.1.1 FinalizationRegistry ( _cleanupCallback_ ) (`sec-finalization-registry-cleanup-callback`)
 
@@ -9595,6 +10208,48 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-finalization-registry.prototype.unregister `` | built-in | FinalizationRegistry.prototype.unregister | open |
 
+## 26.2.3.4 FinalizationRegistry.prototype [ %Symbol.toStringTag% ] (`sec-finalization-registry.prototype-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-finalization-registry.prototype-%symbol.tostringtag% `` | built-in clause | FinalizationRegistry.prototype [ %Symbol.toStringTag% ] | open |
+
+## 26.2.4 Properties of FinalizationRegistry Instances (`sec-properties-of-finalization-registry-instances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-finalization-registry-instances `` | built-in clause | Properties of FinalizationRegistry Instances | open |
+
+## 27.1.1.1 The Iterable Interface (`sec-iterable-interface`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-iterable-interface `` | built-in clause | The Iterable Interface | open |
+
+## 27.1.1.2 The Iterator Interface (`sec-iterator-interface`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-iterator-interface `` | built-in clause | The Iterator Interface | open |
+
+## 27.1.1.3 The Async Iterable Interface (`sec-asynciterable-interface`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-asynciterable-interface `` | built-in clause | The Async Iterable Interface | open |
+
+## 27.1.1.4 The Async Iterator Interface (`sec-asynciterator-interface`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-asynciterator-interface `` | built-in clause | The Async Iterator Interface | open |
+
+## 27.1.1.5 The IteratorResult Interface (`sec-iteratorresult-interface`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-iteratorresult-interface `` | built-in clause | The IteratorResult Interface | open |
+
 ## 27.1.2.1.1 %IteratorHelperPrototype%.next ( ) (`sec-%iteratorhelperprototype%.next`)
 
 | Id | Kind | Name | Status |
@@ -9606,6 +10261,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 | Id | Kind | Name | Status |
 |---|---|---|---|
 | `` sec-%iteratorhelperprototype%.return `` | built-in | %IteratorHelperPrototype%.return | open |
+
+## 27.1.2.1.3 %IteratorHelperPrototype% [ %Symbol.toStringTag% ] (`sec-%iteratorhelperprototype%-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-%iteratorhelperprototype%-%symbol.tostringtag% `` | built-in clause | %IteratorHelperPrototype% [ %Symbol.toStringTag% ] | open |
 
 ## 27.1.3.1.1 Iterator ( ) (`sec-iterator`)
 
@@ -9763,6 +10424,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-%asyncfromsynciteratorprototype%.throw `` | built-in | %AsyncFromSyncIteratorPrototype%.throw | open |
 
+## 27.1.6.3 Properties of Async-from-Sync Iterator Instances (`sec-properties-of-async-from-sync-iterator-instances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-async-from-sync-iterator-instances `` | built-in clause | Properties of Async-from-Sync Iterator Instances | open |
+
 ## 27.1.6.4 AsyncFromSyncIteratorContinuation ( _result_, _promiseCapability_, _syncIteratorRecord_, _closeOnRejection_ ) (`sec-asyncfromsynciteratorcontinuation`)
 
 | Id | Kind | Name | Status |
@@ -9774,6 +10441,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 | Id | Kind | Name | Status |
 |---|---|---|---|
 | `` sec-ifabruptrejectpromise `` | abstract operation | IfAbruptRejectPromise | open |
+
+## 27.2.1.2 PromiseReaction Records (`sec-promisereaction-records`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-promisereaction-records `` | built-in clause | PromiseReaction Records | open |
 
 ## 27.2.1.3 CreateResolvingFunctions ( _promise_ ) (`sec-createresolvingfunctions`)
 
@@ -9997,6 +10670,18 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-performpromisethen `` | abstract operation | PerformPromiseThen | open |
 
+## 27.2.5.5 Promise.prototype [ %Symbol.toStringTag% ] (`sec-promise.prototype-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-promise.prototype-%symbol.tostringtag% `` | built-in clause | Promise.prototype [ %Symbol.toStringTag% ] | open |
+
+## 27.2.6 Properties of Promise Instances (`sec-properties-of-promise-instances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-promise-instances `` | built-in clause | Properties of Promise Instances | open |
+
 ## 27.3.1.1 GeneratorFunction ( ..._parameterArgs_, _bodyArg_ ) (`sec-generatorfunction`)
 
 | Id | Kind | Name | Status |
@@ -10020,6 +10705,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 | Id | Kind | Name | Status |
 |---|---|---|---|
 | `` sec-generatorfunction.prototype.prototype `` | built-in | GeneratorFunction.prototype.prototype | open |
+
+## 27.3.3.3 GeneratorFunction.prototype [ %Symbol.toStringTag% ] (`sec-generatorfunction.prototype-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-generatorfunction.prototype-%symbol.tostringtag% `` | built-in clause | GeneratorFunction.prototype [ %Symbol.toStringTag% ] | open |
 
 ## 27.3.4.1 length (`sec-generatorfunction-instances-length`)
 
@@ -10063,6 +10754,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 |---|---|---|---|
 | `` sec-asyncgeneratorfunction-prototype-prototype `` | built-in | AsyncGeneratorFunction.prototype.prototype | open |
 
+## 27.4.3.3 AsyncGeneratorFunction.prototype [ %Symbol.toStringTag% ] (`sec-asyncgeneratorfunction-prototype-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-asyncgeneratorfunction-prototype-%symbol.tostringtag% `` | built-in clause | AsyncGeneratorFunction.prototype [ %Symbol.toStringTag% ] | open |
+
 ## 27.4.4.1 length (`sec-asyncgeneratorfunction-instance-length`)
 
 | Id | Kind | Name | Status |
@@ -10104,6 +10801,18 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 | Id | Kind | Name | Status |
 |---|---|---|---|
 | `` sec-generator.prototype.throw `` | built-in | %GeneratorPrototype%.throw | open |
+
+## 27.5.1.5 %GeneratorPrototype% [ %Symbol.toStringTag% ] (`sec-generator.prototype-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-generator.prototype-%symbol.tostringtag% `` | built-in clause | %GeneratorPrototype% [ %Symbol.toStringTag% ] | open |
+
+## 27.5.2 Properties of Generator Instances (`sec-properties-of-generator-instances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-generator-instances `` | built-in clause | Properties of Generator Instances | open |
 
 ## 27.5.3.1 GeneratorStart ( _generator_, _generatorBody_ ) (`sec-generatorstart`)
 
@@ -10176,6 +10885,24 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 | Id | Kind | Name | Status |
 |---|---|---|---|
 | `` sec-asyncgenerator-prototype-throw `` | built-in | %AsyncGeneratorPrototype%.throw | open |
+
+## 27.6.1.5 %AsyncGeneratorPrototype% [ %Symbol.toStringTag% ] (`sec-asyncgenerator-prototype-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-asyncgenerator-prototype-%symbol.tostringtag% `` | built-in clause | %AsyncGeneratorPrototype% [ %Symbol.toStringTag% ] | open |
+
+## 27.6.2 Properties of AsyncGenerator Instances (`sec-properties-of-asyncgenerator-intances`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-properties-of-asyncgenerator-intances `` | built-in clause | Properties of AsyncGenerator Instances | open |
+
+## 27.6.3.1 AsyncGeneratorRequest Records (`sec-asyncgeneratorrequest-records`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-asyncgeneratorrequest-records `` | built-in clause | AsyncGeneratorRequest Records | open |
 
 ## 27.6.3.2 AsyncGeneratorStart ( _generator_, _generatorBody_ ) (`sec-asyncgeneratorstart`)
 
@@ -10254,6 +10981,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 | Id | Kind | Name | Status |
 |---|---|---|---|
 | `` sec-async-function-prototype-properties-constructor `` | built-in | AsyncFunction.prototype.constructor | open |
+
+## 27.7.3.2 AsyncFunction.prototype [ %Symbol.toStringTag% ] (`sec-async-function-prototype-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-async-function-prototype-%symbol.tostringtag% `` | built-in clause | AsyncFunction.prototype [ %Symbol.toStringTag% ] | open |
 
 ## 27.7.4.1 length (`sec-async-function-instances-length`)
 
@@ -10362,6 +11095,12 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 | Id | Kind | Name | Status |
 |---|---|---|---|
 | `` sec-reflect.setprototypeof `` | built-in | Reflect.setPrototypeOf | open |
+
+## 28.1.14 Reflect [ %Symbol.toStringTag% ] (`sec-reflect-%symbol.tostringtag%`)
+
+| Id | Kind | Name | Status |
+|---|---|---|---|
+| `` sec-reflect-%symbol.tostringtag% `` | built-in clause | Reflect [ %Symbol.toStringTag% ] | open |
 
 ## 28.2.1.1 Proxy ( _target_, _handler_ ) (`sec-proxy-target-handler`)
 
@@ -10804,131 +11543,3 @@ Annex A (`sec-grammar-summary`) lists 376 nonterminals, all defined; defined in 
 | Id | Kind | Name | Status |
 |---|---|---|---|
 | `` sec-web-compat-host-ensure-can-add-private-field `` | normative annex change | Non-default behaviour in HostEnsureCanAddPrivateElement | open |
-
-## Leaf clauses in the built-in scope whose heading ecmarkup rejects, without steps
-
-| Section | Id | Title |
-|---|---|---|
-| 14.7.5.10.3 | `sec-properties-of-for-in-iterator-instances` | Properties of For-In Iterator Instances |
-| 19.3.1 | `sec-constructor-properties-of-the-global-object-aggregate-error` | AggregateError ( . . . ) |
-| 19.3.2 | `sec-constructor-properties-of-the-global-object-array` | Array ( . . . ) |
-| 19.3.3 | `sec-constructor-properties-of-the-global-object-arraybuffer` | ArrayBuffer ( . . . ) |
-| 19.3.4 | `sec-constructor-properties-of-the-global-object-bigint` | BigInt ( . . . ) |
-| 19.3.5 | `sec-constructor-properties-of-the-global-object-bigint64array` | BigInt64Array ( . . . ) |
-| 19.3.6 | `sec-constructor-properties-of-the-global-object-biguint64array` | BigUint64Array ( . . . ) |
-| 19.3.7 | `sec-constructor-properties-of-the-global-object-boolean` | Boolean ( . . . ) |
-| 19.3.8 | `sec-constructor-properties-of-the-global-object-dataview` | DataView ( . . . ) |
-| 19.3.9 | `sec-constructor-properties-of-the-global-object-date` | Date ( . . . ) |
-| 19.3.10 | `sec-constructor-properties-of-the-global-object-error` | Error ( . . . ) |
-| 19.3.11 | `sec-constructor-properties-of-the-global-object-evalerror` | EvalError ( . . . ) |
-| 19.3.12 | `sec-constructor-properties-of-the-global-object-finalization-registry` | FinalizationRegistry ( . . . ) |
-| 19.3.13 | `sec-float16array` | Float16Array ( . . . ) |
-| 19.3.14 | `sec-float32array` | Float32Array ( . . . ) |
-| 19.3.15 | `sec-float64array` | Float64Array ( . . . ) |
-| 19.3.16 | `sec-constructor-properties-of-the-global-object-function` | Function ( . . . ) |
-| 19.3.17 | `sec-int8array` | Int8Array ( . . . ) |
-| 19.3.18 | `sec-int16array` | Int16Array ( . . . ) |
-| 19.3.19 | `sec-int32array` | Int32Array ( . . . ) |
-| 19.3.20 | `sec-constructor-properties-of-the-global-object-iterator` | Iterator ( . . . ) |
-| 19.3.21 | `sec-map` | Map ( . . . ) |
-| 19.3.22 | `sec-constructor-properties-of-the-global-object-number` | Number ( . . . ) |
-| 19.3.23 | `sec-constructor-properties-of-the-global-object-object` | Object ( . . . ) |
-| 19.3.24 | `sec-constructor-properties-of-the-global-object-promise` | Promise ( . . . ) |
-| 19.3.25 | `sec-constructor-properties-of-the-global-object-proxy` | Proxy ( . . . ) |
-| 19.3.26 | `sec-constructor-properties-of-the-global-object-rangeerror` | RangeError ( . . . ) |
-| 19.3.27 | `sec-constructor-properties-of-the-global-object-referenceerror` | ReferenceError ( . . . ) |
-| 19.3.28 | `sec-constructor-properties-of-the-global-object-regexp` | RegExp ( . . . ) |
-| 19.3.29 | `sec-set` | Set ( . . . ) |
-| 19.3.30 | `sec-constructor-properties-of-the-global-object-sharedarraybuffer` | SharedArrayBuffer ( . . . ) |
-| 19.3.31 | `sec-constructor-properties-of-the-global-object-string` | String ( . . . ) |
-| 19.3.32 | `sec-constructor-properties-of-the-global-object-symbol` | Symbol ( . . . ) |
-| 19.3.33 | `sec-constructor-properties-of-the-global-object-syntaxerror` | SyntaxError ( . . . ) |
-| 19.3.34 | `sec-constructor-properties-of-the-global-object-typeerror` | TypeError ( . . . ) |
-| 19.3.35 | `sec-uint8array` | Uint8Array ( . . . ) |
-| 19.3.36 | `sec-uint8clampedarray` | Uint8ClampedArray ( . . . ) |
-| 19.3.37 | `sec-uint16array` | Uint16Array ( . . . ) |
-| 19.3.38 | `sec-uint32array` | Uint32Array ( . . . ) |
-| 19.3.39 | `sec-constructor-properties-of-the-global-object-urierror` | URIError ( . . . ) |
-| 19.3.40 | `sec-constructor-properties-of-the-global-object-weakmap` | WeakMap ( . . . ) |
-| 19.3.41 | `sec-constructor-properties-of-the-global-object-weakref` | WeakRef ( . . . ) |
-| 19.3.42 | `sec-constructor-properties-of-the-global-object-weakset` | WeakSet ( . . . ) |
-| 20.1.4 | `sec-properties-of-object-instances` | Properties of Object Instances |
-| 20.3.4 | `sec-properties-of-boolean-instances` | Properties of Boolean Instances |
-| 20.4.3.6 | `sec-symbol.prototype-%symbol.tostringtag%` | Symbol.prototype [ %Symbol.toStringTag% ] |
-| 20.4.4 | `sec-properties-of-symbol-instances` | Properties of Symbol Instances |
-| 20.5.4 | `sec-properties-of-error-instances` | Properties of Error Instances |
-| 20.5.6.4 | `sec-properties-of-nativeerror-instances` | Properties of _NativeError_ Instances |
-| 20.5.7.4 | `sec-properties-of-aggregate-error-instances` | Properties of AggregateError Instances |
-| 21.1.4 | `sec-properties-of-number-instances` | Properties of Number Instances |
-| 21.2.3.5 | `sec-bigint.prototype-%symbol.tostringtag%` | BigInt.prototype [ %Symbol.toStringTag% ] |
-| 21.2.4 | `sec-properties-of-bigint-instances` | Properties of BigInt Instances |
-| 21.3.1.9 | `sec-math-%symbol.tostringtag%` | Math [ %Symbol.toStringTag% ] |
-| 21.4.1.1 | `sec-time-values-and-time-range` | Time Values and Time Range |
-| 21.4.1.2 | `sec-time-related-constants` | Time-related Constants |
-| 21.4.1.19 | `sec-time-zone-identifiers` | Time Zone Identifiers |
-| 21.4.1.22 | `sec-time-zone-identifier-record` | Time Zone Identifier Record |
-| 21.4.1.32.1 | `sec-expanded-years` | Expanded Years |
-| 21.4.5 | `sec-properties-of-date-instances` | Properties of Date Instances |
-| 22.1.5.1.2 | `sec-%stringiteratorprototype%-%symbol.tostringtag%` | %StringIteratorPrototype% [ %Symbol.toStringTag% ] |
-| 22.2.1.1 | `sec-patterns-static-semantics-early-errors` | Static Semantics: Early Errors |
-| 22.2.2.1.1 | `sec-regexp-records` | RegExp Records |
-| 22.2.7.5 | `sec-match-records` | Match Records |
-| 22.2.9.2.2 | `sec-%regexpstringiteratorprototype%-%symbol.tostringtag%` | %RegExpStringIteratorPrototype% [ %Symbol.toStringTag% ] |
-| 22.2.9.2.3 | `sec-properties-of-regexp-string-iterator-instances` | Properties of RegExp String Iterator Instances |
-| 23.1.3.40 | `sec-array.prototype-%symbol.iterator%` | Array.prototype [ %Symbol.iterator% ] ( ) |
-| 23.1.5.2.2 | `sec-%arrayiteratorprototype%-%symbol.tostringtag%` | %ArrayIteratorPrototype% [ %Symbol.toStringTag% ] |
-| 23.1.5.2.3 | `sec-properties-of-array-iterator-instances` | Properties of Array Iterator Instances |
-| 23.2.3.37 | `sec-%typedarray%.prototype-%symbol.iterator%` | %TypedArray%.prototype [ %Symbol.iterator% ] ( ) |
-| 23.2.8 | `sec-properties-of-typedarray-instances` | Properties of _TypedArray_ Instances |
-| 24.1.3.12 | `sec-map.prototype-%symbol.iterator%` | Map.prototype [ %Symbol.iterator% ] ( ) |
-| 24.1.3.13 | `sec-map.prototype-%symbol.tostringtag%` | Map.prototype [ %Symbol.toStringTag% ] |
-| 24.1.4 | `sec-properties-of-map-instances` | Properties of Map Instances |
-| 24.1.5.2.2 | `sec-%mapiteratorprototype%-%symbol.tostringtag%` | %MapIteratorPrototype% [ %Symbol.toStringTag% ] |
-| 24.2.1.1 | `sec-set-records` | Set Records |
-| 24.2.4.18 | `sec-set.prototype-%symbol.iterator%` | Set.prototype [ %Symbol.iterator% ] ( ) |
-| 24.2.4.19 | `sec-set.prototype-%symbol.tostringtag%` | Set.prototype [ %Symbol.toStringTag% ] |
-| 24.2.5 | `sec-properties-of-set-instances` | Properties of Set Instances |
-| 24.2.6.2.2 | `sec-%setiteratorprototype%-%symbol.tostringtag%` | %SetIteratorPrototype% [ %Symbol.toStringTag% ] |
-| 24.3.3.6 | `sec-weakmap.prototype-%symbol.tostringtag%` | WeakMap.prototype [ %Symbol.toStringTag% ] |
-| 24.3.4 | `sec-properties-of-weakmap-instances` | Properties of WeakMap Instances |
-| 24.4.3.5 | `sec-weakset.prototype-%symbol.tostringtag%` | WeakSet.prototype [ %Symbol.toStringTag% ] |
-| 24.4.4 | `sec-properties-of-weakset-instances` | Properties of WeakSet Instances |
-| 25.1.2 | `sec-fixed-length-and-resizable-arraybuffer-objects` | Fixed-length and Resizable ArrayBuffer Objects |
-| 25.1.6.10 | `sec-arraybuffer.prototype-%symbol.tostringtag%` | ArrayBuffer.prototype [ %Symbol.toStringTag% ] |
-| 25.1.7 | `sec-properties-of-the-arraybuffer-instances` | Properties of ArrayBuffer Instances |
-| 25.1.8 | `sec-resizable-arraybuffer-guidelines` | Resizable ArrayBuffer Guidelines |
-| 25.2.1 | `sec-fixed-length-and-growable-sharedarraybuffer-objects` | Fixed-length and Growable SharedArrayBuffer Objects |
-| 25.2.5.7 | `sec-sharedarraybuffer.prototype-%symbol.tostringtag%` | SharedArrayBuffer.prototype [ %Symbol.toStringTag% ] |
-| 25.2.6 | `sec-properties-of-the-sharedarraybuffer-instances` | Properties of SharedArrayBuffer Instances |
-| 25.2.7 | `sec-growable-sharedarraybuffer-guidelines` | Growable SharedArrayBuffer Guidelines |
-| 25.3.1.1 | `sec-dataview-with-buffer-witness-records` | DataView With Buffer Witness Records |
-| 25.3.4.27 | `sec-dataview.prototype-%symbol.tostringtag%` | DataView.prototype [ %Symbol.toStringTag% ] |
-| 25.3.5 | `sec-properties-of-dataview-instances` | Properties of DataView Instances |
-| 25.4.1 | `sec-waiter-record` | Waiter Record |
-| 25.4.2 | `sec-waiterlist-records` | WaiterList Records |
-| 25.4.17 | `sec-atomics-%symbol.tostringtag%` | Atomics [ %Symbol.toStringTag% ] |
-| 25.5.2.1 | `sec-json-serialization-record` | JSON Serialization Record |
-| 25.5.3 | `sec-json-%symbol.tostringtag%` | JSON [ %Symbol.toStringTag% ] |
-| 26.1.3.3 | `sec-weak-ref.prototype-%symbol.tostringtag%` | WeakRef.prototype [ %Symbol.toStringTag% ] |
-| 26.1.5 | `sec-properties-of-weak-ref-instances` | Properties of WeakRef Instances |
-| 26.2.3.4 | `sec-finalization-registry.prototype-%symbol.tostringtag%` | FinalizationRegistry.prototype [ %Symbol.toStringTag% ] |
-| 26.2.4 | `sec-properties-of-finalization-registry-instances` | Properties of FinalizationRegistry Instances |
-| 27.1.1.1 | `sec-iterable-interface` | The Iterable Interface |
-| 27.1.1.2 | `sec-iterator-interface` | The Iterator Interface |
-| 27.1.1.3 | `sec-asynciterable-interface` | The Async Iterable Interface |
-| 27.1.1.4 | `sec-asynciterator-interface` | The Async Iterator Interface |
-| 27.1.1.5 | `sec-iteratorresult-interface` | The IteratorResult Interface |
-| 27.1.2.1.3 | `sec-%iteratorhelperprototype%-%symbol.tostringtag%` | %IteratorHelperPrototype% [ %Symbol.toStringTag% ] |
-| 27.1.6.3 | `sec-properties-of-async-from-sync-iterator-instances` | Properties of Async-from-Sync Iterator Instances |
-| 27.2.1.2 | `sec-promisereaction-records` | PromiseReaction Records |
-| 27.2.5.5 | `sec-promise.prototype-%symbol.tostringtag%` | Promise.prototype [ %Symbol.toStringTag% ] |
-| 27.2.6 | `sec-properties-of-promise-instances` | Properties of Promise Instances |
-| 27.3.3.3 | `sec-generatorfunction.prototype-%symbol.tostringtag%` | GeneratorFunction.prototype [ %Symbol.toStringTag% ] |
-| 27.4.3.3 | `sec-asyncgeneratorfunction-prototype-%symbol.tostringtag%` | AsyncGeneratorFunction.prototype [ %Symbol.toStringTag% ] |
-| 27.5.1.5 | `sec-generator.prototype-%symbol.tostringtag%` | %GeneratorPrototype% [ %Symbol.toStringTag% ] |
-| 27.5.2 | `sec-properties-of-generator-instances` | Properties of Generator Instances |
-| 27.6.1.5 | `sec-asyncgenerator-prototype-%symbol.tostringtag%` | %AsyncGeneratorPrototype% [ %Symbol.toStringTag% ] |
-| 27.6.2 | `sec-properties-of-asyncgenerator-intances` | Properties of AsyncGenerator Instances |
-| 27.6.3.1 | `sec-asyncgeneratorrequest-records` | AsyncGeneratorRequest Records |
-| 27.7.3.2 | `sec-async-function-prototype-%symbol.tostringtag%` | AsyncFunction.prototype [ %Symbol.toStringTag% ] |
-| 28.1.14 | `sec-reflect-%symbol.tostringtag%` | Reflect [ %Symbol.toStringTag% ] |

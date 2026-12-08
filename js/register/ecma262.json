@@ -34,628 +34,13 @@
     "NativeFunctionAccessor"
    ]
   },
-  "headingsEcmarkupRejects": [
-   {
-    "id": "sec-properties-of-for-in-iterator-instances",
-    "section": "14.7.5.10.3",
-    "title": "Properties of For-In Iterator Instances"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-aggregate-error",
-    "section": "19.3.1",
-    "title": "AggregateError ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-array",
-    "section": "19.3.2",
-    "title": "Array ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-arraybuffer",
-    "section": "19.3.3",
-    "title": "ArrayBuffer ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-bigint",
-    "section": "19.3.4",
-    "title": "BigInt ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-bigint64array",
-    "section": "19.3.5",
-    "title": "BigInt64Array ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-biguint64array",
-    "section": "19.3.6",
-    "title": "BigUint64Array ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-boolean",
-    "section": "19.3.7",
-    "title": "Boolean ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-dataview",
-    "section": "19.3.8",
-    "title": "DataView ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-date",
-    "section": "19.3.9",
-    "title": "Date ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-error",
-    "section": "19.3.10",
-    "title": "Error ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-evalerror",
-    "section": "19.3.11",
-    "title": "EvalError ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-finalization-registry",
-    "section": "19.3.12",
-    "title": "FinalizationRegistry ( . . . )"
-   },
-   {
-    "id": "sec-float16array",
-    "section": "19.3.13",
-    "title": "Float16Array ( . . . )"
-   },
-   {
-    "id": "sec-float32array",
-    "section": "19.3.14",
-    "title": "Float32Array ( . . . )"
-   },
-   {
-    "id": "sec-float64array",
-    "section": "19.3.15",
-    "title": "Float64Array ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-function",
-    "section": "19.3.16",
-    "title": "Function ( . . . )"
-   },
-   {
-    "id": "sec-int8array",
-    "section": "19.3.17",
-    "title": "Int8Array ( . . . )"
-   },
-   {
-    "id": "sec-int16array",
-    "section": "19.3.18",
-    "title": "Int16Array ( . . . )"
-   },
-   {
-    "id": "sec-int32array",
-    "section": "19.3.19",
-    "title": "Int32Array ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-iterator",
-    "section": "19.3.20",
-    "title": "Iterator ( . . . )"
-   },
-   {
-    "id": "sec-map",
-    "section": "19.3.21",
-    "title": "Map ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-number",
-    "section": "19.3.22",
-    "title": "Number ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-object",
-    "section": "19.3.23",
-    "title": "Object ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-promise",
-    "section": "19.3.24",
-    "title": "Promise ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-proxy",
-    "section": "19.3.25",
-    "title": "Proxy ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-rangeerror",
-    "section": "19.3.26",
-    "title": "RangeError ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-referenceerror",
-    "section": "19.3.27",
-    "title": "ReferenceError ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-regexp",
-    "section": "19.3.28",
-    "title": "RegExp ( . . . )"
-   },
-   {
-    "id": "sec-set",
-    "section": "19.3.29",
-    "title": "Set ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-sharedarraybuffer",
-    "section": "19.3.30",
-    "title": "SharedArrayBuffer ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-string",
-    "section": "19.3.31",
-    "title": "String ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-symbol",
-    "section": "19.3.32",
-    "title": "Symbol ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-syntaxerror",
-    "section": "19.3.33",
-    "title": "SyntaxError ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-typeerror",
-    "section": "19.3.34",
-    "title": "TypeError ( . . . )"
-   },
-   {
-    "id": "sec-uint8array",
-    "section": "19.3.35",
-    "title": "Uint8Array ( . . . )"
-   },
-   {
-    "id": "sec-uint8clampedarray",
-    "section": "19.3.36",
-    "title": "Uint8ClampedArray ( . . . )"
-   },
-   {
-    "id": "sec-uint16array",
-    "section": "19.3.37",
-    "title": "Uint16Array ( . . . )"
-   },
-   {
-    "id": "sec-uint32array",
-    "section": "19.3.38",
-    "title": "Uint32Array ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-urierror",
-    "section": "19.3.39",
-    "title": "URIError ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-weakmap",
-    "section": "19.3.40",
-    "title": "WeakMap ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-weakref",
-    "section": "19.3.41",
-    "title": "WeakRef ( . . . )"
-   },
-   {
-    "id": "sec-constructor-properties-of-the-global-object-weakset",
-    "section": "19.3.42",
-    "title": "WeakSet ( . . . )"
-   },
-   {
-    "id": "sec-properties-of-object-instances",
-    "section": "20.1.4",
-    "title": "Properties of Object Instances"
-   },
-   {
-    "id": "sec-properties-of-boolean-instances",
-    "section": "20.3.4",
-    "title": "Properties of Boolean Instances"
-   },
-   {
-    "id": "sec-symbol.prototype-%symbol.tostringtag%",
-    "section": "20.4.3.6",
-    "title": "Symbol.prototype [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-properties-of-symbol-instances",
-    "section": "20.4.4",
-    "title": "Properties of Symbol Instances"
-   },
-   {
-    "id": "sec-properties-of-error-instances",
-    "section": "20.5.4",
-    "title": "Properties of Error Instances"
-   },
-   {
-    "id": "sec-properties-of-nativeerror-instances",
-    "section": "20.5.6.4",
-    "title": "Properties of _NativeError_ Instances"
-   },
-   {
-    "id": "sec-properties-of-aggregate-error-instances",
-    "section": "20.5.7.4",
-    "title": "Properties of AggregateError Instances"
-   },
-   {
-    "id": "sec-properties-of-number-instances",
-    "section": "21.1.4",
-    "title": "Properties of Number Instances"
-   },
-   {
-    "id": "sec-bigint.prototype-%symbol.tostringtag%",
-    "section": "21.2.3.5",
-    "title": "BigInt.prototype [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-properties-of-bigint-instances",
-    "section": "21.2.4",
-    "title": "Properties of BigInt Instances"
-   },
-   {
-    "id": "sec-math-%symbol.tostringtag%",
-    "section": "21.3.1.9",
-    "title": "Math [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-time-values-and-time-range",
-    "section": "21.4.1.1",
-    "title": "Time Values and Time Range"
-   },
-   {
-    "id": "sec-time-related-constants",
-    "section": "21.4.1.2",
-    "title": "Time-related Constants"
-   },
-   {
-    "id": "sec-time-zone-identifiers",
-    "section": "21.4.1.19",
-    "title": "Time Zone Identifiers"
-   },
-   {
-    "id": "sec-time-zone-identifier-record",
-    "section": "21.4.1.22",
-    "title": "Time Zone Identifier Record"
-   },
-   {
-    "id": "sec-expanded-years",
-    "section": "21.4.1.32.1",
-    "title": "Expanded Years"
-   },
-   {
-    "id": "sec-properties-of-date-instances",
-    "section": "21.4.5",
-    "title": "Properties of Date Instances"
-   },
-   {
-    "id": "sec-%stringiteratorprototype%-%symbol.tostringtag%",
-    "section": "22.1.5.1.2",
-    "title": "%StringIteratorPrototype% [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-patterns-static-semantics-early-errors",
-    "section": "22.2.1.1",
-    "title": "Static Semantics: Early Errors"
-   },
-   {
-    "id": "sec-regexp-records",
-    "section": "22.2.2.1.1",
-    "title": "RegExp Records"
-   },
-   {
-    "id": "sec-match-records",
-    "section": "22.2.7.5",
-    "title": "Match Records"
-   },
-   {
-    "id": "sec-%regexpstringiteratorprototype%-%symbol.tostringtag%",
-    "section": "22.2.9.2.2",
-    "title": "%RegExpStringIteratorPrototype% [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-properties-of-regexp-string-iterator-instances",
-    "section": "22.2.9.2.3",
-    "title": "Properties of RegExp String Iterator Instances"
-   },
-   {
-    "id": "sec-array.prototype-%symbol.iterator%",
-    "section": "23.1.3.40",
-    "title": "Array.prototype [ %Symbol.iterator% ] ( )"
-   },
-   {
-    "id": "sec-%arrayiteratorprototype%-%symbol.tostringtag%",
-    "section": "23.1.5.2.2",
-    "title": "%ArrayIteratorPrototype% [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-properties-of-array-iterator-instances",
-    "section": "23.1.5.2.3",
-    "title": "Properties of Array Iterator Instances"
-   },
-   {
-    "id": "sec-%typedarray%.prototype-%symbol.iterator%",
-    "section": "23.2.3.37",
-    "title": "%TypedArray%.prototype [ %Symbol.iterator% ] ( )"
-   },
-   {
-    "id": "sec-properties-of-typedarray-instances",
-    "section": "23.2.8",
-    "title": "Properties of _TypedArray_ Instances"
-   },
-   {
-    "id": "sec-map.prototype-%symbol.iterator%",
-    "section": "24.1.3.12",
-    "title": "Map.prototype [ %Symbol.iterator% ] ( )"
-   },
-   {
-    "id": "sec-map.prototype-%symbol.tostringtag%",
-    "section": "24.1.3.13",
-    "title": "Map.prototype [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-properties-of-map-instances",
-    "section": "24.1.4",
-    "title": "Properties of Map Instances"
-   },
-   {
-    "id": "sec-%mapiteratorprototype%-%symbol.tostringtag%",
-    "section": "24.1.5.2.2",
-    "title": "%MapIteratorPrototype% [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-set-records",
-    "section": "24.2.1.1",
-    "title": "Set Records"
-   },
-   {
-    "id": "sec-set.prototype-%symbol.iterator%",
-    "section": "24.2.4.18",
-    "title": "Set.prototype [ %Symbol.iterator% ] ( )"
-   },
-   {
-    "id": "sec-set.prototype-%symbol.tostringtag%",
-    "section": "24.2.4.19",
-    "title": "Set.prototype [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-properties-of-set-instances",
-    "section": "24.2.5",
-    "title": "Properties of Set Instances"
-   },
-   {
-    "id": "sec-%setiteratorprototype%-%symbol.tostringtag%",
-    "section": "24.2.6.2.2",
-    "title": "%SetIteratorPrototype% [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-weakmap.prototype-%symbol.tostringtag%",
-    "section": "24.3.3.6",
-    "title": "WeakMap.prototype [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-properties-of-weakmap-instances",
-    "section": "24.3.4",
-    "title": "Properties of WeakMap Instances"
-   },
-   {
-    "id": "sec-weakset.prototype-%symbol.tostringtag%",
-    "section": "24.4.3.5",
-    "title": "WeakSet.prototype [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-properties-of-weakset-instances",
-    "section": "24.4.4",
-    "title": "Properties of WeakSet Instances"
-   },
-   {
-    "id": "sec-fixed-length-and-resizable-arraybuffer-objects",
-    "section": "25.1.2",
-    "title": "Fixed-length and Resizable ArrayBuffer Objects"
-   },
-   {
-    "id": "sec-arraybuffer.prototype-%symbol.tostringtag%",
-    "section": "25.1.6.10",
-    "title": "ArrayBuffer.prototype [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-properties-of-the-arraybuffer-instances",
-    "section": "25.1.7",
-    "title": "Properties of ArrayBuffer Instances"
-   },
-   {
-    "id": "sec-resizable-arraybuffer-guidelines",
-    "section": "25.1.8",
-    "title": "Resizable ArrayBuffer Guidelines"
-   },
-   {
-    "id": "sec-fixed-length-and-growable-sharedarraybuffer-objects",
-    "section": "25.2.1",
-    "title": "Fixed-length and Growable SharedArrayBuffer Objects"
-   },
-   {
-    "id": "sec-sharedarraybuffer.prototype-%symbol.tostringtag%",
-    "section": "25.2.5.7",
-    "title": "SharedArrayBuffer.prototype [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-properties-of-the-sharedarraybuffer-instances",
-    "section": "25.2.6",
-    "title": "Properties of SharedArrayBuffer Instances"
-   },
-   {
-    "id": "sec-growable-sharedarraybuffer-guidelines",
-    "section": "25.2.7",
-    "title": "Growable SharedArrayBuffer Guidelines"
-   },
-   {
-    "id": "sec-dataview-with-buffer-witness-records",
-    "section": "25.3.1.1",
-    "title": "DataView With Buffer Witness Records"
-   },
-   {
-    "id": "sec-dataview.prototype-%symbol.tostringtag%",
-    "section": "25.3.4.27",
-    "title": "DataView.prototype [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-properties-of-dataview-instances",
-    "section": "25.3.5",
-    "title": "Properties of DataView Instances"
-   },
-   {
-    "id": "sec-waiter-record",
-    "section": "25.4.1",
-    "title": "Waiter Record"
-   },
-   {
-    "id": "sec-waiterlist-records",
-    "section": "25.4.2",
-    "title": "WaiterList Records"
-   },
-   {
-    "id": "sec-atomics-%symbol.tostringtag%",
-    "section": "25.4.17",
-    "title": "Atomics [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-json-serialization-record",
-    "section": "25.5.2.1",
-    "title": "JSON Serialization Record"
-   },
-   {
-    "id": "sec-json-%symbol.tostringtag%",
-    "section": "25.5.3",
-    "title": "JSON [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-weak-ref.prototype-%symbol.tostringtag%",
-    "section": "26.1.3.3",
-    "title": "WeakRef.prototype [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-properties-of-weak-ref-instances",
-    "section": "26.1.5",
-    "title": "Properties of WeakRef Instances"
-   },
-   {
-    "id": "sec-finalization-registry.prototype-%symbol.tostringtag%",
-    "section": "26.2.3.4",
-    "title": "FinalizationRegistry.prototype [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-properties-of-finalization-registry-instances",
-    "section": "26.2.4",
-    "title": "Properties of FinalizationRegistry Instances"
-   },
-   {
-    "id": "sec-iterable-interface",
-    "section": "27.1.1.1",
-    "title": "The Iterable Interface"
-   },
-   {
-    "id": "sec-iterator-interface",
-    "section": "27.1.1.2",
-    "title": "The Iterator Interface"
-   },
-   {
-    "id": "sec-asynciterable-interface",
-    "section": "27.1.1.3",
-    "title": "The Async Iterable Interface"
-   },
-   {
-    "id": "sec-asynciterator-interface",
-    "section": "27.1.1.4",
-    "title": "The Async Iterator Interface"
-   },
-   {
-    "id": "sec-iteratorresult-interface",
-    "section": "27.1.1.5",
-    "title": "The IteratorResult Interface"
-   },
-   {
-    "id": "sec-%iteratorhelperprototype%-%symbol.tostringtag%",
-    "section": "27.1.2.1.3",
-    "title": "%IteratorHelperPrototype% [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-properties-of-async-from-sync-iterator-instances",
-    "section": "27.1.6.3",
-    "title": "Properties of Async-from-Sync Iterator Instances"
-   },
-   {
-    "id": "sec-promisereaction-records",
-    "section": "27.2.1.2",
-    "title": "PromiseReaction Records"
-   },
-   {
-    "id": "sec-promise.prototype-%symbol.tostringtag%",
-    "section": "27.2.5.5",
-    "title": "Promise.prototype [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-properties-of-promise-instances",
-    "section": "27.2.6",
-    "title": "Properties of Promise Instances"
-   },
-   {
-    "id": "sec-generatorfunction.prototype-%symbol.tostringtag%",
-    "section": "27.3.3.3",
-    "title": "GeneratorFunction.prototype [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-asyncgeneratorfunction-prototype-%symbol.tostringtag%",
-    "section": "27.4.3.3",
-    "title": "AsyncGeneratorFunction.prototype [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-generator.prototype-%symbol.tostringtag%",
-    "section": "27.5.1.5",
-    "title": "%GeneratorPrototype% [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-properties-of-generator-instances",
-    "section": "27.5.2",
-    "title": "Properties of Generator Instances"
-   },
-   {
-    "id": "sec-asyncgenerator-prototype-%symbol.tostringtag%",
-    "section": "27.6.1.5",
-    "title": "%AsyncGeneratorPrototype% [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-properties-of-asyncgenerator-intances",
-    "section": "27.6.2",
-    "title": "Properties of AsyncGenerator Instances"
-   },
-   {
-    "id": "sec-asyncgeneratorrequest-records",
-    "section": "27.6.3.1",
-    "title": "AsyncGeneratorRequest Records"
-   },
-   {
-    "id": "sec-async-function-prototype-%symbol.tostringtag%",
-    "section": "27.7.3.2",
-    "title": "AsyncFunction.prototype [ %Symbol.toStringTag% ]"
-   },
-   {
-    "id": "sec-reflect-%symbol.tostringtag%",
-    "section": "28.1.14",
-    "title": "Reflect [ %Symbol.toStringTag% ]"
-   }
-  ],
   "totals": {
-   "rows": 2862,
+   "rows": 2985,
+   "namedByTitle": 255,
    "byKind": {
     "abstract operation": 480,
     "built-in": 614,
+    "built-in clause": 123,
     "concrete method": 48,
     "host-defined abstract operation": 16,
     "implementation-defined abstract operation": 4,
@@ -669,7 +54,7 @@
     "unicode property": 111
    },
    "byStatus": {
-    "open": 2862
+    "open": 2985
    }
   }
  },
@@ -3395,6 +2780,11 @@
    "title": "%ForInIteratorPrototype%.next ( )"
   },
   {
+   "id": "sec-properties-of-for-in-iterator-instances",
+   "section": "14.7.5.10.3",
+   "title": "Properties of For-In Iterator Instances"
+  },
+  {
    "id": "sec-continue-statement",
    "section": "14.8",
    "title": "The `continue` Statement"
@@ -4165,6 +3555,216 @@
    "title": "ParseHexOctet ( _string_, _position_ )"
   },
   {
+   "id": "sec-constructor-properties-of-the-global-object-aggregate-error",
+   "section": "19.3.1",
+   "title": "AggregateError ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-array",
+   "section": "19.3.2",
+   "title": "Array ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-arraybuffer",
+   "section": "19.3.3",
+   "title": "ArrayBuffer ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-bigint",
+   "section": "19.3.4",
+   "title": "BigInt ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-bigint64array",
+   "section": "19.3.5",
+   "title": "BigInt64Array ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-biguint64array",
+   "section": "19.3.6",
+   "title": "BigUint64Array ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-boolean",
+   "section": "19.3.7",
+   "title": "Boolean ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-dataview",
+   "section": "19.3.8",
+   "title": "DataView ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-date",
+   "section": "19.3.9",
+   "title": "Date ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-error",
+   "section": "19.3.10",
+   "title": "Error ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-evalerror",
+   "section": "19.3.11",
+   "title": "EvalError ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-finalization-registry",
+   "section": "19.3.12",
+   "title": "FinalizationRegistry ( . . . )"
+  },
+  {
+   "id": "sec-float16array",
+   "section": "19.3.13",
+   "title": "Float16Array ( . . . )"
+  },
+  {
+   "id": "sec-float32array",
+   "section": "19.3.14",
+   "title": "Float32Array ( . . . )"
+  },
+  {
+   "id": "sec-float64array",
+   "section": "19.3.15",
+   "title": "Float64Array ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-function",
+   "section": "19.3.16",
+   "title": "Function ( . . . )"
+  },
+  {
+   "id": "sec-int8array",
+   "section": "19.3.17",
+   "title": "Int8Array ( . . . )"
+  },
+  {
+   "id": "sec-int16array",
+   "section": "19.3.18",
+   "title": "Int16Array ( . . . )"
+  },
+  {
+   "id": "sec-int32array",
+   "section": "19.3.19",
+   "title": "Int32Array ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-iterator",
+   "section": "19.3.20",
+   "title": "Iterator ( . . . )"
+  },
+  {
+   "id": "sec-map",
+   "section": "19.3.21",
+   "title": "Map ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-number",
+   "section": "19.3.22",
+   "title": "Number ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-object",
+   "section": "19.3.23",
+   "title": "Object ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-promise",
+   "section": "19.3.24",
+   "title": "Promise ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-proxy",
+   "section": "19.3.25",
+   "title": "Proxy ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-rangeerror",
+   "section": "19.3.26",
+   "title": "RangeError ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-referenceerror",
+   "section": "19.3.27",
+   "title": "ReferenceError ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-regexp",
+   "section": "19.3.28",
+   "title": "RegExp ( . . . )"
+  },
+  {
+   "id": "sec-set",
+   "section": "19.3.29",
+   "title": "Set ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-sharedarraybuffer",
+   "section": "19.3.30",
+   "title": "SharedArrayBuffer ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-string",
+   "section": "19.3.31",
+   "title": "String ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-symbol",
+   "section": "19.3.32",
+   "title": "Symbol ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-syntaxerror",
+   "section": "19.3.33",
+   "title": "SyntaxError ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-typeerror",
+   "section": "19.3.34",
+   "title": "TypeError ( . . . )"
+  },
+  {
+   "id": "sec-uint8array",
+   "section": "19.3.35",
+   "title": "Uint8Array ( . . . )"
+  },
+  {
+   "id": "sec-uint8clampedarray",
+   "section": "19.3.36",
+   "title": "Uint8ClampedArray ( . . . )"
+  },
+  {
+   "id": "sec-uint16array",
+   "section": "19.3.37",
+   "title": "Uint16Array ( . . . )"
+  },
+  {
+   "id": "sec-uint32array",
+   "section": "19.3.38",
+   "title": "Uint32Array ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-urierror",
+   "section": "19.3.39",
+   "title": "URIError ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-weakmap",
+   "section": "19.3.40",
+   "title": "WeakMap ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-weakref",
+   "section": "19.3.41",
+   "title": "WeakRef ( . . . )"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-weakset",
+   "section": "19.3.42",
+   "title": "WeakSet ( . . . )"
+  },
+  {
    "id": "sec-atomics",
    "section": "19.4.1",
    "title": "Atomics"
@@ -4385,6 +3985,11 @@
    "title": "Object.prototype.__lookupSetter__ ( _P_ )"
   },
   {
+   "id": "sec-properties-of-object-instances",
+   "section": "20.1.4",
+   "title": "Properties of Object Instances"
+  },
+  {
    "id": "sec-function-p1-p2-pn-body",
    "section": "20.2.1.1",
    "title": "Function ( ..._parameterArgs_, _bodyArg_ )"
@@ -4478,6 +4083,11 @@
    "id": "sec-thisbooleanvalue",
    "section": "20.3.3.3.1",
    "title": "ThisBooleanValue ( _value_ )"
+  },
+  {
+   "id": "sec-properties-of-boolean-instances",
+   "section": "20.3.4",
+   "title": "Properties of Boolean Instances"
   },
   {
    "id": "sec-symbol-description",
@@ -4600,6 +4210,16 @@
    "title": "Symbol.prototype [ %Symbol.toPrimitive% ] ( _hint_ )"
   },
   {
+   "id": "sec-symbol.prototype-%symbol.tostringtag%",
+   "section": "20.4.3.6",
+   "title": "Symbol.prototype [ %Symbol.toStringTag% ]"
+  },
+  {
+   "id": "sec-properties-of-symbol-instances",
+   "section": "20.4.4",
+   "title": "Properties of Symbol Instances"
+  },
+  {
    "id": "sec-keyforsymbol",
    "section": "20.4.5.1",
    "title": "KeyForSymbol ( _sym_ )"
@@ -4635,6 +4255,11 @@
    "title": "Error.prototype.toString ( )"
   },
   {
+   "id": "sec-properties-of-error-instances",
+   "section": "20.5.4",
+   "title": "Properties of Error Instances"
+  },
+  {
    "id": "sec-nativeerror",
    "section": "20.5.6.1.1",
    "title": "_NativeError_ ( _message_ [ , _options_ ] )"
@@ -4660,6 +4285,11 @@
    "title": "_NativeError_.prototype.name"
   },
   {
+   "id": "sec-properties-of-nativeerror-instances",
+   "section": "20.5.6.4",
+   "title": "Properties of _NativeError_ Instances"
+  },
+  {
    "id": "sec-aggregate-error",
    "section": "20.5.7.1.1",
    "title": "AggregateError ( _errors_, _message_ [ , _options_ ] )"
@@ -4683,6 +4313,11 @@
    "id": "sec-aggregate-error.prototype.name",
    "section": "20.5.7.3.3",
    "title": "AggregateError.prototype.name"
+  },
+  {
+   "id": "sec-properties-of-aggregate-error-instances",
+   "section": "20.5.7.4",
+   "title": "Properties of AggregateError Instances"
   },
   {
    "id": "sec-installerrorcause",
@@ -4810,6 +4445,11 @@
    "title": "ThisNumberValue ( _value_ )"
   },
   {
+   "id": "sec-properties-of-number-instances",
+   "section": "21.1.4",
+   "title": "Properties of Number Instances"
+  },
+  {
    "id": "sec-bigint-constructor-number-value",
    "section": "21.2.1.1",
    "title": "BigInt ( _value_ )"
@@ -4860,6 +4500,16 @@
    "title": "ThisBigIntValue ( _value_ )"
   },
   {
+   "id": "sec-bigint.prototype-%symbol.tostringtag%",
+   "section": "21.2.3.5",
+   "title": "BigInt.prototype [ %Symbol.toStringTag% ]"
+  },
+  {
+   "id": "sec-properties-of-bigint-instances",
+   "section": "21.2.4",
+   "title": "Properties of BigInt Instances"
+  },
+  {
    "id": "sec-math.e",
    "section": "21.3.1.1",
    "title": "Math.E"
@@ -4898,6 +4548,11 @@
    "id": "sec-math.sqrt2",
    "section": "21.3.1.8",
    "title": "Math.SQRT2"
+  },
+  {
+   "id": "sec-math-%symbol.tostringtag%",
+   "section": "21.3.1.9",
+   "title": "Math [ %Symbol.toStringTag% ]"
   },
   {
    "id": "sec-math.abs",
@@ -5080,6 +4735,16 @@
    "title": "Math.trunc ( _x_ )"
   },
   {
+   "id": "sec-time-values-and-time-range",
+   "section": "21.4.1.1",
+   "title": "Time Values and Time Range"
+  },
+  {
+   "id": "sec-time-related-constants",
+   "section": "21.4.1.2",
+   "title": "Time-related Constants"
+  },
+  {
    "id": "sec-day",
    "section": "21.4.1.3",
    "title": "Day ( _t_ )"
@@ -5160,6 +4825,11 @@
    "title": "GetUTCEpochNanoseconds ( _year_, _month_, _day_, _hour_, _minute_, _second_, _millisecond_, _microsecond_, _nanosecond_ )"
   },
   {
+   "id": "sec-time-zone-identifiers",
+   "section": "21.4.1.19",
+   "title": "Time Zone Identifiers"
+  },
+  {
    "id": "sec-getnamedtimezoneepochnanoseconds",
    "section": "21.4.1.20",
    "title": "GetNamedTimeZoneEpochNanoseconds ( _timeZoneIdentifier_, _year_, _month_, _day_, _hour_, _minute_, _second_, _millisecond_, _microsecond_, _nanosecond_ )"
@@ -5168,6 +4838,11 @@
    "id": "sec-getnamedtimezoneoffsetnanoseconds",
    "section": "21.4.1.21",
    "title": "GetNamedTimeZoneOffsetNanoseconds ( _timeZoneIdentifier_, _epochNanoseconds_ )"
+  },
+  {
+   "id": "sec-time-zone-identifier-record",
+   "section": "21.4.1.22",
+   "title": "Time Zone Identifier Record"
   },
   {
    "id": "sec-availablenamedtimezoneidentifiers",
@@ -5213,6 +4888,11 @@
    "id": "sec-timeclip",
    "section": "21.4.1.31",
    "title": "TimeClip ( _time_ )"
+  },
+  {
+   "id": "sec-expanded-years",
+   "section": "21.4.1.32.1",
+   "title": "Expanded Years"
   },
   {
    "id": "sec-time-zone-offset-strings",
@@ -5500,6 +5180,11 @@
    "title": "Date.prototype [ %Symbol.toPrimitive% ] ( _hint_ )"
   },
   {
+   "id": "sec-properties-of-date-instances",
+   "section": "21.4.5",
+   "title": "Properties of Date Instances"
+  },
+  {
    "id": "sec-string-constructor-string-value",
    "section": "22.1.1.1",
    "title": "String ( _value_ )"
@@ -5745,9 +5430,19 @@
    "title": "%StringIteratorPrototype%.next ( )"
   },
   {
+   "id": "sec-%stringiteratorprototype%-%symbol.tostringtag%",
+   "section": "22.1.5.1.2",
+   "title": "%StringIteratorPrototype% [ %Symbol.toStringTag% ]"
+  },
+  {
    "id": "sec-patterns",
    "section": "22.2.1",
    "title": "Patterns"
+  },
+  {
+   "id": "sec-patterns-static-semantics-early-errors",
+   "section": "22.2.1.1",
+   "title": "Static Semantics: Early Errors"
   },
   {
    "id": "sec-countleftcapturingparenswithin",
@@ -5803,6 +5498,11 @@
    "id": "sec-regexpidentifiercodepoint",
    "section": "22.2.1.12",
    "title": "Static Semantics: RegExpIdentifierCodePoint ( )"
+  },
+  {
+   "id": "sec-regexp-records",
+   "section": "22.2.2.1.1",
+   "title": "RegExp Records"
   },
   {
    "id": "sec-compilepattern",
@@ -6105,6 +5805,11 @@
    "title": "GetStringIndex ( _S_, _codePointIndex_ )"
   },
   {
+   "id": "sec-match-records",
+   "section": "22.2.7.5",
+   "title": "Match Records"
+  },
+  {
    "id": "sec-getmatchstring",
    "section": "22.2.7.6",
    "title": "GetMatchString ( _S_, _match_ )"
@@ -6133,6 +5838,16 @@
    "id": "sec-%regexpstringiteratorprototype%.next",
    "section": "22.2.9.2.1",
    "title": "%RegExpStringIteratorPrototype%.next ( )"
+  },
+  {
+   "id": "sec-%regexpstringiteratorprototype%-%symbol.tostringtag%",
+   "section": "22.2.9.2.2",
+   "title": "%RegExpStringIteratorPrototype% [ %Symbol.toStringTag% ]"
+  },
+  {
+   "id": "sec-properties-of-regexp-string-iterator-instances",
+   "section": "22.2.9.2.3",
+   "title": "Properties of RegExp String Iterator Instances"
   },
   {
    "id": "sec-array",
@@ -6385,6 +6100,11 @@
    "title": "Array.prototype.with ( _index_, _value_ )"
   },
   {
+   "id": "sec-array.prototype-%symbol.iterator%",
+   "section": "23.1.3.40",
+   "title": "Array.prototype [ %Symbol.iterator% ] ( )"
+  },
+  {
    "id": "sec-array.prototype-%symbol.unscopables%",
    "section": "23.1.3.41",
    "title": "Array.prototype [ %Symbol.unscopables% ]"
@@ -6403,6 +6123,16 @@
    "id": "sec-%arrayiteratorprototype%.next",
    "section": "23.1.5.2.1",
    "title": "%ArrayIteratorPrototype%.next ( )"
+  },
+  {
+   "id": "sec-%arrayiteratorprototype%-%symbol.tostringtag%",
+   "section": "23.1.5.2.2",
+   "title": "%ArrayIteratorPrototype% [ %Symbol.toStringTag% ]"
+  },
+  {
+   "id": "sec-properties-of-array-iterator-instances",
+   "section": "23.1.5.2.3",
+   "title": "Properties of Array Iterator Instances"
   },
   {
    "id": "sec-%typedarray%",
@@ -6620,6 +6350,11 @@
    "title": "%TypedArray%.prototype.with ( _index_, _value_ )"
   },
   {
+   "id": "sec-%typedarray%.prototype-%symbol.iterator%",
+   "section": "23.2.3.37",
+   "title": "%TypedArray%.prototype [ %Symbol.iterator% ] ( )"
+  },
+  {
    "id": "sec-get-%typedarray%.prototype-%symbol.tostringtag%",
    "section": "23.2.3.38",
    "title": "get %TypedArray%.prototype [ %Symbol.toStringTag% ]"
@@ -6715,6 +6450,11 @@
    "title": "_TypedArray_.prototype.constructor"
   },
   {
+   "id": "sec-properties-of-typedarray-instances",
+   "section": "23.2.8",
+   "title": "Properties of _TypedArray_ Instances"
+  },
+  {
    "id": "sec-map-iterable",
    "section": "24.1.1.1",
    "title": "Map ( [ _iterable_ ] )"
@@ -6795,6 +6535,21 @@
    "title": "Map.prototype.values ( )"
   },
   {
+   "id": "sec-map.prototype-%symbol.iterator%",
+   "section": "24.1.3.12",
+   "title": "Map.prototype [ %Symbol.iterator% ] ( )"
+  },
+  {
+   "id": "sec-map.prototype-%symbol.tostringtag%",
+   "section": "24.1.3.13",
+   "title": "Map.prototype [ %Symbol.toStringTag% ]"
+  },
+  {
+   "id": "sec-properties-of-map-instances",
+   "section": "24.1.4",
+   "title": "Properties of Map Instances"
+  },
+  {
    "id": "sec-createmapiterator",
    "section": "24.1.5.1",
    "title": "CreateMapIterator ( _map_, _kind_ )"
@@ -6803,6 +6558,16 @@
    "id": "sec-%mapiteratorprototype%.next",
    "section": "24.1.5.2.1",
    "title": "%MapIteratorPrototype%.next ( )"
+  },
+  {
+   "id": "sec-%mapiteratorprototype%-%symbol.tostringtag%",
+   "section": "24.1.5.2.2",
+   "title": "%MapIteratorPrototype% [ %Symbol.toStringTag% ]"
+  },
+  {
+   "id": "sec-set-records",
+   "section": "24.2.1.1",
+   "title": "Set Records"
   },
   {
    "id": "sec-getsetrecord",
@@ -6925,6 +6690,21 @@
    "title": "Set.prototype.values ( )"
   },
   {
+   "id": "sec-set.prototype-%symbol.iterator%",
+   "section": "24.2.4.18",
+   "title": "Set.prototype [ %Symbol.iterator% ] ( )"
+  },
+  {
+   "id": "sec-set.prototype-%symbol.tostringtag%",
+   "section": "24.2.4.19",
+   "title": "Set.prototype [ %Symbol.toStringTag% ]"
+  },
+  {
+   "id": "sec-properties-of-set-instances",
+   "section": "24.2.5",
+   "title": "Properties of Set Instances"
+  },
+  {
    "id": "sec-createsetiterator",
    "section": "24.2.6.1",
    "title": "CreateSetIterator ( _set_, _kind_ )"
@@ -6933,6 +6713,11 @@
    "id": "sec-%setiteratorprototype%.next",
    "section": "24.2.6.2.1",
    "title": "%SetIteratorPrototype%.next ( )"
+  },
+  {
+   "id": "sec-%setiteratorprototype%-%symbol.tostringtag%",
+   "section": "24.2.6.2.2",
+   "title": "%SetIteratorPrototype% [ %Symbol.toStringTag% ]"
   },
   {
    "id": "sec-weakmap-iterable",
@@ -6970,6 +6755,16 @@
    "title": "WeakMap.prototype.set ( _key_, _value_ )"
   },
   {
+   "id": "sec-weakmap.prototype-%symbol.tostringtag%",
+   "section": "24.3.3.6",
+   "title": "WeakMap.prototype [ %Symbol.toStringTag% ]"
+  },
+  {
+   "id": "sec-properties-of-weakmap-instances",
+   "section": "24.3.4",
+   "title": "Properties of WeakMap Instances"
+  },
+  {
    "id": "sec-weakset-iterable",
    "section": "24.4.1.1",
    "title": "WeakSet ( [ _iterable_ ] )"
@@ -7000,9 +6795,24 @@
    "title": "WeakSet.prototype.has ( _value_ )"
   },
   {
+   "id": "sec-weakset.prototype-%symbol.tostringtag%",
+   "section": "24.4.3.5",
+   "title": "WeakSet.prototype [ %Symbol.toStringTag% ]"
+  },
+  {
+   "id": "sec-properties-of-weakset-instances",
+   "section": "24.4.4",
+   "title": "Properties of WeakSet Instances"
+  },
+  {
    "id": "sec-canonicalizekeyedcollectionkey",
    "section": "24.5.1",
    "title": "CanonicalizeKeyedCollectionKey ( _key_ )"
+  },
+  {
+   "id": "sec-fixed-length-and-resizable-arraybuffer-objects",
+   "section": "25.1.2",
+   "title": "Fixed-length and Resizable ArrayBuffer Objects"
   },
   {
    "id": "sec-allocatearraybuffer",
@@ -7165,6 +6975,26 @@
    "title": "ArrayBuffer.prototype.transferToFixedLength ( [ _newLength_ ] )"
   },
   {
+   "id": "sec-arraybuffer.prototype-%symbol.tostringtag%",
+   "section": "25.1.6.10",
+   "title": "ArrayBuffer.prototype [ %Symbol.toStringTag% ]"
+  },
+  {
+   "id": "sec-properties-of-the-arraybuffer-instances",
+   "section": "25.1.7",
+   "title": "Properties of ArrayBuffer Instances"
+  },
+  {
+   "id": "sec-resizable-arraybuffer-guidelines",
+   "section": "25.1.8",
+   "title": "Resizable ArrayBuffer Guidelines"
+  },
+  {
+   "id": "sec-fixed-length-and-growable-sharedarraybuffer-objects",
+   "section": "25.2.1",
+   "title": "Fixed-length and Growable SharedArrayBuffer Objects"
+  },
+  {
    "id": "sec-allocatesharedarraybuffer",
    "section": "25.2.2.1",
    "title": "AllocateSharedArrayBuffer ( _constructor_, _byteLength_ [ , _maxByteLength_ ] )"
@@ -7223,6 +7053,26 @@
    "id": "sec-sharedarraybuffer.prototype.slice",
    "section": "25.2.5.6",
    "title": "SharedArrayBuffer.prototype.slice ( _start_, _end_ )"
+  },
+  {
+   "id": "sec-sharedarraybuffer.prototype-%symbol.tostringtag%",
+   "section": "25.2.5.7",
+   "title": "SharedArrayBuffer.prototype [ %Symbol.toStringTag% ]"
+  },
+  {
+   "id": "sec-properties-of-the-sharedarraybuffer-instances",
+   "section": "25.2.6",
+   "title": "Properties of SharedArrayBuffer Instances"
+  },
+  {
+   "id": "sec-growable-sharedarraybuffer-guidelines",
+   "section": "25.2.7",
+   "title": "Growable SharedArrayBuffer Guidelines"
+  },
+  {
+   "id": "sec-dataview-with-buffer-witness-records",
+   "section": "25.3.1.1",
+   "title": "DataView With Buffer Witness Records"
   },
   {
    "id": "sec-makedataviewwithbufferwitnessrecord",
@@ -7390,6 +7240,26 @@
    "title": "DataView.prototype.setUint32 ( _byteOffset_, _value_ [ , _littleEndian_ ] )"
   },
   {
+   "id": "sec-dataview.prototype-%symbol.tostringtag%",
+   "section": "25.3.4.27",
+   "title": "DataView.prototype [ %Symbol.toStringTag% ]"
+  },
+  {
+   "id": "sec-properties-of-dataview-instances",
+   "section": "25.3.5",
+   "title": "Properties of DataView Instances"
+  },
+  {
+   "id": "sec-waiter-record",
+   "section": "25.4.1",
+   "title": "Waiter Record"
+  },
+  {
+   "id": "sec-waiterlist-records",
+   "section": "25.4.2",
+   "title": "WaiterList Records"
+  },
+  {
    "id": "sec-validateintegertypedarray",
    "section": "25.4.3.1",
    "title": "ValidateIntegerTypedArray ( _typedArray_, _waitable_ )"
@@ -7550,6 +7420,11 @@
    "title": "Atomics.xor ( _typedArray_, _index_, _value_ )"
   },
   {
+   "id": "sec-atomics-%symbol.tostringtag%",
+   "section": "25.4.17",
+   "title": "Atomics [ %Symbol.toStringTag% ]"
+  },
+  {
    "id": "sec-json.parse",
    "section": "25.5.1",
    "title": "JSON.parse ( _text_ [ , _reviver_ ] )"
@@ -7568,6 +7443,11 @@
    "id": "sec-json.stringify",
    "section": "25.5.2",
    "title": "JSON.stringify ( _value_ [ , _replacer_ [ , _space_ ] ] )"
+  },
+  {
+   "id": "sec-json-serialization-record",
+   "section": "25.5.2.1",
+   "title": "JSON Serialization Record"
   },
   {
    "id": "sec-serializejsonproperty",
@@ -7595,6 +7475,11 @@
    "title": "SerializeJSONArray ( _state_, _value_ )"
   },
   {
+   "id": "sec-json-%symbol.tostringtag%",
+   "section": "25.5.3",
+   "title": "JSON [ %Symbol.toStringTag% ]"
+  },
+  {
    "id": "sec-weak-ref-target",
    "section": "26.1.1.1",
    "title": "WeakRef ( _target_ )"
@@ -7615,9 +7500,19 @@
    "title": "WeakRef.prototype.deref ( )"
   },
   {
+   "id": "sec-weak-ref.prototype-%symbol.tostringtag%",
+   "section": "26.1.3.3",
+   "title": "WeakRef.prototype [ %Symbol.toStringTag% ]"
+  },
+  {
    "id": "sec-weakrefderef",
    "section": "26.1.4.1",
    "title": "WeakRefDeref ( _weakRef_ )"
+  },
+  {
+   "id": "sec-properties-of-weak-ref-instances",
+   "section": "26.1.5",
+   "title": "Properties of WeakRef Instances"
   },
   {
    "id": "sec-finalization-registry-cleanup-callback",
@@ -7645,6 +7540,41 @@
    "title": "FinalizationRegistry.prototype.unregister ( _unregisterToken_ )"
   },
   {
+   "id": "sec-finalization-registry.prototype-%symbol.tostringtag%",
+   "section": "26.2.3.4",
+   "title": "FinalizationRegistry.prototype [ %Symbol.toStringTag% ]"
+  },
+  {
+   "id": "sec-properties-of-finalization-registry-instances",
+   "section": "26.2.4",
+   "title": "Properties of FinalizationRegistry Instances"
+  },
+  {
+   "id": "sec-iterable-interface",
+   "section": "27.1.1.1",
+   "title": "The Iterable Interface"
+  },
+  {
+   "id": "sec-iterator-interface",
+   "section": "27.1.1.2",
+   "title": "The Iterator Interface"
+  },
+  {
+   "id": "sec-asynciterable-interface",
+   "section": "27.1.1.3",
+   "title": "The Async Iterable Interface"
+  },
+  {
+   "id": "sec-asynciterator-interface",
+   "section": "27.1.1.4",
+   "title": "The Async Iterator Interface"
+  },
+  {
+   "id": "sec-iteratorresult-interface",
+   "section": "27.1.1.5",
+   "title": "The IteratorResult Interface"
+  },
+  {
    "id": "sec-%iteratorhelperprototype%.next",
    "section": "27.1.2.1.1",
    "title": "%IteratorHelperPrototype%.next ( )"
@@ -7653,6 +7583,11 @@
    "id": "sec-%iteratorhelperprototype%.return",
    "section": "27.1.2.1.2",
    "title": "%IteratorHelperPrototype%.return ( )"
+  },
+  {
+   "id": "sec-%iteratorhelperprototype%-%symbol.tostringtag%",
+   "section": "27.1.2.1.3",
+   "title": "%IteratorHelperPrototype% [ %Symbol.toStringTag% ]"
   },
   {
    "id": "sec-iterator",
@@ -7785,6 +7720,11 @@
    "title": "%AsyncFromSyncIteratorPrototype%.throw ( [ _value_ ] )"
   },
   {
+   "id": "sec-properties-of-async-from-sync-iterator-instances",
+   "section": "27.1.6.3",
+   "title": "Properties of Async-from-Sync Iterator Instances"
+  },
+  {
    "id": "sec-asyncfromsynciteratorcontinuation",
    "section": "27.1.6.4",
    "title": "AsyncFromSyncIteratorContinuation ( _result_, _promiseCapability_, _syncIteratorRecord_, _closeOnRejection_ )"
@@ -7793,6 +7733,11 @@
    "id": "sec-ifabruptrejectpromise",
    "section": "27.2.1.1.1",
    "title": "IfAbruptRejectPromise ( _value_, _capability_ )"
+  },
+  {
+   "id": "sec-promisereaction-records",
+   "section": "27.2.1.2",
+   "title": "PromiseReaction Records"
   },
   {
    "id": "sec-createresolvingfunctions",
@@ -7980,6 +7925,16 @@
    "title": "PerformPromiseThen ( _promise_, _onFulfilled_, _onRejected_ [ , _resultCapability_ ] )"
   },
   {
+   "id": "sec-promise.prototype-%symbol.tostringtag%",
+   "section": "27.2.5.5",
+   "title": "Promise.prototype [ %Symbol.toStringTag% ]"
+  },
+  {
+   "id": "sec-properties-of-promise-instances",
+   "section": "27.2.6",
+   "title": "Properties of Promise Instances"
+  },
+  {
    "id": "sec-generatorfunction",
    "section": "27.3.1.1",
    "title": "GeneratorFunction ( ..._parameterArgs_, _bodyArg_ )"
@@ -7998,6 +7953,11 @@
    "id": "sec-generatorfunction.prototype.prototype",
    "section": "27.3.3.2",
    "title": "GeneratorFunction.prototype.prototype"
+  },
+  {
+   "id": "sec-generatorfunction.prototype-%symbol.tostringtag%",
+   "section": "27.3.3.3",
+   "title": "GeneratorFunction.prototype [ %Symbol.toStringTag% ]"
   },
   {
    "id": "sec-generatorfunction-instances-length",
@@ -8035,6 +7995,11 @@
    "title": "AsyncGeneratorFunction.prototype.prototype"
   },
   {
+   "id": "sec-asyncgeneratorfunction-prototype-%symbol.tostringtag%",
+   "section": "27.4.3.3",
+   "title": "AsyncGeneratorFunction.prototype [ %Symbol.toStringTag% ]"
+  },
+  {
    "id": "sec-asyncgeneratorfunction-instance-length",
    "section": "27.4.4.1",
    "title": "length"
@@ -8068,6 +8033,16 @@
    "id": "sec-generator.prototype.throw",
    "section": "27.5.1.4",
    "title": "%GeneratorPrototype%.throw ( _exception_ )"
+  },
+  {
+   "id": "sec-generator.prototype-%symbol.tostringtag%",
+   "section": "27.5.1.5",
+   "title": "%GeneratorPrototype% [ %Symbol.toStringTag% ]"
+  },
+  {
+   "id": "sec-properties-of-generator-instances",
+   "section": "27.5.2",
+   "title": "Properties of Generator Instances"
   },
   {
    "id": "sec-generatorstart",
@@ -8128,6 +8103,21 @@
    "id": "sec-asyncgenerator-prototype-throw",
    "section": "27.6.1.4",
    "title": "%AsyncGeneratorPrototype%.throw ( _exception_ )"
+  },
+  {
+   "id": "sec-asyncgenerator-prototype-%symbol.tostringtag%",
+   "section": "27.6.1.5",
+   "title": "%AsyncGeneratorPrototype% [ %Symbol.toStringTag% ]"
+  },
+  {
+   "id": "sec-properties-of-asyncgenerator-intances",
+   "section": "27.6.2",
+   "title": "Properties of AsyncGenerator Instances"
+  },
+  {
+   "id": "sec-asyncgeneratorrequest-records",
+   "section": "27.6.3.1",
+   "title": "AsyncGeneratorRequest Records"
   },
   {
    "id": "sec-asyncgeneratorstart",
@@ -8193,6 +8183,11 @@
    "id": "sec-async-function-prototype-properties-constructor",
    "section": "27.7.3.1",
    "title": "AsyncFunction.prototype.constructor"
+  },
+  {
+   "id": "sec-async-function-prototype-%symbol.tostringtag%",
+   "section": "27.7.3.2",
+   "title": "AsyncFunction.prototype [ %Symbol.toStringTag% ]"
   },
   {
    "id": "sec-async-function-instances-length",
@@ -8283,6 +8278,11 @@
    "id": "sec-reflect.setprototypeof",
    "section": "28.1.13",
    "title": "Reflect.setPrototypeOf ( _target_, _proto_ )"
+  },
+  {
+   "id": "sec-reflect-%symbol.tostringtag%",
+   "section": "28.1.14",
+   "title": "Reflect [ %Symbol.toStringTag% ]"
   },
   {
    "id": "sec-proxy-target-handler",
@@ -19450,6 +19450,15 @@
    "status": "open"
   },
   {
+   "id": "sec-properties-of-for-in-iterator-instances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-for-in-iterator-instances",
+   "section": "14.7.5.10.3",
+   "name": "Properties of For-In Iterator Instances",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-continue-statement:ContinueStatement:1",
    "kind": "syntactic production",
    "clause": "sec-continue-statement",
@@ -21914,6 +21923,384 @@
    "status": "open"
   },
   {
+   "id": "sec-constructor-properties-of-the-global-object-aggregate-error",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-aggregate-error",
+   "section": "19.3.1",
+   "name": "AggregateError ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-array",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-array",
+   "section": "19.3.2",
+   "name": "Array ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-arraybuffer",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-arraybuffer",
+   "section": "19.3.3",
+   "name": "ArrayBuffer ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-bigint",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-bigint",
+   "section": "19.3.4",
+   "name": "BigInt ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-bigint64array",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-bigint64array",
+   "section": "19.3.5",
+   "name": "BigInt64Array ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-biguint64array",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-biguint64array",
+   "section": "19.3.6",
+   "name": "BigUint64Array ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-boolean",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-boolean",
+   "section": "19.3.7",
+   "name": "Boolean ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-dataview",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-dataview",
+   "section": "19.3.8",
+   "name": "DataView ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-date",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-date",
+   "section": "19.3.9",
+   "name": "Date ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-error",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-error",
+   "section": "19.3.10",
+   "name": "Error ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-evalerror",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-evalerror",
+   "section": "19.3.11",
+   "name": "EvalError ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-finalization-registry",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-finalization-registry",
+   "section": "19.3.12",
+   "name": "FinalizationRegistry ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-float16array",
+   "kind": "built-in clause",
+   "clause": "sec-float16array",
+   "section": "19.3.13",
+   "name": "Float16Array ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-float32array",
+   "kind": "built-in clause",
+   "clause": "sec-float32array",
+   "section": "19.3.14",
+   "name": "Float32Array ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-float64array",
+   "kind": "built-in clause",
+   "clause": "sec-float64array",
+   "section": "19.3.15",
+   "name": "Float64Array ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-function",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-function",
+   "section": "19.3.16",
+   "name": "Function ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-int8array",
+   "kind": "built-in clause",
+   "clause": "sec-int8array",
+   "section": "19.3.17",
+   "name": "Int8Array ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-int16array",
+   "kind": "built-in clause",
+   "clause": "sec-int16array",
+   "section": "19.3.18",
+   "name": "Int16Array ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-int32array",
+   "kind": "built-in clause",
+   "clause": "sec-int32array",
+   "section": "19.3.19",
+   "name": "Int32Array ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-iterator",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-iterator",
+   "section": "19.3.20",
+   "name": "Iterator ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-map",
+   "kind": "built-in clause",
+   "clause": "sec-map",
+   "section": "19.3.21",
+   "name": "Map ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-number",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-number",
+   "section": "19.3.22",
+   "name": "Number ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-object",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-object",
+   "section": "19.3.23",
+   "name": "Object ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-promise",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-promise",
+   "section": "19.3.24",
+   "name": "Promise ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-proxy",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-proxy",
+   "section": "19.3.25",
+   "name": "Proxy ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-rangeerror",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-rangeerror",
+   "section": "19.3.26",
+   "name": "RangeError ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-referenceerror",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-referenceerror",
+   "section": "19.3.27",
+   "name": "ReferenceError ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-regexp",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-regexp",
+   "section": "19.3.28",
+   "name": "RegExp ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-set",
+   "kind": "built-in clause",
+   "clause": "sec-set",
+   "section": "19.3.29",
+   "name": "Set ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-sharedarraybuffer",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-sharedarraybuffer",
+   "section": "19.3.30",
+   "name": "SharedArrayBuffer ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-string",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-string",
+   "section": "19.3.31",
+   "name": "String ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-symbol",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-symbol",
+   "section": "19.3.32",
+   "name": "Symbol ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-syntaxerror",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-syntaxerror",
+   "section": "19.3.33",
+   "name": "SyntaxError ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-typeerror",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-typeerror",
+   "section": "19.3.34",
+   "name": "TypeError ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-uint8array",
+   "kind": "built-in clause",
+   "clause": "sec-uint8array",
+   "section": "19.3.35",
+   "name": "Uint8Array ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-uint8clampedarray",
+   "kind": "built-in clause",
+   "clause": "sec-uint8clampedarray",
+   "section": "19.3.36",
+   "name": "Uint8ClampedArray ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-uint16array",
+   "kind": "built-in clause",
+   "clause": "sec-uint16array",
+   "section": "19.3.37",
+   "name": "Uint16Array ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-uint32array",
+   "kind": "built-in clause",
+   "clause": "sec-uint32array",
+   "section": "19.3.38",
+   "name": "Uint32Array ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-urierror",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-urierror",
+   "section": "19.3.39",
+   "name": "URIError ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-weakmap",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-weakmap",
+   "section": "19.3.40",
+   "name": "WeakMap ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-weakref",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-weakref",
+   "section": "19.3.41",
+   "name": "WeakRef ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-constructor-properties-of-the-global-object-weakset",
+   "kind": "built-in clause",
+   "clause": "sec-constructor-properties-of-the-global-object-weakset",
+   "section": "19.3.42",
+   "name": "WeakSet ( . . . )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-atomics",
    "kind": "built-in",
    "clause": "sec-atomics",
@@ -22308,6 +22695,15 @@
    "status": "open"
   },
   {
+   "id": "sec-properties-of-object-instances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-object-instances",
+   "section": "20.1.4",
+   "name": "Properties of Object Instances",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-function-p1-p2-pn-body",
    "kind": "built-in",
    "clause": "sec-function-p1-p2-pn-body",
@@ -22500,6 +22896,15 @@
    "clause": "sec-thisbooleanvalue",
    "section": "20.3.3.3.1",
    "name": "ThisBooleanValue",
+   "status": "open"
+  },
+  {
+   "id": "sec-properties-of-boolean-instances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-boolean-instances",
+   "section": "20.3.4",
+   "name": "Properties of Boolean Instances",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -22717,6 +23122,24 @@
    "status": "open"
   },
   {
+   "id": "sec-symbol.prototype-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-symbol.prototype-%symbol.tostringtag%",
+   "section": "20.4.3.6",
+   "name": "Symbol.prototype [ %Symbol.toStringTag% ]",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-properties-of-symbol-instances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-symbol-instances",
+   "section": "20.4.4",
+   "name": "Properties of Symbol Instances",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-keyforsymbol",
    "kind": "abstract operation",
    "clause": "sec-keyforsymbol",
@@ -22779,6 +23202,15 @@
    "status": "open"
   },
   {
+   "id": "sec-properties-of-error-instances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-error-instances",
+   "section": "20.5.4",
+   "name": "Properties of Error Instances",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-nativeerror",
    "kind": "built-in",
    "clause": "sec-nativeerror",
@@ -22824,6 +23256,15 @@
    "status": "open"
   },
   {
+   "id": "sec-properties-of-nativeerror-instances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-nativeerror-instances",
+   "section": "20.5.6.4",
+   "name": "Properties of _NativeError_ Instances",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-aggregate-error",
    "kind": "built-in",
    "clause": "sec-aggregate-error",
@@ -22866,6 +23307,15 @@
    "section": "20.5.7.3.3",
    "name": "AggregateError.prototype.name",
    "heading": "parsed",
+   "status": "open"
+  },
+  {
+   "id": "sec-properties-of-aggregate-error-instances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-aggregate-error-instances",
+   "section": "20.5.7.4",
+   "name": "Properties of AggregateError Instances",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -23092,6 +23542,15 @@
    "status": "open"
   },
   {
+   "id": "sec-properties-of-number-instances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-number-instances",
+   "section": "21.1.4",
+   "name": "Properties of Number Instances",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-bigint-constructor-number-value",
    "kind": "built-in",
    "clause": "sec-bigint-constructor-number-value",
@@ -23180,6 +23639,24 @@
    "status": "open"
   },
   {
+   "id": "sec-bigint.prototype-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-bigint.prototype-%symbol.tostringtag%",
+   "section": "21.2.3.5",
+   "name": "BigInt.prototype [ %Symbol.toStringTag% ]",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-properties-of-bigint-instances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-bigint-instances",
+   "section": "21.2.4",
+   "name": "Properties of BigInt Instances",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-math.e",
    "kind": "built-in",
    "clause": "sec-math.e",
@@ -23249,6 +23726,15 @@
    "section": "21.3.1.8",
    "name": "Math.SQRT2",
    "heading": "parsed",
+   "status": "open"
+  },
+  {
+   "id": "sec-math-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-math-%symbol.tostringtag%",
+   "section": "21.3.1.9",
+   "name": "Math [ %Symbol.toStringTag% ]",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -23576,6 +24062,24 @@
    "status": "open"
   },
   {
+   "id": "sec-time-values-and-time-range",
+   "kind": "built-in clause",
+   "clause": "sec-time-values-and-time-range",
+   "section": "21.4.1.1",
+   "name": "Time Values and Time Range",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-time-related-constants",
+   "kind": "built-in clause",
+   "clause": "sec-time-related-constants",
+   "section": "21.4.1.2",
+   "name": "Time-related Constants",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-day",
    "kind": "abstract operation",
    "clause": "sec-day",
@@ -23704,6 +24208,15 @@
    "status": "open"
   },
   {
+   "id": "sec-time-zone-identifiers",
+   "kind": "built-in clause",
+   "clause": "sec-time-zone-identifiers",
+   "section": "21.4.1.19",
+   "name": "Time Zone Identifiers",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-getnamedtimezoneepochnanoseconds",
    "kind": "implementation-defined abstract operation",
    "clause": "sec-getnamedtimezoneepochnanoseconds",
@@ -23717,6 +24230,15 @@
    "clause": "sec-getnamedtimezoneoffsetnanoseconds",
    "section": "21.4.1.21",
    "name": "GetNamedTimeZoneOffsetNanoseconds",
+   "status": "open"
+  },
+  {
+   "id": "sec-time-zone-identifier-record",
+   "kind": "built-in clause",
+   "clause": "sec-time-zone-identifier-record",
+   "section": "21.4.1.22",
+   "name": "Time Zone Identifier Record",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -23789,6 +24311,15 @@
    "clause": "sec-timeclip",
    "section": "21.4.1.31",
    "name": "TimeClip",
+   "status": "open"
+  },
+  {
+   "id": "sec-expanded-years",
+   "kind": "built-in clause",
+   "clause": "sec-expanded-years",
+   "section": "21.4.1.32.1",
+   "name": "Expanded Years",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -24578,6 +25109,15 @@
    "status": "open"
   },
   {
+   "id": "sec-properties-of-date-instances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-date-instances",
+   "section": "21.4.5",
+   "name": "Properties of Date Instances",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-string-constructor-string-value",
    "kind": "built-in",
    "clause": "sec-string-constructor-string-value",
@@ -25010,6 +25550,15 @@
    "section": "22.1.5.1.1",
    "name": "%StringIteratorPrototype%.next",
    "heading": "parsed",
+   "status": "open"
+  },
+  {
+   "id": "sec-%stringiteratorprototype%-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-%stringiteratorprototype%-%symbol.tostringtag%",
+   "section": "22.1.5.1.2",
+   "name": "%StringIteratorPrototype% [ %Symbol.toStringTag% ]",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -26795,6 +27344,15 @@
    "status": "open"
   },
   {
+   "id": "sec-patterns-static-semantics-early-errors",
+   "kind": "built-in clause",
+   "clause": "sec-patterns-static-semantics-early-errors",
+   "section": "22.2.1.1",
+   "name": "Static Semantics: Early Errors",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-countleftcapturingparenswithin",
    "kind": "abstract operation",
    "clause": "sec-countleftcapturingparenswithin",
@@ -26880,6 +27438,15 @@
    "clause": "sec-regexpidentifiercodepoint",
    "section": "22.2.1.12",
    "name": "RegExpIdentifierCodePoint",
+   "status": "open"
+  },
+  {
+   "id": "sec-regexp-records",
+   "kind": "built-in clause",
+   "clause": "sec-regexp-records",
+   "section": "22.2.2.1.1",
+   "name": "RegExp Records",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -28378,6 +28945,15 @@
    "status": "open"
   },
   {
+   "id": "sec-match-records",
+   "kind": "built-in clause",
+   "clause": "sec-match-records",
+   "section": "22.2.7.5",
+   "name": "Match Records",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-getmatchstring",
    "kind": "abstract operation",
    "clause": "sec-getmatchstring",
@@ -28425,6 +29001,24 @@
    "section": "22.2.9.2.1",
    "name": "%RegExpStringIteratorPrototype%.next",
    "heading": "parsed",
+   "status": "open"
+  },
+  {
+   "id": "sec-%regexpstringiteratorprototype%-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-%regexpstringiteratorprototype%-%symbol.tostringtag%",
+   "section": "22.2.9.2.2",
+   "name": "%RegExpStringIteratorPrototype% [ %Symbol.toStringTag% ]",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-properties-of-regexp-string-iterator-instances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-regexp-string-iterator-instances",
+   "section": "22.2.9.2.3",
+   "name": "Properties of RegExp String Iterator Instances",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -28873,6 +29467,15 @@
    "status": "open"
   },
   {
+   "id": "sec-array.prototype-%symbol.iterator%",
+   "kind": "built-in clause",
+   "clause": "sec-array.prototype-%symbol.iterator%",
+   "section": "23.1.3.40",
+   "name": "Array.prototype [ %Symbol.iterator% ] ( )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-array.prototype-%symbol.unscopables%",
    "kind": "built-in",
    "clause": "sec-array.prototype-%symbol.unscopables%",
@@ -28905,6 +29508,24 @@
    "section": "23.1.5.2.1",
    "name": "%ArrayIteratorPrototype%.next",
    "heading": "parsed",
+   "status": "open"
+  },
+  {
+   "id": "sec-%arrayiteratorprototype%-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-%arrayiteratorprototype%-%symbol.tostringtag%",
+   "section": "23.1.5.2.2",
+   "name": "%ArrayIteratorPrototype% [ %Symbol.toStringTag% ]",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-properties-of-array-iterator-instances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-array-iterator-instances",
+   "section": "23.1.5.2.3",
+   "name": "Properties of Array Iterator Instances",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -29293,6 +29914,15 @@
    "status": "open"
   },
   {
+   "id": "sec-%typedarray%.prototype-%symbol.iterator%",
+   "kind": "built-in clause",
+   "clause": "sec-%typedarray%.prototype-%symbol.iterator%",
+   "section": "23.2.3.37",
+   "name": "%TypedArray%.prototype [ %Symbol.iterator% ] ( )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-get-%typedarray%.prototype-%symbol.tostringtag%",
    "kind": "built-in",
    "clause": "sec-get-%typedarray%.prototype-%symbol.tostringtag%",
@@ -29451,6 +30081,15 @@
    "status": "open"
   },
   {
+   "id": "sec-properties-of-typedarray-instances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-typedarray-instances",
+   "section": "23.2.8",
+   "name": "Properties of _TypedArray_ Instances",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-map-iterable",
    "kind": "built-in",
    "clause": "sec-map-iterable",
@@ -29594,6 +30233,33 @@
    "status": "open"
   },
   {
+   "id": "sec-map.prototype-%symbol.iterator%",
+   "kind": "built-in clause",
+   "clause": "sec-map.prototype-%symbol.iterator%",
+   "section": "24.1.3.12",
+   "name": "Map.prototype [ %Symbol.iterator% ] ( )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-map.prototype-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-map.prototype-%symbol.tostringtag%",
+   "section": "24.1.3.13",
+   "name": "Map.prototype [ %Symbol.toStringTag% ]",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-properties-of-map-instances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-map-instances",
+   "section": "24.1.4",
+   "name": "Properties of Map Instances",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-createmapiterator",
    "kind": "abstract operation",
    "clause": "sec-createmapiterator",
@@ -29608,6 +30274,24 @@
    "section": "24.1.5.2.1",
    "name": "%MapIteratorPrototype%.next",
    "heading": "parsed",
+   "status": "open"
+  },
+  {
+   "id": "sec-%mapiteratorprototype%-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-%mapiteratorprototype%-%symbol.tostringtag%",
+   "section": "24.1.5.2.2",
+   "name": "%MapIteratorPrototype% [ %Symbol.toStringTag% ]",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-set-records",
+   "kind": "built-in clause",
+   "clause": "sec-set-records",
+   "section": "24.2.1.1",
+   "name": "Set Records",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -29823,6 +30507,33 @@
    "status": "open"
   },
   {
+   "id": "sec-set.prototype-%symbol.iterator%",
+   "kind": "built-in clause",
+   "clause": "sec-set.prototype-%symbol.iterator%",
+   "section": "24.2.4.18",
+   "name": "Set.prototype [ %Symbol.iterator% ] ( )",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-set.prototype-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-set.prototype-%symbol.tostringtag%",
+   "section": "24.2.4.19",
+   "name": "Set.prototype [ %Symbol.toStringTag% ]",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-properties-of-set-instances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-set-instances",
+   "section": "24.2.5",
+   "name": "Properties of Set Instances",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-createsetiterator",
    "kind": "abstract operation",
    "clause": "sec-createsetiterator",
@@ -29837,6 +30548,15 @@
    "section": "24.2.6.2.1",
    "name": "%SetIteratorPrototype%.next",
    "heading": "parsed",
+   "status": "open"
+  },
+  {
+   "id": "sec-%setiteratorprototype%-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-%setiteratorprototype%-%symbol.tostringtag%",
+   "section": "24.2.6.2.2",
+   "name": "%SetIteratorPrototype% [ %Symbol.toStringTag% ]",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -29903,6 +30623,24 @@
    "status": "open"
   },
   {
+   "id": "sec-weakmap.prototype-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-weakmap.prototype-%symbol.tostringtag%",
+   "section": "24.3.3.6",
+   "name": "WeakMap.prototype [ %Symbol.toStringTag% ]",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-properties-of-weakmap-instances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-weakmap-instances",
+   "section": "24.3.4",
+   "name": "Properties of WeakMap Instances",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-weakset-iterable",
    "kind": "built-in",
    "clause": "sec-weakset-iterable",
@@ -29957,11 +30695,38 @@
    "status": "open"
   },
   {
+   "id": "sec-weakset.prototype-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-weakset.prototype-%symbol.tostringtag%",
+   "section": "24.4.3.5",
+   "name": "WeakSet.prototype [ %Symbol.toStringTag% ]",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-properties-of-weakset-instances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-weakset-instances",
+   "section": "24.4.4",
+   "name": "Properties of WeakSet Instances",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-canonicalizekeyedcollectionkey",
    "kind": "abstract operation",
    "clause": "sec-canonicalizekeyedcollectionkey",
    "section": "24.5.1",
    "name": "CanonicalizeKeyedCollectionKey",
+   "status": "open"
+  },
+  {
+   "id": "sec-fixed-length-and-resizable-arraybuffer-objects",
+   "kind": "built-in clause",
+   "clause": "sec-fixed-length-and-resizable-arraybuffer-objects",
+   "section": "25.1.2",
+   "name": "Fixed-length and Resizable ArrayBuffer Objects",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -30234,6 +30999,42 @@
    "status": "open"
   },
   {
+   "id": "sec-arraybuffer.prototype-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-arraybuffer.prototype-%symbol.tostringtag%",
+   "section": "25.1.6.10",
+   "name": "ArrayBuffer.prototype [ %Symbol.toStringTag% ]",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-properties-of-the-arraybuffer-instances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-the-arraybuffer-instances",
+   "section": "25.1.7",
+   "name": "Properties of ArrayBuffer Instances",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-resizable-arraybuffer-guidelines",
+   "kind": "built-in clause",
+   "clause": "sec-resizable-arraybuffer-guidelines",
+   "section": "25.1.8",
+   "name": "Resizable ArrayBuffer Guidelines",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-fixed-length-and-growable-sharedarraybuffer-objects",
+   "kind": "built-in clause",
+   "clause": "sec-fixed-length-and-growable-sharedarraybuffer-objects",
+   "section": "25.2.1",
+   "name": "Fixed-length and Growable SharedArrayBuffer Objects",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-allocatesharedarraybuffer",
    "kind": "abstract operation",
    "clause": "sec-allocatesharedarraybuffer",
@@ -30336,6 +31137,42 @@
    "section": "25.2.5.6",
    "name": "SharedArrayBuffer.prototype.slice",
    "heading": "parsed",
+   "status": "open"
+  },
+  {
+   "id": "sec-sharedarraybuffer.prototype-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-sharedarraybuffer.prototype-%symbol.tostringtag%",
+   "section": "25.2.5.7",
+   "name": "SharedArrayBuffer.prototype [ %Symbol.toStringTag% ]",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-properties-of-the-sharedarraybuffer-instances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-the-sharedarraybuffer-instances",
+   "section": "25.2.6",
+   "name": "Properties of SharedArrayBuffer Instances",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-growable-sharedarraybuffer-guidelines",
+   "kind": "built-in clause",
+   "clause": "sec-growable-sharedarraybuffer-guidelines",
+   "section": "25.2.7",
+   "name": "Growable SharedArrayBuffer Guidelines",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-dataview-with-buffer-witness-records",
+   "kind": "built-in clause",
+   "clause": "sec-dataview-with-buffer-witness-records",
+   "section": "25.3.1.1",
+   "name": "DataView With Buffer Witness Records",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -30631,6 +31468,42 @@
    "status": "open"
   },
   {
+   "id": "sec-dataview.prototype-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-dataview.prototype-%symbol.tostringtag%",
+   "section": "25.3.4.27",
+   "name": "DataView.prototype [ %Symbol.toStringTag% ]",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-properties-of-dataview-instances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-dataview-instances",
+   "section": "25.3.5",
+   "name": "Properties of DataView Instances",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-waiter-record",
+   "kind": "built-in clause",
+   "clause": "sec-waiter-record",
+   "section": "25.4.1",
+   "name": "Waiter Record",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-waiterlist-records",
+   "kind": "built-in clause",
+   "clause": "sec-waiterlist-records",
+   "section": "25.4.2",
+   "name": "WaiterList Records",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-validateintegertypedarray",
    "kind": "abstract operation",
    "clause": "sec-validateintegertypedarray",
@@ -30900,6 +31773,15 @@
    "status": "open"
   },
   {
+   "id": "sec-atomics-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-atomics-%symbol.tostringtag%",
+   "section": "25.4.17",
+   "name": "Atomics [ %Symbol.toStringTag% ]",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-json.parse",
    "kind": "built-in",
    "clause": "sec-json.parse",
@@ -30931,6 +31813,15 @@
    "section": "25.5.2",
    "name": "JSON.stringify",
    "heading": "parsed",
+   "status": "open"
+  },
+  {
+   "id": "sec-json-serialization-record",
+   "kind": "built-in clause",
+   "clause": "sec-json-serialization-record",
+   "section": "25.5.2.1",
+   "name": "JSON Serialization Record",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -30974,6 +31865,15 @@
    "status": "open"
   },
   {
+   "id": "sec-json-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-json-%symbol.tostringtag%",
+   "section": "25.5.3",
+   "name": "JSON [ %Symbol.toStringTag% ]",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-weak-ref-target",
    "kind": "built-in",
    "clause": "sec-weak-ref-target",
@@ -31010,11 +31910,29 @@
    "status": "open"
   },
   {
+   "id": "sec-weak-ref.prototype-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-weak-ref.prototype-%symbol.tostringtag%",
+   "section": "26.1.3.3",
+   "name": "WeakRef.prototype [ %Symbol.toStringTag% ]",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-weakrefderef",
    "kind": "abstract operation",
    "clause": "sec-weakrefderef",
    "section": "26.1.4.1",
    "name": "WeakRefDeref",
+   "status": "open"
+  },
+  {
+   "id": "sec-properties-of-weak-ref-instances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-weak-ref-instances",
+   "section": "26.1.5",
+   "name": "Properties of WeakRef Instances",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -31063,6 +31981,69 @@
    "status": "open"
   },
   {
+   "id": "sec-finalization-registry.prototype-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-finalization-registry.prototype-%symbol.tostringtag%",
+   "section": "26.2.3.4",
+   "name": "FinalizationRegistry.prototype [ %Symbol.toStringTag% ]",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-properties-of-finalization-registry-instances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-finalization-registry-instances",
+   "section": "26.2.4",
+   "name": "Properties of FinalizationRegistry Instances",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-iterable-interface",
+   "kind": "built-in clause",
+   "clause": "sec-iterable-interface",
+   "section": "27.1.1.1",
+   "name": "The Iterable Interface",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-iterator-interface",
+   "kind": "built-in clause",
+   "clause": "sec-iterator-interface",
+   "section": "27.1.1.2",
+   "name": "The Iterator Interface",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-asynciterable-interface",
+   "kind": "built-in clause",
+   "clause": "sec-asynciterable-interface",
+   "section": "27.1.1.3",
+   "name": "The Async Iterable Interface",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-asynciterator-interface",
+   "kind": "built-in clause",
+   "clause": "sec-asynciterator-interface",
+   "section": "27.1.1.4",
+   "name": "The Async Iterator Interface",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-iteratorresult-interface",
+   "kind": "built-in clause",
+   "clause": "sec-iteratorresult-interface",
+   "section": "27.1.1.5",
+   "name": "The IteratorResult Interface",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-%iteratorhelperprototype%.next",
    "kind": "built-in",
    "clause": "sec-%iteratorhelperprototype%.next",
@@ -31078,6 +32059,15 @@
    "section": "27.1.2.1.2",
    "name": "%IteratorHelperPrototype%.return",
    "heading": "parsed",
+   "status": "open"
+  },
+  {
+   "id": "sec-%iteratorhelperprototype%-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-%iteratorhelperprototype%-%symbol.tostringtag%",
+   "section": "27.1.2.1.3",
+   "name": "%IteratorHelperPrototype% [ %Symbol.toStringTag% ]",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -31314,6 +32304,15 @@
    "status": "open"
   },
   {
+   "id": "sec-properties-of-async-from-sync-iterator-instances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-async-from-sync-iterator-instances",
+   "section": "27.1.6.3",
+   "name": "Properties of Async-from-Sync Iterator Instances",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-asyncfromsynciteratorcontinuation",
    "kind": "abstract operation",
    "clause": "sec-asyncfromsynciteratorcontinuation",
@@ -31327,6 +32326,15 @@
    "clause": "sec-ifabruptrejectpromise",
    "section": "27.2.1.1.1",
    "name": "IfAbruptRejectPromise",
+   "status": "open"
+  },
+  {
+   "id": "sec-promisereaction-records",
+   "kind": "built-in clause",
+   "clause": "sec-promisereaction-records",
+   "section": "27.2.1.2",
+   "name": "PromiseReaction Records",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -31647,6 +32655,24 @@
    "status": "open"
   },
   {
+   "id": "sec-promise.prototype-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-promise.prototype-%symbol.tostringtag%",
+   "section": "27.2.5.5",
+   "name": "Promise.prototype [ %Symbol.toStringTag% ]",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-properties-of-promise-instances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-promise-instances",
+   "section": "27.2.6",
+   "name": "Properties of Promise Instances",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-generatorfunction",
    "kind": "built-in",
    "clause": "sec-generatorfunction",
@@ -31680,6 +32706,15 @@
    "section": "27.3.3.2",
    "name": "GeneratorFunction.prototype.prototype",
    "heading": "parsed",
+   "status": "open"
+  },
+  {
+   "id": "sec-generatorfunction.prototype-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-generatorfunction.prototype-%symbol.tostringtag%",
+   "section": "27.3.3.3",
+   "name": "GeneratorFunction.prototype [ %Symbol.toStringTag% ]",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -31746,6 +32781,15 @@
    "status": "open"
   },
   {
+   "id": "sec-asyncgeneratorfunction-prototype-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-asyncgeneratorfunction-prototype-%symbol.tostringtag%",
+   "section": "27.4.3.3",
+   "name": "AsyncGeneratorFunction.prototype [ %Symbol.toStringTag% ]",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-asyncgeneratorfunction-instance-length",
    "kind": "built-in",
    "clause": "sec-asyncgeneratorfunction-instance-length",
@@ -31806,6 +32850,24 @@
    "section": "27.5.1.4",
    "name": "%GeneratorPrototype%.throw",
    "heading": "parsed",
+   "status": "open"
+  },
+  {
+   "id": "sec-generator.prototype-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-generator.prototype-%symbol.tostringtag%",
+   "section": "27.5.1.5",
+   "name": "%GeneratorPrototype% [ %Symbol.toStringTag% ]",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-properties-of-generator-instances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-generator-instances",
+   "section": "27.5.2",
+   "name": "Properties of Generator Instances",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -31906,6 +32968,33 @@
    "section": "27.6.1.4",
    "name": "%AsyncGeneratorPrototype%.throw",
    "heading": "parsed",
+   "status": "open"
+  },
+  {
+   "id": "sec-asyncgenerator-prototype-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-asyncgenerator-prototype-%symbol.tostringtag%",
+   "section": "27.6.1.5",
+   "name": "%AsyncGeneratorPrototype% [ %Symbol.toStringTag% ]",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-properties-of-asyncgenerator-intances",
+   "kind": "built-in clause",
+   "clause": "sec-properties-of-asyncgenerator-intances",
+   "section": "27.6.2",
+   "name": "Properties of AsyncGenerator Instances",
+   "heading": "title",
+   "status": "open"
+  },
+  {
+   "id": "sec-asyncgeneratorrequest-records",
+   "kind": "built-in clause",
+   "clause": "sec-asyncgeneratorrequest-records",
+   "section": "27.6.3.1",
+   "name": "AsyncGeneratorRequest Records",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -32013,6 +33102,15 @@
    "section": "27.7.3.1",
    "name": "AsyncFunction.prototype.constructor",
    "heading": "parsed",
+   "status": "open"
+  },
+  {
+   "id": "sec-async-function-prototype-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-async-function-prototype-%symbol.tostringtag%",
+   "section": "27.7.3.2",
+   "name": "AsyncFunction.prototype [ %Symbol.toStringTag% ]",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -32175,6 +33273,15 @@
    "status": "open"
   },
   {
+   "id": "sec-reflect-%symbol.tostringtag%",
+   "kind": "built-in clause",
+   "clause": "sec-reflect-%symbol.tostringtag%",
+   "section": "28.1.14",
+   "name": "Reflect [ %Symbol.toStringTag% ]",
+   "heading": "title",
+   "status": "open"
+  },
+  {
    "id": "sec-proxy-target-handler",
    "kind": "built-in",
    "clause": "sec-proxy-target-handler",
@@ -32255,6 +33362,7 @@
    "clause": "sec-html-like-comments",
    "section": "B.1.1",
    "name": "HTML-like Comments",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33019,6 +34127,7 @@
    "clause": "sec-patterns-static-semantics-early-errors-annexb",
    "section": "B.1.2.1",
    "name": "Static Semantics: Early Errors",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33027,6 +34136,7 @@
    "clause": "sec-countleftcapturingparens-annexb",
    "section": "B.1.2.2",
    "name": "Static Semantics: CountLeftCapturingParensWithin and CountLeftCapturingParensBefore",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33035,6 +34145,7 @@
    "clause": "sec-patterns-static-semantics-is-character-class-annexb",
    "section": "B.1.2.3",
    "name": "Static Semantics: IsCharacterClass",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33043,6 +34154,7 @@
    "clause": "sec-patterns-static-semantics-character-value-annexb",
    "section": "B.1.2.4",
    "name": "Static Semantics: CharacterValue",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33051,6 +34163,7 @@
    "clause": "sec-compilesubpattern-annexb",
    "section": "B.1.2.5",
    "name": "Runtime Semantics: CompileSubpattern",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33059,6 +34172,7 @@
    "clause": "sec-compileassertion-annexb",
    "section": "B.1.2.6",
    "name": "Runtime Semantics: CompileAssertion",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33067,6 +34181,7 @@
    "clause": "sec-compileatom-annexb",
    "section": "B.1.2.7",
    "name": "Runtime Semantics: CompileAtom",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33075,6 +34190,7 @@
    "clause": "sec-compiletocharset-annexb",
    "section": "B.1.2.8",
    "name": "Runtime Semantics: CompileToCharSet",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33091,6 +34207,7 @@
    "clause": "sec-parsepattern-annexb",
    "section": "B.1.2.9",
    "name": "Static Semantics: ParsePattern ( _patternText_, _u_, _v_ )",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33099,6 +34216,7 @@
    "clause": "sec-escape-string",
    "section": "B.2.1.1",
    "name": "escape ( _string_ )",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33107,6 +34225,7 @@
    "clause": "sec-unescape-string",
    "section": "B.2.1.2",
    "name": "unescape ( _string_ )",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33115,6 +34234,7 @@
    "clause": "sec-string.prototype.substr",
    "section": "B.2.2.1",
    "name": "String.prototype.substr ( _start_, _length_ )",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33123,6 +34243,7 @@
    "clause": "sec-string.prototype.anchor",
    "section": "B.2.2.2",
    "name": "String.prototype.anchor ( _name_ )",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33139,6 +34260,7 @@
    "clause": "sec-string.prototype.big",
    "section": "B.2.2.3",
    "name": "String.prototype.big ( )",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33147,6 +34269,7 @@
    "clause": "sec-string.prototype.blink",
    "section": "B.2.2.4",
    "name": "String.prototype.blink ( )",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33155,6 +34278,7 @@
    "clause": "sec-string.prototype.bold",
    "section": "B.2.2.5",
    "name": "String.prototype.bold ( )",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33163,6 +34287,7 @@
    "clause": "sec-string.prototype.fixed",
    "section": "B.2.2.6",
    "name": "String.prototype.fixed ( )",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33171,6 +34296,7 @@
    "clause": "sec-string.prototype.fontcolor",
    "section": "B.2.2.7",
    "name": "String.prototype.fontcolor ( _colour_ )",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33179,6 +34305,7 @@
    "clause": "sec-string.prototype.fontsize",
    "section": "B.2.2.8",
    "name": "String.prototype.fontsize ( _size_ )",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33187,6 +34314,7 @@
    "clause": "sec-string.prototype.italics",
    "section": "B.2.2.9",
    "name": "String.prototype.italics ( )",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33195,6 +34323,7 @@
    "clause": "sec-string.prototype.link",
    "section": "B.2.2.10",
    "name": "String.prototype.link ( _url_ )",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33203,6 +34332,7 @@
    "clause": "sec-string.prototype.small",
    "section": "B.2.2.11",
    "name": "String.prototype.small ( )",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33211,6 +34341,7 @@
    "clause": "sec-string.prototype.strike",
    "section": "B.2.2.12",
    "name": "String.prototype.strike ( )",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33219,6 +34350,7 @@
    "clause": "sec-string.prototype.sub",
    "section": "B.2.2.13",
    "name": "String.prototype.sub ( )",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33227,6 +34359,7 @@
    "clause": "sec-string.prototype.sup",
    "section": "B.2.2.14",
    "name": "String.prototype.sup ( )",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33235,6 +34368,7 @@
    "clause": "String.prototype.trimleft",
    "section": "B.2.2.15",
    "name": "String.prototype.trimLeft ( )",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33243,6 +34377,7 @@
    "clause": "String.prototype.trimright",
    "section": "B.2.2.16",
    "name": "String.prototype.trimRight ( )",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33251,6 +34386,7 @@
    "clause": "sec-date.prototype.getyear",
    "section": "B.2.3.1",
    "name": "Date.prototype.getYear ( )",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33259,6 +34395,7 @@
    "clause": "sec-date.prototype.setyear",
    "section": "B.2.3.2",
    "name": "Date.prototype.setYear ( _year_ )",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33267,6 +34404,7 @@
    "clause": "sec-date.prototype.togmtstring",
    "section": "B.2.3.3",
    "name": "Date.prototype.toGMTString ( )",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33275,6 +34413,7 @@
    "clause": "sec-regexp.prototype.compile",
    "section": "B.2.4.1",
    "name": "RegExp.prototype.compile ( _pattern_, _flags_ )",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33283,6 +34422,7 @@
    "clause": "sec-labelled-function-declarations",
    "section": "B.3.1",
    "name": "Labelled Function Declarations",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33291,6 +34431,7 @@
    "clause": "sec-web-compat-functiondeclarationinstantiation",
    "section": "B.3.2.1",
    "name": "Changes to FunctionDeclarationInstantiation",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33299,6 +34440,7 @@
    "clause": "sec-web-compat-globaldeclarationinstantiation",
    "section": "B.3.2.2",
    "name": "Changes to GlobalDeclarationInstantiation",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33307,6 +34449,7 @@
    "clause": "sec-web-compat-evaldeclarationinstantiation",
    "section": "B.3.2.3",
    "name": "Changes to EvalDeclarationInstantiation",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33315,6 +34458,7 @@
    "clause": "sec-block-duplicates-allowed-static-semantics",
    "section": "B.3.2.4",
    "name": "Changes to Block Static Semantics: Early Errors",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33323,6 +34467,7 @@
    "clause": "sec-switch-duplicates-allowed-static-semantics",
    "section": "B.3.2.5",
    "name": "Changes to `switch` Statement Static Semantics: Early Errors",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33331,6 +34476,7 @@
    "clause": "sec-web-compat-blockdeclarationinstantiation",
    "section": "B.3.2.6",
    "name": "Changes to BlockDeclarationInstantiation",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33339,6 +34485,7 @@
    "clause": "sec-functiondeclarations-in-ifstatement-statement-clauses",
    "section": "B.3.3",
    "name": "FunctionDeclarations in IfStatement Statement Clauses",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33383,6 +34530,7 @@
    "clause": "sec-variablestatements-in-catch-blocks",
    "section": "B.3.4",
    "name": "VariableStatements in Catch Blocks",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33391,6 +34539,7 @@
    "clause": "sec-initializers-in-forin-statement-heads",
    "section": "B.3.5",
    "name": "Initializers in ForIn Statement Heads",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33408,6 +34557,7 @@
    "clause": "sec-IsHTMLDDA-internal-slot-to-boolean",
    "section": "B.3.6.1",
    "name": "Changes to ToBoolean",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33416,6 +34566,7 @@
    "clause": "sec-IsHTMLDDA-internal-slot-aec",
    "section": "B.3.6.2",
    "name": "Changes to IsLooselyEqual",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33424,6 +34575,7 @@
    "clause": "sec-IsHTMLDDA-internal-slot-typeof",
    "section": "B.3.6.3",
    "name": "Changes to the `typeof` Operator",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33432,6 +34584,7 @@
    "clause": "sec-web-compat-host-make-job-callback",
    "section": "B.3.7",
    "name": "Non-default behaviour in HostMakeJobCallback",
+   "heading": "title",
    "status": "open"
   },
   {
@@ -33440,6 +34593,7 @@
    "clause": "sec-web-compat-host-ensure-can-add-private-field",
    "section": "B.3.8",
    "name": "Non-default behaviour in HostEnsureCanAddPrivateElement",
+   "heading": "title",
    "status": "open"
   }
  ]
