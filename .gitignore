@@ -1,5 +1,8 @@
 # LexLean / Lean build outputs and caches
 .lexlean*/
+# LexLean lock files: generated from the sources they pin (SPEC 11), and tools/lx.sh writes a scope's lock before
+# every LexLean command, so a committed one would only fall behind its sources.
+*lexlean.lock
 .lake/
 *.olean
 *.ilean

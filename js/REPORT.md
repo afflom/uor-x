@@ -286,7 +286,7 @@ elan's `lake` on `PATH`, node 22, and `npm install` in `js/` (TypeScript 5.9.3).
 
 ```sh
 cd js
-sh authoring/build.sh                    # generate the modules and lock
+sh authoring/build.sh                    # generate the modules and scopes
 harness/runner/setup.sh                  # build the runner from the generated Lean
 harness/runner/measure-fuel.sh           # measure each program's fuel (corpus/fuel.tsv)
 harness/runner/run-corpus.sh             # run the corpus, compare, explain

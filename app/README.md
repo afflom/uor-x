@@ -177,7 +177,7 @@ theorem lives in the member's equation scope:
 * `MEMBER/equations/<Module/Path>/Equations.lex.tex`, the module `<Module>.Equations`, which imports the module it
   states facts about. Its theorems keep the shape they had in `src/`, with names qualified (`Facets.Text::utf8`)
   and no `axioms` field: `theorem{ name: ..., parameters: [], statement: (lhs = rhs), proof: reflexivity{} }`.
-* `MEMBER/equations.lexlean.toml` and its lock, written by `python3 tools/project.py --equations MEMBER`: the
+* `MEMBER/equations.lexlean.toml`, written by `python3 tools/project.py --equations MEMBER`: the
   member's project with `equations/` as a second source root and its modules as the entrypoints. LexLean checks it
   (types, elaboration, linked IR; `check` runs no Lean), and nothing kernel-verifies it.
 * `sh tools/equations.sh MEMBER [STORE_DIR]` checks the scope and runs `host/equations.mjs`: each theorem's
