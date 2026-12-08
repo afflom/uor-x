@@ -408,11 +408,13 @@ definition{
   body: (if (floatIsNan e m a) then (floatQuiet e m a) else (if (floatIsNan e m b) then (floatQuiet e m b) else (if (floatIsNan e m c) then (floatQuiet e m c) else (let sp : Bool := (if (floatNegative e m a) then (not (floatNegative e m b)) else (floatNegative e m b)); (let sc : Bool := (floatNegative e m c); (let pzero : Bool := (((floatMag e m a) =? 0) || ((floatMag e m b) =? 0)); (let pinf : Bool := ((floatIsInfinite e m a) || (floatIsInfinite e m b)); (if (pinf && pzero) then (floatNan e m) else (if pinf then (if ((floatIsInfinite e m c) && (if sp then (not sc) else sc)) then (floatNan e m) else (floatSigned e m sp (floatInf e m))) else (if (floatIsInfinite e m c) then c else (if pzero then (if ((floatMag e m c) =? 0) then (floatSigned e m (sp && sc) 0) else c) else (let gp : Nat := (prim multiply (floatSig e m a) (floatSig e m b) : Nat); (let ep : Nat := ((floatExp e m a) + (floatExp e m b)); (let bm : Nat := (floatBm e m); (if ((floatMag e m c) =? 0) then (floatRound e m sp gp ep bm false) else (let gc : Nat := (floatSig e m c); (let ec : Nat := ((floatExp e m c) + bm); (let guard : Nat := (((floatPrecision m) + (floatPrecision m)) + (floatRoundingWidth m)); (if (ec <=? ep) then (floatSumCore e m guard (floatRoundingWidth m) bm sp gp ep sc gc ec) else (floatSumCore e m guard (floatRoundingWidth m) bm sc gc ec sp gp ep))))))))))))))))))))
 }
 
+definition{name: floatRootDegree, parameters: [], result: Nat, body: 2}
+
 definition{
   name: floatSqrt,
   parameters: [e : Nat, m : Nat, x : Nat],
   result: Nat,
-  body: (if (floatIsNan e m x) then (floatQuiet e m x) else (if ((floatMag e m x) =? 0) then x else (if (floatNegative e m x) then (floatNan e m) else (if (floatIsInfinite e m x) then x else (let guard : Nat := (floatRoundingWidth m); (let z : Nat := ((floatExp e m x) + (floatBm e m)); (let odd : Nat := (prim remainder z 2 0 : Nat); (let w : Nat := (prim multiply (floatSig e m x) (prim multiply (Bits::pow2 (prim multiply 2 guard : Nat)) (1 + odd) : Nat) : Nat); (let q : Nat := (floatRoot (floatBits w w) 0 w); (floatRound e m false q (prim quotient (prim subtract z odd : Nat) 2 0 : Nat) guard (not ((prim multiply q q : Nat) =? w))))))))))))
+  body: (if (floatIsNan e m x) then (floatQuiet e m x) else (if ((floatMag e m x) =? 0) then x else (if (floatNegative e m x) then (floatNan e m) else (if (floatIsInfinite e m x) then x else (let guard : Nat := (floatRoundingWidth m); (let z : Nat := ((floatExp e m x) + (floatBm e m)); (let odd : Nat := (prim remainder z (floatRootDegree) 0 : Nat); (let w : Nat := (prim multiply (floatSig e m x) (Bits::pow2 ((prim multiply (floatRootDegree) guard : Nat) + odd)) : Nat); (let q : Nat := (floatRoot (floatBits w w) 0 w); (floatRound e m false q (prim quotient (prim subtract z odd : Nat) (floatRootDegree) 0 : Nat) guard (not ((prim multiply q q : Nat) =? w))))))))))))
 }
 
 inductive{

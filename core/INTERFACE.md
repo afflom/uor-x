@@ -294,7 +294,9 @@ reads below the last kept place, every lower bit folded into the sticky flag),
 `floatQuotientShift m` (`m + floatRoundingWidth m`: `floatDiv` scales the
 dividend by it so the quotient by a significand of at most `m + 1` bits keeps
 `floatRoundingWidth m` bits; `floatSqrt` and `floatOfDecimal` scale the same
-way). `floatFma` aligns exactly within two precisions (its product's width)
+way). `floatSqrt`'s root is of degree `floatRootDegree` (two): it divides the
+exponent by it and scales the significand by the radix to the remainder, then
+by `floatRootDegree` times the rounding width, so the root keeps that width. `floatFma` aligns exactly within two precisions (its product's width)
 and `floatRoundingWidth m`. `floatRound` gives zero once the rounding point
 is `floatGuardRoundBits` or more above the value's top bit; `floatRem` and
 `floatToNat` answer at once when the scale between operands is
