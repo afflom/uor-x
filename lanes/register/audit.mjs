@@ -90,8 +90,8 @@ const UNSIGNED = "at an unsigned integer type";
 export const PRIMITIVES = [
   { op: "neg", construct: "Rule::Op1.neg", agreement: `(-x) mod 2^n, ${UNSIGNED} or a signed one alike` },
   { op: "bnot", construct: "Rule::Op1.not", agreement: "(2^n - 1) xor x" },
-  { op: "succ", construct: null, agreement: "open: no construct (prism's identity succ = neg after bnot is two statements)" },
-  { op: "pred", construct: null, agreement: "open: no construct (pred = bnot after neg is two statements)" },
+  { op: "succ", construct: "Rule::Op1.succ", agreement: "(x + 1) mod 2^n, equal to prism's neg after bnot" },
+  { op: "pred", construct: "Rule::Op1.pred", agreement: "(x + 2^n - 1) mod 2^n, equal to prism's bnot after neg" },
   { op: "add", construct: "Rule::Op2.add", agreement: "(x + y) mod 2^n" },
   { op: "sub", construct: "Rule::Op2.sub", agreement: "(x - y) mod 2^n" },
   { op: "mul", construct: "Rule::Op2.mul", agreement: "(x * y) mod 2^n" },
@@ -102,10 +102,10 @@ export const PRIMITIVES = [
   { op: "lt", construct: "Rule::Op2.lt", agreement: `0/1 word, ${UNSIGNED}` },
   { op: "ge", construct: "Rule::Op2.ge", agreement: `0/1 word, ${UNSIGNED}` },
   { op: "gt", construct: "Rule::Op2.gt", agreement: `0/1 word, ${UNSIGNED}` },
-  { op: "concat", construct: null, agreement: "open: no construct (byte-sequence concatenation; lanes words have a fixed type)" },
+  { op: "concat", construct: "Rule::Rule.product", agreement: "sequence concatenation: product joins its sides' channels in order (on fixed-width words prism's concat is a composition, not an element op)" },
   { op: "div", construct: "Rule::Op2.div", agreement: `${UNSIGNED} for b > 0; at b = 0 prism has a ShapeViolation, lanes all ones (RISC-V V)` },
   { op: "mod", construct: "Rule::Op2.rem", agreement: `${UNSIGNED} for b > 0; at b = 0 prism has a ShapeViolation, lanes a (RISC-V V)` },
-  { op: "pow", construct: null, agreement: "open: no construct (base^exp mod 2^n)" },
+  { op: "pow", construct: "Rule::Op2.pow", agreement: "base^exp mod 2^n by square-and-multiply over the exponent's n binary digits" },
 ];
 
 // ---- the snapshot as data ----
@@ -365,7 +365,7 @@ export function markdown(r) {
   out.push("| Source | SHA-256 |", "|---|---|");
   for (const s of r.sources) out.push(`| ${code(s.path)} | ${code(s.sha256)} |`);
   out.push(`| ${r.primitiveSource.crate}, ${code(r.primitiveSource.file)} | ${code(r.primitiveSource.sha256)} |`, "");
-  out.push(`${r.rows.length} rows from ${r.types.length} types. Prism's seven operators are all realised; of uor-foundation's ${r.primitives.length} PrimitiveOps, ${r.primitives.length - open.length} are realised and ${open.length} are open (${open.map((p) => p.op).join(", ")}).`, "");
+  out.push(`${r.rows.length} rows from ${r.types.length} types. Prism's seven operators are all realised; of uor-foundation's ${r.primitives.length} PrimitiveOps, ${open.length === 0 ? "all are realised" : `${r.primitives.length - open.length} are realised and ${open.length} are open (${open.map((p) => p.op).join(", ")})`}.`, "");
 
   out.push("## Prism's seven operators", "", "| Operator | Construct |", "|---|---|");
   for (const o of r.operators) out.push(`| ${code(o.operator)} | ${code(o.construct)} |`);

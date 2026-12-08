@@ -539,6 +539,13 @@ theorem{
 }
 
 theorem{
+  name: steps_and_powers,
+  parameters: [],
+  statement: (((unaryRuns (ctor Rule::Op1.succ) (u8) (cons 0 (cons 255 (cons 7 (nil Nat))))) = (expect (cons 1 (cons 0 (cons 8 (nil Nat)))))) /\ (((unaryRuns (ctor Rule::Op1.pred) (u8) (cons 0 (cons 1 (nil Nat)))) = (expect (cons 255 (cons 0 (nil Nat))))) /\ (((unaryRuns (ctor Rule::Op1.pred) (i8) (cons (m8 128) (nil Nat))) = (expect (cons 127 (nil Nat)))) /\ (((binaryRuns (ctor Rule::Op2.pow) (u8) (cons 3 (cons 2 (cons 0 (cons 255 (cons 7 (nil Nat)))))) (cons 4 (cons 8 (cons 0 (cons 2 (cons 255 (nil Nat))))))) = (expect (cons 81 (cons 0 (cons 1 (cons 1 (cons 183 (nil Nat)))))))) /\ ((binaryRuns (ctor Rule::Op2.pow) (u32) (cons 3 (nil Nat)) (cons 20 (nil Nat))) = (expect (cons 3486784401 (nil Nat)))))))),
+  proof: reflexivity{}
+}
+
+theorem{
   name: divides_totally,
   parameters: [],
   statement: (((binaryRuns (ctor Rule::Op2.div) (u8) (cons 7 (cons 200 (cons 9 (nil Nat)))) (cons 2 (cons 0 (cons 3 (nil Nat))))) = (expect (cons 3 (cons 255 (cons 3 (nil Nat)))))) /\ (((binaryRuns (ctor Rule::Op2.div) (i8) (cons (m8 7) (cons (m8 128) (cons 7 (cons (m8 7) (nil Nat))))) (cons 2 (cons (m8 1) (cons 0 (cons (m8 2) (nil Nat)))))) = (expect (cons (m8 3) (cons (m8 128) (cons (m8 1) (cons 3 (nil Nat))))))) /\ (((binaryRuns (ctor Rule::Op2.rem) (i8) (cons (m8 7) (cons (m8 128) (cons 7 (cons 7 (nil Nat))))) (cons 2 (cons (m8 1) (cons 0 (cons (m8 2) (nil Nat)))))) = (expect (cons (m8 1) (cons 0 (cons 7 (cons 1 (nil Nat))))))) /\ (((binaryRuns (ctor Rule::Op2.rem) (u32) (cons 10 (cons 5 (nil Nat))) (cons 3 (cons 0 (nil Nat)))) = (expect (cons 1 (cons 5 (nil Nat))))) /\ (((binaryRuns (ctor Rule::Op2.div) (i32) (cons 2147483648 (cons 9 (cons (m32 7) (nil Nat)))) (cons (m32 1) (cons 0 (cons 2 (nil Nat))))) = (expect (cons 2147483648 (cons (m32 1) (cons (m32 3) (nil Nat)))))) /\ ((binaryRuns (ctor Rule::Op2.rem) (i32) (cons 2147483648 (cons (m32 7) (nil Nat))) (cons (m32 1) (cons 2 (nil Nat)))) = (expect (cons 0 (cons (m32 1) (nil Nat)))))))))),

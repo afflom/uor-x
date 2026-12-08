@@ -56,7 +56,8 @@ computes, and that is proved once for the whole language (`Run::widthFree`, veri
 ## Element semantics (`Ops`)
 
 Agreed with the width/backends thread: integers wrap mod 2^bits; `div`/`rem` are total as RISC-V V defines them
-(x/0 = all ones, x rem 0 = x, MIN/−1 = MIN, MIN rem −1 = 0, truncating); shift and rotate amounts are taken mod
+(x/0 = all ones, x rem 0 = x, MIN/−1 = MIN, MIN rem −1 = 0, truncating); `succ`/`pred` step by one and `pow` is
+base^exp mod 2^bits (uor-foundation's PrimitiveOps; on floats, like the other bit ops, they act on the pattern); shift and rotate amounts are taken mod
 bits, `shr` is arithmetic when signed; comparisons give 0/1 words (masks on hosts); `cmp` gives −1/0/1 in the
 operand's type (IEEE totalOrder for floats); `addOverflows`/`subOverflows`/`mulOverflows` give the flag a
 checked MIR op needs beside the wrapped value. Floats round to nearest-even, every NaN result is the canonical

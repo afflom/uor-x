@@ -6,13 +6,13 @@ Every constructor of every inductive type of lanes is a row. Its semantics is th
 
 | Source | SHA-256 |
 |---|---|
-| `lanes/src/Lane.lex.tex` | `c6ab28761862914e5a3be46529d45f243b23a3749ab4a035734f9015d32ea25a` |
-| `lanes/src/Ops.lex.tex` | `fcb75e168f23c793ccb48ebb97fd91838ace33c4013542bed56d7715b689d78d` |
-| `lanes/src/Rule.lex.tex` | `4aec5c54541204a16088c462ccaf9f64b7a4378199dfaaee7b4a764ee2858441` |
+| `lanes/src/Lane.lex.tex` | `4de9207f18cdc14a2c2d4a9d3f9a3af2dfe9b2c9194f5d61b48d3845ecc4bcab` |
+| `lanes/src/Ops.lex.tex` | `3c277ab1adb850961d17d36e83af632d4d68837813e3574297518be11a830270` |
+| `lanes/src/Rule.lex.tex` | `b0bb66c158c500ce2d89634d2f0f48444c9e3896b8d8bff4b182c40c9e2f195c` |
 | `lanes/src/Run.lex.tex` | `276b3cd2e6cfd66fb9d7655da40156313dff97261488d94ec68a23ed9b3b0c78` |
 | uor-foundation 0.5.2, `src/enums.rs (enum PrimitiveOp)` | `729dfd0af92185cd4140e09232accd62860f1e5d163a72c34aba9ee7af9cf423` |
 
-135 rows from 19 types. Prism's seven operators are all realised; of uor-foundation's 18 PrimitiveOps, 14 are realised and 4 are open (succ, pred, concat, pow).
+138 rows from 19 types. Prism's seven operators are all realised; of uor-foundation's 18 PrimitiveOps, all are realised.
 
 ## Prism's seven operators
 
@@ -32,8 +32,8 @@ Every constructor of every inductive type of lanes is a row. Its semantics is th
 |---|---|---|
 | `neg` | `Rule::Op1.neg` | (-x) mod 2^n, at an unsigned integer type or a signed one alike |
 | `bnot` | `Rule::Op1.not` | (2^n - 1) xor x |
-| `succ` | open | open: no construct (prism's identity succ = neg after bnot is two statements) |
-| `pred` | open | open: no construct (pred = bnot after neg is two statements) |
+| `succ` | `Rule::Op1.succ` | (x + 1) mod 2^n, equal to prism's neg after bnot |
+| `pred` | `Rule::Op1.pred` | (x + 2^n - 1) mod 2^n, equal to prism's bnot after neg |
 | `add` | `Rule::Op2.add` | (x + y) mod 2^n |
 | `sub` | `Rule::Op2.sub` | (x - y) mod 2^n |
 | `mul` | `Rule::Op2.mul` | (x * y) mod 2^n |
@@ -44,10 +44,10 @@ Every constructor of every inductive type of lanes is a row. Its semantics is th
 | `lt` | `Rule::Op2.lt` | 0/1 word, at an unsigned integer type |
 | `ge` | `Rule::Op2.ge` | 0/1 word, at an unsigned integer type |
 | `gt` | `Rule::Op2.gt` | 0/1 word, at an unsigned integer type |
-| `concat` | open | open: no construct (byte-sequence concatenation; lanes words have a fixed type) |
+| `concat` | `Rule::Rule.product` | sequence concatenation: product joins its sides' channels in order (on fixed-width words prism's concat is a composition, not an element op) |
 | `div` | `Rule::Op2.div` | at an unsigned integer type for b > 0; at b = 0 prism has a ShapeViolation, lanes all ones (RISC-V V) |
 | `mod` | `Rule::Op2.rem` | at an unsigned integer type for b > 0; at b = 0 prism has a ShapeViolation, lanes a (RISC-V V) |
-| `pow` | open | open: no construct (base^exp mod 2^n) |
+| `pow` | `Rule::Op2.pow` | base^exp mod 2^n by square-and-multiply over the exponent's n binary digits |
 
 ## `Run::widthFree`
 
@@ -85,7 +85,7 @@ The lemmas below rest on `Run::activesIdles`, `Run::activesJoin`, `Run::chunkIsP
 | `firstAdmit` | `Rule` | `first_admit` | `Run::eval` → `Run::admits`, `Run::column`, `Run::eval`, `Run::firstOf`, `Run::maskCount`, `Run::treeColumn` | none | `Run::widthFree` (firstAdmit) by `Run::treeColumnWidthFree` |
 | `compose` | `Rule` `Rule` | `compose` | `Run::eval` → `Run::eval`, `Run::maskFor` | none | `Run::widthFree` (compose) |
 | `parallel` | `Nat` `Rule` `Rule` | `parallel_compose` | `Run::eval` → `Run::eval`, `Run::joinChannels`, `Run::leading`, `Run::maskFor`, `Run::trailing` | none | `Run::widthFree` (parallel) |
-| `product` | `Rule` `Rule` | `partition_product` | `Run::eval` → `Run::eval`, `Run::joinChannels` | none | `Run::widthFree` (product) |
+| `product` | `Rule` `Rule` | `partition_product`, `concat` | `Run::eval` → `Run::eval`, `Run::joinChannels` | none | `Run::widthFree` (product) |
 | `coproduct` | `Nat` `Rule` `Rule` | `partition_coproduct` | `Run::eval` → `Run::chooseChannels`, `Run::column`, `Run::eval`, `Run::tagged` | none | `Run::widthFree` (coproduct) |
 
 ## `Rule::Stmt`
@@ -152,6 +152,8 @@ The lemmas below rest on `Run::chunkIsPerform`, `Run::finishSweep`, `Run::interc
 |---|---|---|---|---|---|
 | `not` |  | `bnot` | `Ops::unaryWord` → `Ops::wordUnary`; `Ops::intUnary` → `Ops::allOnes`; `Ops::floatUnary` → `Ops::floatWidth`, `Ops::intUnary` | `Lane::pointerUnary`, `Lane::unaryStep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
 | `neg` |  | `neg` | `Ops::unaryWord` → `Ops::wordUnary`; `Ops::intUnary` → `UorXCore.Bits::pow2`, `UorXCore.Bits::wrapBits`; `Ops::floatUnary` → `UorXCore.Float::floatNeg` | `Lane::pointerUnary`, `Lane::unaryStep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
+| `succ` |  | `succ` | `Ops::unaryWord` → `Ops::wordUnary`; `Ops::intUnary` → `UorXCore.Bits::wrapBits`; `Ops::floatUnary` → `Ops::floatWidth`, `Ops::intUnary` | `Lane::pointerUnary`, `Lane::unaryStep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
+| `pred` |  | `pred` | `Ops::unaryWord` → `Ops::wordUnary`; `Ops::intUnary` → `Ops::allOnes`, `UorXCore.Bits::wrapBits`; `Ops::floatUnary` → `Ops::floatWidth`, `Ops::intUnary` | `Lane::pointerUnary`, `Lane::unaryStep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
 | `abs` |  |  | `Ops::unaryWord` → `Ops::wordUnary`; `Ops::intUnary` → `UorXCore.Bits::pow2`, `UorXCore.Bits::signBit`, `UorXCore.Bits::wrapBits`; `Ops::floatUnary` → `UorXCore.Float::floatAbs` | `Lane::pointerUnary`, `Lane::unaryStep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
 | `popcount` |  |  | `Ops::unaryWord` → `Ops::wordUnary`; `Ops::intUnary` → `Ops::countOnes`; `Ops::floatUnary` → `Ops::floatWidth`, `Ops::intUnary` | `Lane::pointerUnary`, `Lane::unaryStep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
 | `leadingZeros` |  |  | `Ops::unaryWord` → `Ops::wordUnary`; `Ops::intUnary` → `Ops::countLeading`; `Ops::floatUnary` → `Ops::floatWidth`, `Ops::intUnary` | `Lane::pointerUnary`, `Lane::unaryStep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
@@ -178,6 +180,7 @@ The lemmas below rest on `Run::chunkIsPerform`, `Run::finishSweep`, `Run::interc
 | `mul` |  | `mul` | `Ops::intBinary` → `UorXCore.Bits::wrapBits`; `Ops::floatBinary` → `Ops::canonical`, `UorXCore.Float::floatMul` | `Lane::binaryStep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
 | `div` |  | `div` | `Ops::intBinary` → `Ops::allOnes`, `Ops::intOf`, `UorXCore.Bits::reprOf`, `UorXCore.Bits::signedQuotient`; `Ops::floatBinary` → `Ops::canonical`, `UorXCore.Float::floatDiv` | `Lane::binaryStep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
 | `rem` |  | `mod` | `Ops::intBinary` → `Ops::intOf`, `UorXCore.Bits::reprOf`, `UorXCore.Bits::signedRemainder`; `Ops::floatBinary` → `Ops::canonical`, `UorXCore.Float::floatRem` | `Lane::binaryStep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
+| `pow` |  | `pow` | `Ops::intBinary` → `Ops::powerBits`, `UorXCore.Bits::wrapBits`; `Ops::floatBinary` → `Ops::floatWidth`, `Ops::intBinary` | `Lane::binaryStep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
 | `min` |  |  | `Ops::intBinary` → `UorXCore.Bits::reprLess`; `Ops::floatBinary` → `Ops::canonical`, `UorXCore.Float::floatMinimum` | `Lane::binaryStep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
 | `max` |  |  | `Ops::intBinary` → `UorXCore.Bits::reprLess`; `Ops::floatBinary` → `Ops::canonical`, `UorXCore.Float::floatMaximum` | `Lane::binaryStep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
 | `and` |  | `and` | `Ops::intBinary` → `UorXCore.Bits::bitsAnd`; `Ops::floatBinary` → `Ops::floatWidth`, `Ops::intBinary` | `Lane::binaryStep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |

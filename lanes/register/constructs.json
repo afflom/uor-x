@@ -4,17 +4,17 @@
   {
    "module": "Lane",
    "path": "lanes/src/Lane.lex.tex",
-   "sha256": "c6ab28761862914e5a3be46529d45f243b23a3749ab4a035734f9015d32ea25a"
+   "sha256": "4de9207f18cdc14a2c2d4a9d3f9a3af2dfe9b2c9194f5d61b48d3845ecc4bcab"
   },
   {
    "module": "Ops",
    "path": "lanes/src/Ops.lex.tex",
-   "sha256": "fcb75e168f23c793ccb48ebb97fd91838ace33c4013542bed56d7715b689d78d"
+   "sha256": "3c277ab1adb850961d17d36e83af632d4d68837813e3574297518be11a830270"
   },
   {
    "module": "Rule",
    "path": "lanes/src/Rule.lex.tex",
-   "sha256": "4aec5c54541204a16088c462ccaf9f64b7a4378199dfaaee7b4a764ee2858441"
+   "sha256": "b0bb66c158c500ce2d89634d2f0f48444c9e3896b8d8bff4b182c40c9e2f195c"
   },
   {
    "module": "Run",
@@ -152,13 +152,13 @@
   },
   {
    "op": "succ",
-   "construct": null,
-   "agreement": "open: no construct (prism's identity succ = neg after bnot is two statements)"
+   "construct": "Rule::Op1.succ",
+   "agreement": "(x + 1) mod 2^n, equal to prism's neg after bnot"
   },
   {
    "op": "pred",
-   "construct": null,
-   "agreement": "open: no construct (pred = bnot after neg is two statements)"
+   "construct": "Rule::Op1.pred",
+   "agreement": "(x + 2^n - 1) mod 2^n, equal to prism's bnot after neg"
   },
   {
    "op": "add",
@@ -212,8 +212,8 @@
   },
   {
    "op": "concat",
-   "construct": null,
-   "agreement": "open: no construct (byte-sequence concatenation; lanes words have a fixed type)"
+   "construct": "Rule::Rule.product",
+   "agreement": "sequence concatenation: product joins its sides' channels in order (on fixed-width words prism's concat is a composition, not an element op)"
   },
   {
    "op": "div",
@@ -227,8 +227,8 @@
   },
   {
    "op": "pow",
-   "construct": null,
-   "agreement": "open: no construct (base^exp mod 2^n)"
+   "construct": "Rule::Op2.pow",
+   "agreement": "base^exp mod 2^n by square-and-multiply over the exponent's n binary digits"
   }
  ],
  "types": [
@@ -272,7 +272,7 @@
     "Ops::intUnary",
     "Ops::floatUnary"
    ],
-   "constructors": 15
+   "constructors": 17
   },
   {
    "type": "Rule::Op2",
@@ -281,7 +281,7 @@
     "Ops::intBinary",
     "Ops::floatBinary"
    ],
-   "constructors": 25
+   "constructors": 26
   },
   {
    "type": "Rule::Op3",
@@ -865,7 +865,9 @@
     "Rule"
    ],
    "operator": "partition_product",
-   "primitives": [],
+   "primitives": [
+    "concat"
+   ],
    "semantics": [
     {
      "definition": "Run::eval",
@@ -2959,6 +2961,157 @@
    }
   },
   {
+   "id": "Rule::Op1.succ",
+   "type": "Rule::Op1",
+   "constructor": "succ",
+   "fields": [],
+   "operator": null,
+   "primitives": [
+    "succ"
+   ],
+   "semantics": [
+    {
+     "definition": "Ops::unaryWord",
+     "calls": [
+      "Ops::wordUnary"
+     ]
+    },
+    {
+     "definition": "Ops::intUnary",
+     "calls": [
+      "UorXCore.Bits::wrapBits"
+     ]
+    },
+    {
+     "definition": "Ops::floatUnary",
+     "calls": [
+      "Ops::floatWidth",
+      "Ops::intUnary"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::pointerUnary",
+    "Lane::unaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op1.pred",
+   "type": "Rule::Op1",
+   "constructor": "pred",
+   "fields": [],
+   "operator": null,
+   "primitives": [
+    "pred"
+   ],
+   "semantics": [
+    {
+     "definition": "Ops::unaryWord",
+     "calls": [
+      "Ops::wordUnary"
+     ]
+    },
+    {
+     "definition": "Ops::intUnary",
+     "calls": [
+      "Ops::allOnes",
+      "UorXCore.Bits::wrapBits"
+     ]
+    },
+    {
+     "definition": "Ops::floatUnary",
+     "calls": [
+      "Ops::floatWidth",
+      "Ops::intUnary"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::pointerUnary",
+    "Lane::unaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
    "id": "Rule::Op1.abs",
    "type": "Rule::Op1",
    "constructor": "abs",
@@ -4193,6 +4346,75 @@
      "calls": [
       "Ops::canonical",
       "UorXCore.Float::floatRem"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Lane::binaryStep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Rule::Op2.pow",
+   "type": "Rule::Op2",
+   "constructor": "pow",
+   "fields": [],
+   "operator": null,
+   "primitives": [
+    "pow"
+   ],
+   "semantics": [
+    {
+     "definition": "Ops::intBinary",
+     "calls": [
+      "Ops::powerBits",
+      "UorXCore.Bits::wrapBits"
+     ]
+    },
+    {
+     "definition": "Ops::floatBinary",
+     "calls": [
+      "Ops::floatWidth",
+      "Ops::intBinary"
      ]
     }
    ],
