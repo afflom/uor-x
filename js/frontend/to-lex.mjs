@@ -1,6 +1,7 @@
 // Write a LexLean module holding the JS syntax of each program given.
 //   node to-lex.mjs <Module.Name> <out.lex.tex> <file>... [--observe]
-// With --observe the observer (prelude/observe.js) is put after each program,
+// With --observe the observer's call (prelude/observe.js; its functions are
+// the prelude's, prelude/lib/observe.js) is put after each program,
 // as the differential corpus runs it (Js.Driver::runScript; its prelude calls
 // load the library objects of Js.Library).
 import fs from "node:fs";

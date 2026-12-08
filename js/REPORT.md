@@ -213,9 +213,9 @@ in `date.js`, `unicode.js`, `number.js` and `json.js`, as node behaves.
    TypeScript's helpers, Promise and the job queue, Number formatting,
    fdlibm Math, Unicode tables and algorithms, string replace,
    Map/Set/WeakMap,
-   JSON, Date) becomes one κ object per function in `Js.Library`,
+   JSON, Date, the observer) becomes one κ object per function in `Js.Library`,
    loaded on demand; `prelude/lib/es2015.js` holds the helpers of
-   `frontend/faithful.mjs`; the observer
+   `frontend/faithful.mjs`; the observer's call
    (`prelude/observe.js`) follows the program and drains the job queue.
 3. `Js.Lower` lowers each JS function to a core `Body`.
 4. `Js.Runtime` answers native calls: operators, property access,

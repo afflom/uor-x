@@ -2,7 +2,8 @@
 // TypeScript is reduced to JavaScript by type erasure only (tsc, target
 // ES2022, no downlevelling), which is TypeScript's own run-time meaning.
 // The program runs in strict mode in a fresh context, followed by the
-// observer, and its outcome is the observer's string.
+// observer (prelude/lib/observe.js, which the model's prelude holds, then
+// prelude/observe.js), and its outcome is the observer's string.
 process.env.TZ = "UTC"; // the model's local time zone is UTC
 import ts from "typescript";
 import vm from "node:vm";
@@ -11,6 +12,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+// the observer's functions, part of the model's prelude, and its call each program carries
+const OBSERVER_FUNCTIONS = fs.readFileSync(path.join(here, "../prelude/lib/observe.js"), "utf8");
 export const OBSERVER = fs.readFileSync(path.join(here, "../prelude/observe.js"), "utf8");
 
 export function eraseTypes(source, fileName) {
@@ -33,7 +36,7 @@ const TYPED = [".ts", ".tsx"];
 
 export function runInNode(source, fileName) {
   const js = TYPED.includes(path.extname(fileName)) ? eraseTypes(source, fileName) : source;
-  const code = '"use strict";\n' + js + "\n" + NUMBER_BITS + OBSERVER + "\n__result;\n";
+  const code = '"use strict";\n' + js + "\n" + NUMBER_BITS + OBSERVER_FUNCTIONS + OBSERVER + "\n__result;\n";
   try {
     // microtasks run when the script ends (afterEvaluate), as a host's would;
     // a promise result has settled by the time __result is read
