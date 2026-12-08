@@ -108,22 +108,22 @@ D(definition("stringUnits", [("v", V)], LN,
 # units lo .. hi - 1 as a new string (empty when hi <= lo)
 D(definition("stringSlice", [("v", V), ("lo", "Nat"), ("hi", "Nat")], V,
              f"(let k : Nat := (prim subtract hi lo : Nat); (stringNode k (btOf (k + 1) (valuesIn k (stringTree v) lo (nil {V})))))"))
-# the first index below count where the trees' units differ
-D(definition("mismatch", [("count", "Nat"), ("a", V), ("b", V), ("i", "Nat")], "(Option Nat)",
-             "(match count\n    | Nat.zero => %s\n    | Nat.succ r => " % none("Nat")
-             + match("(unitAt a i)", "Option", {"none": ([], some("Nat", "i")),
-                 "some": (["x"], match("(unitAt b i)", "Option", {"none": ([], some("Nat", "i")),
-                     "some": (["y"], f"(if (x =? y) then (mismatch r a b (i + 1)) else {some('Nat', 'i')})")}))})
-             + ")", recursive="count"))
+# Strings compared by their units, read in one guest primitive (unitsIn) and
+# walked as lists: equal when the units are; in code unit order, the first
+# unit that differs, or else the shorter first
+D(definition("codesEq", [("a", LN), ("b", LN)], "Bool",
+             match("a", "List", {"nil": ([], match("b", "List", {"nil": ([], "true"), "cons": (["h", "t"], "false")})),
+                                  "cons": (["h", "t"], match("b", "List", {"nil": ([], "false"),
+                                                                           "cons": (["g", "u"], "(if (h =? g) then (codesEq t u) else false)")}))}),
+             recursive="a"))
 D(definition("stringsEqual", [("a", V), ("b", V)], "Bool",
-             "(let n : Nat := (stringLength a); (if (n =? (stringLength b)) then "
-             + match("(mismatch n (stringTree a) (stringTree b) 0)", "Option", {"none": ([], "true"), "some": (["i"], "false")}) + " else false))"))
-# code unit order: the first unit that differs, or else the shorter first
-D(definition("stringLess", [("a", V), ("b", V)], "Bool",
-             "(let na : Nat := (stringLength a); (let nb : Nat := (stringLength b); "
-             + match("(mismatch (if (na <? nb) then na else nb) (stringTree a) (stringTree b) 0)", "Option", {"none": ([], "(na <? nb)"),
-                 "some": (["i"], match("(unitAt (stringTree a) i)", "Option", {"none": ([], "false"),
-                     "some": (["x"], match("(unitAt (stringTree b) i)", "Option", {"none": ([], "false"), "some": (["y"], "(x <? y)")}))}))}) + "))"))
+             "(if ((stringLength a) =? (stringLength b)) then (codesEq (stringUnits a) (stringUnits b)) else false)"))
+D(definition("codesBefore", [("a", LN), ("b", LN)], "Bool",
+             match("b", "List", {"nil": ([], "false"),
+                                  "cons": (["g", "u"], match("a", "List", {"nil": ([], "true"),
+                                                                           "cons": (["h", "t"], "(if (h =? g) then (codesBefore t u) else (h <? g))")}))}),
+             recursive="b"))
+D(definition("stringLess", [("a", V), ("b", V)], "Bool", "(codesBefore (stringUnits a) (stringUnits b))"))
 # a + b on the trees: the shorter one's units are added to the longer one's
 # tree, so neither is flattened and rebuilt: O(min(|a|, |b|) log (|a| + |b|))
 D(definition("stringConcat", [("a", V), ("b", V)], V,
@@ -133,11 +133,6 @@ D(definition("stringUnit", [("v", V), ("i", "Nat")], "(Option Nat)",
              f"(if (i <? (stringLength v)) then (unitAt (stringTree v) i) else {none('Nat')})"))
 
 # UTF-16 code units: counted, compared, and to and from a LexLean String (UTF-8)
-D(definition("codesEq", [("a", LN), ("b", LN)], "Bool",
-             match("a", "List", {"nil": ([], match("b", "List", {"nil": ([], "true"), "cons": (["h", "t"], "false")})),
-                                  "cons": (["h", "t"], match("b", "List", {"nil": ([], "false"),
-                                                                           "cons": (["g", "u"], "(if (h =? g) then (codesEq t u) else false)")}))}),
-             recursive="a"))
 D(definition("countCodes", [("a", LN)], "Nat", match("a", "List", {"nil": ([], "0"), "cons": (["h", "t"], "((countCodes t) + 1)")}), recursive="a"))
 D(definition("utf8Byte", [("bytes", "Bytes"), ("i", "Nat")], "Nat",
              "(match (prim index bytes i : (Option UInt8))\n    | Option.none => (Js.Constants::asciiLimit)\n    | Option.some b => (prim to_nat b : Nat))"))

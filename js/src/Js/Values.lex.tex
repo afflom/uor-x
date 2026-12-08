@@ -336,39 +336,43 @@ definition{
 }
 
 definition{
-  name: mismatch,
-  parameters: [count : Nat, a : UorXCore.Syntax::Value, b : UorXCore.Syntax::Value, i : Nat],
-  result: (Option Nat),
-  body: (match count
-    | Nat.zero => (ctor Option.none [Nat])
-    | Nat.succ r => (match (unitAt a i)
-    | Option.none => (ctor Option.some [Nat] i)
-    | Option.some x => (match (unitAt b i)
-    | Option.none => (ctor Option.some [Nat] i)
-    | Option.some y => (if (x =? y) then (mismatch r a b (i + 1)) else (ctor Option.some [Nat] i))))),
-  recursive_argument: count
+  name: codesEq,
+  parameters: [a : (List Nat), b : (List Nat)],
+  result: Bool,
+  body: (match a
+    | List.nil => (match b
+    | List.nil => true
+    | List.cons h t => false)
+    | List.cons h t => (match b
+    | List.nil => false
+    | List.cons g u => (if (h =? g) then (codesEq t u) else false))),
+  recursive_argument: a
 }
 
 definition{
   name: stringsEqual,
   parameters: [a : UorXCore.Syntax::Value, b : UorXCore.Syntax::Value],
   result: Bool,
-  body: (let n : Nat := (stringLength a); (if (n =? (stringLength b)) then (match (mismatch n (stringTree a) (stringTree b) 0)
-    | Option.none => true
-    | Option.some i => false) else false))
+  body: (if ((stringLength a) =? (stringLength b)) then (codesEq (stringUnits a) (stringUnits b)) else false)
+}
+
+definition{
+  name: codesBefore,
+  parameters: [a : (List Nat), b : (List Nat)],
+  result: Bool,
+  body: (match b
+    | List.nil => false
+    | List.cons g u => (match a
+    | List.nil => true
+    | List.cons h t => (if (h =? g) then (codesBefore t u) else (h <? g)))),
+  recursive_argument: b
 }
 
 definition{
   name: stringLess,
   parameters: [a : UorXCore.Syntax::Value, b : UorXCore.Syntax::Value],
   result: Bool,
-  body: (let na : Nat := (stringLength a); (let nb : Nat := (stringLength b); (match (mismatch (if (na <? nb) then na else nb) (stringTree a) (stringTree b) 0)
-    | Option.none => (na <? nb)
-    | Option.some i => (match (unitAt (stringTree a) i)
-    | Option.none => false
-    | Option.some x => (match (unitAt (stringTree b) i)
-    | Option.none => false
-    | Option.some y => (x <? y))))))
+  body: (codesBefore (stringUnits a) (stringUnits b))
 }
 
 definition{
@@ -383,20 +387,6 @@ definition{
   parameters: [v : UorXCore.Syntax::Value, i : Nat],
   result: (Option Nat),
   body: (if (i <? (stringLength v)) then (unitAt (stringTree v) i) else (ctor Option.none [Nat]))
-}
-
-definition{
-  name: codesEq,
-  parameters: [a : (List Nat), b : (List Nat)],
-  result: Bool,
-  body: (match a
-    | List.nil => (match b
-    | List.nil => true
-    | List.cons h t => false)
-    | List.cons h t => (match b
-    | List.nil => false
-    | List.cons g u => (if (h =? g) then (codesEq t u) else false))),
-  recursive_argument: a
 }
 
 definition{
