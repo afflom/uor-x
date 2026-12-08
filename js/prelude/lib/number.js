@@ -84,8 +84,8 @@ function __number_bnMulSmall(a, s) {
   return out;
 }
 
-// floor(a / s) for an integer s >= 1 with s * BASE < 2^p
-function __number_bnDivSmall(a, s) {
+// floor(a / s) and the remainder, for an integer s >= 1 with s * BASE < 2^p
+function __number_bnDivRem(a, s) {
   var out = [], rem = 0;
   for (var i = a.length - 1; i >= 0; i--) {
     var t = rem * __number_BASE + a[i];
@@ -95,7 +95,7 @@ function __number_bnDivSmall(a, s) {
   }
   var n = out.length;
   while (n > 0 && out[n - 1] === 0) n--;
-  return n === out.length ? out : out.slice(0, n);
+  return { q: n === out.length ? out : out.slice(0, n), r: rem };
 }
 
 function __number_bnMulPow2(a, k) {
@@ -104,14 +104,6 @@ function __number_bnMulPow2(a, k) {
     k -= __number_FACTOR_BITS;
   }
   return k > 0 ? __number_bnMulSmall(a, __intPow(2, k)) : a;
-}
-
-function __number_bnDivPow2(a, k) {
-  while (k >= __number_FACTOR_BITS) {
-    a = __number_bnDivSmall(a, __number_FACTOR);
-    k -= __number_FACTOR_BITS;
-  }
-  return k > 0 ? __number_bnDivSmall(a, __intPow(2, k)) : a;
 }
 
 function __number_bnMulPow10(a, k) {
@@ -125,34 +117,12 @@ function __number_bnMulPow10(a, k) {
   return __number_bnMulSmall(a, __intPow(__number_DECIMAL, k - limbs * __number_LIMB_DIGITS));
 }
 
-function __number_bnDivPow10(a, k) {
-  var limbs = Math.floor(k / __number_LIMB_DIGITS);
-  if (limbs > 0) a = a.slice(limbs);
-  return __number_bnDivSmall(a, __intPow(__number_DECIMAL, k - limbs * __number_LIMB_DIGITS));
-}
-
 function __number_bnCmp(a, b) {
   if (a.length !== b.length) return a.length < b.length ? -1 : 1;
   for (var i = a.length - 1; i >= 0; i--) {
     if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
   }
   return 0;
-}
-
-// a - b for a >= b
-function __number_bnSub(a, b) {
-  var out = [], borrow = 0;
-  for (var i = 0; i < a.length; i++) {
-    var t = a[i] - borrow - (i < b.length ? b[i] : 0);
-    if (t < 0) {
-      t += __number_BASE;
-      borrow = 1;
-    } else borrow = 0;
-    out.push(t);
-  }
-  var n = out.length;
-  while (n > 0 && out[n - 1] === 0) n--;
-  return out.slice(0, n);
 }
 
 function __number_bnAddOne(a) {
@@ -183,13 +153,30 @@ function __number_bnToDecimal(a) {
 }
 
 // A rational num/den with den = 2^p2 * 10^p10.
-// round-half-up(num / den)
+// round-half-up(num / den): num is divided by 2^p2, FACTOR at a time, then
+// by 10^p10, whole limbs first. Every divisor is even (a power of two or of
+// ten) and the fraction the earlier divisions leave adds less than one to
+// the last remainder, so the quotient's fraction is at least a half exactly
+// when the last remainder is at least half the last divisor.
 function __number_roundDiv(num, p2, p10) {
-  var q = __number_bnDivPow10(__number_bnDivPow2(num, p2), p10);
-  var back = __number_bnMulPow10(__number_bnMulPow2(q, p2), p10);
-  var rem2 = __number_bnMulSmall(__number_bnSub(num, back), 2);
-  var den = __number_bnMulPow10(__number_bnMulPow2([1], p2), p10);
-  return __number_bnCmp(rem2, den) >= 0 ? __number_bnAddOne(q) : q;
+  var q = num, up = false;
+  function divide(s) {
+    var qr = __number_bnDivRem(q, s);
+    q = qr.q;
+    up = 2 * qr.r >= s;
+  }
+  while (p2 >= __number_FACTOR_BITS) {
+    divide(__number_FACTOR);
+    p2 -= __number_FACTOR_BITS;
+  }
+  if (p2 > 0) divide(__intPow(2, p2));
+  var limbs = Math.floor(p10 / __number_LIMB_DIGITS);
+  if (limbs > 0) {
+    up = q.length >= limbs && 2 * q[limbs - 1] >= __number_BASE;
+    q = q.slice(limbs);
+  }
+  if (p10 > limbs * __number_LIMB_DIGITS) divide(__intPow(__number_DECIMAL, p10 - limbs * __number_LIMB_DIGITS));
+  return up ? __number_bnAddOne(q) : q;
 }
 
 // x (finite, > 0) as m * 2^k with integer m
@@ -239,12 +226,14 @@ function __number_shortest(x) {
   return { digits: digits.slice(0, end), e: e };
 }
 
-// floor(log10(x)) for x finite and > 0
+// floor(log10(x)) for x finite and > 0. String(x) is the fewest digits that
+// read back as x, the closest of them (ECMA-262 Number::toString), d1.d2...
+// times 10^e: no power of ten lies between it and x, as one would be one
+// digit and closer. So floor(log10(x)) is e, unless String(x) is 10^e itself
+// and x is below it.
 function __number_exponent(x) {
-  var e = __number_shortest(x).e;
-  while (__number_cmpPow10(x, e) < 0) e--;
-  while (__number_cmpPow10(x, e + 1) >= 0) e++;
-  return e;
+  var sh = __number_shortest(x);
+  return sh.digits === "1" && __number_cmpPow10(x, sh.e) < 0 ? sh.e - 1 : sh.e;
 }
 
 // The p significant digits n (round half up) and exponent e of x (finite,
