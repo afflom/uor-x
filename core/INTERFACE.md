@@ -59,9 +59,13 @@ sh tools/verify.sh core          # the kernel scope, then the equation scope on 
   `constantIndex`, `downcast variant`, `subslice`, `other kind text`.
 * `Operand`: `copy place`, `move place`, `local n` (the value of the
   current frame's local `n`, a place with no projection: the form a lowering
-  emits for one, read without a place's walk), `constant Const`, `context n`
+  emits for one, read without a place's walk), `value v` (a constant: the
+  value itself, ready, as a lowering builds it once), `constant Const`, `context n`
   (the n-th value of the current frame's call context: Rust's generic
   layouts; free for others).
+* `Const`: `function path` (a function a body names: its value is
+  `Value.function path`, and the census follows it as a call) and `other
+  text` (a constant the embedding does not read).
 * `Rvalue`: `value`, `address place` (a pointer to a place), `binary`,
   `unary`, `discriminant`, `kind operand ty` (the operand value's
   `valueKind`, an integer of `ty`; any value, `uninit` included, has one),

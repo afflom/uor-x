@@ -159,15 +159,7 @@ inductive{
   type_parameters: [],
   parameters: [],
   constructors: [
-    {name: int, fields: [Nat, Bool, Nat]},
-    {name: boolean, fields: [Bool]},
-    {name: character, fields: [Nat]},
-    {name: text, fields: [String]},
-    {name: unit, fields: []},
     {name: function, fields: [String]},
-    {name: variant, fields: [String, Signed]},
-    {name: reference, fields: [Value]},
-    {name: value, fields: [Value]},
     {name: other, fields: [String]}
   ]
 }
@@ -202,6 +194,7 @@ inductive{
     {name: copy, fields: [Place]},
     {name: move, fields: [Place]},
     {name: local, fields: [Nat]},
+    {name: value, fields: [Value]},
     {name: constant, fields: [Const]},
     {name: context, fields: [Nat]}
   ]

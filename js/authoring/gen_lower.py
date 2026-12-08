@@ -88,7 +88,7 @@ def read(p):
 
 
 def const(v):
-    return ctor(C + "Operand.constant", ctor(C + "Const.value", v))
+    return ctor(C + "Operand.value", v)
 
 
 def rv_value(op):

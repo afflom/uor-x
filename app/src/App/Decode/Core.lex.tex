@@ -174,31 +174,11 @@ definition{
   result: (Option (UorXCore.Syntax::Const * Nat)),
   body: (match (App.Decode.Packed::natAt source offset)
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Const * Nat)])
-      | Option.some tag => (if ((first tag) <? 5) then (if ((first tag) <? 2) then (if ((first tag) <? 1) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some tag => (if ((first tag) <? 1) then (match (App.Decode.Packed::stringAt source (second tag))
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Const * Nat)])
-      | Option.some r0 => (match (decodeAtBool source (second r0))
+      | Option.some r0 => (ctor Option.some [(UorXCore.Syntax::Const * Nat)] ((ctor UorXCore.Syntax::Const.function (first r0)), (second r0)))) else (if ((first tag) =? 1) then (match (App.Decode.Packed::stringAt source (second tag))
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Const * Nat)])
-      | Option.some r1 => (match (App.Decode.Packed::natAt source (second r1))
-      | Option.none => (ctor Option.none [(UorXCore.Syntax::Const * Nat)])
-      | Option.some r2 => (ctor Option.some [(UorXCore.Syntax::Const * Nat)] ((ctor UorXCore.Syntax::Const.int (first r0) (first r1) (first r2)), (second r2)))))) else (match (decodeAtBool source (second tag))
-      | Option.none => (ctor Option.none [(UorXCore.Syntax::Const * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXCore.Syntax::Const * Nat)] ((ctor UorXCore.Syntax::Const.boolean (first r0)), (second r0))))) else (if ((first tag) <? 3) then (match (App.Decode.Packed::natAt source (second tag))
-      | Option.none => (ctor Option.none [(UorXCore.Syntax::Const * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXCore.Syntax::Const * Nat)] ((ctor UorXCore.Syntax::Const.character (first r0)), (second r0)))) else (if ((first tag) <? 4) then (match (App.Decode.Packed::stringAt source (second tag))
-      | Option.none => (ctor Option.none [(UorXCore.Syntax::Const * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXCore.Syntax::Const * Nat)] ((ctor UorXCore.Syntax::Const.text (first r0)), (second r0)))) else (ctor Option.some [(UorXCore.Syntax::Const * Nat)] ((ctor UorXCore.Syntax::Const.unit), (second tag)))))) else (if ((first tag) <? 7) then (if ((first tag) <? 6) then (match (App.Decode.Packed::stringAt source (second tag))
-      | Option.none => (ctor Option.none [(UorXCore.Syntax::Const * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXCore.Syntax::Const * Nat)] ((ctor UorXCore.Syntax::Const.function (first r0)), (second r0)))) else (match (App.Decode.Packed::stringAt source (second tag))
-      | Option.none => (ctor Option.none [(UorXCore.Syntax::Const * Nat)])
-      | Option.some r0 => (match (decodeAtSigned source fuel (second r0))
-      | Option.none => (ctor Option.none [(UorXCore.Syntax::Const * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXCore.Syntax::Const * Nat)] ((ctor UorXCore.Syntax::Const.variant (first r0) (first r1)), (second r1)))))) else (if ((first tag) <? 8) then (match (decodeAtValue source fuel (second tag))
-      | Option.none => (ctor Option.none [(UorXCore.Syntax::Const * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXCore.Syntax::Const * Nat)] ((ctor UorXCore.Syntax::Const.reference (first r0)), (second r0)))) else (if ((first tag) <? 9) then (match (decodeAtValue source fuel (second tag))
-      | Option.none => (ctor Option.none [(UorXCore.Syntax::Const * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXCore.Syntax::Const * Nat)] ((ctor UorXCore.Syntax::Const.value (first r0)), (second r0)))) else (if ((first tag) =? 9) then (match (App.Decode.Packed::stringAt source (second tag))
-      | Option.none => (ctor Option.none [(UorXCore.Syntax::Const * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXCore.Syntax::Const * Nat)] ((ctor UorXCore.Syntax::Const.other (first r0)), (second r0)))) else (ctor Option.none [(UorXCore.Syntax::Const * Nat)]))))))),
+      | Option.some r0 => (ctor Option.some [(UorXCore.Syntax::Const * Nat)] ((ctor UorXCore.Syntax::Const.other (first r0)), (second r0)))) else (ctor Option.none [(UorXCore.Syntax::Const * Nat)])))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -277,15 +257,17 @@ definition{
   result: (Option (UorXCore.Syntax::Operand * Nat)),
   body: (match (App.Decode.Packed::natAt source offset)
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Operand * Nat)])
-      | Option.some tag => (if ((first tag) <? 2) then (if ((first tag) <? 1) then (match (decodeAtPlace source fuel (second tag))
+      | Option.some tag => (if ((first tag) <? 3) then (if ((first tag) <? 1) then (match (decodeAtPlace source fuel (second tag))
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Operand * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXCore.Syntax::Operand * Nat)] ((ctor UorXCore.Syntax::Operand.copy (first r0)), (second r0)))) else (match (decodeAtPlace source fuel (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXCore.Syntax::Operand * Nat)] ((ctor UorXCore.Syntax::Operand.copy (first r0)), (second r0)))) else (if ((first tag) <? 2) then (match (decodeAtPlace source fuel (second tag))
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Operand * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXCore.Syntax::Operand * Nat)] ((ctor UorXCore.Syntax::Operand.move (first r0)), (second r0))))) else (if ((first tag) <? 3) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXCore.Syntax::Operand * Nat)] ((ctor UorXCore.Syntax::Operand.move (first r0)), (second r0)))) else (match (App.Decode.Packed::natAt source (second tag))
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Operand * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXCore.Syntax::Operand * Nat)] ((ctor UorXCore.Syntax::Operand.local (first r0)), (second r0)))) else (if ((first tag) <? 4) then (match (decodeAtConst source fuel (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXCore.Syntax::Operand * Nat)] ((ctor UorXCore.Syntax::Operand.local (first r0)), (second r0)))))) else (if ((first tag) <? 4) then (match (decodeAtValue source fuel (second tag))
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Operand * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXCore.Syntax::Operand * Nat)] ((ctor UorXCore.Syntax::Operand.constant (first r0)), (second r0)))) else (if ((first tag) =? 4) then (match (App.Decode.Packed::natAt source (second tag))
+      | Option.some r0 => (ctor Option.some [(UorXCore.Syntax::Operand * Nat)] ((ctor UorXCore.Syntax::Operand.value (first r0)), (second r0)))) else (if ((first tag) <? 5) then (match (decodeAtConst source fuel (second tag))
+      | Option.none => (ctor Option.none [(UorXCore.Syntax::Operand * Nat)])
+      | Option.some r0 => (ctor Option.some [(UorXCore.Syntax::Operand * Nat)] ((ctor UorXCore.Syntax::Operand.constant (first r0)), (second r0)))) else (if ((first tag) =? 5) then (match (App.Decode.Packed::natAt source (second tag))
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Operand * Nat)])
       | Option.some r0 => (ctor Option.some [(UorXCore.Syntax::Operand * Nat)] ((ctor UorXCore.Syntax::Operand.context (first r0)), (second r0)))) else (ctor Option.none [(UorXCore.Syntax::Operand * Nat)])))))),
   axioms: [Classical.choice, Quot.sound, propext]

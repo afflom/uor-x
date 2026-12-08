@@ -85,15 +85,7 @@ definition{
   parameters: [value : UorXCore.Syntax::Const, after : (List Bytes)],
   result: (List Bytes),
   body: (match value
-    | UorXCore.Syntax::Const.int a0 a1 a2 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Const.int") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a0) (cons (UorXCore.Bits::bytes " ") (cons (if a1 then (UorXCore.Bits::bytes "true") else (UorXCore.Bits::bytes "false")) (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a2) (cons (UorXCore.Bits::bytes ")") after))))))))
-    | UorXCore.Syntax::Const.boolean a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Const.boolean") (cons (UorXCore.Bits::bytes " ") (cons (if a0 then (UorXCore.Bits::bytes "true") else (UorXCore.Bits::bytes "false")) (cons (UorXCore.Bits::bytes ")") after))))
-    | UorXCore.Syntax::Const.character a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Const.character") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a0) (cons (UorXCore.Bits::bytes ")") after))))
-    | UorXCore.Syntax::Const.text a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Const.text") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes ")") after))))
-    | UorXCore.Syntax::Const.unit => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Const.unit)") after)
     | UorXCore.Syntax::Const.function a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Const.function") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes ")") after))))
-    | UorXCore.Syntax::Const.variant a0 a1 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Const.variant") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes " ") (piecesSigned a1 (cons (UorXCore.Bits::bytes ")") after))))))
-    | UorXCore.Syntax::Const.reference a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Const.reference") (cons (UorXCore.Bits::bytes " ") (piecesValue a0 (cons (UorXCore.Bits::bytes ")") after))))
-    | UorXCore.Syntax::Const.value a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Const.value") (cons (UorXCore.Bits::bytes " ") (piecesValue a0 (cons (UorXCore.Bits::bytes ")") after))))
     | UorXCore.Syntax::Const.other a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Const.other") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::lexString (prim utf8_encode a0 : Bytes)) (cons (UorXCore.Bits::bytes ")") after))))),
   axioms: [Quot.sound, propext]
 }
@@ -140,6 +132,7 @@ definition{
     | UorXCore.Syntax::Operand.copy a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Operand.copy") (cons (UorXCore.Bits::bytes " ") (piecesPlace a0 (cons (UorXCore.Bits::bytes ")") after))))
     | UorXCore.Syntax::Operand.move a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Operand.move") (cons (UorXCore.Bits::bytes " ") (piecesPlace a0 (cons (UorXCore.Bits::bytes ")") after))))
     | UorXCore.Syntax::Operand.local a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Operand.local") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a0) (cons (UorXCore.Bits::bytes ")") after))))
+    | UorXCore.Syntax::Operand.value a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Operand.value") (cons (UorXCore.Bits::bytes " ") (piecesValue a0 (cons (UorXCore.Bits::bytes ")") after))))
     | UorXCore.Syntax::Operand.constant a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Operand.constant") (cons (UorXCore.Bits::bytes " ") (piecesConst a0 (cons (UorXCore.Bits::bytes ")") after))))
     | UorXCore.Syntax::Operand.context a0 => (cons (UorXCore.Bits::bytes "(ctor UorXCore.Syntax::Operand.context") (cons (UorXCore.Bits::bytes " ") (cons (Facets.Text::decimal a0) (cons (UorXCore.Bits::bytes ")") after))))),
   axioms: [Quot.sound, propext]

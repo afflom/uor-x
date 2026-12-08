@@ -252,17 +252,10 @@ definition{
     | Syntax::Operand.copy p => (placeSites path p)
     | Syntax::Operand.move p => (placeSites path p)
     | Syntax::Operand.local n => (nil Site)
+    | Syntax::Operand.value v => (nil Site)
     | Syntax::Operand.constant c => (match c
       | Syntax::Const.other text => (siteOf path "Operand::Constant of a constant the embedding does not read")
-      | Syntax::Const.int a b d => (nil Site)
-      | Syntax::Const.boolean a => (nil Site)
-      | Syntax::Const.character a => (nil Site)
-      | Syntax::Const.text a => (nil Site)
-      | Syntax::Const.unit => (nil Site)
-      | Syntax::Const.function a => (nil Site)
-      | Syntax::Const.variant a b => (nil Site)
-      | Syntax::Const.reference a => (nil Site)
-      | Syntax::Const.value a => (nil Site))
+      | Syntax::Const.function a => (nil Site))
     | Syntax::Operand.context n => (nil Site))
 }
 
@@ -377,18 +370,11 @@ definition{
   body: (match op
     | Syntax::Operand.constant c => (match c
       | Syntax::Const.function path => (cons (ctor Call.path path) (nil Call))
-      | Syntax::Const.other text => (nil Call)
-      | Syntax::Const.int a b d => (nil Call)
-      | Syntax::Const.boolean a => (nil Call)
-      | Syntax::Const.character a => (nil Call)
-      | Syntax::Const.text a => (nil Call)
-      | Syntax::Const.unit => (nil Call)
-      | Syntax::Const.variant a b => (nil Call)
-      | Syntax::Const.reference a => (nil Call)
-      | Syntax::Const.value a => (nil Call))
+      | Syntax::Const.other text => (nil Call))
     | Syntax::Operand.copy p => (nil Call)
     | Syntax::Operand.move p => (nil Call)
     | Syntax::Operand.local n => (nil Call)
+    | Syntax::Operand.value v => (nil Call)
     | Syntax::Operand.context n => (nil Call))
 }
 

@@ -111,17 +111,17 @@ definition{
 definition{
   name: constTo,
   parameters: [c : Mir::Const],
-  result: UorXCore.Syntax::Const,
+  result: UorXCore.Syntax::Operand,
   body: (match c
-    | Mir::Const.int bits signed repr => (ctor UorXCore.Syntax::Const.int bits signed repr)
-    | Mir::Const.boolean b => (ctor UorXCore.Syntax::Const.boolean b)
-    | Mir::Const.character code => (ctor UorXCore.Syntax::Const.character code)
-    | Mir::Const.text content => (ctor UorXCore.Syntax::Const.text content)
-    | Mir::Const.unit => (ctor UorXCore.Syntax::Const.unit)
-    | Mir::Const.function path => (ctor UorXCore.Syntax::Const.function path)
-    | Mir::Const.variant name discriminant => (ctor UorXCore.Syntax::Const.variant name (signedTo discriminant))
-    | Mir::Const.reference target => (ctor UorXCore.Syntax::Const.reference (valueTo target))
-    | Mir::Const.other text => (ctor UorXCore.Syntax::Const.other text))
+    | Mir::Const.int bits signed repr => (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.int bits signed repr))
+    | Mir::Const.boolean b => (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.boolean b))
+    | Mir::Const.character code => (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.character code))
+    | Mir::Const.text content => (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.text content))
+    | Mir::Const.unit => (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.unit))
+    | Mir::Const.function path => (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.function path))
+    | Mir::Const.variant name discriminant => (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.adt name (signedTo discriminant) (nil UorXCore.Syntax::Value)))
+    | Mir::Const.reference target => (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.reference (valueTo target)))
+    | Mir::Const.other text => (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.other text)))
 }
 
 definition{
@@ -197,8 +197,8 @@ definition{
     | Mir::Operand.move source => (match (project source projection)
       | List.nil => (ctor UorXCore.Syntax::Operand.local (project source base))
       | List.cons step rest => (ctor UorXCore.Syntax::Operand.move (placeTo source)))
-    | Mir::Operand.constant value => (ctor UorXCore.Syntax::Operand.constant (constTo value))
-    | Mir::Operand.check kind => (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.boolean (match kind
+    | Mir::Operand.constant value => (constTo value)
+    | Mir::Operand.check kind => (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.boolean (match kind
       | Mir::RuntimeChecks.ubChecks => (project program ubChecks)
       | Mir::RuntimeChecks.contractChecks => (project program contractChecks)
       | Mir::RuntimeChecks.overflowChecks => (project program overflowChecks)))))
@@ -331,10 +331,10 @@ definition{
   result: UorXCore.Syntax::Operand,
   body: (match g
     | Mir::Generic.slot n => (ctor UorXCore.Syntax::Operand.context n)
-    | Mir::Generic.layout layout => (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.value (genericAt width path block index)))
-    | Mir::Generic.aligned layout align => (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.value (genericAt width path block index)))
-    | Mir::Generic.count count => (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.value (genericAt width path block index)))
-    | Mir::Generic.unknown text => (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.value (genericAt width path block index))))
+    | Mir::Generic.layout layout => (ctor UorXCore.Syntax::Operand.value (genericAt width path block index))
+    | Mir::Generic.aligned layout align => (ctor UorXCore.Syntax::Operand.value (genericAt width path block index))
+    | Mir::Generic.count count => (ctor UorXCore.Syntax::Operand.value (genericAt width path block index))
+    | Mir::Generic.unknown text => (ctor UorXCore.Syntax::Operand.value (genericAt width path block index)))
 }
 
 definition{
@@ -374,7 +374,7 @@ definition{
   name: assertPayload,
   parameters: [kind : Mir::AssertKind],
   result: UorXCore.Syntax::Operand,
-  body: (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.variant (match kind
+  body: (ctor UorXCore.Syntax::Operand.value (ctor UorXCore.Syntax::Value.adt (match kind
     | Mir::AssertKind.boundsCheck => "boundsCheck"
     | Mir::AssertKind.overflow => "overflow"
     | Mir::AssertKind.overflowNeg => "overflowNeg"
@@ -385,7 +385,7 @@ definition{
     | Mir::AssertKind.resumedAfterDrop => "resumedAfterDrop"
     | Mir::AssertKind.misalignedPointerDereference => "misalignedPointerDereference"
     | Mir::AssertKind.nullPointerDereference => "nullPointerDereference"
-    | Mir::AssertKind.invalidEnumConstruction => "invalidEnumConstruction") (record UorXCore.Syntax::Signed {negative := false, magnitude := 0})))
+    | Mir::AssertKind.invalidEnumConstruction => "invalidEnumConstruction") (record UorXCore.Syntax::Signed {negative := false, magnitude := 0}) (nil UorXCore.Syntax::Value)))
 }
 
 definition{

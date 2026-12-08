@@ -18,7 +18,7 @@ definition{
   name: i32,
   parameters: [n : Nat],
   result: Syntax::Operand,
-  body: (ctor Syntax::Operand.constant (ctor Syntax::Const.int 32 false n))
+  body: (ctor Syntax::Operand.value (ctor Syntax::Value.int 32 false n))
 }
 
 definition{

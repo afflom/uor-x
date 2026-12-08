@@ -249,94 +249,10 @@
   "UorXCore.Syntax::Const": {
    "constructors": [
     [
-     "int",
-     [
-      {
-       "kind": "nat"
-      },
-      {
-       "kind": "bool"
-      },
-      {
-       "kind": "nat"
-      }
-     ]
-    ],
-    [
-     "boolean",
-     [
-      {
-       "kind": "bool"
-      }
-     ]
-    ],
-    [
-     "character",
-     [
-      {
-       "kind": "nat"
-      }
-     ]
-    ],
-    [
-     "text",
-     [
-      {
-       "kind": "string"
-      }
-     ]
-    ],
-    [
-     "unit",
-     []
-    ],
-    [
      "function",
      [
       {
        "kind": "string"
-      }
-     ]
-    ],
-    [
-     "variant",
-     [
-      {
-       "kind": "string"
-      },
-      {
-       "kind": "named",
-       "member": {
-        "module": "UorXCore.Syntax",
-        "name": "Signed"
-       },
-       "arguments": []
-      }
-     ]
-    ],
-    [
-     "reference",
-     [
-      {
-       "kind": "named",
-       "member": {
-        "module": "UorXCore.Syntax",
-        "name": "Value"
-       },
-       "arguments": []
-      }
-     ]
-    ],
-    [
-     "value",
-     [
-      {
-       "kind": "named",
-       "member": {
-        "module": "UorXCore.Syntax",
-        "name": "Value"
-       },
-       "arguments": []
       }
      ]
     ],
@@ -475,6 +391,19 @@
      [
       {
        "kind": "nat"
+      }
+     ]
+    ],
+    [
+     "value",
+     [
+      {
+       "kind": "named",
+       "member": {
+        "module": "UorXCore.Syntax",
+        "name": "Value"
+       },
+       "arguments": []
       }
      ]
     ],

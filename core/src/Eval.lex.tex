@@ -1335,15 +1335,7 @@ definition{
   parameters: [value : Syntax::Const],
   result: Evaluated,
   body: (match value
-    | Syntax::Const.int bits signed repr => (ctor Evaluated.found (ctor Syntax::Value.int bits signed repr))
-    | Syntax::Const.boolean b => (boolValue b)
-    | Syntax::Const.character code => (ctor Evaluated.found (ctor Syntax::Value.character code))
-    | Syntax::Const.text content => (ctor Evaluated.found (ctor Syntax::Value.text content))
-    | Syntax::Const.unit => (ctor Evaluated.found (ctor Syntax::Value.unit))
     | Syntax::Const.function path => (ctor Evaluated.found (ctor Syntax::Value.function path))
-    | Syntax::Const.variant name discriminant => (ctor Evaluated.found (ctor Syntax::Value.adt name discriminant (nil Syntax::Value)))
-    | Syntax::Const.reference target => (ctor Evaluated.found (ctor Syntax::Value.reference target))
-    | Syntax::Const.value held => (ctor Evaluated.found held)
     | Syntax::Const.other text => (ctor Evaluated.stop (ctor Syntax::Outcome.undefined "Operand::Constant of a constant the embedding does not read")))
 }
 
@@ -1357,6 +1349,7 @@ definition{
     | Syntax::Operand.local index => (match (cellsGet (project frame locals) index)
       | Option.none => (readNothing)
       | Option.some whole => (ctor Evaluated.found whole))
+    | Syntax::Operand.value held => (ctor Evaluated.found held)
     | Syntax::Operand.constant value => (evalConstant value)
     | Syntax::Operand.context index => (ctor Evaluated.found (fieldAt (project (project frame activation) context) index)))
 }
