@@ -223,35 +223,33 @@ inductive{
 }
 
 definition{
-  name: alternateNodes,
-  parameters: [items : (List Js.Syntax::Node), keep : Bool],
-  result: (List Js.Syntax::Node),
-  body: (match items
-    | List.nil => (nil Js.Syntax::Node)
-    | List.cons h t => (if keep then (cons h (alternateNodes t false)) else (alternateNodes t true))),
-  recursive_argument: items
-}
-
-definition{
-  name: nodeTree,
-  parameters: [fuel : Nat, items : (List Js.Syntax::Node)],
-  result: NodeTree,
-  body: (match fuel
-    | Nat.zero => (ctor NodeTree.leaf)
-    | Nat.succ r => (match items
-    | List.nil => (ctor NodeTree.leaf)
-    | List.cons h t => (ctor NodeTree.branch h (nodeTree r (alternateNodes t true)) (nodeTree r (alternateNodes t false))))),
-  recursive_argument: fuel
-}
-
-definition{
   name: treeNode,
   parameters: [tree : NodeTree, index : Nat],
   result: (Option Js.Syntax::Node),
   body: (match tree
     | NodeTree.leaf => (ctor Option.none [Js.Syntax::Node])
-    | NodeTree.branch x l r => (if (index =? 0) then (ctor Option.some [Js.Syntax::Node] x) else (if ((prim remainder index 2 0 : Nat) =? 1) then (treeNode l (prim quotient (prim subtract index 1 : Nat) 2 0 : Nat)) else (treeNode r (prim subtract (prim quotient index 2 0 : Nat) 1 : Nat))))),
+    | NodeTree.branch x l r => (if (index =? 0) then (ctor Option.some [Js.Syntax::Node] x) else (if ((prim remainder index (UorXCore.Eval::braunBranches) 0 : Nat) =? 1) then (treeNode l (prim quotient index (UorXCore.Eval::braunBranches) 0 : Nat)) else (treeNode r (prim subtract (prim quotient index (UorXCore.Eval::braunBranches) 0 : Nat) 1 : Nat))))),
   recursive_argument: tree
+}
+
+definition{
+  name: setNode,
+  parameters: [tree : NodeTree, index : Nat, value : Js.Syntax::Node],
+  result: NodeTree,
+  body: (match tree
+    | NodeTree.leaf => (if (index =? 0) then (ctor NodeTree.branch value (ctor NodeTree.leaf) (ctor NodeTree.leaf)) else (ctor NodeTree.leaf))
+    | NodeTree.branch x l r => (if (index =? 0) then (ctor NodeTree.branch value l r) else (if ((prim remainder index (UorXCore.Eval::braunBranches) 0 : Nat) =? 1) then (ctor NodeTree.branch x (setNode l (prim quotient index (UorXCore.Eval::braunBranches) 0 : Nat) value) r) else (ctor NodeTree.branch x l (setNode r (prim subtract (prim quotient index (UorXCore.Eval::braunBranches) 0 : Nat) 1 : Nat) value))))),
+  recursive_argument: tree
+}
+
+definition{
+  name: fillNodes,
+  parameters: [tree : NodeTree, items : (List Js.Syntax::Node), index : Nat],
+  result: NodeTree,
+  body: (match items
+    | List.nil => tree
+    | List.cons h t => (fillNodes (setNode tree index h) t (index + 1))),
+  recursive_argument: items
 }
 
 inductive{
@@ -265,35 +263,33 @@ inductive{
 }
 
 definition{
-  name: alternateFunctions,
-  parameters: [items : (List Js.Syntax::Function), keep : Bool],
-  result: (List Js.Syntax::Function),
-  body: (match items
-    | List.nil => (nil Js.Syntax::Function)
-    | List.cons h t => (if keep then (cons h (alternateFunctions t false)) else (alternateFunctions t true))),
-  recursive_argument: items
-}
-
-definition{
-  name: functionTree,
-  parameters: [fuel : Nat, items : (List Js.Syntax::Function)],
-  result: FunctionTree,
-  body: (match fuel
-    | Nat.zero => (ctor FunctionTree.leaf)
-    | Nat.succ r => (match items
-    | List.nil => (ctor FunctionTree.leaf)
-    | List.cons h t => (ctor FunctionTree.branch h (functionTree r (alternateFunctions t true)) (functionTree r (alternateFunctions t false))))),
-  recursive_argument: fuel
-}
-
-definition{
   name: treeFunction,
   parameters: [tree : FunctionTree, index : Nat],
   result: (Option Js.Syntax::Function),
   body: (match tree
     | FunctionTree.leaf => (ctor Option.none [Js.Syntax::Function])
-    | FunctionTree.branch x l r => (if (index =? 0) then (ctor Option.some [Js.Syntax::Function] x) else (if ((prim remainder index 2 0 : Nat) =? 1) then (treeFunction l (prim quotient (prim subtract index 1 : Nat) 2 0 : Nat)) else (treeFunction r (prim subtract (prim quotient index 2 0 : Nat) 1 : Nat))))),
+    | FunctionTree.branch x l r => (if (index =? 0) then (ctor Option.some [Js.Syntax::Function] x) else (if ((prim remainder index (UorXCore.Eval::braunBranches) 0 : Nat) =? 1) then (treeFunction l (prim quotient index (UorXCore.Eval::braunBranches) 0 : Nat)) else (treeFunction r (prim subtract (prim quotient index (UorXCore.Eval::braunBranches) 0 : Nat) 1 : Nat))))),
   recursive_argument: tree
+}
+
+definition{
+  name: setFunction,
+  parameters: [tree : FunctionTree, index : Nat, value : Js.Syntax::Function],
+  result: FunctionTree,
+  body: (match tree
+    | FunctionTree.leaf => (if (index =? 0) then (ctor FunctionTree.branch value (ctor FunctionTree.leaf) (ctor FunctionTree.leaf)) else (ctor FunctionTree.leaf))
+    | FunctionTree.branch x l r => (if (index =? 0) then (ctor FunctionTree.branch value l r) else (if ((prim remainder index (UorXCore.Eval::braunBranches) 0 : Nat) =? 1) then (ctor FunctionTree.branch x (setFunction l (prim quotient index (UorXCore.Eval::braunBranches) 0 : Nat) value) r) else (ctor FunctionTree.branch x l (setFunction r (prim subtract (prim quotient index (UorXCore.Eval::braunBranches) 0 : Nat) 1 : Nat) value))))),
+  recursive_argument: tree
+}
+
+definition{
+  name: fillFunctions,
+  parameters: [tree : FunctionTree, items : (List Js.Syntax::Function), index : Nat],
+  result: FunctionTree,
+  body: (match items
+    | List.nil => tree
+    | List.cons h t => (fillFunctions (setFunction tree index h) t (index + 1))),
+  recursive_argument: items
 }
 
 structure{
@@ -367,16 +363,6 @@ definition{
   body: (match items
     | List.nil => 0
     | List.cons h t => ((countFrames t) + 1)),
-  recursive_argument: items
-}
-
-definition{
-  name: countFunctions,
-  parameters: [items : (List Js.Syntax::Function)],
-  result: Nat,
-  body: (match items
-    | List.nil => 0
-    | List.cons h t => ((countFunctions t) + 1)),
   recursive_argument: items
 }
 
@@ -1885,6 +1871,13 @@ definition{
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
+definition{
+  name: emptyBlock,
+  parameters: [],
+  result: UorXCore.Syntax::Block,
+  body: (record UorXCore.Syntax::Block {statements := (nil UorXCore.Syntax::Statement), terminator := (ctor UorXCore.Syntax::Terminator.unreachable), catch := (ctor Option.none [UorXCore.Syntax::Place])})
+}
+
 inductive{
   name: BlockTree,
   type_parameters: [],
@@ -1896,33 +1889,52 @@ inductive{
 }
 
 definition{
-  name: emptyBlocks,
-  parameters: [fuel : Nat, size : Nat],
-  result: BlockTree,
-  body: (match fuel
-    | Nat.zero => (ctor BlockTree.leaf)
-    | Nat.succ f => (if (size =? 0) then (ctor BlockTree.leaf) else (ctor BlockTree.branch (record UorXCore.Syntax::Block {statements := (nil UorXCore.Syntax::Statement), terminator := (ctor UorXCore.Syntax::Terminator.unreachable), catch := (ctor Option.none [UorXCore.Syntax::Place])}) (emptyBlocks f (prim quotient size 2 0 : Nat)) (emptyBlocks f (prim quotient (prim subtract size 1 : Nat) 2 0 : Nat))))),
-  recursive_argument: fuel
+  name: blockAt,
+  parameters: [tree : BlockTree, index : Nat],
+  result: (Option UorXCore.Syntax::Block),
+  body: (match tree
+    | BlockTree.leaf => (ctor Option.none [UorXCore.Syntax::Block])
+    | BlockTree.branch x l r => (if (index =? 0) then (ctor Option.some [UorXCore.Syntax::Block] x) else (if ((prim remainder index (UorXCore.Eval::braunBranches) 0 : Nat) =? 1) then (blockAt l (prim quotient index (UorXCore.Eval::braunBranches) 0 : Nat)) else (blockAt r (prim subtract (prim quotient index (UorXCore.Eval::braunBranches) 0 : Nat) 1 : Nat))))),
+  recursive_argument: tree
 }
 
 definition{
   name: setBlock,
-  parameters: [tree : BlockTree, index : Nat, b : UorXCore.Syntax::Block],
+  parameters: [tree : BlockTree, index : Nat, value : UorXCore.Syntax::Block],
   result: BlockTree,
   body: (match tree
-    | BlockTree.leaf => (ctor BlockTree.leaf)
-    | BlockTree.branch x l r => (if (index =? 0) then (ctor BlockTree.branch b l r) else (if ((prim remainder index 2 0 : Nat) =? 1) then (ctor BlockTree.branch x (setBlock l (prim quotient (prim subtract index 1 : Nat) 2 0 : Nat) b) r) else (ctor BlockTree.branch x l (setBlock r (prim subtract (prim quotient index 2 0 : Nat) 1 : Nat) b))))),
+    | BlockTree.leaf => (if (index =? 0) then (ctor BlockTree.branch value (ctor BlockTree.leaf) (ctor BlockTree.leaf)) else (ctor BlockTree.leaf))
+    | BlockTree.branch x l r => (if (index =? 0) then (ctor BlockTree.branch value l r) else (if ((prim remainder index (UorXCore.Eval::braunBranches) 0 : Nat) =? 1) then (ctor BlockTree.branch x (setBlock l (prim quotient index (UorXCore.Eval::braunBranches) 0 : Nat) value) r) else (ctor BlockTree.branch x l (setBlock r (prim subtract (prim quotient index (UorXCore.Eval::braunBranches) 0 : Nat) 1 : Nat) value))))),
   recursive_argument: tree
+}
+
+structure{
+  name: BlockTwin,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: smaller, type: BlockTree},
+    {name: larger, type: BlockTree}
+  ]
+}
+
+definition{
+  name: blankTwin,
+  parameters: [fuel : Nat, count : Nat],
+  result: BlockTwin,
+  body: (match fuel
+    | Nat.zero => (record BlockTwin {smaller := (ctor BlockTree.leaf), larger := (ctor BlockTree.branch (emptyBlock) (ctor BlockTree.leaf) (ctor BlockTree.leaf))})
+    | Nat.succ rest => (if (count =? 0) then (record BlockTwin {smaller := (ctor BlockTree.leaf), larger := (ctor BlockTree.branch (emptyBlock) (ctor BlockTree.leaf) (ctor BlockTree.leaf))}) else (let half : Nat := (prim quotient count (UorXCore.Eval::braunBranches) 0 : Nat); (if ((prim remainder count (UorXCore.Eval::braunBranches) 0 : Nat) =? 1) then (let below : BlockTwin := (blankTwin rest half); (record BlockTwin {smaller := (ctor BlockTree.branch (emptyBlock) (project below smaller) (project below smaller)), larger := (ctor BlockTree.branch (emptyBlock) (project below larger) (project below smaller))})) else (let below : BlockTwin := (blankTwin rest (prim subtract half 1 : Nat)); (record BlockTwin {smaller := (ctor BlockTree.branch (emptyBlock) (project below larger) (project below smaller)), larger := (ctor BlockTree.branch (emptyBlock) (project below larger) (project below larger))})))))),
+  recursive_argument: fuel
 }
 
 definition{
   name: getBlock,
   parameters: [tree : BlockTree, index : Nat],
   result: UorXCore.Syntax::Block,
-  body: (match tree
-    | BlockTree.leaf => (record UorXCore.Syntax::Block {statements := (nil UorXCore.Syntax::Statement), terminator := (ctor UorXCore.Syntax::Terminator.unreachable), catch := (ctor Option.none [UorXCore.Syntax::Place])})
-    | BlockTree.branch x l r => (if (index =? 0) then x else (if ((prim remainder index 2 0 : Nat) =? 1) then (getBlock l (prim quotient (prim subtract index 1 : Nat) 2 0 : Nat)) else (getBlock r (prim subtract (prim quotient index 2 0 : Nat) 1 : Nat))))),
-  recursive_argument: tree
+  body: (match (blockAt tree index)
+    | Option.none => (emptyBlock)
+    | Option.some x => x)
 }
 
 definition{
@@ -1933,16 +1945,6 @@ definition{
     | List.nil => tree
     | List.cons h t => (setBlock (fillBlocks tree t) (project h index) (project h block))),
   recursive_argument: done
-}
-
-definition{
-  name: listBlocks,
-  parameters: [count : Nat, i : Nat, tree : BlockTree],
-  result: (List UorXCore.Syntax::Block),
-  body: (match count
-    | Nat.zero => (nil UorXCore.Syntax::Block)
-    | Nat.succ r => (cons (getBlock tree i) (listBlocks r (i + 1) tree))),
-  recursive_argument: count
 }
 
 definition{
@@ -1986,20 +1988,20 @@ definition{
 }
 
 definition{
-  name: threadBlocks,
-  parameters: [tree : BlockTree, bs : (List UorXCore.Syntax::Block)],
+  name: threadedBlocks,
+  parameters: [count : Nat, i : Nat, tree : BlockTree],
   result: (List UorXCore.Syntax::Block),
-  body: (match bs
-    | List.nil => (nil UorXCore.Syntax::Block)
-    | List.cons h t => (cons (threadBlock tree h) (threadBlocks tree t))),
-  recursive_argument: bs
+  body: (match count
+    | Nat.zero => (nil UorXCore.Syntax::Block)
+    | Nat.succ r => (cons (threadBlock tree (getBlock tree i)) (threadedBlocks r (i + 1) tree))),
+  recursive_argument: count
 }
 
 definition{
   name: assembleBlocks,
-  parameters: [count : Nat, i : Nat, done : (List Emitted)],
+  parameters: [count : Nat, done : (List Emitted)],
   result: (List UorXCore.Syntax::Block),
-  body: (let tree : BlockTree := (fillBlocks (emptyBlocks count count) done); (threadBlocks tree (listBlocks count i tree)))
+  body: (threadedBlocks count 0 (fillBlocks (project (blankTwin count count) smaller) done))
 }
 
 definition{
@@ -2031,7 +2033,7 @@ definition{
     | Option.none => (go (loweringFuel script) script ns fn (nil Frame) (ctor Task.stmts (project fn body)) s5)
     | Option.some what => (other s5 what)); (let isEntry : Bool := (index =? (project script entry)); (let result : UorXCore.Syntax::Operand := (match (project script resultSlot)
     | Option.none => (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.value (ctor UorXCore.Syntax::Value.unit)))
-    | Option.some slot => (if isEntry then (ctor UorXCore.Syntax::Operand.copy (slotPlace fn slot)) else (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.value (ctor UorXCore.Syntax::Value.unit))))); (let s7 : LState := (seal (assign s6 (place 0) (ctor UorXCore.Syntax::Rvalue.value result)) (ctor UorXCore.Syntax::Terminator.exit)); (UorXCore.Eval::bodyOf (pathOf script ns index) 3 (localTypes (project s7 maxTemp)) (assembleBlocks (project s7 nextBlock) 0 (project s7 done)) 0 (ctor Option.none [Bool])))))))))))),
+    | Option.some slot => (if isEntry then (ctor UorXCore.Syntax::Operand.copy (slotPlace fn slot)) else (ctor UorXCore.Syntax::Operand.constant (ctor UorXCore.Syntax::Const.value (ctor UorXCore.Syntax::Value.unit))))); (let s7 : LState := (seal (assign s6 (place 0) (ctor UorXCore.Syntax::Rvalue.value result)) (ctor UorXCore.Syntax::Terminator.exit)); (UorXCore.Eval::bodyOf (pathOf script ns index) 3 (localTypes (project s7 maxTemp)) (assembleBlocks (project s7 nextBlock) (project s7 done)) 0 (ctor Option.none [Bool])))))))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -2057,7 +2059,7 @@ definition{
   name: arenaOf,
   parameters: [script : Js.Syntax::Script],
   result: Arena,
-  body: (let n : Nat := (countNodes (project script nodes)); (let f : Nat := (countFunctions (project script functions)); (record Arena {nodes := (nodeTree (n + 1) (project script nodes)), functions := (functionTree (f + 1) (project script functions)), entry := (project script entry), resultSlot := (project script resultSlot), size := n, paths := (nil Nat)})))
+  body: (record Arena {nodes := (fillNodes (ctor NodeTree.leaf) (project script nodes) 0), functions := (fillFunctions (ctor FunctionTree.leaf) (project script functions) 0), entry := (project script entry), resultSlot := (project script resultSlot), size := (countNodes (project script nodes)), paths := (nil Nat)})
 }
 
 definition{

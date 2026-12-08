@@ -138,24 +138,40 @@ D(definition("seal", [("st", LState), ("term", Term)], LState,
              f"(record LState {{done := (cons (record Emitted {{index := (project st cur), block := (record {Block} {{statements := (reverseOnto (project st stmts) (nil {Statement})), terminator := term, catch := (project st catchAt)}})}}) (project st done)), cur := (project st cur), stmts := (nil {Statement}), catchAt := (ctor Option.none [{Place}]), nextBlock := (project st nextBlock), nextTemp := (project st nextTemp), maxTemp := (project st maxTemp)}})"))
 D(definition("branch", [("st", LState), ("test", "Nat"), ("yes", "Nat"), ("no", "Nat")], LState,
              f"(seal st (ctor {C}Terminator.switch {copy(place('test'))} (cons (record {C}Arm {{value := 1, target := yes}}) (nil {C}Arm)) no))"))
-# The arena as Braun trees (node i: the root for 0, else the left subtree's
-# (i-1)/2 for odd i, the right subtree's i/2-1 for even i), so a node is
-# found in O(log n) and lowering a script is O(n log n), not O(n^2).
-for nm, T in (("Node", J + "Node"), ("Function", J + "Function")):
-    D(inductive(f"{nm}Tree", [("leaf", []), ("branch", [T, f"{nm}Tree", f"{nm}Tree"])]))
-    D(definition(f"alternate{nm}s", [("items", f"(List {T})"), ("keep", "Bool")], f"(List {T})",
-                 match("items", "List", {"nil": ([], f"(nil {T})"),
-                                          "cons": (["h", "t"], f"(if keep then (cons h (alternate{nm}s t false)) else (alternate{nm}s t true))")}),
-                 recursive="items"))
-    D(definition(f"{nm[0].lower() + nm[1:]}Tree", [("fuel", "Nat"), ("items", f"(List {T})")], f"{nm}Tree",
-                 f"(match fuel\n    | Nat.zero => (ctor {nm}Tree.leaf)\n    | Nat.succ r => "
-                 + match("items", "List", {"nil": ([], f"(ctor {nm}Tree.leaf)"),
-                                            "cons": (["h", "t"], f"(ctor {nm}Tree.branch h ({nm[0].lower() + nm[1:]}Tree r (alternate{nm}s t true)) ({nm[0].lower() + nm[1:]}Tree r (alternate{nm}s t false)))")}) + ")",
-                 recursive="fuel"))
-    D(definition(f"tree{nm}", [("tree", f"{nm}Tree"), ("index", "Nat")], f"(Option {T})",
-                 match("tree", f"{nm}Tree", {"leaf": ([], none(T)),
-                     "branch": (["x", "l", "r"], f"(if (index =? 0) then {some(T, 'x')} else (if ((prim remainder index 2 0 : Nat) =? 1) then (tree{nm} l (prim quotient (prim subtract index 1 : Nat) 2 0 : Nat)) else (tree{nm} r (prim subtract (prim quotient index 2 0 : Nat) 1 : Nat))))")}),
+# Indexed collections as Braun trees, as core's heap (Eval's Cells) is: index
+# 0 at the root, an odd index i in the left subtree at (i-1)/2, an even one in
+# the right at i/2-1. `<get>` and `<set>` read and write as core's cellsGet and
+# cellsSet do (set places an item at the leaf one past the last index), so the
+# guest runs each as one step (app/host/program.mjs JETS); `<fill>`, when
+# named, sets a list's items in order from `index` on.
+BRAUN = "(UorXCore.Eval::braunBranches)"
+
+
+def braun_tree(tree, item, get, set_, fill=None):
+    leaf, branch = f"(ctor {tree}.leaf)", f"{tree}.branch"
+    odd = f"(prim quotient index {BRAUN} 0 : Nat)"
+    even = f"(prim subtract (prim quotient index {BRAUN} 0 : Nat) 1 : Nat)"
+    is_odd = f"((prim remainder index {BRAUN} 0 : Nat) =? 1)"
+    D(inductive(tree, [("leaf", []), ("branch", [item, tree, tree])]))
+    D(definition(get, [("tree", tree), ("index", "Nat")], f"(Option {item})",
+                 match("tree", tree, {"leaf": ([], none(item)),
+                                      "branch": (["x", "l", "r"], f"(if (index =? 0) then {some(item, 'x')} else (if {is_odd} then ({get} l {odd}) else ({get} r {even})))")}),
                  recursive="tree"))
+    D(definition(set_, [("tree", tree), ("index", "Nat"), ("value", item)], tree,
+                 match("tree", tree, {"leaf": ([], f"(if (index =? 0) then (ctor {branch} value {leaf} {leaf}) else {leaf})"),
+                                      "branch": (["x", "l", "r"], f"(if (index =? 0) then (ctor {branch} value l r) else (if {is_odd} then (ctor {branch} x ({set_} l {odd} value) r) else (ctor {branch} x l ({set_} r {even} value))))")}),
+                 recursive="tree"))
+    if fill is None:
+        return
+    D(definition(fill, [("tree", tree), ("items", f"(List {item})"), ("index", "Nat")], tree,
+                 match("items", "List", {"nil": ([], "tree"), "cons": (["h", "t"], f"({fill} ({set_} tree index h) t (index + 1))")}),
+                 recursive="items"))
+
+
+# The arena's nodes and functions, so that a node is found in O(log n) and
+# lowering a script is O(n log n), not O(n^2).
+braun_tree("NodeTree", J + "Node", "treeNode", "setNode", "fillNodes")
+braun_tree("FunctionTree", J + "Function", "treeFunction", "setFunction", "fillFunctions")
 # paths: for a library object (Js.Library), the prelude index of each of its
 # functions; empty for a script, whose functions are numbered as they stand
 D(structure("Arena", [("nodes", "NodeTree"), ("functions", "FunctionTree"), ("entry", "Nat"), ("resultSlot", "(Option Nat)"), ("size", "Nat"), ("paths", "(List Nat)")]))
@@ -164,7 +180,7 @@ D(definition("nthBinding", [("bs", f"(List {J}Binding)"), ("index", "Nat")], f"(
                                    "cons": (["h", "t"], f"(if (index =? 0) then {some(J + 'Binding', 'h')} else (nthBinding t (prim subtract index 1 : Nat)))")}),
              recursive="bs"))
 for nm, T in (("countNats", "Nat"), ("countNodes", J + "Node"), ("countBindings", J + "Binding"),
-              ("countCaptures", J + "Capture"), ("countFrames", "Frame"), ("countFunctions", J + "Function"),
+              ("countCaptures", J + "Capture"), ("countFrames", "Frame"),
               ("countCases", J + "Case")):
     D(definition(nm, [("items", f"(List {T})")], "Nat",
                  match("items", "List", {"nil": ([], "0"), "cons": (["h", "t"], f"(({nm} t) + 1)")}), recursive="items"))
@@ -1098,33 +1114,46 @@ def body_of(path, arity, locals_, blocks):
     return f"(UorXCore.Eval::bodyOf {path} {arity} {locals_} {blocks} 0 (ctor Option.none [Bool]))"
 
 
-# a function's blocks by index: a Braun tree of the right size, each emitted
-# block set into it (a block emitted twice: the later one stands)
-EMPTY_BLOCK = f"(record {Block} {{statements := (nil {Statement}), terminator := (ctor {C}Terminator.unreachable), catch := (ctor Option.none [{Place}])}})"
 D(definition("propOperands", [("props", f"(List {J}Property)"), ("start", "Nat")], f"(List {Operand})",
              match("props", "List", {"nil": ([], f"(nil {Operand})"),
                                       "cons": (["h", "t"], f"(cons {const('(textValue (project h key))')} (cons {copy(place('start'))} (propOperands t (start + 1))))")}),
              recursive="props"))
 D(definition("go", GO_PARAMS, LState, GO_BODY, recursive="fuel"))
-D(inductive("BlockTree", [("leaf", []), ("branch", [Block, "BlockTree", "BlockTree"])]))
-D(definition("emptyBlocks", [("fuel", "Nat"), ("size", "Nat")], "BlockTree",
-             f"(match fuel\n    | Nat.zero => (ctor BlockTree.leaf)\n    | Nat.succ f => (if (size =? 0) then (ctor BlockTree.leaf) else (ctor BlockTree.branch {EMPTY_BLOCK} (emptyBlocks f (prim quotient size 2 0 : Nat)) (emptyBlocks f (prim quotient (prim subtract size 1 : Nat) 2 0 : Nat)))))",
+# a function's blocks by index: a Braun tree of the right size, every item an
+# empty block, then each emitted block set into it (a block emitted twice: the
+# later one stands). The empty trees of sizes n and n+1 are built together
+# from those of about n/2 (core's blankTwin), sharing their subtrees.
+D(definition("emptyBlock", [], Block,
+             f"(record {Block} {{statements := (nil {Statement}), terminator := (ctor {C}Terminator.unreachable), catch := (ctor Option.none [{Place}])}})"))
+EMPTY_BLOCK = "(emptyBlock)"
+braun_tree("BlockTree", Block, "blockAt", "setBlock")
+D(structure("BlockTwin", [("smaller", "BlockTree"), ("larger", "BlockTree")]))
+
+
+def blank_node(left, right):
+    return f"(ctor BlockTree.branch {EMPTY_BLOCK} (project below {left}) (project below {right}))"
+
+
+def blank_twin(smaller, larger):
+    return f"(record BlockTwin {{smaller := {blank_node(*smaller)}, larger := {blank_node(*larger)}}})"
+
+
+BLANK_BASE = f"(record BlockTwin {{smaller := (ctor BlockTree.leaf), larger := (ctor BlockTree.branch {EMPTY_BLOCK} (ctor BlockTree.leaf) (ctor BlockTree.leaf))}})"
+D(definition("blankTwin", [("fuel", "Nat"), ("count", "Nat")], "BlockTwin",
+             f"(match fuel\n    | Nat.zero => {BLANK_BASE}\n    | Nat.succ rest => (if (count =? 0) then {BLANK_BASE} else "
+             + lets([("half", "Nat", f"(prim quotient count {BRAUN} 0 : Nat)")],
+                    f"(if ((prim remainder count {BRAUN} 0 : Nat) =? 1) then "
+                    + lets([("below", "BlockTwin", "(blankTwin rest half)")], blank_twin(("smaller", "smaller"), ("larger", "smaller")))
+                    + " else "
+                    + lets([("below", "BlockTwin", "(blankTwin rest (prim subtract half 1 : Nat))")], blank_twin(("larger", "smaller"), ("larger", "larger")))
+                    + ")") + "))",
              recursive="fuel"))
-D(definition("setBlock", [("tree", "BlockTree"), ("index", "Nat"), ("b", Block)], "BlockTree",
-             match("tree", "BlockTree", {"leaf": ([], "(ctor BlockTree.leaf)"),
-                 "branch": (["x", "l", "r"], "(if (index =? 0) then (ctor BlockTree.branch b l r) else (if ((prim remainder index 2 0 : Nat) =? 1) then (ctor BlockTree.branch x (setBlock l (prim quotient (prim subtract index 1 : Nat) 2 0 : Nat) b) r) else (ctor BlockTree.branch x l (setBlock r (prim subtract (prim quotient index 2 0 : Nat) 1 : Nat) b))))")}),
-             recursive="tree"))
 D(definition("getBlock", [("tree", "BlockTree"), ("index", "Nat")], Block,
-             match("tree", "BlockTree", {"leaf": ([], EMPTY_BLOCK),
-                 "branch": (["x", "l", "r"], "(if (index =? 0) then x else (if ((prim remainder index 2 0 : Nat) =? 1) then (getBlock l (prim quotient (prim subtract index 1 : Nat) 2 0 : Nat)) else (getBlock r (prim subtract (prim quotient index 2 0 : Nat) 1 : Nat))))")}),
-             recursive="tree"))
+             match("(blockAt tree index)", "Option", {"none": ([], EMPTY_BLOCK), "some": (["x"], "x")})))
 D(definition("fillBlocks", [("tree", "BlockTree"), ("done", "(List Emitted)")], "BlockTree",
              match("done", "List", {"nil": ([], "tree"),
                                      "cons": (["h", "t"], "(setBlock (fillBlocks tree t) (project h index) (project h block))")}),
              recursive="done"))
-D(definition("listBlocks", [("count", "Nat"), ("i", "Nat"), ("tree", "BlockTree")], f"(List {Block})",
-             f"(match count\n    | Nat.zero => (nil {Block})\n    | Nat.succ r => (cons (getBlock tree i) (listBlocks r (i + 1) tree)))",
-             recursive="count"))
 # A block that ends in a jump to a block whose terminator is not a native call
 # takes that block's statements and terminator in place of the jump (a native
 # call keeps a block of its own, see callWith): a join, a loop's test, runs one
@@ -1140,11 +1169,11 @@ D(definition("threadBlock", [("tree", "BlockTree"), ("b", Block)], Block,
                  "jump": (["j"], lets([("next", Block, "(getBlock tree j)")],
                                       match("(project next terminator)", Term, {"call": (["c"], match("(project c callee)", C + "Callee", {"native": (["name"], "b")}, default=THREADED))}, default=THREADED)))},
                    default="b")))
-D(definition("threadBlocks", [("tree", "BlockTree"), ("bs", f"(List {Block})")], f"(List {Block})",
-             match("bs", "List", {"nil": ([], f"(nil {Block})"), "cons": (["h", "t"], "(cons (threadBlock tree h) (threadBlocks tree t))")}),
-             recursive="bs"))
-D(definition("assembleBlocks", [("count", "Nat"), ("i", "Nat"), ("done", "(List Emitted)")], f"(List {Block})",
-             lets([("tree", "BlockTree", "(fillBlocks (emptyBlocks count count) done)")], "(threadBlocks tree (listBlocks count i tree))")))
+D(definition("threadedBlocks", [("count", "Nat"), ("i", "Nat"), ("tree", "BlockTree")], f"(List {Block})",
+             f"(match count\n    | Nat.zero => (nil {Block})\n    | Nat.succ r => (cons (threadBlock tree (getBlock tree i)) (threadedBlocks r (i + 1) tree)))",
+             recursive="count"))
+D(definition("assembleBlocks", [("count", "Nat"), ("done", "(List Emitted)")], f"(List {Block})",
+             "(threadedBlocks count 0 (fillBlocks (project (blankTwin count count) smaller) done))"))
 D(definition("localTypes", [("count", "Nat")], f"(List {C}Ty)",
              f"(match count\n    | Nat.zero => (nil {C}Ty)\n    | Nat.succ r => (cons (ctor {C}Ty.other \"js\") (localTypes r)))",
              recursive="count"))
@@ -1188,7 +1217,7 @@ D(definition("lowerFunction", [("script", "Arena"), ("ns", "String"), ("index", 
         "some": (["slot"], f"(if isEntry then {copy('(slotPlace fn slot)')} else {const(UNDEF)})")})),
     ("s7", LState, f"(seal (assign s6 (place 0) (ctor {C}Rvalue.value result)) (ctor {C}Terminator.exit))")],
     body_of("(pathOf script ns index)", 3, "(localTypes (project s7 maxTemp))",
-                "(assembleBlocks (project s7 nextBlock) 0 (project s7 done))"))))
+                "(assembleBlocks (project s7 nextBlock) (project s7 done))"))))
 D(definition("lowerFunctions", [("script", "Arena"), ("ns", "String"), ("fns", f"(List {J}Function)"), ("index", "Nat")], f"(List {C}Body)",
              match("fns", "List", {"nil": ([], f"(nil {C}Body)"),
                                     "cons": (["h", "t"], "(cons (lowerFunction script ns index h) (lowerFunctions script ns t (index + 1)))")}),
@@ -1201,8 +1230,7 @@ D(definition("nativeBody", [], C + "Body", body_of(
                             [copy(place(1)), copy(place(2)), copy(place(3))], 1)),
         block([], EXIT)]))))
 D(definition("arenaOf", [("script", J + "Script")], "Arena",
-             lets([("n", "Nat", "(countNodes (project script nodes))"), ("f", "Nat", "(countFunctions (project script functions))")],
-                  "(record Arena {nodes := (nodeTree (n + 1) (project script nodes)), functions := (functionTree (f + 1) (project script functions)), entry := (project script entry), resultSlot := (project script resultSlot), size := n, paths := (nil Nat)})")))
+             "(record Arena {nodes := (fillNodes (ctor NodeTree.leaf) (project script nodes) 0), functions := (fillFunctions (ctor FunctionTree.leaf) (project script functions) 0), entry := (project script entry), resultSlot := (project script resultSlot), size := (countNodes (project script nodes)), paths := (nil Nat)})"))
 # js/host: the body of the global __host(name, ...args). Its one host call
 # stops the run with Outcome.effect "js" [the arguments] and the store;
 # Verdant performs the capability the first argument names and resumes the
