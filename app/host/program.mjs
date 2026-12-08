@@ -25,6 +25,7 @@
 // as written; the model's definition stays the specification.
 import { readFileSync } from "node:fs";
 import { kappa } from "prism-code";
+import { BYTE_BITS, BYTE_MASK } from "./octet.mjs";
 import { journey } from "./prism.mjs";
 
 const { closureDigest, JETS: PRISM_JETS, GUEST_PRIMITIVES: PRISM_PRIMITIVES } = await journey("model-guest.mjs");
@@ -62,8 +63,7 @@ const groupOf = (list, group) => {
 /** A format's magic: its ASCII bytes. */
 export const magicOf = (format) => new TextEncoder().encode(format.magic);
 
-const BYTE = 8n;
-const BYTE_MASK = (1n << BYTE) - 1n;
+const BYTE = BigInt(BYTE_BITS);
 // The program's words (u32, little-endian, as app/guest reads them), and where each part of a table's entry is among
 // its words (`LAYOUT`, format.json `program.words`): the header's, a function's (parameters, slots, body), a node's
 // (kind, x, y, z), a match branch's (tag, body, binders, slot list) and a record field's (field id, value node).
@@ -105,7 +105,7 @@ if (JSON.stringify(Object.entries(PRISM_GROUP)) !== JSON.stringify(Object.entrie
 // A primitive node's x (format.json `program.primitive`): its operation and its result type, each an equal share of
 // its bits, the first the least significant.
 const PRIMITIVE = numbered(FORMAT.program.primitive);
-const PRIMITIVE_BITS = (Number(BYTE) * WORD) / FORMAT.program.primitive.length;
+const PRIMITIVE_BITS = (BYTE_BITS * WORD) / FORMAT.program.primitive.length;
 const primitiveX = (operation, result) =>
   ((GUEST_PRIMITIVES[operation] << (PRIMITIVE_BITS * PRIMITIVE.operation)) | (RESULT[result] << (PRIMITIVE_BITS * PRIMITIVE.result))) >>> 0;
 

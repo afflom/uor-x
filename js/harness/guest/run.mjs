@@ -50,7 +50,8 @@ const TESTS = [{ name: "main", body: "js/main", expectsPanic: false }];
 // text, a JS string (Js.Values: adt "string", its length, a Braun tree of
 // its UTF-16 units, index 0 at the root, odd indices left, even right);
 // "fail" and `undefined <construct>` when the model refuses the program.
-const UNIT_TYPE = "u" + Uint16Array.BYTES_PER_ELEMENT * 8;
+const { BYTE_BITS } = await load("octet.mjs");
+const UNIT_TYPE = "u" + Uint16Array.BYTES_PER_ELEMENT * BYTE_BITS;
 const braun = (units) =>
   units.length === 0 ? "()"
     : `(tuple ${units[0]}${UNIT_TYPE} ${braun(units.filter((_, i) => i % 2 === 1))} ${braun(units.filter((_, i) => i > 0 && i % 2 === 0))})`;

@@ -21,6 +21,7 @@
 // listed with both values (host/term.mjs value), and the command exits 1.
 import { listTerm, programOf, sessionModule, settledState, storeModel } from "./kappa.mjs";
 import { snapshot } from "./model.mjs";
+import { BYTE_BITS } from "./octet.mjs";
 import { FORMAT, magicOf, numbered } from "./program.mjs";
 import { value } from "./term.mjs";
 import { folderStore } from "./verdant.mjs";
@@ -33,8 +34,8 @@ const COMPUTED = new Set(["reflexivity", "decide"]);
 // A number's magnitude is its bytes, least significant first; every count is LEB128, seven bits a byte and the top
 // bit saying another follows. The program's digest is SHA-256's, 256 bits (FIPS 180-4).
 const STATE_MAGIC = magicOf(FORMAT.state);
-const BYTE = BigInt(8 * Uint8Array.BYTES_PER_ELEMENT);
-const SHA256_BYTES = 256 / Number(BYTE);
+const BYTE = BigInt(BYTE_BITS);
+const SHA256_BYTES = 256 / BYTE_BITS;
 const KIND = numbered(FORMAT.state.numbers.kind);
 const LEB_BITS = BYTE - 1n;
 const LEB_MORE = 1 << Number(LEB_BITS);

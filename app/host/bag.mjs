@@ -13,6 +13,7 @@
 // writes them; a many-unit bag's are data/<unit>/<media type>.
 
 import { createHash } from "node:crypto";
+import { BYTE_BITS, BYTE_MASK } from "./octet.mjs";
 
 const enc = new TextEncoder();
 
@@ -20,7 +21,6 @@ const enc = new TextEncoder();
 export const BAG_MEDIA_TYPE = "application/zip";
 
 // CRC-32 (ISO-HDLC, as ZIP uses it): the reflected polynomial, one table entry per byte value.
-const BYTE_BITS = 8;
 const CRC_POLYNOMIAL = 0xedb88320;
 const CRC_TABLE = (() => {
   const t = new Uint32Array(1 << BYTE_BITS);
@@ -78,7 +78,6 @@ const VERSION_4_5 = 45;
 // A ZIP64 value is 8 bytes (4.5.3).
 const WIDE = 8;
 
-const BYTE_MASK = (1n << BigInt(BYTE_BITS)) - 1n;
 function le(width, value) {
   const out = new Uint8Array(width);
   for (let i = 0; i < width; i++) out[i] = Number((BigInt(value) >> BigInt(BYTE_BITS * i)) & BYTE_MASK);
