@@ -41,9 +41,15 @@ const KIND = numbered(FORMAT.state.numbers.kind);
 const LEB_BITS = BYTE - 1n;
 const LEB_MORE = 1 << Number(LEB_BITS);
 
+// A list is one value of the state (its elements' positions), read as the List.cons cells it is, named as the
+// program format names them (format.json `program.numbers.tag`).
+const NIL = { c: "List.nil", a: [] };
+const cons = (head, tail) => ({ c: "List.cons", a: [head, tail] });
+
 /**
  * The values a session's state holds (state.rs), each as host/term.mjs `value` reads them, named by `named`'s
- * `constructors` and `fields` (a root's names, host/kappa.mjs namesOf).
+ * `constructors` and `fields` (a root's names, host/kappa.mjs namesOf), and each one's parts' positions (a list's
+ * are its elements').
  */
 export function stateValues(bytes, named) {
   if (STATE_MAGIC.some((b, i) => bytes[i] !== b)) throw new Error("the guest's state is not a uor-x state");
@@ -71,6 +77,12 @@ export function stateValues(bytes, named) {
       case KIND.string: values.push(new TextDecoder().decode(take(count()))); positions.push([]); break;
       case KIND.truth: values.push(bytes[at++] === 1); positions.push([]); break;
       case KIND.unit: values.push(null); positions.push([]); break;
+      case KIND.list: {
+        const elements = Array.from({ length: count() }, count);
+        values.push(elements.reduceRight((tail, p) => cons(values[p], tail), NIL));
+        positions.push(elements);
+        break;
+      }
       case KIND.constructor: {
         const tag = count();
         const parts = Array.from({ length: count() }, count);
@@ -163,8 +175,7 @@ export async function checkEquations(model, root, store) {
     }
     // The state is the list of pairs, last; each pair's two positions are its sides.
     const layout = stateValues(state, { constructors: {}, fields: {} });
-    const pairsOf = (p) => (layout.positions[p].length ? [layout.positions[p][0], ...pairsOf(layout.positions[p][1])] : []);
-    const sides = pairsOf(layout.values.length - 1).map((p) => layout.positions[p]);
+    const sides = layout.positions[layout.values.length - 1].map((p) => layout.positions[p]);
     const holds = sides.map(([l, r]) => l === r);
     // Values are named (constructors, fields) by the program's tables only when one is printed.
     let named = null;

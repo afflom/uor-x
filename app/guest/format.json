@@ -47,9 +47,9 @@
     "numbers": { "value": ["absent", "present"] }
   },
   "state": {
-    "magic": "UXS1",
+    "magic": "UXS2",
     "numbers": {
-      "kind": ["number", "bytes", "string", "truth", "unit", "constructor", "record"]
+      "kind": ["number", "bytes", "string", "truth", "unit", "constructor", "record", "list"]
     }
   }
 }

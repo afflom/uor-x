@@ -13,17 +13,21 @@
 //!   a number: its sign and its magnitude's bytes, least significant first (`Num` and `Big` alike);
 //!   bytes or a string: its length and its bytes;
 //!   a truth value: 0 or 1;
+//!   a list (`List.nil`, or `List.cons` cells that end in one): its count of elements, and each element's position;
 //!   a constructor: its tag, its count of fields, and each field's position in the list;
 //!   a record: its count of fields, then each field's name and its value's position.
+//! A list is one value, as it is one value to the program that reads it: a list of n elements is written in its n
+//! positions, not as n constructors of two fields each, and read back as the cells it was.
 //! Every count, length, tag and position is an unsigned LEB128 number. Anything else is a trap.
 
 use crate::int::Big;
-use crate::{norm, sha256, trap, Fields, Items, SHA256_BYTES, V};
+use crate::{ctor, norm, sha256, trap, Fields, Items, SHA256_BYTES, V};
 use alloc::rc::Rc;
 use alloc::vec::Vec;
 
 /// The magic and a value's kinds (format.json `state`), which app/host/equations.mjs reads by it too.
-use crate::format::state::kind::{BYTES, CONSTRUCTOR, NUMBER, RECORD, STRING, TRUTH, UNIT};
+use crate::format::program::tag::{LIST_CONS, LIST_NIL};
+use crate::format::state::kind::{BYTES, CONSTRUCTOR, LIST, NUMBER, RECORD, STRING, TRUTH, UNIT};
 const MAGIC: &[u8] = &crate::format::state::MAGIC;
 
 /// LEB128: seven bits of a number to each byte, least significant first; the top bit says another byte follows.
@@ -167,13 +171,30 @@ fn same_kind(table: &Table, position: u32, v: &V) -> bool {
     match v {
         V::Ctor(tag, _) => {
             let mut r = Reader { bytes: key, at: 1 };
-            key[0] == CONSTRUCTOR && r.leb() == *tag as usize
+            (key[0] == LIST && (*tag == LIST_CONS || *tag == LIST_NIL)) || (key[0] == CONSTRUCTOR && r.leb() == *tag as usize)
         }
         V::Rec(_) => key[0] == RECORD,
         V::Bytes(_) => key[0] == BYTES,
         V::Str(_) => key[0] == STRING,
         V::Big(_) => key[0] == NUMBER,
         _ => false,
+    }
+}
+
+/// The elements of `v` when it is a list: `List.nil`, or `List.cons` cells that end in one.
+fn listed(v: &V) -> Option<Vec<V>> {
+    let mut elements = Vec::new();
+    let mut at = v.clone();
+    loop {
+        let next = match &at {
+            V::Ctor(LIST_NIL, items) if items.is_empty() => return Some(elements),
+            V::Ctor(LIST_CONS, items) if items.len() == 2 => {
+                elements.push(items[0].clone());
+                items[1].clone()
+            }
+            _ => return None,
+        };
+        at = next;
     }
 }
 
@@ -189,13 +210,15 @@ fn number(out: &mut Vec<u8>, b: &Big) {
 pub fn write(value: &V, program: &[u8; SHA256_BYTES]) -> Vec<u8> {
     let mut table = Table::new();
     let mut seen = Seen::new();
-    // A walk with an explicit stack, as the evaluator's: (value, its children's positions so far).
-    let mut stack: Vec<(V, Vec<u32>)> = alloc::vec![(value.clone(), Vec::new())];
+    // A walk with an explicit stack, as the evaluator's: (value, its elements when it is a list, its children's
+    // positions so far).
+    let mut stack: Vec<(V, Option<Vec<V>>, Vec<u32>)> = alloc::vec![(value.clone(), listed(value), Vec::new())];
     let mut last = 0u32;
     let mut key = Vec::new();
-    while let Some((v, done)) = stack.pop() {
-        let children: &[V] = match &v {
-            V::Ctor(_, items) => items,
+    while let Some((v, elements, done)) = stack.pop() {
+        let children: &[V] = match (&elements, &v) {
+            (Some(elements), _) => elements,
+            (None, V::Ctor(_, items)) => items,
             _ => &[],
         };
         let fields = match &v {
@@ -215,10 +238,11 @@ pub fn write(value: &V, program: &[u8; SHA256_BYTES]) -> Vec<u8> {
             if let Some(position) = shared(&next).and_then(|a| seen.get(a)).filter(|p| same_kind(&table, *p, &next)) {
                 let mut done = done;
                 done.push(position);
-                stack.push((v, done));
+                stack.push((v, elements, done));
             } else {
-                stack.push((v, done));
-                stack.push((next, Vec::new()));
+                let listed = listed(&next);
+                stack.push((v, elements, done));
+                stack.push((next, listed, Vec::new()));
             }
             continue;
         }
@@ -236,6 +260,13 @@ pub fn write(value: &V, program: &[u8; SHA256_BYTES]) -> Vec<u8> {
                 key.push(*b as u8);
             }
             V::Unit => key.push(UNIT),
+            V::Ctor(_, _) if elements.is_some() => {
+                key.push(LIST);
+                leb(&mut key, done.len() as u64);
+                for p in &done {
+                    leb(&mut key, *p as u64);
+                }
+            }
             V::Ctor(tag, _) => {
                 key.push(CONSTRUCTOR);
                 leb(&mut key, *tag as u64);
@@ -258,7 +289,7 @@ pub fn write(value: &V, program: &[u8; SHA256_BYTES]) -> Vec<u8> {
             seen.put(address, position);
         }
         last = position;
-        if let Some((_, parent)) = stack.last_mut() {
+        if let Some((_, _, parent)) = stack.last_mut() {
             parent.push(position);
         }
     }
@@ -333,6 +364,7 @@ pub fn read(bytes: &[u8], program: &[u8; SHA256_BYTES]) -> V {
     }
     let count = r.leb();
     let mut values: Vec<V> = Vec::new();
+    let nil = ctor(LIST_NIL, []);
     let earlier = |values: &Vec<V>, p: usize| -> V {
         match values.get(p) {
             Some(v) => v.clone(),
@@ -359,6 +391,15 @@ pub fn read(bytes: &[u8], program: &[u8; SHA256_BYTES]) -> V {
                 V::Str(Rc::new(b))
             }
             TRUTH => V::Bool(r.byte() != 0),
+            LIST => {
+                let n = r.leb();
+                let mut elements = Vec::with_capacity(n);
+                for _ in 0..n {
+                    let p = r.leb();
+                    elements.push(earlier(&values, p));
+                }
+                elements.into_iter().rev().fold(nil.clone(), |tail, element| ctor(LIST_CONS, [element, tail]))
+            }
             UNIT => V::Unit,
             CONSTRUCTOR => {
                 let tag = r.leb() as u32;

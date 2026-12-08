@@ -207,6 +207,13 @@ principles:
   449,011 bytes, the realm's heap alone, and a unit's guest evaluation is as it was (`json/01`: 2.44 million
   steps either way; `unicode/04`: 10.87 million where it took 10.78; `arrays/11`, which reaches the bodies of
   the prelude's sort, 2.78 million in 5 rounds where it took 2.25 million in 3).
+* **A list is one value of a state.** What is left is the realm's heap, and most of its bytes were list cells: a
+  JavaScript object's fields, a property's entry, a Braun tree's node and a string's units are core tuples, each a
+  `List` of values, and the state wrote every `List.cons` as a value of its own (its tag and two positions), so a
+  list of n elements took n + 1 values. A state now writes a list as the one value it is to the program (format.json
+  `state.numbers.kind` `list`, magic `UXS2`): its elements' positions, read back as the cells it was. Equal lists
+  are still one value, so the bytes stay canonical and equations.mjs still reads equality as one position. The
+  JavaScript checkpoint is 322,893 bytes (40,578 values where it took 61,812).
 * **Measured** (7 Dec, `app/host/profile.mjs`, which counts each function's own steps on a profiling build
   of the guest, `tools/guest.sh profile`). The js-true unit went from 20 rounds and 20.0 billion steps
   (18 min) to 2 rounds and 0.39 billion steps (22 s). Two changes did this: reach, and folding constant
