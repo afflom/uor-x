@@ -6,10 +6,10 @@ Every constructor of every inductive type of lanes is a row. Its semantics is th
 
 | Source | SHA-256 |
 |---|---|
-| `lanes/src/Lane.lex.tex` | `5eb7389beeaaa91ac35f694e8a27ebfa1b086fa281ed22fd37edf5552cfa508c` |
+| `lanes/src/Lane.lex.tex` | `c6ab28761862914e5a3be46529d45f243b23a3749ab4a035734f9015d32ea25a` |
 | `lanes/src/Ops.lex.tex` | `fcb75e168f23c793ccb48ebb97fd91838ace33c4013542bed56d7715b689d78d` |
 | `lanes/src/Rule.lex.tex` | `4aec5c54541204a16088c462ccaf9f64b7a4378199dfaaee7b4a764ee2858441` |
-| `lanes/src/Run.lex.tex` | `c67dc78fdd6f564b0e8049bbab5aabc8e039effb590eb0002df7c9b225e8dce2` |
+| `lanes/src/Run.lex.tex` | `276b3cd2e6cfd66fb9d7655da40156313dff97261488d94ec68a23ed9b3b0c78` |
 | uor-foundation 0.5.2, `src/enums.rs (enum PrimitiveOp)` | `729dfd0af92185cd4140e09232accd62860f1e5d163a72c34aba9ee7af9cf423` |
 
 135 rows from 19 types. Prism's seven operators are all realised; of uor-foundation's 18 PrimitiveOps, 14 are realised and 4 are open (succ, pred, concat, pow).
@@ -84,7 +84,7 @@ The lemmas below rest on `Run::activesIdles`, `Run::activesJoin`, `Run::chunkIsP
 | `treeFold` | `Op2` `Ty` `Nat` | `tree_fold` | `Run::eval` → `Run::activeCells`, `Run::column`, `Run::treeColumn` | none | `Run::widthFree` (treeFold) by `Run::treeColumnWidthFree` |
 | `firstAdmit` | `Rule` | `first_admit` | `Run::eval` → `Run::admits`, `Run::column`, `Run::eval`, `Run::firstOf`, `Run::maskCount`, `Run::treeColumn` | none | `Run::widthFree` (firstAdmit) by `Run::treeColumnWidthFree` |
 | `compose` | `Rule` `Rule` | `compose` | `Run::eval` → `Run::eval`, `Run::maskFor` | none | `Run::widthFree` (compose) |
-| `parallel` | `Nat` `Rule` `Rule` | `parallel_compose` | `Run::eval` → `Run::eval`, `Run::joinChannels`, `Run::leading`, `Run::trailing` | none | `Run::widthFree` (parallel) |
+| `parallel` | `Nat` `Rule` `Rule` | `parallel_compose` | `Run::eval` → `Run::eval`, `Run::joinChannels`, `Run::leading`, `Run::maskFor`, `Run::trailing` | none | `Run::widthFree` (parallel) |
 | `product` | `Rule` `Rule` | `partition_product` | `Run::eval` → `Run::eval`, `Run::joinChannels` | none | `Run::widthFree` (product) |
 | `coproduct` | `Nat` `Rule` `Rule` | `partition_coproduct` | `Run::eval` → `Run::chooseChannels`, `Run::column`, `Run::eval`, `Run::tagged` | none | `Run::widthFree` (coproduct) |
 
@@ -138,10 +138,10 @@ The lemmas below rest on `Run::chunkIsPerform`, `Run::finishSweep`, `Run::interc
 
 | Constructor | Fields | Realises | Semantics | Also branched on by | Width-free by |
 |---|---|---|---|---|---|
-| `continue` |  |  | `Lane::unwindFrames` → `Lane::unwindFrames` | none | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
-| `cleanup` | `Nat` |  | `Lane::unwindFrames` | none | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
-| `terminate` |  |  | `Lane::unwindFrames` → `Lane::fault`, `Lane::withRaising` | none | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
-| `unreachable` |  |  | `Lane::unwindFrames` → `Lane::fault`, `Lane::withRaising` | none | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
+| `continue` |  |  | `Lane::unwindFrames` → `Lane::unwindFrames` | none | `Run::widthFree` (foldN, resume, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
+| `cleanup` | `Nat` |  | `Lane::unwindFrames` | none | `Run::widthFree` (foldN, resume, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
+| `terminate` |  |  | `Lane::unwindFrames` → `Lane::fault`, `Lane::withRaising` | none | `Run::widthFree` (foldN, resume, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
+| `unreachable` |  |  | `Lane::unwindFrames` → `Lane::fault`, `Lane::withRaising` | none | `Run::widthFree` (foldN, resume, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
 
 ## `Rule::Op1`
 
@@ -249,9 +249,9 @@ The lemmas below rest on `Run::chunkIsPerform`, `Run::finishSweep`, `Run::interc
 
 | Constructor | Fields | Realises | Semantics | Also branched on by | Width-free by |
 |---|---|---|---|---|---|
-| `running` |  |  | `Lane::isRunning`; `Lane::answer` | `Run::settleCell` | `Run::widthFree` (foldN, resume, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
-| `waiting` | `String` `(List Value)` `Nat` `Nat` |  | `Lane::isRunning`; `Lane::answer` → `Lane::setAt` | `Run::settleCell` | `Run::widthFree` (foldN, resume, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
-| `done` | `Outcome` |  | `Lane::isRunning`; `Lane::answer` | `Run::settleCell` | `Run::widthFree` (foldN, resume, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
+| `running` |  |  | `Lane::isRunning`; `Lane::answer` | `Lane::answerFaulted`, `Lane::answerRaised`, `Run::settleCell` | `Run::widthFree` (foldN, resume, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
+| `waiting` | `String` `(List Value)` `Nat` `Nat` |  | `Lane::isRunning`; `Lane::answer` → `Lane::setAt` | `Lane::answerFaulted`, `Lane::answerRaised`, `Run::settleCell` | `Run::widthFree` (foldN, resume, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
+| `done` | `Outcome` |  | `Lane::isRunning`; `Lane::answer` | `Lane::answerFaulted`, `Lane::answerRaised`, `Run::settleCell` | `Run::widthFree` (foldN, resume, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
 
 ## `Rule::Cell`
 
@@ -261,7 +261,7 @@ Meaning: `Run::laneWork`, `Run::settleCell`, `Run::resumeCell`.
 | Constructor | Fields | Realises | Semantics | Also branched on by | Width-free by |
 |---|---|---|---|---|---|
 | `outcome` | `Outcome` |  | `Run::laneWork`; `Run::settleCell`; `Run::resumeCell` | `Lane::pickStep`, `Run::admits`, `Run::argValues`, `Run::chooseCell`, `Run::combineCells`, `Run::isExhausted`, `Run::pickWork`, `Run::tagged` | `Run::widthFree` (foldN, settle, resume) by `Run::foldSweepsWidthFree` |
-| `lane` | `State` |  | `Run::laneWork`; `Run::settleCell`; `Run::resumeCell` → `Lane::answer`, `Lane::withStatus` | `Lane::pickStep`, `Run::admits`, `Run::argValues`, `Run::chooseCell`, `Run::combineCells`, `Run::isExhausted`, `Run::pickWork`, `Run::tagged` | `Run::widthFree` (foldN, settle, resume) by `Run::foldSweepsWidthFree` |
+| `lane` | `State` |  | `Run::laneWork`; `Run::settleCell`; `Run::resumeCell` → `Lane::answer`, `Lane::answerFaulted`, `Lane::answerRaised` | `Lane::pickStep`, `Run::admits`, `Run::argValues`, `Run::chooseCell`, `Run::combineCells`, `Run::isExhausted`, `Run::pickWork`, `Run::tagged` | `Run::widthFree` (foldN, settle, resume) by `Run::foldSweepsWidthFree` |
 
 ## `Rule::Value`
 
@@ -293,8 +293,8 @@ The lemmas below rest on `Run::chunkIsPerform`, `Run::finishSweep`, `Run::interc
 | Constructor | Fields | Realises | Semantics | Also branched on by | Width-free by |
 |---|---|---|---|---|---|
 | `ok` | `Value` |  | built by `Lane::leave`, `Run::admits`, `Run::combineValues`, `Run::firstOf`, `Run::pad` | `Lane::pickStep`, `Run::admits`, `Run::argValues`, `Run::chooseCell`, `Run::combineCells`, `Run::isExhausted`, `Run::pickWork`, `Run::resumeCell`, `Run::tagged` | `Run::widthFree` (start, foldN, settle, resume, permute, scan, treeFold, firstAdmit, coproduct) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
-| `raised` | `Value` |  | built by `Lane::pickStep`, `Lane::unwindFrames` | `Lane::pickStep`, `Run::admits`, `Run::argValues`, `Run::chooseCell`, `Run::combineCells`, `Run::isExhausted`, `Run::pickWork`, `Run::resumeCell`, `Run::tagged` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
-| `faulted` | `Fault` |  | built by `Lane::fault`, `Lane::readCell`, `Run::argValues`, `Run::failed` | `Lane::pickStep`, `Run::admits`, `Run::argValues`, `Run::chooseCell`, `Run::combineCells`, `Run::isExhausted`, `Run::pickWork`, `Run::resumeCell`, `Run::tagged` | `Run::widthFree` (start, foldN, permute, scan, treeFold, firstAdmit, coproduct) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
+| `raised` | `Value` |  | built by `Lane::pickStep`, `Lane::unwindFrames` | `Lane::pickStep`, `Run::admits`, `Run::argValues`, `Run::chooseCell`, `Run::combineCells`, `Run::isExhausted`, `Run::pickWork`, `Run::resumeCell`, `Run::tagged` | `Run::widthFree` (foldN, resume, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
+| `faulted` | `Fault` |  | built by `Lane::fault`, `Lane::readCell`, `Run::argValues`, `Run::failed` | `Lane::pickStep`, `Run::admits`, `Run::argValues`, `Run::chooseCell`, `Run::combineCells`, `Run::isExhausted`, `Run::pickWork`, `Run::resumeCell`, `Run::tagged` | `Run::widthFree` (start, foldN, resume, permute, scan, treeFold, firstAdmit, coproduct) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
 
 ## `Rule::Fault`
 
@@ -303,7 +303,7 @@ The lemmas below rest on `Run::chunkIsPerform`, `Run::finishSweep`, `Run::interc
 
 | Constructor | Fields | Realises | Semantics | Also branched on by | Width-free by |
 |---|---|---|---|---|---|
-| `unreachable` |  |  | built by `Lane::terminate`, `Lane::unwindFrames`, `Run::cellOf` | none | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
+| `unreachable` |  |  | built by `Lane::terminate`, `Lane::unwindFrames`, `Run::cellOf` | none | `Run::widthFree` (foldN, resume, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
 | `noBlock` |  |  | built by `Run::finishOne` | none | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
 | `noRegister` |  |  | built by `Lane::enter`, `Lane::leave`, `Lane::pointerOperand`, `Lane::terminate`, `Lane::ternaryStep`, `Lane::valueOperand`, `Lane::wordOperand` | none | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
 | `noChannel` |  |  | built by `Lane::readCell` | none | `Run::widthFree` (start, foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
@@ -316,7 +316,7 @@ The lemmas below rest on `Run::chunkIsPerform`, `Run::finishSweep`, `Run::interc
 | `uninitialized` |  |  | built by `Lane::decodeValue`, `Lane::orderBytes`, `Lane::wordOf` | none | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
 | `readOnly` |  |  | built by `Lane::writable` | none | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
 | `freed` |  |  | built by `Lane::allocationAt` | none | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
-| `terminated` |  |  | built by `Lane::unwindFrames` | none | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
+| `terminated` |  |  | built by `Lane::unwindFrames` | none | `Run::widthFree` (foldN, resume, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
 | `notUnwinding` |  |  | built by `Lane::caughtStep`, `Lane::terminate` | none | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
 
 ## `Lane::Order`

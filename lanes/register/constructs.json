@@ -4,7 +4,7 @@
   {
    "module": "Lane",
    "path": "lanes/src/Lane.lex.tex",
-   "sha256": "5eb7389beeaaa91ac35f694e8a27ebfa1b086fa281ed22fd37edf5552cfa508c"
+   "sha256": "c6ab28761862914e5a3be46529d45f243b23a3749ab4a035734f9015d32ea25a"
   },
   {
    "module": "Ops",
@@ -19,7 +19,7 @@
   {
    "module": "Run",
    "path": "lanes/src/Run.lex.tex",
-   "sha256": "c67dc78fdd6f564b0e8049bbab5aabc8e039effb590eb0002df7c9b225e8dce2"
+   "sha256": "276b3cd2e6cfd66fb9d7655da40156313dff97261488d94ec68a23ed9b3b0c78"
   }
  ],
  "primitiveSource": {
@@ -840,6 +840,7 @@
       "Run::eval",
       "Run::joinChannels",
       "Run::leading",
+      "Run::maskFor",
       "Run::trailing"
      ]
     }
@@ -2594,6 +2595,7 @@
     "theorem": "Run::widthFree",
     "branches": [
      "foldN",
+     "resume",
      "permute",
      "scan",
      "treeFold",
@@ -2651,6 +2653,7 @@
     "theorem": "Run::widthFree",
     "branches": [
      "foldN",
+     "resume",
      "permute",
      "scan",
      "treeFold",
@@ -2709,6 +2712,7 @@
     "theorem": "Run::widthFree",
     "branches": [
      "foldN",
+     "resume",
      "permute",
      "scan",
      "treeFold",
@@ -2767,6 +2771,7 @@
     "theorem": "Run::widthFree",
     "branches": [
      "foldN",
+     "resume",
      "permute",
      "scan",
      "treeFold",
@@ -6289,6 +6294,8 @@
    ],
    "made": [],
    "alsoBranchedBy": [
+    "Lane::answerFaulted",
+    "Lane::answerRaised",
     "Run::settleCell"
    ],
    "width": {
@@ -6358,6 +6365,8 @@
    ],
    "made": [],
    "alsoBranchedBy": [
+    "Lane::answerFaulted",
+    "Lane::answerRaised",
     "Run::settleCell"
    ],
    "width": {
@@ -6422,6 +6431,8 @@
    ],
    "made": [],
    "alsoBranchedBy": [
+    "Lane::answerFaulted",
+    "Lane::answerRaised",
     "Run::settleCell"
    ],
    "width": {
@@ -6536,7 +6547,8 @@
      "definition": "Run::resumeCell",
      "calls": [
       "Lane::answer",
-      "Lane::withStatus"
+      "Lane::answerFaulted",
+      "Lane::answerRaised"
      ]
     }
    ],
@@ -7094,6 +7106,7 @@
     "theorem": "Run::widthFree",
     "branches": [
      "foldN",
+     "resume",
      "permute",
      "scan",
      "treeFold",
@@ -7162,6 +7175,7 @@
     "branches": [
      "start",
      "foldN",
+     "resume",
      "permute",
      "scan",
      "treeFold",
@@ -7217,6 +7231,7 @@
     "theorem": "Run::widthFree",
     "branches": [
      "foldN",
+     "resume",
      "permute",
      "scan",
      "treeFold",
@@ -7927,6 +7942,7 @@
     "theorem": "Run::widthFree",
     "branches": [
      "foldN",
+     "resume",
      "permute",
      "scan",
      "treeFold",
