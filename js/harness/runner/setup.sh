@@ -9,8 +9,12 @@
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 js=$(cd "$here/../.." && pwd)
-sh "$js/../tools/lx.sh" js build >/dev/null
-d=$(ls -td "$js"/.lexlean/build/*/ | head -1)
+# The build's directory is the one its command result names: a build of sources built before reuses that directory as
+# it was, so the directory written last need not be this build's.
+d="$js/$(sh "$js/../tools/lx.sh" js build --diagnostic-format json | node -e '
+const result = JSON.parse(require("fs").readFileSync(0, "utf8"));
+if (!result.success) throw new Error("lexlean build: " + JSON.stringify(result.diagnostics));
+process.stdout.write(result.artifacts[0]);')"
 rm -rf "$here/UorXCore" "$here/UorXJs"
 cp -r "$d/modules/UorXCore" "$d/modules/UorXJs" "$here/"
 node --input-type=module - "$js/../app/host/model.mjs" > "$here/JsLibrary.lean" <<'JS'
