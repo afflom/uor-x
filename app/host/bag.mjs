@@ -5,9 +5,9 @@
 // one BagIt 1.0 bag (RFC 8493) in a ZIP archive, with the same layout and
 // bytes as the model's own `application/zip` facet (App.Bundle.Bag):
 // bagit.txt, bag-info.txt, manifest-sha256.txt, manifest-sha512.txt, then the
-// payload, each entry stored (method 0) with a fixed DOS time of zero. An archive past the classic records' widths
-// (an entry or offset of 4 GiB, or 65,535 entries) takes APPNOTE's ZIP64 extensions for just the fields that
-// overflow, so no bag is too large for its format; a bag within them has the model's bytes exactly.
+// payload, each entry stored (method 0) with a fixed DOS time of zero. A field past its classic record's width
+// (an entry or offset of 4 GiB, or 65,535 entries) takes APPNOTE's ZIP64 extensions, as App.Bundle.Archive
+// writes them, so a bag of any size has the model's bytes exactly.
 //
 // A one-unit bag's payload paths are data/<media type>, exactly as the model
 // writes them; a many-unit bag's are data/<unit>/<media type>.
