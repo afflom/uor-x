@@ -119,8 +119,23 @@ D(definition("indexFrom", [("a", LN), ("p", LN), ("i", "Nat")], "(Option Nat)",
 
 D(definition("encodeProp", [("p", "JsProp")], V,
              f"(ctor {V}.tuple (cons (jsString (project p key)) (cons (project p value) (cons (jsBool (project p enumerable)) (cons (project p getter) (cons (project p setter) (cons (jsBool (project p writable)) (cons (jsBool (project p configurable)) (nil {V})))))))))"))
-D(definition("nthOr", [("vs", LV), ("i", "Nat")], V,
-             match(f"(prim index vs i : (Option {V}))", "Option", {"none": ([], UNDEF), "some": (["v"], "v")})))
+
+
+def at(vs, i):
+    """the field at position i of a tuple's fields vs (undefined past its end), read in place: a hot read
+    pays for no call (its binders are fixed names, so it leaves fresh's count, and every digest after, as it was)"""
+    return match(f"(prim index {vs} {i} : (Option {V}))", "Option", {"none": ([], UNDEF), "some": (["field"], "field")})
+
+
+def fields(vs, names, body, default):
+    """body with names bound to the first fields of the list vs, read in one walk (default when vs is shorter)"""
+    tails = [vs] + [f"{name}Rest" for name in names]
+    for name, here, tail in reversed(list(zip(names, tails, tails[1:]))):
+        body = match(here, "List", {"cons": ([name, tail], body)}, default=default)
+    return body
+
+
+D(definition("nthOr", [("vs", LV), ("i", "Nat")], V, at("vs", "i")))
 # an entry found under key (its stored key is key's string, so not read back)
 D(definition("decodeEntry", [("v", V), ("key", LN)], "JsProp",
              f"(let fs : {LV} := (tupleOf v); (record JsProp {{key := key, value := (nthOr fs 1), enumerable := (boolOf (nthOr fs 2)), getter := (nthOr fs 3), setter := (nthOr fs 4), writable := (boolOf (nthOr fs 5)), configurable := (boolOf (nthOr fs 6))}}))"))
@@ -130,8 +145,8 @@ D(definition("decodeProp", [("v", V)], "JsProp", "(decodeEntry v (entryKey v))")
 # An array's elements: [count, tree], the tree a Braun tree (Js.Values).
 D(definition("mkElems", [("n", "Nat"), ("t", V)], V, f"(ctor {V}.tuple (cons {nat_value('n')} (cons t (nil {V}))))"))
 D(definition("emptyElems", [], V, f"(mkElems 0 (ctor {V}.unit))"))
-D(definition("elemsCount", [("es", V)], "Nat", "(natOf (nthOr (tupleOf es) 0))"))
-D(definition("elemsTree", [("es", V)], V, "(nthOr (tupleOf es) 1)"))
+D(definition("elemsCount", [("es", V)], "Nat", f"(natOf {at('(tupleOf es)', 0)})"))
+D(definition("elemsTree", [("es", V)], V, at("(tupleOf es)", 1)))
 D(definition("elemsGet", [("es", V), ("i", "Nat")], f"(Option {V})",
              f"(if (i <? (elemsCount es)) then (Js.Values::btGet (i + 1) (elemsTree es) i) else {none(V)})"))
 D(definition("elemsList", [("es", V)], LV, "(Js.Values::btList ((elemsCount es) + 1) (elemsTree es))"))
@@ -233,15 +248,15 @@ D(definition("objAt", [("store", Store), ("addr", "Nat")], "Obj",
              match(f"({E}heapGet store addr)", "Option", {
                  "none": ([], f"(emptyObj (Js.Constants::classOrdinary) (jsNull))"),
                  "some": (["cell"], match("cell", V, {"adt": (["name", "d", "fs"],
-                     "(record Obj {cls := (project d magnitude), props := (nthOr fs 0), proto := (nthOr fs 1), call := (nthOr fs 2), elements := (nthOr fs 3)})")},
+                     fields("fs", ["props", "proto", "call", "elements"], "(record Obj {cls := (project d magnitude), props := props, proto := proto, call := call, elements := elements})",
+                            f"(record Obj {{cls := (project d magnitude), props := {at('fs', 0)}, proto := {at('fs', 1)}, call := {at('fs', 2)}, elements := {at('fs', 3)}}})"))},
                      default="(emptyObj (Js.Constants::classOrdinary) (jsNull))"))})))
 D(definition("putObj", [("store", Store), ("addr", "Nat"), ("o", "Obj")], Store,
              f"({E}heapSet store addr (encodeObj o))"))
 D(definition("newObj", [("store", Store), ("o", "Obj")], "Alloc",
              f"(record Alloc {{addr := ({E}heapSize store), store := ({E}allocate store (encodeObj o))}})"))
-D(definition("slot", [("store", Store), ("i", "Nat")], V, "(nthOr (project store state) i)"))
 for name in SLOTS:
-    D(definition(name, [("store", Store)], V, f"(slot store {SLOT[name]})"))
+    D(definition(name, [("store", Store)], V, at("(project store state)", SLOT[name])))
 D(definition("withProps", [("o", "Obj"), ("ps", V)], "Obj",
              "(record Obj {cls := (project o cls), props := ps, proto := (project o proto), call := (project o call), elements := (project o elements)})"))
 D(definition("withProto", [("o", "Obj"), ("p", V)], "Obj",
@@ -368,7 +383,7 @@ D(definition("isBuiltinFn", [("store", Store), ("v", V)], "Bool",
 # toString or valueOf is a user function stops with `undefined`.
 SYMBOL_BASE = "(Js.Constants::symbolKeyBase)"
 D(definition("symbolNumber", [("v", V)], "Nat", match("v", V, {"adt": (["name", "d", "fs"], "(project d magnitude)")}, default="0")))
-D(definition("symbolDescription", [("v", V)], V, match("v", V, {"adt": (["name", "d", "fs"], "(nthOr fs 0)")}, default=UNDEF)))
+D(definition("symbolDescription", [("v", V)], V, match("v", V, {"adt": (["name", "d", "fs"], at("fs", 0))}, default=UNDEF)))
 D(definition("symbolText", [("v", V)], LN,
              f"(join2 {units('Symbol(')} (join2 (codesOf (symbolDescription v)) {units(')')}))"))
 D(definition("symbolKey", [("v", V)], LN, f"(cons ({SYMBOL_BASE} + (symbolNumber v)) (nil Nat))"))
@@ -412,19 +427,19 @@ D(definition("topBlock", [("store", Store)], "Nat",
 D(definition("cacheEntries", [("store", Store)], LV, "(tupleOf (convCache store))"))
 D(definition("cacheFind", [("es", LV), ("d", "Nat"), ("b", "Nat"), ("addr", "Nat"), ("hint", "Nat")], f"(Option {V})",
              match("es", "List", {"nil": ([], none(V)),
-                                   "cons": (["e", "t"], f"(let fs : {LV} := (tupleOf e); (if ((((natOf (nthOr fs 0)) =? d) && ((natOf (nthOr fs 1)) =? b)) && (((natOf (nthOr fs 2)) =? addr) && ((natOf (nthOr fs 3)) =? hint))) then {some(V, '(nthOr fs 4)')} else (cacheFind t d b addr hint)))")}),
+                                   "cons": (["e", "t"], f"(let fs : {LV} := (tupleOf e); (if ((((natOf {at('fs', 0)}) =? d) && ((natOf {at('fs', 1)}) =? b)) && (((natOf {at('fs', 2)}) =? addr) && ((natOf {at('fs', 3)}) =? hint))) then {some(V, at('fs', 4))} else (cacheFind t d b addr hint)))")}),
              recursive="es"))
 D(definition("cachedPrim", [("store", Store), ("addr", "Nat"), ("hint", "Nat")], f"(Option {V})",
              "(cacheFind (cacheEntries store) (frameDepth store) (topBlock store) addr hint)"))
 D(definition("keepShallower", [("es", LV), ("d", "Nat")], LV,
              match("es", "List", {"nil": ([], f"(nil {V})"),
-                                   "cons": (["e", "t"], "(if ((natOf (nthOr (tupleOf e) 0)) <? d) then (cons e (keepShallower t d)) else (keepShallower t d))")}),
+                                   "cons": (["e", "t"], f"(if ((natOf {at('(tupleOf e)', 0)}) <? d) then (cons e (keepShallower t d)) else (keepShallower t d))")}),
              recursive="es"))
 D(definition("setSlot", [("store", Store), ("i", "Nat"), ("v", V)], Store,
              f"({E}withState store ({E}setValue (project store state) i v))"))
 D(definition("allShallower", [("es", LV), ("d", "Nat")], "Bool",
              match("es", "List", {"nil": ([], "true"),
-                                   "cons": (["e", "t"], "(if ((natOf (nthOr (tupleOf e) 0)) <? d) then (allShallower t d) else false)")}),
+                                   "cons": (["e", "t"], f"(if ((natOf {at('(tupleOf e)', 0)}) <? d) then (allShallower t d) else false)")}),
              recursive="es"))
 # most native calls find no entry to drop: the store is then left as it is
 D(definition("dropCache", [("store", Store), ("d", "Nat")], Store,
@@ -711,11 +726,11 @@ D(definition("liveKeys", [("store", Store), ("obj", V), ("ks", LV)], LV,
 D(definition("iterCell", [("store", Store), ("it", V)], LV,
              match(f"({E}heapGet store (addrOf it))", "Option", {
                  "none": ([], f"(nil {V})"),
-                 "some": (["cell"], match("cell", V, {"tuple": (["fs"], f"(liveKeys store (nthOr fs 0) (tupleOf (nthOr fs 1)))")}, default=f"(nil {V})"))})))
+                 "some": (["cell"], match("cell", V, {"tuple": (["fs"], f"(liveKeys store {at('fs', 0)} (tupleOf {at('fs', 1)}))")}, default=f"(nil {V})"))})))
 D(definition("setIter", [("store", Store), ("it", V), ("ks", LV)], Store,
              lets([("obj", V, match(f"({E}heapGet store (addrOf it))", "Option", {
                  "none": ([], UNDEF),
-                 "some": (["cell"], match("cell", V, {"tuple": (["fs"], "(nthOr fs 0)")}, default=UNDEF))}))],
+                 "some": (["cell"], match("cell", V, {"tuple": (["fs"], at("fs", 0))}, default=UNDEF))}))],
                   f"({E}heapSet store (addrOf it) (ctor {V}.tuple (cons obj (cons (ctor {V}.tuple ks) (nil {V})))))")))
 native("js.forInKeys", f"(let ks : {LV} := (if ((kindOf a) =? (Js.Constants::kindString)) then (indexKeys (Js.Values::stringLength a) 0) else (chainKeys (chainBound store) store a (nil {V}))); "
        f"{done('(jsObject (' + E + 'heapSize store))', '(' + E + 'allocate store (ctor ' + V + '.tuple (cons a (cons (ctor ' + V + '.tuple ks) (nil ' + V + ')))))')})")
@@ -733,7 +748,7 @@ def builtin(name, body):
     BUILTINS.append((name, body))
 
 
-ARG = lambda i: f"(nthOr args {i})"
+ARG = lambda i: at("args", i)
 builtin("Object", f"(if ((kindOf {ARG(0)}) =? (Js.Constants::kindObject)) then {done(ARG(0))} else (allocObj store (emptyObj (Js.Constants::classOrdinary) (objectProto store))))")
 builtin("Object.keys", f"(if ((kindOf {ARG(0)}) =? (Js.Constants::kindObject)) then (makeArrayFrom store (ownKeys (objAt store (addrOf {ARG(0)})))) else (if ((kindOf {ARG(0)}) =? (Js.Constants::kindString)) then (makeArrayFrom store (indexKeys (Js.Values::stringLength {ARG(0)}) 0)) else (if ((kindOf {ARG(0)}) <=? (Js.Constants::kindNull)) then (typeError store {units('Cannot convert undefined or null to object')}) else (makeArrayFrom store (nil {V})))))")
 builtin("Object.create", f"(if (((kindOf {ARG(0)}) =? (Js.Constants::kindObject)) || ((kindOf {ARG(0)}) =? (Js.Constants::kindNull))) then (allocObj store (emptyObj (Js.Constants::classOrdinary) {ARG(0)})) else (typeError store {units('Object prototype may only be an Object or null')}))")
@@ -960,63 +975,51 @@ D(definition("extremum", [("store", Store), ("args", LV), ("acc", "Nat"), ("max"
              match("args", "List", {"nil": ([], "(ctor Prim.value (jsNumber acc))"),
                                      "cons": (["h", "t"], f"(match (toNumberBits store h)\n      | Prim.failed n => (ctor Prim.failed n)\n      | Prim.value xv => (let x : Nat := (bitsOf xv); (if (({N}isNaN x) || ({N}isNaN acc)) then (extremum store t {NAN} max) else (extremum store t (if max then (if ({N}numberEqual x acc) then (if ({N}isNegativeZero x) then acc else x) else (match ({N}numberLess acc x)\n        | Option.none => acc\n        | Option.some lt => (if lt then x else acc))) else (if ({N}numberEqual x acc) then (if ({N}isNegativeZero x) then x else acc) else (match ({N}numberLess x acc)\n        | Option.none => acc\n        | Option.some lt => (if lt then x else acc)))) max))))")}),
              recursive="args"))
-def chained(defname, params, rows, call_of, fallback):
-    """Dispatch on a name: a decision tree over the bytes of its UTF-8
-    encoding (at each node, a binary search on the byte at the position that
-    best separates the remaining names), so a lookup costs a few byte tests
-    and one string comparison instead of one comparison per name. Each tree
-    node is a definition of its own."""
-    args = " ".join(n for n, _ in params)
-    tparams = params + [("bs", "Bytes")]
-    targs = args + " bs"
-    counter = [0]
-    out = []
 
+
+def name_byte(i):
+    """the byte at i of a name's UTF-8 encoding bs, byteLimit past its end"""
+    return ("(match (prim index bs %s : (Option UInt8))\n    | Option.none => (Js.Constants::byteLimit)\n    | Option.some byte => (prim to_nat byte : Nat))" % i)
+
+
+def chained(rows, call_of, fallback):
+    """Dispatch on a name: a decision tree over the bytes of its UTF-8
+    encoding bs (at each node, a binary search on the byte at the position that
+    best separates the remaining names), so a lookup costs a few byte tests
+    and one string comparison instead of one comparison per name. The tree is
+    one expression, so a level costs its byte read and its tests, and no call."""
     def byte(nm, i):
         b = nm.encode("utf-8")
         return b[i] if i < len(b) else VALUE["byteLimit"]
 
-    def node(group):
-        dn = f"{defname}{counter[0]}"
-        counter[0] += 1
+    def node(group, depth):
         if len(group) == 1:
             name, d = group[0]
-            body = f"(if (prim equal name {string(name)} : Bool) then {call_of(d)} else {fallback})"
-            out.append(definition(dn, tparams, Native, body))
-            return dn
+            return f"(if (prim equal name {string(name)} : Bool) then {call_of(d)} else {fallback})"
         width_max = max(len(nm.encode("utf-8")) for nm, _ in group) + 1
         best = max(range(width_max), key=lambda i: (len({byte(nm, i) for nm, _ in group}), -i))
         vals = sorted({byte(nm, best) for nm, _ in group})
-        kids = {v: node([r for r in group if byte(r[0], best) == v]) for v in vals}
+        kids = {v: node([r for r in group if byte(r[0], best) == v], depth + 1) for v in vals}
+        x = f"x{depth}"
 
         def search(vs):
             if len(vs) == 1:
-                return f"({kids[vs[0]]} {targs})"
+                return kids[vs[0]]
             mid = len(vs) // 2
             bound = "(Js.Constants::byteLimit)" if vs[mid] == VALUE["byteLimit"] else vs[mid]  # past a name's end
-            return f"(if (x <? {bound}) then {search(vs[:mid])} else {search(vs[mid:])})"
-        body = f"(let x : Nat := (nameByte bs {best}); {search(vals)})"
-        out.append(definition(dn, tparams, Native, body))
-        return dn
-    root = node(list(rows)) if rows else None
-    decls.extend(out)  # node() writes each node after the ones it calls
-    if root is None:
+            return f"(if ({x} <? {bound}) then {search(vs[:mid])} else {search(vs[mid:])})"
+        return f"(let {x} : Nat := {name_byte(best)}; {search(vals)})"
+    if not rows:
         return fallback
-    return f"({root} {args} (prim utf8_encode name : Bytes))"
+    return f"(let bs : Bytes := (prim utf8_encode name : Bytes); {node(list(rows), 0)})"
 for name, body in BUILTINS:
     if body is None:
         continue
     dn = "b" + "".join(ch for ch in name.title() if ch.isalnum())
     D(definition(dn, [("call", Call), ("store", Store), ("this", V), ("args", LV)], Native, body))
     BODY_DEFS.append((name, dn))
-
-
-
-# the byte at i of a name's UTF-8 encoding, byteLimit past its end
-D(definition("nameByte", [("bs", "Bytes"), ("i", "Nat")], "Nat",
-             "(match (prim index bs i : (Option UInt8))\n    | Option.none => (Js.Constants::byteLimit)\n    | Option.some b => (prim to_nat b : Nat))"))
 D(definition("invokeBuiltin", [("call", Call), ("store", Store), ("name", "String"), ("this", V), ("args", LV)], Native,
-             chained("builtinGroup", [("call", Call), ("store", Store), ("name", "String"), ("this", V), ("args", LV)], BODY_DEFS,
+             chained(BODY_DEFS,
                      lambda dn: f"({dn} call store this args)",
                      f"(ctor {Native}.stop (ctor {C}Outcome.undefined (Js.Syntax::textAppend \"built-in \" name)))")))
 
@@ -1065,7 +1068,7 @@ INSTALL = [(("functionProto" if h is None else h), k, n) for h, k, n in INSTALL]
 # then each built-in function, then install properties.
 realm = []
 s = "s0"
-realm.append(("s0", Store, "(project call store)"))
+realm.append(("s0", Store, "store"))
 heap0 = f"({E}heapSize s0)"
 realm.append(("h0", "Nat", heap0))
 for i, (slot_, cls, proto, props) in enumerate(INTRINSICS):
@@ -1157,19 +1160,20 @@ D(definition("afterNative", [("call", Call), ("d", "Nat"), ("b", "Nat"), ("r", N
                      f"(if (prim equal tag \"convert\" : Bool) then (enterJs call s \"__toPrimitive\" {UNDEF} (cons (nthOr fs 0) (cons (nthOr {HINTS} (natOf (nthOr fs 1))) (nil {V}))) (ctor Option.some [Nat] b) (ctor Option.some [String] \"js.memo\") (cons (rawNat d) (cons (rawNat b) (cons (nthOr fs 0) (cons (nthOr fs 1) (nil {V})))))) else "
                      f"(if (prim equal tag \"callJs\" : Bool) then (enterJs call s (textOf (nthOr fs 0)) (nthOr fs 1) (tupleOf (nthOr fs 2)) (project call target) (ctor Option.none [String]) (nil {V})) else (ctor {Native}.raised p s)))")},
                      default=f"(ctor {Native}.raised p s)"))}, default="r")))
-chain = chained("nativeGroup", [("call", Call), ("store", Store), ("name", "String"), ("a", V), ("b", V), ("c", V)], NATIVES,
-               lambda dn: f"({dn} call store a b c)", f"(ctor {Native}.stop (ctor {C}Outcome.unlinked name))")
-D(definition("dispatchNative", [("call", Call)], Native, lets([
-    ("name", "String", "(project call name)"), ("store", Store, "(project call store)"),
-    ("a", V, "(nthOr (project call args) 0)"), ("b", V, "(nthOr (project call args) 1)"), ("c", V, "(nthOr (project call args) 2)")], chain)))
+chain = chained(NATIVES, lambda dn: f"({dn} call store a b c)", f"(ctor {Native}.stop (ctor {C}Outcome.unlinked name))")
+D(definition("dispatchNative", [("call", Call), ("store", Store)], Native, lets([
+    ("name", "String", "(project call name)"),
+    ("args", LV, "(project call args)"), ("a", V, at("args", 0)), ("b", V, at("args", 1)), ("c", V, at("args", 2))], chain)))
 # step: the answer to every native call (a first-order function the driver
-# applies; each native runs through the conversion protocol)
+# applies; each native runs through the conversion protocol). The native runs
+# on the store with the protocol's bookkeeping done (s1); its call keeps the
+# store it was called with, which a stop hands back to run the call again.
 D(definition("step", [("call", Call)], Native, lets([
     ("store0", Store, "(project call store)"), ("d", "Nat", "(frameDepth store0)"), ("b", "Nat", "(topBlock store0)"),
     ("mk", LV, "(tupleOf (retryMark store0))"),
-    ("retry", "Bool", "(((countVals mk) =? 2) && (((natOf (nthOr mk 0)) =? d) && ((natOf (nthOr mk 1)) =? b)))"),
+    ("retry", "Bool", f"(((countVals mk) =? 2) && (((natOf {at('mk', 0)}) =? d) && ((natOf {at('mk', 1)}) =? b)))"),
     ("s1", Store, f"(if retry then (setSlot store0 {SLOT['retryMark']} (ctor {V}.tuple (nil {V}))) else (dropCache store0 d))")],
-    f"(afterNative call d b (dispatchNative (record {C}NativeCall {{program := (project call program), name := (project call name), args := (project call args), destination := (project call destination), target := (project call target), unwind := (project call unwind), site := (project call site), fuel := (project call fuel), store := s1}})))")))
+    "(afterNative call d b (dispatchNative call s1))")))
 
 for d in decls:
     depth = 0

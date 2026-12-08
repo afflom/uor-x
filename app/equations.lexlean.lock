@@ -72,7 +72,7 @@ version = "0.1.0"
 kind = "path"
 source = "js"
 module_prefix = "UorXJs"
-tree_sha256 = "e0e69ce49f49ed1375fc752d2991c8979366dd0fc4a6d224ebe0243fc34e6844"
+tree_sha256 = "cc8d3b5838bfe35cdb0fb463facf5bbc7708c362d7a05ebab35f5e6513dab05b"
 manifest_sha256 = "fe4984dcd6af316d7f813a47b13b7db4e336987beb9d92216d72dfb1bff9e0a6"
 imports = ["core@0.1.0"]
 
@@ -82,6 +82,6 @@ version = "0.1.0"
 kind = "path"
 source = "rust"
 module_prefix = "UorXRust"
-tree_sha256 = "74b46531f815acc32a1fdc7dd1d3659fc20618f7b7ffa5fd109b5acecb59a61d"
+tree_sha256 = "c6ffa0703b8980a8e67085221f8b00a41eb4c7b5584de47fd40639e413f7d700"
 manifest_sha256 = "d33d89eeb070d2d21e1bdda8f4e5fa136911e4526cb136bcf857f5b3aa532480"
 imports = ["core@0.1.0"]
