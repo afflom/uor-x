@@ -13,31 +13,25 @@
 // a path, the host sends everything that path reaches, and a run takes one round per path reached only
 // dynamically, not one per call depth.
 //
-// A library comes from one of two places, and neither is read as text here. A member whose bodies are LexLean
-// modules (rust's RustLibrary, in its fixtures project) gives them through LexLean's snapshot: each body printed
-// from its IR (host/term.mjs), its path its record's `path` field, what it names the string literals it holds. A
-// front end that writes its bodies as terms (js: frontend/library.mjs) gives an index, [{ path, file, loads }],
-// each file the body's bytes as they are stored.
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+// A library's bodies are LexLean modules (rust's RustLibrary, in its fixtures project; js's Js.Library, which
+// js/frontend/library.mjs writes from the prelude), read through LexLean's snapshot, never as text: each body
+// printed from its IR (host/term.mjs), its path its record's `path` field, what it names the string literals it holds.
 import { canonicalJson, kappa } from "prism-code";
 import { definitionsOf, snapshot } from "./model.mjs";
 import { strings } from "./term.mjs";
 
 export const INDEX_SCHEMA = "uor-x/library-index/1";
 
-/** The bodies of `modules` in the snapshot of `member`'s project `scope`, as { path, bytes, names }. */
+/**
+ * The bodies of `modules` in the snapshot of `member`'s project `scope`, as { path, bytes, names }: their data
+ * definitions that are records (a module may also define what its bodies lower to, as Js.Library's pf<i> are).
+ */
 export function bodiesOfModules(member, scope, modules) {
-  return definitionsOf(snapshot(member, scope), modules).map(({ module, name, body, text }) => {
-    const path = body.kind === "record" ? body.fields.find((f) => f.field === "path")?.value : null;
+  return definitionsOf(snapshot(member, scope), modules).filter(({ body }) => body.kind === "record").map(({ module, name, body, text }) => {
+    const path = body.fields.find((f) => f.field === "path")?.value;
     if (path?.kind !== "string") throw new Error(`${module}::${name} is not a body record with a path`);
     return { path: path.value, bytes: new TextEncoder().encode(text), names: strings(body) };
   });
-}
-
-/** The bodies an index file lists, [{ path, file, loads }] with each file beside it, as { path, bytes, names }. */
-export function bodiesOfIndex(indexFile) {
-  return JSON.parse(readFileSync(indexFile, "utf8")).map(({ path, file, loads }) => ({ path, bytes: readFileSync(join(dirname(indexFile), file)), names: loads }));
 }
 
 /** Store every body of `bodies` ({ path, bytes, names }) and their index; give the index κ. */

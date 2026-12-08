@@ -3,8 +3,8 @@
 # syntax.lexlean.toml (Js.Syntax alone, which the generators read the
 # constructors of from LexLean's snapshot, with core's) and lexlean.toml (every
 # module under src/), both from tools/project.py. Then the generators
-# (authoring/gen_*.py) and the library (frontend/library.mjs: Js.Library and
-# library/). A regenerated definition keeps the axiom policy it holds in the
+# (authoring/gen_*.py) and the library (frontend/library.mjs: the Js.Library
+# module). A regenerated definition keeps the axiom policy it holds in the
 # snapshot of lexlean.toml taken before regenerating; tools/verify.sh js sets
 # the policy of one that is new or changed.
 set -e

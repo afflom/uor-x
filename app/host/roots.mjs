@@ -20,15 +20,15 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CATALOG_SCHEMA, storeModel, openRoot } from "./kappa.mjs";
 import { CHECKS, checkUnits, leastFuel, requestOf, warmState } from "./check.mjs";
-import { bodiesOfIndex, bodiesOfModules, openLibrary, storeLibrary } from "./library.mjs";
-import { sourcesOf, substitute, WORKSPACE } from "./model.mjs";
+import { bodiesOfModules, openLibrary, storeLibrary } from "./library.mjs";
+import { PROJECT, sourcesOf, substitute } from "./model.mjs";
 import { folderStore, openKappa, ROOT_OF } from "./verdant.mjs";
 
-// Each language's library bodies (host/library.mjs): rust's are the RustLibrary modules of its fixtures project,
-// read through LexLean; js's front end writes its bodies as terms with an index.
+// Each language's library bodies (host/library.mjs), read through LexLean: rust's are the RustLibrary modules of its
+// fixtures project, js's the Js.Library module its front end writes from the prelude.
 const LIBRARIES = {
   rust: () => bodiesOfModules("rust", "fixtures.lexlean.toml", ["RustLibrary"]),
-  javascript: () => bodiesOfIndex(join(WORKSPACE, "js/library/index.json")),
+  javascript: () => bodiesOfModules("js", PROJECT, ["Js.Library"]),
 };
 // The variant of App.Language each language's root reads (host/model.mjs): every module App.Language.<Name> of the
 // model, for the language <name> (lower case, as a unit names its language); `all` reads App.Language itself.

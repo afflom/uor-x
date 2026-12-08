@@ -79,8 +79,9 @@ principles:
   else would not check what is read. The model's code stays `kappa-object/1`.
 * **The index belongs to the library, not to the unit.** `uor-x/library-index/1` {bodies: {path: κ}}
   is stored once. The catalog names it per language (`libraries`). tools/roots.sh builds it with
-  app/host/library.mjs from the member's package (rust/src/RustLibrary/, one body per file, keyed by
-  the body's own `path` field).
+  app/host/library.mjs from the member's library modules (Rust's RustLibrary, JavaScript's
+  Js.Library), read through LexLean's snapshot: one body per record definition, keyed by the body's
+  own `path` field.
 * **The app stays a pure request-to-answer function.** prism-code's evaluator guest runs one request
   to its answer and cannot read the store mid-run. So when a test run stops on a load, App.Generate
   answers `load: <path>\n...`, with each missing path once, gathered over every test in the request.
@@ -94,9 +95,9 @@ principles:
   rounds. The roots and the example bag are unchanged (the `accept` unit now ships `own`). An entry path
   that is itself a library body is not loaded: core runs only an entry the unit holds, and a unit's
   tests name its own functions.
-* **JavaScript.** js/library holds one object per prelude function, one `Js.Syntax::Body` term file each
-  (path `js/pf<i>`, the function's syntax), listed with its path and static callees in
-  `js/library/index.json`, which the front end writes and the host reads as it is. App.Load.JavaScript decodes each one and lowers it with
+* **JavaScript.** Js.Library (written by js/frontend/library.mjs) holds one object per prelude function,
+  `pf<i>Source`, a `Js.Syntax::Body` (path `js/pf<i>`, the function's syntax, its static callees in `loads`),
+  which the host reads through LexLean's snapshot as it reads RustLibrary. App.Load.JavaScript decodes each one and lowers it with
   `Js.Lower::lowerLibrary`. The JS thread measured that printing the lowered core bodies would be
   5x the bytes (40 MB against 7.4 MB), so the object is the syntax and lowering is linear on load.
   The prelude's `js.prelude` host call is answered inside the same run (`App.Language::host`,

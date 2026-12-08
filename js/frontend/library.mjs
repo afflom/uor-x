@@ -5,15 +5,10 @@
 // path]; the host answers with that object, which is lowered on load
 // (Js.Lower::lowerLibrary), so a run reaches only the prelude functions it
 // calls.
-//   node frontend/library.mjs   writes
-//     library/pf<i>.term          the objects: each the bytes of one
-//                                 self-contained Js.Syntax::Body term, which
-//                                 the host stores as they are (κ of the file)
-//     library/index.json          [{path, file, loads}] per object, the host's
-//                                 index (app/host/library.mjs)
-//     src/Js/Library.lex.tex      the same objects as LexLean builds them (long
-//                                 lists cut into definitions), and pf<i>, each
-//                                 lowered, for verification
+//   node frontend/library.mjs   writes src/Js/Library.lex.tex: each object
+//   as pf<i>Source, a self-contained Js.Syntax::Body term (its path first),
+//   and pf<i>, it lowered, for verification. The host stores each pf<i>Source
+//   as a κ object, read from LexLean's snapshot (app/host/library.mjs).
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -273,7 +268,7 @@ export function libraryModule() {
     const text = bodyTerm(i, scriptTerm(unit), natList(unit.paths), listTerm("String", loads));
     defs.push(definition(`pf${i}Source`, "Js.Syntax::Body", text, axioms[`pf${i}Source`]));
     defs.push(definition(`pf${i}`, "UorXCore.Syntax::Body", `(Js.Lower::lowerLibrary (pf${i}Source))`, axioms[`pf${i}`]));
-    objects.push({ file: `pf${i}.term`, path: pathOf(i), loads: callees[i].map(pathOf), text });
+    objects.push({ path: pathOf(i), text });
   }
   const head = "\\begin{lexlean}{" + MODULE + "}\n\\useglossary{lexlean.std.bool@1.2.0}\n\\useglossary{lexlean.std.nat@1.2.0}\n" +
     "\\importmodule{UorXCore.Syntax}\n\\importmodule{Js.Syntax}\n\\importmodule{Js.Lower}\n\\title{" + TITLE + "}\n\\begin{semanticmodule}\n";
@@ -284,13 +279,5 @@ export function libraryModule() {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const { text, objects } = libraryModule();
   fs.writeFileSync(path.join(root, "src/Js/Library.lex.tex"), text);
-  // the κ objects, one file each, replaced as a whole
-  const dir = path.join(root, "library");
-  fs.rmSync(dir, { recursive: true, force: true });
-  fs.mkdirSync(dir);
-  for (const o of objects) fs.writeFileSync(path.join(dir, o.file), o.text);
-  // the index a host reads: each object's path, its file and the paths it loads
-  const index = objects.map((o) => ({ path: o.path, file: o.file, loads: o.loads }));
-  fs.writeFileSync(path.join(dir, "index.json"), JSON.stringify(index, null, 1) + "\n");
-  console.log("wrote src/Js/Library.lex.tex and library/:", objects.length, "objects,", objects.reduce((n, o) => n + o.text.length, 0), "bytes");
+  console.log("wrote src/Js/Library.lex.tex:", objects.length, "objects,", objects.reduce((n, o) => n + o.text.length, 0), "bytes");
 }

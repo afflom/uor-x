@@ -128,12 +128,12 @@ one it lacks, the answer is `load: <path>...`. The host (`host/library.mjs`) fin
 language's library index, which the catalog names under `libraries`, and asks again with the bodies
 appended as `body` records. A path the index lacks is appended as an `absent` record and runs as
 `unlinked` (design in `docs/kappa-root.md`). Rust's library is the RustLibrary modules of its fixtures
-project, read through LexLean; JavaScript's is the front end's `js/library/index.json`, one term file per
-body. `host/unit.mjs` assembles a container from LexLean modules (by name, in a workspace member's
+project, and JavaScript's the `Js.Library` module the front end writes from the prelude, each read through
+LexLean. `host/unit.mjs` assembles a container from LexLean modules (by name, in a workspace member's
 project) and manifests. `--structure-json FILE` takes the front
 end's `structure.json` (`uorx-mir dump`). `host/convert.mjs` converts a plan one unit at a time
 and writes one bag with `data/<unit>/<media type>`. `host/examples/workspace.plan.json` converts
-three units of this workspace into `host/examples/workspace-bag.zip`. The `accept` crate's six
+three units of this workspace into one bag (the `convert.mjs` command above writes it). The `accept` crate's six
 tests all pass there as vectors, on the guest. `host/bag.mjs` writes the same stored ZIP as
 `App.Bundle.Archive`. `host/same-bag.mjs` rebuilds a holo-made bag on the host and compares the
 bytes, and `host/check-bag.py` checks a bag's CRCs, `bagit.txt`, manifests and `Payload-Oxum`.
@@ -177,8 +177,9 @@ theorem lives in the member's equation scope:
 * `MEMBER/equations/<Module/Path>/Equations.lex.tex`, the module `<Module>.Equations`, which imports the module it
   states facts about. Its theorems keep the shape they had in `src/`, with names qualified (`Facets.Text::utf8`)
   and no `axioms` field: `theorem{ name: ..., parameters: [], statement: (lhs = rhs), proof: reflexivity{} }`.
-* `MEMBER/equations.lexlean.toml`, written by `python3 tools/project.py --equations MEMBER`: the
-  member's project with `equations/` as a second source root and its modules as the entrypoints. LexLean checks it
+* `MEMBER/equations.lexlean.toml`, which `tools/equations.sh` writes (`python3 tools/project.py --equations MEMBER`)
+  before every use, so it is not committed: the member's project with `equations/` as a second source root and its
+  modules as the entrypoints. LexLean checks it
   (types, elaboration, linked IR; `check` runs no Lean), and nothing kernel-verifies it.
 * `sh tools/equations.sh MEMBER [STORE_DIR]` checks the scope and runs `host/equations.mjs`: each theorem's
   statement, from LexLean's snapshot, becomes a κ-root whose session's initial state is the list of its equations'

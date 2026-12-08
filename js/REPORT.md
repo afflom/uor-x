@@ -47,8 +47,8 @@ guest offers:
 - **The library is κ objects.** Each prelude function is its own object
   (572 of them, 3.9 MB in all, as `node frontend/library.mjs`
   reports on 7 Dec): a `Js.Syntax::Body`, the syntax of that one
-  function under its path `js/pf<i>`, written as one self-contained term in
-  `library/pf<i>.term` (the term's bytes alone), which is what the host stores and addresses by κ; `library/index.json` lists each object's path, file and loads.
+  function under its path `js/pf<i>`, declared as `Js.Library::pf<i>Source`, a self-contained term with its
+  static callees in `loads`; the host reads it through LexLean's snapshot and stores and addresses it by κ.
   It is lowered on load (`Js.Lower::lowerLibrary`), as Rust's MIR bodies are:
   the lowered bodies printed would be 40 to 60 MB. A program unit
   (`Js.Lower::lowerScript`) carries only its own bodies. Calling a body the
@@ -265,7 +265,7 @@ not transformed.
 - `authoring/gen_constants.py`, `gen_values.py`, `gen_lower.py`,
   `gen_runtime.py`, `gen_driver.py` (helpers in `lex.py`) generate
   `Constants`, `Values`, `Lower`, `Runtime` and `Driver`; `frontend/library.mjs`
-  generates `Library`, the objects in `library/` and the runner's
+  generates `Library` and the runner's
   `JsLibrary.lean`. Never edit a
   generated module. Each generator writes its declarations in dependency
   order (LexLean refuses a forward reference), and `match` fills a
