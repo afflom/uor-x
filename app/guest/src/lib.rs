@@ -1103,6 +1103,109 @@ fn crit_split(t: V, key: &V, place: &V, threshold: &V, mask_value: &V, leaf: &V,
     ctor(shapes.tuple, [list(&[head, zero, one, mask_value.clone()])])
 }
 
+/// The constructor tags, constant and field numbers Js.Runtime critOf reads and builds, which the program passes after
+/// the call's own arguments (app/host/program.mjs JETS `extra`): `Value.int` and `Value.boolean`, Js.Constants
+/// nanBits, and the numbers of `Crit`'s fields `place`, `mask` and `threshold`.
+struct CritOfShapes {
+    int: u32,
+    boolean: u32,
+    nan_bits: V,
+    place: u32,
+    mask: u32,
+    threshold: u32,
+}
+
+impl CritOfShapes {
+    fn of(given: &[V]) -> CritOfShapes {
+        match given {
+            [int, boolean, nan_bits, place, mask, threshold, ..] => CritOfShapes {
+                int: tag(int),
+                boolean: tag(boolean),
+                nan_bits: nan_bits.clone(),
+                place: tag(place),
+                mask: tag(mask),
+                threshold: tag(threshold),
+            },
+            _ => trap(),
+        }
+    }
+
+    /// Js.Runtime bitsOf: a `Value.int`'s magnitude, a `Value.boolean`'s one or zero, nanBits for any other value.
+    fn bits_of(&self, v: &V) -> V {
+        match v {
+            V::Ctor(tag, parts) if *tag == self.int => parts[INT_MAGNITUDE].clone(),
+            V::Ctor(tag, parts) if *tag == self.boolean => V::Num(if truth(&parts[0]) { 1 } else { 0 }),
+            _ => self.nan_bits.clone(),
+        }
+    }
+}
+
+/// `crit_of` (uor-x's jet of Js.Runtime critOf): where the key a leaf holds (`vs`, its units as values, from place
+/// `i` on) first leaves `key`, as the `Crit` record { place, mask, threshold } of its fields in that order. A unit is
+/// read plus one (bitsOf, critUnit), zero past an end; at the first place the two differ (or the leaf's end) the mask
+/// is half the span critSpan finds, the doubling that brings both units to one value, and the threshold is the
+/// larger unit's multiple of the span plus the mask (critAt).
+fn crit_of(vs: &V, key: &V, i: &V, shapes: &CritOfShapes) -> V {
+    let (mut vs, mut i) = (vs.clone(), i.clone());
+    let (a, span) = loop {
+        let b = crit_unit(key, &i);
+        let next = match &vs {
+            V::Ctor(LIST_NIL, _) => break (b.clone(), crit_span(&b, &V::Num(0), &b)),
+            V::Ctor(LIST_CONS, parts) => {
+                let a = plus(&shapes.bits_of(&parts[0]), &V::Num(1));
+                if !equal(&a, &b) {
+                    break (a.clone(), crit_span(&plus(&a, &b), &a, &b));
+                }
+                parts[1].clone()
+            }
+            _ => trap(),
+        };
+        vs = next;
+        i = plus(&i, &V::Num(1));
+    };
+    let two = V::Num(2);
+    let mask = over(&span, &two, false);
+    let threshold = plus(&times(&over(&a, &span, false), &span), &mask);
+    V::Rec(Fields::of(Rc::from([(shapes.place, i), (shapes.mask, mask), (shapes.threshold, threshold)])))
+}
+
+/// Js.Runtime critSpan from a span of one: the span doubled, and `a` and `b` halved, until they are equal or the
+/// fuel runs out.
+fn crit_span(fuel: &V, a: &V, b: &V) -> V {
+    let two = V::Num(2);
+    let (mut fuel, mut a, mut b, mut span) = (fuel.clone(), a.clone(), b.clone(), V::Num(1));
+    loop {
+        fuel = match spend(&fuel) {
+            Some(rest) => rest,
+            None => return span,
+        };
+        if equal(&a, &b) {
+            return span;
+        }
+        a = over(&a, &two, false);
+        b = over(&b, &two, false);
+        span = times(&span, &two);
+    }
+}
+
+/// `unit_values` (uor-x's jet of Js.Values unitValues): each code unit of `units` as `Value.int unitBits false unit`,
+/// in order; `int` is the tag of `Value.int` and `unit_bits` Js.Constants unitBits.
+fn unit_values(units: &V, int: u32, unit_bits: &V) -> V {
+    let mut values = Vec::new();
+    let mut cell = units.clone();
+    loop {
+        let next = match &cell {
+            V::Ctor(LIST_CONS, parts) => {
+                values.push(ctor(int, [unit_bits.clone(), V::Bool(false), parts[0].clone()]));
+                parts[1].clone()
+            }
+            V::Ctor(LIST_NIL, _) => return list(&values),
+            _ => trap(),
+        };
+        cell = next;
+    }
+}
+
 /// The UTF-8 constants Js.Values utf8Units reads, in the order JETS `extra` passes them.
 struct Utf8 {
     ascii_limit: V,
@@ -1764,6 +1867,8 @@ fn primitive(op: u32, kind: u32, v: &[V]) -> V {
         operation::CRIT_LEAF => crit_leaf(&v[0], &v[1], &v[2], tag(&given(v, 3)), tag(&given(v, 4))),
         operation::CRIT_INSERT => crit_insert(&v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &CritShapes::of(&v[8..])),
         operation::UNITS_IN => units_in(&v[0], &v[1], &v[2], &v[3], &Shapes::of(&v[4..]), tag(&given(v, 6))),
+        operation::CRIT_OF => crit_of(&v[0], &v[1], &v[2], &CritOfShapes::of(&v[3..])),
+        operation::UNIT_VALUES => unit_values(&v[0], tag(&given(v, 1)), &given(v, 2)),
         _ => trap(),
     }
 }
