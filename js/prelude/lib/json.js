@@ -40,18 +40,18 @@ function __json_syntaxError(p, msg) {
   throw new SyntaxError("Unexpected token '" + p.s.charAt(p.i) + "', " + __json_context(p.s, p.i) + " is not valid JSON");
 }
 
+// The parser reads the text's code units as numbers, p.u (__codeUnits,
+// native); one past the end reads undefined.
+
 // JSON's whitespace (ECMA-404): space, tab, line feed, carriage return
 function __json_isSpace(c) {
   return c === " ".charCodeAt(0) || c === "\t".charCodeAt(0) || c === "\n".charCodeAt(0) || c === "\r".charCodeAt(0);
 }
 
+// past JSON's whitespace, each unit tested in place as __json_isSpace tests it
 function __json_skipSpace(p) {
-  var s = p.s, n = s.length, i = p.i;
-  while (i < n) {
-    var c = s.charCodeAt(i);
-    if (__json_isSpace(c)) i++;
-    else break;
-  }
+  var u = p.u, i = p.i, c = u[i];
+  while (c === " ".charCodeAt(0) || c === "\t".charCodeAt(0) || c === "\n".charCodeAt(0) || c === "\r".charCodeAt(0)) c = u[++i];
   p.i = i;
 }
 
@@ -62,13 +62,13 @@ function __json_literalAt(s, i, word) {
 // A parse record (only when p.records): { value, source, elements, entries }.
 function __json_parseValue(p) {
   __json_skipSpace(p);
-  var s = p.s, i = p.i;
+  var s = p.s, u = p.u, i = p.i;
   if (i >= s.length) __json_syntaxError(p);
-  var c = s.charCodeAt(i), v;
+  var c = u[i], v;
   if (c === "{".charCodeAt(0)) return __json_parseObject(p);
   if (c === "[".charCodeAt(0)) return __json_parseArray(p);
   if (c === '"'.charCodeAt(0)) v = __json_parseString(p);
-  else if (c === "-".charCodeAt(0) || __json_isDigit(c)) v = __json_parseNumber(p);
+  else if (c === "-".charCodeAt(0) || (c >= "0".charCodeAt(0) && c <= "9".charCodeAt(0))) v = __json_parseNumber(p);
   else if (__json_literalAt(s, i, "true")) { p.i = i + "true".length; v = true; }
   else if (__json_literalAt(s, i, "false")) { p.i = i + "false".length; v = false; }
   else if (__json_literalAt(s, i, "null")) { p.i = i + "null".length; v = null; }
@@ -78,18 +78,18 @@ function __json_parseValue(p) {
 }
 
 function __json_parseObject(p) {
-  var s = p.s, o = {}, entries = p.records ? Object.create(null) : null;
+  var s = p.s, u = p.u, o = {}, entries = p.records ? Object.create(null) : null;
   p.i++;
   __json_skipSpace(p);
-  if (p.i < s.length && s.charCodeAt(p.i) === "}".charCodeAt(0)) {
+  if (p.i < s.length && u[p.i] === "}".charCodeAt(0)) {
     p.i++;
   } else {
     for (;;) {
       __json_skipSpace(p);
-      if (p.i >= s.length || s.charCodeAt(p.i) !== '"'.charCodeAt(0)) __json_syntaxError(p);
+      if (p.i >= s.length || u[p.i] !== '"'.charCodeAt(0)) __json_syntaxError(p);
       var k = __json_parseString(p);
       __json_skipSpace(p);
-      if (p.i >= s.length || s.charCodeAt(p.i) !== ":".charCodeAt(0)) __json_syntaxError(p);
+      if (p.i >= s.length || u[p.i] !== ":".charCodeAt(0)) __json_syntaxError(p);
       p.i++;
       var v = __json_parseValue(p);
       if (k === "__proto__" || !__json_hasOwn.call(o, k) && k in o) __json_createData(o, k, v);
@@ -97,7 +97,7 @@ function __json_parseObject(p) {
       if (entries) entries[k] = p.record;
       __json_skipSpace(p);
       if (p.i >= s.length) __json_syntaxError(p);
-      var c = s.charCodeAt(p.i);
+      var c = u[p.i];
       p.i++;
       if (c === "}".charCodeAt(0)) break;
       if (c !== ",".charCodeAt(0)) { p.i--; __json_syntaxError(p); }
@@ -108,10 +108,10 @@ function __json_parseObject(p) {
 }
 
 function __json_parseArray(p) {
-  var s = p.s, a = [], elements = p.records ? [] : null;
+  var s = p.s, u = p.u, a = [], elements = p.records ? [] : null;
   p.i++;
   __json_skipSpace(p);
-  if (p.i < s.length && s.charCodeAt(p.i) === "]".charCodeAt(0)) {
+  if (p.i < s.length && u[p.i] === "]".charCodeAt(0)) {
     p.i++;
   } else {
     for (;;) {
@@ -119,7 +119,7 @@ function __json_parseArray(p) {
       if (elements) elements.push(p.record);
       __json_skipSpace(p);
       if (p.i >= s.length) __json_syntaxError(p);
-      var c = s.charCodeAt(p.i);
+      var c = u[p.i];
       p.i++;
       if (c === "]".charCodeAt(0)) break;
       if (c !== ",".charCodeAt(0)) { p.i--; __json_syntaxError(p); }
@@ -144,16 +144,16 @@ function __json_hexDigit(c) {
 var __json_ESCAPE_DIGITS = 4;
 
 function __json_parseString(p) {
-  var s = p.s, n = s.length, i = p.i + 1, start = i, out = "";
+  var s = p.s, u = p.u, n = s.length, i = p.i + 1, start = i, out = "";
   for (;;) {
     if (i >= n) { p.i = i; __json_syntaxError(p, "Unterminated string in JSON at position " + i); }
-    var c = s.charCodeAt(i);
+    var c = u[i];
     if (c === '"'.charCodeAt(0)) break;
     if (c < " ".charCodeAt(0)) { p.i = i; __json_syntaxError(p, "Bad control character in string literal in JSON at position " + i); }
     if (c !== "\\".charCodeAt(0)) { i++; continue; }
     out = out + s.slice(start, i);
     if (i + 1 >= n) { p.i = i + 1; __json_syntaxError(p); }
-    var e = s.charCodeAt(i + 1);
+    var e = u[i + 1];
     if (e === '"'.charCodeAt(0)) out = out + '"';
     else if (e === "\\".charCodeAt(0)) out = out + "\\";
     else if (e === "/".charCodeAt(0)) out = out + "/";
@@ -165,7 +165,7 @@ function __json_parseString(p) {
     else if (e === "u".charCodeAt(0)) {
       var code = 0, first = "\\u".length;
       for (var j = first; j < first + __json_ESCAPE_DIGITS; j++) {
-        var h = i + j < n ? __json_hexDigit(s.charCodeAt(i + j)) : -1;
+        var h = i + j < n ? __json_hexDigit(u[i + j]) : -1;
         if (h < 0) { p.i = i + j; __json_syntaxError(p, "Bad Unicode escape in JSON at position " + i); }
         code = code * __json_HEX.length + h;
       }
@@ -179,26 +179,22 @@ function __json_parseString(p) {
   return out + s.slice(start, i);
 }
 
-function __json_isDigit(c) {
-  return c >= "0".charCodeAt(0) && c <= "9".charCodeAt(0);
-}
-
 function __json_parseNumber(p) {
-  var s = p.s, n = s.length, i = p.i, start = i;
-  if (s.charCodeAt(i) === "-".charCodeAt(0)) i++;
-  if (i >= n || !__json_isDigit(s.charCodeAt(i))) { p.i = i; __json_syntaxError(p, "No number after minus sign in JSON at position " + i); }
-  if (s.charCodeAt(i) === "0".charCodeAt(0)) i++;
-  else while (i < n && __json_isDigit(s.charCodeAt(i))) i++;
-  if (i < n && s.charCodeAt(i) === ".".charCodeAt(0)) {
+  var s = p.s, u = p.u, n = s.length, i = p.i, start = i;
+  if (u[i] === "-".charCodeAt(0)) i++;
+  if (i >= n || !(u[i] >= "0".charCodeAt(0) && u[i] <= "9".charCodeAt(0))) { p.i = i; __json_syntaxError(p, "No number after minus sign in JSON at position " + i); }
+  if (u[i] === "0".charCodeAt(0)) i++;
+  else while (i < n && (u[i] >= "0".charCodeAt(0) && u[i] <= "9".charCodeAt(0))) i++;
+  if (i < n && u[i] === ".".charCodeAt(0)) {
     i++;
-    if (i >= n || !__json_isDigit(s.charCodeAt(i))) { p.i = i; __json_syntaxError(p, "Unterminated fractional number in JSON at position " + i); }
-    while (i < n && __json_isDigit(s.charCodeAt(i))) i++;
+    if (i >= n || !(u[i] >= "0".charCodeAt(0) && u[i] <= "9".charCodeAt(0))) { p.i = i; __json_syntaxError(p, "Unterminated fractional number in JSON at position " + i); }
+    while (i < n && (u[i] >= "0".charCodeAt(0) && u[i] <= "9".charCodeAt(0))) i++;
   }
-  if (i < n && (s.charCodeAt(i) === "e".charCodeAt(0) || s.charCodeAt(i) === "E".charCodeAt(0))) {
+  if (i < n && (u[i] === "e".charCodeAt(0) || u[i] === "E".charCodeAt(0))) {
     i++;
-    if (i < n && (s.charCodeAt(i) === "+".charCodeAt(0) || s.charCodeAt(i) === "-".charCodeAt(0))) i++;
-    if (i >= n || !__json_isDigit(s.charCodeAt(i))) { p.i = i; __json_syntaxError(p, "Exponent part is missing a number in JSON at position " + i); }
-    while (i < n && __json_isDigit(s.charCodeAt(i))) i++;
+    if (i < n && (u[i] === "+".charCodeAt(0) || u[i] === "-".charCodeAt(0))) i++;
+    if (i >= n || !(u[i] >= "0".charCodeAt(0) && u[i] <= "9".charCodeAt(0))) { p.i = i; __json_syntaxError(p, "Exponent part is missing a number in JSON at position " + i); }
+    while (i < n && (u[i] >= "0".charCodeAt(0) && u[i] <= "9".charCodeAt(0))) i++;
   }
   p.i = i;
   return Number(s.slice(start, i));
@@ -265,7 +261,7 @@ function __json_toLength(x) {
 function __json_parse(text, reviver) {
   var s = String(text);
   var withReviver = typeof reviver === "function";
-  var p = { s: s, i: 0, records: withReviver, record: null };
+  var p = { s: s, u: __codeUnits(s), i: 0, records: withReviver, record: null };
   var v = __json_parseValue(p);
   __json_skipSpace(p);
   if (p.i < s.length) {
@@ -289,10 +285,11 @@ function __json_unicodeEscape(c) {
   return "\\u" + digits;
 }
 
+// The string's units are read as numbers (__codeUnits, native).
 function __json_quote(s) {
-  var out = '"', n = s.length, start = 0;
+  var out = '"', u = __codeUnits(s), n = u.length, start = 0;
   for (var i = 0; i < n; i++) {
-    var c = s.charCodeAt(i), rep = null;
+    var c = u[i], rep = null;
     if (c < " ".charCodeAt(0) || c === '"'.charCodeAt(0) || c === "\\".charCodeAt(0)) {
       if (c === '"'.charCodeAt(0)) rep = '\\"';
       else if (c === "\\".charCodeAt(0)) rep = "\\\\";
@@ -305,7 +302,7 @@ function __json_quote(s) {
     } else if (c >= __HIGH_SURROGATE && c <= __LOW_SURROGATE_LAST) {
       var paired = false;
       if (c <= __HIGH_SURROGATE_LAST && i + 1 < n) {
-        var d = s.charCodeAt(i + 1);
+        var d = u[i + 1];
         if (d >= __LOW_SURROGATE && d <= __LOW_SURROGATE_LAST) paired = true;
       }
       if (paired) {
@@ -327,13 +324,14 @@ function __json_class(o) {
 }
 
 function __json_serializeProperty(st, key, holder) {
-  var value = holder[key];
-  if (__json_isObject(value) || typeof value === "bigint") {
+  var value = holder[key], t = typeof value;
+  if ((t === "object" && value !== null) || t === "function" || t === "bigint") {
     var toJSON = value.toJSON;
     if (typeof toJSON === "function") value = toJSON.call(value, key);
   }
   if (st.replacer !== null) value = st.replacer.call(holder, key, value);
-  if (__json_isObject(value) && typeof value !== "function") {
+  t = typeof value;
+  if (t === "object" && value !== null) {
     var cls = __json_class(value);
     if (cls === "[object Number]") value = Number(value);
     else if (cls === "[object String]") value = String(value);
@@ -343,7 +341,7 @@ function __json_serializeProperty(st, key, holder) {
   if (value === null) return "null";
   if (value === true) return "true";
   if (value === false) return "false";
-  var t = typeof value;
+  t = typeof value;
   if (t === "string") return __json_quote(value);
   if (t === "number") return value - value === 0 ? String(value) : "null";
   if (t === "bigint") throw new TypeError("Do not know how to serialize a BigInt");

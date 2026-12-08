@@ -3,27 +3,29 @@
 // points; nothing is read from the Unicode Character Database files.
 //   node prelude/tools/gen-unicode-tables.mjs
 // The output file defines one global, __unicode_data, whose fields are
-// functions returning strings of numbers, decoded lazily by
-// prelude/lib/unicode.js (load the tables file first, then unicode.js). A
-// table's text is built only when it is decoded, and in the uor-x library it
-// is its own body, loaded only by a run that decodes it.
+// functions returning texts, decoded lazily by prelude/lib/unicode.js (load
+// the tables file first, then unicode.js). A table's text is built only when
+// it is decoded, and in the uor-x library it is its own body, loaded only by
+// a run that decodes it.
 //
 // Chunks: a table of records keyed by code point (all but collate) is its
 // records cut into chunks, and its function returns an array: the first key
 // of each chunk (as gaps), then each chunk's text. A lookup decodes the
 // starts and the one chunk its key falls in, the first time it reaches it,
-// so a run decodes what it looks up, not the whole table. That is the
-// starts' numbers and one chunk's numbers, least when both are the square
-// root of the table's count of numbers: a chunk holds as many records as
-// give it that many numbers, at the table's numbers per record (the lookup
-// itself is a native binary search, __lastAtMost). Each chunk is encoded
-// on its own (gaps and deltas from zero), so a chunk decodes as a whole
-// table does.
+// so a run decodes what it looks up, not the whole table (the lookup itself
+// is a native binary search, __lastAtMost).
 //
-// Number encoding: a text is its numbers as decimal numerals (signed ones
-// with their minus sign) separated by SEP, so unicode.js splits it with
-// String.prototype.split (a native) and reads each part with ToNumber: no
-// text is scanned in JavaScript.
+// The starts are decimal numerals separated by SEP, which unicode.js splits
+// with String.prototype.split (a native) and reads each with ToNumber. A
+// chunk's text is its numbers as UTF-16 code units, which unicode.js reads
+// all at once with __codeUnits (a native), so decoding a chunk runs no
+// JavaScript per record: the count n of its records, their keys less its
+// first key, then the table's columns (see each table). A number n is the
+// unit BIAS + n, below END: U+3400 to U+9FFF are CJK ideographs and the
+// Yijing hexagrams, starters without decompositions, so a text of them is
+// one NFC leaves as it is (LexLean's sources are NFC) and well-formed. A
+// code point is two numbers, its quotient and remainder by the span of
+// numbers (halves). No text is scanned in JavaScript.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,24 +42,51 @@ function num(n) {
 const ended = (t) => t.slice(0, -SEP.length);
 
 const MAX = 0x10ffff; // the last code point (Unicode 2.4)
+const BIAS = 0x3400, END = 0xa000; // unicode.js's __unicode_BIAS and __unicode_SPAN
+const SPAN = END - BIAS;
 const str = (c) => String.fromCodePoint(c);
 const cps = (s) => Array.from(s, (ch) => ch.codePointAt(0));
 const isSur = (c) => c >= 0xd800 && c <= 0xdfff;
 
-// a table of records (in the order of their keys) as chunks: the gaps
-// between the chunks' first keys, then each chunk as encode writes it
-function chunked(records, keyOf, encode) {
-  const numbers = records.length && encode(records).split(SEP).length - 1;
-  const size = Math.max(1, Math.round(Math.sqrt(numbers) * records.length / numbers));
+// A table of records (in the order of their keys) in chunks of units: the
+// gaps between the chunks' first keys, then each chunk's text, its numbers
+// the count of its records, their keys less its first key, then what columns
+// gives for its records and that key. A chunk takes records while each of
+// its numbers is below SPAN and it holds at most size numbers, size the
+// square root of the table's numbers times UNITS_PER_NUMBER: a chunk's units
+// are read natively, about that many for the cost of one decimal number the
+// starts are read as, so both costs are alike.
+const UNITS_PER_NUMBER = 50;
+function unitChunked(records, keyOf, columns) {
+  const numbersOf = (chunk) => {
+    const base = keyOf(chunk[0]);
+    return [chunk.length, ...chunk.map((r) => keyOf(r) - base), ...columns(chunk, base)];
+  };
+  const size = Math.sqrt(numbersOf(records).length * UNITS_PER_NUMBER);
+  const fits = (chunk) => {
+    const numbers = numbersOf(chunk);
+    return numbers.length <= size && numbers.every((n) => Number.isInteger(n) && n >= 0 && n < SPAN);
+  };
   const chunks = [];
-  for (let i = 0; i < records.length; i += size) chunks.push(records.slice(i, i + size));
+  for (const r of records) {
+    const last = chunks[chunks.length - 1];
+    if (last && fits([...last, r])) last.push(r);
+    else {
+      if (!fits([r])) throw new Error("a record past the numbers a chunk holds at " + keyOf(r).toString(16));
+      chunks.push([r]);
+    }
+  }
   let starts = "", prev = 0;
   for (const chunk of chunks) {
     starts += num(keyOf(chunk[0]) - prev);
     prev = keyOf(chunk[0]);
   }
-  return [ended(starts), ...chunks.map((chunk) => ended(encode(chunk)))];
+  const texts = chunks.map((chunk) => String.fromCharCode(...numbersOf(chunk).map((n) => BIAS + n)));
+  for (const t of texts) if (t.normalize("NFC") !== t) throw new Error("a chunk's text is not NFC");
+  return [ended(starts), ...texts];
 }
+// a code point as two numbers, its quotient and remainder by SPAN
+const halves = (c) => [Math.floor(c / SPAN), c % SPAN];
 
 // -------------------------------------------------------- case mapping --
 // single-code-point results become runs (start, count, stride, delta);
@@ -81,24 +110,11 @@ function caseTable(method) {
       r.n++;
     } else runs.push({ s: c, n: 1, k: 1, d });
   }
-  const runsOf = (rs) => {
-    let out = "", prev = 0;
-    for (const r of rs) {
-      out += num(r.s - prev) + num(r.n * 2 + (r.k - 1)) + num(r.d);
-      prev = r.s + (r.n - 1) * r.k + 1;
-    }
-    return out;
-  };
-  const multiOf = (ms) => {
-    let out = "", prev = 0;
-    for (const [c, rc] of ms) {
-      out += num(c - prev) + num(rc.length);
-      for (const x of rc) out += num(x - c);
-      prev = c + 1;
-    }
-    return out;
-  };
-  return { runs: chunked(runs, (r) => r.s, runsOf), multi: chunked(multi, ([c]) => c, multiOf),
+  // runs: the runs' starts (the keys), then their last code points (less
+  // the chunk's first key), their strides, and the code point each start
+  // maps to (halves)
+  const runsOf = (rs, base) => [...rs.map((r) => r.s + (r.n - 1) * r.k - base), ...rs.map((r) => r.k), ...rs.flatMap((r) => halves(r.s + r.d))];
+  return { runs: unitChunked(runs, (r) => r.s, runsOf), multi: textTable(new Map(multi)),
     nSingles: singles.length, nRuns: runs.length, nMulti: multi.length };
 }
 
@@ -112,15 +128,9 @@ function rangeTable(lo, hi, pred) {
     ranges.push([c, e]);
     c = e;
   }
-  const rangesOf = (rs) => {
-    let out = "", prev = 0;
-    for (const [c, e] of rs) {
-      out += num(c - prev) + num(e - c + 1);
-      prev = e + 1;
-    }
-    return out;
-  };
-  return { s: chunked(ranges, ([c]) => c, rangesOf), n: ranges.length };
+  // the ranges' starts (the keys), then their last code points (less the
+  // chunk's first key)
+  return { s: unitChunked(ranges, ([c]) => c, (rs, base) => rs.map(([, e]) => e - base)), n: ranges.length };
 }
 
 // Final_Sigma context classes, as ICU applies them: a code point is
@@ -189,51 +199,26 @@ const cccRunList = [];
   }
 }
 const cccRuns = cccRunList.length;
-const cccOut = chunked(cccRunList, ([c]) => c, (rs) => {
-  let out = "", prev = 0;
-  for (const [c, e, k] of rs) {
-    out += num(c - prev) + num(e - c + 1) + num(k);
-    prev = e + 1;
-  }
-  return out;
-});
+// the runs' starts (the keys), then their last code points (less the chunk's
+// first key) and their ranks
+const cccOut = unitChunked(cccRunList, ([c]) => c, (rs, base) => [...rs.map(([, e]) => e - base), ...rs.map(([, , k]) => k)]);
 
-// decomposition maps: record = gap, L, then L column deltas (each element
-// relative to the same column of the previous record, else to the code
-// point); L = 0 is a run: count, delta (count consecutive code points each
-// mapping to cp + delta).
-function seqTable(map) {
+// a map from code points to sequences of them (decompositions, case
+// mappings of more than one code point): the code points (the keys), then
+// n + 1 bounds, where in the chunk's numbers each one's sequence starts and
+// where the last ends, then the sequences' code points (halves)
+function textTable(map) {
   const keys = [...map.keys()].sort((a, b) => a - b);
-  // records: a run { c, n, d } or one sequence { c, seq }
-  const records = [];
-  for (let i = 0; i < keys.length; ) {
-    const c = keys[i], s = map.get(c);
-    if (s.length === 1) {
-      let j = i;
-      while (j + 1 < keys.length && keys[j + 1] === keys[j] + 1 && map.get(keys[j + 1]).length === 1 &&
-        map.get(keys[j + 1])[0] - keys[j + 1] === s[0] - c) j++;
-      if (j > i) {
-        records.push({ c, n: j - i + 1, d: s[0] - c });
-        i = j + 1;
-        continue;
-      }
+  return unitChunked(keys, (c) => c, (cs) => {
+    const texts = cs.map((c) => map.get(c).flatMap(halves));
+    const bounds = [], first = 1 + cs.length + cs.length + 1;
+    let at = first;
+    for (const t of texts) {
+      bounds.push(at);
+      at += t.length;
     }
-    records.push({ c, seq: s });
-    i++;
-  }
-  return chunked(records, (r) => r.c, (rs) => {
-    let out = "", prev = 0, prevSeq = [];
-    for (const { c, n, d, seq } of rs) {
-      if (seq === undefined) {
-        out += num(c - prev) + num(0) + num(n) + num(d);
-        prev = c + n; prevSeq = [c + n - 1 + d];
-        continue;
-      }
-      out += num(c - prev) + num(seq.length);
-      for (let k = 0; k < seq.length; k++) out += num(seq[k] - (k < prevSeq.length ? prevSeq[k] : c));
-      prev = c + 1; prevSeq = seq;
-    }
-    return out;
+    bounds.push(at);
+    return [...bounds, ...texts.flat()];
   });
 }
 
@@ -254,18 +239,23 @@ for (const [c, d] of nfd) {
   if (!found) throw new Error("no pair for " + c.toString(16));
   pairs.push([c, found[0], found[1]]);
 }
-// keyed by the pair, one number: f * CODE_POINTS + m; record = f's gap,
-// m's and c's deltas
-const CODE_POINTS = MAX + 1;
-const pairKey = ([, f, m]) => f * CODE_POINTS + m;
-pairs.sort((a, b) => pairKey(a) - pairKey(b));
-const pairOut = chunked(pairs, pairKey, (ps) => {
-  let out = "", pc = 0, pf = 0, pm = 0;
-  for (const [c, f, m] of ps) {
-    out += num(f - pf) + num(m - pm) + num(c - pc);
-    pc = c; pf = f; pm = m;
+// keyed by the first code point f: the firsts (the keys), then n + 1 bounds,
+// where in the chunk's numbers each first's pairs start and where the last
+// ends, then each pair: the second m and the composite c (halves)
+const firsts = new Map();
+for (const [c, f, m] of pairs) {
+  if (!firsts.has(f)) firsts.set(f, []);
+  firsts.get(f).push([m, c]);
+}
+const pairOut = unitChunked([...firsts.keys()].sort((a, b) => a - b), (f) => f, (fs, base) => {
+  const bounds = [], first = 1 + fs.length + fs.length + 1;
+  let at = first;
+  for (const f of fs) {
+    bounds.push(at);
+    at += 2 * 2 * firsts.get(f).length;
   }
-  return out;
+  bounds.push(at);
+  return [...bounds, ...fs.flatMap((f) => firsts.get(f).flatMap(([m, c]) => [...halves(m), ...halves(c)]))];
 });
 
 // ----------------------------------------------- ASCII collation --
@@ -297,20 +287,33 @@ const prim = new Array(ASCII_LIMIT).fill(0), tert = new Array(ASCII_LIMIT).fill(
     tert[c] = t;
   }
 }
+// two units per code, each its weight offset by COLLATE_ZERO (unicode.js's
+// __unicode_COLLATE_ZERO), read with __codeUnits
+const COLLATE_ZERO = "0".charCodeAt(0);
 let collOut = "";
-for (let c = 0; c < ASCII_LIMIT; c++) collOut += num(prim[c]) + num(tert[c]);
+for (let c = 0; c < ASCII_LIMIT; c++) collOut += String.fromCharCode(COLLATE_ZERO + prim[c], COLLATE_ZERO + tert[c]);
+if ([...collOut].some((ch) => isSur(ch.charCodeAt(0)))) throw new Error("a collation weight is past the code units a text holds");
 
 // ------------------------------------------------------------ write --
 const upper = caseTable("toUpperCase"), lower = caseTable("toLowerCase");
 const casedT = rangeTable(0, MAX, cased), ignT = rangeTable(0, MAX, ignorable);
 const wsT = rangeTable(0, MAX, isWS);
-const nfdOut = seqTable(nfd), nfkdOut = seqTable(nfkd);
+const nfdOut = textTable(nfd), nfkdOut = textTable(nfkd);
 
 const fields = {
   upper: upper.runs, upperMulti: upper.multi, lower: lower.runs, lowerMulti: lower.multi,
   cased: casedT.s, ignorable: ignT.s, space: wsT.s,
-  ccc: cccOut, nfd: nfdOut, nfkd: nfkdOut, compose: pairOut, collate: ended(collOut),
+  ccc: cccOut, nfd: nfdOut, nfkd: nfkdOut, compose: pairOut, collate: collOut,
 };
+// a text as a JavaScript string literal of printable ASCII: any other unit
+// as its \\u escape
+const PRINTABLE = [" ".charCodeAt(0), "~".charCodeAt(0)];
+const HEX = 16, ESCAPE_DIGITS = 4;
+const quote = (t) => '"' + Array.from({ length: t.length }, (_, i) => {
+  const ch = t[i], u = t.charCodeAt(i);
+  if (ch === '"' || ch === "\\") return "\\" + ch;
+  return u >= PRINTABLE[0] && u <= PRINTABLE[1] ? ch : "\\u" + u.toString(HEX).padStart(ESCAPE_DIGITS, "0");
+}).join("") + '"';
 let text = `// GENERATED by prelude/tools/gen-unicode-tables.mjs from node ${process.version}
 // (ICU ${process.versions.icu}, Unicode ${process.versions.unicode}). Do not edit.
 // Load before prelude/lib/unicode.js. Encoding: see the generator.
@@ -319,17 +322,17 @@ let text = `// GENERATED by prelude/tools/gen-unicode-tables.mjs from node ${pro
 // cased/ignorable: Final_Sigma classes (${casedT.n}/${ignT.n} ranges), space: ${wsT.n} ranges,
 // ccc: ${cccRuns} runs over ${marks.length} marks in ${nRanks} class ranks,
 // nfd/nfkd: ${nfd.size}/${nfkd.size} decompositions, compose: ${pairs.length} pairs,
-// collate: ASCII primary and tertiary weights.
+// collate: ASCII primary and tertiary weights, as units.
 var __unicode_data = {
 `;
 const keys = Object.keys(fields);
 keys.forEach((k, i) => {
-  const value = Array.isArray(fields[k]) ? `[\n    ${fields[k].map((t) => JSON.stringify(t)).join(",\n    ")},\n  ]` : JSON.stringify(fields[k]);
+  const value = Array.isArray(fields[k]) ? `[\n    ${fields[k].map(quote).join(",\n    ")},\n  ]` : quote(fields[k]);
   text += `  ${k}: function () { return ${value}; }${i < keys.length - 1 ? "," : ""}\n`;
 });
 text += "};\n";
 fs.writeFileSync(OUT, text);
 const width = Math.max(...keys.map((k) => k.length));
-const sizes = (t) => (Array.isArray(t) ? `${t.slice(1).join("").length} in ${t.length - 1} chunks` : t.length);
+const sizes = (t) => (Array.isArray(t) ? `${t.slice(1).join("").length} (${t.slice(1).map(quote).join("").length} written) in ${t.length - 1} chunks` : t.length);
 for (const k of keys) console.log(k.padEnd(width), sizes(fields[k]));
 console.log("total file bytes", Buffer.byteLength(text));

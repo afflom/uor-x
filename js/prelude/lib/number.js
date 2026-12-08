@@ -180,6 +180,12 @@ function __number_nextDouble(v) {
 // is the integer part of a fraction in [0, radix), which the remainder by one
 // leaves exactly. The integer part's low digits are zeros while its quotient
 // by the radix is at least 2^p: there its last bit weighs more than one.
+// A radix that is a power of two multiplies the fraction and delta (itself a
+// power of two) exactly, so while the next ZERO_RUN digits are zeros (the
+// fraction below 1 / radix^ZERO_RUN) they are written at once: the fraction
+// stays at least delta, and the round-up test, which needs the fraction past
+// 1 / radix, holds on none of them.
+var __number_ZERO_RUN = 8, __number_ZERO_DIGITS = __number_zeros(__number_ZERO_RUN);
 function __number_toRadix(value, radix) {
   var negative = value < 0;
   if (negative) value = -value;
@@ -191,22 +197,30 @@ function __number_toRadix(value, radix) {
   if (!(delta >= __number_MIN_VALUE)) delta = __number_MIN_VALUE;
   if (fraction >= delta) {
     frac = ".";
+    if ((radix & (radix - 1)) === 0) {
+      var run = __intPow(radix, __number_ZERO_RUN);
+      while (fraction * run < 1) {
+        fraction *= run;
+        delta *= run;
+        frac += __number_ZERO_DIGITS;
+      }
+    }
+    var glyphs = __number_GLYPHS;
     do {
-      fraction *= radix;
-      delta *= radix;
-      var rest = fraction % 1, digit = fraction - rest;
-      frac = frac + __number_GLYPHS[digit];
-      fraction = rest;
+      // the digit: the fraction times the radix less its remainder by one,
+      // which is the fraction then
+      var digit = (fraction *= radix) - (fraction %= 1);
+      frac += glyphs[digit];
       // V8 tests fraction + delta > 1 second; it is the test that seldom holds
-      if (fraction + delta > 1 && (fraction > 0.5 || (fraction === 0.5 && (digit & 1) === 1))) {
+      if ((delta *= radix) + fraction > 1 && (fraction > 0.5 || (fraction === 0.5 && (digit & 1) === 1))) {
         // round up, carrying through the written digits (frac's first glyph
         // is the point; a carry past it goes to the integer part)
         var end = frac.length - 1;
-        while (end > 0 && __number_digitValue(frac.charCodeAt(end)) === radix - 1) end--;
+        while (end > 0 && __number_DIGIT_VALUE[frac.charCodeAt(end)] === radix - 1) end--;
         if (end === 0) {
           integer += 1;
           frac = "";
-        } else frac = frac.slice(0, end) + __number_GLYPHS[__number_digitValue(frac.charCodeAt(end)) + 1];
+        } else frac = frac.slice(0, end) + __number_GLYPHS[__number_DIGIT_VALUE[frac.charCodeAt(end)] + 1];
         break;
       }
     } while (fraction >= delta);
@@ -229,67 +243,69 @@ function __number_toRadix(value, radix) {
 
 // ----------------------------------------------------------- parseInt --
 
-function __number_digitValue(c) {
-  if (c >= "0".charCodeAt(0) && c <= "9".charCodeAt(0)) return c - "0".charCodeAt(0);
-  if (c >= "a".charCodeAt(0) && c <= "z".charCodeAt(0)) return c - "a".charCodeAt(0) + __number_DECIMAL;
-  if (c >= "A".charCodeAt(0) && c <= "Z".charCodeAt(0)) return c - "A".charCodeAt(0) + __number_DECIMAL;
-  return __number_NO_DIGIT;
-}
+// each code unit's value as a digit, by its code: a glyph of __number_DIGITS
+// in either case is its place there; any other unit is NO_DIGIT, and a unit
+// past the table reads undefined, which no comparison with a radix admits
+var __number_DIGIT_VALUE = (function () {
+  var t = [], lower = __number_DIGITS, upper = __number_DIGITS.toUpperCase();
+  for (var c = 0; c < "\u0080".charCodeAt(0); c++) t.push(__number_NO_DIGIT);
+  for (var d = 0; d < __number_MAX_RADIX; d++) {
+    t[lower.charCodeAt(d)] = d;
+    t[upper.charCodeAt(d)] = d;
+  }
+  return t;
+})();
 
-function __number_toInt32(x) {
-  return x | 0;
-}
-
+// A string's units are read as numbers (__codeUnits, native), each digit's
+// value from __number_DIGIT_VALUE.
 function __number_parseInt(string, radix) {
-  var s = String(string);
-  var i = 0, n = s.length;
-  while (i < n && __isSpace(s.charCodeAt(i))) i++;
+  var s = String(string), units = __codeUnits(s);
+  var i = 0, n = units.length;
+  while (i < n && __isSpace(units[i])) i++;
   var sign = 1;
-  if (i < n && s.charCodeAt(i) === "-".charCodeAt(0)) {
+  if (i < n && units[i] === "-".charCodeAt(0)) {
     sign = -1;
     i++;
-  } else if (i < n && s.charCodeAt(i) === "+".charCodeAt(0)) i++;
-  var r = __number_toInt32(radix);
+  } else if (i < n && units[i] === "+".charCodeAt(0)) i++;
+  var r = radix | 0;
   var stripPrefix = true;
   if (r !== 0) {
     if (r < __number_MIN_RADIX || r > __number_MAX_RADIX) return NaN;
     if (r !== __number_HEX) stripPrefix = false;
   } else r = __number_DECIMAL;
-  if (stripPrefix && i + 1 < n && s.charCodeAt(i) === "0".charCodeAt(0) && (s.charCodeAt(i + 1) === "x".charCodeAt(0) || s.charCodeAt(i + 1) === "X".charCodeAt(0))) {
+  if (stripPrefix && i + 1 < n && units[i] === "0".charCodeAt(0) && (units[i + 1] === "x".charCodeAt(0) || units[i + 1] === "X".charCodeAt(0))) {
     i += "0x".length;
     r = __number_HEX;
   }
   var start = i;
-  while (i < n && __number_digitValue(s.charCodeAt(i)) < r) i++;
+  while (i < n && __number_DIGIT_VALUE[units[i]] < r) i++;
   if (i === start) return NaN;
   var v;
   if (r === __number_DECIMAL) v = Number(s.slice(start, i));
-  else if ((r & (r - 1)) === 0) v = __number_parsePow2(s, start, i, r);
-  else v = __number_parseGeneric(s, start, i, r);
+  else if ((r & (r - 1)) === 0) v = __number_parsePow2(units, start, i, r);
+  else v = __number_parseGeneric(units, start, i, r);
   return sign * v;
 }
 
-// Correctly rounded (to nearest, ties to even) value of the digits.
-function __number_parsePow2(s, start, end, r) {
+// Correctly rounded (to nearest, ties to even) value of the digits: their
+// bits from the first one, the first PRECISION of them the significand m,
+// then the round bit and whether any later bit is one.
+function __number_parsePow2(units, start, end, r) {
   var bitsPer = 0;
   while (__intPow(2, bitsPer) < r) bitsPer++;
-  var bits = [];
+  var m = 0, len = 0, round = 0, sticky = false, p = __number_PRECISION;
   for (var i = start; i < end; i++) {
-    var d = __number_digitValue(s.charCodeAt(i));
+    var d = __number_DIGIT_VALUE[units[i]];
     for (var b = bitsPer - 1; b >= 0; b--) {
-      var bit = Math.floor(d / __intPow(2, b)) % 2;
-      if (bits.length === 0 && bit === 0) continue;
-      bits.push(bit);
+      var bit = (d >> b) & 1;
+      if (len === 0 && bit === 0) continue;
+      if (len < p) m = m * 2 + bit;
+      else if (len === p) round = bit;
+      else if (bit === 1) sticky = true;
+      len++;
     }
   }
-  var len = bits.length, m = 0, p = __number_PRECISION;
-  if (len <= p) {
-    for (var j = 0; j < len; j++) m = m * 2 + bits[j];
-    return m;
-  }
-  for (var k = 0; k < p; k++) m = m * 2 + bits[k];
-  var round = bits[p], sticky = false;
-  for (var t = p + 1; t < len; t++) if (bits[t] === 1) sticky = true;
+  if (len <= p) return m;
   if (round === 1 && (sticky || m % 2 === 1)) m = m + 1;
   // m * 2^(len - p), m at least 2^(p - 1) (it may be 2^p, which is exact):
   // exact while 2^(len - p) is finite, and Infinity once it is not, as is
@@ -297,16 +313,16 @@ function __number_parsePow2(s, start, end, r) {
   return m * __intPow(2, len - p);
 }
 
+// V8: kMaximumMultiplier = 0xFFFFFFFF / 36, the largest multiplier a uint32
+// chunk can take before a digit of the largest radix
+var __number_kMaximumMultiplier = Math.floor((__intPow(2, 32) - 1) / __number_MAX_RADIX);
 // V8's NumberParseIntHelper::HandleGenericCase: 32-bit chunks combined in
 // doubles (result * multiplier + part, rounded twice).
-function __number_parseGeneric(s, start, end, r) {
+function __number_parseGeneric(units, start, end, r) {
   var result = 0, i = start;
   // V8 skips the leading zeros first, which moves the chunk boundaries
-  while (i < end && s.charCodeAt(i) === "0".charCodeAt(0)) i++;
+  while (i < end && units[i] === "0".charCodeAt(0)) i++;
   if (i === end) return 0;
-  // V8: kMaximumMultiplier = 0xFFFFFFFF / 36, the largest multiplier a
-  // uint32 chunk can take before a digit of the largest radix
-  var kMaximumMultiplier = Math.floor((__intPow(2, 32) - 1) / __number_MAX_RADIX);
   var done = false;
   do {
     var part = 0, multiplier = 1;
@@ -315,10 +331,9 @@ function __number_parseGeneric(s, start, end, r) {
         done = true;
         break;
       }
-      var d = __number_digitValue(s.charCodeAt(i));
       var m = multiplier * r;
-      if (m > kMaximumMultiplier) break;
-      part = part * r + d;
+      if (m > __number_kMaximumMultiplier) break;
+      part = part * r + __number_DIGIT_VALUE[units[i]];
       multiplier = m;
       i++;
       if (i === end) {
@@ -333,25 +348,21 @@ function __number_parseGeneric(s, start, end, r) {
 
 // --------------------------------------------------------- parseFloat --
 
-function __number_isDigit(c) {
-  return c >= "0".charCodeAt(0) && c <= "9".charCodeAt(0);
-}
-
 function __number_parseFloat(string) {
-  var s = String(string);
-  var i = 0, n = s.length;
-  while (i < n && __isSpace(s.charCodeAt(i))) i++;
+  var s = String(string), units = __codeUnits(s);
+  var i = 0, n = units.length;
+  while (i < n && __isSpace(units[i])) i++;
   var start = i;
-  if (i < n && (s.charCodeAt(i) === "+".charCodeAt(0) || s.charCodeAt(i) === "-".charCodeAt(0))) i++;
-  if (s.slice(i, i + "Infinity".length) === "Infinity") return s.charCodeAt(start) === "-".charCodeAt(0) ? -Infinity : Infinity;
+  if (i < n && (units[i] === "+".charCodeAt(0) || units[i] === "-".charCodeAt(0))) i++;
+  if (s.slice(i, i + "Infinity".length) === "Infinity") return units[start] === "-".charCodeAt(0) ? -Infinity : Infinity;
   var digits = 0;
-  while (i < n && __number_isDigit(s.charCodeAt(i))) {
+  while (i < n && units[i] >= "0".charCodeAt(0) && units[i] <= "9".charCodeAt(0)) {
     i++;
     digits++;
   }
-  if (i < n && s.charCodeAt(i) === ".".charCodeAt(0)) {
+  if (i < n && units[i] === ".".charCodeAt(0)) {
     var j = i + 1, fd = 0;
-    while (j < n && __number_isDigit(s.charCodeAt(j))) {
+    while (j < n && units[j] >= "0".charCodeAt(0) && units[j] <= "9".charCodeAt(0)) {
       j++;
       fd++;
     }
@@ -361,11 +372,11 @@ function __number_parseFloat(string) {
     }
   }
   if (digits === 0) return NaN;
-  if (i < n && (s.charCodeAt(i) === "e".charCodeAt(0) || s.charCodeAt(i) === "E".charCodeAt(0))) {
+  if (i < n && (units[i] === "e".charCodeAt(0) || units[i] === "E".charCodeAt(0))) {
     var k = i + 1;
-    if (k < n && (s.charCodeAt(k) === "+".charCodeAt(0) || s.charCodeAt(k) === "-".charCodeAt(0))) k++;
+    if (k < n && (units[k] === "+".charCodeAt(0) || units[k] === "-".charCodeAt(0))) k++;
     var ed = k;
-    while (k < n && __number_isDigit(s.charCodeAt(k))) k++;
+    while (k < n && units[k] >= "0".charCodeAt(0) && units[k] <= "9".charCodeAt(0)) k++;
     if (k > ed) i = k;
   }
   return Number(s.slice(start, i));
@@ -374,11 +385,14 @@ function __number_parseFloat(string) {
 // --------------------------------------------------------- installing --
 
 (function () {
+  // A number this and an int32 radix are read in place, and a non-negative
+  // int32's digits are __radixDigits' (native): no helper is called.
   __define(Number.prototype, "toString", function toString(radix) {
-    var x = __number_thisNumber(this, "toString");
-    var r = radix === undefined ? __number_DECIMAL : __toInteger(radix);
+    var x = typeof this === "number" ? this : __number_thisNumber(this, "toString");
+    var r = radix === undefined ? __number_DECIMAL : typeof radix === "number" && radix === (radix | 0) ? radix : __toInteger(radix);
     if (r < __number_MIN_RADIX || r > __number_MAX_RADIX) throw new RangeError("toString() radix must be between 2 and 36");
     if (r === __number_DECIMAL) return __number_nativeToString.call(x);
+    if (x === (x | 0) && x >= 0) return __radixDigits(x, r);
     if (x !== x) return "NaN";
     if (x === Infinity) return "Infinity";
     if (x === -Infinity) return "-Infinity";

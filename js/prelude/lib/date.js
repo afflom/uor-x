@@ -52,24 +52,22 @@ const __date_FieldDigits = 2, __date_YearDigits = 4, __date_ExpandedYearDigits =
 var __date_MsDigits = String(__date_msPerSecond - 1).length;
 
 // ------------------------------------------------------------ arithmetic --
+// The hot paths read these in place, as expressions: x is finite when
+// x - x === 0; an integer a's C quotient by b (truncating) is
+// (a - a % b) / b, exact below 2^53, and its floored quotient by b > 0 is
+// that of a less its floored remainder, ((a % b) + b) % b.
 
 function __date_isFinite(x) {
   return x - x === 0;
 }
 
-// V8's DoubleToInteger: NaN to 0, otherwise toward zero
+// V8's DoubleToInteger: NaN to 0, otherwise toward zero (an integer is
+// itself, -0 included)
 function __date_toInteger(x) {
+  if (x % 1 === 0) return x;
   if (x !== x) return 0;
-  if (!__date_isFinite(x)) return x;
-  return x >= 0 ? Math.floor(x) : Math.ceil(x);
-}
-
-// C's truncating integer division and remainder
-function __date_idiv(a, b) {
-  return Math.trunc(a / b);
-}
-function __date_irem(a, b) {
-  return a - Math.trunc(a / b) * b;
+  if (x - x !== 0) return x;
+  return Math.trunc(x);
 }
 
 var __date_DAY_FROM_MONTH = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
@@ -83,44 +81,45 @@ var __date_DaysPerEra = __date_Era * __date_DaysPerYear + __date_Era / __date_Le
 // the days before a year shifted by kYearDelta, from the shifted year 0; the
 // epoch's year's is kBaseDay
 function __date_daysFromShiftedYear(yd) {
-  return __date_DaysPerYear * yd + __date_idiv(yd, __date_LeapCycle) - __date_idiv(yd, __date_Century) + __date_idiv(yd, __date_Era);
+  return __date_DaysPerYear * yd + (yd - yd % __date_LeapCycle) / __date_LeapCycle - (yd - yd % __date_Century) / __date_Century + (yd - yd % __date_Era) / __date_Era;
 }
 var __date_kBaseDay = __date_daysFromShiftedYear(__date_EpochYear + __date_kYearDelta);
 
 // V8's MakeDay
 function __date_makeDay(year, month, date) {
-  if (__date_kMinYear <= year && year <= __date_kMaxYear && __date_kMinMonth <= month && month <= __date_kMaxMonth && __date_isFinite(date)) {
-    var y = Math.trunc(year), m = Math.trunc(month);
-    y += __date_idiv(m, __date_MonthsPerYear);
-    m = __date_irem(m, __date_MonthsPerYear);
+  if (__date_kMinYear <= year && year <= __date_kMaxYear && __date_kMinMonth <= month && month <= __date_kMaxMonth && date - date === 0) {
+    var y = year % 1 === 0 ? year : Math.trunc(year), m = month % 1 === 0 ? month : Math.trunc(month);
+    var mr = m % __date_MonthsPerYear;
+    y += (m - mr) / __date_MonthsPerYear;
+    m = mr;
     if (m < 0) {
       m += __date_MonthsPerYear;
       y -= 1;
     }
-    var yd = y + __date_kYearDelta;
-    var dayFromYear = __date_daysFromShiftedYear(yd) - __date_kBaseDay;
-    if (__date_irem(y, __date_LeapCycle) !== 0 || (__date_irem(y, __date_Century) === 0 && __date_irem(y, __date_Era) !== 0)) dayFromYear += __date_DAY_FROM_MONTH[m];
+    var dayFromYear = __date_daysFromShiftedYear(y + __date_kYearDelta) - __date_kBaseDay;
+    if (y % __date_LeapCycle !== 0 || (y % __date_Century === 0 && y % __date_Era !== 0)) dayFromYear += __date_DAY_FROM_MONTH[m];
     else dayFromYear += __date_DAY_FROM_MONTH_LEAP[m];
-    return dayFromYear - 1 + __date_toInteger(date);
+    return dayFromYear - 1 + (date % 1 === 0 ? date : Math.trunc(date));
   }
   return NaN;
 }
 
 // V8's MakeTime
 function __date_makeTime(hour, min, sec, ms) {
-  if (__date_isFinite(hour) && __date_isFinite(min) && __date_isFinite(sec) && __date_isFinite(ms)) {
-    return __date_toInteger(hour) * __date_msPerHour + __date_toInteger(min) * __date_msPerMinute + __date_toInteger(sec) * __date_msPerSecond + __date_toInteger(ms);
+  if (hour - hour === 0 && min - min === 0 && sec - sec === 0 && ms - ms === 0) {
+    return (hour % 1 === 0 ? hour : Math.trunc(hour)) * __date_msPerHour + (min % 1 === 0 ? min : Math.trunc(min)) * __date_msPerMinute +
+      (sec % 1 === 0 ? sec : Math.trunc(sec)) * __date_msPerSecond + (ms % 1 === 0 ? ms : Math.trunc(ms));
   }
   return NaN;
 }
 
 function __date_makeDate(day, time) {
-  if (__date_isFinite(day) && __date_isFinite(time)) return time + day * __date_kMsPerDay;
+  if (day - day === 0 && time - time === 0) return time + day * __date_kMsPerDay;
   return NaN;
 }
 
 function __date_timeClip(t) {
-  if (-__date_kMaxTimeInMs <= t && t <= __date_kMaxTimeInMs) return __date_toInteger(t) + 0;
+  if (-__date_kMaxTimeInMs <= t && t <= __date_kMaxTimeInMs) return (t % 1 === 0 ? t : Math.trunc(t)) + 0;
   return NaN;
 }
 
@@ -147,42 +146,59 @@ function __date_daysFromMarchCivil(y, mp, d) {
 // the epoch, 1970-01-01, is in the March-based year 1969, ten months from March
 var __date_EpochFromMarchCivil = __date_daysFromMarchCivil(__date_EpochYear - 1, __date_MonthsPerYear - __date_March, 1);
 
-// The fields of a valid time value t.
+// The fields of a valid time value t (an integer). Every quotient here is of
+// integers, floored by the remainder (see arithmetic). A getter, a format
+// and a setter each break the time down, and a program reads one date's
+// fields together, so the last time's fields are kept: they are never
+// written.
+var __date_lastTime = NaN, __date_lastFields = null;
 function __date_breakDown(t) {
-  var days = Math.floor(t / __date_kMsPerDay);
-  var inDay = t - days * __date_kMsPerDay;
+  if (t === __date_lastTime) return __date_lastFields;
+  var inDay = ((t % __date_kMsPerDay) + __date_kMsPerDay) % __date_kMsPerDay;
+  var days = (t - inDay) / __date_kMsPerDay;
   var z = days + __date_EpochFromMarchCivil;
-  var era = Math.floor(z / __date_DaysPerEra);
-  var doe = z - era * __date_DaysPerEra;
-  var yoe = Math.floor((doe - Math.floor(doe / (__date_DaysPer4Years - 1)) + Math.floor(doe / __date_DaysPerCentury) - Math.floor(doe / (__date_DaysPerEra - 1))) / __date_DaysPerYear);
-  var doy = doe - (__date_DaysPerYear * yoe + Math.floor(yoe / __date_LeapCycle) - Math.floor(yoe / __date_Century));
-  var mp = Math.floor((__date_MarchMonths * doy + 2) / __date_MarchSpan);
-  var day = doy - Math.floor((__date_MarchSpan * mp + 2) / __date_MarchMonths) + 1;
+  var doe = ((z % __date_DaysPerEra) + __date_DaysPerEra) % __date_DaysPerEra;
+  var era = (z - doe) / __date_DaysPerEra;
+  var yoeDays = doe - (doe - doe % (__date_DaysPer4Years - 1)) / (__date_DaysPer4Years - 1) + (doe - doe % __date_DaysPerCentury) / __date_DaysPerCentury -
+    (doe - doe % (__date_DaysPerEra - 1)) / (__date_DaysPerEra - 1);
+  var yoe = (yoeDays - yoeDays % __date_DaysPerYear) / __date_DaysPerYear;
+  var doy = doe - (__date_DaysPerYear * yoe + (yoe - yoe % __date_LeapCycle) / __date_LeapCycle - (yoe - yoe % __date_Century) / __date_Century);
+  var mpDays = __date_MarchMonths * doy + 2, mp = (mpDays - mpDays % __date_MarchSpan) / __date_MarchSpan;
+  var dayDays = __date_MarchSpan * mp + 2;
+  var day = doy - (dayDays - dayDays % __date_MarchMonths) / __date_MarchMonths + 1;
   var month = mp < __date_MonthsPerYear - __date_March ? mp + __date_March : mp - (__date_MonthsPerYear - __date_March);
   var year = yoe + era * __date_Era + (month < __date_March ? 1 : 0);
   var wd = (((days + __date_EpochWeekday) % __date_DaysPerWeek) + __date_DaysPerWeek) % __date_DaysPerWeek;
-  return {
+  var ms = inDay % __date_msPerSecond, inSecond = (inDay - ms) / __date_msPerSecond;
+  var second = inSecond % __date_SecondsPerMinute, inMinute = (inSecond - second) / __date_SecondsPerMinute;
+  var minute = inMinute % __date_MinutesPerHour;
+  __date_lastFields = {
     days: days,
     inDay: inDay,
     year: year,
     month: month,
     day: day,
     weekday: wd,
-    hour: Math.floor(inDay / __date_msPerHour),
-    minute: Math.floor(inDay / __date_msPerMinute) % __date_MinutesPerHour,
-    second: Math.floor(inDay / __date_msPerSecond) % __date_SecondsPerMinute,
-    ms: inDay % __date_msPerSecond,
+    hour: (inMinute - minute) / __date_MinutesPerHour,
+    minute: minute,
+    second: second,
+    ms: ms,
   };
+  __date_lastTime = t;
+  return __date_lastFields;
 }
 
 // ---------------------------------------------------------------- parser --
 // A port of V8's DateParser. Characters are read as code units; code 0
 // (and the end) is the end of input, as in V8.
 
-// a unit of a word: from "A" up, and no ECMA-262 WhiteSpace, which is
-// __isSpace (native) but LineTerminator; from "A" up those are LS and PS
+// A unit of a word: from "A" up, and no ECMA-262 WhiteSpace, which is
+// __isSpace (native) but LineTerminator; from "A" up those are LS and PS.
+// Below U+0080 every unit from "A" up is a word's (ASCII's white space is
+// below "A"), so only a unit from U+0080 up asks __isSpace.
+const __date_ASCII_END = "\u0080".charCodeAt(0);
 function __date_isWordUnit(c) {
-  return c >= "A".charCodeAt(0) && (!__isSpace(c) || c === "\u2028".charCodeAt(0) || c === "\u2029".charCodeAt(0));
+  return c >= "A".charCodeAt(0) && (c < __date_ASCII_END || !__isSpace(c) || c === " ".charCodeAt(0) || c === " ".charCodeAt(0));
 }
 
 var __date_kNone = __date_kSmiMax; // V8's kNone
@@ -216,17 +232,16 @@ var __date_KEYWORD_OF = (function () {
   return t;
 })();
 
-function __date_token(tag, length, value) {
-  return { tag: tag, length: length, value: value };
-}
-
 // V8's DateParser: a numeral keeps its first kMaxSignificantDigits digits
 const __date_kMaxSignificantDigits = 9;
+// a field of two digits, as a number of four is read as two: its scale
+var __date_FieldScale = __intPow(10, __date_FieldDigits);
 
 // V8's DateStringTokenizer, run over the whole string at once: a token
 // depends on the text alone, never on the parser, so the parser reads the
 // same tokens from the list. Code 0 is the end of input, as in V8, and so is
-// the end of the string: the units read are the string's, then a code 0.
+// the end of the string: the units read are the string's, then a code 0. A
+// token is { tag, length, value }.
 function __date_tokens(s) {
   var units = __codeUnits(s + "\u0000"), tokens = [], i = 0, ch = units[0];
   while (ch !== 0) {
@@ -239,24 +254,28 @@ function __date_tokens(s) {
         digits++;
         ch = units[++i];
       }
-      tokens.push(__date_token(__date_T_NUMBER, i - pre, n));
+      tokens.push({ tag: __date_T_NUMBER, length: i - pre, value: n });
     } else if (ch === ":".charCodeAt(0) || ch === "-".charCodeAt(0) || ch === "+".charCodeAt(0) || ch === ".".charCodeAt(0) || ch === ")".charCodeAt(0)) {
-      tokens.push(__date_token(__date_T_SYMBOL, 1, ch));
+      tokens.push({ tag: __date_T_SYMBOL, length: 1, value: ch });
       ch = units[++i];
     } else if (__date_isWordUnit(ch)) {
-      var p0 = 0, p1 = 0, p2 = 0;
-      while (__date_isWordUnit(ch)) {
-        var lower = ch | ("a".charCodeAt(0) - "A".charCodeAt(0)); // V8: ch | 32, ASCII's case bit
-        if (i === pre) p0 = lower;
-        else if (i === pre + 1) p1 = lower;
-        else if (i === pre + 2) p2 = lower;
+      // V8 lowers a unit by ch | 32, ASCII's case bit
+      var p0 = ch | ("a".charCodeAt(0) - "A".charCodeAt(0)), p1 = 0, p2 = 0;
+      ch = units[++i];
+      if (__date_isWordUnit(ch)) {
+        p1 = ch | ("a".charCodeAt(0) - "A".charCodeAt(0));
         ch = units[++i];
+        if (__date_isWordUnit(ch)) {
+          p2 = ch | ("a".charCodeAt(0) - "A".charCodeAt(0));
+          ch = units[++i];
+          while (__date_isWordUnit(ch)) ch = units[++i];
+        }
       }
       var len = i - pre, kw = __date_KEYWORD_OF[__date_prefixKey(p0, p1, p2)];
-      if (kw !== undefined && (len <= __date_kPrefixLength || kw[1] === __date_K_MONTH)) tokens.push(__date_token(kw[1], len, kw[2]));
-      else tokens.push(__date_token(__date_K_INVALID, len, 0));
+      if (kw !== undefined && (len <= __date_kPrefixLength || kw[1] === __date_K_MONTH)) tokens.push({ tag: kw[1], length: len, value: kw[2] });
+      else tokens.push({ tag: __date_K_INVALID, length: len, value: 0 });
     } else if (__isSpace(ch)) {
-      tokens.push(__date_token(__date_T_WS, 1, -1));
+      tokens.push({ tag: __date_T_WS, length: 1, value: -1 });
       ch = units[++i];
     } else if (ch === "(".charCodeAt(0)) {
       var balance = 0;
@@ -265,53 +284,23 @@ function __date_tokens(s) {
         else if (ch === "(".charCodeAt(0)) ++balance;
         ch = units[++i];
       } while (balance > 0 && ch !== 0);
-      tokens.push(__date_token(__date_T_UNKNOWN, 1, -1));
+      tokens.push({ tag: __date_T_UNKNOWN, length: 1, value: -1 });
     } else {
-      tokens.push(__date_token(__date_T_UNKNOWN, 1, -1));
+      tokens.push({ tag: __date_T_UNKNOWN, length: 1, value: -1 });
       ch = units[++i];
     }
   }
-  tokens.push(__date_token(__date_T_END, 0, -1));
+  tokens.push({ tag: __date_T_END, length: 0, value: -1 });
   return tokens;
 }
 
-// the parser's place in the tokens: past the last, the end of input again
-function __date_tokenizer(s) {
-  return { tokens: __date_tokens(s), at: 0 };
-}
+// The parser's place in the tokens, t.at: reading the token there (tok =
+// t.tokens[t.at]) and taking it (t.at++), except the end of input, which
+// stays. The parser reads its tokens' fields in place.
 function __date_tnext(t) {
   var tok = t.tokens[t.at];
   if (tok.tag !== __date_T_END) t.at++;
   return tok;
-}
-function __date_tpeek(t) {
-  return t.tokens[t.at];
-}
-function __date_isSymbol(tok, c) {
-  return tok.tag === __date_T_SYMBOL && tok.value === c;
-}
-function __date_tskip(t, c) {
-  var tok = t.tokens[t.at];
-  if (tok.tag === __date_T_SYMBOL && tok.value === c) {
-    t.at++;
-    return true;
-  }
-  return false;
-}
-function __date_isNumber(tok) {
-  return tok.tag === __date_T_NUMBER;
-}
-function __date_isFixedNumber(tok, len) {
-  return tok.tag === __date_T_NUMBER && tok.length === len;
-}
-function __date_isSign(tok) {
-  return tok.tag === __date_T_SYMBOL && (tok.value === "-".charCodeAt(0) || tok.value === "+".charCodeAt(0));
-}
-function __date_isKeywordZ(tok) {
-  return tok.tag === __date_K_TZ && tok.length === 1 && tok.value === 0;
-}
-function __date_between(x, lo, hi) {
-  return x >= lo && x <= hi;
 }
 
 function __date_readMilliseconds(tok) {
@@ -345,16 +334,12 @@ function __date_timeAddFinal(tm, n) {
   return true;
 }
 function __date_timeExpecting(tm, n) {
-  return (tm.index === 1 && __date_between(n, 0, __date_MinutesPerHour - 1)) || (tm.index === 2 && __date_between(n, 0, __date_SecondsPerMinute - 1)) ||
-    (tm.index === 3 && __date_between(n, 0, __date_msPerSecond - 1));
+  return n >= 0 && ((tm.index === 1 && n < __date_MinutesPerHour) || (tm.index === 2 && n < __date_SecondsPerMinute) || (tm.index === 3 && n < __date_msPerSecond));
 }
 function __date_tzSet(tz, hours) {
   tz.sign = hours < 0 ? -1 : 1;
   tz.hour = hours * tz.sign;
   tz.minute = 0;
-}
-function __date_tzExpecting(tz, n) {
-  return tz.hour !== __date_kNone && tz.minute === __date_kNone && __date_between(n, 0, __date_MinutesPerHour - 1);
 }
 function __date_dayAdd(day, n) {
   if (day.index < day.comp.length) {
@@ -364,120 +349,142 @@ function __date_dayAdd(day, n) {
   return false;
 }
 
+// The ES5 format: its composers are empty, so each field goes in its place.
 function __date_parseES5(t, day, time, tz) {
-  var tok;
-  if (__date_isSign(__date_tpeek(t))) {
-    var signTok = __date_tnext(t);
-    if (!__date_isFixedNumber(__date_tpeek(t), __date_ExpandedYearDigits)) return signTok;
-    var sign = signTok.value === "+".charCodeAt(0) ? 1 : -1;
-    var year = __date_tnext(t).value;
-    if (sign < 0 && year === 0) return signTok;
-    __date_dayAdd(day, sign * year);
-  } else if (__date_isFixedNumber(__date_tpeek(t), __date_YearDigits)) {
-    __date_dayAdd(day, __date_tnext(t).value);
+  var toks = t.tokens, tok = toks[t.at];
+  if (tok.tag === __date_T_SYMBOL && (tok.value === "-".charCodeAt(0) || tok.value === "+".charCodeAt(0))) {
+    var signTok = tok;
+    tok = toks[++t.at];
+    if (tok.tag !== __date_T_NUMBER || tok.length !== __date_ExpandedYearDigits) return signTok;
+    t.at++;
+    if (signTok.value === "-".charCodeAt(0) && tok.value === 0) return signTok;
+    day.comp[day.index++] = signTok.value === "-".charCodeAt(0) ? -tok.value : tok.value;
+  } else if (tok.tag === __date_T_NUMBER && tok.length === __date_YearDigits) {
+    t.at++;
+    day.comp[day.index++] = tok.value;
   } else {
     return __date_tnext(t);
   }
-  if (__date_tskip(t, "-".charCodeAt(0))) {
-    tok = __date_tpeek(t);
-    if (!__date_isFixedNumber(tok, __date_FieldDigits) || !__date_between(tok.value, 1, __date_MonthsPerYear)) return __date_tnext(t);
-    __date_dayAdd(day, __date_tnext(t).value);
-    if (__date_tskip(t, "-".charCodeAt(0))) {
-      tok = __date_tpeek(t);
-      if (!__date_isFixedNumber(tok, __date_FieldDigits) || !__date_between(tok.value, 1, __date_MaxDaysInMonth)) return __date_tnext(t);
-      __date_dayAdd(day, __date_tnext(t).value);
+  tok = toks[t.at];
+  if (tok.tag === __date_T_SYMBOL && tok.value === "-".charCodeAt(0)) {
+    tok = toks[++t.at];
+    if (tok.tag !== __date_T_NUMBER || tok.length !== __date_FieldDigits || tok.value < 1 || tok.value > __date_MonthsPerYear) return __date_tnext(t);
+    t.at++;
+    day.comp[day.index++] = tok.value;
+    tok = toks[t.at];
+    if (tok.tag === __date_T_SYMBOL && tok.value === "-".charCodeAt(0)) {
+      tok = toks[++t.at];
+      if (tok.tag !== __date_T_NUMBER || tok.length !== __date_FieldDigits || tok.value < 1 || tok.value > __date_MaxDaysInMonth) return __date_tnext(t);
+      t.at++;
+      day.comp[day.index++] = tok.value;
+      tok = toks[t.at];
     }
   }
-  if (__date_tpeek(t).tag !== __date_K_TSEP) {
-    if (__date_tpeek(t).tag !== __date_T_END) return __date_tnext(t);
+  if (tok.tag !== __date_K_TSEP) {
+    if (tok.tag !== __date_T_END) return __date_tnext(t);
   } else {
-    __date_tnext(t);
-    var INVALID = __date_token(__date_T_INVALID, 0, -1);
-    tok = __date_tpeek(t);
-    if (!__date_isFixedNumber(tok, __date_FieldDigits) || !__date_between(tok.value, 0, __date_HoursPerDay)) return INVALID;
+    var INVALID = { tag: __date_T_INVALID, length: 0, value: -1 };
+    tok = toks[++t.at];
+    if (tok.tag !== __date_T_NUMBER || tok.length !== __date_FieldDigits || tok.value > __date_HoursPerDay) return INVALID;
     var hourIs24 = tok.value === __date_HoursPerDay;
-    __date_timeAdd(time, __date_tnext(t).value);
-    if (!__date_tskip(t, ":".charCodeAt(0))) return INVALID;
-    tok = __date_tpeek(t);
-    if (!__date_isFixedNumber(tok, __date_FieldDigits) || !__date_between(tok.value, 0, __date_MinutesPerHour - 1) || (hourIs24 && tok.value > 0)) return INVALID;
-    __date_timeAdd(time, __date_tnext(t).value);
-    if (__date_tskip(t, ":".charCodeAt(0))) {
-      tok = __date_tpeek(t);
-      if (!__date_isFixedNumber(tok, __date_FieldDigits) || !__date_between(tok.value, 0, __date_SecondsPerMinute - 1) || (hourIs24 && tok.value > 0)) return INVALID;
-      __date_timeAdd(time, __date_tnext(t).value);
-      if (__date_tskip(t, ".".charCodeAt(0))) {
-        tok = __date_tpeek(t);
-        if (!__date_isNumber(tok) || (hourIs24 && tok.value > 0)) return INVALID;
-        __date_timeAdd(time, __date_readMilliseconds(__date_tnext(t)));
+    t.at++;
+    time.comp[time.index++] = tok.value;
+    tok = toks[t.at];
+    if (tok.tag !== __date_T_SYMBOL || tok.value !== ":".charCodeAt(0)) return INVALID;
+    tok = toks[++t.at];
+    if (tok.tag !== __date_T_NUMBER || tok.length !== __date_FieldDigits || tok.value >= __date_MinutesPerHour || (hourIs24 && tok.value > 0)) return INVALID;
+    t.at++;
+    time.comp[time.index++] = tok.value;
+    tok = toks[t.at];
+    if (tok.tag === __date_T_SYMBOL && tok.value === ":".charCodeAt(0)) {
+      tok = toks[++t.at];
+      if (tok.tag !== __date_T_NUMBER || tok.length !== __date_FieldDigits || tok.value >= __date_SecondsPerMinute || (hourIs24 && tok.value > 0)) return INVALID;
+      t.at++;
+      time.comp[time.index++] = tok.value;
+      tok = toks[t.at];
+      if (tok.tag === __date_T_SYMBOL && tok.value === ".".charCodeAt(0)) {
+        tok = toks[++t.at];
+        if (tok.tag !== __date_T_NUMBER || (hourIs24 && tok.value > 0)) return INVALID;
+        t.at++;
+        time.comp[time.index++] = __date_readMilliseconds(tok);
+        tok = toks[t.at];
       }
     }
-    tok = __date_tpeek(t);
-    if (__date_isKeywordZ(tok)) {
-      __date_tnext(t);
+    if (tok.tag === __date_K_TZ && tok.length === 1 && tok.value === 0) {
+      t.at++;
       __date_tzSet(tz, 0);
-    } else if (__date_isSymbol(tok, "+".charCodeAt(0)) || __date_isSymbol(tok, "-".charCodeAt(0))) {
-      tz.sign = __date_tnext(t).value === "+".charCodeAt(0) ? 1 : -1;
-      if (__date_isFixedNumber(__date_tpeek(t), 2 * __date_FieldDigits)) {
-        var hourmin = __date_tnext(t).value, field = __intPow(10, __date_FieldDigits);
-        var hour = Math.floor(hourmin / field), min = hourmin % field;
-        if (!__date_between(hour, 0, __date_HoursPerDay - 1) || !__date_between(min, 0, __date_MinutesPerHour - 1)) return INVALID;
+    } else if (tok.tag === __date_T_SYMBOL && (tok.value === "+".charCodeAt(0) || tok.value === "-".charCodeAt(0))) {
+      tz.sign = tok.value === "+".charCodeAt(0) ? 1 : -1;
+      tok = toks[++t.at];
+      if (tok.tag === __date_T_NUMBER && tok.length === 2 * __date_FieldDigits) {
+        t.at++;
+        var min = tok.value % __date_FieldScale, hour = (tok.value - min) / __date_FieldScale;
+        if (hour >= __date_HoursPerDay || min >= __date_MinutesPerHour) return INVALID;
         tz.hour = hour;
         tz.minute = min;
       } else {
-        tok = __date_tpeek(t);
-        if (!__date_isFixedNumber(tok, __date_FieldDigits) || !__date_between(tok.value, 0, __date_HoursPerDay - 1)) return INVALID;
-        tz.hour = __date_tnext(t).value;
-        if (!__date_tskip(t, ":".charCodeAt(0))) return INVALID;
-        tok = __date_tpeek(t);
-        if (!__date_isFixedNumber(tok, __date_FieldDigits) || !__date_between(tok.value, 0, __date_MinutesPerHour - 1)) return INVALID;
-        tz.minute = __date_tnext(t).value;
+        if (tok.tag !== __date_T_NUMBER || tok.length !== __date_FieldDigits || tok.value >= __date_HoursPerDay) return INVALID;
+        t.at++;
+        tz.hour = tok.value;
+        tok = toks[t.at];
+        if (tok.tag !== __date_T_SYMBOL || tok.value !== ":".charCodeAt(0)) return INVALID;
+        tok = toks[++t.at];
+        if (tok.tag !== __date_T_NUMBER || tok.length !== __date_FieldDigits || tok.value >= __date_MinutesPerHour) return INVALID;
+        t.at++;
+        tz.minute = tok.value;
       }
     }
-    if (__date_tpeek(t).tag !== __date_T_END) return INVALID;
+    if (toks[t.at].tag !== __date_T_END) return INVALID;
   }
   if (tz.hour === __date_kNone && time.index === 0) __date_tzSet(tz, 0);
   day.iso = true;
-  return __date_token(__date_T_END, 0, -1);
+  return { tag: __date_T_END, length: 0, value: -1 };
 }
 
 // The fields [year, month, day, hour, minute, second, ms, utcOffset] of a
 // date string, or null.
 function __date_parseFields(s) {
-  var t = __date_tokenizer(s);
+  var t = { tokens: __date_tokens(s), at: 0 }, toks = t.tokens;
   var tz = { sign: __date_kNone, hour: __date_kNone, minute: __date_kNone };
   var time = { comp: [0, 0, 0, 0], index: 0, hourOffset: __date_kNone };
   var day = { comp: [0, 0, 0], index: 0, namedMonth: __date_kNone, iso: false };
   var token = __date_parseES5(t, day, time, tz);
   if (token.tag === __date_T_INVALID) return null;
   var hasReadNumber = day.index !== 0;
-  for (; token.tag !== __date_T_END; token = __date_tnext(t)) {
+  while (token.tag !== __date_T_END) {
+    var next = toks[t.at];
     if (token.tag === __date_T_NUMBER) {
       hasReadNumber = true;
       var n = token.value;
-      if (__date_tskip(t, ":".charCodeAt(0))) {
-        if (__date_tskip(t, ":".charCodeAt(0))) {
+      var colon = next.tag === __date_T_SYMBOL && next.value === ":".charCodeAt(0);
+      var dot = next.tag === __date_T_SYMBOL && next.value === ".".charCodeAt(0);
+      if (colon || dot) next = toks[++t.at];
+      if (colon) {
+        if (next.tag === __date_T_SYMBOL && next.value === ":".charCodeAt(0)) {
+          t.at++;
           if (time.index !== 0) return null;
           __date_timeAdd(time, n);
           __date_timeAdd(time, 0);
         } else {
           if (!__date_timeAdd(time, n)) return null;
-          if (__date_isSymbol(__date_tpeek(t), ".".charCodeAt(0))) __date_tnext(t);
+          if (next.tag === __date_T_SYMBOL && next.value === ".".charCodeAt(0)) t.at++;
         }
-      } else if (__date_tskip(t, ".".charCodeAt(0)) && __date_timeExpecting(time, n)) {
+      } else if (dot && __date_timeExpecting(time, n)) {
         __date_timeAdd(time, n);
-        if (!__date_isNumber(__date_tpeek(t))) return null;
-        var ms = __date_readMilliseconds(__date_tnext(t));
+        if (next.tag !== __date_T_NUMBER) return null;
+        t.at++;
+        var ms = __date_readMilliseconds(next);
         if (ms < 0) return null;
         __date_timeAddFinal(time, ms);
-      } else if (__date_tzExpecting(tz, n)) {
+      } else if (tz.hour !== __date_kNone && tz.minute === __date_kNone && n >= 0 && n < __date_MinutesPerHour) {
         tz.minute = n;
       } else if (__date_timeExpecting(time, n)) {
         __date_timeAddFinal(time, n);
-        var peek = __date_tpeek(t);
-        if (peek.tag !== __date_T_END && peek.tag !== __date_T_WS && !__date_isKeywordZ(peek) && !__date_isSign(peek)) return null;
+        if (next.tag !== __date_T_END && next.tag !== __date_T_WS && !(next.tag === __date_K_TZ && next.length === 1 && next.value === 0) &&
+          !(next.tag === __date_T_SYMBOL && (next.value === "-".charCodeAt(0) || next.value === "+".charCodeAt(0)))) return null;
       } else {
         if (!__date_dayAdd(day, n)) return null;
-        __date_tskip(t, "-".charCodeAt(0));
+        if (next.tag === __date_T_SYMBOL && next.value === "-".charCodeAt(0)) t.at++;
       }
     } else if (token.tag >= 0) {
       var type = token.tag, value = token.value;
@@ -485,37 +492,39 @@ function __date_parseFields(s) {
         time.hourOffset = value;
       } else if (type === __date_K_MONTH) {
         day.namedMonth = value;
-        __date_tskip(t, "-".charCodeAt(0));
+        if (next.tag === __date_T_SYMBOL && next.value === "-".charCodeAt(0)) t.at++;
       } else if (type === __date_K_TZ && hasReadNumber) {
         __date_tzSet(tz, value);
       } else {
         if (hasReadNumber) return null;
-        if (__date_isNumber(__date_tpeek(t))) return null;
+        if (next.tag === __date_T_NUMBER) return null;
       }
-    } else if (__date_isSign(token) && ((tz.hour === 0 && tz.minute === 0) || time.index !== 0)) {
+    } else if (token.tag === __date_T_SYMBOL && (token.value === "-".charCodeAt(0) || token.value === "+".charCodeAt(0)) &&
+      ((tz.hour === 0 && tz.minute === 0) || time.index !== 0)) {
       tz.sign = token.value === "-".charCodeAt(0) ? -1 : 1;
       var num = 0, length = 0;
-      if (__date_isNumber(__date_tpeek(t))) {
-        var nt = __date_tnext(t);
-        length = nt.length;
-        num = nt.value;
+      if (next.tag === __date_T_NUMBER) {
+        length = next.length;
+        num = next.value;
+        next = toks[++t.at];
       }
       hasReadNumber = true;
-      if (__date_isSymbol(__date_tpeek(t), ":".charCodeAt(0))) {
+      if (next.tag === __date_T_SYMBOL && next.value === ":".charCodeAt(0)) {
         tz.hour = num;
         tz.minute = __date_kNone;
       } else if (length >= 1 && length <= __date_FieldDigits) {
         tz.hour = num;
         tz.minute = 0;
       } else if (length > __date_FieldDigits && length <= 2 * __date_FieldDigits) {
-        tz.hour = Math.floor(num / __intPow(10, __date_FieldDigits));
-        tz.minute = num % __intPow(10, __date_FieldDigits);
+        tz.minute = num % __date_FieldScale;
+        tz.hour = (num - tz.minute) / __date_FieldScale;
       } else {
         return null;
       }
-    } else if ((__date_isSign(token) || __date_isSymbol(token, ")".charCodeAt(0))) && hasReadNumber) {
+    } else if (token.tag === __date_T_SYMBOL && (token.value === "-".charCodeAt(0) || token.value === "+".charCodeAt(0) || token.value === ")".charCodeAt(0)) && hasReadNumber) {
       return null;
     }
+    token = __date_tnext(t);
   }
   var out = [0, 0, 0, 0, 0, 0, 0, 0];
   if (!__date_dayWrite(day, out) || !__date_timeWrite(time, out) || !__date_tzWrite(tz, out)) return null;
@@ -528,7 +537,7 @@ function __date_dayWrite(d, out) {
   var c = d.comp;
   var year = 0, month = __date_kNone, day = __date_kNone;
   if (d.namedMonth === __date_kNone) {
-    if (d.iso || (d.index === 3 && !__date_between(c[0], 1, __date_MaxDaysInMonth))) {
+    if (d.iso || (d.index === 3 && (c[0] < 1 || c[0] > __date_MaxDaysInMonth))) {
       year = c[0];
       month = c[1];
       day = c[2];
@@ -541,7 +550,7 @@ function __date_dayWrite(d, out) {
     month = d.namedMonth;
     if (d.index === 1) {
       day = c[0];
-    } else if (!__date_between(c[0], 1, __date_MaxDaysInMonth)) {
+    } else if (c[0] < 1 || c[0] > __date_MaxDaysInMonth) {
       year = c[0];
       day = c[1];
     } else {
@@ -551,10 +560,10 @@ function __date_dayWrite(d, out) {
   }
   if (!d.iso) {
     // V8's DayComposer::Write: two-digit years 0..49 are 2000.., 50..99 are 1950..
-    if (__date_between(year, 0, __date_TwoDigitYearPivot - 1)) year += __date_TwoDigitYearBase + __date_Century;
-    else if (__date_between(year, __date_TwoDigitYearPivot, __date_TwoDigitYearLast)) year += __date_TwoDigitYearBase;
+    if (year >= 0 && year < __date_TwoDigitYearPivot) year += __date_TwoDigitYearBase + __date_Century;
+    else if (year >= __date_TwoDigitYearPivot && year <= __date_TwoDigitYearLast) year += __date_TwoDigitYearBase;
   }
-  if (!__date_between(month, 1, __date_MonthsPerYear) || !__date_between(day, 1, __date_MaxDaysInMonth)) return false;
+  if (!(month >= 1 && month <= __date_MonthsPerYear) || !(day >= 1 && day <= __date_MaxDaysInMonth)) return false;
   out[0] = year;
   out[1] = month - 1;
   out[2] = day;
@@ -565,12 +574,12 @@ function __date_timeWrite(tm, out) {
   while (tm.index < tm.comp.length) tm.comp[tm.index++] = 0;
   var hour = tm.comp[0], minute = tm.comp[1], second = tm.comp[2], ms = tm.comp[3];
   if (tm.hourOffset !== __date_kNone) {
-    if (!__date_between(hour, 0, __date_HoursPerDay / 2)) return false;
+    if (!(hour >= 0 && hour <= __date_HoursPerDay / 2)) return false;
     hour = hour % (__date_HoursPerDay / 2);
     hour += tm.hourOffset;
   }
-  if (!__date_between(hour, 0, __date_HoursPerDay - 1) || !__date_between(minute, 0, __date_MinutesPerHour - 1) ||
-    !__date_between(second, 0, __date_SecondsPerMinute - 1) || !__date_between(ms, 0, __date_msPerSecond - 1)) {
+  if (!(hour >= 0 && hour < __date_HoursPerDay) || !(minute >= 0 && minute < __date_MinutesPerHour) ||
+    !(second >= 0 && second < __date_SecondsPerMinute) || !(ms >= 0 && ms < __date_msPerSecond)) {
     if (hour !== __date_HoursPerDay || minute !== 0 || second !== 0 || ms !== 0) return false;
   }
   out[3] = hour;
@@ -580,13 +589,13 @@ function __date_timeWrite(tm, out) {
   return true;
 }
 
+var __date_U32 = __intPow(2, 32);
 function __date_tzWrite(tz, out) {
   if (tz.sign !== __date_kNone) {
     if (tz.hour === __date_kNone) tz.hour = 0;
     if (tz.minute === __date_kNone) tz.minute = 0;
     // unsigned 32-bit arithmetic, as V8's
-    var u32 = __intPow(2, 32);
-    var total = ((tz.hour * __date_SecondsPerHour) % u32 + (tz.minute * __date_SecondsPerMinute) % u32) % u32;
+    var total = ((tz.hour * __date_SecondsPerHour) % __date_U32 + (tz.minute * __date_SecondsPerMinute) % __date_U32) % __date_U32;
     if (total > __date_kSmiMax) return false;
     out[7] = tz.sign < 0 ? -total : total;
   } else {
@@ -610,48 +619,58 @@ function __date_parse(s) {
 // ------------------------------------------------------------ formatting --
 
 function __date_pad(n, width) {
-  var s = String(n);
+  var s = "" + n;
   while (s.length < width) s = "0" + s;
   return s;
 }
+// a field of __date_FieldDigits (0 to 99) is padded in place: the "0" a
+// field below FieldPadBelow takes, then the field
+var __date_FieldPadBelow = __intPow(10, __date_FieldDigits - 1);
+// the first year an ISO string writes expanded
+var __date_YearLimit = __intPow(10, __date_YearDigits);
 
-// C's %0Nd: the sign counts toward the width
-function __date_padSigned(n, width) {
-  if (n < 0) return "-" + __date_pad(-n, width - 1);
-  return __date_pad(n, width);
+// a year as C's %04d writes it: the sign counts toward the width
+function __date_yearString(year) {
+  return year < 0 ? "-" + __date_pad(-year, __date_YearDigits) : __date_pad(year, __date_YearDigits);
 }
 
 function __date_dateString(b) {
-  return __date_WEEKDAYS[b.weekday] + " " + __date_MONTHS[b.month] + " " + __date_pad(b.day, __date_FieldDigits) + " " + __date_padSigned(b.year, b.year < 0 ? __date_YearDigits + 1 : __date_YearDigits);
+  return __date_WEEKDAYS[b.weekday] + " " + __date_MONTHS[b.month] + " " + (b.day < __date_FieldPadBelow ? "0" : "") + b.day + " " + __date_yearString(b.year);
+}
+
+// hh:mm:ss
+function __date_clockString(b) {
+  return (b.hour < __date_FieldPadBelow ? "0" : "") + b.hour + ":" + (b.minute < __date_FieldPadBelow ? "0" : "") + b.minute + ":" +
+    (b.second < __date_FieldPadBelow ? "0" : "") + b.second;
 }
 
 function __date_timeString(b) {
-  return __date_pad(b.hour, __date_FieldDigits) + ":" + __date_pad(b.minute, __date_FieldDigits) + ":" + __date_pad(b.second, __date_FieldDigits) + " GMT+0000 (" + __date_TZNAME + ")";
+  return __date_clockString(b) + " GMT+0000 (" + __date_TZNAME + ")";
 }
 
 function __date_utcString(b) {
-  return __date_WEEKDAYS[b.weekday] + ", " + __date_pad(b.day, __date_FieldDigits) + " " + __date_MONTHS[b.month] + " " + __date_padSigned(b.year, b.year < 0 ? __date_YearDigits + 1 : __date_YearDigits) + " " +
-    __date_pad(b.hour, __date_FieldDigits) + ":" + __date_pad(b.minute, __date_FieldDigits) + ":" + __date_pad(b.second, __date_FieldDigits) + " GMT";
+  return __date_WEEKDAYS[b.weekday] + ", " + (b.day < __date_FieldPadBelow ? "0" : "") + b.day + " " + __date_MONTHS[b.month] + " " + __date_yearString(b.year) + " " +
+    __date_clockString(b) + " GMT";
 }
 
 function __date_isoString(b) {
-  var y;
-  if (b.year >= 0 && b.year < __intPow(10, __date_YearDigits)) y = __date_pad(b.year, __date_YearDigits);
+  var y, month = b.month + 1;
+  if (b.year >= 0 && b.year < __date_YearLimit) y = __date_pad(b.year, __date_YearDigits);
   else if (b.year < 0) y = "-" + __date_pad(-b.year, __date_ExpandedYearDigits);
   else y = "+" + __date_pad(b.year, __date_ExpandedYearDigits);
-  return y + "-" + __date_pad(b.month + 1, __date_FieldDigits) + "-" + __date_pad(b.day, __date_FieldDigits) + "T" + __date_pad(b.hour, __date_FieldDigits) + ":" + __date_pad(b.minute, __date_FieldDigits) + ":" +
-    __date_pad(b.second, __date_FieldDigits) + "." + __date_pad(b.ms, __date_MsDigits) + "Z";
+  return y + "-" + (month < __date_FieldPadBelow ? "0" : "") + month + "-" + (b.day < __date_FieldPadBelow ? "0" : "") + b.day + "T" + __date_clockString(b) + "." +
+    __date_pad(b.ms, __date_MsDigits) + "Z";
 }
 
 // en-US, as ICU formats it: numeric month/day/year (the era year, so
 // 1 BC is 1 and 2 BC is 2), and h:mm:ss AM/PM
 function __date_localeDate(b) {
-  return String(b.month + 1) + "/" + String(b.day) + "/" + String(b.year > 0 ? b.year : 1 - b.year);
+  return (b.month + 1) + "/" + b.day + "/" + (b.year > 0 ? b.year : 1 - b.year);
 }
 function __date_localeTime(b) {
   var half = __date_HoursPerDay / 2, h = b.hour % half;
   if (h === 0) h = half;
-  return String(h) + ":" + __date_pad(b.minute, __date_FieldDigits) + ":" + __date_pad(b.second, __date_FieldDigits) + " " + (b.hour < half ? "AM" : "PM");
+  return h + ":" + (b.minute < __date_FieldPadBelow ? "0" : "") + b.minute + ":" + (b.second < __date_FieldPadBelow ? "0" : "") + b.second + " " + (b.hour < half ? "AM" : "PM");
 }
 
 // ------------------------------------------------------------- the class --

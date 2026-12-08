@@ -12,82 +12,62 @@
 
 // ------------------------------------------------------------ decoding --
 
-// A table's text is its numbers as decimal numerals separated by commas
-// (gen-unicode-tables.mjs): split natively, each read with ToNumber (+) where
-// a decoder uses it.
+// A table keyed by code point (gen-unicode-tables.mjs) is in chunks: its
+// function of __unicode_data gives the gaps between the chunks' first keys
+// (decimal numerals separated by commas, split natively and each read with
+// ToNumber), then each chunk's text, whose units are its numbers, read all
+// at once by __codeUnits (native). The text is built and the first keys
+// decoded when a lookup first reaches the table, and a chunk is decoded when
+// one first reaches it.
 var __unicode_SEP = ",";
-function __unicode_nums(s) {
-  return s.split(__unicode_SEP);
+// A number n is the unit __unicode_BIAS + n, below U+A000: from U+3400 the
+// units are ideographs and hexagrams, which NFC leaves as they are. The
+// units are read as they are, so a number read is less __unicode_BIAS, and
+// two of them read alike are compared as they are. A code point is two
+// numbers, its quotient and remainder by __unicode_SPAN: the first unit
+// times __unicode_SPAN, plus the second, less __unicode_CP_BIAS.
+const __unicode_BIAS = "\u3400".charCodeAt(0);
+const __unicode_SPAN = "\uA000".charCodeAt(0) - __unicode_BIAS;
+const __unicode_CP_BIAS = __unicode_BIAS * __unicode_SPAN + __unicode_BIAS;
+function __unicode_chunked(data) {
+  return { data: data, text: null, start: null, decoded: [] };
 }
-// case runs: gap, count*2 + stride-1, delta
-function __unicode_caseRuns(s) {
-  var a = __unicode_nums(s), t = { start: [], end: [], stride: [], delta: [] }, prev = 0;
-  for (var i = 0; i < a.length; i += 3) {
-    var st = prev + +a[i], code = +a[i + 1], k = (code % 2) + 1, n = (code - k + 1) / 2;
-    t.start.push(st);
-    t.end.push(st + (n - 1) * k);
-    t.stride.push(k);
-    t.delta.push(+a[i + 2]);
-    prev = st + (n - 1) * k + 1;
-  }
-  return t;
-}
-// multi-code-point results: gap, length, deltas from the code point
-function __unicode_caseMulti(s) {
-  var a = __unicode_nums(s), t = Object.create(null), prev = 0, i = 0;
-  while (i < a.length) {
-    var c = prev + +a[i], n = +a[i + 1], out = "";
-    for (var k = 0; k < n; k++) out += __unicode_fromCp(c + +a[i + 2 + k]);
-    t[c] = out;
-    prev = c + 1;
-    i += 2 + n;
-  }
-  return t;
-}
-// ranges: gap, length -> sorted start / end (inclusive) arrays
-function __unicode_ranges(s) {
-  var a = __unicode_nums(s), t = { start: [], end: [] }, prev = 0;
-  for (var i = 0; i < a.length; i += 2) {
-    var st = prev + +a[i];
-    prev = st + +a[i + 1];
-    t.start.push(st);
-    t.end.push(prev - 1);
-  }
-  return t;
-}
-// a table in chunks (gen-unicode-tables.mjs): the function of
-// __unicode_data that gives its text, the gaps between the chunks' first
-// keys and then each chunk's text, which decode reads as a whole table. The
-// text is built and its first keys decoded when a lookup first reaches the
-// table, and a chunk is decoded when one first reaches it.
-function __unicode_chunked(data, decode) {
-  return { data: data, text: null, start: null, decoded: [], decode: decode };
-}
-// the decoded chunk whose keys take in k, or null when k is before them all
+// The chunk whose keys take in k, or null when k is before them all:
+// { base, n, keys, units }: its first key less __unicode_BIAS (a key less it
+// is the key's unit), its count of records, its keys' units and all its
+// units (units[0] is n's, its keys follow, then its columns, a table's own).
 function __unicode_chunk(T, k) {
   if (T.start === null) {
     T.text = T.data();
-    var start = __unicode_nums(T.text[0]), prev = 0;
+    var start = T.text[0].split(__unicode_SEP), prev = 0;
     for (var j = 0; j < start.length; j++) start[j] = prev = prev + +start[j];
     T.start = start;
   }
   var i = __lastAtMost(T.start, k);
   if (i < 0) return null;
-  if (T.decoded[i] === undefined) T.decoded[i] = T.decode(T.text[i + 1]);
-  return T.decoded[i];
+  var chunk = T.decoded[i];
+  if (chunk === undefined) {
+    var units = __codeUnits(T.text[i + 1]), n = units[0] - __unicode_BIAS;
+    chunk = T.decoded[i] = { base: T.start[i] - __unicode_BIAS, n: n, keys: units.slice(1, 1 + n), units: units };
+  }
+  return chunk;
 }
-// the value a keyed table in chunks holds for k, or undefined
-function __unicode_entry(T, k) {
-  var t = __unicode_chunk(T, k);
-  return t === null ? undefined : t[k];
+// the index of key k among a chunk's records, or -1
+function __unicode_index(chunk, k) {
+  var key = k - chunk.base, i = __lastAtMost(chunk.keys, key);
+  return i >= 0 && chunk.keys[i] === key ? i : -1;
 }
-// whether c is in a table of ranges in chunks
+// A table of ranges: their last code points (less the chunk's first key).
+// Whether c is in one.
 function __unicode_inRanges(T, c) {
-  var t = __unicode_chunk(T, c);
-  if (t === null) return false;
-  var i = __lastAtMost(t.start, c);
-  return i >= 0 && c <= t.end[i];
+  var chunk = __unicode_chunk(T, c);
+  if (chunk === null) return false;
+  var key = c - chunk.base, i = __lastAtMost(chunk.keys, key);
+  return i >= 0 && key <= chunk.units[1 + chunk.n + i];
 }
+// A table of texts (sequences of code points): n + 1 bounds, where in the
+// chunk's units each text starts and where the last ends, then the texts'
+// code points (record i's text is units bounds[i] to bounds[i + 1]).
 
 function __unicode_fromCp(c) {
   if (c < __SUPPLEMENTARY) return String.fromCharCode(c);
@@ -101,27 +81,43 @@ function __unicode_this(t, name) {
 
 // --------------------------------------------------------- case mapping --
 
+// Tables: upper and lower, runs of code points that map to one, each start's
+// mapping as far from it as each other's: the runs' last code points (less
+// the chunk's first key), their strides, then the code point each start
+// maps to; upperMulti and lowerMulti, the
+// mappings to more than one code point, a table of texts; cased and
+// ignorable, Final_Sigma's classes, tables of ranges.
 var __unicode_caseData = null;
 function __unicode_case() {
   if (__unicode_caseData === null) {
     var D = __unicode_data;
     __unicode_caseData = {
-      upper: __unicode_chunked(D.upper, __unicode_caseRuns), upperMulti: __unicode_chunked(D.upperMulti, __unicode_caseMulti),
-      lower: __unicode_chunked(D.lower, __unicode_caseRuns), lowerMulti: __unicode_chunked(D.lowerMulti, __unicode_caseMulti),
-      cased: __unicode_chunked(D.cased, __unicode_ranges), ignorable: __unicode_chunked(D.ignorable, __unicode_ranges),
+      upper: __unicode_chunked(D.upper), upperMulti: __unicode_chunked(D.upperMulti),
+      lower: __unicode_chunked(D.lower), lowerMulti: __unicode_chunked(D.lowerMulti),
+      cased: __unicode_chunked(D.cased), ignorable: __unicode_chunked(D.ignorable),
     };
   }
   return __unicode_caseData;
 }
 // the mapping of one code point (c >= 128) as a string, or null if unchanged
 function __unicode_mapCp(runTable, multi, c) {
-  var m = __unicode_entry(multi, c);
-  if (m !== undefined) return m;
-  var runs = __unicode_chunk(runTable, c);
-  if (runs === null) return null;
-  var i = __lastAtMost(runs.start, c);
-  if (i >= 0 && c <= runs.end[i] && (c - runs.start[i]) % runs.stride[i] === 0) return __unicode_fromCp(c + runs.delta[i]);
-  return null;
+  var chunk = __unicode_chunk(multi, c), at = chunk === null ? -1 : __unicode_index(chunk, c), units, n;
+  if (at >= 0) {
+    units = chunk.units;
+    n = chunk.n;
+    var out = "", end = units[2 + n + at] - __unicode_BIAS;
+    for (var p = units[1 + n + at] - __unicode_BIAS; p < end; p += 2) out += __unicode_fromCp(units[p] * __unicode_SPAN + units[p + 1] - __unicode_CP_BIAS);
+    return out;
+  }
+  chunk = __unicode_chunk(runTable, c);
+  if (chunk === null) return null;
+  units = chunk.units;
+  n = chunk.n;
+  var key = c - chunk.base, i = __lastAtMost(chunk.keys, key);
+  if (i < 0 || key > units[1 + n + i]) return null;
+  var offset = key - chunk.keys[i];
+  if (offset % (units[1 + 2 * n + i] - __unicode_BIAS) !== 0) return null;
+  return __unicode_fromCp(units[1 + 3 * n + 2 * i] * __unicode_SPAN + units[2 + 3 * n + 2 * i] - __unicode_CP_BIAS + offset);
 }
 // Final_Sigma context: is there a cased letter before index i (dir -1) or
 // from index i on (dir 1), skipping case-ignorable code points?
@@ -231,7 +227,7 @@ var __unicode_spaceData = null;
 function __unicode_isSpace(c) {
   if (c === " ".charCodeAt(0) || (c >= "\t".charCodeAt(0) && c <= "\r".charCodeAt(0))) return true;
   if (c < "\u0080".charCodeAt(0)) return false;
-  if (__unicode_spaceData === null) __unicode_spaceData = __unicode_chunked(__unicode_data.space, __unicode_ranges);
+  if (__unicode_spaceData === null) __unicode_spaceData = __unicode_chunked(__unicode_data.space);
   return __unicode_inRanges(__unicode_spaceData, c);
 }
 function __unicode_trim(s, start, end) {
@@ -332,70 +328,26 @@ __define(String.prototype, "toWellFormed", function toWellFormed() {
 // -------------------------------------------------------- normalization --
 
 var __unicode_normData = null;
-// a pair of code points keys the composition table as one number
-var __unicode_CODE_POINTS = __CODE_POINT_LAST + 1;
-// canonical combining classes: runs of gap, length, rank
-function __unicode_cccRuns(s) {
-  var a = __unicode_nums(s), t = { start: [], end: [], rank: [] }, prev = 0;
-  for (var i = 0; i < a.length; i += 3) {
-    var st = prev + +a[i];
-    prev = st + +a[i + 1];
-    t.start.push(st);
-    t.end.push(prev - 1);
-    t.rank.push(+a[i + 2]);
-  }
-  return t;
-}
-// composition pairs, keyed by the pair: the first's gap, the second's and
-// the composite's deltas
-function __unicode_pairs(s) {
-  var p = __unicode_nums(s), t = Object.create(null), pc = 0, pf = 0, pm = 0;
-  for (var j = 0; j < p.length; j += 3) {
-    pf = pf + +p[j];
-    pm = pm + +p[j + 1];
-    pc = pc + +p[j + 2];
-    t[pf * __unicode_CODE_POINTS + pm] = pc;
-  }
-  return t;
-}
-// decomposition records: gap, L, L column deltas; L = 0: count, delta
-function __unicode_seqTable(s) {
-  var a = __unicode_nums(s), t = Object.create(null), prev = 0, prevSeq = [], i = 0;
-  while (i < a.length) {
-    var c = prev + +a[i], L = +a[i + 1];
-    if (L === 0) {
-      var n = +a[i + 2], d = +a[i + 3];
-      for (var k = 0; k < n; k++) t[c + k] = [c + k + d];
-      prev = c + n;
-      prevSeq = [c + n - 1 + d];
-      i += 4;
-    } else {
-      var seq = [];
-      for (var k2 = 0; k2 < L; k2++) seq.push((k2 < prevSeq.length ? prevSeq[k2] : c) + +a[i + 2 + k2]);
-      t[c] = seq;
-      prev = c + 1;
-      prevSeq = seq;
-      i += 2 + L;
-    }
-  }
-  return t;
-}
+// Tables: ccc, runs of marks of one rank: the runs' last code points (less
+// the chunk's first key), then their ranks; nfd and nfkd, the
+// decompositions, tables of texts; compose, keyed by a pair's first code
+// point: n + 1 bounds in the units, then its pairs, each the second and the
+// composite.
 function __unicode_norm() {
   if (__unicode_normData === null) {
     var D = __unicode_data;
     __unicode_normData = {
-      ccc: __unicode_chunked(D.ccc, __unicode_cccRuns), nfd: __unicode_chunked(D.nfd, __unicode_seqTable),
-      nfkd: __unicode_chunked(D.nfkd, __unicode_seqTable), comp: __unicode_chunked(D.compose, __unicode_pairs),
+      ccc: __unicode_chunked(D.ccc), nfd: __unicode_chunked(D.nfd), nfkd: __unicode_chunked(D.nfkd), comp: __unicode_chunked(D.compose),
     };
   }
   return __unicode_normData;
 }
 // the rank of the canonical combining class (0 for starters)
 function __unicode_ccc(N, c) {
-  var t = __unicode_chunk(N.ccc, c);
-  if (t === null) return 0;
-  var i = __lastAtMost(t.start, c);
-  return i >= 0 && c <= t.end[i] ? t.rank[i] : 0;
+  var chunk = __unicode_chunk(N.ccc, c);
+  if (chunk === null) return 0;
+  var key = c - chunk.base, i = __lastAtMost(chunk.keys, key), units = chunk.units, n = chunk.n;
+  return i >= 0 && key <= units[1 + n + i] ? units[1 + n + n + i] - __unicode_BIAS : 0;
 }
 // Hangul syllables are composed and decomposed arithmetically, by the
 // constants of Unicode 3.12 (Conjoining Jamo Behavior)
@@ -437,10 +389,18 @@ function __unicode_decompose(N, s, compat) {
       if (t !== 0) put(H.TBase + t);
       continue;
     }
-    var d = compat ? __unicode_entry(N.nfkd, c) : undefined;
-    if (d === undefined) d = __unicode_entry(N.nfd, c);
-    if (d === undefined) put(c);
-    else for (var k = 0; k < d.length; k++) put(d[k]);
+    var chunk = compat ? __unicode_chunk(N.nfkd, c) : null, at = chunk === null ? -1 : __unicode_index(chunk, c);
+    if (at < 0) {
+      chunk = __unicode_chunk(N.nfd, c);
+      at = chunk === null ? -1 : __unicode_index(chunk, c);
+    }
+    if (at < 0) {
+      put(c);
+      continue;
+    }
+    // each code point of the decomposition put in turn
+    var units = chunk.units, end = units[2 + chunk.n + at] - __unicode_BIAS;
+    for (var k = units[1 + chunk.n + at] - __unicode_BIAS; k < end; k += 2) put(units[k] * __unicode_SPAN + units[k + 1] - __unicode_CP_BIAS);
   }
   return { cps: cps, cls: cls };
 }
@@ -450,8 +410,14 @@ function __unicode_composePair(N, a, b) {
     return H.SBase + ((a - H.LBase) * H.VCount + (b - H.VBase)) * H.TCount;
   if (a >= H.SBase && a < H.SBase + H.SCount && (a - H.SBase) % H.TCount === 0 && b > H.TBase && b < H.TBase + H.TCount)
     return a + (b - H.TBase);
-  var r = __unicode_entry(N.comp, a * __unicode_CODE_POINTS + b);
-  return r === undefined ? -1 : r;
+  var chunk = __unicode_chunk(N.comp, a), at = chunk === null ? -1 : __unicode_index(chunk, a);
+  if (at < 0) return -1;
+  // b's two numbers as their units
+  var units = chunk.units, n = chunk.n, lo = b % __unicode_SPAN, hi = (b - lo) / __unicode_SPAN + __unicode_BIAS;
+  lo += __unicode_BIAS;
+  for (var p = units[1 + n + at] - __unicode_BIAS, end = units[2 + n + at] - __unicode_BIAS; p < end; p += 4)
+    if (units[p] === hi && units[p + 1] === lo) return units[p + 2] * __unicode_SPAN + units[p + 3] - __unicode_CP_BIAS;
+  return -1;
 }
 function __unicode_compose(N, cps, cls) {
   var n = cps.length;
@@ -498,32 +464,35 @@ __define(String.prototype, "normalize", function normalize() {
 // weights first (control characters other than whitespace are ignorable,
 // primary 0), then tertiary (lowercase before uppercase).
 // Any other string, locale or options is a host call to Intl.Collator.
+// The weights are a text of two units per code, each a weight offset by
+// __unicode_COLLATE_ZERO (gen-unicode-tables.mjs), read as numbers by
+// __codeUnits (native); offset weights compare as the weights do.
+const __unicode_COLLATE_ZERO = "0".charCodeAt(0);
 var __unicode_collData = null;
-function __unicode_collKeys(s) {
-  var p = [], t = [];
-  for (var i = 0; i < s.length; i++) {
-    var c = s.charCodeAt(i), primary = +__unicode_collData[2 * c];
-    if (primary !== 0) {
-      p.push(primary);
-      t.push(+__unicode_collData[2 * c + 1]);
-    }
-  }
-  return { p: p, t: t };
-}
-function __unicode_cmpSeq(a, b) {
-  var n = Math.min(a.length, b.length);
-  for (var i = 0; i < n; i++) if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
-  return a.length === b.length ? 0 : a.length < b.length ? -1 : 1;
-}
-function __unicode_isAscii(s) {
-  for (var i = 0; i < s.length; i++) if (s.charCodeAt(i) >= "\u0080".charCodeAt(0)) return false;
+// whether a string's units are all ASCII
+function __unicode_isAscii(units) {
+  for (var i = 0; i < units.length; i++) if (units[i] >= "\u0080".charCodeAt(0)) return false;
   return true;
+}
+// the order of two ASCII strings' units by the weights at level (0 the
+// primary, 1 the tertiary) of their units that are not ignorable
+function __unicode_collCompare(units, other, level) {
+  var W = __unicode_collData, i = 0, j = 0, n = units.length, m = other.length;
+  for (;;) {
+    while (i < n && W[2 * units[i]] === __unicode_COLLATE_ZERO) i++;
+    while (j < m && W[2 * other[j]] === __unicode_COLLATE_ZERO) j++;
+    if (i === n || j === m) return i < n ? 1 : j < m ? -1 : 0;
+    var x = W[2 * units[i] + level], y = W[2 * other[j] + level];
+    if (x !== y) return x < y ? -1 : 1;
+    i++;
+    j++;
+  }
 }
 __define(String.prototype, "localeCompare", function localeCompare(that) {
   var a = __unicode_this(this, "localeCompare"), b = String(that), loc = arguments[1], opts = arguments[2];
-  if (loc !== undefined || opts !== undefined || !__unicode_isAscii(a) || !__unicode_isAscii(b))
-    return __host("Intl.Collator.compare", a, b, loc, opts);
-  if (__unicode_collData === null) __unicode_collData = __unicode_nums(__unicode_data.collate());
-  var ka = __unicode_collKeys(a), kb = __unicode_collKeys(b);
-  return __unicode_cmpSeq(ka.p, kb.p) || __unicode_cmpSeq(ka.t, kb.t);
+  if (loc !== undefined || opts !== undefined) return __host("Intl.Collator.compare", a, b, loc, opts);
+  var ua = __codeUnits(a), ub = __codeUnits(b);
+  if (!__unicode_isAscii(ua) || !__unicode_isAscii(ub)) return __host("Intl.Collator.compare", a, b, loc, opts);
+  if (__unicode_collData === null) __unicode_collData = __codeUnits(__unicode_data.collate());
+  return __unicode_collCompare(ua, ub, 0) || __unicode_collCompare(ua, ub, 1);
 });

@@ -45,7 +45,7 @@ function __collections_newData(kind) {
 function __collections_hash(k, create) {
   var t = typeof k;
   if (t === "string") return "s" + k;
-  if (t === "number") return "n" + String(k);
+  if (t === "number") return "n" + k;
   if (t === "boolean") return k ? "t" : "f";
   if (k === undefined) return "u";
   if (k === null) return "l";
@@ -66,7 +66,10 @@ function __collections_hash(k, create) {
 
 // The absolute position of key k, or -1.
 function __collections_find(d, k) {
-  var h = __collections_hash(k, false);
+  return __collections_at(d, k, __collections_hash(k, false));
+}
+// The absolute position of key k of hash h, or -1.
+function __collections_at(d, k, h) {
   if (h === null) {
     for (var i = 0; i < d.linear.length; i++) {
       var p = d.linear[i];
@@ -78,14 +81,14 @@ function __collections_find(d, k) {
   return pos === undefined ? -1 : pos;
 }
 
+// A key that is new is given its hash (an object its id) as it is added.
 function __collections_add(d, k, v) {
   if (k === 0) k = 0; // -0 to +0
-  var p = __collections_find(d, k);
+  var h = __collections_hash(k, true), p = __collections_at(d, k, h);
   if (p >= 0) {
     d.vals[p - d.base] = v;
     return;
   }
-  var h = __collections_hash(k, true);
   var abs = d.base + d.keys.length;
   d.keys.push(k);
   d.vals.push(v);
@@ -95,9 +98,8 @@ function __collections_add(d, k, v) {
 }
 
 function __collections_remove(d, k) {
-  var p = __collections_find(d, k);
+  var h = __collections_hash(k, false), p = __collections_at(d, k, h);
   if (p < 0) return false;
-  var h = __collections_hash(k, false);
   if (h === null) __collections_dropLinear(d, p);
   else delete d.index[h];
   d.keys[p - d.base] = __collections_EMPTY;
@@ -134,7 +136,7 @@ function __collections_nextLive(d, abs) {
 }
 
 function __collections_data(o, kind, method) {
-  if (__collections_isObject(o) && __collections_hasOwn.call(o, __collections_DATA)) {
+  if (((typeof o === "object" && o !== null) || typeof o === "function") && __collections_hasOwn.call(o, __collections_DATA)) {
     var d = o[__collections_DATA];
     if (d.kind === kind) return d;
   }
