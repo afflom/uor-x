@@ -589,12 +589,19 @@ definition{
 }
 
 definition{
+  name: runFrom,
+  parameters: [fuel : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program, callee : UorXCore.Syntax::Body, args : (List UorXCore.Syntax::Value)],
+  result: UorXCore.Syntax::Outcome,
+  body: (runTurn fuel mir (turnOf program (UorXCore.Eval::initialStore program callee args)))
+}
+
+definition{
   name: runRust,
   parameters: [fuel : Nat, mir : Mir::Program, path : String, args : (List UorXCore.Syntax::Value)],
   result: UorXCore.Syntax::Outcome,
   body: (match (Mir::findBody (project mir bodies) path)
     | Option.none => (ctor UorXCore.Syntax::Outcome.unlinked path)
-    | Option.some found => (let callee : UorXCore.Syntax::Body := (Lower::bodyTo mir found); (let program : UorXCore.Syntax::Program := (Lower::programWith mir (cons callee (nil UorXCore.Syntax::Body))); (runTurn fuel mir (turnOf program (UorXCore.Eval::initialStore program callee args))))))
+    | Option.some found => (let callee : UorXCore.Syntax::Body := (Lower::bodyTo mir found); (runFrom fuel mir (Lower::programWith mir (cons callee (nil UorXCore.Syntax::Body))) callee args)))
 }
 
 definition{
@@ -605,10 +612,10 @@ definition{
 }
 
 definition{
-  name: continueLoad,
-  parameters: [fuel : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program, found : Mir::Body, store : UorXCore.Syntax::Store],
+  name: continueWith,
+  parameters: [fuel : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program, store : UorXCore.Syntax::Store],
   result: UorXCore.Syntax::Outcome,
-  body: (let grown : Mir::Program := (withMirBody mir found); (runTurn fuel grown (turnOf (UorXCore.Eval::withBody program (Lower::bodyTo grown found)) store)))
+  body: (runTurn fuel mir (turnOf program store))
 }
 
 definition{

@@ -25,30 +25,19 @@ structure{
 }
 
 definition{
+  name: runLowered,
+  parameters: [fuel : Nat, mir : Mir::Program, lowered : UorXCore.Syntax::Program, path : String, args : (List UorXCore.Syntax::Value)],
+  result: UorXCore.Syntax::Outcome,
+  body: (match (UorXCore.Eval::findBody (project lowered bodies) path)
+    | Option.none => (ctor UorXCore.Syntax::Outcome.unlinked path)
+    | Option.some callee => (Natives::runFrom fuel mir lowered callee args))
+}
+
+definition{
   name: runOne,
   parameters: [fuel : Nat, mir : Mir::Program, test : UorXCore.Structure::Test],
   result: UorXCore.Census::TestRun,
   body: (record UorXCore.Census::TestRun {test := test, outcome := (Natives::runRust fuel mir (project test body) (nil UorXCore.Syntax::Value))})
-}
-
-definition{
-  name: runTests,
-  parameters: [fuel : Nat, mir : Mir::Program, tests : (List UorXCore.Structure::Test)],
-  result: (List UorXCore.Census::TestRun),
-  body: (match tests
-    | List.nil => (nil UorXCore.Census::TestRun)
-    | List.cons head rest => (cons (runOne fuel mir head) (runTests fuel mir rest))),
-  recursive_argument: tests
-}
-
-definition{
-  name: failing,
-  parameters: [runs : (List UorXCore.Census::TestRun)],
-  result: (List UorXCore.Structure::Test),
-  body: (match runs
-    | List.nil => (nil UorXCore.Structure::Test)
-    | List.cons head rest => (if (UorXCore.Census::passes head) then (failing rest) else (cons (project head test) (failing rest)))),
-  recursive_argument: runs
 }
 
 definition{
@@ -88,8 +77,17 @@ definition{
 }
 
 definition{
+  name: lowerOnce,
+  parameters: [lowered : UorXCore.Syntax::Program, mir : Mir::Program, found : Mir::Body],
+  result: UorXCore.Syntax::Body,
+  body: (match (UorXCore.Eval::findBody (project lowered bodies) (project found path))
+    | Option.some body => body
+    | Option.none => (Lower::bodyTo mir found))
+}
+
+definition{
   name: loading,
-  parameters: [budget : (List Mir::Body), fuel : Nat, full : Mir::Program, mir : Mir::Program, program : UorXCore.Syntax::Program, loads : Nat, outcome : UorXCore.Syntax::Outcome],
+  parameters: [budget : (List Mir::Body), fuel : Nat, full : Mir::Program, lowered : UorXCore.Syntax::Program, mir : Mir::Program, program : UorXCore.Syntax::Program, loads : Nat, outcome : UorXCore.Syntax::Outcome],
   result: Loaded,
   body: (match budget
     | List.nil => (stopped loads outcome)
@@ -102,7 +100,7 @@ definition{
         | Mir::Outcome.undefined k => (stopped loads outcome)
         | Mir::Outcome.unlinked path => (match (Mir::findBody (project full bodies) path)
           | Option.none => (stopped loads outcome)
-          | Option.some found => (let grown : Mir::Program := (Natives::withMirBody mir found); (loading rest fuel full grown (UorXCore.Eval::withBody program (Lower::bodyTo grown found)) (loads + 1) (Natives::continueLoad fuel mir program found store))))
+          | Option.some found => (let grown : Mir::Program := (Natives::withMirBody mir found); (let more : UorXCore.Syntax::Program := (UorXCore.Eval::withBody program (lowerOnce lowered grown found)); (loading rest fuel full lowered grown more (loads + 1) (Natives::continueWith fuel grown more store)))))
         | Mir::Outcome.aborted => (stopped loads outcome)
         | Mir::Outcome.exhausted => (stopped loads outcome))
       | UorXCore.Syntax::Outcome.native resumption call => (stopped loads outcome)
@@ -128,9 +126,11 @@ definition{
 
 definition{
   name: onDemand,
-  parameters: [fuel : Nat, full : Mir::Program, run : Case],
+  parameters: [fuel : Nat, full : Mir::Program, lowered : UorXCore.Syntax::Program, run : Case],
   result: Loaded,
-  body: (let entry : Mir::Program := (alone full (project run body)); (loading (project full bodies) fuel full entry (Lower::lower entry) 0 (Natives::runRust fuel entry (project run body) (Lower::valuesTo (project run arguments)))))
+  body: (let entry : Mir::Program := (alone full (project run body)); (match (Mir::findBody (project entry bodies) (project run body))
+    | Option.none => (stopped 0 (ctor UorXCore.Syntax::Outcome.unlinked (project run body)))
+    | Option.some found => (let callee : UorXCore.Syntax::Body := (lowerOnce lowered entry found); (let program : UorXCore.Syntax::Program := (Lower::programWith entry (cons callee (nil UorXCore.Syntax::Body))); (loading (project full bodies) fuel full lowered entry program 0 (Natives::runFrom fuel entry program callee (Lower::valuesTo (project run arguments))))))))
 }
 
 inductive{
@@ -138,8 +138,8 @@ inductive{
   type_parameters: [],
   parameters: [],
   constructors: [
-    {name: identity, fields: [Fixture, Case]},
-    {name: unit, fields: [Fixture, UorXCore.Structure::Test]}
+    {name: identity, fields: [Fixture, Case, UorXCore.Syntax::Program]},
+    {name: unit, fields: [Fixture, UorXCore.Structure::Test, UorXCore.Syntax::Program]}
   ]
 }
 
@@ -166,8 +166,8 @@ definition{
   parameters: [trial : Trial, fuel : Nat],
   result: Measured,
   body: (match trial
-    | Trial.identity fixture run => (let core : Mir::Outcome := (Natives::evaluate fuel (project fixture program) (project run body) (project run arguments)); (let mir : Mir::Outcome := (Mir::evaluate fuel (project fixture program) (project run body) (project run arguments)); (if ((spent core) || (spent mir)) then (ctor Measured.spent) else (ctor Measured.identity core mir (onDemand fuel (project fixture program) run)))))
-    | Trial.unit fixture test => (let run : UorXCore.Census::TestRun := (runOne fuel (project fixture program) test); (if (spent (Natives::observe (project run outcome))) then (ctor Measured.spent) else (ctor Measured.unit (UorXCore.Census::passes run)))))
+    | Trial.identity fixture run lowered => (let core : Mir::Outcome := (Natives::observe (runLowered fuel (project fixture program) lowered (project run body) (Lower::valuesTo (project run arguments)))); (let mir : Mir::Outcome := (Mir::evaluate fuel (project fixture program) (project run body) (project run arguments)); (if ((spent core) || (spent mir)) then (ctor Measured.spent) else (ctor Measured.identity core mir (onDemand fuel (project fixture program) lowered run)))))
+    | Trial.unit fixture test lowered => (let run : UorXCore.Census::TestRun := (record UorXCore.Census::TestRun {test := test, outcome := (runLowered fuel (project fixture program) lowered (project test body) (nil UorXCore.Syntax::Value))}); (if (spent (Natives::observe (project run outcome))) then (ctor Measured.spent) else (ctor Measured.unit (UorXCore.Census::passes run)))))
 }
 
 definition{
@@ -179,21 +179,21 @@ definition{
 
 definition{
   name: identities,
-  parameters: [fixture : Fixture, runs : (List Case)],
+  parameters: [fixture : Fixture, lowered : UorXCore.Syntax::Program, runs : (List Case)],
   result: (List Tried),
   body: (match runs
     | List.nil => (nil Tried)
-    | List.cons run rest => (cons (tried (ctor Trial.identity fixture run) (firstFuel)) (identities fixture rest))),
+    | List.cons run rest => (cons (tried (ctor Trial.identity fixture run lowered) (firstFuel)) (identities fixture lowered rest))),
   recursive_argument: runs
 }
 
 definition{
   name: units,
-  parameters: [fixture : Fixture, tests : (List UorXCore.Structure::Test)],
+  parameters: [fixture : Fixture, lowered : UorXCore.Syntax::Program, tests : (List UorXCore.Structure::Test)],
   result: (List Tried),
   body: (match tests
     | List.nil => (nil Tried)
-    | List.cons test rest => (cons (tried (ctor Trial.unit fixture test) (firstFuel)) (units fixture rest))),
+    | List.cons test rest => (cons (tried (ctor Trial.unit fixture test lowered) (firstFuel)) (units fixture lowered rest))),
   recursive_argument: tests
 }
 
@@ -203,7 +203,7 @@ definition{
   result: (List Tried),
   body: (match fixtures
     | List.nil => (nil Tried)
-    | List.cons fixture rest => (prim append (prim append (identities fixture (project fixture runs)) (units fixture (project fixture tests)) : (List Tried)) (start rest) : (List Tried))),
+    | List.cons fixture rest => (let lowered : UorXCore.Syntax::Program := (Lower::lower (project fixture program)); (prim append (prim append (identities fixture lowered (project fixture runs)) (units fixture lowered (project fixture tests)) : (List Tried)) (start rest) : (List Tried)))),
   recursive_argument: fixtures
 }
 

@@ -6,7 +6,7 @@
 //
 // The fixtures are RustFixtures::fixtures of the fixtures project (rust/fixtures.lexlean.toml), read from LexLean's
 // snapshot (app/host/model.mjs). A session module (app/host/kappa.mjs sessionModule) starts from Testing::start of
-// them, so the guest runs each trial at Testing::firstFuel: a case through core (Natives.evaluate) and through UORust's
+// them, so the guest runs each trial at Testing::firstFuel: a case through core (Testing::runLowered, from the fixture's program lowered once) and through UORust's
 // own evaluator (Mir.evaluate) and, when neither is exhausted, again from its entry body alone with each uor.load
 // answered from the fixture's program (Testing::onDemand); a unit test through core. Each step (Testing::measure)
 // runs again, at twice its fuel, every trial an evaluator ran out of fuel on, and the session steps until its state

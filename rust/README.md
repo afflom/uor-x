@@ -6,8 +6,8 @@ Rust enters as MIR (rustc's typed, lowered IR) and is lowered into `core`.
 | --- | --- |
 | `UorXRust.Mir` | UORust's `Mir.lex.tex` (f4332bf), adapted to uor-x (fuel only in the run, worklists bounded by their data, widths from the program, floats from `UorXCore.Float`): the MIR syntax datatype and UORust's own fuelled evaluator, kept as the reference the lowering is checked against, and as the home of Rust's own semantics (layouts, byte encodings, transmutes, intrinsics, exposed provenance, constant pinning). |
 | `UorXRust.Lower` | `lower : Mir.Program -> UorXCore.Syntax.Program`, total by structural recursion. Language-neutral MIR forms become core constructs; the Rust-specific ones become `native "rust.step"`. |
-| `UorXRust.Natives` | `natives mir call : Native`, Rust's answer to a core `Outcome.native` stop (first-order, and reading no fuel); `rustTurn`, one step of Rust on core's held top frame (`Eval::stepFrame`), with a native stop answered at once (`Eval::nativeMoved`) and a call of a body the lowered program lacks but the MIR program has lowered then and stepped again; it gives the next `Turn` (`step`: the program, grown, the store, the held frame and its block; `spend`: what the next unit of fuel gives; `stop`: the outcome), so the store is folded only where core folds it; `runTurn` and `runRust`, the run over those turns, from the entry body alone, so a run lowers only the bodies it calls; `observe` (core outcome back to a MIR outcome; a `uor.load` effect reads as `unlinked path`) and `evaluate`, the MIR evaluator through core; `continueLoad fuel mir program body store`, the answer to `uor.load [text path]`: the `Mir.Body` from the store joins both programs and the run goes on. A Mir step inside a native that misses a body stops with `uor.load` too. |
-| `UorXRust.Testing` | `runOne`, `runTests` and `failing`: a unit's `#[test]`s (`Structure.Test`) run through `runRust`, read by `UorXCore.Census.passes`; the records `Case` (name, body, arguments) and `Fixture` (name, program, cases, tests) that list the fixtures. |
+| `UorXRust.Natives` | `natives mir call : Native`, Rust's answer to a core `Outcome.native` stop (first-order, and reading no fuel); `rustTurn`, one step of Rust on core's held top frame (`Eval::stepFrame`), with a native stop answered at once (`Eval::nativeMoved`) and a call of a body the lowered program lacks but the MIR program has lowered then and stepped again; it gives the next `Turn` (`step`: the program, grown, the store, the held frame and its block; `spend`: what the next unit of fuel gives; `stop`: the outcome), so the store is folded only where core folds it; `runTurn` and `runRust`, the run over those turns, from the entry body alone, so a run lowers only the bodies it calls (`runFrom`: the run from a lowered program and its entry body); `observe` (core outcome back to a MIR outcome; a `uor.load` effect reads as `unlinked path`) and `evaluate`, the MIR evaluator through core; `continueWith fuel mir program store`, the run going on from a store that waited on `uor.load [text path]` once the `Mir.Body` from the store has joined both programs (`withMirBody`, `Eval::withBody`). A Mir step inside a native that misses a body stops with `uor.load` too. |
+| `UorXRust.Testing` | `runOne`: a unit's `#[test]` (`Structure.Test`) run through `runRust`, read by `UorXCore.Census.passes`; the tally's session (`start`, `measure`), which lowers each fixture's program once (`Lower::lower`) and runs every trial of it from that lowering (`runLowered`, and `lowerOnce` for the bodies a run loads on demand); the records `Case` (name, body, arguments) and `Fixture` (name, program, cases, tests) that list the fixtures. |
 | `UorXRust.Smoke` | Three identity theorems on a small program, `Natives::evaluate f p path args = Mir::evaluate f p path args`, proved by `reflexivity{}` (kernel evaluation). |
 | fixtures | Per fixture, `<Mod>Mir/` (the crate's bodies), `<Mod>Identity` (its programs and cases), `<Mod>Unit` (a unit's tests and structure) and `<Mod>Theorems` (the identity theorems and the tests that pass); `RustLibrary/` (the library bodies they reach); `RustFixtures` (every fixture, as the tally reads them). See below. |
 
@@ -121,7 +121,8 @@ projects over the same `src/`:
 `node fixtures/tally.mjs [STORE_DIR]` runs every case and unit test on uor-x's
 evaluator guest. A session module's κ-root (`../app/host/kappa.mjs`
 `sessionModule`) starts from `Testing::start` of `RustFixtures::fixtures`,
-read from LexLean's snapshot of the fixtures scope: each case runs through
+read from LexLean's snapshot of the fixtures scope, each fixture's program
+lowered once for all its trials: each case runs through
 core and through UORust's `Mir.evaluate`, and again from its entry body alone
 with every other body loaded on demand (`Testing::onDemand`); each unit test
 runs through core. Each session step (`Testing::measure`) runs again, at
@@ -204,6 +205,6 @@ Every bound comes from the input or from a named, typed source:
 A unit need not carry the library bodies it calls. `runRust` stops with
 core's `Outcome.effect "uor.load" [text path] store` at a call whose body it
 lacks; the host finds the `Mir.Body` for `path` through the library index
-(`fixtures/<fx>/library.json`; a body's κ is BLAKE3 of the term's bytes) and answers with
-`Natives.continueLoad fuel mir program body store`. A path the index lacks is
+(`fixtures/<fx>/library.json`; a body's κ is BLAKE3 of the term's bytes) and answers by adding
+it to both programs and going on with `Natives.continueWith fuel mir program store`. A path the index lacks is
 answered `unlinked`. `fixtures/tally.mjs` checks this on every case.
