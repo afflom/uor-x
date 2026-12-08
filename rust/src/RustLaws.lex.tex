@@ -3,6 +3,7 @@
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{Mir}
 \importmodule{Natives}
+\importmodule{UorXCore.Eval}
 \importmodule{UorXCore.Laws}
 \importmodule{UorXCore.Syntax}
 \title{-}
@@ -30,10 +31,43 @@ theorem{
 }
 
 theorem{
+  name: runAfterTurn,
+  parameters: [fuel : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program, block : UorXCore.Syntax::Block, moved : UorXCore.Eval::Moved],
+  statement: ((Natives::runAfter fuel mir program block moved) = (Natives::runTurn fuel mir (Natives::turnAfter mir program block moved))),
+  proof: cases{
+    branches: [
+      {proof: term_cases{scrutinee: (Natives::turnAfter mir program block moved), definitions: [Natives::runAfter, Natives::runTurn, UorXCore.Eval::spend]}, binders: [], constructor: zero},
+      {
+        proof: cases{
+          branches: [
+            {proof: simplify{definitions: [Natives::runAfter, Natives::runTurn, Natives::turnAfter]}, binders: [store, frame], constructor: advanced},
+            {proof: term_cases{scrutinee: (Natives::turnAfter mir program block (ctor UorXCore.Eval::Moved.jumped store frame)), definitions: [Natives::runAfter, Natives::runTurn, UorXCore.Eval::spend]}, binders: [store, frame], constructor: jumped},
+            {proof: term_cases{scrutinee: (Natives::turnAfter mir program block (ctor UorXCore.Eval::Moved.stop outcome)), definitions: [Natives::runAfter, Natives::runTurn, UorXCore.Eval::spend]}, binders: [outcome], constructor: stop}
+          ],
+          scrutinee: moved
+        },
+        binders: [rest],
+        constructor: succ
+      }
+    ],
+    scrutinee: fuel
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: runTurnSteps,
+  parameters: [rest : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program, store : UorXCore.Syntax::Store, frame : UorXCore.Syntax::Frame, block : UorXCore.Syntax::Block],
+  statement: ((Natives::runTurn (rest + 1) mir (ctor Natives::Turn.step program store frame block)) = (Natives::runAfter rest mir program block (UorXCore.Eval::stepFrame (Natives::unreadFuel) program store frame block))),
+  proof: simplify{definitions: [Natives::runTurn]},
+  axioms: [propext]
+}
+
+theorem{
   name: runTurnStep,
   parameters: [rest : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program, store : UorXCore.Syntax::Store, frame : UorXCore.Syntax::Frame, block : UorXCore.Syntax::Block],
-  statement: ((Natives::runTurn (rest + 1) mir (ctor Natives::Turn.step program store frame block)) = (Natives::runTurn rest mir (Natives::rustTurn mir program store frame block))),
-  proof: simplify{definitions: [Natives::runTurn]},
+  statement: ((Natives::runTurn (rest + 1) mir (ctor Natives::Turn.step program store frame block)) = (Natives::runTurn rest mir (Natives::turnAfter mir program block (UorXCore.Eval::stepFrame (Natives::unreadFuel) program store frame block)))),
+  proof: simplify{definitions: [runAfterTurn, runTurnSteps]},
   axioms: [propext]
 }
 
@@ -41,13 +75,7 @@ theorem{
   name: runTurnStop,
   parameters: [fuel : Nat, mir : Mir::Program, outcome : UorXCore.Syntax::Outcome],
   statement: ((Natives::runTurn fuel mir (ctor Natives::Turn.stop outcome)) = outcome),
-  proof: cases{
-    branches: [
-      {proof: simplify{definitions: [Natives::runTurn]}, binders: [], constructor: zero},
-      {proof: simplify{definitions: [Natives::runTurn]}, binders: [rest], constructor: succ}
-    ],
-    scrutinee: fuel
-  },
+  proof: simplify{definitions: [Natives::runTurn]},
   axioms: [propext]
 }
 
@@ -61,8 +89,8 @@ theorem{
         proof: cases{
           branches: [
             {proof: simplify{definitions: [Natives::runTurn, UorXCore.Laws::plus, UorXCore.Laws::settle]}, binders: [program, store, frame, block], constructor: step},
-            {proof: simplify{definitions: [Natives::runTurn, UorXCore.Laws::plus, UorXCore.Laws::settle]}, binders: [outcome], constructor: spend},
-            {proof: simplify{definitions: [runTurnStop, settleSame, Natives::runTurn, UorXCore.Laws::plus]}, binders: [outcome], constructor: stop}
+            {proof: simplify{definitions: [Natives::runTurn, UorXCore.Eval::spend, UorXCore.Laws::plus, UorXCore.Laws::settle]}, binders: [outcome], constructor: spend},
+            {proof: simplify{definitions: [runTurnStop, settleSame]}, binders: [outcome], constructor: stop}
           ],
           scrutinee: turn
         },
@@ -72,9 +100,9 @@ theorem{
       {
         proof: cases{
           branches: [
-            {proof: simplify{definitions: [hypothesis, Natives::runTurn, UorXCore.Laws::plus]}, binders: [program, store, frame, block], constructor: step},
-            {proof: simplify{definitions: [settleSame, Natives::runTurn, UorXCore.Laws::plus]}, binders: [outcome], constructor: spend},
-            {proof: simplify{definitions: [runTurnStop, settleSame, Natives::runTurn, UorXCore.Laws::plus]}, binders: [outcome], constructor: stop}
+            {proof: simplify{definitions: [hypothesis, runTurnStep, UorXCore.Laws::plus]}, binders: [program, store, frame, block], constructor: step},
+            {proof: simplify{definitions: [settleSame, Natives::runTurn, UorXCore.Eval::spend, UorXCore.Laws::plus]}, binders: [outcome], constructor: spend},
+            {proof: simplify{definitions: [runTurnStop, settleSame]}, binders: [outcome], constructor: stop}
           ],
           scrutinee: turn
         },

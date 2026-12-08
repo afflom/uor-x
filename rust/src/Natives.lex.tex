@@ -551,10 +551,10 @@ definition{
 }
 
 definition{
-  name: rustTurn,
-  parameters: [mir : Mir::Program, program : UorXCore.Syntax::Program, store : UorXCore.Syntax::Store, frame : UorXCore.Syntax::Frame, block : UorXCore.Syntax::Block],
+  name: turnAfter,
+  parameters: [mir : Mir::Program, program : UorXCore.Syntax::Program, block : UorXCore.Syntax::Block, moved : UorXCore.Eval::Moved],
   result: Turn,
-  body: (match (UorXCore.Eval::stepFrame (unreadFuel) program store frame block)
+  body: (match moved
     | UorXCore.Eval::Moved.advanced after next => (ctor Turn.step program after next block)
     | UorXCore.Eval::Moved.jumped after next => (turnAt program after next)
     | UorXCore.Eval::Moved.stop outcome => (match outcome
@@ -573,19 +573,37 @@ definition{
 }
 
 definition{
+  name: runAfter,
+  parameters: [fuel : Nat, mir : Mir::Program, program : UorXCore.Syntax::Program, block : UorXCore.Syntax::Block, moved : UorXCore.Eval::Moved],
+  result: UorXCore.Syntax::Outcome,
+  body: (match fuel
+    | Nat.zero => (match (turnAfter mir program block moved)
+      | Turn.step next after top target => (ctor UorXCore.Syntax::Outcome.exhausted)
+      | Turn.spend outcome => (ctor UorXCore.Syntax::Outcome.exhausted)
+      | Turn.stop outcome => outcome)
+    | Nat.succ rest => (match moved
+      | UorXCore.Eval::Moved.advanced store frame => (runAfter rest mir program block (UorXCore.Eval::stepFrame (unreadFuel) program store frame block))
+      | UorXCore.Eval::Moved.jumped store frame => (match (turnAfter mir program block moved)
+        | Turn.step next after top target => (runAfter rest mir next target (UorXCore.Eval::stepFrame (unreadFuel) next after top target))
+        | Turn.spend outcome => outcome
+        | Turn.stop outcome => outcome)
+      | UorXCore.Eval::Moved.stop stopped => (match (turnAfter mir program block moved)
+        | Turn.step next after top target => (runAfter rest mir next target (UorXCore.Eval::stepFrame (unreadFuel) next after top target))
+        | Turn.spend outcome => outcome
+        | Turn.stop outcome => outcome))),
+  recursive_argument: fuel
+}
+
+definition{
   name: runTurn,
   parameters: [fuel : Nat, mir : Mir::Program, turn : Turn],
   result: UorXCore.Syntax::Outcome,
-  body: (match fuel
-    | Nat.zero => (match turn
-      | Turn.step program store frame block => (ctor UorXCore.Syntax::Outcome.exhausted)
-      | Turn.spend outcome => (ctor UorXCore.Syntax::Outcome.exhausted)
-      | Turn.stop outcome => outcome)
-    | Nat.succ rest => (match turn
-      | Turn.step program store frame block => (runTurn rest mir (rustTurn mir program store frame block))
-      | Turn.spend outcome => outcome
-      | Turn.stop outcome => outcome)),
-  recursive_argument: fuel
+  body: (match turn
+    | Turn.step program store frame block => (match fuel
+      | Nat.zero => (ctor UorXCore.Syntax::Outcome.exhausted)
+      | Nat.succ rest => (runAfter rest mir program block (UorXCore.Eval::stepFrame (unreadFuel) program store frame block)))
+    | Turn.spend outcome => (UorXCore.Eval::spend fuel outcome)
+    | Turn.stop outcome => outcome)
 }
 
 definition{
