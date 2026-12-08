@@ -6,7 +6,7 @@
 //! arguments, so one jet serves binary64, binary32 and any other format. Each function here is the model's definition
 //! of the same name read term for term, on the guest's integers: a natural's subtraction stops at zero, a quotient
 //! or remainder by zero is zero (the stated zero case of every `prim quotient` and `prim remainder` in Float), and
-//! `floatPow2` and `floatBits`, whose fuel is their own argument and so never runs out, are the exact power and bit
+//! Bits `pow2` and Float `floatBits`, whose fuel is their own argument and so never runs out, are the exact power and bit
 //! length. A pattern past the sign bit, or any other natural, is read as the model reads it, so every input has the
 //! model's value. A format too wide for the guest's memory is a trap, as it is for the model's own evaluation.
 
@@ -15,7 +15,7 @@ use crate::{bits, divide, equal, int, minus, norm, order, plus, small, times, tr
 use core::cmp::Ordering;
 
 
-/// Float floatPow2: two to the natural `k`.
+/// Bits pow2 (binaryRadix to the natural `k`; the jet's κ pins binaryRadix's 2).
 pub fn pow2(k: &V) -> V {
     let k = match small(k) {
         Some(k) if k >= 0 && k <= u32::MAX as i128 => k as u32,
