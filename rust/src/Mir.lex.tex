@@ -1021,20 +1021,18 @@ definition{
   name: nthValue,
   parameters: [values : (List Value), index : Nat],
   result: (Option Value),
-  body: (match values
-    | List.nil => (ctor Option.none [Value])
-    | List.cons head rest => (if (index =? 0) then (ctor Option.some [Value] head) else (nthValue rest (prim subtract index 1 : Nat)))),
-  recursive_argument: values
+  body: (prim index values index : (Option Value))
 }
 
 definition{
   name: setValue,
   parameters: [values : (List Value), index : Nat, value : Value],
   result: (List Value),
-  body: (match values
-    | List.nil => (nil Value)
-    | List.cons head rest => (if (index =? 0) then (cons value rest) else (cons head (setValue rest (prim subtract index 1 : Nat) value)))),
-  recursive_argument: values
+  body: (match (prim slice values (index + 1) (prim subtract (prim length values : Nat) (index + 1) : Nat) : (Option (List Value)))
+    | Option.none => values
+    | Option.some back => (match (prim slice values 0 index : (Option (List Value)))
+      | Option.none => values
+      | Option.some front => (prim append front (cons value back) : (List Value))))
 }
 
 definition{
@@ -1158,8 +1156,7 @@ definition{
   name: countFrames,
   parameters: [frames : (List Frame)],
   result: Nat,
-  body: (match frames | List.nil => 0 | List.cons head rest => ((countFrames rest) + 1)),
-  recursive_argument: frames
+  body: (prim length frames : Nat)
 }
 
 definition{
@@ -1401,10 +1398,9 @@ definition{
   name: nthGeneric,
   parameters: [generics : (List Generic), index : Nat],
   result: Generic,
-  body: (match generics
-    | List.nil => (ctor Generic.unknown "a generic argument its caller does not supply")
-    | List.cons head rest => (if (index =? 0) then head else (nthGeneric rest (prim subtract index 1 : Nat)))),
-  recursive_argument: generics
+  body: (match (prim index generics index : (Option Generic))
+    | Option.none => (ctor Generic.unknown "a generic argument its caller does not supply")
+    | Option.some generic => generic)
 }
 
 definition{
@@ -1595,20 +1591,14 @@ definition{
   name: nthStatement,
   parameters: [statements : (List Statement), index : Nat],
   result: (Option Statement),
-  body: (match statements
-    | List.nil => (ctor Option.none [Statement])
-    | List.cons head rest => (if (index =? 0) then (ctor Option.some [Statement] head) else (nthStatement rest (prim subtract index 1 : Nat)))),
-  recursive_argument: statements
+  body: (prim index statements index : (Option Statement))
 }
 
 definition{
   name: nthBlock,
   parameters: [blocks : (List Block), index : Nat],
   result: (Option Block),
-  body: (match blocks
-    | List.nil => (ctor Option.none [Block])
-    | List.cons head rest => (if (index =? 0) then (ctor Option.some [Block] head) else (nthBlock rest (prim subtract index 1 : Nat)))),
-  recursive_argument: blocks
+  body: (prim index blocks index : (Option Block))
 }
 
 definition{
@@ -1902,10 +1892,7 @@ definition{
   name: nthTy,
   parameters: [tys : (List Ty), index : Nat],
   result: (Option Ty),
-  body: (match tys
-    | List.nil => (ctor Option.none [Ty])
-    | List.cons head rest => (if (index =? 0) then (ctor Option.some [Ty] head) else (nthTy rest (prim subtract index 1 : Nat)))),
-  recursive_argument: tys
+  body: (prim index tys index : (Option Ty))
 }
 
 definition{
@@ -2814,30 +2801,21 @@ definition{
   name: nthString,
   parameters: [names : (List String), index : Nat],
   result: (Option String),
-  body: (match names
-    | List.nil => (ctor Option.none [String])
-    | List.cons head rest => (if (index =? 0) then (ctor Option.some [String] head) else (nthString rest (prim subtract index 1 : Nat)))),
-  recursive_argument: names
+  body: (prim index names index : (Option String))
 }
 
 definition{
   name: nthSigned,
   parameters: [values : (List Signed), index : Nat],
   result: (Option Signed),
-  body: (match values
-    | List.nil => (ctor Option.none [Signed])
-    | List.cons head rest => (if (index =? 0) then (ctor Option.some [Signed] head) else (nthSigned rest (prim subtract index 1 : Nat)))),
-  recursive_argument: values
+  body: (prim index values index : (Option Signed))
 }
 
 definition{
   name: nthLayout,
   parameters: [layouts : (List Layout), index : Nat],
   result: (Option Layout),
-  body: (match layouts
-    | List.nil => (ctor Option.none [Layout])
-    | List.cons head rest => (if (index =? 0) then (ctor Option.some [Layout] head) else (nthLayout rest (prim subtract index 1 : Nat)))),
-  recursive_argument: layouts
+  body: (prim index layouts index : (Option Layout))
 }
 
 definition{
