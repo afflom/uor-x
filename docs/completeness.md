@@ -39,8 +39,8 @@ check it.
 | P Prism and Verdant | 6 |
 | A Atlas operations that do real work | 3 |
 | X Retiring the scalar machinery | 8 |
-| T Tools and outputs | 4 |
-| **Total** | **43** |
+| T Tools and outputs | 3 |
+| **Total** | **42** |
 
 The audits of 8 December (MIR 164 rows, Rust types and library 155, ECMA-262 183, machine paths 129) remain
 the inventory of what a package can contain. Under this plan they are the rows of the registers in C1 and C2,
@@ -127,7 +127,7 @@ Order, from the dependencies: X1, X2, X3, then the rest.
 ## T. Tools and outputs
 
 - [ ] T1 `rust/frontend/src/embed.rs` `rename_strings` is a hand text scanner over printed terms. Replace it with renaming on the structured term as part of C3.
-- [x] T2 SPDX reads npm lockfile v1, yarn.lock, pnpm-lock.yaml and non-root Cargo licences, and reports a manifest that fails to parse instead of reading it as empty.
+- [x] T2 SPDX reads npm lockfile v1, yarn.lock, pnpm-lock.yaml and non-root Cargo licences, and reports a manifest that fails to parse instead of reading it as empty. Done: `app/src/App/Read/{Yaml,Yarn,Pnpm,Index}`, `Npm` v1 tree, `Cargo` licences per carried Cargo.toml; `Facets.Spdx::Unread` names each manifest that does not parse; lookups share one balanced tree (`App.Read.Index`), n log n.
 - [ ] T3 LexLean ask 1, observed axiom sets in a failed verify's JSON (docs/lexlean-asks.md).
 - [ ] T4 LexLean ask 2, a titles glossary for source packages (docs/lexlean-asks.md).
 - [x] T5 Publishing: catalog pins, verdant-x OPFS and IPNS (with B5). Done: `app/host/blocks/publish.mjs` (raw BLAKE3-CID blocks, a `uor-x/published/1` manifest and CAR for IPFS; IPNS record room derived in `ipns.mjs` as 6,287 bytes, so 4 KiB frames; prism-code's `opfsStore`; catalog pins).
