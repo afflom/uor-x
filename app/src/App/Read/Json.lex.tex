@@ -149,17 +149,49 @@ definition{
 }
 
 definition{
-  name: readString,
-  parameters: [source : Bytes, offset : Nat, fuel : Nat, out : Bytes],
+  name: reversePieces,
+  parameters: [pieces : (List Bytes), out : (List Bytes)],
+  result: (List Bytes),
+  body: (match pieces
+    | List.nil => out
+    | List.cons head tail => (reversePieces tail (cons head out))),
+  recursive_argument: pieces
+}
+
+definition{
+  name: assemble,
+  parameters: [pieces : (List Bytes)],
+  result: Bytes,
+  body: (UorXFacets.Facets.Text::join (reversePieces pieces (nil Bytes)))
+}
+
+definition{
+  name: runOf,
+  parameters: [source : Bytes, start : Nat, offset : Nat],
+  result: Bytes,
+  body: (UorXFacets.Facets.Text::piece source start (prim subtract offset start : Nat))
+}
+
+definition{
+  name: stringFrom,
+  parameters: [source : Bytes, start : Nat, offset : Nat, fuel : Nat, pieces : (List Bytes)],
   result: (Option (Bytes * Nat)),
   body: (match fuel
     | Nat.zero => (ctor Option.none [(Bytes * Nat)])
-    | Nat.succ more => (let byte : Nat := (at source offset); (if (byte =? (UorXFacets.Facets.Text::noByte)) then (ctor Option.none [(Bytes * Nat)]) else (if (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "\""))) then (ctor Option.some [(Bytes * Nat)] (out, (offset + 1))) else (if (byte <? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes " "))) then (ctor Option.none [(Bytes * Nat)]) else (if (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "\\"))) then (let next : Nat := (at source (offset + 1)); (if (next =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "u"))) then (match (unicodeAt source offset)
+    | Nat.succ more => (let byte : Nat := (at source offset); (if (byte =? (UorXFacets.Facets.Text::noByte)) then (ctor Option.none [(Bytes * Nat)]) else (if (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "\""))) then (ctor Option.some [(Bytes * Nat)] ((assemble (cons (runOf source start offset) pieces)), (offset + 1))) else (if (byte <? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes " "))) then (ctor Option.none [(Bytes * Nat)]) else (if (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "\\"))) then (let next : Nat := (at source (offset + 1)); (if (next =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "u"))) then (match (unicodeAt source offset)
       | Option.none => (ctor Option.none [(Bytes * Nat)])
       | Option.some high => (if (((highSurrogates) <=? high) && (high <? (lowSurrogates))) then (if (UorXFacets.Facets.Text::beginsAt source (UorXCore.Bits::bytes "\\u") (offset + (unicodeWidth))) then (match (unicodeAt source (offset + (unicodeWidth)))
         | Option.none => (ctor Option.none [(Bytes * Nat)])
-        | Option.some low => (if (((lowSurrogates) <=? low) && (low <? (surrogatesEnd))) then (readString source ((offset + (unicodeWidth)) + (unicodeWidth)) more (UorXFacets.Facets.Text::cat out (UorXFacets.Facets.Text::utf8 (surrogatePair high low)))) else (ctor Option.none [(Bytes * Nat)]))) else (ctor Option.none [(Bytes * Nat)])) else (if (((lowSurrogates) <=? high) && (high <? (surrogatesEnd))) then (ctor Option.none [(Bytes * Nat)]) else (readString source (offset + (unicodeWidth)) more (UorXFacets.Facets.Text::cat out (UorXFacets.Facets.Text::utf8 high)))))) else (if ((prim length (simpleEscape next) : Nat) =? 0) then (ctor Option.none [(Bytes * Nat)]) else (readString source (offset + (UorXFacets.Facets.Text::escapePrefix)) more (UorXFacets.Facets.Text::cat out (simpleEscape next)))))) else (readString source (offset + 1) more (UorXFacets.Facets.Text::cat out (UorXFacets.Facets.Text::byteOf byte))))))))),
+        | Option.some low => (if (((lowSurrogates) <=? low) && (low <? (surrogatesEnd))) then (stringFrom source ((offset + (unicodeWidth)) + (unicodeWidth)) ((offset + (unicodeWidth)) + (unicodeWidth)) more (cons (UorXFacets.Facets.Text::utf8 (surrogatePair high low)) (cons (runOf source start offset) pieces))) else (ctor Option.none [(Bytes * Nat)]))) else (ctor Option.none [(Bytes * Nat)])) else (if (((lowSurrogates) <=? high) && (high <? (surrogatesEnd))) then (ctor Option.none [(Bytes * Nat)]) else (stringFrom source (offset + (unicodeWidth)) (offset + (unicodeWidth)) more (cons (UorXFacets.Facets.Text::utf8 high) (cons (runOf source start offset) pieces)))))) else (if ((prim length (simpleEscape next) : Nat) =? 0) then (ctor Option.none [(Bytes * Nat)]) else (stringFrom source (offset + (UorXFacets.Facets.Text::escapePrefix)) (offset + (UorXFacets.Facets.Text::escapePrefix)) more (cons (simpleEscape next) (cons (runOf source start offset) pieces)))))) else (stringFrom source start (offset + 1) more pieces))))))),
   recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: readString,
+  parameters: [source : Bytes, offset : Nat, fuel : Nat],
+  result: (Option (Bytes * Nat)),
+  body: (stringFrom source offset offset fuel (nil Bytes)),
   axioms: [Quot.sound, propext]
 }
 
@@ -269,7 +301,7 @@ definition{
           | Option.none => (match (place (ctor Json.object (reverseMembers members (nil (Bytes * Json)))) below)
             | Placed.done value => (let ended : (Option Json) := (finish source (offset + 1) lenient value); ended)
             | Placed.more next => (step source (offset + 1) more next lenient)
-            | Placed.bad => (ctor Option.none [Json])))))) else (if (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "\""))) then (match (readString source (offset + 1) (prim length source : Nat) 0x)
+            | Placed.bad => (ctor Option.none [Json])))))) else (if (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "\""))) then (match (readString source (offset + 1) (prim length source : Nat))
       | Option.none => (ctor Option.none [Json])
       | Option.some scanned => (if (awaitsKey stack) then (step source (second scanned) more (withKey stack (first scanned)) lenient) else (match (place (ctor Json.text (first scanned)) stack)
           | Placed.done value => (let ended : (Option Json) := (finish source (second scanned) lenient value); ended)

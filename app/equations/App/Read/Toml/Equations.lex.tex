@@ -26,5 +26,11 @@ theorem{
   statement: ((App.Read.Toml::read (UorXCore.Bits::bytes "[[p]]\n[[p]]\n")) = (ctor Option.some [(List App.Read.Toml::Table)] (cons (record App.Read.Toml::Table {path := (nil Bytes), repeated := false, entries := (nil (Bytes * App.Read.Json::Json))}) (cons (record App.Read.Toml::Table {path := (cons (UorXCore.Bits::bytes "p") (nil Bytes)), repeated := true, entries := (nil (Bytes * App.Read.Json::Json))}) (cons (record App.Read.Toml::Table {path := (cons (UorXCore.Bits::bytes "p") (nil Bytes)), repeated := true, entries := (nil (Bytes * App.Read.Json::Json))}) (nil App.Read.Toml::Table)))))),
   proof: reflexivity{}
 }
+theorem{
+  name: reads_basic_strings_in_runs_and_escapes,
+  parameters: [],
+  statement: (((App.Read.Toml::readText (UorXCore.Bits::bytes "\"ab\\tc\\u00e9d\" x") 0) = (ctor Option.some [(Bytes * Nat)] ((UorXCore.Bits::bytes "ab\tcéd"), 14))) /\ ((App.Read.Toml::readText (UorXCore.Bits::bytes "\"\"\"a \\\n   b\"\"\"") 0) = (ctor Option.some [(Bytes * Nat)] ((UorXCore.Bits::bytes "a b"), 14)))),
+  proof: reflexivity{}
+}
 \end{semanticmodule}
 \end{lexlean}

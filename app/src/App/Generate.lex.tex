@@ -66,11 +66,11 @@ definition{
 
 definition{
   name: moduleFrom,
-  parameters: [value : Bytes, offset : Nat, fuel : Nat, upper : Bool, out : Bytes],
-  result: Bytes,
+  parameters: [value : Bytes, offset : Nat, fuel : Nat, upper : Bool],
+  result: (List Bytes),
   body: (match fuel
-    | Nat.zero => out
-    | Nat.succ more => (let byte : Nat := (UorXFacets.Facets.Text::byteAt value offset); (if (byte =? (UorXFacets.Facets.Text::noByte)) then out else (if (((UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "a")) <=? byte) && (byte <=? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "z")))) then (moduleFrom value (offset + 1) more false (UorXFacets.Facets.Text::cat out (UorXFacets.Facets.Text::byteOf (if upper then (prim subtract byte (prim subtract (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "a")) (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "A")) : Nat) : Nat) else byte)))) else (if ((((UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "A")) <=? byte) && (byte <=? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "Z")))) || (((UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "0")) <=? byte) && (byte <=? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "9"))))) then (moduleFrom value (offset + 1) more false (UorXFacets.Facets.Text::cat out (UorXFacets.Facets.Text::byteOf byte))) else (moduleFrom value (offset + 1) more true out)))))),
+    | Nat.zero => (nil Bytes)
+    | Nat.succ more => (let byte : Nat := (UorXFacets.Facets.Text::byteAt value offset); (if (byte =? (UorXFacets.Facets.Text::noByte)) then (nil Bytes) else (if (((UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "a")) <=? byte) && (byte <=? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "z")))) then (cons (UorXFacets.Facets.Text::byteOf (if upper then (prim subtract byte (prim subtract (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "a")) (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "A")) : Nat) : Nat) else byte)) (moduleFrom value (offset + 1) more false)) else (if ((((UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "A")) <=? byte) && (byte <=? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "Z")))) || (((UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "0")) <=? byte) && (byte <=? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "9"))))) then (cons (UorXFacets.Facets.Text::byteOf byte) (moduleFrom value (offset + 1) more false)) else (moduleFrom value (offset + 1) more true)))))),
   recursive_argument: fuel,
   axioms: [Quot.sound, propext]
 }
@@ -79,7 +79,7 @@ definition{
   name: moduleName,
   parameters: [name : Bytes, facet : Bytes],
   result: Bytes,
-  body: (let base : Bytes := (moduleFrom name 0 (prim length name : Nat) true 0x); (let lead : Nat := (UorXFacets.Facets.Text::byteAt base 0); (if (((UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "0")) <=? lead) && (lead <=? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "9")))) then (UorXFacets.Facets.Text::join (cons (UorXCore.Bits::bytes "Unit") (cons base (cons (UorXCore.Bits::bytes ".") (cons facet (nil Bytes)))))) else (if (lead =? (UorXFacets.Facets.Text::noByte)) then (UorXFacets.Facets.Text::cat (UorXCore.Bits::bytes "Unit.") facet) else (UorXFacets.Facets.Text::join (cons base (cons (UorXCore.Bits::bytes ".") (cons facet (nil Bytes))))))))),
+  body: (let base : Bytes := (UorXFacets.Facets.Text::join (moduleFrom name 0 (prim length name : Nat) true)); (let lead : Nat := (UorXFacets.Facets.Text::byteAt base 0); (if (((UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "0")) <=? lead) && (lead <=? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "9")))) then (UorXFacets.Facets.Text::join (cons (UorXCore.Bits::bytes "Unit") (cons base (cons (UorXCore.Bits::bytes ".") (cons facet (nil Bytes)))))) else (if (lead =? (UorXFacets.Facets.Text::noByte)) then (UorXFacets.Facets.Text::cat (UorXCore.Bits::bytes "Unit.") facet) else (UorXFacets.Facets.Text::join (cons base (cons (UorXCore.Bits::bytes ".") (cons facet (nil Bytes))))))))),
   axioms: [Quot.sound, propext]
 }
 

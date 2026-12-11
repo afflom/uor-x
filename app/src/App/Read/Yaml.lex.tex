@@ -140,11 +140,11 @@ definition{
 
 definition{
   name: singleQuoted,
-  parameters: [source : Bytes, offset : Nat, stop : Nat, fuel : Nat, out : Bytes],
+  parameters: [source : Bytes, start : Nat, offset : Nat, stop : Nat, fuel : Nat, pieces : (List Bytes)],
   result: (Option (Bytes * Nat)),
   body: (match fuel
     | Nat.zero => (ctor Option.none [(Bytes * Nat)])
-    | Nat.succ more => (if (stop <=? offset) then (ctor Option.none [(Bytes * Nat)]) else (if (is (App.Read.Json::at source offset) (UorXCore.Bits::bytes "'")) then (if (is (App.Read.Json::at source (offset + 1)) (UorXCore.Bits::bytes "'")) then (singleQuoted source (offset + (prim length (UorXCore.Bits::bytes "''") : Nat)) stop more (UorXFacets.Facets.Text::cat out (UorXCore.Bits::bytes "'"))) else (ctor Option.some [(Bytes * Nat)] (out, (offset + 1)))) else (singleQuoted source (offset + 1) stop more (UorXFacets.Facets.Text::cat out (UorXFacets.Facets.Text::byteOf (App.Read.Json::at source offset))))))),
+    | Nat.succ more => (if (stop <=? offset) then (ctor Option.none [(Bytes * Nat)]) else (if (is (App.Read.Json::at source offset) (UorXCore.Bits::bytes "'")) then (if (is (App.Read.Json::at source (offset + 1)) (UorXCore.Bits::bytes "'")) then (singleQuoted source (offset + (prim length (UorXCore.Bits::bytes "''") : Nat)) (offset + (prim length (UorXCore.Bits::bytes "''") : Nat)) stop more (cons (UorXCore.Bits::bytes "'") (cons (App.Read.Json::runOf source start offset) pieces))) else (ctor Option.some [(Bytes * Nat)] ((App.Read.Json::assemble (cons (App.Read.Json::runOf source start offset) pieces)), (offset + 1)))) else (singleQuoted source start (offset + 1) stop more pieces)))),
   recursive_argument: fuel,
   axioms: [Quot.sound, propext]
 }
@@ -153,7 +153,7 @@ definition{
   name: quoted,
   parameters: [source : Bytes, offset : Nat, stop : Nat],
   result: (Option (Bytes * Nat)),
-  body: (let byte : Nat := (App.Read.Json::at source offset); (if (is byte (UorXCore.Bits::bytes "'")) then (singleQuoted source (offset + 1) stop (prim subtract stop offset : Nat) 0x) else (if (is byte (UorXCore.Bits::bytes "\"")) then (match (App.Read.Json::readString source (offset + 1) (prim subtract stop offset : Nat) 0x)
+  body: (let byte : Nat := (App.Read.Json::at source offset); (if (is byte (UorXCore.Bits::bytes "'")) then (singleQuoted source (offset + 1) (offset + 1) stop (prim subtract stop offset : Nat) (nil Bytes)) else (if (is byte (UorXCore.Bits::bytes "\"")) then (match (App.Read.Json::readString source (offset + 1) (prim subtract stop offset : Nat))
       | Option.none => (ctor Option.none [(Bytes * Nat)])
       | Option.some scanned => (if (stop <? (second scanned)) then (ctor Option.none [(Bytes * Nat)]) else (ctor Option.some [(Bytes * Nat)] scanned))) else (ctor Option.none [(Bytes * Nat)])))),
   axioms: [Quot.sound, propext]

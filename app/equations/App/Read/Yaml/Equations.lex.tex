@@ -26,5 +26,11 @@ theorem{
   statement: (((App.Read.Yaml::read (UorXCore.Bits::bytes "a: &anchor 1\n")) = (ctor Option.none [App.Read.Json::Json])) /\ (((App.Read.Yaml::read (UorXCore.Bits::bytes "a:\n\tb: 1\n")) = (ctor Option.none [App.Read.Json::Json])) /\ (((App.Read.Yaml::read (UorXCore.Bits::bytes "a: {b: 1\n")) = (ctor Option.none [App.Read.Json::Json])) /\ (((App.Read.Yaml::read (UorXCore.Bits::bytes "a: 1\n  b: 2\n")) = (ctor Option.none [App.Read.Json::Json])) /\ (((App.Read.Yaml::read (UorXCore.Bits::bytes "a: b: c\n")) = (ctor Option.none [App.Read.Json::Json])) /\ ((App.Read.Yaml::read (UorXCore.Bits::bytes "a: 1\n---\nb: 2\n")) = (ctor Option.none [App.Read.Json::Json]))))))),
   proof: reflexivity{}
 }
+theorem{
+  name: reads_single_quoted_runs_and_doubled_quotes,
+  parameters: [],
+  statement: ((App.Read.Yaml::read (UorXCore.Bits::bytes "a: 'x''y''''z'\n")) = (ctor Option.some [App.Read.Json::Json] (ctor App.Read.Json::Json.object (cons ((UorXCore.Bits::bytes "a"), (ctor App.Read.Json::Json.text (UorXCore.Bits::bytes "x'y''z"))) (nil (Bytes * App.Read.Json::Json)))))),
+  proof: reflexivity{}
+}
 \end{semanticmodule}
 \end{lexlean}

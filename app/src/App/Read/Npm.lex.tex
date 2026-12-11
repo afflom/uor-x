@@ -45,11 +45,11 @@ definition{
 
 definition{
   name: base64From,
-  parameters: [value : Bytes, offset : Nat, fuel : Nat, out : Bytes],
-  result: Bytes,
+  parameters: [value : Bytes, offset : Nat, fuel : Nat],
+  result: (List Bytes),
   body: (match fuel
-    | Nat.zero => out
-    | Nat.succ more => (let a : Nat := (sextet (UorXFacets.Facets.Text::byteAt value offset)); (let b : Nat := (sextet (UorXFacets.Facets.Text::byteAt value (offset + 1))); (let c : Nat := (sextet (UorXFacets.Facets.Text::byteAt value (offset + 2))); (let d : Nat := (sextet (UorXFacets.Facets.Text::byteAt value (offset + 3))); (if ((a =? (sextetRange)) || (b =? (sextetRange))) then out else (let one : Bytes := (UorXFacets.Facets.Text::byteOf ((prim multiply a (quantum) : Nat) + (prim quotient b (split) 0 : Nat))); (if (c =? (sextetRange)) then (let ended : Bytes := (UorXFacets.Facets.Text::cat out one); ended) else (let two : Bytes := (UorXFacets.Facets.Text::byteOf ((prim multiply (prim remainder b (split) 0 : Nat) (split) : Nat) + (prim quotient c (quantum) 0 : Nat))); (if (d =? (sextetRange)) then (let ended : Bytes := (UorXFacets.Facets.Text::join (cons out (cons one (cons two (nil Bytes))))); ended) else (base64From value (offset + (quantum)) more (UorXFacets.Facets.Text::join (cons out (cons one (cons two (cons (UorXFacets.Facets.Text::byteOf ((prim multiply (prim remainder c (quantum) 0 : Nat) (sextetRange) : Nat) + d)) (nil Bytes))))))))))))))))),
+    | Nat.zero => (nil Bytes)
+    | Nat.succ more => (let a : Nat := (sextet (UorXFacets.Facets.Text::byteAt value offset)); (let b : Nat := (sextet (UorXFacets.Facets.Text::byteAt value (offset + 1))); (let c : Nat := (sextet (UorXFacets.Facets.Text::byteAt value (offset + 2))); (let d : Nat := (sextet (UorXFacets.Facets.Text::byteAt value (offset + 3))); (if ((a =? (sextetRange)) || (b =? (sextetRange))) then (nil Bytes) else (let one : Bytes := (UorXFacets.Facets.Text::byteOf ((prim multiply a (quantum) : Nat) + (prim quotient b (split) 0 : Nat))); (if (c =? (sextetRange)) then (cons one (nil Bytes)) else (let two : Bytes := (UorXFacets.Facets.Text::byteOf ((prim multiply (prim remainder b (split) 0 : Nat) (split) : Nat) + (prim quotient c (quantum) 0 : Nat))); (if (d =? (sextetRange)) then (cons one (cons two (nil Bytes))) else (cons one (cons two (cons (UorXFacets.Facets.Text::byteOf ((prim multiply (prim remainder c (quantum) 0 : Nat) (sextetRange) : Nat) + d)) (base64From value (offset + (quantum)) more)))))))))))))),
   recursive_argument: fuel,
   axioms: [Quot.sound, propext]
 }
@@ -58,7 +58,7 @@ definition{
   name: base64,
   parameters: [value : Bytes],
   result: Bytes,
-  body: (base64From value 0 ((prim quotient (prim length value : Nat) (quantum) 0 : Nat) + 1) 0x),
+  body: (UorXFacets.Facets.Text::join (base64From value 0 ((prim quotient (prim length value : Nat) (quantum) 0 : Nat) + 1))),
   axioms: [Quot.sound, propext]
 }
 

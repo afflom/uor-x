@@ -103,6 +103,10 @@ tree built from the sorted keys, the first entry of a key kept), so reading a lo
 key comparisons, not one scan of the lock per dependency. A Cargo.toml's licence is found the same way, by
 `name version`.
 
+A quoted string (JSON's, TOML's basic strings, YAML's single-quoted scalars) is read as the slices of its
+escape-free runs and its decoded escapes, joined once by `Facets.Text::join`, so no reader copies the text it
+has read so far once per byte.
+
 `App.Read.Yaml` reads the YAML 1.2 that pnpm and yarn write (js-yaml's block output): block mappings by
 indentation (spaces only, YAML 1.2 6.1), block sequences of scalars (also at their key's indentation), plain,
 single-quoted (`''` escapes a quote) and double-quoted scalars (the JSON subset of YAML's escapes), one-line flow

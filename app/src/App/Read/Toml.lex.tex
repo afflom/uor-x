@@ -101,17 +101,25 @@ definition{
 }
 
 definition{
-  name: readBasic,
-  parameters: [source : Bytes, offset : Nat, fuel : Nat, out : Bytes, close : Bytes],
+  name: basicFrom,
+  parameters: [source : Bytes, start : Nat, offset : Nat, fuel : Nat, pieces : (List Bytes), close : Bytes],
   result: (Option (Bytes * Nat)),
   body: (match fuel
     | Nat.zero => (ctor Option.none [(Bytes * Nat)])
-    | Nat.succ more => (let byte : Nat := (at source offset); (if (byte =? (UorXFacets.Facets.Text::noByte)) then (ctor Option.none [(Bytes * Nat)]) else (if (UorXFacets.Facets.Text::beginsAt source close offset) then (ctor Option.some [(Bytes * Nat)] (out, (offset + (prim length close : Nat)))) else (if (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "\\"))) then (let next : Nat := (at source (offset + 1)); (if (next =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "u"))) then (match (UorXFacets.Facets.Text::escapedPoint source offset (UorXFacets.Facets.Text::shortEscape))
+    | Nat.succ more => (let byte : Nat := (at source offset); (if (byte =? (UorXFacets.Facets.Text::noByte)) then (ctor Option.none [(Bytes * Nat)]) else (if (UorXFacets.Facets.Text::beginsAt source close offset) then (ctor Option.some [(Bytes * Nat)] ((App.Read.Json::assemble (cons (App.Read.Json::runOf source start offset) pieces)), (offset + (prim length close : Nat)))) else (if (byte =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "\\"))) then (let next : Nat := (at source (offset + 1)); (if (next =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "u"))) then (match (UorXFacets.Facets.Text::escapedPoint source offset (UorXFacets.Facets.Text::shortEscape))
       | Option.none => (ctor Option.none [(Bytes * Nat)])
-      | Option.some point => (readBasic source (offset + (prim length (UorXFacets.Facets.Text::shortEscape) : Nat)) more (UorXFacets.Facets.Text::cat out (UorXFacets.Facets.Text::utf8 point)) close)) else (if (next =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "U"))) then (match (UorXFacets.Facets.Text::escapedPoint source offset (UorXFacets.Facets.Text::longEscape))
+      | Option.some point => (basicFrom source (offset + (prim length (UorXFacets.Facets.Text::shortEscape) : Nat)) (offset + (prim length (UorXFacets.Facets.Text::shortEscape) : Nat)) more (cons (UorXFacets.Facets.Text::utf8 point) (cons (App.Read.Json::runOf source start offset) pieces)) close)) else (if (next =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "U"))) then (match (UorXFacets.Facets.Text::escapedPoint source offset (UorXFacets.Facets.Text::longEscape))
       | Option.none => (ctor Option.none [(Bytes * Nat)])
-      | Option.some point => (readBasic source (offset + (prim length (UorXFacets.Facets.Text::longEscape) : Nat)) more (UorXFacets.Facets.Text::cat out (UorXFacets.Facets.Text::utf8 point)) close)) else (if ((next =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "\n"))) || (next =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "\r")))) then (readBasic source (skipSpace source (offset + 1) (prim length source : Nat)) more out close) else (if (next =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "e"))) then (readBasic source (offset + (UorXFacets.Facets.Text::escapePrefix)) more (UorXFacets.Facets.Text::cat out (UorXCore.Bits::bytes "\u001b")) close) else (if ((prim length (App.Read.Json::simpleEscape next) : Nat) =? 0) then (ctor Option.none [(Bytes * Nat)]) else (readBasic source (offset + (UorXFacets.Facets.Text::escapePrefix)) more (UorXFacets.Facets.Text::cat out (App.Read.Json::simpleEscape next)) close))))))) else (readBasic source (offset + 1) more (UorXFacets.Facets.Text::cat out (UorXFacets.Facets.Text::byteOf byte)) close)))))),
+      | Option.some point => (basicFrom source (offset + (prim length (UorXFacets.Facets.Text::longEscape) : Nat)) (offset + (prim length (UorXFacets.Facets.Text::longEscape) : Nat)) more (cons (UorXFacets.Facets.Text::utf8 point) (cons (App.Read.Json::runOf source start offset) pieces)) close)) else (if ((next =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "\n"))) || (next =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "\r")))) then (basicFrom source (skipSpace source (offset + 1) (prim length source : Nat)) (skipSpace source (offset + 1) (prim length source : Nat)) more (cons (App.Read.Json::runOf source start offset) pieces) close) else (if (next =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "e"))) then (basicFrom source (offset + (UorXFacets.Facets.Text::escapePrefix)) (offset + (UorXFacets.Facets.Text::escapePrefix)) more (cons (UorXCore.Bits::bytes "\u001b") (cons (App.Read.Json::runOf source start offset) pieces)) close) else (if ((prim length (App.Read.Json::simpleEscape next) : Nat) =? 0) then (ctor Option.none [(Bytes * Nat)]) else (basicFrom source (offset + (UorXFacets.Facets.Text::escapePrefix)) (offset + (UorXFacets.Facets.Text::escapePrefix)) more (cons (App.Read.Json::simpleEscape next) (cons (App.Read.Json::runOf source start offset) pieces)) close))))))) else (basicFrom source start (offset + 1) more pieces close)))))),
   recursive_argument: fuel,
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: readBasic,
+  parameters: [source : Bytes, offset : Nat, fuel : Nat, close : Bytes],
+  result: (Option (Bytes * Nat)),
+  body: (basicFrom source offset offset fuel (nil Bytes) close),
   axioms: [Quot.sound, propext]
 }
 
@@ -119,9 +127,9 @@ definition{
   name: readText,
   parameters: [source : Bytes, offset : Nat],
   result: (Option (Bytes * Nat)),
-  body: (let size : Nat := (prim length source : Nat); (if (UorXFacets.Facets.Text::beginsAt source (UorXCore.Bits::bytes "\"\"\"") offset) then (readBasic source (trimNewline source (offset + (prim length (UorXCore.Bits::bytes "\"\"\"") : Nat))) size 0x (UorXCore.Bits::bytes "\"\"\"")) else (if (UorXFacets.Facets.Text::beginsAt source (UorXCore.Bits::bytes "'''") offset) then (match (literalEnd source (trimNewline source (offset + (prim length (UorXCore.Bits::bytes "'''") : Nat))) size (UorXCore.Bits::bytes "'''"))
+  body: (let size : Nat := (prim length source : Nat); (if (UorXFacets.Facets.Text::beginsAt source (UorXCore.Bits::bytes "\"\"\"") offset) then (readBasic source (trimNewline source (offset + (prim length (UorXCore.Bits::bytes "\"\"\"") : Nat))) size (UorXCore.Bits::bytes "\"\"\"")) else (if (UorXFacets.Facets.Text::beginsAt source (UorXCore.Bits::bytes "'''") offset) then (match (literalEnd source (trimNewline source (offset + (prim length (UorXCore.Bits::bytes "'''") : Nat))) size (UorXCore.Bits::bytes "'''"))
       | Option.none => (ctor Option.none [(Bytes * Nat)])
-      | Option.some close => (ctor Option.some [(Bytes * Nat)] ((UorXFacets.Facets.Text::piece source (trimNewline source (offset + (prim length (UorXCore.Bits::bytes "'''") : Nat))) (prim subtract close (trimNewline source (offset + (prim length (UorXCore.Bits::bytes "'''") : Nat))) : Nat)), (close + (prim length (UorXCore.Bits::bytes "'''") : Nat))))) else (if ((at source offset) =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "\""))) then (readBasic source (offset + 1) size 0x (UorXCore.Bits::bytes "\"")) else (if ((at source offset) =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "'"))) then (match (literalEnd source (offset + 1) size (UorXCore.Bits::bytes "'"))
+      | Option.some close => (ctor Option.some [(Bytes * Nat)] ((UorXFacets.Facets.Text::piece source (trimNewline source (offset + (prim length (UorXCore.Bits::bytes "'''") : Nat))) (prim subtract close (trimNewline source (offset + (prim length (UorXCore.Bits::bytes "'''") : Nat))) : Nat)), (close + (prim length (UorXCore.Bits::bytes "'''") : Nat))))) else (if ((at source offset) =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "\""))) then (readBasic source (offset + 1) size (UorXCore.Bits::bytes "\"")) else (if ((at source offset) =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "'"))) then (match (literalEnd source (offset + 1) size (UorXCore.Bits::bytes "'"))
       | Option.none => (ctor Option.none [(Bytes * Nat)])
       | Option.some close => (ctor Option.some [(Bytes * Nat)] ((UorXFacets.Facets.Text::piece source (offset + 1) (prim subtract close (offset + 1) : Nat)), (close + 1)))) else (ctor Option.none [(Bytes * Nat)])))))),
   axioms: [Quot.sound, propext]
