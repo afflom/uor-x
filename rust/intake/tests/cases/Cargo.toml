@@ -1,0 +1,15 @@
+# A no_std crate whose #[test]s reach the MIR constructs the lowering covers beyond rust/examples/shapes: loops over
+# slices, bounds checks, niche-encoded enums, trait objects, function pointers, closures, statics (mutable and with
+# pointers), repeated arrays, drops, floats, signed and shift overflow. tests/packages.rs runs it at width 1 and
+# compares each outcome with cargo test's.
+[workspace]
+
+[package]
+name = "lanes-cases"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+path = "src/lib.rs"

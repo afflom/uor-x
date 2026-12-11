@@ -93,6 +93,8 @@ struct Lowering<'p, 'a> {
     statements: Vec<Stmt>,
     /// Allocations the prologue made, freed at `Return`.
     frees: Vec<Reg>,
+    /// The register holding the instance's caller location, when it is `#[track_caller]`.
+    location: Option<Reg>,
 }
 
 /// Lower instance `id` into its reserved entry block and the blocks it adds.
@@ -135,6 +137,7 @@ pub fn lower_instance(p: &mut Package, id: InstanceId) {
         current: entry,
         statements: Vec::new(),
         frees: Vec::new(),
+        location: None,
     };
     l.prologue(inst);
     for (i, block) in body.blocks.iter().enumerate() {
@@ -239,7 +242,11 @@ impl<'p, 'a> Lowering<'p, 'a> {
             incoming.push((a, (reg..reg + count).collect()));
             reg += count;
         }
-        let _ = inst;
+        // A `#[track_caller]` instance's caller location follows its arguments (rustc's FnAbi).
+        if inst.caller_location {
+            self.location = Some(reg);
+            reg += 1;
+        }
         self.next = reg;
         self.homes = vec![Home::Reg(0); body.locals.len()];
         for (l, &ty) in body.locals.iter().enumerate() {
@@ -1235,9 +1242,9 @@ impl<'p, 'a> Lowering<'p, 'a> {
                 let unwind = self.unwind(*unwind);
                 self.finish(Term::Call { entry, args: vec![word(0u8), arg], result: r, next, unwind });
             }
-            ix::Terminator::Call { callee, args, rust_call, destination, target, unwind } => {
+            ix::Terminator::Call { callee, args, rust_call, destination, target, unwind, location } => {
                 self.reach("TerminatorKind::Call", lowered!(terminator));
-                self.call(callee, args, *rust_call, destination, *target, *unwind);
+                self.call(callee, args, *rust_call, destination, *target, *unwind, location.as_ref());
             }
             ix::Terminator::Assert { cond, expected, msg, target, unwind } => {
                 self.reach("TerminatorKind::Assert", lowered!(terminator));
@@ -1322,6 +1329,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
         destination: &ix::Place,
         target: Option<ix::BlockId>,
         unwind: ix::Unwind,
+        location: Option<&ix::CallerLocation>,
     ) {
         let intake = self.p.intake;
         let (dest_ty, _) = self.place_ty(destination);
@@ -1329,7 +1337,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
         if let ix::Callee::Instance(i) = callee {
             if let ix::InstanceKind::Intrinsic { name } = &intake.instances[*i].kind {
                 if intake.instances[*i].body.is_none() {
-                    self.intrinsic(name, args, destination, target);
+                    self.intrinsic(name, args, destination, target, location);
                     return;
                 }
                 self.reach(&format!("core::intrinsics::{name}"), lowered!(call));
@@ -1340,6 +1348,11 @@ impl<'p, 'a> Lowering<'p, 'a> {
             None => self.place(destination).ptr,
         };
         let (mut passed, temps) = self.arguments(args, rust_call);
+        if let ix::Callee::Instance(i) = callee {
+            if intake.instances[*i].caller_location {
+                passed.push(self.caller_location(location));
+            }
+        }
         let result = match (dest_scalar, self.register_place(destination)) {
             (Some(_), Some(r)) => r,
             _ => self.fresh(),
@@ -1404,14 +1417,53 @@ impl<'p, 'a> Lowering<'p, 'a> {
         Term::Dispatch { selector, candidates, args, result, next, unwind }
     }
 
+    /// The caller location a call passes (`&'static Location`): the instance's own, or a constant.
+    fn caller_location(&mut self, location: Option<&ix::CallerLocation>) -> Operand {
+        match location.expect("rustc gives a caller location for a call that passes one") {
+            ix::CallerLocation::Caller => Operand::Register(self.location.expect("a #[track_caller] instance")),
+            ix::CallerLocation::Constant(c) => {
+                let s = self.p.types.scalar(c.ty).expect("a location is a thin reference");
+                Operand::Constant(self.constant_value(c, s))
+            }
+        }
+    }
+
     /// An intrinsic without a fallback body, lowered to lane statements.
-    fn intrinsic(&mut self, name: &str, args: &[ix::Operand], destination: &ix::Place, target: Option<ix::BlockId>) {
+    fn intrinsic(
+        &mut self,
+        name: &str,
+        args: &[ix::Operand],
+        destination: &ix::Place,
+        target: Option<ix::BlockId>,
+        location: Option<&ix::CallerLocation>,
+    ) {
         let path = format!("core::intrinsics::{name}");
-        self.reach(&path, Reach::Blocked(format!("intrinsic {name} has no lowering yet")));
-        let _ = (args, destination);
+        let value = match name {
+            // `caller_location()`: the location the call passes, as rustc's codegen computes it.
+            "caller_location" => self.caller_location(location),
+            _ => {
+                self.reach(&path, Reach::Blocked(format!("intrinsic {name} ({} arguments) has no lowering yet", args.len())));
+                self.finish(Term::Unreachable);
+                return;
+            }
+        };
+        self.reach(&path, lowered!(intrinsic));
+        self.set_scalar(destination, value);
         let term = self.target(target);
-        let _ = term;
-        self.finish(Term::Unreachable);
+        self.finish(term);
+    }
+
+    /// Write a register value to a place whose type lives in a register.
+    fn set_scalar(&mut self, place: &ix::Place, value: Operand) {
+        match self.register_place(place) {
+            Some(r) => self.mov(r, value),
+            None => {
+                let (ty, _) = self.place_ty(place);
+                let s = self.p.types.scalar(ty).expect("a register value");
+                let at = self.place(place);
+                self.emit(Stmt::Store(s, at.ptr, value));
+            }
+        }
     }
 }
 

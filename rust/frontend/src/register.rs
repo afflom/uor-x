@@ -112,6 +112,10 @@ const LOWER_TERMINATOR: &str = "uorx_intake::lower::body::terminator";
 const LOWER_ASSIGN: &str = "uorx_intake::lower::body::assign";
 const LOWER_OPERAND_KIND: &str = "uorx_intake::lower::body::operand_kind";
 const LOWER_PLACE: &str = "uorx_intake::lower::body::place";
+/// An intrinsic with a fallback body: the call of its body (rustc's own MIR for it).
+const LOWER_CALL: &str = "uorx_intake::lower::body::call";
+/// An intrinsic without one: its lane statements.
+const LOWER_INTRINSIC: &str = "uorx_intake::lower::body::intrinsic";
 
 /// A row of the register.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -550,12 +554,12 @@ fn intrinsic(k: Intrinsic) -> Status {
         K::abort => Status::Open,
         K::unreachable => Status::Open,
         K::assume => Status::Open,
-        K::cold_path => Status::Open,
+        K::cold_path => Status::Lowered(LOWER_CALL),
         K::select_unpredictable => Status::Open,
         K::assert_inhabited => Status::Open,
         K::assert_zero_valid => Status::Open,
         K::assert_mem_uninitialized_valid => Status::Open,
-        K::caller_location => Status::Open,
+        K::caller_location => Status::Lowered(LOWER_INTRINSIC),
         K::forget => Status::Open,
         K::transmute => Status::Open,
         K::transmute_unchecked => Status::Open,

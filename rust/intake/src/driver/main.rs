@@ -66,7 +66,7 @@ fn intake(tcx: TyCtxt<'_>, out: &std::path::Path, test: bool) -> ControlFlow<Str
         overflow_checks: tcx.sess.overflow_checks(),
     };
     let entries = collect::entries(test);
-    let intake = collect::Collector::new().collect(krate.clone(), entries, checks);
+    let intake = collect::Collector::new(tcx).collect(krate.clone(), entries, checks);
     let kind = if test { "test" } else { "bin" };
     let path = out.join(format!("{krate}.{kind}.intake.json"));
     let written = std::fs::create_dir_all(out)

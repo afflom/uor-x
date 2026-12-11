@@ -9,12 +9,12 @@ Every construct a Rust package's MIR can contain at toolchain 1.97.1, each with 
 | Source | open | not applicable | lowered | total |
 |---|---:|---:|---:|---:|
 | `rustc_middle::mir` | 10 | 5 | 103 | 118 |
-| `core::intrinsics` | 225 | 0 | 0 | 225 |
+| `core::intrinsics` | 223 | 0 | 2 | 225 |
 | `core::intrinsics::gpu` | 2 | 0 | 0 | 2 |
 | `core::intrinsics::simd` | 75 | 0 | 0 | 75 |
 | `core::intrinsics::simd::scalable` | 5 | 0 | 0 | 5 |
 | `rustc_hir::LangItem` | 214 | 0 | 0 | 214 |
-| **total** | **531** | **5** | **103** | **639** |
+| **total** | **529** | **5** | **105** | **639** |
 
 ## Constructs
 
@@ -164,12 +164,12 @@ Every construct a Rust package's MIR can contain at toolchain 1.97.1, each with 
 | `core::intrinsics::abort` | `core::intrinsics` | open |  |
 | `core::intrinsics::unreachable` | `core::intrinsics` | open |  |
 | `core::intrinsics::assume` | `core::intrinsics` | open |  |
-| `core::intrinsics::cold_path` | `core::intrinsics` | open |  |
+| `core::intrinsics::cold_path` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
 | `core::intrinsics::select_unpredictable` | `core::intrinsics` | open |  |
 | `core::intrinsics::assert_inhabited` | `core::intrinsics` | open |  |
 | `core::intrinsics::assert_zero_valid` | `core::intrinsics` | open |  |
 | `core::intrinsics::assert_mem_uninitialized_valid` | `core::intrinsics` | open |  |
-| `core::intrinsics::caller_location` | `core::intrinsics` | open |  |
+| `core::intrinsics::caller_location` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
 | `core::intrinsics::forget` | `core::intrinsics` | open |  |
 | `core::intrinsics::transmute` | `core::intrinsics` | open |  |
 | `core::intrinsics::transmute_unchecked` | `core::intrinsics` | open |  |

@@ -79,6 +79,9 @@ pub struct Instance {
     /// The argument types the instance's ABI takes (`Instance::fn_abi`, rust-call arguments untupled).
     pub abi_args: Vec<TypeId>,
     pub abi_ret: TypeId,
+    /// `#[track_caller]` (`InstanceKind::requires_caller_location`): the instance takes its caller's
+    /// `&'static core::panic::Location` as one more argument after its body's arguments (the last of `abi_args`).
+    pub caller_location: bool,
     pub body: Option<Body>,
 }
 
@@ -314,9 +317,22 @@ pub enum Terminator {
         destination: Place,
         target: Option<BlockId>,
         unwind: Unwind,
+        /// The caller location the call passes, when its callee takes one (`Instance::caller_location`) or is the
+        /// `caller_location` intrinsic (whose value it is): as rustc's codegen computes it
+        /// (`mir::Body::caller_location_span`).
+        location: Option<CallerLocation>,
     },
     Assert { cond: Operand, expected: bool, msg: AssertMessage, target: BlockId, unwind: Unwind },
     InlineAsm { target: Option<BlockId>, unwind: Unwind },
+}
+
+/// A call's caller location (`&'static core::panic::Location`).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum CallerLocation {
+    /// The calling instance's own caller location, forwarded: the call is in a `#[track_caller]` body.
+    Caller,
+    /// A constant location: the call's span (`TyCtxt::span_as_caller_location`), as a pointer constant.
+    Constant(Constant),
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

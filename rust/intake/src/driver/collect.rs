@@ -17,12 +17,16 @@ use rustc_public::ty::{
     AdtKind, Allocation, ClosureKind, ConstantKind, GenericArgKind, MirConst, RigidTy, Ty, TyConstKind, TyKind,
 };
 use rustc_public::{CrateDef, CrateItem, ItemKind};
+use rustc_middle::ty::TyCtxt;
+use rustc_public::rustc_internal;
 use rustc_public_bridge::IndexedVal;
 
 use uorx_intake::intake as ix;
 
 /// The intake under construction: each table filled as the walk reaches its rows.
-pub struct Collector {
+pub struct Collector<'tcx> {
+    /// rustc's context, for what rustc_public does not give: caller locations (`#[track_caller]`).
+    tcx: TyCtxt<'tcx>,
     types: Vec<Option<ix::Type>>,
     type_ids: HashMap<Ty, ix::TypeId>,
     instances: Vec<Option<ix::Instance>>,
@@ -34,9 +38,10 @@ pub struct Collector {
     machine: MachineInfo,
 }
 
-impl Collector {
-    pub fn new() -> Self {
+impl<'tcx> Collector<'tcx> {
+    pub fn new(tcx: TyCtxt<'tcx>) -> Self {
         Collector {
+            tcx,
             types: Vec::new(),
             type_ids: HashMap::new(),
             instances: Vec::new(),
@@ -107,8 +112,9 @@ impl Collector {
         let body = match instance.kind {
             InstanceKind::Virtual { .. } => None,
             _ if foreign || !instance.has_body() => None,
-            _ => instance.body().map(|b| self.body(&b)),
+            _ => instance.body().map(|b| self.body(&b, instance)),
         };
+        let caller_location = rustc_internal::internal(self.tcx, instance).def.requires_caller_location(self.tcx);
         ix::Instance {
             name: instance.name(),
             symbol: instance.mangled_name(),
@@ -116,20 +122,23 @@ impl Collector {
             foreign,
             abi_args,
             abi_ret,
+            caller_location,
             body,
         }
     }
 
     // ---- bodies ----
 
-    fn body(&mut self, body: &mir::Body) -> ix::Body {
+    /// The body of `instance` (`Instance::body`).
+    fn body(&mut self, body: &mir::Body, instance: Instance) -> ix::Body {
         let locals: Vec<ix::TypeId> = body.locals().iter().map(|l| self.ty(l.ty)).collect();
         let blocks = body
             .blocks
             .iter()
-            .map(|b| ix::Block {
+            .enumerate()
+            .map(|(i, b)| ix::Block {
                 statements: b.statements.iter().map(|s| self.statement(&s.kind, body)).collect(),
-                terminator: self.terminator(&b.terminator.kind, body),
+                terminator: self.terminator(&b.terminator.kind, body, (instance, i)),
             })
             .collect();
         ix::Body { locals, arg_count: body.arg_locals().len(), spread_arg: body.spread_arg(), blocks }
@@ -331,7 +340,8 @@ impl Collector {
         }
     }
 
-    fn terminator(&mut self, kind: &mir::TerminatorKind, body: &mir::Body) -> ix::Terminator {
+    /// A terminator of `body`, the terminator of block `at.1` of instance `at.0`.
+    fn terminator(&mut self, kind: &mir::TerminatorKind, body: &mir::Body, at: (Instance, usize)) -> ix::Terminator {
         use mir::TerminatorKind as T;
         match kind {
             T::Goto { target } => ix::Terminator::Goto(*target),
@@ -356,10 +366,17 @@ impl Collector {
                     .kind()
                     .fn_sig()
                     .is_some_and(|sig| matches!(sig.value.abi, rustc_public::ty::Abi::RustCall));
+                let mut location = None;
                 let callee = match fty.kind().fn_def() {
                     Some((def, gargs)) => {
                         let gargs = gargs.clone();
                         let instance = Instance::resolve(def, &gargs).expect("a monomorphic call resolves");
+                        let internal = rustc_internal::internal(self.tcx, instance);
+                        if internal.def.requires_caller_location(self.tcx)
+                            || instance.intrinsic_name().as_deref() == Some("caller_location")
+                        {
+                            location = Some(self.caller_location(at));
+                        }
                         ix::Callee::Instance(self.instance(instance))
                     }
                     None => ix::Callee::Pointer(self.operand(func)),
@@ -371,6 +388,7 @@ impl Collector {
                     destination: self.place(destination),
                     target: *target,
                     unwind: unwind_of(unwind),
+                    location,
                 }
             }
             T::Assert { cond, expected, msg, target, unwind } => ix::Terminator::Assert {
@@ -386,6 +404,26 @@ impl Collector {
             T::InlineAsm { destination, unwind, .. } => {
                 ix::Terminator::InlineAsm { target: *destination, unwind: unwind_of(unwind) }
             }
+        }
+    }
+
+    /// The caller location the terminator of block `at.1` of instance `at.0` passes, as rustc's codegen computes it
+    /// (`rustc_codegen_ssa`'s `get_caller_location`): through the scopes MIR inlining left, to the instance's own
+    /// caller location when it is `#[track_caller]`, else the span's constant `Location`.
+    fn caller_location(&mut self, (instance, block): (Instance, usize)) -> ix::CallerLocation {
+        let tcx = self.tcx;
+        let internal = rustc_internal::internal(tcx, instance);
+        // The blocks of `Instance::body` are those of rustc's `instance_mir` (rustc_public_bridge's BodyBuilder).
+        let mir = tcx.instance_mir(internal.def);
+        let source_info = mir.basic_blocks[rustc_middle::mir::BasicBlock::from_usize(block)].terminator().source_info;
+        let own = internal.def.requires_caller_location(tcx).then_some(None);
+        let constant = mir.caller_location_span(source_info, own, tcx, |span| {
+            let value = tcx.span_as_caller_location(span);
+            Some(rustc_middle::mir::Const::from_value(value, tcx.caller_location_ty()))
+        });
+        match constant {
+            None => ix::CallerLocation::Caller,
+            Some(c) => ix::CallerLocation::Constant(self.constant(&rustc_internal::stable(c))),
         }
     }
 

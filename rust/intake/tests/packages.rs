@@ -1,7 +1,8 @@
 //! The intake and its lowering on the committed test packages (docs/completeness.md C3, C1).
 //!
-//! For each package: cargo builds its tests with `uorx-intake` as the workspace wrapper (every crate with
-//! `-Zalways-encode-mir`), and runs them with libtest's JSON output for the outcome cargo gives; the intake is
+//! For each package: cargo builds its tests with `uorx-intake` as the workspace wrapper, the standard library built
+//! with them (`-Zbuild-std` for the host's target) and every crate with `-Zalways-encode-mir`, so every library
+//! function a test reaches has MIR (C4); and runs them with libtest's JSON output for the outcome cargo gives; the intake is
 //! lowered, and
 //!
 //! * every register row a lowered construct reached must be lowered in the register (`rust/frontend/src/register.rs`)
@@ -39,6 +40,14 @@ struct Built {
     outcomes: BTreeMap<String, String>,
 }
 
+/// The host's target tuple, as rustc prints it: `-Zbuild-std` needs an explicit target.
+fn host_tuple() -> String {
+    let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".into());
+    let out = Command::new(rustc).args(["--print", "host-tuple"]).output().expect("rustc runs");
+    assert!(out.status.success(), "rustc --print host-tuple: {}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8(out.stdout).expect("a UTF-8 tuple").trim().to_string()
+}
+
 fn build(p: &Package) -> Built {
     let work = Path::new(env!("CARGO_TARGET_TMPDIR")).join(p.name);
     let _ = std::fs::remove_dir_all(&work);
@@ -46,7 +55,9 @@ fn build(p: &Package) -> Built {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     let mut cmd = Command::new(&cargo);
     cmd.current_dir(&p.dir)
-        .args(["test", "--no-run", "--message-format", "json", "--target-dir"])
+        .args(["test", "--no-run", "--message-format", "json", "-Zbuild-std", "--target"])
+        .arg(host_tuple())
+        .arg("--target-dir")
         .arg(work.join("target"))
         .env("RUSTFLAGS", "-Zalways-encode-mir")
         .env("RUSTC_BOOTSTRAP", "1")
@@ -177,3 +188,8 @@ fn accept() {
     check(Package { name: "accept", dir: rust_dir().join("fixtures/inputs/accept"), package: None });
 }
 
+
+#[test]
+fn cases() {
+    check(Package { name: "cases", dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/cases"), package: None });
+}
