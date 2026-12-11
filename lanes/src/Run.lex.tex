@@ -5,6 +5,7 @@
 \importmodule{Rule}
 \importmodule{Ops}
 \importmodule{Lane}
+\importmodule{UorXBlocks.Tree}
 \title{-}
 \begin{semanticmodule}
 inductive{
@@ -326,12 +327,32 @@ definition{
 }
 
 definition{
+  name: doubled,
+  parameters: [count : Nat],
+  result: Nat,
+  body: (match count
+    | Nat.zero => 0
+    | Nat.succ fewer => (((doubled fewer) + 1) + 1)),
+  recursive_argument: count
+}
+
+definition{
+  name: breadth,
+  parameters: [depth : Nat],
+  result: Nat,
+  body: (match depth
+    | Nat.zero => 1
+    | Nat.succ fewer => ((breadth fewer) + (breadth fewer))),
+  recursive_argument: depth
+}
+
+definition{
   name: height,
   parameters: [count : Nat],
   result: Nat,
   body: (match count
     | Nat.zero => 0
-    | Nat.succ fewer => (if ((UorXCore.Bits::pow2 (height fewer)) <? (fewer + 1)) then ((height fewer) + 1) else (height fewer))),
+    | Nat.succ fewer => (if ((breadth (height fewer)) <? (fewer + 1)) then ((height fewer) + 1) else (height fewer))),
   recursive_argument: count
 }
 
@@ -1225,26 +1246,6 @@ theorem{
 }
 
 definition{
-  name: doubled,
-  parameters: [count : Nat],
-  result: Nat,
-  body: (match count
-    | Nat.zero => 0
-    | Nat.succ fewer => (((doubled fewer) + 1) + 1)),
-  recursive_argument: count
-}
-
-definition{
-  name: breadth,
-  parameters: [depth : Nat],
-  result: Nat,
-  body: (match depth
-    | Nat.zero => 1
-    | Nat.succ fewer => (doubled (breadth fewer))),
-  recursive_argument: depth
-}
-
-definition{
   name: takeCells,
   parameters: [count : Nat, cells : (List Rule::Cell)],
   result: (List Rule::Cell),
@@ -1286,11 +1287,11 @@ definition{
   name: merge,
   parameters: [combine : Combine, left : (Option Rule::Cell), right : (Option Rule::Cell)],
   result: (Option Rule::Cell),
-  body: (match left
-    | Option.none => right
-    | Option.some a => (match right
-      | Option.none => left
-      | Option.some b => (ctor Option.some [Rule::Cell] (combineCells combine a b))))
+  body: (match right
+    | Option.none => left
+    | Option.some b => (match left
+      | Option.none => right
+      | Option.some a => (ctor Option.some [Rule::Cell] (combineCells combine a b))))
 }
 
 definition{
@@ -1303,6 +1304,28 @@ definition{
       | List.cons head rest => (ctor Option.some [Rule::Cell] head))
     | Nat.succ fewer => (merge combine (tree combine fewer (takeCells (breadth fewer) cells)) (tree combine fewer (dropCells (breadth fewer) cells)))),
   recursive_argument: depth
+}
+
+theorem{
+  name: doubledSum,
+  parameters: [count : Nat],
+  statement: ((doubled count) = (count + count)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [doubled]}, binders: [], constructor: zero},
+      {proof: linear_arithmetic{definitions: [doubled]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    scrutinee: count
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: breadthDoubled,
+  parameters: [depth : Nat],
+  statement: ((breadth (depth + 1)) = (doubled (breadth depth))),
+  proof: simplify{definitions: [breadth, doubledSum]},
+  axioms: [Quot.sound, propext]
 }
 
 theorem{
@@ -1469,12 +1492,12 @@ theorem{
     ],
     scrutinee: cells
   }, binders: [], constructor: zero},
-      {proof: simplify{definitions: [breadth, dropPairs, hypothesis, takePairs, tree]}, binders: [fewer, hypothesis], constructor: succ}
+      {proof: simplify{definitions: [breadthDoubled, dropPairs, hypothesis, takePairs, tree]}, binders: [fewer, hypothesis], constructor: succ}
     ],
     generalizing: [cells],
     scrutinee: depth
   },
-  axioms: [propext]
+  axioms: [Quot.sound, propext]
 }
 
 theorem{
@@ -1489,7 +1512,7 @@ theorem{
     generalizing: [cells],
     scrutinee: depth
   },
-  axioms: [propext]
+  axioms: [Quot.sound, propext]
 }
 
 theorem{
@@ -1497,7 +1520,345 @@ theorem{
   parameters: [channels : (List (List Rule::Cell)), extra : Nat, combine : Combine, cells : (List Rule::Cell)],
   statement: ((tree combine 0 (treeColumn channels extra combine cells)) = (tree combine (height (Lane::cellCount cells)) cells)),
   proof: simplify{definitions: [reducedTree, treeColumn]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: breadthIte,
+  parameters: [c : Bool, count : Nat],
+  statement: ((breadth (if c then (count + 1) else count)) = (if c then ((breadth count) + (breadth count)) else (breadth count))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: c
+  }
+}
+
+theorem{
+  name: breadthPredIte,
+  parameters: [c : Bool, count : Nat],
+  statement: ((breadth (prim subtract (if c then (count + 1) else count) 1 : Nat)) = (if c then (breadth count) else (breadth (prim subtract count 1 : Nat)))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: c
+  }
+}
+
+definition{
+  name: reach,
+  parameters: [count : Nat],
+  result: Nat,
+  body: (match count
+    | Nat.zero => 1
+    | Nat.succ fewer => (if ((reach fewer) <? (fewer + 1)) then ((reach fewer) + (reach fewer)) else (reach fewer))),
+  recursive_argument: count
+}
+
+definition{
+  name: halfAfter,
+  parameters: [count : Nat],
+  result: Nat,
+  body: (match count
+    | Nat.zero => 1
+    | Nat.succ fewer => (if ((reach (fewer + 1)) <? ((fewer + 1) + 1)) then (reach (fewer + 1)) else (halfAfter fewer))),
+  recursive_argument: count
+}
+
+definition{
+  name: childDepth,
+  parameters: [count : Nat],
+  result: Nat,
+  body: (prim subtract (height count) 1 : Nat)
+}
+
+theorem{
+  name: heightStep,
+  parameters: [count : Nat],
+  statement: ((height ((count + 1) + 1)) = (if ((breadth (height (count + 1))) <? ((count + 1) + 1)) then ((height (count + 1)) + 1) else (height (count + 1)))),
+  proof: simplify{definitions: [height]},
   axioms: [propext]
+}
+
+theorem{
+  name: reachIsBreadth,
+  parameters: [count : Nat],
+  statement: ((breadth (height count)) = (reach count)),
+  proof: induction{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [breadthIte, height, hypothesis, reach]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    scrutinee: count
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: breadthHalf,
+  parameters: [count : Nat],
+  statement: ((breadth (prim subtract (height (count + 1)) 1 : Nat)) = (halfAfter count)),
+  proof: induction{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [breadthPredIte, halfAfter, heightStep, hypothesis, reachIsBreadth]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    scrutinee: count
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: heightShape,
+  parameters: [count : Nat],
+  statement: (((2 <= count) -> (1 <= (height count))) /\ ((count <= 1) -> ((breadth (height count)) = 1))),
+  proof: induction{
+    branches: [
+      {proof: decide{}, binders: [], constructor: zero},
+      {proof: linear_arithmetic{definitions: [breadth, height]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    scrutinee: count
+  },
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: largestShape,
+  parameters: [count : Nat],
+  statement: (((count = 0) -> ((reach count) = 1)) /\ (((count = 0) -> ((halfAfter count) = 1)) /\ (((count = 0) -> ((UorXBlocks.Tree::largestPow2AtMost count) = 0)) /\ ((count <= (reach count)) /\ (((1 <= count) -> ((reach count) < (count + count))) /\ (((1 <= count) -> ((UorXBlocks.Tree::largestPow2AtMost count) <= count)) /\ (((1 <= count) -> (count < ((UorXBlocks.Tree::largestPow2AtMost count) + (UorXBlocks.Tree::largestPow2AtMost count)))) /\ (((1 <= count) -> (((UorXBlocks.Tree::largestPow2AtMost count) = count) -> ((reach count) = count))) /\ (((1 <= count) -> (((UorXBlocks.Tree::largestPow2AtMost count) < count) -> ((reach count) = ((UorXBlocks.Tree::largestPow2AtMost count) + (UorXBlocks.Tree::largestPow2AtMost count))))) /\ ((1 <= count) -> ((UorXBlocks.Tree::largestPow2AtMost count) = (halfAfter count)))))))))))),
+  proof: induction{
+    branches: [
+      {proof: decide{}, binders: [], constructor: zero},
+      {proof: linear_arithmetic{definitions: [UorXBlocks.Tree::largestPow2AtMost, halfAfter, reach]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    scrutinee: count
+  },
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: oneLe,
+  parameters: [count : Nat],
+  statement: (1 <= (count + 1)),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: twoLe,
+  parameters: [count : Nat],
+  statement: (2 <= ((count + 1) + 1)),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: subOne,
+  parameters: [count : Nat],
+  statement: ((prim subtract (count + 1) 1 : Nat) = count),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: subAddOne,
+  parameters: [count : Nat],
+  statement: ((1 <= count) -> (((prim subtract count 1 : Nat) + 1) = count)),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: heightChild,
+  parameters: [count : Nat],
+  statement: ((height ((count + 1) + 1)) = ((childDepth ((count + 1) + 1)) + 1)),
+  proof: simplify{definitions: [childDepth, heightShape, subAddOne, twoLe]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: breadthChild,
+  parameters: [count : Nat],
+  statement: ((breadth (childDepth ((count + 1) + 1))) = (halfAfter (count + 1))),
+  proof: simplify{definitions: [breadthHalf, childDepth]},
+  axioms: [propext]
+}
+
+theorem{
+  name: treeIsLeftSizeSplit,
+  parameters: [combine : Combine, a : Rule::Cell, b : Rule::Cell, more : (List Rule::Cell)],
+  statement: ((tree combine (height (Lane::cellCount (cons a (cons b more)))) (cons a (cons b more))) = (merge combine (tree combine (childDepth (Lane::cellCount (cons a (cons b more)))) (takeCells (UorXBlocks.Tree::leftSize (Lane::cellCount (cons a (cons b more)))) (cons a (cons b more)))) (tree combine (childDepth (Lane::cellCount (cons a (cons b more)))) (dropCells (UorXBlocks.Tree::leftSize (Lane::cellCount (cons a (cons b more)))) (cons a (cons b more)))))),
+  proof: simplify{definitions: [breadthChild, heightChild, largestShape, oneLe, subOne, tree, Lane::cellCount, UorXBlocks.Tree::leftSize]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: plus,
+  parameters: [count : Nat, other : Nat],
+  result: Nat,
+  body: (match count
+    | Nat.zero => other
+    | Nat.succ fewer => ((plus fewer other) + 1)),
+  recursive_argument: count
+}
+
+theorem{
+  name: plusSucc,
+  parameters: [count : Nat, other : Nat],
+  statement: ((plus count (other + 1)) = ((plus count other) + 1)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [plus]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [hypothesis, plus]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    scrutinee: count
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: doubledPlus,
+  parameters: [count : Nat],
+  statement: ((doubled count) = (plus count count)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [doubled, plus]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [doubled, hypothesis, plus, plusSucc]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    scrutinee: count
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: takeTake,
+  parameters: [count : Nat, other : Nat, cells : (List Rule::Cell)],
+  statement: ((takeCells count (takeCells (plus count other) cells)) = (takeCells count cells)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [takeCells]}, binders: [], constructor: zero},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [plus, takeCells]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [hypothesis, plus, takeCells]}, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: count
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: dropTake,
+  parameters: [count : Nat, other : Nat, cells : (List Rule::Cell)],
+  statement: ((dropCells count (takeCells (plus count other) cells)) = (takeCells other (dropCells count cells))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [dropCells, plus]}, binders: [], constructor: zero},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [dropCells, plus, takeNil]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [dropCells, hypothesis, plus, takeCells]}, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: count
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: takeTwice,
+  parameters: [count : Nat, cells : (List Rule::Cell)],
+  statement: ((takeCells count (takeCells count cells)) = (takeCells count cells)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [takeCells]}, binders: [], constructor: zero},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [takeCells]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [hypothesis, takeCells]}, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: count
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: dropAll,
+  parameters: [count : Nat, cells : (List Rule::Cell)],
+  statement: ((dropCells count (takeCells count cells)) = (nil Rule::Cell)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [dropCells, takeCells]}, binders: [], constructor: zero},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [dropCells, takeCells]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [dropCells, hypothesis, takeCells]}, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: count
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: treeNil,
+  parameters: [combine : Combine, depth : Nat],
+  statement: ((tree combine depth (nil Rule::Cell)) = (ctor Option.none [Rule::Cell])),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [tree]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [dropNil, hypothesis, merge, takeNil, tree]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    scrutinee: depth
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: treeTakes,
+  parameters: [combine : Combine, depth : Nat, cells : (List Rule::Cell)],
+  statement: ((tree combine depth (takeCells (breadth depth) cells)) = (tree combine depth cells)),
+  proof: induction{
+    branches: [
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [breadth, takeCells]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [breadth, takeCells, tree]}, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }, binders: [], constructor: zero},
+      {proof: simplify{definitions: [breadthDoubled, doubledPlus, dropTake, hypothesis, takeTake, tree]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: depth
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: treePads,
+  parameters: [combine : Combine, depth : Nat, cells : (List Rule::Cell)],
+  statement: ((tree combine (depth + 1) (takeCells (breadth depth) cells)) = (tree combine depth cells)),
+  proof: simplify{definitions: [dropAll, merge, takeTwice, tree, treeNil, treeTakes]},
+  axioms: [Quot.sound, propext]
 }
 
 \end{semanticmodule}

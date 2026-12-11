@@ -93,7 +93,10 @@ from the right).
   (`Work.idle`) and produce nothing. Within a chunk a kernel step runs block-major: each block applies, under
   the mask "this lane was at this block when the sweep began", to every lane of the chunk.
 * Trees: each level pairs neighbours (the odd last element is carried up), each level strip-mined; this is
-  BLAKE3's left-balanced tree. Scans use the perfect levels.
+  BLAKE3's left-balanced tree. Scans use the perfect levels. Kernel-verified: `treeColumnIsTree` (the
+  level-by-level reduction is `tree combine (height n)`, which splits at 2^(depth-1)), `treeIsLeftSizeSplit`
+  (for two or more cells that split is `UorXBlocks.Tree::leftSize n`, each side at depth `height n - 1`) and
+  `treePads` (a deeper tree over fewer cells is the same tree), so the shape is BLAKE3's at every node.
 * Theorems: `interchange` (block-major sweep = lane-major), `chunkIsPerform`, `stripIsPerform` (any chunk size
   with masked tails = one work item at a time), `stripAtWidthFree`, the per-leaf lemmas, `widthFree` and
   `runWidthFree`: `eval extra rule mask channels = eval 0 rule mask channels` for every rule.
@@ -107,5 +110,5 @@ count never changes bits.
 
 ## Imports and owners
 
-lanes imports `UorXCore` (Bits, Float, and Syntax's `Signed` until X1 splits core). blocks owns the canonical
+lanes imports `UorXCore` (Bits, Float, and Syntax's `Signed` until X1 splits core) and `UorXBlocks.Tree`. blocks owns the canonical
 content form and BLAKE3's tree shape (`UorXBlocks.Tree.leftSize`); lanes defines the reduction fold.

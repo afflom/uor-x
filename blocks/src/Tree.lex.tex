@@ -9,9 +9,7 @@ definition{
   result: Nat,
   body: (match m
     | Nat.zero => 0
-    | Nat.succ before => (match before
-      | Nat.zero => 1
-      | Nat.succ earlier => (let below : Nat := (largestPow2AtMost before); (if ((below + below) =? (before + 1)) then (before + 1) else below)))),
+    | Nat.succ before => (let below : Nat := (largestPow2AtMost before); (if ((below + below) <=? (before + 1)) then (before + 1) else below))),
   recursive_argument: m
 }
 
