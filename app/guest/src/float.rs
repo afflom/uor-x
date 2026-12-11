@@ -1,4 +1,4 @@
-//! uor-x's jets of core's IEEE binary arithmetic (core/src/Float.lex.tex, app/host/program.mjs JETS): floatAdd,
+//! uor-x's jets of base's IEEE binary arithmetic (base/src/Float.lex.tex, app/host/program.mjs JETS): floatAdd,
 //! floatSub, floatMul, floatDiv, floatRound, the comparisons floatLt, floatLe and floatEq with floatIsNan,
 //! floatNegative and floatKey, and the format's constants and fields that other definitions call on every number.
 //!

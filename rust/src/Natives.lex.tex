@@ -5,6 +5,7 @@
 \importmodule{Mir}
 \importmodule{UorXCore.Eval}
 \importmodule{UorXCore.Syntax}
+\importmodule{UorXBase.Bits}
 \title{-}
 \begin{semanticmodule}
 definition{
@@ -225,7 +226,7 @@ definition{
   name: panicValue,
   parameters: [kind : Mir::AssertKind],
   result: UorXCore.Syntax::Value,
-  body: (ctor UorXCore.Syntax::Value.adt (kindName kind) (record UorXCore.Syntax::Signed {negative := false, magnitude := 0}) (nil UorXCore.Syntax::Value))
+  body: (ctor UorXCore.Syntax::Value.adt (kindName kind) (record UorXBase.Bits::Signed {negative := false, magnitude := 0}) (nil UorXCore.Syntax::Value))
 }
 
 definition{

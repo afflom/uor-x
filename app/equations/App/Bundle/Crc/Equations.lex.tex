@@ -2,13 +2,13 @@
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{App.Bundle.Crc}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \title{-}
 \begin{semanticmodule}
 theorem{
   name: crc_of_iend_is_the_standard_value,
   parameters: [],
-  statement: ((App.Bundle.Crc::crc32 (UorXCore.Bits::bytes "IEND")) = 0x826042ae),
+  statement: ((App.Bundle.Crc::crc32 (UorXBase.Bits::bytes "IEND")) = 0x826042ae),
   proof: reflexivity{}
 }
 

@@ -18,6 +18,9 @@ from project import GLOSSARIES, TITLE  # noqa: E402  (the frame every uor-x modu
 from project import string_literal as string  # noqa: E402,F401  (a LexLean string literal of a text)
 
 CORE = "UorXCore.Syntax::"
+# base's Bits, and its Signed: the discriminant of core's Value.adt
+BITS = "UorXBase.Bits::"
+SIGNED = BITS + "Signed"
 JS = "Js.Syntax::"
 
 _fresh = [0]
@@ -113,7 +116,7 @@ def none(typ):
 
 
 def name_switch(key, cases, otherwise):
-    """the term `cases` gives the name whose UTF-8 (UorXCore.Bits::bytes) is
+    """the term `cases` gives the name whose UTF-8 (UorXBase.Bits::bytes) is
     `key`, else `otherwise`: a search of the names in the order compare_bytes
     gives bytes (Python's), one comparison a level"""
     order = sorted(cases, key=str.encode)
@@ -124,14 +127,14 @@ def name_switch(key, cases, otherwise):
             return otherwise
         mid = (lo + hi) // 2
         o = fresh("order")
-        return (f"(let {o} : Ordering := (prim compare_bytes {key} (UorXCore.Bits::bytes {string(order[mid])}) : Ordering); "
+        return (f"(let {o} : Ordering := (prim compare_bytes {key} ({BITS}bytes {string(order[mid])}) : Ordering); "
                 f"(if (prim equal {o} {earlier} : Bool) then {search(lo, mid)} else "
                 f"(if (prim equal {o} {later} : Bool) then {search(mid + 1, hi)} else {cases[order[mid]]})))")
-    return lets([(earlier, "Ordering", "(UorXCore.Bits::earlier)"), (later, "Ordering", "(UorXCore.Bits::later)")], search(0, len(order)))
+    return lets([(earlier, "Ordering", f"({BITS}earlier)"), (later, "Ordering", f"({BITS}later)")], search(0, len(order)))
 
 
 def name_in(key, names):
-    """whether `key`, a name's UTF-8 (UorXCore.Bits::bytes), is one of `names`"""
+    """whether `key`, a name's UTF-8 (UorXBase.Bits::bytes), is one of `names`"""
     return name_switch(key, {n: "true" for n in names}, "false")
 
 
@@ -144,7 +147,7 @@ def nat_value(n, name=None):
     address, a code): Value.adt NAT_NAME with the natural as its unbounded
     discriminant, so it carries no width; name, when given, is a term giving
     NAT_NAME (a module's constant of it), else it is written as a literal"""
-    return f'(ctor {CORE}Value.adt {name or string(NAT_NAME)} (record {CORE}Signed {{negative := false, magnitude := {n}}}) (nil {CORE}Value))'
+    return f'(ctor {CORE}Value.adt {name or string(NAT_NAME)} (record {SIGNED} {{negative := false, magnitude := {n}}}) (nil {CORE}Value))'
 
 
 def fields(vs, names, body, default):

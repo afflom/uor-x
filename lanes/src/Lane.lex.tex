@@ -1,8 +1,7 @@
 \begin{lexlean}{Lane}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{UorXCore.Bits}
-\importmodule{UorXCore.Syntax}
+\importmodule{UorXBase.Bits}
 \importmodule{Rule}
 \importmodule{Ops}
 \title{-}
@@ -281,7 +280,7 @@ definition{
     | Rule::Ty.address size => (assign lane at value)
     | Rule::Ty.integer bits signed => (match (addressOf statics lane value)
       | Result.error reason => (fault lane reason)
-      | Result.ok address => (assign lane at (ctor Rule::Value.word (UorXCore.Bits::wrapBits bits address))))
+      | Result.ok address => (assign lane at (ctor Rule::Value.word (UorXBase.Bits::wrapBits bits address))))
     | Rule::Ty.float e m => (fault lane (ctor Rule::Fault.notAWord))
     | Rule::Ty.boolean => (fault lane (ctor Rule::Fault.notAWord)))
 }
@@ -578,7 +577,7 @@ definition{
     | Result.ok value => (match (wordOperand lane delta)
       | Result.error reason => (fault lane reason)
       | Result.ok d => (match ty
-        | Rule::Ty.integer bits signed => (let step : UorXCore.Syntax::Signed := (Ops::intOf bits signed d); (match value
+        | Rule::Ty.integer bits signed => (let step : UorXBase.Bits::Signed := (Ops::intOf bits signed d); (match value
           | Rule::Value.word word => (fault lane (ctor Rule::Fault.notAPointer))
           | Rule::Value.loose address => (if (project step negative) then (assign lane at (ctor Rule::Value.loose (prim subtract address (project step magnitude) : Nat))) else (assign lane at (ctor Rule::Value.loose (address + (project step magnitude)))))
           | Rule::Value.pointer allocation offset => (if (project step negative) then (if ((project step magnitude) <=? offset) then (assign lane at (ctor Rule::Value.pointer allocation (prim subtract offset (project step magnitude) : Nat))) else (fault lane (ctor Rule::Fault.outOfBounds))) else (assign lane at (ctor Rule::Value.pointer allocation (offset + (project step magnitude)))))))

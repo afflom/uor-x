@@ -1,9 +1,9 @@
 \begin{lexlean}{App.Container}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \importmodule{UorXCore.Syntax}
-\importmodule{UorXCore.Structure}
+\importmodule{UorXBase.Structure}
 \importmodule{UorXFacets.Facets.Text}
 \importmodule{App.Model}
 \importmodule{App.Decode.Structure}
@@ -16,7 +16,7 @@ definition{
   result: (Option Nat),
   body: (match fuel
     | Nat.zero => (ctor Option.some [Nat] value)
-    | Nat.succ more => (let byte : Nat := (UorXFacets.Facets.Text::byteAt word offset); (if (byte =? (UorXFacets.Facets.Text::noByte)) then (ctor Option.some [Nat] value) else (if (((UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "0")) <=? byte) && (byte <=? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "9")))) then (digitsValue word (offset + 1) more ((prim multiply value (UorXFacets.Facets.Text::decimalBase) : Nat) + (prim subtract byte (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "0")) : Nat))) else (ctor Option.none [Nat]))))),
+    | Nat.succ more => (let byte : Nat := (UorXFacets.Facets.Text::byteAt word offset); (if (byte =? (UorXFacets.Facets.Text::noByte)) then (ctor Option.some [Nat] value) else (if (((UorXFacets.Facets.Text::code (UorXBase.Bits::bytes "0")) <=? byte) && (byte <=? (UorXFacets.Facets.Text::code (UorXBase.Bits::bytes "9")))) then (digitsValue word (offset + 1) more ((prim multiply value (UorXFacets.Facets.Text::decimalBase) : Nat) + (prim subtract byte (UorXFacets.Facets.Text::code (UorXBase.Bits::bytes "0")) : Nat))) else (ctor Option.none [Nat]))))),
   recursive_argument: fuel,
   axioms: [Quot.sound, propext]
 }
@@ -44,7 +44,7 @@ definition{
   name: magic,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "uor-x-unit 1\n")
+  body: (UorXBase.Bits::bytes "uor-x-unit 1\n")
 }
 
 definition{
@@ -58,7 +58,7 @@ definition{
   name: bareUnit,
   parameters: [],
   result: Bytes,
-  body: (UorXFacets.Facets.Text::join (cons (magic) (cons (recordOf (UorXCore.Bits::bytes "name") (UorXCore.Bits::bytes "bare")) (cons (recordOf (UorXCore.Bits::bytes "language") (UorXCore.Bits::bytes "none")) (nil Bytes)))))
+  body: (UorXFacets.Facets.Text::join (cons (magic) (cons (recordOf (UorXBase.Bits::bytes "name") (UorXBase.Bits::bytes "bare")) (cons (recordOf (UorXBase.Bits::bytes "language") (UorXBase.Bits::bytes "none")) (nil Bytes)))))
 }
 
 definition{
@@ -73,14 +73,14 @@ definition{
   name: loaded,
   parameters: [tag : Bytes],
   result: Bool,
-  body: (if (UorXFacets.Facets.Text::same tag (UorXCore.Bits::bytes "body")) then true else (UorXFacets.Facets.Text::same tag (UorXCore.Bits::bytes "absent")))
+  body: (if (UorXFacets.Facets.Text::same tag (UorXBase.Bits::bytes "body")) then true else (UorXFacets.Facets.Text::same tag (UorXBase.Bits::bytes "absent")))
 }
 
 definition{
   name: replyMagic,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "uor-x-load 1\n")
+  body: (UorXBase.Bits::bytes "uor-x-load 1\n")
 }
 
 definition{
@@ -155,8 +155,8 @@ definition{
 definition{
   name: emptyStructure,
   parameters: [name : Bytes],
-  result: UorXCore.Structure::Structure,
-  body: (record UorXCore.Structure::Structure {name := name, version := 0x, namespace := 0x, created := 0x, root := 0, packages := (nil UorXCore.Structure::Package), targets := (nil UorXCore.Structure::Target), modules := (nil UorXCore.Structure::Module), effects := (nil UorXCore.Structure::Effect), tests := (nil UorXCore.Structure::Test)})
+  result: UorXBase.Structure::Structure,
+  body: (record UorXBase.Structure::Structure {name := name, version := 0x, namespace := 0x, created := 0x, root := 0, packages := (nil UorXBase.Structure::Package), targets := (nil UorXBase.Structure::Target), modules := (nil UorXBase.Structure::Module), effects := (nil UorXBase.Structure::Effect), tests := (nil UorXBase.Structure::Test)})
 }
 
 definition{
@@ -180,17 +180,17 @@ definition{
 
 definition{
   name: replaceTests,
-  parameters: [structure : UorXCore.Structure::Structure, tests : (List UorXCore.Structure::Test)],
-  result: UorXCore.Structure::Structure,
-  body: (record UorXCore.Structure::Structure {name := (project structure name), version := (project structure version), namespace := (project structure namespace), created := (project structure created), root := (project structure root), packages := (project structure packages), targets := (project structure targets), modules := (project structure modules), effects := (project structure effects), tests := tests})
+  parameters: [structure : UorXBase.Structure::Structure, tests : (List UorXBase.Structure::Test)],
+  result: UorXBase.Structure::Structure,
+  body: (record UorXBase.Structure::Structure {name := (project structure name), version := (project structure version), namespace := (project structure namespace), created := (project structure created), root := (project structure root), packages := (project structure packages), targets := (project structure targets), modules := (project structure modules), effects := (project structure effects), tests := tests})
 }
 
 definition{
   name: givenStructure,
   parameters: [entries : (List (Bytes * Bytes)), name : Bytes],
-  result: (Option UorXCore.Structure::Structure),
-  body: (match (firstOf entries (UorXCore.Bits::bytes "structure"))
-    | Option.none => (ctor Option.some [UorXCore.Structure::Structure] (emptyStructure name))
+  result: (Option UorXBase.Structure::Structure),
+  body: (match (firstOf entries (UorXBase.Bits::bytes "structure"))
+    | Option.none => (ctor Option.some [UorXBase.Structure::Structure] (emptyStructure name))
     | Option.some packed => (App.Decode.Structure::decodeStructure packed)),
   axioms: [Classical.choice, Quot.sound, propext]
 }
@@ -198,24 +198,24 @@ definition{
 definition{
   name: testsOf,
   parameters: [packed : Bytes],
-  result: (Option (List UorXCore.Structure::Test)),
+  result: (Option (List UorXBase.Structure::Test)),
   body: (let size : Nat := (prim length packed : Nat); (match (App.Decode.Structure::decodeAtListTest packed (size + 1) 0)
-    | Option.none => (ctor Option.none [(List UorXCore.Structure::Test)])
-    | Option.some read => (if ((second read) =? size) then (ctor Option.some [(List UorXCore.Structure::Test)] (first read)) else (ctor Option.none [(List UorXCore.Structure::Test)])))),
+    | Option.none => (ctor Option.none [(List UorXBase.Structure::Test)])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [(List UorXBase.Structure::Test)] (first read)) else (ctor Option.none [(List UorXBase.Structure::Test)])))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
   name: withTests,
-  parameters: [entries : (List (Bytes * Bytes)), given : (Option UorXCore.Structure::Structure)],
-  result: (Option UorXCore.Structure::Structure),
-  body: (match (firstOf entries (UorXCore.Bits::bytes "tests"))
+  parameters: [entries : (List (Bytes * Bytes)), given : (Option UorXBase.Structure::Structure)],
+  result: (Option UorXBase.Structure::Structure),
+  body: (match (firstOf entries (UorXBase.Bits::bytes "tests"))
     | Option.none => given
     | Option.some packed => (match given
-      | Option.none => (ctor Option.none [UorXCore.Structure::Structure])
+      | Option.none => (ctor Option.none [UorXBase.Structure::Structure])
       | Option.some structure => (match (testsOf packed)
-        | Option.none => (ctor Option.none [UorXCore.Structure::Structure])
-        | Option.some tests => (ctor Option.some [UorXCore.Structure::Structure] (replaceTests structure tests))))),
+        | Option.none => (ctor Option.none [UorXBase.Structure::Structure])
+        | Option.some tests => (ctor Option.some [UorXBase.Structure::Structure] (replaceTests structure tests))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -232,9 +232,9 @@ definition{
   result: (Option Prepared),
   body: (match (container source)
     | Option.none => (ctor Option.none [Prepared])
-    | Option.some entries => (ctor Option.some [Prepared] (record Prepared {entries := entries, language := (match (firstOf entries (UorXCore.Bits::bytes "language"))
-        | Option.none => (UorXCore.Bits::bytes "core")
-        | Option.some given => given), program := (firstOf entries (UorXCore.Bits::bytes "program")), bodies := bodies}))),
+    | Option.some entries => (ctor Option.some [Prepared] (record Prepared {entries := entries, language := (match (firstOf entries (UorXBase.Bits::bytes "language"))
+        | Option.none => (UorXBase.Bits::bytes "core")
+        | Option.some given => given), program := (firstOf entries (UorXBase.Bits::bytes "program")), bodies := bodies}))),
   axioms: [Quot.sound, propext]
 }
 
@@ -242,11 +242,11 @@ definition{
   name: unitOf,
   parameters: [ready : Prepared, program : UorXCore.Syntax::Program],
   result: (Option App.Model::Source),
-  body: (let entries : (List (Bytes * Bytes)) := (project ready entries); (let name : Bytes := (match (firstOf entries (UorXCore.Bits::bytes "name"))
-      | Option.none => (UorXCore.Bits::bytes "unit")
+  body: (let entries : (List (Bytes * Bytes)) := (project ready entries); (let name : Bytes := (match (firstOf entries (UorXBase.Bits::bytes "name"))
+      | Option.none => (UorXBase.Bits::bytes "unit")
       | Option.some given => given); (match (withTests entries (givenStructure entries name))
       | Option.none => (ctor Option.none [App.Model::Source])
-      | Option.some structure => (ctor Option.some [App.Model::Source] (record App.Model::Source {name := name, program := program, structure := structure, manifests := (manifestsOf (allOf entries (UorXCore.Bits::bytes "manifest"))), fuel := (number (firstOf entries (UorXCore.Bits::bytes "fuel")) (ownLength entries)), absent := (allOf entries (UorXCore.Bits::bytes "absent"))}))))),
+      | Option.some structure => (ctor Option.some [App.Model::Source] (record App.Model::Source {name := name, program := program, structure := structure, manifests := (manifestsOf (allOf entries (UorXBase.Bits::bytes "manifest"))), fuel := (number (firstOf entries (UorXBase.Bits::bytes "fuel")) (ownLength entries)), absent := (allOf entries (UorXBase.Bits::bytes "absent"))}))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -254,7 +254,7 @@ definition{
   name: grown,
   parameters: [unit : App.Model::Source, program : UorXCore.Syntax::Program, entries : (List (Bytes * Bytes))],
   result: App.Model::Source,
-  body: (record App.Model::Source {name := (project unit name), program := program, structure := (project unit structure), manifests := (project unit manifests), fuel := (project unit fuel), absent := (prim append (project unit absent) (allOf entries (UorXCore.Bits::bytes "absent")) : (List Bytes))})
+  body: (record App.Model::Source {name := (project unit name), program := program, structure := (project unit structure), manifests := (project unit manifests), fuel := (project unit fuel), absent := (prim append (project unit absent) (allOf entries (UorXBase.Bits::bytes "absent")) : (List Bytes))})
 }
 
 definition{
@@ -268,14 +268,14 @@ definition{
   name: refusedLanguage,
   parameters: [language : Bytes],
   result: Bytes,
-  body: (UorXFacets.Facets.Text::join (cons (UorXCore.Bits::bytes "refused: this uor-x holo does not read a ") (cons language (cons (UorXCore.Bits::bytes " program") (nil Bytes)))))
+  body: (UorXFacets.Facets.Text::join (cons (UorXBase.Bits::bytes "refused: this uor-x holo does not read a ") (cons language (cons (UorXBase.Bits::bytes " program") (nil Bytes)))))
 }
 
 definition{
   name: refusedUnit,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "refused: the unit is not a uor-x unit container")
+  body: (UorXBase.Bits::bytes "refused: the unit is not a uor-x unit container")
 }
 
 

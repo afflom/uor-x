@@ -1,9 +1,9 @@
 \begin{lexlean}{App.Read.Cargo}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \importmodule{UorXFacets.Facets.Text}
-\importmodule{UorXCore.Structure}
+\importmodule{UorXBase.Structure}
 \importmodule{App.Read.Json}
 \importmodule{App.Read.Toml}
 \importmodule{App.Read.Index}
@@ -37,7 +37,7 @@ definition{
   name: locked,
   parameters: [entries : (List (Bytes * App.Read.Json::Json))],
   result: Locked,
-  body: (record Locked {name := (text entries (UorXCore.Bits::bytes "name")), version := (text entries (UorXCore.Bits::bytes "version")), source := (text entries (UorXCore.Bits::bytes "source")), checksum := (text entries (UorXCore.Bits::bytes "checksum")), dependencies := (texts (App.Read.Json::itemsOf (App.Read.Json::lookup entries (UorXCore.Bits::bytes "dependencies"))))})
+  body: (record Locked {name := (text entries (UorXBase.Bits::bytes "name")), version := (text entries (UorXBase.Bits::bytes "version")), source := (text entries (UorXBase.Bits::bytes "source")), checksum := (text entries (UorXBase.Bits::bytes "checksum")), dependencies := (texts (App.Read.Json::itemsOf (App.Read.Json::lookup entries (UorXBase.Bits::bytes "dependencies"))))})
 }
 
 definition{
@@ -56,7 +56,7 @@ definition{
   result: Nat,
   body: (match fuel
     | Nat.zero => offset
-    | Nat.succ more => (if (((UorXFacets.Facets.Text::byteAt value offset) =? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes " "))) || ((UorXFacets.Facets.Text::byteAt value offset) =? (UorXFacets.Facets.Text::noByte))) then offset else (wordEnd value (offset + 1) more))),
+    | Nat.succ more => (if (((UorXFacets.Facets.Text::byteAt value offset) =? (UorXFacets.Facets.Text::code (UorXBase.Bits::bytes " "))) || ((UorXFacets.Facets.Text::byteAt value offset) =? (UorXFacets.Facets.Text::noByte))) then offset else (wordEnd value (offset + 1) more))),
   recursive_argument: fuel,
   axioms: [Quot.sound, propext]
 }
@@ -81,7 +81,7 @@ definition{
   name: pinned,
   parameters: [name : Bytes, version : Bytes],
   result: Bytes,
-  body: (UorXFacets.Facets.Text::join (cons name (cons (UorXCore.Bits::bytes " ") (cons version (nil Bytes)))))
+  body: (UorXFacets.Facets.Text::join (cons name (cons (UorXBase.Bits::bytes " ") (cons version (nil Bytes)))))
 }
 
 definition{
@@ -119,7 +119,7 @@ definition{
   name: download,
   parameters: [package : Locked],
   result: Bytes,
-  body: (let source : Bytes := (project package source); (if ((UorXFacets.Facets.Text::same source (UorXCore.Bits::bytes "registry+https://github.com/rust-lang/crates.io-index")) || (UorXFacets.Facets.Text::same source (UorXCore.Bits::bytes "sparse+https://index.crates.io/"))) then (UorXFacets.Facets.Text::join (cons (UorXCore.Bits::bytes "https://crates.io/api/v1/crates/") (cons (project package name) (cons (UorXCore.Bits::bytes "/") (cons (project package version) (cons (UorXCore.Bits::bytes "/download") (nil Bytes))))))) else (if (UorXFacets.Facets.Text::begins source (UorXCore.Bits::bytes "git+")) then source else 0x)))
+  body: (let source : Bytes := (project package source); (if ((UorXFacets.Facets.Text::same source (UorXBase.Bits::bytes "registry+https://github.com/rust-lang/crates.io-index")) || (UorXFacets.Facets.Text::same source (UorXBase.Bits::bytes "sparse+https://index.crates.io/"))) then (UorXFacets.Facets.Text::join (cons (UorXBase.Bits::bytes "https://crates.io/api/v1/crates/") (cons (project package name) (cons (UorXBase.Bits::bytes "/") (cons (project package version) (cons (UorXBase.Bits::bytes "/download") (nil Bytes))))))) else (if (UorXFacets.Facets.Text::begins source (UorXBase.Bits::bytes "git+")) then source else 0x)))
 }
 
 definition{
@@ -128,7 +128,7 @@ definition{
   result: (List App.Read.Index::Keyed),
   body: (match crates
     | List.nil => (nil App.Read.Index::Keyed)
-    | List.cons head tail => (let declared : (List (Bytes * App.Read.Json::Json)) := (App.Read.Toml::table head (cons (UorXCore.Bits::bytes "package") (nil Bytes))); (let version : Bytes := (text declared (UorXCore.Bits::bytes "version")); (cons (record App.Read.Index::Keyed {key := (if ((prim length version : Nat) =? 0) then (text declared (UorXCore.Bits::bytes "name")) else (pinned (text declared (UorXCore.Bits::bytes "name")) version)), index := 0, value := (ctor App.Read.Json::Json.text (text declared (UorXCore.Bits::bytes "license")))}) (crateKeys tail))))),
+    | List.cons head tail => (let declared : (List (Bytes * App.Read.Json::Json)) := (App.Read.Toml::table head (cons (UorXBase.Bits::bytes "package") (nil Bytes))); (let version : Bytes := (text declared (UorXBase.Bits::bytes "version")); (cons (record App.Read.Index::Keyed {key := (if ((prim length version : Nat) =? 0) then (text declared (UorXBase.Bits::bytes "name")) else (pinned (text declared (UorXBase.Bits::bytes "name")) version)), index := 0, value := (ctor App.Read.Json::Json.text (text declared (UorXBase.Bits::bytes "license")))}) (crateKeys tail))))),
   recursive_argument: crates
 }
 
@@ -147,17 +147,17 @@ definition{
 definition{
   name: toPackage,
   parameters: [tree : App.Read.Index::Tree, package : Locked, licences : App.Read.Index::Tree],
-  result: UorXCore.Structure::Package,
-  body: (record UorXCore.Structure::Package {name := (project package name), version := (project package version), ecosystem := (ctor UorXCore.Structure::Ecosystem.cargo), source := (download package), checksum := (if ((prim length (project package checksum) : Nat) =? 0) then (ctor UorXCore.Structure::Checksum.none) else (ctor UorXCore.Structure::Checksum.sha256 (project package checksum))), license := (licenseOf licences package), dependencies := (resolve tree (project package dependencies)), local := ((prim length (project package source) : Nat) =? 0)}),
+  result: UorXBase.Structure::Package,
+  body: (record UorXBase.Structure::Package {name := (project package name), version := (project package version), ecosystem := (ctor UorXBase.Structure::Ecosystem.cargo), source := (download package), checksum := (if ((prim length (project package checksum) : Nat) =? 0) then (ctor UorXBase.Structure::Checksum.none) else (ctor UorXBase.Structure::Checksum.sha256 (project package checksum))), license := (licenseOf licences package), dependencies := (resolve tree (project package dependencies)), local := ((prim length (project package source) : Nat) =? 0)}),
   axioms: [Quot.sound, propext]
 }
 
 definition{
   name: toPackages,
   parameters: [tree : App.Read.Index::Tree, items : (List Locked), licences : App.Read.Index::Tree],
-  result: (List UorXCore.Structure::Package),
+  result: (List UorXBase.Structure::Package),
   body: (match items
-    | List.nil => (nil UorXCore.Structure::Package)
+    | List.nil => (nil UorXBase.Structure::Package)
     | List.cons head tail => (cons (toPackage tree head licences) (toPackages tree tail licences))),
   recursive_argument: items,
   axioms: [Quot.sound, propext]
@@ -176,24 +176,24 @@ definition{
 definition{
   name: targetOf,
   parameters: [entries : (List (Bytes * App.Read.Json::Json)), kind : Bytes, edition : Bytes],
-  result: UorXCore.Structure::Target,
-  body: (record UorXCore.Structure::Target {name := (text entries (UorXCore.Bits::bytes "name")), kind := kind, roots := (if ((prim length (text entries (UorXCore.Bits::bytes "path")) : Nat) =? 0) then (nil Bytes) else (cons (text entries (UorXCore.Bits::bytes "path")) (nil Bytes))), settings := (if ((prim length edition : Nat) =? 0) then (nil UorXCore.Structure::Setting) else (cons (record UorXCore.Structure::Setting {key := (UorXCore.Bits::bytes "edition"), value := edition}) (nil UorXCore.Structure::Setting)))})
+  result: UorXBase.Structure::Target,
+  body: (record UorXBase.Structure::Target {name := (text entries (UorXBase.Bits::bytes "name")), kind := kind, roots := (if ((prim length (text entries (UorXBase.Bits::bytes "path")) : Nat) =? 0) then (nil Bytes) else (cons (text entries (UorXBase.Bits::bytes "path")) (nil Bytes))), settings := (if ((prim length edition : Nat) =? 0) then (nil UorXBase.Structure::Setting) else (cons (record UorXBase.Structure::Setting {key := (UorXBase.Bits::bytes "edition"), value := edition}) (nil UorXBase.Structure::Setting)))})
 }
 
 definition{
   name: targetsOf,
   parameters: [tables : (List (List (Bytes * App.Read.Json::Json))), kind : Bytes, edition : Bytes],
-  result: (List UorXCore.Structure::Target),
+  result: (List UorXBase.Structure::Target),
   body: (match tables
-    | List.nil => (nil UorXCore.Structure::Target)
+    | List.nil => (nil UorXBase.Structure::Target)
     | List.cons head tail => (cons (targetOf head kind edition) (targetsOf tail kind edition))),
   recursive_argument: tables
 }
 
 definition{
   name: appendTargets,
-  parameters: [left : (List UorXCore.Structure::Target), right : (List UorXCore.Structure::Target)],
-  result: (List UorXCore.Structure::Target),
+  parameters: [left : (List UorXBase.Structure::Target), right : (List UorXBase.Structure::Target)],
+  result: (List UorXBase.Structure::Target),
   body: (match left
     | List.nil => right
     | List.cons head tail => (cons head (appendTargets tail right))),
@@ -203,24 +203,24 @@ definition{
 definition{
   name: targets,
   parameters: [manifest : (List App.Read.Toml::Table)],
-  result: (List UorXCore.Structure::Target),
-  body: (let edition : Bytes := (text (App.Read.Toml::table manifest (cons (UorXCore.Bits::bytes "package") (nil Bytes))) (UorXCore.Bits::bytes "edition")); (appendTargets (targetsOf (App.Read.Toml::tables manifest (cons (UorXCore.Bits::bytes "lib") (nil Bytes))) (UorXCore.Bits::bytes "lib") edition) (appendTargets (targetsOf (App.Read.Toml::tables manifest (cons (UorXCore.Bits::bytes "bin") (nil Bytes))) (UorXCore.Bits::bytes "bin") edition) (appendTargets (targetsOf (App.Read.Toml::tables manifest (cons (UorXCore.Bits::bytes "test") (nil Bytes))) (UorXCore.Bits::bytes "test") edition) (appendTargets (targetsOf (App.Read.Toml::tables manifest (cons (UorXCore.Bits::bytes "example") (nil Bytes))) (UorXCore.Bits::bytes "example") edition) (targetsOf (App.Read.Toml::tables manifest (cons (UorXCore.Bits::bytes "bench") (nil Bytes))) (UorXCore.Bits::bytes "bench") edition))))))
+  result: (List UorXBase.Structure::Target),
+  body: (let edition : Bytes := (text (App.Read.Toml::table manifest (cons (UorXBase.Bits::bytes "package") (nil Bytes))) (UorXBase.Bits::bytes "edition")); (appendTargets (targetsOf (App.Read.Toml::tables manifest (cons (UorXBase.Bits::bytes "lib") (nil Bytes))) (UorXBase.Bits::bytes "lib") edition) (appendTargets (targetsOf (App.Read.Toml::tables manifest (cons (UorXBase.Bits::bytes "bin") (nil Bytes))) (UorXBase.Bits::bytes "bin") edition) (appendTargets (targetsOf (App.Read.Toml::tables manifest (cons (UorXBase.Bits::bytes "test") (nil Bytes))) (UorXBase.Bits::bytes "test") edition) (appendTargets (targetsOf (App.Read.Toml::tables manifest (cons (UorXBase.Bits::bytes "example") (nil Bytes))) (UorXBase.Bits::bytes "example") edition) (targetsOf (App.Read.Toml::tables manifest (cons (UorXBase.Bits::bytes "bench") (nil Bytes))) (UorXBase.Bits::bytes "bench") edition))))))
 }
 
 definition{
   name: manifestOnly,
   parameters: [manifest : (List App.Read.Toml::Table)],
   result: (List Locked),
-  body: (let package : (List (Bytes * App.Read.Json::Json)) := (App.Read.Toml::table manifest (cons (UorXCore.Bits::bytes "package") (nil Bytes))); (cons (record Locked {name := (text package (UorXCore.Bits::bytes "name")), version := (text package (UorXCore.Bits::bytes "version")), source := 0x, checksum := 0x, dependencies := (nil Bytes)}) (nil Locked)))
+  body: (let package : (List (Bytes * App.Read.Json::Json)) := (App.Read.Toml::table manifest (cons (UorXBase.Bits::bytes "package") (nil Bytes))); (cons (record Locked {name := (text package (UorXBase.Bits::bytes "name")), version := (text package (UorXBase.Bits::bytes "version")), source := 0x, checksum := 0x, dependencies := (nil Bytes)}) (nil Locked)))
 }
 
 definition{
   name: structure,
   parameters: [manifest : (List App.Read.Toml::Table), lock : (List App.Read.Toml::Table), crates : (List (List App.Read.Toml::Table)), namespace : Bytes, created : Bytes],
-  result: UorXCore.Structure::Structure,
-  body: (let package : (List (Bytes * App.Read.Json::Json)) := (App.Read.Toml::table manifest (cons (UorXCore.Bits::bytes "package") (nil Bytes))); (let rootName : Bytes := (text package (UorXCore.Bits::bytes "name")); (let fromLock : (List Locked) := (lockedAll (App.Read.Toml::tables lock (cons (UorXCore.Bits::bytes "package") (nil Bytes)))); (let all : (List Locked) := (match fromLock
+  result: UorXBase.Structure::Structure,
+  body: (let package : (List (Bytes * App.Read.Json::Json)) := (App.Read.Toml::table manifest (cons (UorXBase.Bits::bytes "package") (nil Bytes))); (let rootName : Bytes := (text package (UorXBase.Bits::bytes "name")); (let fromLock : (List Locked) := (lockedAll (App.Read.Toml::tables lock (cons (UorXBase.Bits::bytes "package") (nil Bytes)))); (let all : (List Locked) := (match fromLock
       | List.nil => (manifestOnly manifest)
-      | List.cons head tail => fromLock); (record UorXCore.Structure::Structure {name := rootName, version := (text package (UorXCore.Bits::bytes "version")), namespace := namespace, created := created, root := (rootIndex all rootName 0), packages := (toPackages (App.Read.Index::indexed (lockedKeys all 0)) all (App.Read.Index::indexed (crateKeys crates))), targets := (targets manifest), modules := (nil UorXCore.Structure::Module), effects := (nil UorXCore.Structure::Effect), tests := (nil UorXCore.Structure::Test)}))))),
+      | List.cons head tail => fromLock); (record UorXBase.Structure::Structure {name := rootName, version := (text package (UorXBase.Bits::bytes "version")), namespace := namespace, created := created, root := (rootIndex all rootName 0), packages := (toPackages (App.Read.Index::indexed (lockedKeys all 0)) all (App.Read.Index::indexed (crateKeys crates))), targets := (targets manifest), modules := (nil UorXBase.Structure::Module), effects := (nil UorXBase.Structure::Effect), tests := (nil UorXBase.Structure::Test)}))))),
   axioms: [Quot.sound, propext]
 }
 \end{semanticmodule}

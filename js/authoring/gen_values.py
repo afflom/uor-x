@@ -83,7 +83,7 @@ D(definition("stringName", [], "String", string("string")))
 # the name of a natural's Value.adt (lex.nat_value)
 D(definition("natName", [], "String", string(NAT_NAME)))
 D(definition("stringNode", [("n", "Nat"), ("tree", V)], V,
-             f"(ctor {V}.adt (stringName) (record {C}Signed {{negative := false, magnitude := n}}) (cons tree (nil {V})))"))
+             f"(ctor {V}.adt (stringName) (record {SIGNED} {{negative := false, magnitude := n}}) (cons tree (nil {V})))"))
 D(definition("stringOf", [("units", LN)], V,
              f"(let vs : {LV} := (unitValues units); (let n : Nat := ({E}countValues vs); (stringNode n (btOf (n + 1) vs))))"))
 
@@ -202,5 +202,5 @@ D(definition("unitsText", [("codes", LN)], "String",
              "(match (prim utf8_decode (unitsBytes ((countCodes codes) + 1) codes) : (Option String))\n    | Option.none => \"\"\n    | Option.some t => t)"))
 
 out = ROOT / "src/Js/Values.lex.tex"
-out.write_text(module("Js.Values", ["Js.Constants", "UorXCore.Syntax", "UorXCore.Eval"], decls))
+out.write_text(module("Js.Values", ["Js.Constants", "UorXCore.Syntax", "UorXBase.Bits", "UorXCore.Eval"], decls))
 print("wrote", out, len(decls), "definitions")

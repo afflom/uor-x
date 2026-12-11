@@ -3,13 +3,13 @@
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{App.Bundle.Archive}
 \importmodule{App.Bundle.Crc}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \title{-}
 \begin{semanticmodule}
 theorem{
   name: archives_a_stored_entry,
   parameters: [],
-  statement: ((App.Bundle.Archive::archive (cons (record App.Bundle.Archive::Entry {name := (UorXCore.Bits::bytes "a.txt"), data := (UorXCore.Bits::bytes "abc")}) (nil App.Bundle.Archive::Entry))) = 0x504b03040a000000000000002100c2412435030000000300000005000000612e747874616263504b01020a000a000000000000002100c24124350300000003000000050000000000000000000000000000000000612e747874504b0506000000000100010033000000260000000000),
+  statement: ((App.Bundle.Archive::archive (cons (record App.Bundle.Archive::Entry {name := (UorXBase.Bits::bytes "a.txt"), data := (UorXBase.Bits::bytes "abc")}) (nil App.Bundle.Archive::Entry))) = 0x504b03040a000000000000002100c2412435030000000300000005000000612e747874616263504b01020a000a000000000000002100c24124350300000003000000050000000000000000000000000000000000612e747874504b0506000000000100010033000000260000000000),
   proof: reflexivity{}
 }
 
@@ -29,7 +29,7 @@ theorem{
 theorem{
   name: takes_a_zip64_extra_field_when_an_offset_overflows,
   parameters: [],
-  statement: ((App.Bundle.Archive::centralHeader (record App.Bundle.Archive::Entry {name := (UorXCore.Bits::bytes "a"), data := 0x}) (App.Bundle.Crc::crc32 0x) (App.Bundle.Archive::wideVersion) (App.Bundle.Archive::most (App.Bundle.Archive::long))) = 0x504b01022d002d00000000000000210000000000000000000000000001000c0000000000000000000000ffffffff6101000800ffffffff00000000),
+  statement: ((App.Bundle.Archive::centralHeader (record App.Bundle.Archive::Entry {name := (UorXBase.Bits::bytes "a"), data := 0x}) (App.Bundle.Crc::crc32 0x) (App.Bundle.Archive::wideVersion) (App.Bundle.Archive::most (App.Bundle.Archive::long))) = 0x504b01022d002d00000000000000210000000000000000000000000001000c0000000000000000000000ffffffff6101000800ffffffff00000000),
   proof: reflexivity{}
 }
 \end{semanticmodule}

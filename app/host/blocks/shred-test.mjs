@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Structured values as columns (host/blocks/shred.mjs) checked, types read from LexLean's snapshot of lanes (which
-// takes in core): round trips of every kind of type, lanes' Rule::Cell, Rule::State and Rule::Rule, a recursive type's
+// Structured values as columns (host/blocks/shred.mjs) checked, types read from LexLean's snapshots of lanes and of
+// facets (which takes in core and base): round trips of every kind of type, lanes' Rule::Cell, Rule::State and Rule::Rule, a recursive type's
 // node table in post-order with dense arguments, empty lists and no values, values a million deep; the same κ laid
 // into arenas at three units and kept in a κ store; refusals of columns that are not the canonical form (permuted,
 // shared and forward nodes among them); entries linear in the values; and the size beside host/packed.mjs's LEB128
@@ -44,6 +44,9 @@ const ELAN_BIN = join(process.env.ELAN_HOME ?? join(homedir(), ".elan"), "bin");
 if (existsSync(ELAN_BIN)) process.env.PATH = `${ELAN_BIN}${delimiter}${process.env.PATH}`;
 const lanes = snapshot("lanes");
 const type = (member, args) => typeOf(lanes, member, args);
+// core's types (and base's) from the snapshot of facets, which imports both as packages: lanes imports base alone.
+const facets = snapshot("facets");
+const coreType = (member, args) => typeOf(facets, member, args);
 
 // Values as the reference evaluator holds them.
 const NIL = { c: "List.nil", a: [] };
@@ -153,8 +156,8 @@ check(refuses(() => shred(type(NAT), [1])), "Nat refuses a number");
 // ---- Structures, choices, pairs, lists.
 
 roundTrip("Rule::Arm", type("Rule::Arm"), [record({ value: 3n, target: 1n }), record({ value: 0n, target: 9n })]);
-roundTrip("UorXCore.Syntax::Signed", type("UorXCore.Syntax::Signed"), [record({ negative: true, magnitude: 7n })]);
-roundTrip("UorXCore.Syntax::Span", type("UorXCore.Syntax::Span"), [record({ file: "a.rs", line: 1n, column: 2n }), record({ file: "", line: 0n, column: 0n })]);
+roundTrip("UorXBase.Bits::Signed", coreType("UorXBase.Bits::Signed"), [record({ negative: true, magnitude: 7n })]);
+roundTrip("UorXCore.Syntax::Span", coreType("UorXCore.Syntax::Span"), [record({ file: "a.rs", line: 1n, column: 2n }), record({ file: "", line: 0n, column: 0n })]);
 const options = roundTrip("Option String", type({ kind: "option", value: STRING }), [none, some("a"), some(""), none]);
 check(sameList(read(options, "tag"), [0, 1, 1, 0]) && bitsOf(options, "tag") === 1, "Option: tag in declaration order");
 check(sameList(elementsOf(options["some.0"]).map((b) => b.length), [0, 1, 0, 0]), "Option: none holds the empty string");
@@ -182,17 +185,17 @@ const VALUES = [
   S("Value.text", "κ"),
   S("Value.adt", "Some", record({ negative: false, magnitude: 1n }), list(S("Value.tuple", list()))),
 ];
-const values = roundTrip("UorXCore.Syntax::Value", type("UorXCore.Syntax::Value"), VALUES);
+const values = roundTrip("UorXCore.Syntax::Value", coreType("UorXCore.Syntax::Value"), VALUES);
 // Post-order, left to right, values in order: 0 int; 1 boolean, 2 unit, 3 reference, 4 tuple; 5 text; 6 tuple, 7 adt.
 check(sameList(read(values, "node"), [0, 4, 5, 7]), "recursive: values hold their node's index");
 check(sameList(read(values, "nodes/tag"), [0, 1, 3, 7, 4, 10, 4, 5]), "recursive: nodes in post-order");
 check(sameList(read(values, "nodes/reference.0"), [2]) && sameList(read(values, "nodes/tuple.0/ends"), [2, 2]) && sameList(read(values, "nodes/tuple.0/element"), [1, 3]), "recursive: nodes' arguments are dense, occurrences index the table");
 const leafCell = (v) => S("Cells.node", v, S("Cells.empty"), S("Cells.empty"));
-roundTrip("UorXCore.Syntax::Cells", type("UorXCore.Syntax::Cells"), [S("Cells.empty"), S("Cells.node", S("Value.unit"), leafCell(S("Value.character", 97n)), S("Cells.empty"))]);
+roundTrip("UorXCore.Syntax::Cells", coreType("UorXCore.Syntax::Cells"), [S("Cells.empty"), S("Cells.node", S("Value.unit"), leafCell(S("Value.character", 97n)), S("Cells.empty"))]);
 
 // Non-canonical tables are refused: a forward reference, a shared node, a permuted table that would read back the
 // same values.
-const valueType = type("UorXCore.Syntax::Value");
+const valueType = coreType("UorXCore.Syntax::Value");
 const altered = (vs, changes) => () => unshred(valueType, { ...shred(valueType, vs), ...changes }, vs.length);
 check(refuses(altered(VALUES, { "nodes/reference.0": column({ bits: 3 }, [4]) })), "recursive: a node that refers to a later node is refused");
 const twoUnits = [S("Value.tuple", list(S("Value.unit"), S("Value.unit")))];
@@ -214,7 +217,7 @@ const deep = (what, t, build, below) => {
   for (let at = back; below(at); at = below(at)) depth++;
   check(depth === DEPTH && kappaOf(t, [back]) === manifestOf(columns).kappa, `${what}: ${DEPTH} deep round trip`);
 };
-deep("UorXCore.Syntax::Cells", type("UorXCore.Syntax::Cells"), { leaf: S("Cells.empty"), wrap: (c) => S("Cells.node", S("Value.unit"), c, S("Cells.empty")) }, (c) => (c.a.length ? c.a[1] : null));
+deep("UorXCore.Syntax::Cells", coreType("UorXCore.Syntax::Cells"), { leaf: S("Cells.empty"), wrap: (c) => S("Cells.node", S("Value.unit"), c, S("Cells.empty")) }, (c) => (c.a.length ? c.a[1] : null));
 
 // ---- lanes: a channel of cells, session state, and a rule.
 
@@ -271,7 +274,7 @@ check(refuses(() => unshred(cellType, cellColumns(), cells.length + 1)), "refuse
 // ---- Size beside host/packed.mjs's LEB128 packing, for the values it packs (core's types and primitives).
 
 const termNames = new Map();
-for (const m of lanes.modules)
+for (const m of [...lanes.modules, ...facets.modules])
   for (const d of m.linked_ir.semantic.declarations)
     if (d.kind === "inductive") for (const c of d.constructors) termNames.set(`${m.name}::${d.name}.${c.name}`, `${d.name}.${c.name}`);
 for (const c of [none, some(null)]) termNames.set(c.c, c.c);
@@ -304,10 +307,10 @@ sizes("List Nat, small", type({ kind: "list", element: NAT }), many(LANES, (i) =
 sizes("Nat, up to 2^40", type(NAT), many(LANES, (i) => BigInt(i) ** 4n));
 sizes("String", type(STRING), many(LANES, (i) => `lane ${i}`));
 sizes("Option Nat", type({ kind: "option", value: NAT }), many(LANES, (i) => (i % 2 ? some(BigInt(i)) : none)));
-sizes("UorXCore.Syntax::Span", type("UorXCore.Syntax::Span"), many(LANES, (i) => record({ file: "src/lib.rs", line: BigInt(i), column: BigInt(i % 80) })));
-sizes("UorXCore.Syntax::Value (mixed)", type("UorXCore.Syntax::Value"), many(LANES, (i) => VALUES[i % VALUES.length]));
-sizes("UorXCore.Syntax::Value (int)", type("UorXCore.Syntax::Value"), many(LANES, (i) => S("Value.int", 32n, true, BigInt(i))));
-sizes("UorXCore.Syntax::Cells", type("UorXCore.Syntax::Cells"), many(LANES, (i) => leafCell(S("Value.int", 64n, false, BigInt(i)))));
+sizes("UorXCore.Syntax::Span", coreType("UorXCore.Syntax::Span"), many(LANES, (i) => record({ file: "src/lib.rs", line: BigInt(i), column: BigInt(i % 80) })));
+sizes("UorXCore.Syntax::Value (mixed)", coreType("UorXCore.Syntax::Value"), many(LANES, (i) => VALUES[i % VALUES.length]));
+sizes("UorXCore.Syntax::Value (int)", coreType("UorXCore.Syntax::Value"), many(LANES, (i) => S("Value.int", 32n, true, BigInt(i))));
+sizes("UorXCore.Syntax::Cells", coreType("UorXCore.Syntax::Cells"), many(LANES, (i) => leafCell(S("Value.int", 64n, false, BigInt(i)))));
 sizes("Rule::Cell", cellType, many(LANES, (i) => cells[i % cells.length]));
 sizes("Rule::Rule", type("Rule::Rule"), many(LANES, (i) => rules[i % rules.length]));
 

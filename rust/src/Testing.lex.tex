@@ -6,7 +6,7 @@
 \importmodule{Natives}
 \importmodule{UorXCore.Census}
 \importmodule{UorXCore.Eval}
-\importmodule{UorXCore.Structure}
+\importmodule{UorXBase.Structure}
 \importmodule{UorXCore.Syntax}
 \title{-}
 \begin{semanticmodule}
@@ -21,7 +21,7 @@ structure{
   name: Fixture,
   type_parameters: [],
   parameters: [],
-  fields: [{name: name, type: String}, {name: program, type: Mir::Program}, {name: own, type: Mir::Program}, {name: runs, type: (List Case)}, {name: tests, type: (List UorXCore.Structure::Test)}]
+  fields: [{name: name, type: String}, {name: program, type: Mir::Program}, {name: own, type: Mir::Program}, {name: runs, type: (List Case)}, {name: tests, type: (List UorXBase.Structure::Test)}]
 }
 
 definition{
@@ -35,7 +35,7 @@ definition{
 
 definition{
   name: runOne,
-  parameters: [fuel : Nat, mir : Mir::Program, test : UorXCore.Structure::Test],
+  parameters: [fuel : Nat, mir : Mir::Program, test : UorXBase.Structure::Test],
   result: UorXCore.Census::TestRun,
   body: (record UorXCore.Census::TestRun {test := test, outcome := (Natives::runRust fuel mir (project test body) (nil UorXCore.Syntax::Value))})
 }
@@ -139,7 +139,7 @@ inductive{
   parameters: [],
   constructors: [
     {name: identity, fields: [Fixture, Case, UorXCore.Syntax::Program]},
-    {name: unit, fields: [Fixture, UorXCore.Structure::Test, UorXCore.Syntax::Program]}
+    {name: unit, fields: [Fixture, UorXBase.Structure::Test, UorXCore.Syntax::Program]}
   ]
 }
 
@@ -189,7 +189,7 @@ definition{
 
 definition{
   name: units,
-  parameters: [fixture : Fixture, lowered : UorXCore.Syntax::Program, tests : (List UorXCore.Structure::Test)],
+  parameters: [fixture : Fixture, lowered : UorXCore.Syntax::Program, tests : (List UorXBase.Structure::Test)],
   result: (List Tried),
   body: (match tests
     | List.nil => (nil Tried)

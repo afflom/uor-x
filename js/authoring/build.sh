@@ -14,7 +14,7 @@ cd "$W"
 python3 -c 'import sys; sys.path.insert(0, "tools"); import project
 project.write("js/syntax.lexlean.toml", "uor-x-js-syntax", "UorXJs", ["src/Js/Syntax.lex.tex"], [("core", "core")],
               build_root=".lexlean-syntax", lockfile="syntax.lexlean.lock")'
-python3 tools/project.py js UorXJs uor-x-js core=core
+python3 tools/project.py js UorXJs uor-x-js base=base core=core
 held=$(mktemp -d); trap 'rm -rf "$held"' EXIT
 sh tools/lx.sh core snapshot > "$held/core-lexlean.toml.json"
 sh tools/lx.sh js --project syntax.lexlean.toml snapshot > "$held/js-syntax.lexlean.toml.json"

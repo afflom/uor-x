@@ -2,8 +2,8 @@
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{App.Read.Npm}
-\importmodule{UorXCore.Bits}
-\importmodule{UorXCore.Structure}
+\importmodule{UorXBase.Bits}
+\importmodule{UorXBase.Structure}
 \importmodule{App.Read.Json}
 \importmodule{App.Read.Index}
 \title{-}
@@ -11,14 +11,14 @@
 theorem{
   name: resolves_nested_before_hoisted,
   parameters: [],
-  statement: ((App.Read.Npm::resolve (App.Read.Index::indexed (App.Read.Index::numbered (cons (0x, (ctor App.Read.Json::Json.null)) (cons ((UorXCore.Bits::bytes "node_modules/a"), (ctor App.Read.Json::Json.null)) (cons ((UorXCore.Bits::bytes "node_modules/b"), (ctor App.Read.Json::Json.null)) (cons ((UorXCore.Bits::bytes "node_modules/a/node_modules/b"), (ctor App.Read.Json::Json.null)) (nil (Bytes * App.Read.Json::Json)))))) 0)) (UorXCore.Bits::bytes "node_modules/a") (cons (UorXCore.Bits::bytes "b") (nil Bytes))) = (cons 3 (nil Nat))),
+  statement: ((App.Read.Npm::resolve (App.Read.Index::indexed (App.Read.Index::numbered (cons (0x, (ctor App.Read.Json::Json.null)) (cons ((UorXBase.Bits::bytes "node_modules/a"), (ctor App.Read.Json::Json.null)) (cons ((UorXBase.Bits::bytes "node_modules/b"), (ctor App.Read.Json::Json.null)) (cons ((UorXBase.Bits::bytes "node_modules/a/node_modules/b"), (ctor App.Read.Json::Json.null)) (nil (Bytes * App.Read.Json::Json)))))) 0)) (UorXBase.Bits::bytes "node_modules/a") (cons (UorXBase.Bits::bytes "b") (nil Bytes))) = (cons 3 (nil Nat))),
   proof: reflexivity{}
 }
 
 theorem{
   name: decodes_base64_integrity,
   parameters: [],
-  statement: ((App.Read.Npm::checksum (UorXCore.Bits::bytes "sha1-AAEC/w==")) = (ctor UorXCore.Structure::Checksum.sha1 (UorXCore.Bits::bytes "000102ff"))),
+  statement: ((App.Read.Npm::checksum (UorXBase.Bits::bytes "sha1-AAEC/w==")) = (ctor UorXBase.Structure::Checksum.sha1 (UorXBase.Bits::bytes "000102ff"))),
   proof: reflexivity{}
 }
 \end{semanticmodule}

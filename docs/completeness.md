@@ -53,7 +53,7 @@ not separate work items: a construct lowers once, and every library that uses it
 - [x] L1 Define the rule language as a closed LexLean model whose combinators are prism's seven operators (docs/uor-answers.md section 2), with lanes, masks, columns, blocks, fixed-order reductions and host imports at block boundaries. It has a total semantics in which the width is a parameter. Done: `lanes/src` (Rule, Ops, Lane, Run), contract `lanes/INTERFACE.md`.
 - [x] L2 The width-1 instance as the reference semantics. Done: `Run::run 0`, run as an application by the scope `lanes/reference.lexlean.toml` on the Verdant guest (`app/host/lanes/reference.mjs`).
 - [x] L3 Prove that every width gives the same result as width 1, including masked tails and fixed-order reductions. Done: `Run::widthFree` and `Run::runWidthFree`, kernel-verified (strip-mining by `stripIsPerform`, block-major sweeps by `interchange`).
-- [x] L4 Integer lanes at every width the packages need, and float lanes as IEEE bit patterns, both reusing `core/src/Bits` and `core/src/Float`. Done: `lanes/src/Ops.lex.tex` over core's Bits and Float; the equation scope `lanes/equations` checks them on the guest.
+- [x] L4 Integer lanes at every width the packages need, and float lanes as IEEE bit patterns, both reusing `base/src/Bits` and `base/src/Float`. Done: `lanes/src/Ops.lex.tex` over base's Bits and Float; the equation scope `lanes/equations` checks them on the guest.
 - [x] L5 Divergent control flow: lanes that split under predicates and converge again (if-conversion, masked loops), and the lane axis taken from what the rule maps over, so irregular programs run one request per lane. Done: per-lane kernels with masked block-major sweeps, coproduct by masks, `firstAdmit`; one request per lane.
 - [x] L6 Dynamic dispatch and indirect calls as a lane-uniform table lookup over the candidates, under masks. Done: `Term.dispatch` (a lane-uniform lookup over candidates, `noCandidate` out of range) and `Term.call` with MIR unwind actions.
 - [x] L7 A register of the rule language's own constructs, each with its semantics and its proof of width independence, audited in both directions. Done: `lanes/REGISTER.md` (`lanes/register/audit.mjs --check` in tools/verify.sh): every constructor, all seven prism operators and all 18 PrimitiveOps.
@@ -115,7 +115,7 @@ not separate work items: a construct lowers once, and every library that uses it
 
 Order, from the dependencies: X1, X2, X3, then the rest.
 
-- [ ] X1 Split the core package: keep `Bits` and `Structure` (cut Bits' import of Syntax), and retire Syntax, Eval, Laws, Checks, CensusChecks and core/INTERFACE.md.
+- [ ] X1 Split the core package: keep `Bits` and `Structure` (cut Bits' import of Syntax), and retire Syntax, Eval, Laws, Checks, CensusChecks and core/INTERFACE.md. The split is done: `base/` (`UorXBase`, base/INTERFACE.md) holds Bits (with `Signed`), Float and Structure and imports nothing; lanes imports base, not core. The retirement waits on X2 and X3.
 - [ ] X2 Repoint Census, facets Coverage and Vectors, and App Generate/Model/Container/Export at compiled results. Drop `Source.program` and `fuel`.
 - [ ] X3 Regenerate codecs (`tools/gen_codecs.py`) for the new types, and retire App.Decode.{Core,Mir,Js}.
 - [ ] X4 Retire the hand MIR model: `rust/src/{Mir,Lower,Natives,Testing,RustLaws,Smoke}`, every generated MIR module, `rust/frontend` embed's `Mir::Body` target (it adapts to C3), `mir/link.rs`, `fixture.rs` and `model.rs`.

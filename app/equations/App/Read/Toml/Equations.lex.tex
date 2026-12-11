@@ -2,34 +2,34 @@
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{App.Read.Toml}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \importmodule{App.Read.Json}
 \title{-}
 \begin{semanticmodule}
 theorem{
   name: refuses_a_key_with_no_value,
   parameters: [],
-  statement: ((App.Read.Toml::read (UorXCore.Bits::bytes "[package]\nname\n")) = (ctor Option.none [(List App.Read.Toml::Table)])),
+  statement: ((App.Read.Toml::read (UorXBase.Bits::bytes "[package]\nname\n")) = (ctor Option.none [(List App.Read.Toml::Table)])),
   proof: reflexivity{}
 }
 
 theorem{
   name: reads_dotted_keys,
   parameters: [],
-  statement: ((App.Read.Toml::read (UorXCore.Bits::bytes "b.c = 1")) = (ctor Option.some [(List App.Read.Toml::Table)] (cons (record App.Read.Toml::Table {path := (nil Bytes), repeated := false, entries := (cons ((UorXCore.Bits::bytes "b.c"), (ctor App.Read.Json::Json.number (UorXCore.Bits::bytes "1"))) (nil (Bytes * App.Read.Json::Json)))}) (nil App.Read.Toml::Table)))),
+  statement: ((App.Read.Toml::read (UorXBase.Bits::bytes "b.c = 1")) = (ctor Option.some [(List App.Read.Toml::Table)] (cons (record App.Read.Toml::Table {path := (nil Bytes), repeated := false, entries := (cons ((UorXBase.Bits::bytes "b.c"), (ctor App.Read.Json::Json.number (UorXBase.Bits::bytes "1"))) (nil (Bytes * App.Read.Json::Json)))}) (nil App.Read.Toml::Table)))),
   proof: reflexivity{}
 }
 
 theorem{
   name: reads_array_tables,
   parameters: [],
-  statement: ((App.Read.Toml::read (UorXCore.Bits::bytes "[[p]]\n[[p]]\n")) = (ctor Option.some [(List App.Read.Toml::Table)] (cons (record App.Read.Toml::Table {path := (nil Bytes), repeated := false, entries := (nil (Bytes * App.Read.Json::Json))}) (cons (record App.Read.Toml::Table {path := (cons (UorXCore.Bits::bytes "p") (nil Bytes)), repeated := true, entries := (nil (Bytes * App.Read.Json::Json))}) (cons (record App.Read.Toml::Table {path := (cons (UorXCore.Bits::bytes "p") (nil Bytes)), repeated := true, entries := (nil (Bytes * App.Read.Json::Json))}) (nil App.Read.Toml::Table)))))),
+  statement: ((App.Read.Toml::read (UorXBase.Bits::bytes "[[p]]\n[[p]]\n")) = (ctor Option.some [(List App.Read.Toml::Table)] (cons (record App.Read.Toml::Table {path := (nil Bytes), repeated := false, entries := (nil (Bytes * App.Read.Json::Json))}) (cons (record App.Read.Toml::Table {path := (cons (UorXBase.Bits::bytes "p") (nil Bytes)), repeated := true, entries := (nil (Bytes * App.Read.Json::Json))}) (cons (record App.Read.Toml::Table {path := (cons (UorXBase.Bits::bytes "p") (nil Bytes)), repeated := true, entries := (nil (Bytes * App.Read.Json::Json))}) (nil App.Read.Toml::Table)))))),
   proof: reflexivity{}
 }
 theorem{
   name: reads_basic_strings_in_runs_and_escapes,
   parameters: [],
-  statement: (((App.Read.Toml::readText (UorXCore.Bits::bytes "\"ab\\tc\\u00e9d\" x") 0) = (ctor Option.some [(Bytes * Nat)] ((UorXCore.Bits::bytes "ab\tcéd"), 14))) /\ ((App.Read.Toml::readText (UorXCore.Bits::bytes "\"\"\"a \\\n   b\"\"\"") 0) = (ctor Option.some [(Bytes * Nat)] ((UorXCore.Bits::bytes "a b"), 14)))),
+  statement: (((App.Read.Toml::readText (UorXBase.Bits::bytes "\"ab\\tc\\u00e9d\" x") 0) = (ctor Option.some [(Bytes * Nat)] ((UorXBase.Bits::bytes "ab\tcéd"), 14))) /\ ((App.Read.Toml::readText (UorXBase.Bits::bytes "\"\"\"a \\\n   b\"\"\"") 0) = (ctor Option.some [(Bytes * Nat)] ((UorXBase.Bits::bytes "a b"), 14)))),
   proof: reflexivity{}
 }
 \end{semanticmodule}

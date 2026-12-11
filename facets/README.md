@@ -1,8 +1,8 @@
 # facets: one generator per output media type
 
-Every facet is generated from the one program model in `core`: the behaviour
-half (`UorXCore.Syntax::Program`) and the structure half
-(`UorXCore.Structure::Structure`). Each generator is a total function to
+Every facet is generated from the one program model: the behaviour half
+(core's `UorXCore.Syntax::Program`) and the structure half (base's
+`UorXBase.Structure::Structure`). Each generator is a total function to
 bytes, keyed by its media type. `app` routes requests to them.
 
 | Module | Media type | From | What it writes |
@@ -25,7 +25,7 @@ Shared modules:
   width from its spelling (`shortEscape`), and the C0/C1 control ranges from
   ASCII (`controlCount` is the code of the space, `asciiCount` half the byte
   count). `before` is `prim compare_bytes`'s order (unsigned, with a prefix
-  first), read against `UorXCore.Bits::earlier`.
+  first), read against `UorXBase.Bits::earlier`.
 
   Output is built as a list of pieces and concatenated once by `join`. `join`
   appends adjacent pairs, halving the list each round, so every byte is copied
@@ -56,7 +56,7 @@ Shared modules:
 ## Authoring
 
 `src/**/*.lex.tex` is the source. Text is written as text: a byte string that
-is text is `(UorXCore.Bits::bytes "...")`, the UTF-8 encoding of a LexLean
+is text is `(UorXBase.Bits::bytes "...")`, the UTF-8 encoding of a LexLean
 string literal (JSON escapes; `%` is written `\u0025`, since a raw `%` starts a
 TeX comment). The host folds those calls at link, so the guest pays nothing.
 Only bytes that are not text stay `0x...`: `everyByte` (the byte table), the
@@ -73,7 +73,7 @@ Verdant guest evaluates it (`app/README.md`, "Equation checks").
 
 ## Checking
 
-    python3 tools/project.py facets UorXFacets uor-x-facets core=core
+    python3 tools/project.py facets UorXFacets uor-x-facets base=base core=core
     sh tools/lx.sh facets check --all
     sh tools/verify.sh facets          # the kernel scope, then the equation scope on the guest
     sh tools/equations.sh facets       # the equation scope alone
@@ -91,7 +91,7 @@ axiom policy.
 
 Checked on the Verdant guest (`equations/**/Equations.lex.tex`, run by
 `tools/equations.sh facets`): the facts that compute through text written as
-`UorXCore.Bits::bytes`, which Lean's kernel does not reduce: each facet's output
+`UorXBase.Bits::bytes`, which Lean's kernel does not reduce: each facet's output
 on a small fixed input (an SPDX document, a coverage cell, the asset rows, an
 empty program's behaviour module, a body's printed term) and `Facets.Text`'s
 digits, hex, search, UTF-8, escapes, string literals, order and join. Verdant is

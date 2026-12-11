@@ -1,7 +1,7 @@
 \begin{lexlean}{App.Load.JavaScript}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \importmodule{UorXJs.Js.Lower}
 \importmodule{UorXJs.Js.Syntax}
 \importmodule{App.Model}
@@ -41,7 +41,7 @@ definition{
     | Option.none => (ctor Option.none [Loaded])
     | Option.some packed => (match (App.Decode.Js::decodeScript packed)
       | Option.none => (ctor Option.none [Loaded])
-      | Option.some script => (match (libraryBodies (project ready bodies) (App.Container::allOf (project ready entries) (UorXCore.Bits::bytes "body")))
+      | Option.some script => (match (libraryBodies (project ready bodies) (App.Container::allOf (project ready entries) (UorXBase.Bits::bytes "body")))
         | Option.none => (ctor Option.none [Loaded])
         | Option.some kept => (match (App.Container::unitOf ready (UorXJs.Js.Lower::lowerScript script))
           | Option.none => (ctor Option.none [Loaded])
@@ -53,7 +53,7 @@ definition{
   name: more,
   parameters: [bodies : App.Bodies::Bodies, unit : App.Model::Source, entries : (List (Bytes * Bytes))],
   result: (Option Loaded),
-  body: (match (libraryBodies bodies (App.Container::allOf entries (UorXCore.Bits::bytes "body")))
+  body: (match (libraryBodies bodies (App.Container::allOf entries (UorXBase.Bits::bytes "body")))
     | Option.none => (ctor Option.none [Loaded])
     | Option.some kept => (ctor Option.some [Loaded] (record Loaded {unit := (App.Container::grown unit (project unit program) entries), bodies := kept}))),
   axioms: [Classical.choice, Quot.sound, propext]

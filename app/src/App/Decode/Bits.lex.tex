@@ -1,0 +1,40 @@
+\begin{lexlean}{App.Decode.Bits}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXBase.Bits}
+\importmodule{App.Decode.Packed}
+\title{-}
+\begin{semanticmodule}
+definition{
+  name: decodeAtBool,
+  parameters: [source : Bytes, offset : Nat],
+  result: (Option (Bool * Nat)),
+  body: (match (App.Decode.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [(Bool * Nat)])
+      | Option.some tag => (if ((first tag) <? 1) then (ctor Option.some [(Bool * Nat)] (false, (second tag))) else (if ((first tag) =? 1) then (ctor Option.some [(Bool * Nat)] (true, (second tag))) else (ctor Option.none [(Bool * Nat)])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtSigned,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (UorXBase.Bits::Signed * Nat)),
+  body: (match (decodeAtBool source offset)
+      | Option.none => (ctor Option.none [(UorXBase.Bits::Signed * Nat)])
+      | Option.some r0 => (match (App.Decode.Packed::natAt source (second r0))
+      | Option.none => (ctor Option.none [(UorXBase.Bits::Signed * Nat)])
+      | Option.some r1 => (ctor Option.some [(UorXBase.Bits::Signed * Nat)] ((record UorXBase.Bits::Signed {negative := (first r0), magnitude := (first r1)}), (second r1))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeSigned,
+  parameters: [source : Bytes],
+  result: (Option UorXBase.Bits::Signed),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtSigned source (size + 1) 0)
+    | Option.none => (ctor Option.none [UorXBase.Bits::Signed])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXBase.Bits::Signed] (first read)) else (ctor Option.none [UorXBase.Bits::Signed])))),
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

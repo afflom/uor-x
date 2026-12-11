@@ -3,7 +3,7 @@
 The lane rule language and its width-independence proof. INTERFACE.md is the contract for the compile, width
 and blocks work. Build and verify with `sh tools/verify.sh lanes` (writes the lock, checks, kernel-verifies every
 theorem), then evaluates the equation scope (`lanes/equations/Lanes/Equations.lex.tex`: concrete rules run on the
-Verdant guest at width 1 and at wider widths, with results derived by hand from the specs). The project file is written by `python3 tools/project.py lanes UorXLanes uor-x-lanes core=core`.
+Verdant guest at width 1 and at wider widths, with results derived by hand from the specs). The project file is written by `python3 tools/project.py lanes UorXLanes uor-x-lanes base=base blocks=blocks`.
 
 REGISTER.md (and `register/constructs.json`) is the register of the language's own constructs (docs/completeness.md
 L7): every constructor of every inductive type here, its semantics, the prism operator or PrimitiveOp it realises, and

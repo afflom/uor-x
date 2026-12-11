@@ -32,7 +32,7 @@ ROOT = HERE.parent
 
 C = CORE
 J = JS
-B = "UorXCore.Bits::"
+B = BITS
 Place = C + "Place"
 Operand = C + "Operand"
 Value = C + "Value"
@@ -69,7 +69,7 @@ D(inductive("Loc", [("place", [Place]), ("global", ["String"]), ("property", ["N
 # ---------------------------------------------------------- small helpers --
 
 TOP = "Syntax::"
-SIGNED0 = f"(record {C}Signed {{negative := false, magnitude := 0}})"
+SIGNED0 = f"(record {SIGNED} {{negative := false, magnitude := 0}})"
 
 
 def place(n):
@@ -1264,7 +1264,7 @@ PRELUDE_GLOBALS = json.loads(subprocess.run(["node", str(ROOT / "frontend/prelud
                                             check=True, capture_output=True, text=True).stdout)
 D(structure("Internal", [("path", "String"), ("params", "(List Nat)"), ("usesArguments", "Bool")]))
 D(definition("internalFunction", [("name", "String")], "(Option Internal)",
-             let("key", "Bytes", "(UorXCore.Bits::bytes name)", name_switch("key", {
+             let("key", "Bytes", f"({B}bytes name)", name_switch("key", {
                  f["name"]: some("Internal", f"(record Internal {{path := {string(f['path'])}, params := {nat_list([str(p) for p in f['params']])}, usesArguments := {'true' if f['arguments'] else 'false'}}})")
                  for f in PRELUDE_GLOBALS["internal"]}, none("Internal")))))
 
@@ -1639,5 +1639,5 @@ D(definition("lowerLibrary", [("body", J + "Body")], C + "Body",
                       "cons": (["f", "rest"], "(lowerFunction (arenaOf unit) \"p\" (project body path) 0 f)")}))))
 
 out = ROOT / "src/Js/Lower.lex.tex"
-out.write_text(module("Js.Lower", ["Js.Constants", "UorXCore.Syntax", "UorXCore.Bits", "UorXCore.Eval", "Js.Syntax", "Js.Values", "Js.Runtime"], decls))
+out.write_text(module("Js.Lower", ["Js.Constants", "UorXCore.Syntax", "UorXBase.Bits", "UorXCore.Eval", "Js.Syntax", "Js.Values", "Js.Runtime"], decls))
 print("wrote", out, sum(len(d) for d in decls), "bytes")

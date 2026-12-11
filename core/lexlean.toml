@@ -3,7 +3,7 @@ name = "uor-x-core"
 language = "1.2"
 module_prefix = "UorXCore"
 source_roots = ["src"]
-entrypoints = ["src/Bits.lex.tex", "src/Census.lex.tex", "src/CensusChecks.lex.tex", "src/Checks.lex.tex", "src/Eval.lex.tex", "src/Float.lex.tex", "src/Laws.lex.tex", "src/Structure.lex.tex", "src/Syntax.lex.tex"]
+entrypoints = ["src/Census.lex.tex", "src/CensusChecks.lex.tex", "src/Checks.lex.tex", "src/Eval.lex.tex", "src/Laws.lex.tex", "src/Syntax.lex.tex"]
 build_root = ".lexlean"
 lockfile = "lexlean.lock"
 lean_workspace = "."
@@ -12,6 +12,12 @@ lean_toolchain = "leanprover/lean4:v4.32.2"
 [[lexicon_source]]
 package = "lexlean.std.nat"
 kind = "builtin"
+
+[[source_package]]
+package = "base"
+version = "0.1.0"
+kind = "path"
+path = "base"
 
 [limits]
 max_file_bytes = 9223372036854775807

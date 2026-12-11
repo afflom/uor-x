@@ -1,4 +1,4 @@
-// A unit's values packed as the guest's decoders read them (App.Decode.Core, .Structure, .Mir and .Js, which
+// A unit's values packed as the guest's decoders read them (App.Decode.Bits, .Core, .Structure, .Mir and .Js, which
 // tools/gen_codecs.py generates with packed.json, the layout of their types, from LexLean's snapshot of app/).
 //
 // A value is packed by its type, so it carries no names: a natural number as unsigned LEB128 (App.Decode.Packed

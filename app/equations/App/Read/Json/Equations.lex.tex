@@ -2,62 +2,62 @@
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{App.Read.Json}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \title{-}
 \begin{semanticmodule}
 theorem{
   name: strict_reading_refuses_comments,
   parameters: [],
-  statement: ((App.Read.Json::read (UorXCore.Bits::bytes "{\n  // target\n  \"a\": 1\n}")) = (ctor Option.none [App.Read.Json::Json])),
+  statement: ((App.Read.Json::read (UorXBase.Bits::bytes "{\n  // target\n  \"a\": 1\n}")) = (ctor Option.none [App.Read.Json::Json])),
   proof: reflexivity{}
 }
 
 theorem{
   name: lenient_reading_skips_comments_and_trailing_commas,
   parameters: [],
-  statement: ((App.Read.Json::readLenient (UorXCore.Bits::bytes "{\n  // target\n  \"a\": 1, /* x */\n}")) = (ctor Option.some [App.Read.Json::Json] (ctor App.Read.Json::Json.object (cons ((UorXCore.Bits::bytes "a"), (ctor App.Read.Json::Json.number (UorXCore.Bits::bytes "1"))) (nil (Bytes * App.Read.Json::Json)))))),
+  statement: ((App.Read.Json::readLenient (UorXBase.Bits::bytes "{\n  // target\n  \"a\": 1, /* x */\n}")) = (ctor Option.some [App.Read.Json::Json] (ctor App.Read.Json::Json.object (cons ((UorXBase.Bits::bytes "a"), (ctor App.Read.Json::Json.number (UorXBase.Bits::bytes "1"))) (nil (Bytes * App.Read.Json::Json)))))),
   proof: reflexivity{}
 }
 
 theorem{
   name: refuses_a_value_where_a_key_belongs,
   parameters: [],
-  statement: ((App.Read.Json::read (UorXCore.Bits::bytes "{\"a\" 1 2}")) = (ctor Option.none [App.Read.Json::Json])),
+  statement: ((App.Read.Json::read (UorXBase.Bits::bytes "{\"a\" 1 2}")) = (ctor Option.none [App.Read.Json::Json])),
   proof: reflexivity{}
 }
 
 theorem{
   name: refuses_trailing_text,
   parameters: [],
-  statement: ((App.Read.Json::read (UorXCore.Bits::bytes "{\"a\": 1}}")) = (ctor Option.none [App.Read.Json::Json])),
+  statement: ((App.Read.Json::read (UorXBase.Bits::bytes "{\"a\": 1}}")) = (ctor Option.none [App.Read.Json::Json])),
   proof: reflexivity{}
 }
 
 theorem{
   name: refuses_an_unclosed_array,
   parameters: [],
-  statement: ((App.Read.Json::read (UorXCore.Bits::bytes "[1, 2")) = (ctor Option.none [App.Read.Json::Json])),
+  statement: ((App.Read.Json::read (UorXBase.Bits::bytes "[1, 2")) = (ctor Option.none [App.Read.Json::Json])),
   proof: reflexivity{}
 }
 
 theorem{
   name: reads_surrogate_pairs,
   parameters: [],
-  statement: ((App.Read.Json::read (UorXCore.Bits::bytes "\"\\ud83d\\ude00\"")) = (ctor Option.some [App.Read.Json::Json] (ctor App.Read.Json::Json.text (UorXCore.Bits::bytes "😀")))),
+  statement: ((App.Read.Json::read (UorXBase.Bits::bytes "\"\\ud83d\\ude00\"")) = (ctor Option.some [App.Read.Json::Json] (ctor App.Read.Json::Json.text (UorXBase.Bits::bytes "😀")))),
   proof: reflexivity{}
 }
 
 theorem{
   name: reads_escapes,
   parameters: [],
-  statement: ((App.Read.Json::read (UorXCore.Bits::bytes "\"x\\u00e9\\n\"")) = (ctor Option.some [App.Read.Json::Json] (ctor App.Read.Json::Json.text (UorXCore.Bits::bytes "xé\n")))),
+  statement: ((App.Read.Json::read (UorXBase.Bits::bytes "\"x\\u00e9\\n\"")) = (ctor Option.some [App.Read.Json::Json] (ctor App.Read.Json::Json.text (UorXBase.Bits::bytes "xé\n")))),
   proof: reflexivity{}
 }
 
 theorem{
   name: reads_nested_values,
   parameters: [],
-  statement: ((App.Read.Json::read (UorXCore.Bits::bytes " {\"a\": [1, true, null], \"b\": {\"c\": \"x\"}} ")) = (ctor Option.some [App.Read.Json::Json] (ctor App.Read.Json::Json.object (cons ((UorXCore.Bits::bytes "a"), (ctor App.Read.Json::Json.array (cons (ctor App.Read.Json::Json.number (UorXCore.Bits::bytes "1")) (cons (ctor App.Read.Json::Json.boolean true) (cons (ctor App.Read.Json::Json.null) (nil App.Read.Json::Json)))))) (cons ((UorXCore.Bits::bytes "b"), (ctor App.Read.Json::Json.object (cons ((UorXCore.Bits::bytes "c"), (ctor App.Read.Json::Json.text (UorXCore.Bits::bytes "x"))) (nil (Bytes * App.Read.Json::Json))))) (nil (Bytes * App.Read.Json::Json))))))),
+  statement: ((App.Read.Json::read (UorXBase.Bits::bytes " {\"a\": [1, true, null], \"b\": {\"c\": \"x\"}} ")) = (ctor Option.some [App.Read.Json::Json] (ctor App.Read.Json::Json.object (cons ((UorXBase.Bits::bytes "a"), (ctor App.Read.Json::Json.array (cons (ctor App.Read.Json::Json.number (UorXBase.Bits::bytes "1")) (cons (ctor App.Read.Json::Json.boolean true) (cons (ctor App.Read.Json::Json.null) (nil App.Read.Json::Json)))))) (cons ((UorXBase.Bits::bytes "b"), (ctor App.Read.Json::Json.object (cons ((UorXBase.Bits::bytes "c"), (ctor App.Read.Json::Json.text (UorXBase.Bits::bytes "x"))) (nil (Bytes * App.Read.Json::Json))))) (nil (Bytes * App.Read.Json::Json))))))),
   proof: reflexivity{}
 }
 \end{semanticmodule}

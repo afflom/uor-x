@@ -1,15 +1,9 @@
 \begin{lexlean}{Syntax}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXBase.Bits}
 \title{-}
 \begin{semanticmodule}
-structure{
-  name: Signed,
-  type_parameters: [],
-  parameters: [],
-  fields: [{name: negative, type: Bool}, {name: magnitude, type: Nat}]
-}
-
 inductive{
   name: Ty,
   type_parameters: [],
@@ -41,7 +35,7 @@ inductive{
     {name: character, fields: [Nat]},
     {name: unit, fields: []},
     {name: tuple, fields: [(List Value)]},
-    {name: adt, fields: [String, Signed, (List Value)]},
+    {name: adt, fields: [String, UorXBase.Bits::Signed, (List Value)]},
     {name: pointer, fields: [Root, (List Nat)]},
     {name: reference, fields: [Value]},
     {name: function, fields: [String]},
@@ -109,7 +103,7 @@ definition{
   name: adtKind,
   parameters: [],
   result: Nat,
-  body: (valueKind (ctor Value.adt "" (record Signed {negative := false, magnitude := 0}) (nil Value)))
+  body: (valueKind (ctor Value.adt "" (record UorXBase.Bits::Signed {negative := false, magnitude := 0}) (nil Value)))
 }
 
 definition{
@@ -247,7 +241,7 @@ inductive{
   parameters: [],
   constructors: [
     {name: tuple, fields: []},
-    {name: adt, fields: [String, Signed]},
+    {name: adt, fields: [String, UorXBase.Bits::Signed]},
     {name: closure, fields: [String]},
     {name: other, fields: [String]}
   ]

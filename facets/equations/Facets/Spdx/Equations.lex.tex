@@ -3,21 +3,21 @@
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{Facets.Spdx}
 \importmodule{Facets.Text}
-\importmodule{UorXCore.Structure}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Structure}
+\importmodule{UorXBase.Bits}
 \title{-}
 \begin{semanticmodule}
 theorem{
   name: writes_a_tag_value_document,
   parameters: [],
-  statement: ((Facets.Spdx::generate (Facets.Spdx::sample)) = (UorXCore.Bits::bytes "SPDXVersion: SPDX-2.3\nDataLicense: CC0-1.0\nSPDXID: SPDXRef-DOCUMENT\nDocumentName: demo-0.1.0\nDocumentNamespace: urn:uor-x:spdx:demo\nCreator: Tool: uor-x\nCreated: 1970-01-01T00:00:00Z\n\nPackageName: demo\nSPDXID: SPDXRef-Package-0\nPackageVersion: 0.1.0\nPackageDownloadLocation: NOASSERTION\nFilesAnalyzed: false\nPackageLicenseConcluded: NOASSERTION\nPackageLicenseDeclared: MIT\nPackageCopyrightText: NOASSERTION\nExternalRef: PACKAGE-MANAGER purl pkg:cargo/demo@0.1.0\n\nPackageName: @scope/left-pad\nSPDXID: SPDXRef-Package-1\nPackageVersion: 1.3.0\nPackageDownloadLocation: https://registry.npmjs.org/@scope/left-pad/-/left-pad-1.3.0.tgz\nFilesAnalyzed: false\nPackageChecksum: SHA256: 00ff\nPackageLicenseConcluded: NOASSERTION\nPackageLicenseDeclared: NOASSERTION\nPackageCopyrightText: NOASSERTION\nExternalRef: PACKAGE-MANAGER purl pkg:npm/\u002540scope/left-pad@1.3.0\n\nRelationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-0\nRelationship: SPDXRef-Package-0 DEPENDS_ON SPDXRef-Package-1\n")),
+  statement: ((Facets.Spdx::generate (Facets.Spdx::sample)) = (UorXBase.Bits::bytes "SPDXVersion: SPDX-2.3\nDataLicense: CC0-1.0\nSPDXID: SPDXRef-DOCUMENT\nDocumentName: demo-0.1.0\nDocumentNamespace: urn:uor-x:spdx:demo\nCreator: Tool: uor-x\nCreated: 1970-01-01T00:00:00Z\n\nPackageName: demo\nSPDXID: SPDXRef-Package-0\nPackageVersion: 0.1.0\nPackageDownloadLocation: NOASSERTION\nFilesAnalyzed: false\nPackageLicenseConcluded: NOASSERTION\nPackageLicenseDeclared: MIT\nPackageCopyrightText: NOASSERTION\nExternalRef: PACKAGE-MANAGER purl pkg:cargo/demo@0.1.0\n\nPackageName: @scope/left-pad\nSPDXID: SPDXRef-Package-1\nPackageVersion: 1.3.0\nPackageDownloadLocation: https://registry.npmjs.org/@scope/left-pad/-/left-pad-1.3.0.tgz\nFilesAnalyzed: false\nPackageChecksum: SHA256: 00ff\nPackageLicenseConcluded: NOASSERTION\nPackageLicenseDeclared: NOASSERTION\nPackageCopyrightText: NOASSERTION\nExternalRef: PACKAGE-MANAGER purl pkg:npm/\u002540scope/left-pad@1.3.0\n\nRelationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-0\nRelationship: SPDXRef-Package-0 DEPENDS_ON SPDXRef-Package-1\n")),
   proof: reflexivity{}
 }
 
 theorem{
   name: reports_every_manifest_it_could_not_read,
   parameters: [],
-  statement: ((Facets.Spdx::document (record UorXCore.Structure::Structure {name := 0x, version := 0x, namespace := (UorXCore.Bits::bytes "urn:x"), created := (UorXCore.Bits::bytes "1970-01-01T00:00:00Z"), root := 0, packages := (nil UorXCore.Structure::Package), targets := (nil UorXCore.Structure::Target), modules := (nil UorXCore.Structure::Module), effects := (nil UorXCore.Structure::Effect), tests := (nil UorXCore.Structure::Test)}) (cons (record Facets.Spdx::Unread {path := (UorXCore.Bits::bytes "web/yarn.lock"), grammar := (UorXCore.Bits::bytes "G")}) (cons (record Facets.Spdx::Unread {path := (UorXCore.Bits::bytes "Cargo.lock"), grammar := (UorXCore.Bits::bytes "H")}) (nil Facets.Spdx::Unread)))) = (UorXCore.Bits::bytes "SPDXVersion: SPDX-2.3\nDataLicense: CC0-1.0\nSPDXID: SPDXRef-DOCUMENT\nDocumentName: NOASSERTION\nDocumentNamespace: urn:x\nCreator: Tool: uor-x\nCreated: 1970-01-01T00:00:00Z\nDocumentComment: <text>web/yarn.lock does not parse as G, so nothing it states is in this document\nCargo.lock does not parse as H, so nothing it states is in this document\n</text>\n\n")),
+  statement: ((Facets.Spdx::document (record UorXBase.Structure::Structure {name := 0x, version := 0x, namespace := (UorXBase.Bits::bytes "urn:x"), created := (UorXBase.Bits::bytes "1970-01-01T00:00:00Z"), root := 0, packages := (nil UorXBase.Structure::Package), targets := (nil UorXBase.Structure::Target), modules := (nil UorXBase.Structure::Module), effects := (nil UorXBase.Structure::Effect), tests := (nil UorXBase.Structure::Test)}) (cons (record Facets.Spdx::Unread {path := (UorXBase.Bits::bytes "web/yarn.lock"), grammar := (UorXBase.Bits::bytes "G")}) (cons (record Facets.Spdx::Unread {path := (UorXBase.Bits::bytes "Cargo.lock"), grammar := (UorXBase.Bits::bytes "H")}) (nil Facets.Spdx::Unread)))) = (UorXBase.Bits::bytes "SPDXVersion: SPDX-2.3\nDataLicense: CC0-1.0\nSPDXID: SPDXRef-DOCUMENT\nDocumentName: NOASSERTION\nDocumentNamespace: urn:x\nCreator: Tool: uor-x\nCreated: 1970-01-01T00:00:00Z\nDocumentComment: <text>web/yarn.lock does not parse as G, so nothing it states is in this document\nCargo.lock does not parse as H, so nothing it states is in this document\n</text>\n\n")),
   proof: reflexivity{}
 }
 \end{semanticmodule}

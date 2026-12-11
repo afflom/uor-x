@@ -2,8 +2,8 @@
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{App.Export}
-\importmodule{UorXCore.Bits}
-\importmodule{UorXCore.Structure}
+\importmodule{UorXBase.Bits}
+\importmodule{UorXBase.Structure}
 \importmodule{UorXFacets.Facets.Text}
 \importmodule{UorXCore.Checks}
 \importmodule{App.Container}
@@ -16,7 +16,7 @@
 theorem{
   name: refuses_bytes_that_are_not_a_container,
   parameters: [],
-  statement: ((App.Export::run (UorXCore.Bits::bytes "text/spdx\nhello")) = (App.Container::refusedUnit)),
+  statement: ((App.Export::run (UorXBase.Bits::bytes "text/spdx\nhello")) = (App.Container::refusedUnit)),
   proof: reflexivity{}
 }
 
@@ -24,21 +24,21 @@ definition{
   name: ask,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "test outer")
+  body: (UorXBase.Bits::bytes "test outer")
 }
 
 definition{
   name: outer,
   parameters: [],
-  result: (List UorXCore.Structure::Test),
-  body: (cons (record UorXCore.Structure::Test {name := "outer", body := "outer", expectsPanic := false}) (nil UorXCore.Structure::Test))
+  result: (List UorXBase.Structure::Test),
+  body: (cons (record UorXBase.Structure::Test {name := "outer", body := "outer", expectsPanic := false}) (nil UorXBase.Structure::Test))
 }
 
 definition{
   name: calling,
   parameters: [absent : (List Bytes)],
   result: App.Model::Source,
-  body: (record App.Model::Source {name := (UorXCore.Bits::bytes "calling"), program := (UorXCore.Checks::callsElsewhere), structure := (App.Container::replaceTests (App.Container::emptyStructure (UorXCore.Bits::bytes "calling")) (outer)), manifests := (nil App.Model::Manifest), fuel := ((UorXCore.Checks::loadedSteps) + 1), absent := absent})
+  body: (record App.Model::Source {name := (UorXBase.Bits::bytes "calling"), program := (UorXCore.Checks::callsElsewhere), structure := (App.Container::replaceTests (App.Container::emptyStructure (UorXBase.Bits::bytes "calling")) (outer)), manifests := (nil App.Model::Manifest), fuel := ((UorXCore.Checks::loadedSteps) + 1), absent := absent})
 }
 
 definition{
@@ -52,7 +52,7 @@ definition{
   name: answered,
   parameters: [cache : App.Session::Cache, absent : (List Bytes)],
   result: (App.Session::Cache * Bytes),
-  body: (App.Export::tested (ctor App.Language::Language.bare) cache (ask) (UorXCore.Bits::bytes "core") (calling absent) (outer) (ctor Option.none [App.Session::Prelude]) (nil (Option App.Session::Stop))),
+  body: (App.Export::tested (ctor App.Language::Language.bare) cache (ask) (UorXBase.Bits::bytes "core") (calling absent) (outer) (ctor Option.none [App.Session::Prelude]) (nil (Option App.Session::Stop))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -67,7 +67,7 @@ definition{
 theorem{
   name: a_run_that_lacks_a_body_asks_for_it,
   parameters: [],
-  statement: ((second (answered (App.Session::empty) (nil Bytes))) = (UorXCore.Bits::bytes "load: elsewhere\n")),
+  statement: ((second (answered (App.Session::empty) (nil Bytes))) = (UorXBase.Bits::bytes "load: elsewhere\n")),
   proof: reflexivity{},
   axioms: [Classical.choice, Quot.sound, propext]
 }
@@ -83,7 +83,7 @@ theorem{
 theorem{
   name: a_reply_continues_as_a_rerun_without_an_absent_body,
   parameters: [],
-  statement: ((second (App.Export::step (stopped) (UorXFacets.Facets.Text::join (cons (App.Container::replyMagic) (cons (App.Container::recordOf (UorXCore.Bits::bytes "absent") (UorXCore.Bits::bytes "elsewhere")) (nil Bytes)))))) = (second (answered (App.Session::empty) (cons (UorXCore.Bits::bytes "elsewhere") (nil Bytes))))),
+  statement: ((second (App.Export::step (stopped) (UorXFacets.Facets.Text::join (cons (App.Container::replyMagic) (cons (App.Container::recordOf (UorXBase.Bits::bytes "absent") (UorXBase.Bits::bytes "elsewhere")) (nil Bytes)))))) = (second (answered (App.Session::empty) (cons (UorXBase.Bits::bytes "elsewhere") (nil Bytes))))),
   proof: reflexivity{},
   axioms: [Classical.choice, Quot.sound, propext]
 }
@@ -99,7 +99,7 @@ theorem{
 theorem{
   name: a_request_that_is_not_a_reply_drops_what_waits,
   parameters: [],
-  statement: ((project (first (App.Export::step (stopped) (UorXCore.Bits::bytes "image/png"))) waiting) = (ctor Option.none [App.Session::Waiting])),
+  statement: ((project (first (App.Export::step (stopped) (UorXBase.Bits::bytes "image/png"))) waiting) = (ctor Option.none [App.Session::Waiting])),
   proof: reflexivity{},
   axioms: [Classical.choice, Quot.sound, propext]
 }

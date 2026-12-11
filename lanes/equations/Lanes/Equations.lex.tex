@@ -1,7 +1,7 @@
 \begin{lexlean}{Lanes.Equations}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \importmodule{Rule}
 \importmodule{Ops}
 \importmodule{Run}
@@ -67,7 +67,7 @@ definition{
   name: minus,
   parameters: [count : Nat, magnitude : Nat],
   result: Nat,
-  body: (prim subtract (UorXCore.Bits::pow2 (bitsOfBytes count)) magnitude : Nat)
+  body: (prim subtract (UorXBase.Bits::pow2 (bitsOfBytes count)) magnitude : Nat)
 }
 
 definition{
@@ -130,7 +130,7 @@ definition{
   name: fields,
   parameters: [exponent : Nat, fraction : Nat, sign : Nat, field : Nat, low : Nat],
   result: Nat,
-  body: (((prim multiply sign (UorXCore.Bits::pow2 (exponent + fraction)) : Nat) + (prim multiply field (UorXCore.Bits::pow2 fraction) : Nat)) + low)
+  body: (((prim multiply sign (UorXBase.Bits::pow2 (exponent + fraction)) : Nat) + (prim multiply field (UorXBase.Bits::pow2 fraction) : Nat)) + low)
 }
 
 definition{
@@ -151,7 +151,7 @@ definition{
   name: bias,
   parameters: [exponent : Nat],
   result: Nat,
-  body: (prim subtract (UorXCore.Bits::pow2 (prim subtract exponent 1 : Nat)) 1 : Nat)
+  body: (prim subtract (UorXBase.Bits::pow2 (prim subtract exponent 1 : Nat)) 1 : Nat)
 }
 
 definition{
@@ -186,35 +186,35 @@ definition{
   name: top32,
   parameters: [],
   result: Nat,
-  body: (prim subtract (UorXCore.Bits::pow2 (binary32Exponent)) 1 : Nat)
+  body: (prim subtract (UorXBase.Bits::pow2 (binary32Exponent)) 1 : Nat)
 }
 
 definition{
   name: top64,
   parameters: [],
   result: Nat,
-  body: (prim subtract (UorXCore.Bits::pow2 (binary64Exponent)) 1 : Nat)
+  body: (prim subtract (UorXBase.Bits::pow2 (binary64Exponent)) 1 : Nat)
 }
 
 definition{
   name: quiet32,
   parameters: [],
   result: Nat,
-  body: (UorXCore.Bits::pow2 (prim subtract (binary32Fraction) 1 : Nat))
+  body: (UorXBase.Bits::pow2 (prim subtract (binary32Fraction) 1 : Nat))
 }
 
 definition{
   name: quiet64,
   parameters: [],
   result: Nat,
-  body: (UorXCore.Bits::pow2 (prim subtract (binary64Fraction) 1 : Nat))
+  body: (UorXBase.Bits::pow2 (prim subtract (binary64Fraction) 1 : Nat))
 }
 
 definition{
   name: widen,
   parameters: [low : Nat],
   result: Nat,
-  body: (prim multiply low (UorXCore.Bits::pow2 (prim subtract (binary64Fraction) (binary32Fraction) : Nat)) : Nat)
+  body: (prim multiply low (UorXBase.Bits::pow2 (prim subtract (binary64Fraction) (binary32Fraction) : Nat)) : Nat)
 }
 
 definition{
@@ -338,7 +338,7 @@ definition{
   result: (List Nat),
   body: (match count
     | Nat.zero => (nil Nat)
-    | Nat.succ rest => (cons (UorXCore.Bits::pow2 start) (powersFrom (start + 1) rest))),
+    | Nat.succ rest => (cons (UorXBase.Bits::pow2 start) (powersFrom (start + 1) rest))),
   recursive_argument: count
 }
 
@@ -604,7 +604,7 @@ theorem{
 theorem{
   name: converts_binary32_to_integers,
   parameters: [],
-  statement: (((unaryRuns (ctor Rule::Op1.convert (i32)) (f32Ty) (cons (nan32) (cons (inf32) (cons (negInf32) (cons (f32 0 (above 40) 0) (cons (f32 1 (above 1) (UorXCore.Bits::pow2 21)) (cons (oneHalf32) (nil Nat)))))))) = (expect (cons 0 (cons 2147483647 (cons 2147483648 (cons 2147483647 (cons (m32 2) (cons 1 (nil Nat))))))))) /\ ((unaryRuns (ctor Rule::Op1.convert (u8)) (f32Ty) (cons (negOne32) (cons (f32 0 (above 8) 1441792) (cons (f32 0 (above 7) 8355840) (cons (negativePayload32) (cons (inf32) (nil Nat))))))) = (expect (cons 0 (cons 255 (cons 255 (cons 0 (cons 255 (nil Nat))))))))),
+  statement: (((unaryRuns (ctor Rule::Op1.convert (i32)) (f32Ty) (cons (nan32) (cons (inf32) (cons (negInf32) (cons (f32 0 (above 40) 0) (cons (f32 1 (above 1) (UorXBase.Bits::pow2 21)) (cons (oneHalf32) (nil Nat)))))))) = (expect (cons 0 (cons 2147483647 (cons 2147483648 (cons 2147483647 (cons (m32 2) (cons 1 (nil Nat))))))))) /\ ((unaryRuns (ctor Rule::Op1.convert (u8)) (f32Ty) (cons (negOne32) (cons (f32 0 (above 8) 1441792) (cons (f32 0 (above 7) 8355840) (cons (negativePayload32) (cons (inf32) (nil Nat))))))) = (expect (cons 0 (cons 255 (cons 255 (cons 0 (cons 255 (nil Nat))))))))),
   proof: reflexivity{}
 }
 

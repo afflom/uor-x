@@ -13,7 +13,7 @@ toolchain that commit names (`leanprover/lean4:v4.32.2`): project schema
 writes every project file from the one `lexlean init` makes.
 
 Workspace: `lexlean-workspace.toml` at the workspace root, members
-`app app/host/lexlean core facets js rust`. Import core as:
+`app app/host/lexlean base blocks core facets js lanes rust`. Import core as:
 
 ```toml
 [[source_package]]
@@ -23,20 +23,24 @@ kind = "path"
 path = "core"
 ```
 
+core imports base (base/INTERFACE.md, module prefix `UorXBase`): the integer prelude `UorXBase.Bits` (with
+`Signed`, a `Value.adt`'s discriminant), IEEE-754 `UorXBase.Float` and the structure half `UorXBase.Structure`. A
+project that names one of those declares base as well.
+
 Module prefix `UorXCore`. Modules:
 
 | Module | Holds |
 | --- | --- |
 | `UorXCore.Syntax` | the behaviour half: values, places, CFG, calls, outcomes, natives |
-| `UorXCore.Structure` | the structure half: packages, targets, modules, effects, tests |
-| `UorXCore.Bits` | width-checked integer prelude (from UORust Mir); `powBy`, a power by squaring, and `pow2`, two to a width (Float's formats and every integer width use them; `pow2Unary` is the reference the checks compare it with); the decimal glyph table; `bytes`, a text's UTF-8; `earlier`/`later`, the `Ordering`s `prim compare_bytes` answers (LexLean names no `Ordering` constructor, so each is the order of the empty bytes against `nonEmptyKey`, the first decimal glyph's bytes) |
-| `UorXCore.Float` | IEEE-754 on bit patterns in Nat (from UORust Prelude), any `e`/`m` |
 | `UorXCore.Eval` | the one evaluator, `run` |
+| `UorXCore.Census` | what a program needs and does (below) |
+| `UorXCore.Laws` | the run loop's laws (below) |
+| `UorXCore.Checks`, `UorXCore.CensusChecks` | kernel-checked examples |
 
 Checking core (from the workspace root):
 
 ```sh
-python3 tools/project.py core UorXCore uor-x-core
+python3 tools/project.py core UorXCore uor-x-core base=base
 sh tools/lx.sh core check --all
 sh tools/verify.sh core          # the kernel scope, then the equation scope on the guest
 ```
@@ -45,7 +49,8 @@ sh tools/verify.sh core          # the kernel scope, then the equation scope on 
 
 * `Value`: `int width signed bits` (any width; the bit pattern is the
   two's-complement repr), `boolean`, `character code`, `unit`,
-  `tuple fields`, `adt name discriminant fields` (records and variants),
+  `tuple fields`, `adt name discriminant fields` (records and variants; the
+  discriminant a `UorXBase.Bits::Signed`),
   `pointer Root steps`, `reference value` (to an immutable constant),
   `function path`, `closure path captures`, `text`, `uninit`.
   Floats are `int (e+m+1) false bits`, operated by `Rvalue.floatBinary e m`.
@@ -268,12 +273,10 @@ UorXCore.Eval::stepStore program store         -- one step, reads no fuel
                                                --   (a native it stops at carries fuel 0)
 ```
 
-## Structure (`UorXCore.Structure`)
+## Structure
 
-`Structure {name, version, namespace, created, root, packages, targets,
-modules, effects, tests}` with `Package`, `Target`, `Module {path, package,
-target, bodies}`, `Effect {body, operation}`, `Test {name, body,
-expectsPanic}`; `Test.name` is a `String`. Facets reads these from core.
+The structure half is base's `UorXBase.Structure` (base/INTERFACE.md); Census
+computes its `Effect`s.
 
 ## Census (`UorXCore.Census`)
 
@@ -368,30 +371,11 @@ formats): powers, bit lengths, halvings and parity tests use it. A heap's
 Braun tree splits each node's indices between `Eval::braunBranches` (two)
 subtrees. Integer widths are the `bits` a value or type carries; float formats are the `e`/`m` of `Ty.float` and
 `Rvalue.floatBinary`, and every format constant (bias, infinity, quiet bit,
-precision) is computed from them. Rounding's widths are named once:
-`floatGuardRoundBits` (2: the guard and round bits IEEE 754 round-to-nearest
-reads below the last kept place, every lower bit folded into the sticky flag),
-`floatRoundingWidth m` (the precision `m + 1` and those bits: how far
-`floatAdd` aligns exactly before the smaller operand is sticky alone: `m`
-and `floatRoundingSpare`, the leading bit `floatPrecision 0` and the guard
-and round bits, a constant the guest's program holds folded, so a float
-jet's widths cost a step or two), and
-`floatQuotientShift m` (`m + floatRoundingWidth m`: `floatDiv` scales the
-dividend by it so the quotient by a significand of at most `m + 1` bits keeps
-`floatRoundingWidth m` bits; `floatSqrt` and `floatOfDecimal` scale the same
-way). `floatSqrt`'s root is of degree `floatRootDegree` (two): it divides the
-exponent by it and scales the significand by the radix to the remainder, then
-by `floatRootDegree` times the rounding width, so the root keeps that width. `floatFma` aligns exactly within two precisions (its product's width)
-and `floatRoundingWidth m`. `floatRound` gives zero once the rounding point
-is `floatGuardRoundBits` or more above the value's top bit; `floatRem` and
-`floatToNat` answer at once when the scale between operands is
-`floatPrecision m` bits or more, and `floatIntegral` scales by at most
-`floatPrecision m + 1` bits, whose half is above every significand. The pointer
+precision) is computed from them by base's Float, whose numbers are
+base/INTERFACE.md's ("Where base's numbers come from"). The pointer
 width and byte order are the program's (`Program.pointerWidth`,
 `bigEndian`). Heap and locals grow with their contents. Fuel is always the caller's. The decimal base is the length of
-`Bits::decimalGlyphs`, and a digit is its place there (`renderOutcome`,
-`Float::floatPowTen`). `Float::floatIntegral` takes a `Rounding` mode
-(`towardZero`, `down`, `up`, `halfAway`, `tiesEven`), not a numeric code.
+`Bits::decimalGlyphs`, and a digit is its place there (`renderOutcome`).
 Census's residue worklist is bounded by the program's body count (each
 body is marked at most once), its merge sort and `glue`'s append rounds
 by the count of what they combine, a byte comparison by its left key's

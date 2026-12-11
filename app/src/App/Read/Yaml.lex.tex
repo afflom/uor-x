@@ -1,7 +1,7 @@
 \begin{lexlean}{App.Read.Yaml}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \importmodule{UorXFacets.Facets.Text}
 \importmodule{App.Read.Json}
 \importmodule{App.Read.Toml}
@@ -40,14 +40,14 @@ definition{
   name: reserved,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "[]{},#&*!|>\u0025@`")
+  body: (UorXBase.Bits::bytes "[]{},#&*!|>\u0025@`")
 }
 
 definition{
   name: flowIndicators,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes ",[]{}")
+  body: (UorXBase.Bits::bytes ",[]{}")
 }
 
 definition{
@@ -56,7 +56,7 @@ definition{
   result: Nat,
   body: (match fuel
     | Nat.zero => offset
-    | Nat.succ more => (if (is (App.Read.Json::at source offset) (UorXCore.Bits::bytes " ")) then (spacesEnd source (offset + 1) more) else offset)),
+    | Nat.succ more => (if (is (App.Read.Json::at source offset) (UorXBase.Bits::bytes " ")) then (spacesEnd source (offset + 1) more) else offset)),
   recursive_argument: fuel,
   axioms: [Quot.sound, propext]
 }
@@ -73,7 +73,7 @@ definition{
   name: contentEnd,
   parameters: [source : Bytes, start : Nat],
   result: Nat,
-  body: (let ended : Nat := (App.Read.Toml::lineEnd source start (prim length source : Nat)); (if ((start <? ended) && (is (App.Read.Json::at source (prim subtract ended 1 : Nat)) (UorXCore.Bits::bytes "\r"))) then (prim subtract ended 1 : Nat) else ended)),
+  body: (let ended : Nat := (App.Read.Toml::lineEnd source start (prim length source : Nat)); (if ((start <? ended) && (is (App.Read.Json::at source (prim subtract ended 1 : Nat)) (UorXBase.Bits::bytes "\r"))) then (prim subtract ended 1 : Nat) else ended)),
   axioms: [Quot.sound, propext]
 }
 
@@ -89,7 +89,7 @@ definition{
   name: restEmpty,
   parameters: [source : Bytes, offset : Nat, stop : Nat],
   result: Bool,
-  body: (let next : Nat := (blanksEnd source offset); ((stop <=? next) || (is (App.Read.Json::at source next) (UorXCore.Bits::bytes "#")))),
+  body: (let next : Nat := (blanksEnd source offset); ((stop <=? next) || (is (App.Read.Json::at source next) (UorXBase.Bits::bytes "#")))),
   axioms: [Quot.sound, propext]
 }
 
@@ -97,7 +97,7 @@ definition{
   name: commentAt,
   parameters: [source : Bytes, offset : Nat],
   result: Bool,
-  body: ((App.Read.Toml::isBlank (App.Read.Json::at source offset)) && (is (App.Read.Json::at source (offset + 1)) (UorXCore.Bits::bytes "#"))),
+  body: ((App.Read.Toml::isBlank (App.Read.Json::at source offset)) && (is (App.Read.Json::at source (offset + 1)) (UorXBase.Bits::bytes "#"))),
   axioms: [Quot.sound, propext]
 }
 
@@ -135,7 +135,7 @@ definition{
   name: plain,
   parameters: [text : Bytes],
   result: App.Read.Json::Json,
-  body: (if ((UorXFacets.Facets.Text::same text (UorXCore.Bits::bytes "null")) || ((UorXFacets.Facets.Text::same text (UorXCore.Bits::bytes "Null")) || ((UorXFacets.Facets.Text::same text (UorXCore.Bits::bytes "NULL")) || (UorXFacets.Facets.Text::same text (UorXCore.Bits::bytes "~"))))) then (ctor App.Read.Json::Json.null) else (if ((UorXFacets.Facets.Text::same text (UorXCore.Bits::bytes "true")) || ((UorXFacets.Facets.Text::same text (UorXCore.Bits::bytes "True")) || (UorXFacets.Facets.Text::same text (UorXCore.Bits::bytes "TRUE")))) then (ctor App.Read.Json::Json.boolean true) else (if ((UorXFacets.Facets.Text::same text (UorXCore.Bits::bytes "false")) || ((UorXFacets.Facets.Text::same text (UorXCore.Bits::bytes "False")) || (UorXFacets.Facets.Text::same text (UorXCore.Bits::bytes "FALSE")))) then (ctor App.Read.Json::Json.boolean false) else (ctor App.Read.Json::Json.text text))))
+  body: (if ((UorXFacets.Facets.Text::same text (UorXBase.Bits::bytes "null")) || ((UorXFacets.Facets.Text::same text (UorXBase.Bits::bytes "Null")) || ((UorXFacets.Facets.Text::same text (UorXBase.Bits::bytes "NULL")) || (UorXFacets.Facets.Text::same text (UorXBase.Bits::bytes "~"))))) then (ctor App.Read.Json::Json.null) else (if ((UorXFacets.Facets.Text::same text (UorXBase.Bits::bytes "true")) || ((UorXFacets.Facets.Text::same text (UorXBase.Bits::bytes "True")) || (UorXFacets.Facets.Text::same text (UorXBase.Bits::bytes "TRUE")))) then (ctor App.Read.Json::Json.boolean true) else (if ((UorXFacets.Facets.Text::same text (UorXBase.Bits::bytes "false")) || ((UorXFacets.Facets.Text::same text (UorXBase.Bits::bytes "False")) || (UorXFacets.Facets.Text::same text (UorXBase.Bits::bytes "FALSE")))) then (ctor App.Read.Json::Json.boolean false) else (ctor App.Read.Json::Json.text text))))
 }
 
 definition{
@@ -144,7 +144,7 @@ definition{
   result: (Option (Bytes * Nat)),
   body: (match fuel
     | Nat.zero => (ctor Option.none [(Bytes * Nat)])
-    | Nat.succ more => (if (stop <=? offset) then (ctor Option.none [(Bytes * Nat)]) else (if (is (App.Read.Json::at source offset) (UorXCore.Bits::bytes "'")) then (if (is (App.Read.Json::at source (offset + 1)) (UorXCore.Bits::bytes "'")) then (singleQuoted source (offset + (prim length (UorXCore.Bits::bytes "''") : Nat)) (offset + (prim length (UorXCore.Bits::bytes "''") : Nat)) stop more (cons (UorXCore.Bits::bytes "'") (cons (App.Read.Json::runOf source start offset) pieces))) else (ctor Option.some [(Bytes * Nat)] ((App.Read.Json::assemble (cons (App.Read.Json::runOf source start offset) pieces)), (offset + 1)))) else (singleQuoted source start (offset + 1) stop more pieces)))),
+    | Nat.succ more => (if (stop <=? offset) then (ctor Option.none [(Bytes * Nat)]) else (if (is (App.Read.Json::at source offset) (UorXBase.Bits::bytes "'")) then (if (is (App.Read.Json::at source (offset + 1)) (UorXBase.Bits::bytes "'")) then (singleQuoted source (offset + (prim length (UorXBase.Bits::bytes "''") : Nat)) (offset + (prim length (UorXBase.Bits::bytes "''") : Nat)) stop more (cons (UorXBase.Bits::bytes "'") (cons (App.Read.Json::runOf source start offset) pieces))) else (ctor Option.some [(Bytes * Nat)] ((App.Read.Json::assemble (cons (App.Read.Json::runOf source start offset) pieces)), (offset + 1)))) else (singleQuoted source start (offset + 1) stop more pieces)))),
   recursive_argument: fuel,
   axioms: [Quot.sound, propext]
 }
@@ -153,7 +153,7 @@ definition{
   name: quoted,
   parameters: [source : Bytes, offset : Nat, stop : Nat],
   result: (Option (Bytes * Nat)),
-  body: (let byte : Nat := (App.Read.Json::at source offset); (if (is byte (UorXCore.Bits::bytes "'")) then (singleQuoted source (offset + 1) (offset + 1) stop (prim subtract stop offset : Nat) (nil Bytes)) else (if (is byte (UorXCore.Bits::bytes "\"")) then (match (App.Read.Json::readString source (offset + 1) (prim subtract stop offset : Nat))
+  body: (let byte : Nat := (App.Read.Json::at source offset); (if (is byte (UorXBase.Bits::bytes "'")) then (singleQuoted source (offset + 1) (offset + 1) stop (prim subtract stop offset : Nat) (nil Bytes)) else (if (is byte (UorXBase.Bits::bytes "\"")) then (match (App.Read.Json::readString source (offset + 1) (prim subtract stop offset : Nat))
       | Option.none => (ctor Option.none [(Bytes * Nat)])
       | Option.some scanned => (if (stop <? (second scanned)) then (ctor Option.none [(Bytes * Nat)]) else (ctor Option.some [(Bytes * Nat)] scanned))) else (ctor Option.none [(Bytes * Nat)])))),
   axioms: [Quot.sound, propext]
@@ -163,7 +163,7 @@ definition{
   name: isQuote,
   parameters: [byte : Nat],
   result: Bool,
-  body: ((is byte (UorXCore.Bits::bytes "'")) || (is byte (UorXCore.Bits::bytes "\""))),
+  body: ((is byte (UorXBase.Bits::bytes "'")) || (is byte (UorXBase.Bits::bytes "\""))),
   axioms: [Quot.sound, propext]
 }
 
@@ -173,7 +173,7 @@ definition{
   result: Nat,
   body: (match fuel
     | Nat.zero => offset
-    | Nat.succ more => (let byte : Nat := (App.Read.Json::at source offset); (if ((stop <=? offset) || ((among byte (flowIndicators)) || (commentAt source offset))) then offset else (if ((is byte (UorXCore.Bits::bytes ":")) && ((endsHere source (offset + 1) stop) || (among (App.Read.Json::at source (offset + 1)) (flowIndicators)))) then offset else (flowPlainEnd source (offset + 1) stop more))))),
+    | Nat.succ more => (let byte : Nat := (App.Read.Json::at source offset); (if ((stop <=? offset) || ((among byte (flowIndicators)) || (commentAt source offset))) then offset else (if ((is byte (UorXBase.Bits::bytes ":")) && ((endsHere source (offset + 1) stop) || (among (App.Read.Json::at source (offset + 1)) (flowIndicators)))) then offset else (flowPlainEnd source (offset + 1) stop more))))),
   recursive_argument: fuel,
   axioms: [Quot.sound, propext]
 }
@@ -202,7 +202,7 @@ definition{
   result: (Option (Bytes * Nat)),
   body: (match (flowScalar source offset stop)
     | Option.none => (ctor Option.none [(Bytes * Nat)])
-    | Option.some scanned => (let colon : Nat := (blanksEnd source (second scanned)); (if ((colon <? stop) && (is (App.Read.Json::at source colon) (UorXCore.Bits::bytes ":"))) then (ctor Option.some [(Bytes * Nat)] ((first scanned), (colon + 1))) else (ctor Option.none [(Bytes * Nat)])))),
+    | Option.some scanned => (let colon : Nat := (blanksEnd source (second scanned)); (if ((colon <? stop) && (is (App.Read.Json::at source colon) (UorXBase.Bits::bytes ":"))) then (ctor Option.some [(Bytes * Nat)] ((first scanned), (colon + 1))) else (ctor Option.none [(Bytes * Nat)])))),
   axioms: [Quot.sound, propext]
 }
 
@@ -212,14 +212,14 @@ definition{
   result: (Option (App.Read.Json::Json * Nat)),
   body: (match fuel
     | Nat.zero => (ctor Option.none [(App.Read.Json::Json * Nat)])
-    | Nat.succ more => (let offset : Nat := (blanksEnd source start); (let byte : Nat := (App.Read.Json::at source offset); (if (stop <=? offset) then (ctor Option.none [(App.Read.Json::Json * Nat)]) else (if (is byte (UorXCore.Bits::bytes "{")) then (flowStep source (offset + 1) stop more (cons (ctor App.Read.Json::Frame.members (nil (Bytes * App.Read.Json::Json)) (ctor Option.none [Bytes])) stack)) else (if (is byte (UorXCore.Bits::bytes "[")) then (flowStep source (offset + 1) stop more (cons (ctor App.Read.Json::Frame.items (nil App.Read.Json::Json)) stack)) else (if (is byte (UorXCore.Bits::bytes ",")) then (flowStep source (offset + 1) stop more stack) else (if (is byte (UorXCore.Bits::bytes "]")) then (let heldStack : (List App.Read.Json::Frame) := stack; (match heldStack
+    | Nat.succ more => (let offset : Nat := (blanksEnd source start); (let byte : Nat := (App.Read.Json::at source offset); (if (stop <=? offset) then (ctor Option.none [(App.Read.Json::Json * Nat)]) else (if (is byte (UorXBase.Bits::bytes "{")) then (flowStep source (offset + 1) stop more (cons (ctor App.Read.Json::Frame.members (nil (Bytes * App.Read.Json::Json)) (ctor Option.none [Bytes])) stack)) else (if (is byte (UorXBase.Bits::bytes "[")) then (flowStep source (offset + 1) stop more (cons (ctor App.Read.Json::Frame.items (nil App.Read.Json::Json)) stack)) else (if (is byte (UorXBase.Bits::bytes ",")) then (flowStep source (offset + 1) stop more stack) else (if (is byte (UorXBase.Bits::bytes "]")) then (let heldStack : (List App.Read.Json::Frame) := stack; (match heldStack
       | List.nil => (ctor Option.none [(App.Read.Json::Json * Nat)])
       | List.cons top below => (match top
         | App.Read.Json::Frame.items items => (match (App.Read.Json::place (ctor App.Read.Json::Json.array (App.Read.Json::reverseItems items (nil App.Read.Json::Json))) below)
           | App.Read.Json::Placed.done value => (ctor Option.some [(App.Read.Json::Json * Nat)] (value, (offset + 1)))
           | App.Read.Json::Placed.more next => (flowStep source (offset + 1) stop more next)
           | App.Read.Json::Placed.bad => (ctor Option.none [(App.Read.Json::Json * Nat)]))
-        | App.Read.Json::Frame.members members key => (ctor Option.none [(App.Read.Json::Json * Nat)])))) else (if (is byte (UorXCore.Bits::bytes "}")) then (let heldStack : (List App.Read.Json::Frame) := stack; (match heldStack
+        | App.Read.Json::Frame.members members key => (ctor Option.none [(App.Read.Json::Json * Nat)])))) else (if (is byte (UorXBase.Bits::bytes "}")) then (let heldStack : (List App.Read.Json::Frame) := stack; (match heldStack
       | List.nil => (ctor Option.none [(App.Read.Json::Json * Nat)])
       | List.cons top below => (match top
         | App.Read.Json::Frame.items items => (ctor Option.none [(App.Read.Json::Json * Nat)])
@@ -246,9 +246,9 @@ definition{
   result: (Option (Option App.Read.Json::Json)),
   body: (let start : Nat := (blanksEnd source offset); (let byte : Nat := (App.Read.Json::at source start); (if (restEmpty source start stop) then (ctor Option.some [(Option App.Read.Json::Json)] (ctor Option.none [App.Read.Json::Json])) else (let found : (Option (App.Read.Json::Json * Nat)) := (if (isQuote byte) then (match (quoted source start stop)
       | Option.none => (ctor Option.none [(App.Read.Json::Json * Nat)])
-      | Option.some scanned => (ctor Option.some [(App.Read.Json::Json * Nat)] ((ctor App.Read.Json::Json.text (first scanned)), (second scanned)))) else (if ((is byte (UorXCore.Bits::bytes "{")) || (is byte (UorXCore.Bits::bytes "["))) then (flowStep source start stop (prim subtract stop start : Nat) (nil App.Read.Json::Frame)) else (if ((among byte (reserved)) || ((among byte (UorXCore.Bits::bytes "-?:")) && (endsHere source (start + 1) stop))) then (ctor Option.none [(App.Read.Json::Json * Nat)]) else (let ended : Nat := (plainEnd source start stop (prim subtract stop start : Nat)); (let text : Bytes := (span source start ended); (match (UorXFacets.Facets.Text::find text (UorXCore.Bits::bytes ": "))
+      | Option.some scanned => (ctor Option.some [(App.Read.Json::Json * Nat)] ((ctor App.Read.Json::Json.text (first scanned)), (second scanned)))) else (if ((is byte (UorXBase.Bits::bytes "{")) || (is byte (UorXBase.Bits::bytes "["))) then (flowStep source start stop (prim subtract stop start : Nat) (nil App.Read.Json::Frame)) else (if ((among byte (reserved)) || ((among byte (UorXBase.Bits::bytes "-?:")) && (endsHere source (start + 1) stop))) then (ctor Option.none [(App.Read.Json::Json * Nat)]) else (let ended : Nat := (plainEnd source start stop (prim subtract stop start : Nat)); (let text : Bytes := (span source start ended); (match (UorXFacets.Facets.Text::find text (UorXBase.Bits::bytes ": "))
       | Option.some place => (ctor Option.none [(App.Read.Json::Json * Nat)])
-      | Option.none => (if (UorXFacets.Facets.Text::ends text (UorXCore.Bits::bytes ":")) then (ctor Option.none [(App.Read.Json::Json * Nat)]) else (ctor Option.some [(App.Read.Json::Json * Nat)] ((plain text), ended))))))))); (match found
+      | Option.none => (if (UorXFacets.Facets.Text::ends text (UorXBase.Bits::bytes ":")) then (ctor Option.none [(App.Read.Json::Json * Nat)]) else (ctor Option.some [(App.Read.Json::Json * Nat)] ((plain text), ended))))))))); (match found
       | Option.none => (ctor Option.none [(Option App.Read.Json::Json)])
       | Option.some value => (if (restEmpty source (second value) stop) then (ctor Option.some [(Option App.Read.Json::Json)] (ctor Option.some [App.Read.Json::Json] (first value))) else (ctor Option.none [(Option App.Read.Json::Json)]))))))),
   axioms: [Quot.sound, propext]
@@ -260,7 +260,7 @@ definition{
   result: (Option Nat),
   body: (match fuel
     | Nat.zero => (ctor Option.none [Nat])
-    | Nat.succ more => (if ((stop <=? offset) || (commentAt source offset)) then (ctor Option.none [Nat]) else (if ((is (App.Read.Json::at source offset) (UorXCore.Bits::bytes ":")) && (endsHere source (offset + 1) stop)) then (ctor Option.some [Nat] offset) else (keyColon source (offset + 1) stop more)))),
+    | Nat.succ more => (if ((stop <=? offset) || (commentAt source offset)) then (ctor Option.none [Nat]) else (if ((is (App.Read.Json::at source offset) (UorXBase.Bits::bytes ":")) && (endsHere source (offset + 1) stop)) then (ctor Option.some [Nat] offset) else (keyColon source (offset + 1) stop more)))),
   recursive_argument: fuel,
   axioms: [Quot.sound, propext]
 }
@@ -271,7 +271,7 @@ definition{
   result: (Option (Bytes * Nat)),
   body: (let byte : Nat := (App.Read.Json::at source start); (if (isQuote byte) then (match (quoted source start stop)
       | Option.none => (ctor Option.none [(Bytes * Nat)])
-      | Option.some scanned => (let colon : Nat := (blanksEnd source (second scanned)); (if ((is (App.Read.Json::at source colon) (UorXCore.Bits::bytes ":")) && (endsHere source (colon + 1) stop)) then (ctor Option.some [(Bytes * Nat)] ((first scanned), (colon + 1))) else (ctor Option.none [(Bytes * Nat)])))) else (if ((among byte (reserved)) || ((among byte (UorXCore.Bits::bytes "-?:")) && (endsHere source (start + 1) stop))) then (ctor Option.none [(Bytes * Nat)]) else (match (keyColon source start stop (prim subtract stop start : Nat))
+      | Option.some scanned => (let colon : Nat := (blanksEnd source (second scanned)); (if ((is (App.Read.Json::at source colon) (UorXBase.Bits::bytes ":")) && (endsHere source (colon + 1) stop)) then (ctor Option.some [(Bytes * Nat)] ((first scanned), (colon + 1))) else (ctor Option.none [(Bytes * Nat)])))) else (if ((among byte (reserved)) || ((among byte (UorXBase.Bits::bytes "-?:")) && (endsHere source (start + 1) stop))) then (ctor Option.none [(Bytes * Nat)]) else (match (keyColon source start stop (prim subtract stop start : Nat))
       | Option.none => (ctor Option.none [(Bytes * Nat)])
       | Option.some colon => (ctor Option.some [(Bytes * Nat)] ((span source start colon), (colon + 1))))))),
   axioms: [Quot.sound, propext]
@@ -281,7 +281,7 @@ definition{
   name: lineBody,
   parameters: [source : Bytes, start : Nat, stop : Nat],
   result: (Option Body),
-  body: (if ((is (App.Read.Json::at source start) (UorXCore.Bits::bytes "-")) && (endsHere source (start + 1) stop)) then (match (blockValue source (start + 1) stop)
+  body: (if ((is (App.Read.Json::at source start) (UorXBase.Bits::bytes "-")) && (endsHere source (start + 1) stop)) then (match (blockValue source (start + 1) stop)
       | Option.none => (ctor Option.none [Body])
       | Option.some value => (match value
         | Option.none => (ctor Option.none [Body])
@@ -309,7 +309,7 @@ definition{
   result: (Option (List Line)),
   body: (match fuel
     | Nat.zero => (ctor Option.none [(List Line)])
-    | Nat.succ more => (if ((App.Read.Json::at source start) =? (UorXFacets.Facets.Text::noByte)) then (ctor Option.some [(List Line)] (reverseLines out (nil Line))) else (let stop : Nat := (contentEnd source start); (let next : Nat := ((App.Read.Toml::lineEnd source start (prim length source : Nat)) + 1); (let opening : Nat := (spacesEnd source start (prim subtract stop start : Nat)); (if (restEmpty source opening stop) then (lines source next more out) else (if (is (App.Read.Json::at source opening) (UorXCore.Bits::bytes "\t")) then (ctor Option.none [(List Line)]) else (if ((opening =? start) && ((UorXFacets.Facets.Text::same (span source opening stop) (UorXCore.Bits::bytes "---")) && (match out
+    | Nat.succ more => (if ((App.Read.Json::at source start) =? (UorXFacets.Facets.Text::noByte)) then (ctor Option.some [(List Line)] (reverseLines out (nil Line))) else (let stop : Nat := (contentEnd source start); (let next : Nat := ((App.Read.Toml::lineEnd source start (prim length source : Nat)) + 1); (let opening : Nat := (spacesEnd source start (prim subtract stop start : Nat)); (if (restEmpty source opening stop) then (lines source next more out) else (if (is (App.Read.Json::at source opening) (UorXBase.Bits::bytes "\t")) then (ctor Option.none [(List Line)]) else (if ((opening =? start) && ((UorXFacets.Facets.Text::same (span source opening stop) (UorXBase.Bits::bytes "---")) && (match out
       | List.nil => true
       | List.cons head tail => false))) then (lines source next more out) else (match (lineBody source opening stop)
       | Option.none => (ctor Option.none [(List Line)])

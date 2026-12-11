@@ -14,6 +14,12 @@ package = "lexlean.std.nat"
 kind = "builtin"
 
 [[source_package]]
+package = "base"
+version = "0.1.0"
+kind = "path"
+path = "base"
+
+[[source_package]]
 package = "core"
 version = "0.1.0"
 kind = "path"

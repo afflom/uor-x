@@ -43,8 +43,8 @@ ROOT = HERE.parent
 
 C = CORE
 E = "UorXCore.Eval::"
-F = "UorXCore.Float::"
-B = "UorXCore.Bits::"
+F = "UorXBase.Float::"
+B = BITS
 N = "Js.Number::"
 V = C + "Value"
 Store = C + "Store"
@@ -62,7 +62,7 @@ def units(s):
     return f"(Js.Values::textUnits {string(s)})"
 
 
-S0 = f"(record {C}Signed {{negative := false, magnitude := 0}})"
+S0 = f"(record {SIGNED} {{negative := false, magnitude := 0}})"
 
 
 def nat(n):
@@ -276,7 +276,7 @@ D(definition("critUnit", [("key", LN), ("i", "Nat")], "Nat", match("(prim index 
 # the name of a leaf's Value.adt
 D(definition("leafName", [], "String", string("leaf")))
 D(definition("critLeafOf", [("key", LN), ("n", "Nat")], V,
-             f"(ctor {V}.adt (leafName) (record {C}Signed {{negative := false, magnitude := n}}) (Js.Values::unitValues key))"))
+             f"(ctor {V}.adt (leafName) (record {SIGNED} {{negative := false, magnitude := n}}) (Js.Values::unitValues key))"))
 # the leaf a key's bits lead to
 D(definition("critLeaf", [("fuel", "Nat"), ("t", V), ("key", LN)], V,
              "(match fuel\n    | Nat.zero => t\n    | Nat.succ r => "
@@ -366,7 +366,7 @@ def heap_get(store, addr):
 
 
 D(definition("encodeObj", [("o", "Obj")], V,
-             f"(ctor {V}.adt \"object\" (record {C}Signed {{negative := false, magnitude := (project o cls)}}) {lst(V, [f'(project o {f})' for f in OBJECT_FIELDS])})"))
+             f"(ctor {V}.adt \"object\" (record {SIGNED} {{negative := false, magnitude := (project o cls)}}) {lst(V, [f'(project o {f})' for f in OBJECT_FIELDS])})"))
 D(definition("emptyObj", [("cls", "Nat"), ("proto", V)], "Obj",
              f"(record Obj {{cls := cls, props := (emptyProps), proto := proto, call := {UNDEF}, elements := (emptyElems)}})"))
 D(definition("objAt", [("store", Store), ("addr", "Nat")], "Obj",
@@ -630,7 +630,7 @@ D(definition("symbolText", [("v", V)], LN,
              f"(join2 {units('Symbol(')} (join2 (codesOf (symbolDescription v)) {units(')')}))"))
 D(definition("symbolKey", [("v", V)], LN, f"(cons ({SYMBOL_BASE} + (symbolNumber v)) (nil Nat))"))
 D(definition("makeSymbol", [("n", "Nat"), ("desc", V)], V,
-             f"(ctor {V}.adt \"symbol\" (record {C}Signed {{negative := false, magnitude := n}}) (cons desc (nil {V})))"))
+             f"(ctor {V}.adt \"symbol\" (record {SIGNED} {{negative := false, magnitude := n}}) (cons desc (nil {V})))"))
 # A number key that is an array index (its text canonical decimal below
 # 2^32 - 1, -0 reading as 0) is that index, read off its bits: a positive x
 # below maxIndexBits is a whole number when it is at least one and its
@@ -717,7 +717,7 @@ D(definition("allShallower", [("es", LV), ("d", "Nat")], "Bool",
 D(definition("dropCache", [("store", Store), ("d", "Nat")], Store,
              f"(let es : {LV} := (cacheEntries store); (if (allShallower es d) then store else (withConversion store (retryMarkOf store) (keepShallower es d))))"))
 D(definition("conversionRequest", [("store", Store), ("v", V), ("hint", "Nat")], Native,
-             f"(ctor {Native}.raised (ctor {V}.adt \"convert\" (record {C}Signed {{negative := false, magnitude := 0}}) (cons v (cons (rawNat hint) (nil {V})))) store)"))
+             f"(ctor {Native}.raised (ctor {V}.adt \"convert\" (record {SIGNED} {{negative := false, magnitude := 0}}) (cons v (cons (rawNat hint) (nil {V})))) store)"))
 D(definition("userPrim", [("store", Store), ("v", V), ("hint", "Nat")], "Prim",
              match("(cachedPrim store (addrOf v) hint)", "Option", {"some": (["p"], "(ctor Prim.value p)"), "none": ([], "(ctor Prim.failed (conversionRequest store v hint))")})))
 # an object that is not an array, converted without running user code
@@ -854,7 +854,7 @@ D(definition("expSpecial", [("x", "Nat"), ("y", "Nat")], "(Option Nat)", lets([
     f"(if (isIntegralBits y) then (ctor Option.none [Nat]) else (if nx then (ctor Option.some [Nat] (Js.Constants::nanBits)) else (if (y =? (Js.Constants::halfBits)) then (ctor Option.some [Nat] ({F}floatSqrt (Js.Constants::exponentBits) (Js.Constants::fractionBits) x)) else (ctor Option.none [Nat]))))))))))")))
 # a native that continues in JS: the marker `callJs` names a global function
 D(definition("callJs", [("store", Store), ("fname", "String"), ("this", V), ("args", LV)], Native,
-             f"(ctor {Native}.raised (ctor {V}.adt \"callJs\" (record {C}Signed {{negative := false, magnitude := 0}}) (cons (ctor {V}.text fname) (cons this (cons (ctor {V}.tuple args) (nil {V}))))) store)"))
+             f"(ctor {Native}.raised (ctor {V}.adt \"callJs\" (record {SIGNED} {{negative := false, magnitude := 0}}) (cons (ctor {V}.text fname) (cons this (cons (ctor {V}.tuple args) (nil {V}))))) store)"))
 # V8's ** is fdlibm's pow for every exponent but 1, -1 and 2 (x, 1/x and
 # x*x, each one correctly rounded); fdlibm's pow is the prelude's __math_pow
 native("js.exp", with_num("(toNumberBits store a)", "x", with_num("(toNumberBits store b)", "y",
@@ -1380,7 +1380,7 @@ D(definition("radixGlyphs", [("fuel", "Nat"), ("n", "Nat"), ("radix", "Nat"), ("
 NAT_OF = lambda bits: f"({F}floatToNat (Js.Constants::exponentBits) (Js.Constants::fractionBits) (Js.Constants::integerBits) {bits})"
 builtin("__radixDigits", lets([("n", "Nat", NAT_OF(f"(primNumber {ARG(0)})"))], done(f"(jsString (radixGlyphs (({N}bitLength n) + 1) n {NAT_OF(f'(primNumber {ARG(1)})')} (nil Nat)))")))
 # Number.prototype.toString(radix) of a finite number, as V8's DoubleToRadixCString writes it, for the prelude
-# (prelude/lib/number.js): its binary64 operations are core's Float ones, and each comparison is of two non-negative
+# (prelude/lib/number.js): its binary64 operations are base's Float ones, and each comparison is of two non-negative
 # numbers, whose bit patterns order as they do. The fraction's digits are found while the fraction is at least delta,
 # half the gap to the next binary64 scaled by each digit; a fraction past the half (and past delta's reach to one)
 # rounds the digits up, a carry past the point going to the integer part (radixCarry: none). An integer from 2^53 on
@@ -1454,7 +1454,7 @@ D(definition("reverseCodes", [("cs", LN), ("acc", LN)], LN,
              match("cs", "List", {"nil": ([], "acc"), "cons": (["h", "t"], "(reverseCodes t (cons h acc))")}), recursive="cs"))
 D(definition("dateWord", [("cs", LN), ("slots", "Nat"), ("key", LN), ("length", "Nat")], "DateWord",
              match("cs", "List", {"nil": ([], "(record DateWord {key := (reverseCodes key (zeroUnits slots)), length := length, rest := (nil Nat)})"),
-                                  "cons": (["h", "t"], "(if (isWordUnit h) then (if (slots =? 0) then (dateWord t 0 key (length + 1)) else (dateWord t (prim subtract slots 1 : Nat) (cons (UorXCore.Bits::bitsOr (Js.Constants::int32Bits) h (Js.Constants::caseOffset)) key) (length + 1))) "
+                                  "cons": (["h", "t"], f"(if (isWordUnit h) then (if (slots =? 0) then (dateWord t 0 key (length + 1)) else (dateWord t (prim subtract slots 1 : Nat) (cons ({B}bitsOr (Js.Constants::int32Bits) h (Js.Constants::caseOffset)) key) (length + 1))) "
                                                        "else (record DateWord {key := (reverseCodes key (zeroUnits slots)), length := length, rest := (cons h t)}))")}), recursive="cs"))
 # a parenthesized comment, its "(" read: units up to its balancing ")" or the end
 D(definition("dateComment", [("cs", LN), ("balance", "Nat")], LN,
@@ -1792,7 +1792,7 @@ PRELUDE_GLOBALS = json.loads(subprocess.run(["node", str(ROOT / "frontend/prelud
 GLOBAL_NAMES = ([k for s_, _, _, props in INTRINSICS if s_ == "global" for k, _ in props]
                 + [k for h, k, _ in installs if h == holder_addr("global")] + PRELUDE_GLOBALS["declared"])
 for nm, names in (("realmGlobal", GLOBAL_NAMES), ("realmWritten", PRELUDE_GLOBALS["written"])):
-    D(definition(nm, [("name", "String")], "Bool", let("key", "Bytes", "(UorXCore.Bits::bytes name)", name_in("key", names))))
+    D(definition(nm, [("name", "String")], "Bool", let("key", "Bytes", f"({B}bytes name)", name_in("key", names))))
 D(definition("realmNeeds", [], "(List String)", lst("String", [string(n) for n in PRELUDE_GLOBALS["named"] if n not in GLOBAL_NAMES])))
 
 for d in decls:
@@ -1809,5 +1809,5 @@ for d in decls:
     if depth != 0:
         print("unbalanced", depth, d[:80].replace("\n", " "))
 out = ROOT / "src/Js/Runtime.lex.tex"
-out.write_text(module("Js.Runtime", ["Js.Constants", "UorXCore.Syntax", "UorXCore.Bits", "UorXCore.Float", "UorXCore.Eval", "Js.Number", "Js.Syntax", "Js.Values"], decls))
+out.write_text(module("Js.Runtime", ["Js.Constants", "UorXCore.Syntax", "UorXBase.Bits", "UorXBase.Float", "UorXCore.Eval", "Js.Number", "Js.Syntax", "Js.Values"], decls))
 print("wrote", out, sum(len(d) for d in decls), "bytes,", len(NATIVES), "natives,", len(BUILTINS), "built-ins")

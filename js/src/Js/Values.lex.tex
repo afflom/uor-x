@@ -3,6 +3,7 @@
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{Js.Constants}
 \importmodule{UorXCore.Syntax}
+\importmodule{UorXBase.Bits}
 \importmodule{UorXCore.Eval}
 \title{-}
 \begin{semanticmodule}
@@ -214,7 +215,7 @@ definition{
   name: stringNode,
   parameters: [n : Nat, tree : UorXCore.Syntax::Value],
   result: UorXCore.Syntax::Value,
-  body: (ctor UorXCore.Syntax::Value.adt (stringName) (record UorXCore.Syntax::Signed {negative := false, magnitude := n}) (cons tree (nil UorXCore.Syntax::Value)))
+  body: (ctor UorXCore.Syntax::Value.adt (stringName) (record UorXBase.Bits::Signed {negative := false, magnitude := n}) (cons tree (nil UorXCore.Syntax::Value)))
 }
 
 definition{

@@ -1,7 +1,7 @@
 \begin{lexlean}{App.Language.JavaScript}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \importmodule{UorXCore.Syntax}
 \importmodule{UorXJs.Js.Runtime}
 \importmodule{App.Load.JavaScript}
@@ -33,7 +33,7 @@ definition{
   name: load,
   parameters: [ready : App.Container::Prepared],
   result: (Option Loaded),
-  body: (if (App.Container::speaks ready (UorXCore.Bits::bytes "javascript")) then (match (App.Load.JavaScript::load ready)
+  body: (if (App.Container::speaks ready (UorXBase.Bits::bytes "javascript")) then (match (App.Load.JavaScript::load ready)
         | Option.none => (ctor Option.none [Loaded])
         | Option.some loaded => (ctor Option.some [Loaded] (record Loaded {runtime := (ctor Language.javascript), unit := (project loaded unit), bodies := (project loaded bodies)}))) else (match (App.Load.Core::load ready)
         | Option.none => (ctor Option.none [Loaded])

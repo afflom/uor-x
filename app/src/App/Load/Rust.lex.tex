@@ -1,7 +1,7 @@
 \begin{lexlean}{App.Load.Rust}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \importmodule{UorXRust.Mir}
 \importmodule{UorXRust.Lower}
 \importmodule{UorXCore.Syntax}
@@ -47,7 +47,7 @@ definition{
     | Option.none => (ctor Option.none [Loaded])
     | Option.some packed => (match (App.Decode.Mir::decodeProgram packed)
       | Option.none => (ctor Option.none [Loaded])
-      | Option.some own => (match (libraryBodies (App.Container::allOf (project ready entries) (UorXCore.Bits::bytes "body")))
+      | Option.some own => (match (libraryBodies (App.Container::allOf (project ready entries) (UorXBase.Bits::bytes "body")))
         | Option.none => (ctor Option.none [Loaded])
         | Option.some library => (let mir : UorXRust.Mir::Program := (withLibrary own library); (match (App.Container::unitOf ready (UorXRust.Lower::lower mir))
           | Option.none => (ctor Option.none [Loaded])
@@ -66,7 +66,7 @@ definition{
   name: more,
   parameters: [mir : UorXRust.Mir::Program, unit : App.Model::Source, entries : (List (Bytes * Bytes))],
   result: (Option Loaded),
-  body: (match (libraryBodies (App.Container::allOf entries (UorXCore.Bits::bytes "body")))
+  body: (match (libraryBodies (App.Container::allOf entries (UorXBase.Bits::bytes "body")))
     | Option.none => (ctor Option.none [Loaded])
     | Option.some library => (let extended : UorXRust.Mir::Program := (withLibrary mir library); (ctor Option.some [Loaded] (record Loaded {mir := extended, unit := (App.Container::grown unit (lowered (project unit program) (UorXRust.Lower::bodiesTo extended library)) entries)})))),
   axioms: [Classical.choice, Quot.sound, propext]

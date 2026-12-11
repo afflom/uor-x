@@ -1,4 +1,4 @@
-//! A Cargo package's `Structure` (core's `UorXCore.Structure::Structure`)
+//! A Cargo package's `Structure` (base's `UorXBase.Structure::Structure`)
 //! as JSON: the package and every package it depends on, in `cargo
 //! metadata`'s resolve order with the root first, its targets, and the
 //! checksums Cargo.lock records. Modules, effects and tests are filled in

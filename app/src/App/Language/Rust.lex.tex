@@ -1,7 +1,7 @@
 \begin{lexlean}{App.Language.Rust}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \importmodule{UorXCore.Syntax}
 \importmodule{UorXRust.Mir}
 \importmodule{UorXRust.Natives}
@@ -34,7 +34,7 @@ definition{
   name: load,
   parameters: [ready : App.Container::Prepared],
   result: (Option Loaded),
-  body: (if (App.Container::speaks ready (UorXCore.Bits::bytes "rust")) then (match (App.Load.Rust::load ready)
+  body: (if (App.Container::speaks ready (UorXBase.Bits::bytes "rust")) then (match (App.Load.Rust::load ready)
         | Option.none => (ctor Option.none [Loaded])
         | Option.some loaded => (ctor Option.some [Loaded] (record Loaded {runtime := (ctor Language.rust (project loaded mir) (project (project loaded unit) program)), unit := (project loaded unit), bodies := (project ready bodies)}))) else (match (App.Load.Core::load ready)
         | Option.none => (ctor Option.none [Loaded])

@@ -33,7 +33,7 @@ export function definesOf(member, scope = PROJECT, modules = []) {
 }
 
 // A Structure from the front end's structure.json (uorx-mir dump / embed).
-const S = "UorXCore.Structure";
+const S = "UorXBase.Structure";
 const STRUCTURE = b.type(S, "Structure");
 const TESTS = b.listType(b.type(S, "Test"));
 const hexOf = (text) => b.bytes(Buffer.from(text ?? "", "utf8"));

@@ -1,9 +1,9 @@
 \begin{lexlean}{App.Drive}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \importmodule{UorXCore.Syntax}
-\importmodule{UorXCore.Structure}
+\importmodule{UorXBase.Structure}
 \importmodule{UorXCore.Eval}
 \importmodule{UorXCore.Census}
 \importmodule{UorXFacets.Facets.Text}
@@ -252,7 +252,7 @@ definition{
 
 definition{
   name: runTests,
-  parameters: [language : App.Language::Language, cache : App.Session::Cache, fuel : Nat, program : UorXCore.Syntax::Program, reached : Phase, tests : (List UorXCore.Structure::Test), kept : (List (Option App.Session::Stop))],
+  parameters: [language : App.Language::Language, cache : App.Session::Cache, fuel : Nat, program : UorXCore.Syntax::Program, reached : Phase, tests : (List UorXBase.Structure::Test), kept : (List (Option App.Session::Stop))],
   result: (List Ran),
   body: (match tests
     | List.nil => (nil Ran)
@@ -328,7 +328,7 @@ definition{
   result: (List Bytes),
   body: (match paths
     | List.nil => (nil Bytes)
-    | List.cons path rest => (cons path (cons (UorXCore.Bits::bytes "\n") (lines rest)))),
+    | List.cons path rest => (cons path (cons (UorXBase.Bits::bytes "\n") (lines rest)))),
   recursive_argument: paths
 }
 
@@ -336,7 +336,7 @@ definition{
   name: loadAnswer,
   parameters: [paths : (List Bytes)],
   result: Bytes,
-  body: (UorXFacets.Facets.Text::join (cons (UorXCore.Bits::bytes "load: ") (lines paths)))
+  body: (UorXFacets.Facets.Text::join (cons (UorXBase.Bits::bytes "load: ") (lines paths)))
 }
 
 theorem{

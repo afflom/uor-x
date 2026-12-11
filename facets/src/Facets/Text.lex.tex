@@ -1,7 +1,7 @@
 \begin{lexlean}{Facets.Text}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \importmodule{Facets.Frame}
 \title{-}
 \begin{semanticmodule}
@@ -30,7 +30,7 @@ definition{
   name: decimalGlyphs,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "0123456789")
+  body: (UorXBase.Bits::bytes "0123456789")
 }
 
 definition{
@@ -44,14 +44,14 @@ definition{
   name: hexGlyphs,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "0123456789abcdef")
+  body: (UorXBase.Bits::bytes "0123456789abcdef")
 }
 
 definition{
   name: upperHexGlyphs,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "0123456789ABCDEF")
+  body: (UorXBase.Bits::bytes "0123456789ABCDEF")
 }
 
 definition{
@@ -65,7 +65,7 @@ definition{
   name: binaryGlyphs,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "01")
+  body: (UorXBase.Bits::bytes "01")
 }
 
 definition{
@@ -78,56 +78,56 @@ definition{
   name: newline,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "\n")
+  body: (UorXBase.Bits::bytes "\n")
 }
 
 definition{
   name: tab,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "\t")
+  body: (UorXBase.Bits::bytes "\t")
 }
 
 definition{
   name: carriageReturn,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "\r")
+  body: (UorXBase.Bits::bytes "\r")
 }
 
 definition{
   name: space,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes " ")
+  body: (UorXBase.Bits::bytes " ")
 }
 
 definition{
   name: quote,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "\"")
+  body: (UorXBase.Bits::bytes "\"")
 }
 
 definition{
   name: backslash,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "\\")
+  body: (UorXBase.Bits::bytes "\\")
 }
 
 definition{
   name: percent,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "\u0025")
+  body: (UorXBase.Bits::bytes "\u0025")
 }
 
 definition{
   name: deleteControl,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "\u007f")
+  body: (UorXBase.Bits::bytes "\u007f")
 }
 
 definition{
@@ -175,7 +175,7 @@ definition{
   name: before,
   parameters: [left : Bytes, right : Bytes],
   result: Bool,
-  body: (prim equal (prim compare_bytes left right : Ordering) (UorXCore.Bits::earlier) : Bool),
+  body: (prim equal (prim compare_bytes left right : Ordering) (UorXBase.Bits::earlier) : Bool),
   axioms: [propext]
 }
 
@@ -242,7 +242,7 @@ definition{
   name: field,
   parameters: [tag : Bytes, value : Bytes],
   result: Bytes,
-  body: (line (cat tag (cat (UorXCore.Bits::bytes ": ") value)))
+  body: (line (cat tag (cat (UorXBase.Bits::bytes ": ") value)))
 }
 
 definition{
@@ -414,21 +414,21 @@ definition{
   name: escapePrefix,
   parameters: [],
   result: Nat,
-  body: (prim length (UorXCore.Bits::bytes "\\u") : Nat)
+  body: (prim length (UorXBase.Bits::bytes "\\u") : Nat)
 }
 
 definition{
   name: shortEscape,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "\\uXXXX")
+  body: (UorXBase.Bits::bytes "\\uXXXX")
 }
 
 definition{
   name: longEscape,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "\\UXXXXXXXX")
+  body: (UorXBase.Bits::bytes "\\UXXXXXXXX")
 }
 
 definition{
@@ -463,7 +463,7 @@ definition{
   name: utf8TrailMark,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "10")
+  body: (UorXBase.Bits::bytes "10")
 }
 
 definition{
@@ -585,7 +585,7 @@ definition{
   result: (List Bytes),
   body: (match terms
     | List.nil => (cons ending after)
-    | List.cons head tail => (cons (UorXCore.Bits::bytes "(cons ") (cons head (cons (space) (consTerms tail ending (cons (UorXCore.Bits::bytes ")") after)))))),
+    | List.cons head tail => (cons (UorXBase.Bits::bytes "(cons ") (cons head (cons (space) (consTerms tail ending (cons (UorXBase.Bits::bytes ")") after)))))),
   recursive_argument: terms
 }
 
@@ -612,7 +612,7 @@ definition{
   result: (List Bytes),
   body: (match arguments
     | List.nil => after
-    | List.cons head tail => (cons command (cons (UorXCore.Bits::bytes "{") (cons head (cons (UorXCore.Bits::bytes "}\n") (commandLines command tail after)))))),
+    | List.cons head tail => (cons command (cons (UorXBase.Bits::bytes "{") (cons head (cons (UorXBase.Bits::bytes "}\n") (commandLines command tail after)))))),
   recursive_argument: arguments
 }
 
@@ -620,14 +620,14 @@ definition{
   name: moduleHead,
   parameters: [name : Bytes, imports : (List Bytes), after : (List Bytes)],
   result: (List Bytes),
-  body: (cons (UorXCore.Bits::bytes "\\begin{lexlean}{") (cons name (cons (UorXCore.Bits::bytes "}\n") (commandLines (UorXCore.Bits::bytes "\\useglossary") (Facets.Frame::glossaries) (commandLines (UorXCore.Bits::bytes "\\importmodule") imports (cons (UorXCore.Bits::bytes "\\title{") (cons (Facets.Frame::title) (cons (UorXCore.Bits::bytes "}\n\\begin{semanticmodule}\n") after))))))))
+  body: (cons (UorXBase.Bits::bytes "\\begin{lexlean}{") (cons name (cons (UorXBase.Bits::bytes "}\n") (commandLines (UorXBase.Bits::bytes "\\useglossary") (Facets.Frame::glossaries) (commandLines (UorXBase.Bits::bytes "\\importmodule") imports (cons (UorXBase.Bits::bytes "\\title{") (cons (Facets.Frame::title) (cons (UorXBase.Bits::bytes "}\n\\begin{semanticmodule}\n") after))))))))
 }
 
 definition{
   name: moduleEnd,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "\\end{semanticmodule}\n\\end{lexlean}\n")
+  body: (UorXBase.Bits::bytes "\\end{semanticmodule}\n\\end{lexlean}\n")
 }
 
 theorem{

@@ -4,18 +4,19 @@
 \importmodule{Mir}
 \importmodule{UorXCore.Syntax}
 \importmodule{UorXCore.Eval}
+\importmodule{UorXBase.Bits}
 \title{-}
 \begin{semanticmodule}
 definition{
   name: signedTo,
   parameters: [s : Mir::Signed],
-  result: UorXCore.Syntax::Signed,
-  body: (record UorXCore.Syntax::Signed {negative := (project s negative), magnitude := (project s magnitude)})
+  result: UorXBase.Bits::Signed,
+  body: (record UorXBase.Bits::Signed {negative := (project s negative), magnitude := (project s magnitude)})
 }
 
 definition{
   name: signedBack,
-  parameters: [s : UorXCore.Syntax::Signed],
+  parameters: [s : UorXBase.Bits::Signed],
   result: Mir::Signed,
   body: (record Mir::Signed {negative := (project s negative), magnitude := (project s magnitude)})
 }
@@ -273,7 +274,7 @@ definition{
       | Mir::Agg.array => (ctor UorXCore.Syntax::Rvalue.aggregate (ctor UorXCore.Syntax::Agg.tuple) (operandsTo program ops))
       | Mir::Agg.adt variant discriminant => (ctor UorXCore.Syntax::Rvalue.aggregate (ctor UorXCore.Syntax::Agg.adt variant (signedTo discriminant)) (operandsTo program ops))
       | Mir::Agg.closure printed => (ctor UorXCore.Syntax::Rvalue.aggregate (ctor UorXCore.Syntax::Agg.tuple) (operandsTo program ops))
-      | Mir::Agg.coroutine printed => (ctor UorXCore.Syntax::Rvalue.aggregate (ctor UorXCore.Syntax::Agg.adt "Unresumed" (record UorXCore.Syntax::Signed {negative := false, magnitude := 0})) (operandsTo program ops))
+      | Mir::Agg.coroutine printed => (ctor UorXCore.Syntax::Rvalue.aggregate (ctor UorXCore.Syntax::Agg.adt "Unresumed" (record UorXBase.Bits::Signed {negative := false, magnitude := 0})) (operandsTo program ops))
       | Mir::Agg.other construct => (ctor UorXCore.Syntax::Rvalue.aggregate (ctor UorXCore.Syntax::Agg.other construct) (operandsTo program ops)))
     | Mir::Rvalue.cast kind inner ty => (match kind
       | Mir::CastKind.intToInt => (ctor UorXCore.Syntax::Rvalue.convert (operandTo program inner) (tyTo ty))
@@ -385,7 +386,7 @@ definition{
     | Mir::AssertKind.resumedAfterDrop => "resumedAfterDrop"
     | Mir::AssertKind.misalignedPointerDereference => "misalignedPointerDereference"
     | Mir::AssertKind.nullPointerDereference => "nullPointerDereference"
-    | Mir::AssertKind.invalidEnumConstruction => "invalidEnumConstruction") (record UorXCore.Syntax::Signed {negative := false, magnitude := 0}) (nil UorXCore.Syntax::Value)))
+    | Mir::AssertKind.invalidEnumConstruction => "invalidEnumConstruction") (record UorXBase.Bits::Signed {negative := false, magnitude := 0}) (nil UorXCore.Syntax::Value)))
 }
 
 definition{

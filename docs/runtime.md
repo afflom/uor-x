@@ -55,8 +55,8 @@ any other path.
      A session's answer is still the stateless entry's to the whole request (`App.Export::run` is the step from
      the empty cache, whose rounds send the whole request and run again from the start).
    * **Jets.** The root's code is compiled with a jet table (`app/host/program.mjs` JETS): definitions whose closure has
-     a pinned digest run as one guest primitive. prism-code's are sha256 and sha512. uor-x's are core's
-     powers and bit lengths, its heap (a Braun tree of cells) and its lookup of a body by path; core's IEEE
+     a pinned digest run as one guest primitive. prism-code's are sha256 and sha512. uor-x's are base's
+     powers and bit lengths, core's heap (a Braun tree of cells) and its lookup of a body by path; base's IEEE
      arithmetic (`float_add`, `float_sub`, `float_mul`, `float_div`, `float_round` and the format's constants,
      generic in the format's `e` and `m`, `app/guest/src/float.rs`); JavaScript's arrays and strings (Braun
      trees of tuples, and their building from a list), its ratio rounding, UTF-8 decoding, property-key

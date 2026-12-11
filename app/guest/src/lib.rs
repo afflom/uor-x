@@ -516,7 +516,7 @@ fn order(a: &V, b: &V) -> Ordering {
 }
 
 /// `power` (uor-x's jet of a power by squaring, app/host/program.mjs JETS): `base` raised to the low `fuel` bits of
-/// `exponent`, the value core's Bits.powBy and JavaScript's Number.powBy give, each squaring once per bit with
+/// `exponent`, the value base's Bits.powBy and JavaScript's Number.powBy give, each squaring once per bit with
 /// one unit of fuel. Both are naturals.
 fn power(base: &V, exponent: &V, fuel: &V) -> V {
     let two = V::Num(2);
@@ -537,7 +537,7 @@ fn power(base: &V, exponent: &V, fuel: &V) -> V {
     result
 }
 
-/// `bits` (uor-x's jet of core's Float.floatBits, app/host/program.mjs JETS): how many bits the natural `value`
+/// `bits` (uor-x's jet of base's Float.floatBits, app/host/program.mjs JETS): how many bits the natural `value`
 /// takes, counting at most `fuel`, the value floatBits gives by halving once per bit with one unit of fuel.
 fn bits(value: &V, fuel: &V) -> V {
     let length = match small(value) {

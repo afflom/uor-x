@@ -14,16 +14,16 @@ package = "lexlean.std.nat"
 kind = "builtin"
 
 [[source_package]]
+package = "base"
+version = "0.1.0"
+kind = "path"
+path = "base"
+
+[[source_package]]
 package = "blocks"
 version = "0.1.0"
 kind = "path"
 path = "blocks"
-
-[[source_package]]
-package = "core"
-version = "0.1.0"
-kind = "path"
-path = "core"
 
 [limits]
 max_file_bytes = 9223372036854775807

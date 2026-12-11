@@ -1,7 +1,7 @@
 \begin{lexlean}{App.Holo}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \importmodule{UorXFacets.Foundation.View.Text.V1.Model}
 \importmodule{App.Export}
 \importmodule{App.Session}
@@ -41,9 +41,9 @@ definition{
   name: vectors,
   parameters: [],
   result: (List UorXFacets.Foundation.View.Text.V1.Model::AcceptanceVector),
-  body: (cons (vector 0x (UorXCore.Bits::bytes "text/x-lexlean;facet=behaviour\ntext/tab-separated-values\ntext/spdx\ntext/x-lexlean;facet=effects\ntext/x-lexlean;facet=vectors\napplication/zip\n"))
-    (cons (vector (UorXCore.Bits::bytes "image/png") (UorXCore.Bits::bytes "refused: no facet has media type image/png; an empty request lists the facets"))
-    (cons (vector (UorXCore.Bits::bytes "text/spdx\nnot a unit") (UorXCore.Bits::bytes "refused: the unit is not a uor-x unit container"))
+  body: (cons (vector 0x (UorXBase.Bits::bytes "text/x-lexlean;facet=behaviour\ntext/tab-separated-values\ntext/spdx\ntext/x-lexlean;facet=effects\ntext/x-lexlean;facet=vectors\napplication/zip\n"))
+    (cons (vector (UorXBase.Bits::bytes "image/png") (UorXBase.Bits::bytes "refused: no facet has media type image/png; an empty request lists the facets"))
+    (cons (vector (UorXBase.Bits::bytes "text/spdx\nnot a unit") (UorXBase.Bits::bytes "refused: the unit is not a uor-x unit container"))
     (nil UorXFacets.Foundation.View.Text.V1.Model::AcceptanceVector))))
 }
 

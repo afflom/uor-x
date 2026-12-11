@@ -1,8 +1,8 @@
 #!/bin/sh
 # Regenerate the printers and decoders of uor-x's datatypes (tools/gen_codecs.py) from LexLean's snapshots:
 #   tools/codecs.sh [app|lanes]   (both by default)
-# app: from LexLean's snapshot of app/, after core's, Rust's or JavaScript's syntax changes: facets' Facets.Print,
-# app's App.Decode.Core, .Structure, .Mir and .Js, and the packed layout of their types the host packs a unit's values
+# app: from LexLean's snapshot of app/, after base's, core's, Rust's or JavaScript's syntax changes: facets'
+# Facets.Print, app's App.Decode.Bits, .Core, .Structure, .Mir and .Js, and the packed layout of their types the host packs a unit's values
 # in (app/host/packed.json, read by app/host/packed.mjs). First facets' Facets.Frame, the module frame of
 # tools/module.toml, which the snapshot reads.
 # lanes: from LexLean's snapshot of lanes' reference scope (lanes/reference, its scope file written by
@@ -20,12 +20,13 @@ if [ "$which" != lanes ]; then
   sh "$W/tools/lx.sh" app snapshot --all > "$snapshot"
   G="python3 $W/tools/gen_codecs.py $snapshot"
   D="$W/app/src/App/Decode"
-  $G printer UorXCore.Syntax "$W/facets/src/Facets/Print.lex.tex"
-  $G decoder UorXCore.Syntax App.Decode.Core "$D/Core.lex.tex"
-  $G decoder UorXCore.Structure App.Decode.Structure "$D/Structure.lex.tex" UorXCore.Syntax=App.Decode.Core
+  $G printer "$W/facets/src/Facets/Print.lex.tex" UorXBase.Bits UorXCore.Syntax
+  $G decoder UorXBase.Bits App.Decode.Bits "$D/Bits.lex.tex"
+  $G decoder UorXCore.Syntax App.Decode.Core "$D/Core.lex.tex" UorXBase.Bits=App.Decode.Bits
+  $G decoder UorXBase.Structure App.Decode.Structure "$D/Structure.lex.tex"
   $G decoder UorXRust.Mir App.Decode.Mir "$D/Mir.lex.tex"
   $G decoder UorXJs.Js.Syntax App.Decode.Js "$D/Js.lex.tex"
-  $G layout "$W/app/host/packed.json" UorXCore.Syntax UorXCore.Structure UorXRust.Mir UorXJs.Js.Syntax
+  $G layout "$W/app/host/packed.json" UorXBase.Bits UorXCore.Syntax UorXBase.Structure UorXRust.Mir UorXJs.Js.Syntax
 fi
 if [ "$which" != app ]; then
   python3 "$W/tools/project.py" --scope "$W/lanes" reference facets=facets

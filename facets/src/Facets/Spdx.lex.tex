@@ -2,8 +2,8 @@
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{Facets.Text}
-\importmodule{UorXCore.Structure}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Structure}
+\importmodule{UorXBase.Bits}
 \title{-}
 \begin{semanticmodule}
 structure{
@@ -17,14 +17,14 @@ definition{
   name: mediaType,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "text/spdx")
+  body: (UorXBase.Bits::bytes "text/spdx")
 }
 
 definition{
   name: noAssertion,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "NOASSERTION")
+  body: (UorXBase.Bits::bytes "NOASSERTION")
 }
 
 definition{
@@ -38,14 +38,14 @@ definition{
   name: packageId,
   parameters: [index : Nat],
   result: Bytes,
-  body: (Facets.Text::cat (UorXCore.Bits::bytes "SPDXRef-Package-") (Facets.Text::decimal index))
+  body: (Facets.Text::cat (UorXBase.Bits::bytes "SPDXRef-Package-") (Facets.Text::decimal index))
 }
 
 definition{
   name: scopeMark,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "@")
+  body: (UorXBase.Bits::bytes "@")
 }
 
 definition{
@@ -58,51 +58,51 @@ definition{
 
 definition{
   name: purlName,
-  parameters: [ecosystem : UorXCore.Structure::Ecosystem, name : Bytes],
+  parameters: [ecosystem : UorXBase.Structure::Ecosystem, name : Bytes],
   result: Bytes,
   body: (match ecosystem
-    | UorXCore.Structure::Ecosystem.cargo => (Facets.Text::cat (UorXCore.Bits::bytes "pkg:cargo/") name)
-    | UorXCore.Structure::Ecosystem.npm => (if (Facets.Text::begins name (scopeMark)) then (Facets.Text::join (cons (UorXCore.Bits::bytes "pkg:npm/") (cons (percentEncoded (scopeMark)) (cons (Facets.Text::rest name (prim length (scopeMark) : Nat)) (nil Bytes))))) else (Facets.Text::cat (UorXCore.Bits::bytes "pkg:npm/") name))),
+    | UorXBase.Structure::Ecosystem.cargo => (Facets.Text::cat (UorXBase.Bits::bytes "pkg:cargo/") name)
+    | UorXBase.Structure::Ecosystem.npm => (if (Facets.Text::begins name (scopeMark)) then (Facets.Text::join (cons (UorXBase.Bits::bytes "pkg:npm/") (cons (percentEncoded (scopeMark)) (cons (Facets.Text::rest name (prim length (scopeMark) : Nat)) (nil Bytes))))) else (Facets.Text::cat (UorXBase.Bits::bytes "pkg:npm/") name))),
   axioms: [Quot.sound, propext]
 }
 
 definition{
   name: purl,
-  parameters: [package : UorXCore.Structure::Package],
+  parameters: [package : UorXBase.Structure::Package],
   result: Bytes,
-  body: (let base : Bytes := (purlName (project package ecosystem) (project package name)); (if ((prim length (project package version) : Nat) =? 0) then base else (Facets.Text::cat base (Facets.Text::cat (UorXCore.Bits::bytes "@") (project package version))))),
+  body: (let base : Bytes := (purlName (project package ecosystem) (project package name)); (if ((prim length (project package version) : Nat) =? 0) then base else (Facets.Text::cat base (Facets.Text::cat (UorXBase.Bits::bytes "@") (project package version))))),
   axioms: [Quot.sound, propext]
 }
 
 definition{
   name: checksumLine,
-  parameters: [checksum : UorXCore.Structure::Checksum],
+  parameters: [checksum : UorXBase.Structure::Checksum],
   result: Bytes,
   body: (match checksum
-    | UorXCore.Structure::Checksum.none => 0x
-    | UorXCore.Structure::Checksum.sha1 digest => (Facets.Text::field (UorXCore.Bits::bytes "PackageChecksum") (Facets.Text::cat (UorXCore.Bits::bytes "SHA1: ") digest))
-    | UorXCore.Structure::Checksum.sha256 digest => (Facets.Text::field (UorXCore.Bits::bytes "PackageChecksum") (Facets.Text::cat (UorXCore.Bits::bytes "SHA256: ") digest))
-    | UorXCore.Structure::Checksum.sha512 digest => (Facets.Text::field (UorXCore.Bits::bytes "PackageChecksum") (Facets.Text::cat (UorXCore.Bits::bytes "SHA512: ") digest)))
+    | UorXBase.Structure::Checksum.none => 0x
+    | UorXBase.Structure::Checksum.sha1 digest => (Facets.Text::field (UorXBase.Bits::bytes "PackageChecksum") (Facets.Text::cat (UorXBase.Bits::bytes "SHA1: ") digest))
+    | UorXBase.Structure::Checksum.sha256 digest => (Facets.Text::field (UorXBase.Bits::bytes "PackageChecksum") (Facets.Text::cat (UorXBase.Bits::bytes "SHA256: ") digest))
+    | UorXBase.Structure::Checksum.sha512 digest => (Facets.Text::field (UorXBase.Bits::bytes "PackageChecksum") (Facets.Text::cat (UorXBase.Bits::bytes "SHA512: ") digest)))
 }
 
 definition{
   name: versionLine,
   parameters: [version : Bytes],
   result: Bytes,
-  body: (if ((prim length version : Nat) =? 0) then 0x else (Facets.Text::field (UorXCore.Bits::bytes "PackageVersion") version))
+  body: (if ((prim length version : Nat) =? 0) then 0x else (Facets.Text::field (UorXBase.Bits::bytes "PackageVersion") version))
 }
 
 definition{
   name: packageBlock,
-  parameters: [package : UorXCore.Structure::Package, index : Nat],
+  parameters: [package : UorXBase.Structure::Package, index : Nat],
   result: Bytes,
-  body: (Facets.Text::join (cons (UorXCore.Bits::bytes "\n") (cons (Facets.Text::field (UorXCore.Bits::bytes "PackageName") (project package name)) (cons (Facets.Text::field (UorXCore.Bits::bytes "SPDXID") (packageId index)) (cons (versionLine (project package version)) (cons (Facets.Text::field (UorXCore.Bits::bytes "PackageDownloadLocation") (orNoAssertion (project package source))) (cons (Facets.Text::field (UorXCore.Bits::bytes "FilesAnalyzed") (UorXCore.Bits::bytes "false")) (cons (checksumLine (project package checksum)) (cons (Facets.Text::field (UorXCore.Bits::bytes "PackageLicenseConcluded") (noAssertion)) (cons (Facets.Text::field (UorXCore.Bits::bytes "PackageLicenseDeclared") (orNoAssertion (project package license))) (cons (Facets.Text::field (UorXCore.Bits::bytes "PackageCopyrightText") (noAssertion)) (cons (Facets.Text::field (UorXCore.Bits::bytes "ExternalRef") (Facets.Text::cat (UorXCore.Bits::bytes "PACKAGE-MANAGER purl ") (purl package))) (nil Bytes))))))))))))),
+  body: (Facets.Text::join (cons (UorXBase.Bits::bytes "\n") (cons (Facets.Text::field (UorXBase.Bits::bytes "PackageName") (project package name)) (cons (Facets.Text::field (UorXBase.Bits::bytes "SPDXID") (packageId index)) (cons (versionLine (project package version)) (cons (Facets.Text::field (UorXBase.Bits::bytes "PackageDownloadLocation") (orNoAssertion (project package source))) (cons (Facets.Text::field (UorXBase.Bits::bytes "FilesAnalyzed") (UorXBase.Bits::bytes "false")) (cons (checksumLine (project package checksum)) (cons (Facets.Text::field (UorXBase.Bits::bytes "PackageLicenseConcluded") (noAssertion)) (cons (Facets.Text::field (UorXBase.Bits::bytes "PackageLicenseDeclared") (orNoAssertion (project package license))) (cons (Facets.Text::field (UorXBase.Bits::bytes "PackageCopyrightText") (noAssertion)) (cons (Facets.Text::field (UorXBase.Bits::bytes "ExternalRef") (Facets.Text::cat (UorXBase.Bits::bytes "PACKAGE-MANAGER purl ") (purl package))) (nil Bytes))))))))))))),
   axioms: [Quot.sound, propext]
 }
 
 definition{
   name: packageBlocks,
-  parameters: [packages : (List UorXCore.Structure::Package), index : Nat, after : (List Bytes)],
+  parameters: [packages : (List UorXBase.Structure::Package), index : Nat, after : (List Bytes)],
   result: (List Bytes),
   body: (match packages
     | List.nil => after
@@ -117,13 +117,13 @@ definition{
   result: (List Bytes),
   body: (match targets
     | List.nil => after
-    | List.cons head tail => (cons (Facets.Text::field (UorXCore.Bits::bytes "Relationship") (Facets.Text::join (cons (packageId from) (cons (UorXCore.Bits::bytes " DEPENDS_ON ") (cons (packageId head) (nil Bytes)))))) (dependsOn from tail after))),
+    | List.cons head tail => (cons (Facets.Text::field (UorXBase.Bits::bytes "Relationship") (Facets.Text::join (cons (packageId from) (cons (UorXBase.Bits::bytes " DEPENDS_ON ") (cons (packageId head) (nil Bytes)))))) (dependsOn from tail after))),
   recursive_argument: targets
 }
 
 definition{
   name: relationships,
-  parameters: [packages : (List UorXCore.Structure::Package), index : Nat],
+  parameters: [packages : (List UorXBase.Structure::Package), index : Nat],
   result: (List Bytes),
   body: (match packages
     | List.nil => (nil Bytes)
@@ -133,23 +133,23 @@ definition{
 
 definition{
   name: documentName,
-  parameters: [structure : UorXCore.Structure::Structure],
+  parameters: [structure : UorXBase.Structure::Structure],
   result: Bytes,
-  body: (if ((prim length (project structure version) : Nat) =? 0) then (orNoAssertion (project structure name)) else (Facets.Text::join (cons (project structure name) (cons (UorXCore.Bits::bytes "-") (cons (project structure version) (nil Bytes))))))
+  body: (if ((prim length (project structure version) : Nat) =? 0) then (orNoAssertion (project structure name)) else (Facets.Text::join (cons (project structure name) (cons (UorXBase.Bits::bytes "-") (cons (project structure version) (nil Bytes))))))
 }
 
 definition{
   name: header,
-  parameters: [structure : UorXCore.Structure::Structure],
+  parameters: [structure : UorXBase.Structure::Structure],
   result: Bytes,
-  body: (Facets.Text::join (cons (Facets.Text::field (UorXCore.Bits::bytes "SPDXVersion") (UorXCore.Bits::bytes "SPDX-2.3")) (cons (Facets.Text::field (UorXCore.Bits::bytes "DataLicense") (UorXCore.Bits::bytes "CC0-1.0")) (cons (Facets.Text::field (UorXCore.Bits::bytes "SPDXID") (UorXCore.Bits::bytes "SPDXRef-DOCUMENT")) (cons (Facets.Text::field (UorXCore.Bits::bytes "DocumentName") (documentName structure)) (cons (Facets.Text::field (UorXCore.Bits::bytes "DocumentNamespace") (project structure namespace)) (cons (Facets.Text::field (UorXCore.Bits::bytes "Creator") (UorXCore.Bits::bytes "Tool: uor-x")) (cons (Facets.Text::field (UorXCore.Bits::bytes "Created") (project structure created)) (nil Bytes)))))))))
+  body: (Facets.Text::join (cons (Facets.Text::field (UorXBase.Bits::bytes "SPDXVersion") (UorXBase.Bits::bytes "SPDX-2.3")) (cons (Facets.Text::field (UorXBase.Bits::bytes "DataLicense") (UorXBase.Bits::bytes "CC0-1.0")) (cons (Facets.Text::field (UorXBase.Bits::bytes "SPDXID") (UorXBase.Bits::bytes "SPDXRef-DOCUMENT")) (cons (Facets.Text::field (UorXBase.Bits::bytes "DocumentName") (documentName structure)) (cons (Facets.Text::field (UorXBase.Bits::bytes "DocumentNamespace") (project structure namespace)) (cons (Facets.Text::field (UorXBase.Bits::bytes "Creator") (UorXBase.Bits::bytes "Tool: uor-x")) (cons (Facets.Text::field (UorXBase.Bits::bytes "Created") (project structure created)) (nil Bytes)))))))))
 }
 
 definition{
   name: describes,
-  parameters: [structure : UorXCore.Structure::Structure],
+  parameters: [structure : UorXBase.Structure::Structure],
   result: Bytes,
-  body: (if ((project structure root) <? (UorXCore.Structure::packageCount (project structure packages))) then (Facets.Text::field (UorXCore.Bits::bytes "Relationship") (Facets.Text::cat (UorXCore.Bits::bytes "SPDXRef-DOCUMENT DESCRIBES ") (packageId (project structure root)))) else 0x)
+  body: (if ((project structure root) <? (UorXBase.Structure::packageCount (project structure packages))) then (Facets.Text::field (UorXBase.Bits::bytes "Relationship") (Facets.Text::cat (UorXBase.Bits::bytes "SPDXRef-DOCUMENT DESCRIBES ") (packageId (project structure root)))) else 0x)
 }
 
 definition{
@@ -158,7 +158,7 @@ definition{
   result: (List Bytes),
   body: (match unread
     | List.nil => after
-    | List.cons head tail => (cons (Facets.Text::line (Facets.Text::join (cons (project head path) (cons (UorXCore.Bits::bytes " does not parse as ") (cons (project head grammar) (cons (UorXCore.Bits::bytes ", so nothing it states is in this document") (nil Bytes))))))) (unreadLines tail after))),
+    | List.cons head tail => (cons (Facets.Text::line (Facets.Text::join (cons (project head path) (cons (UorXBase.Bits::bytes " does not parse as ") (cons (project head grammar) (cons (UorXBase.Bits::bytes ", so nothing it states is in this document") (nil Bytes))))))) (unreadLines tail after))),
   recursive_argument: unread
 }
 
@@ -168,20 +168,20 @@ definition{
   result: Bytes,
   body: (match unread
     | List.nil => 0x
-    | List.cons head tail => (Facets.Text::field (UorXCore.Bits::bytes "DocumentComment") (Facets.Text::join (cons (UorXCore.Bits::bytes "<text>") (unreadLines unread (cons (UorXCore.Bits::bytes "</text>") (nil Bytes)))))))
+    | List.cons head tail => (Facets.Text::field (UorXBase.Bits::bytes "DocumentComment") (Facets.Text::join (cons (UorXBase.Bits::bytes "<text>") (unreadLines unread (cons (UorXBase.Bits::bytes "</text>") (nil Bytes)))))))
 }
 
 definition{
   name: document,
-  parameters: [structure : UorXCore.Structure::Structure, unread : (List Unread)],
+  parameters: [structure : UorXBase.Structure::Structure, unread : (List Unread)],
   result: Bytes,
-  body: (Facets.Text::join (cons (header structure) (cons (comment unread) (packageBlocks (project structure packages) 0 (cons (UorXCore.Bits::bytes "\n") (cons (describes structure) (relationships (project structure packages) 0))))))),
+  body: (Facets.Text::join (cons (header structure) (cons (comment unread) (packageBlocks (project structure packages) 0 (cons (UorXBase.Bits::bytes "\n") (cons (describes structure) (relationships (project structure packages) 0))))))),
   axioms: [Quot.sound, propext]
 }
 
 definition{
   name: generate,
-  parameters: [structure : UorXCore.Structure::Structure],
+  parameters: [structure : UorXBase.Structure::Structure],
   result: Bytes,
   body: (document structure (nil Unread)),
   axioms: [Quot.sound, propext]
@@ -190,8 +190,8 @@ definition{
 definition{
   name: sample,
   parameters: [],
-  result: UorXCore.Structure::Structure,
-  body: (record UorXCore.Structure::Structure {name := (UorXCore.Bits::bytes "demo"), version := (UorXCore.Bits::bytes "0.1.0"), namespace := (UorXCore.Bits::bytes "urn:uor-x:spdx:demo"), created := (UorXCore.Bits::bytes "1970-01-01T00:00:00Z"), root := 0, packages := (cons (record UorXCore.Structure::Package {name := (UorXCore.Bits::bytes "demo"), version := (UorXCore.Bits::bytes "0.1.0"), ecosystem := (ctor UorXCore.Structure::Ecosystem.cargo), source := 0x, checksum := (ctor UorXCore.Structure::Checksum.none), license := (UorXCore.Bits::bytes "MIT"), dependencies := (cons 1 (nil Nat)), local := true}) (cons (record UorXCore.Structure::Package {name := (UorXCore.Bits::bytes "@scope/left-pad"), version := (UorXCore.Bits::bytes "1.3.0"), ecosystem := (ctor UorXCore.Structure::Ecosystem.npm), source := (UorXCore.Bits::bytes "https://registry.npmjs.org/@scope/left-pad/-/left-pad-1.3.0.tgz"), checksum := (ctor UorXCore.Structure::Checksum.sha256 (UorXCore.Bits::bytes "00ff")), license := 0x, dependencies := (nil Nat), local := false}) (nil UorXCore.Structure::Package))), targets := (nil UorXCore.Structure::Target), modules := (nil UorXCore.Structure::Module), effects := (nil UorXCore.Structure::Effect), tests := (nil UorXCore.Structure::Test)})
+  result: UorXBase.Structure::Structure,
+  body: (record UorXBase.Structure::Structure {name := (UorXBase.Bits::bytes "demo"), version := (UorXBase.Bits::bytes "0.1.0"), namespace := (UorXBase.Bits::bytes "urn:uor-x:spdx:demo"), created := (UorXBase.Bits::bytes "1970-01-01T00:00:00Z"), root := 0, packages := (cons (record UorXBase.Structure::Package {name := (UorXBase.Bits::bytes "demo"), version := (UorXBase.Bits::bytes "0.1.0"), ecosystem := (ctor UorXBase.Structure::Ecosystem.cargo), source := 0x, checksum := (ctor UorXBase.Structure::Checksum.none), license := (UorXBase.Bits::bytes "MIT"), dependencies := (cons 1 (nil Nat)), local := true}) (cons (record UorXBase.Structure::Package {name := (UorXBase.Bits::bytes "@scope/left-pad"), version := (UorXBase.Bits::bytes "1.3.0"), ecosystem := (ctor UorXBase.Structure::Ecosystem.npm), source := (UorXBase.Bits::bytes "https://registry.npmjs.org/@scope/left-pad/-/left-pad-1.3.0.tgz"), checksum := (ctor UorXBase.Structure::Checksum.sha256 (UorXBase.Bits::bytes "00ff")), license := 0x, dependencies := (nil Nat), local := false}) (nil UorXBase.Structure::Package))), targets := (nil UorXBase.Structure::Target), modules := (nil UorXBase.Structure::Module), effects := (nil UorXBase.Structure::Effect), tests := (nil UorXBase.Structure::Test)})
 }
 \end{semanticmodule}
 \end{lexlean}

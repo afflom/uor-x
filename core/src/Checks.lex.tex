@@ -1,9 +1,9 @@
 \begin{lexlean}{Checks}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{Bits}
+\importmodule{UorXBase.Bits}
 \importmodule{Eval}
-\importmodule{Float}
+\importmodule{UorXBase.Float}
 \importmodule{Syntax}
 \title{-}
 \begin{semanticmodule}
@@ -375,70 +375,70 @@ theorem{
 theorem{
   name: powTwoFast0,
   parameters: [],
-  statement: ((Bits::pow2 0) = (Bits::pow2Unary 0)),
+  statement: ((UorXBase.Bits::pow2 0) = (UorXBase.Bits::pow2Unary 0)),
   proof: reflexivity{}
 }
 
 theorem{
   name: powTwoFast1,
   parameters: [],
-  statement: ((Bits::pow2 1) = (Bits::pow2Unary 1)),
+  statement: ((UorXBase.Bits::pow2 1) = (UorXBase.Bits::pow2Unary 1)),
   proof: reflexivity{}
 }
 
 theorem{
   name: powTwoFast8,
   parameters: [],
-  statement: ((Bits::pow2 8) = (Bits::pow2Unary 8)),
+  statement: ((UorXBase.Bits::pow2 8) = (UorXBase.Bits::pow2Unary 8)),
   proof: reflexivity{}
 }
 
 theorem{
   name: powTwoFast52,
   parameters: [],
-  statement: ((Bits::pow2 52) = (Bits::pow2Unary 52)),
+  statement: ((UorXBase.Bits::pow2 52) = (UorXBase.Bits::pow2Unary 52)),
   proof: reflexivity{}
 }
 
 theorem{
   name: powTwoFast64,
   parameters: [],
-  statement: ((Bits::pow2 64) = (Bits::pow2Unary 64)),
+  statement: ((UorXBase.Bits::pow2 64) = (UorXBase.Bits::pow2Unary 64)),
   proof: reflexivity{}
 }
 
 theorem{
   name: powTwoFast1077,
   parameters: [],
-  statement: ((Bits::pow2 1077) = (Bits::pow2Unary 1077)),
+  statement: ((UorXBase.Bits::pow2 1077) = (UorXBase.Bits::pow2Unary 1077)),
   proof: reflexivity{}
 }
 
 theorem{
   name: powTenFast0,
   parameters: [],
-  statement: ((Float::floatPowTen 0) = (Float::floatPowTenUnary 0)),
+  statement: ((UorXBase.Float::floatPowTen 0) = (UorXBase.Float::floatPowTenUnary 0)),
   proof: reflexivity{}
 }
 
 theorem{
   name: powTenFast1,
   parameters: [],
-  statement: ((Float::floatPowTen 1) = (Float::floatPowTenUnary 1)),
+  statement: ((UorXBase.Float::floatPowTen 1) = (UorXBase.Float::floatPowTenUnary 1)),
   proof: reflexivity{}
 }
 
 theorem{
   name: powTenFast22,
   parameters: [],
-  statement: ((Float::floatPowTen 22) = (Float::floatPowTenUnary 22)),
+  statement: ((UorXBase.Float::floatPowTen 22) = (UorXBase.Float::floatPowTenUnary 22)),
   proof: reflexivity{}
 }
 
 theorem{
   name: powTenFast308,
   parameters: [],
-  statement: ((Float::floatPowTen 308) = (Float::floatPowTenUnary 308)),
+  statement: ((UorXBase.Float::floatPowTen 308) = (UorXBase.Float::floatPowTenUnary 308)),
   proof: reflexivity{}
 }
 

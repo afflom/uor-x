@@ -3,27 +3,27 @@
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{App.Read.Json}
 \importmodule{App.Read.Yarn}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \title{-}
 \begin{semanticmodule}
 theorem{
   name: reads_a_v1_entry_with_every_key_it_names,
   parameters: [],
-  statement: ((App.Read.Yarn::readV1 (UorXCore.Bits::bytes "# yarn lockfile v1\n\n\nb@^2.0.0, \"b@~2.0.1\":\n  version \"2.0.1\"\n  optional true\n  dependencies:\n    c \"1\"\n")) = (ctor Option.some [App.Read.Json::Json] (ctor App.Read.Json::Json.object (cons ((UorXCore.Bits::bytes "b@^2.0.0, b@~2.0.1"), (ctor App.Read.Json::Json.object (cons ((UorXCore.Bits::bytes "version"), (ctor App.Read.Json::Json.text (UorXCore.Bits::bytes "2.0.1"))) (cons ((UorXCore.Bits::bytes "optional"), (ctor App.Read.Json::Json.boolean true)) (cons ((UorXCore.Bits::bytes "dependencies"), (ctor App.Read.Json::Json.object (cons ((UorXCore.Bits::bytes "c"), (ctor App.Read.Json::Json.text (UorXCore.Bits::bytes "1"))) (nil (Bytes * App.Read.Json::Json))))) (nil (Bytes * App.Read.Json::Json))))))) (nil (Bytes * App.Read.Json::Json)))))),
+  statement: ((App.Read.Yarn::readV1 (UorXBase.Bits::bytes "# yarn lockfile v1\n\n\nb@^2.0.0, \"b@~2.0.1\":\n  version \"2.0.1\"\n  optional true\n  dependencies:\n    c \"1\"\n")) = (ctor Option.some [App.Read.Json::Json] (ctor App.Read.Json::Json.object (cons ((UorXBase.Bits::bytes "b@^2.0.0, b@~2.0.1"), (ctor App.Read.Json::Json.object (cons ((UorXBase.Bits::bytes "version"), (ctor App.Read.Json::Json.text (UorXBase.Bits::bytes "2.0.1"))) (cons ((UorXBase.Bits::bytes "optional"), (ctor App.Read.Json::Json.boolean true)) (cons ((UorXBase.Bits::bytes "dependencies"), (ctor App.Read.Json::Json.object (cons ((UorXBase.Bits::bytes "c"), (ctor App.Read.Json::Json.text (UorXBase.Bits::bytes "1"))) (nil (Bytes * App.Read.Json::Json))))) (nil (Bytes * App.Read.Json::Json))))))) (nil (Bytes * App.Read.Json::Json)))))),
   proof: reflexivity{}
 }
 
 theorem{
   name: splits_an_entry_key_into_its_specs,
   parameters: [],
-  statement: (((App.Read.Yarn::specs (UorXCore.Bits::bytes "@s/a@^1.0.0, @s/a@npm:^1.1.0")) = (cons (UorXCore.Bits::bytes "@s/a@^1.0.0") (cons (UorXCore.Bits::bytes "@s/a@npm:^1.1.0") (nil Bytes)))) /\ ((App.Read.Yarn::nameOf (UorXCore.Bits::bytes "@s/a@npm:^1.1.0")) = (UorXCore.Bits::bytes "@s/a"))),
+  statement: (((App.Read.Yarn::specs (UorXBase.Bits::bytes "@s/a@^1.0.0, @s/a@npm:^1.1.0")) = (cons (UorXBase.Bits::bytes "@s/a@^1.0.0") (cons (UorXBase.Bits::bytes "@s/a@npm:^1.1.0") (nil Bytes)))) /\ ((App.Read.Yarn::nameOf (UorXBase.Bits::bytes "@s/a@npm:^1.1.0")) = (UorXBase.Bits::bytes "@s/a"))),
   proof: reflexivity{}
 }
 
 theorem{
   name: refuses_what_the_v1_grammar_refuses,
   parameters: [],
-  statement: (((App.Read.Yarn::readV1 (UorXCore.Bits::bytes "b@^2.0.0:\n   version \"2.0.1\"\n")) = (ctor Option.none [App.Read.Json::Json])) /\ (((App.Read.Yarn::readV1 (UorXCore.Bits::bytes "b@^2.0.0 ^2\n")) = (ctor Option.none [App.Read.Json::Json])) /\ ((App.Read.Yarn::readV1 (UorXCore.Bits::bytes "__metadata:\n  version: 6\n")) = (ctor Option.none [App.Read.Json::Json])))),
+  statement: (((App.Read.Yarn::readV1 (UorXBase.Bits::bytes "b@^2.0.0:\n   version \"2.0.1\"\n")) = (ctor Option.none [App.Read.Json::Json])) /\ (((App.Read.Yarn::readV1 (UorXBase.Bits::bytes "b@^2.0.0 ^2\n")) = (ctor Option.none [App.Read.Json::Json])) /\ ((App.Read.Yarn::readV1 (UorXBase.Bits::bytes "__metadata:\n  version: 6\n")) = (ctor Option.none [App.Read.Json::Json])))),
   proof: reflexivity{}
 }
 \end{semanticmodule}

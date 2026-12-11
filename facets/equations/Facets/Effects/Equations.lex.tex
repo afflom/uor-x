@@ -2,29 +2,29 @@
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{Facets.Effects}
-\importmodule{UorXCore.Structure}
+\importmodule{UorXBase.Structure}
 \importmodule{Facets.Text}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \title{-}
 \begin{semanticmodule}
 theorem{
   name: keeps_each_operation_once_in_first_order,
   parameters: [],
-  statement: ((Facets.Effects::distinct (cons (UorXCore.Bits::bytes "fs.read") (cons (UorXCore.Bits::bytes "clock.now") (cons (UorXCore.Bits::bytes "fs.read") (nil Bytes))))) = (cons (UorXCore.Bits::bytes "fs.read") (cons (UorXCore.Bits::bytes "clock.now") (nil Bytes)))),
+  statement: ((Facets.Effects::distinct (cons (UorXBase.Bits::bytes "fs.read") (cons (UorXBase.Bits::bytes "clock.now") (cons (UorXBase.Bits::bytes "fs.read") (nil Bytes))))) = (cons (UorXBase.Bits::bytes "fs.read") (cons (UorXBase.Bits::bytes "clock.now") (nil Bytes)))),
   proof: reflexivity{}
 }
 
 theorem{
   name: ranks_each_item_by_its_first_occurrence,
   parameters: [],
-  statement: ((Facets.Effects::ranks (cons (UorXCore.Bits::bytes "fs.read") (cons (UorXCore.Bits::bytes "clock.now") (cons (UorXCore.Bits::bytes "fs.read") (cons (UorXCore.Bits::bytes "net.get") (cons (UorXCore.Bits::bytes "clock.now") (nil Bytes))))))) = (cons 0 (cons 1 (cons 0 (cons 2 (cons 1 (nil Nat))))))),
+  statement: ((Facets.Effects::ranks (cons (UorXBase.Bits::bytes "fs.read") (cons (UorXBase.Bits::bytes "clock.now") (cons (UorXBase.Bits::bytes "fs.read") (cons (UorXBase.Bits::bytes "net.get") (cons (UorXBase.Bits::bytes "clock.now") (nil Bytes))))))) = (cons 0 (cons 1 (cons 0 (cons 2 (cons 1 (nil Nat))))))),
   proof: reflexivity{}
 }
 
 theorem{
   name: keeps_first_occurrences_unsorted,
   parameters: [],
-  statement: ((Facets.Effects::distinct (cons (UorXCore.Bits::bytes "fs.read") (cons (UorXCore.Bits::bytes "clock.now") (cons (UorXCore.Bits::bytes "fs.read") (cons (UorXCore.Bits::bytes "net.get") (cons (UorXCore.Bits::bytes "clock.now") (nil Bytes))))))) = (cons (UorXCore.Bits::bytes "fs.read") (cons (UorXCore.Bits::bytes "clock.now") (cons (UorXCore.Bits::bytes "net.get") (nil Bytes))))),
+  statement: ((Facets.Effects::distinct (cons (UorXBase.Bits::bytes "fs.read") (cons (UorXBase.Bits::bytes "clock.now") (cons (UorXBase.Bits::bytes "fs.read") (cons (UorXBase.Bits::bytes "net.get") (cons (UorXBase.Bits::bytes "clock.now") (nil Bytes))))))) = (cons (UorXBase.Bits::bytes "fs.read") (cons (UorXBase.Bits::bytes "clock.now") (cons (UorXBase.Bits::bytes "net.get") (nil Bytes))))),
   proof: reflexivity{}
 }
 \end{semanticmodule}

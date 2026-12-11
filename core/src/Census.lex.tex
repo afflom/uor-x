@@ -1,9 +1,9 @@
 \begin{lexlean}{Census}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{Bits}
+\importmodule{UorXBase.Bits}
 \importmodule{Eval}
-\importmodule{Structure}
+\importmodule{UorXBase.Structure}
 \importmodule{Syntax}
 \title{-}
 \begin{semanticmodule}
@@ -25,7 +25,7 @@ structure{
   name: TestRun,
   type_parameters: [],
   parameters: [],
-  fields: [{name: test, type: Structure::Test}, {name: outcome, type: Syntax::Outcome}]
+  fields: [{name: test, type: UorXBase.Structure::Test}, {name: outcome, type: Syntax::Outcome}]
 }
 
 structure{
@@ -53,7 +53,7 @@ definition{
   name: bytesOrder,
   parameters: [left : Bytes, right : Bytes],
   result: Order,
-  body: (let order : Ordering := (prim compare_bytes left right : Ordering); (if (prim equal order (Bits::earlier) : Bool) then (ctor Order.earlier) else (if (prim equal order (Bits::later) : Bool) then (ctor Order.later) else (ctor Order.level)))),
+  body: (let order : Ordering := (prim compare_bytes left right : Ordering); (if (prim equal order (UorXBase.Bits::earlier) : Bool) then (ctor Order.earlier) else (if (prim equal order (UorXBase.Bits::later) : Bool) then (ctor Order.later) else (ctor Order.level)))),
   axioms: [propext]
 }
 
@@ -586,8 +586,8 @@ definition{
 
 definition{
   name: joinEffects,
-  parameters: [front : (List Structure::Effect), back : (List Structure::Effect)],
-  result: (List Structure::Effect),
+  parameters: [front : (List UorXBase.Structure::Effect), back : (List UorXBase.Structure::Effect)],
+  result: (List UorXBase.Structure::Effect),
   body: (match front
     | List.nil => back
     | List.cons head rest => (cons head (joinEffects rest back))),
@@ -597,33 +597,33 @@ definition{
 definition{
   name: blocksHosts,
   parameters: [path : String, blocks : (List Syntax::Block)],
-  result: (List Structure::Effect),
+  result: (List UorXBase.Structure::Effect),
   body: (match blocks
-    | List.nil => (nil Structure::Effect)
+    | List.nil => (nil UorXBase.Structure::Effect)
     | List.cons head rest => (joinEffects (match (project head terminator)
       | Syntax::Terminator.call call => (match (project call callee)
-        | Syntax::Callee.host operation => (cons (record Structure::Effect {body := path, operation := operation}) (nil Structure::Effect))
-        | Syntax::Callee.body p => (nil Structure::Effect)
-        | Syntax::Callee.value p => (nil Structure::Effect)
-        | Syntax::Callee.bound p => (nil Structure::Effect)
-        | Syntax::Callee.native p => (nil Structure::Effect))
-      | Syntax::Terminator.jump b => (nil Structure::Effect)
-      | Syntax::Terminator.switch op arms otherwise => (nil Structure::Effect)
-      | Syntax::Terminator.whenKind ops kind target otherwise => (nil Structure::Effect)
-      | Syntax::Terminator.exit => (nil Structure::Effect)
-      | Syntax::Terminator.unreachable => (nil Structure::Effect)
-      | Syntax::Terminator.check c e p b => (nil Structure::Effect)
-      | Syntax::Terminator.raise op => (nil Structure::Effect)
-      | Syntax::Terminator.other kind text => (nil Structure::Effect)) (blocksHosts path rest))),
+        | Syntax::Callee.host operation => (cons (record UorXBase.Structure::Effect {body := path, operation := operation}) (nil UorXBase.Structure::Effect))
+        | Syntax::Callee.body p => (nil UorXBase.Structure::Effect)
+        | Syntax::Callee.value p => (nil UorXBase.Structure::Effect)
+        | Syntax::Callee.bound p => (nil UorXBase.Structure::Effect)
+        | Syntax::Callee.native p => (nil UorXBase.Structure::Effect))
+      | Syntax::Terminator.jump b => (nil UorXBase.Structure::Effect)
+      | Syntax::Terminator.switch op arms otherwise => (nil UorXBase.Structure::Effect)
+      | Syntax::Terminator.whenKind ops kind target otherwise => (nil UorXBase.Structure::Effect)
+      | Syntax::Terminator.exit => (nil UorXBase.Structure::Effect)
+      | Syntax::Terminator.unreachable => (nil UorXBase.Structure::Effect)
+      | Syntax::Terminator.check c e p b => (nil UorXBase.Structure::Effect)
+      | Syntax::Terminator.raise op => (nil UorXBase.Structure::Effect)
+      | Syntax::Terminator.other kind text => (nil UorXBase.Structure::Effect)) (blocksHosts path rest))),
   recursive_argument: blocks
 }
 
 definition{
   name: bodiesHosts,
   parameters: [bodies : (List Syntax::Body)],
-  result: (List Structure::Effect),
+  result: (List UorXBase.Structure::Effect),
   body: (match bodies
-    | List.nil => (nil Structure::Effect)
+    | List.nil => (nil UorXBase.Structure::Effect)
     | List.cons head rest => (joinEffects (blocksHosts (project head path) (project head blocks)) (bodiesHosts rest))),
   recursive_argument: bodies
 }
@@ -631,13 +631,13 @@ definition{
 definition{
   name: hostCalls,
   parameters: [program : Syntax::Program],
-  result: (List Structure::Effect),
+  result: (List UorXBase.Structure::Effect),
   body: (bodiesHosts (project program bodies))
 }
 
 definition{
   name: runTests,
-  parameters: [fuel : Nat, program : Syntax::Program, tests : (List Structure::Test)],
+  parameters: [fuel : Nat, program : Syntax::Program, tests : (List UorXBase.Structure::Test)],
   result: (List TestRun),
   body: (match tests
     | List.nil => (nil TestRun)
@@ -666,7 +666,7 @@ definition{
   name: decimalDigit,
   parameters: [digit : Nat],
   result: String,
-  body: (Bits::glyphAt (Bits::decimalGlyphs) digit)
+  body: (UorXBase.Bits::glyphAt (UorXBase.Bits::decimalGlyphs) digit)
 }
 
 definition{
@@ -675,7 +675,7 @@ definition{
   result: (List Bytes),
   body: (match parts
     | List.nil => (nil Bytes)
-    | List.cons head rest => (cons (Bits::bytes head) (encodeParts rest))),
+    | List.cons head rest => (cons (UorXBase.Bits::bytes head) (encodeParts rest))),
   recursive_argument: parts
 }
 
@@ -772,7 +772,7 @@ definition{
   result: (List String),
   body: (match fuel
     | Nat.zero => after
-    | Nat.succ rest => (if (n <? (Bits::decimalBase)) then (cons (decimalDigit n) after) else (decimalDigits rest (prim quotient n (Bits::decimalBase) 0 : Nat) (cons (decimalDigit (prim remainder n (Bits::decimalBase) 0 : Nat)) after)))),
+    | Nat.succ rest => (if (n <? (UorXBase.Bits::decimalBase)) then (cons (decimalDigit n) after) else (decimalDigits rest (prim quotient n (UorXBase.Bits::decimalBase) 0 : Nat) (cons (decimalDigit (prim remainder n (UorXBase.Bits::decimalBase) 0 : Nat)) after)))),
   recursive_argument: fuel
 }
 
@@ -786,7 +786,7 @@ definition{
 
 definition{
   name: signedText,
-  parameters: [s : Syntax::Signed],
+  parameters: [s : UorXBase.Bits::Signed],
   result: String,
   body: (if (project s negative) then (glue (cons (minusSign) (cons (decimal (project s magnitude)) (nil String)))) else (decimal (project s magnitude))),
   axioms: [Classical.choice, Quot.sound, propext]
@@ -834,7 +834,7 @@ definition{
   parameters: [v : Syntax::Value, after : (List String)],
   result: (List String),
   body: (match v
-    | Syntax::Value.int bits signed repr => (if signed then (cons (signedText (Bits::signedOf bits signed repr)) (cons "i" (cons (decimal bits) after))) else (cons (decimal repr) (cons "u" (cons (decimal bits) after))))
+    | Syntax::Value.int bits signed repr => (if signed then (cons (signedText (UorXBase.Bits::signedOf bits signed repr)) (cons "i" (cons (decimal bits) after))) else (cons (decimal repr) (cons "u" (cons (decimal bits) after))))
     | Syntax::Value.boolean b => (cons (if b then "true" else "false") after)
     | Syntax::Value.character code => (cons (introduced "char") (cons (decimal code) (cons (closing) after)))
     | Syntax::Value.unit => (cons (glue (cons (opening) (cons (closing) (nil String)))) after)
@@ -844,7 +844,7 @@ definition{
     | Syntax::Value.reference target => (cons (introduced "reference") (valueParts target (cons (closing) after)))
     | Syntax::Value.function path => (cons (introduced "function") (cons path (cons (closing) after)))
     | Syntax::Value.closure path captures => (cons (introduced "closure") (cons path (valuesParts captures (cons (closing) after))))
-    | Syntax::Value.text content => (cons (introduced "text") (cons (decimal (prim length (Bits::bytes content) : Nat)) (cons (separator) (cons content (cons (closing) after)))))
+    | Syntax::Value.text content => (cons (introduced "text") (cons (decimal (prim length (UorXBase.Bits::bytes content) : Nat)) (cons (separator) (cons content (cons (closing) after)))))
     | Syntax::Value.uninit => (cons "uninit" after)),
   mutual: RenderValue,
   recursive_argument: v,
@@ -1137,7 +1137,7 @@ definition{
   name: nameOf,
   parameters: [text : String],
   result: Name,
-  body: (record Name {text := text, key := (Bits::bytes text)})
+  body: (record Name {text := text, key := (UorXBase.Bits::bytes text)})
 }
 
 definition{
@@ -1184,7 +1184,7 @@ definition{
 
 definition{
   name: nameEffects,
-  parameters: [effects : (List Structure::Effect)],
+  parameters: [effects : (List UorXBase.Structure::Effect)],
   result: (List Name),
   body: (match effects
     | List.nil => (nil Name)

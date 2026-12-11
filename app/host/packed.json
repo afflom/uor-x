@@ -9,7 +9,7 @@
   "some"
  ],
  "types": {
-  "UorXCore.Syntax::Signed": {
+  "UorXBase.Bits::Signed": {
    "fields": [
     [
      "negative",
@@ -155,7 +155,7 @@
       {
        "kind": "named",
        "member": {
-        "module": "UorXCore.Syntax",
+        "module": "UorXBase.Bits",
         "name": "Signed"
        },
        "arguments": []
@@ -565,7 +565,7 @@
       {
        "kind": "named",
        "member": {
-        "module": "UorXCore.Syntax",
+        "module": "UorXBase.Bits",
         "name": "Signed"
        },
        "arguments": []
@@ -1994,7 +1994,7 @@
     ]
    ]
   },
-  "UorXCore.Structure::Ecosystem": {
+  "UorXBase.Structure::Ecosystem": {
    "constructors": [
     [
      "cargo",
@@ -2006,7 +2006,7 @@
     ]
    ]
   },
-  "UorXCore.Structure::Checksum": {
+  "UorXBase.Structure::Checksum": {
    "constructors": [
     [
      "none",
@@ -2038,7 +2038,7 @@
     ]
    ]
   },
-  "UorXCore.Structure::Package": {
+  "UorXBase.Structure::Package": {
    "fields": [
     [
      "name",
@@ -2057,7 +2057,7 @@
      {
       "kind": "named",
       "member": {
-       "module": "UorXCore.Structure",
+       "module": "UorXBase.Structure",
        "name": "Ecosystem"
       },
       "arguments": []
@@ -2074,7 +2074,7 @@
      {
       "kind": "named",
       "member": {
-       "module": "UorXCore.Structure",
+       "module": "UorXBase.Structure",
        "name": "Checksum"
       },
       "arguments": []
@@ -2103,7 +2103,7 @@
     ]
    ]
   },
-  "UorXCore.Structure::Setting": {
+  "UorXBase.Structure::Setting": {
    "fields": [
     [
      "key",
@@ -2119,7 +2119,7 @@
     ]
    ]
   },
-  "UorXCore.Structure::Target": {
+  "UorXBase.Structure::Target": {
    "fields": [
     [
      "name",
@@ -2149,7 +2149,7 @@
       "element": {
        "kind": "named",
        "member": {
-        "module": "UorXCore.Structure",
+        "module": "UorXBase.Structure",
         "name": "Setting"
        },
        "arguments": []
@@ -2158,7 +2158,7 @@
     ]
    ]
   },
-  "UorXCore.Structure::Module": {
+  "UorXBase.Structure::Module": {
    "fields": [
     [
      "path",
@@ -2189,7 +2189,7 @@
     ]
    ]
   },
-  "UorXCore.Structure::Effect": {
+  "UorXBase.Structure::Effect": {
    "fields": [
     [
      "body",
@@ -2205,7 +2205,7 @@
     ]
    ]
   },
-  "UorXCore.Structure::Test": {
+  "UorXBase.Structure::Test": {
    "fields": [
     [
      "name",
@@ -2227,7 +2227,7 @@
     ]
    ]
   },
-  "UorXCore.Structure::Structure": {
+  "UorXBase.Structure::Structure": {
    "fields": [
     [
      "name",
@@ -2266,7 +2266,7 @@
       "element": {
        "kind": "named",
        "member": {
-        "module": "UorXCore.Structure",
+        "module": "UorXBase.Structure",
         "name": "Package"
        },
        "arguments": []
@@ -2280,7 +2280,7 @@
       "element": {
        "kind": "named",
        "member": {
-        "module": "UorXCore.Structure",
+        "module": "UorXBase.Structure",
         "name": "Target"
        },
        "arguments": []
@@ -2294,7 +2294,7 @@
       "element": {
        "kind": "named",
        "member": {
-        "module": "UorXCore.Structure",
+        "module": "UorXBase.Structure",
         "name": "Module"
        },
        "arguments": []
@@ -2308,7 +2308,7 @@
       "element": {
        "kind": "named",
        "member": {
-        "module": "UorXCore.Structure",
+        "module": "UorXBase.Structure",
         "name": "Effect"
        },
        "arguments": []
@@ -2322,7 +2322,7 @@
       "element": {
        "kind": "named",
        "member": {
-        "module": "UorXCore.Structure",
+        "module": "UorXBase.Structure",
         "name": "Test"
        },
        "arguments": []

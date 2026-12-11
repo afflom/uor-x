@@ -3,14 +3,14 @@
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{UorXCore.Census}
 \importmodule{Facets.Text}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \title{-}
 \begin{semanticmodule}
 definition{
   name: mediaType,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "text/tab-separated-values")
+  body: (UorXBase.Bits::bytes "text/tab-separated-values")
 }
 
 definition{
@@ -66,14 +66,14 @@ definition{
   name: render,
   parameters: [ranks : (List UorXCore.Census::Rank)],
   result: Bytes,
-  body: (Facets.Text::join (cons (UorXCore.Bits::bytes "rank\tconstruct\tblocked\tbody\n") (rankRows ranks 1))),
+  body: (Facets.Text::join (cons (UorXBase.Bits::bytes "rank\tconstruct\tblocked\tbody\n") (rankRows ranks 1))),
   axioms: [Quot.sound, propext]
 }
 
 theorem{
   name: writes_the_header_row_first,
   parameters: [],
-  statement: ((render (nil UorXCore.Census::Rank)) = (UorXCore.Bits::bytes "rank\tconstruct\tblocked\tbody\n")),
+  statement: ((render (nil UorXCore.Census::Rank)) = (UorXBase.Bits::bytes "rank\tconstruct\tblocked\tbody\n")),
   proof: reflexivity{},
   axioms: [Quot.sound, propext]
 }

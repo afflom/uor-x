@@ -1,9 +1,8 @@
 \begin{lexlean}{Ops}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{UorXCore.Bits}
-\importmodule{UorXCore.Float}
-\importmodule{UorXCore.Syntax}
+\importmodule{UorXBase.Bits}
+\importmodule{UorXBase.Float}
 \importmodule{Rule}
 \title{-}
 \begin{semanticmodule}
@@ -11,7 +10,7 @@ definition{
   name: allOnes,
   parameters: [bits : Nat],
   result: Nat,
-  body: (prim subtract (UorXCore.Bits::pow2 bits) 1 : Nat)
+  body: (prim subtract (UorXBase.Bits::pow2 bits) 1 : Nat)
 }
 
 definition{
@@ -34,7 +33,7 @@ definition{
   result: Nat,
   body: (match bits
     | Nat.zero => 0
-    | Nat.succ rest => ((prim remainder x (UorXCore.Bits::binaryRadix) 0 : Nat) + (countOnes rest (prim quotient x (UorXCore.Bits::binaryRadix) 0 : Nat)))),
+    | Nat.succ rest => ((prim remainder x (UorXBase.Bits::binaryRadix) 0 : Nat) + (countOnes rest (prim quotient x (UorXBase.Bits::binaryRadix) 0 : Nat)))),
   recursive_argument: bits
 }
 
@@ -44,7 +43,7 @@ definition{
   result: Nat,
   body: (match bits
     | Nat.zero => 0
-    | Nat.succ rest => (if ((UorXCore.Bits::pow2 rest) <=? x) then 0 else ((countLeading rest x) + 1))),
+    | Nat.succ rest => (if ((UorXBase.Bits::pow2 rest) <=? x) then 0 else ((countLeading rest x) + 1))),
   recursive_argument: bits
 }
 
@@ -54,7 +53,7 @@ definition{
   result: Nat,
   body: (match bits
     | Nat.zero => 0
-    | Nat.succ rest => (if ((prim remainder x (UorXCore.Bits::binaryRadix) 0 : Nat) =? 1) then 0 else ((countTrailing rest (prim quotient x (UorXCore.Bits::binaryRadix) 0 : Nat)) + 1))),
+    | Nat.succ rest => (if ((prim remainder x (UorXBase.Bits::binaryRadix) 0 : Nat) =? 1) then 0 else ((countTrailing rest (prim quotient x (UorXBase.Bits::binaryRadix) 0 : Nat)) + 1))),
   recursive_argument: bits
 }
 
@@ -64,7 +63,7 @@ definition{
   result: Nat,
   body: (match bits
     | Nat.zero => built
-    | Nat.succ rest => (reverseLow rest (prim quotient x (UorXCore.Bits::binaryRadix) 0 : Nat) ((prim multiply built (UorXCore.Bits::binaryRadix) : Nat) + (prim remainder x (UorXCore.Bits::binaryRadix) 0 : Nat)))),
+    | Nat.succ rest => (reverseLow rest (prim quotient x (UorXBase.Bits::binaryRadix) 0 : Nat) ((prim multiply built (UorXBase.Bits::binaryRadix) : Nat) + (prim remainder x (UorXBase.Bits::binaryRadix) 0 : Nat)))),
   recursive_argument: bits
 }
 
@@ -79,7 +78,7 @@ definition{
   name: byteRadix,
   parameters: [],
   result: Nat,
-  body: (UorXCore.Bits::pow2 (byteBits))
+  body: (UorXBase.Bits::pow2 (byteBits))
 }
 
 definition{
@@ -102,8 +101,8 @@ definition{
 definition{
   name: intOf,
   parameters: [bits : Nat, signed : Bool, x : Nat],
-  result: UorXCore.Syntax::Signed,
-  body: (UorXCore.Bits::signedOf bits signed x)
+  result: UorXBase.Bits::Signed,
+  body: (UorXBase.Bits::signedOf bits signed x)
 }
 
 definition{
@@ -112,10 +111,10 @@ definition{
   result: Nat,
   body: (match op
     | Rule::Op1.not => (prim subtract (allOnes bits) x : Nat)
-    | Rule::Op1.neg => (UorXCore.Bits::wrapBits bits (prim subtract (UorXCore.Bits::pow2 bits) x : Nat))
-    | Rule::Op1.succ => (UorXCore.Bits::wrapBits bits (x + 1))
-    | Rule::Op1.pred => (UorXCore.Bits::wrapBits bits (x + (allOnes bits)))
-    | Rule::Op1.abs => (if (signed && ((UorXCore.Bits::signBit bits) <=? x)) then (UorXCore.Bits::wrapBits bits (prim subtract (UorXCore.Bits::pow2 bits) x : Nat)) else x)
+    | Rule::Op1.neg => (UorXBase.Bits::wrapBits bits (prim subtract (UorXBase.Bits::pow2 bits) x : Nat))
+    | Rule::Op1.succ => (UorXBase.Bits::wrapBits bits (x + 1))
+    | Rule::Op1.pred => (UorXBase.Bits::wrapBits bits (x + (allOnes bits)))
+    | Rule::Op1.abs => (if (signed && ((UorXBase.Bits::signBit bits) <=? x)) then (UorXBase.Bits::wrapBits bits (prim subtract (UorXBase.Bits::pow2 bits) x : Nat)) else x)
     | Rule::Op1.popcount => (countOnes bits x)
     | Rule::Op1.leadingZeros => (countLeading bits x)
     | Rule::Op1.trailingZeros => (countTrailing bits x)
@@ -134,7 +133,7 @@ definition{
   name: rotateLeft,
   parameters: [bits : Nat, x : Nat, k : Nat],
   result: Nat,
-  body: ((UorXCore.Bits::wrapBits bits (prim multiply x (UorXCore.Bits::pow2 k) : Nat)) + (prim quotient x (UorXCore.Bits::pow2 (prim subtract bits k : Nat)) 0 : Nat))
+  body: ((UorXBase.Bits::wrapBits bits (prim multiply x (UorXBase.Bits::pow2 k) : Nat)) + (prim quotient x (UorXBase.Bits::pow2 (prim subtract bits k : Nat)) 0 : Nat))
 }
 
 definition{
@@ -143,7 +142,7 @@ definition{
   result: Nat,
   body: (match count
     | Nat.zero => acc
-    | Nat.succ rest => (powerBits rest bits (UorXCore.Bits::wrapBits bits (prim multiply base base : Nat)) (prim quotient exponent (UorXCore.Bits::binaryRadix) 0 : Nat) (if ((prim remainder exponent (UorXCore.Bits::binaryRadix) 0 : Nat) =? 0) then acc else (UorXCore.Bits::wrapBits bits (prim multiply acc base : Nat))))),
+    | Nat.succ rest => (powerBits rest bits (UorXBase.Bits::wrapBits bits (prim multiply base base : Nat)) (prim quotient exponent (UorXBase.Bits::binaryRadix) 0 : Nat) (if ((prim remainder exponent (UorXBase.Bits::binaryRadix) 0 : Nat) =? 0) then acc else (UorXBase.Bits::wrapBits bits (prim multiply acc base : Nat))))),
   recursive_argument: count
 }
 
@@ -159,32 +158,32 @@ definition{
   parameters: [op : Rule::Op2, bits : Nat, signed : Bool, a : Nat, b : Nat],
   result: Nat,
   body: (match op
-    | Rule::Op2.add => (UorXCore.Bits::wrapBits bits (a + b))
-    | Rule::Op2.sub => (UorXCore.Bits::wrapBits bits (a + (prim subtract (UorXCore.Bits::pow2 bits) (UorXCore.Bits::wrapBits bits b) : Nat)))
-    | Rule::Op2.mul => (UorXCore.Bits::wrapBits bits (prim multiply a b : Nat))
-    | Rule::Op2.div => (if (b =? 0) then (allOnes bits) else (if signed then (UorXCore.Bits::reprOf bits (UorXCore.Bits::signedQuotient (intOf bits true a) (intOf bits true b))) else (prim quotient a b 0 : Nat)))
-    | Rule::Op2.rem => (if (b =? 0) then a else (if signed then (UorXCore.Bits::reprOf bits (UorXCore.Bits::signedRemainder (intOf bits true a) (intOf bits true b))) else (prim remainder a b 0 : Nat)))
-    | Rule::Op2.pow => (powerBits bits bits a b (UorXCore.Bits::wrapBits bits 1))
-    | Rule::Op2.min => (if (UorXCore.Bits::reprLess bits signed b a) then b else a)
-    | Rule::Op2.max => (if (UorXCore.Bits::reprLess bits signed a b) then b else a)
-    | Rule::Op2.and => (UorXCore.Bits::bitsAnd bits a b)
-    | Rule::Op2.or => (UorXCore.Bits::bitsOr bits a b)
-    | Rule::Op2.xor => (UorXCore.Bits::bitsXor bits a b)
-    | Rule::Op2.shl => (UorXCore.Bits::wrapBits bits (prim multiply a (UorXCore.Bits::pow2 (amountOf bits b)) : Nat))
-    | Rule::Op2.shr => (UorXCore.Bits::shiftRight bits signed a (amountOf bits b))
+    | Rule::Op2.add => (UorXBase.Bits::wrapBits bits (a + b))
+    | Rule::Op2.sub => (UorXBase.Bits::wrapBits bits (a + (prim subtract (UorXBase.Bits::pow2 bits) (UorXBase.Bits::wrapBits bits b) : Nat)))
+    | Rule::Op2.mul => (UorXBase.Bits::wrapBits bits (prim multiply a b : Nat))
+    | Rule::Op2.div => (if (b =? 0) then (allOnes bits) else (if signed then (UorXBase.Bits::reprOf bits (UorXBase.Bits::signedQuotient (intOf bits true a) (intOf bits true b))) else (prim quotient a b 0 : Nat)))
+    | Rule::Op2.rem => (if (b =? 0) then a else (if signed then (UorXBase.Bits::reprOf bits (UorXBase.Bits::signedRemainder (intOf bits true a) (intOf bits true b))) else (prim remainder a b 0 : Nat)))
+    | Rule::Op2.pow => (powerBits bits bits a b (UorXBase.Bits::wrapBits bits 1))
+    | Rule::Op2.min => (if (UorXBase.Bits::reprLess bits signed b a) then b else a)
+    | Rule::Op2.max => (if (UorXBase.Bits::reprLess bits signed a b) then b else a)
+    | Rule::Op2.and => (UorXBase.Bits::bitsAnd bits a b)
+    | Rule::Op2.or => (UorXBase.Bits::bitsOr bits a b)
+    | Rule::Op2.xor => (UorXBase.Bits::bitsXor bits a b)
+    | Rule::Op2.shl => (UorXBase.Bits::wrapBits bits (prim multiply a (UorXBase.Bits::pow2 (amountOf bits b)) : Nat))
+    | Rule::Op2.shr => (UorXBase.Bits::shiftRight bits signed a (amountOf bits b))
     | Rule::Op2.rotl => (rotateLeft bits a (amountOf bits b))
     | Rule::Op2.rotr => (rotateLeft bits a (prim subtract bits (amountOf bits b) : Nat))
     | Rule::Op2.copySign => a
     | Rule::Op2.eq => (truth (a =? b))
     | Rule::Op2.ne => (truth (not (a =? b)))
-    | Rule::Op2.lt => (truth (UorXCore.Bits::reprLess bits signed a b))
-    | Rule::Op2.le => (truth (UorXCore.Bits::reprAtMost bits signed a b))
-    | Rule::Op2.gt => (truth (UorXCore.Bits::reprLess bits signed b a))
-    | Rule::Op2.ge => (truth (UorXCore.Bits::reprAtMost bits signed b a))
-    | Rule::Op2.cmp => (ordering bits (UorXCore.Bits::reprLess bits signed a b) (a =? b))
-    | Rule::Op2.addOverflows => (truth (if signed then (not (UorXCore.Bits::fitsIn bits true (UorXCore.Bits::signedAdd (intOf bits true a) (intOf bits true b)))) else ((UorXCore.Bits::pow2 bits) <=? (a + b))))
-    | Rule::Op2.subOverflows => (truth (if signed then (not (UorXCore.Bits::fitsIn bits true (UorXCore.Bits::signedAdd (intOf bits true a) (UorXCore.Bits::signedNegate (intOf bits true b))))) else (a <? b)))
-    | Rule::Op2.mulOverflows => (truth (if signed then (not (UorXCore.Bits::fitsIn bits true (UorXCore.Bits::signedMultiply (intOf bits true a) (intOf bits true b)))) else ((UorXCore.Bits::pow2 bits) <=? (prim multiply a b : Nat)))))
+    | Rule::Op2.lt => (truth (UorXBase.Bits::reprLess bits signed a b))
+    | Rule::Op2.le => (truth (UorXBase.Bits::reprAtMost bits signed a b))
+    | Rule::Op2.gt => (truth (UorXBase.Bits::reprLess bits signed b a))
+    | Rule::Op2.ge => (truth (UorXBase.Bits::reprAtMost bits signed b a))
+    | Rule::Op2.cmp => (ordering bits (UorXBase.Bits::reprLess bits signed a b) (a =? b))
+    | Rule::Op2.addOverflows => (truth (if signed then (not (UorXBase.Bits::fitsIn bits true (UorXBase.Bits::signedAdd (intOf bits true a) (intOf bits true b)))) else ((UorXBase.Bits::pow2 bits) <=? (a + b))))
+    | Rule::Op2.subOverflows => (truth (if signed then (not (UorXBase.Bits::fitsIn bits true (UorXBase.Bits::signedAdd (intOf bits true a) (UorXBase.Bits::signedNegate (intOf bits true b))))) else (a <? b)))
+    | Rule::Op2.mulOverflows => (truth (if signed then (not (UorXBase.Bits::fitsIn bits true (UorXBase.Bits::signedMultiply (intOf bits true a) (intOf bits true b)))) else ((UorXBase.Bits::pow2 bits) <=? (prim multiply a b : Nat)))))
 }
 
 definition{
@@ -198,7 +197,7 @@ definition{
   name: canonical,
   parameters: [e : Nat, m : Nat, x : Nat],
   result: Nat,
-  body: (if (UorXCore.Float::floatIsNan e m x) then (UorXCore.Float::floatNan e m) else x)
+  body: (if (UorXBase.Float::floatIsNan e m x) then (UorXBase.Float::floatNan e m) else x)
 }
 
 definition{
@@ -206,13 +205,13 @@ definition{
   parameters: [op : Rule::Op1, e : Nat, m : Nat, x : Nat],
   result: Nat,
   body: (match op
-    | Rule::Op1.neg => (UorXCore.Float::floatNeg e m x)
-    | Rule::Op1.abs => (UorXCore.Float::floatAbs e m x)
-    | Rule::Op1.sqrt => (canonical e m (UorXCore.Float::floatSqrt e m x))
-    | Rule::Op1.ceil => (canonical e m (UorXCore.Float::floatCeil e m x))
-    | Rule::Op1.floor => (canonical e m (UorXCore.Float::floatFloor e m x))
-    | Rule::Op1.trunc => (canonical e m (UorXCore.Float::floatTrunc e m x))
-    | Rule::Op1.nearest => (canonical e m (UorXCore.Float::floatRoundTiesEven e m x))
+    | Rule::Op1.neg => (UorXBase.Float::floatNeg e m x)
+    | Rule::Op1.abs => (UorXBase.Float::floatAbs e m x)
+    | Rule::Op1.sqrt => (canonical e m (UorXBase.Float::floatSqrt e m x))
+    | Rule::Op1.ceil => (canonical e m (UorXBase.Float::floatCeil e m x))
+    | Rule::Op1.floor => (canonical e m (UorXBase.Float::floatFloor e m x))
+    | Rule::Op1.trunc => (canonical e m (UorXBase.Float::floatTrunc e m x))
+    | Rule::Op1.nearest => (canonical e m (UorXBase.Float::floatRoundTiesEven e m x))
     | Rule::Op1.not => (intUnary op (floatWidth e m) false x)
     | Rule::Op1.succ => (intUnary op (floatWidth e m) false x)
     | Rule::Op1.pred => (intUnary op (floatWidth e m) false x)
@@ -230,21 +229,21 @@ definition{
   parameters: [op : Rule::Op2, e : Nat, m : Nat, a : Nat, b : Nat],
   result: Nat,
   body: (match op
-    | Rule::Op2.add => (canonical e m (UorXCore.Float::floatAdd e m a b))
-    | Rule::Op2.sub => (canonical e m (UorXCore.Float::floatSub e m a b))
-    | Rule::Op2.mul => (canonical e m (UorXCore.Float::floatMul e m a b))
-    | Rule::Op2.div => (canonical e m (UorXCore.Float::floatDiv e m a b))
-    | Rule::Op2.rem => (canonical e m (UorXCore.Float::floatRem e m a b))
-    | Rule::Op2.min => (canonical e m (UorXCore.Float::floatMinimum e m a b))
-    | Rule::Op2.max => (canonical e m (UorXCore.Float::floatMaximum e m a b))
-    | Rule::Op2.copySign => (UorXCore.Float::floatCopySign e m a b)
-    | Rule::Op2.eq => (truth (UorXCore.Float::floatEq e m a b))
-    | Rule::Op2.ne => (truth (not (UorXCore.Float::floatEq e m a b)))
-    | Rule::Op2.lt => (truth (UorXCore.Float::floatLt e m a b))
-    | Rule::Op2.le => (truth (UorXCore.Float::floatLe e m a b))
-    | Rule::Op2.gt => (truth (UorXCore.Float::floatGt e m a b))
-    | Rule::Op2.ge => (truth (UorXCore.Float::floatGe e m a b))
-    | Rule::Op2.cmp => (ordering (floatWidth e m) (UorXCore.Float::floatBelow e m a b) (a =? b))
+    | Rule::Op2.add => (canonical e m (UorXBase.Float::floatAdd e m a b))
+    | Rule::Op2.sub => (canonical e m (UorXBase.Float::floatSub e m a b))
+    | Rule::Op2.mul => (canonical e m (UorXBase.Float::floatMul e m a b))
+    | Rule::Op2.div => (canonical e m (UorXBase.Float::floatDiv e m a b))
+    | Rule::Op2.rem => (canonical e m (UorXBase.Float::floatRem e m a b))
+    | Rule::Op2.min => (canonical e m (UorXBase.Float::floatMinimum e m a b))
+    | Rule::Op2.max => (canonical e m (UorXBase.Float::floatMaximum e m a b))
+    | Rule::Op2.copySign => (UorXBase.Float::floatCopySign e m a b)
+    | Rule::Op2.eq => (truth (UorXBase.Float::floatEq e m a b))
+    | Rule::Op2.ne => (truth (not (UorXBase.Float::floatEq e m a b)))
+    | Rule::Op2.lt => (truth (UorXBase.Float::floatLt e m a b))
+    | Rule::Op2.le => (truth (UorXBase.Float::floatLe e m a b))
+    | Rule::Op2.gt => (truth (UorXBase.Float::floatGt e m a b))
+    | Rule::Op2.ge => (truth (UorXBase.Float::floatGe e m a b))
+    | Rule::Op2.cmp => (ordering (floatWidth e m) (UorXBase.Float::floatBelow e m a b) (a =? b))
     | Rule::Op2.addOverflows => 0
     | Rule::Op2.subOverflows => 0
     | Rule::Op2.mulOverflows => 0
@@ -276,19 +275,19 @@ definition{
   body: (match source
     | Rule::Ty.address size => (ctor Option.none [Nat])
     | Rule::Ty.integer bits signed => (match target
-      | Rule::Ty.integer tb ts => (ctor Option.some [Nat] (UorXCore.Bits::reprOf tb (intOf bits signed x)))
-      | Rule::Ty.float te tm => (ctor Option.some [Nat] (if signed then (UorXCore.Float::floatOfInt te tm bits x) else (UorXCore.Float::floatOfNat te tm x)))
+      | Rule::Ty.integer tb ts => (ctor Option.some [Nat] (UorXBase.Bits::reprOf tb (intOf bits signed x)))
+      | Rule::Ty.float te tm => (ctor Option.some [Nat] (if signed then (UorXBase.Float::floatOfInt te tm bits x) else (UorXBase.Float::floatOfNat te tm x)))
       | Rule::Ty.boolean => (ctor Option.some [Nat] (truth (not (x =? 0))))
       | Rule::Ty.address tsize => (ctor Option.none [Nat]))
     | Rule::Ty.boolean => (match target
       | Rule::Ty.integer tb ts => (ctor Option.some [Nat] x)
-      | Rule::Ty.float te tm => (ctor Option.some [Nat] (UorXCore.Float::floatOfNat te tm x))
+      | Rule::Ty.float te tm => (ctor Option.some [Nat] (UorXBase.Float::floatOfNat te tm x))
       | Rule::Ty.boolean => (ctor Option.some [Nat] x)
       | Rule::Ty.address tsize => (ctor Option.none [Nat]))
     | Rule::Ty.float e m => (match target
-      | Rule::Ty.integer tb ts => (ctor Option.some [Nat] (if ts then (UorXCore.Float::floatToInt e m tb x) else (UorXCore.Float::floatToNat e m tb x)))
-      | Rule::Ty.float te tm => (ctor Option.some [Nat] (canonical te tm (UorXCore.Float::floatConvert te tm e m x)))
-      | Rule::Ty.boolean => (ctor Option.some [Nat] (truth (not ((UorXCore.Float::floatMag e m x) =? 0))))
+      | Rule::Ty.integer tb ts => (ctor Option.some [Nat] (if ts then (UorXBase.Float::floatToInt e m tb x) else (UorXBase.Float::floatToNat e m tb x)))
+      | Rule::Ty.float te tm => (ctor Option.some [Nat] (canonical te tm (UorXBase.Float::floatConvert te tm e m x)))
+      | Rule::Ty.boolean => (ctor Option.some [Nat] (truth (not ((UorXBase.Float::floatMag e m x) =? 0))))
       | Rule::Ty.address tsize => (ctor Option.none [Nat])))
 }
 
@@ -319,9 +318,9 @@ definition{
   parameters: [ty : Rule::Ty, a : Nat, b : Nat, c : Nat],
   result: (Option Nat),
   body: (match ty
-    | Rule::Ty.integer bits signed => (ctor Option.some [Nat] (UorXCore.Bits::wrapBits bits ((prim multiply a b : Nat) + c)))
-    | Rule::Ty.float e m => (ctor Option.some [Nat] (canonical e m (UorXCore.Float::floatFma e m a b c)))
-    | Rule::Ty.boolean => (ctor Option.some [Nat] (UorXCore.Bits::wrapBits (bitsOf ty) ((prim multiply a b : Nat) + c)))
+    | Rule::Ty.integer bits signed => (ctor Option.some [Nat] (UorXBase.Bits::wrapBits bits ((prim multiply a b : Nat) + c)))
+    | Rule::Ty.float e m => (ctor Option.some [Nat] (canonical e m (UorXBase.Float::floatFma e m a b c)))
+    | Rule::Ty.boolean => (ctor Option.some [Nat] (UorXBase.Bits::wrapBits (bitsOf ty) ((prim multiply a b : Nat) + c)))
     | Rule::Ty.address size => (ctor Option.none [Nat]))
 }
 
@@ -333,9 +332,9 @@ definition{
     | Rule::Op1.convert target => (convertWord ty target x)
     | Rule::Op1.bitcast target => (match target
       | Rule::Ty.address size => (ctor Option.none [Nat])
-      | Rule::Ty.integer bits signed => (ctor Option.some [Nat] (UorXCore.Bits::wrapBits (bitsOf target) x))
-      | Rule::Ty.float e m => (ctor Option.some [Nat] (UorXCore.Bits::wrapBits (bitsOf target) x))
-      | Rule::Ty.boolean => (ctor Option.some [Nat] (UorXCore.Bits::wrapBits (bitsOf target) x)))
+      | Rule::Ty.integer bits signed => (ctor Option.some [Nat] (UorXBase.Bits::wrapBits (bitsOf target) x))
+      | Rule::Ty.float e m => (ctor Option.some [Nat] (UorXBase.Bits::wrapBits (bitsOf target) x))
+      | Rule::Ty.boolean => (ctor Option.some [Nat] (UorXBase.Bits::wrapBits (bitsOf target) x)))
     | Rule::Op1.not => (wordUnary op ty x)
     | Rule::Op1.neg => (wordUnary op ty x)
     | Rule::Op1.succ => (wordUnary op ty x)

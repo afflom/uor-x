@@ -33,11 +33,12 @@ from project import GLOSSARIES, TITLE, string_literal, write  # noqa: E402
 
 HEAD = '\\begin{lexlean}{%s}\n' + GLOSSARIES + '%s\\title{' + TITLE + '}\n\\begin{semanticmodule}\n'
 TAIL = '\\end{semanticmodule}\n\\end{lexlean}\n'
-STRUCTURE = 'UorXCore.Structure::'
+STRUCTURE = 'UorXBase.Structure::'
 # The laws of Rust's evaluation: proved in their own scope, not with the model or the fixtures.
 LAWS = 'RustLaws'
 INDEX = 'RustFixtures'
-CORE = [('core', 'core')]
+# The source packages every scope reads: base (Bits, Structure) and core.
+PACKAGES = [('base', 'base'), ('core', 'core')]
 
 
 def module(name, imports, declarations):
@@ -122,7 +123,7 @@ def theorems(fixture, fuels, unmeasured):
             continue
         declarations.append(theorem('passes%d' % i, '((UorXCore.Census::passes (Testing::runOne %d %s %s)) = true)' % (
             fuel, program, test)))
-    imports = [identity, 'Mir', 'Natives'] + (['Testing', 'UorXCore.Census', 'UorXCore.Structure'] if tests else [])
+    imports = [identity, 'Mir', 'Natives'] + (['Testing', 'UorXCore.Census', 'UorXBase.Structure'] if tests else [])
     return module(fixture['module'] + 'Theorems', imports, declarations)
 
 
@@ -141,14 +142,14 @@ def main():
     for fixture in found:
         (SRC / (fixture['module'] + 'Theorems.lex.tex')).write_text(theorems(fixture, fuels, unmeasured))
     listed = cons([record(f) for f in found], 'Testing::Fixture')
-    (SRC / (INDEX + '.lex.tex')).write_text(module(INDEX, ['Testing', 'UorXCore.Structure'] + [f['module'] + 'Identity' for f in found], [
+    (SRC / (INDEX + '.lex.tex')).write_text(module(INDEX, ['Testing', 'UorXBase.Structure'] + [f['module'] + 'Identity' for f in found], [
         'definition{\n  name: fixtures,\n  parameters: [],\n  result: (List Testing::Fixture),\n  body: %s\n}' % listed]))
     every = sorted(str(p.relative_to(ROOT)) for p in SRC.rglob('*.lex.tex'))
     generated = set().union({entry(INDEX)}, *map(written, found), *map(graph_written, graphs()))
     model = [e for e in every if e not in generated and e != entry(LAWS)]
-    write(ROOT / 'lexlean.toml', 'uor-x-rust', 'UorXRust', model, CORE)
-    write(ROOT / 'laws.lexlean.toml', 'uor-x-rust-laws', 'UorXRust', model + [entry(LAWS)], CORE, '.lexlean-laws', 'laws.lexlean.lock')
-    write(ROOT / 'fixtures.lexlean.toml', 'uor-x-rust-fixtures', 'UorXRust', [e for e in every if e != entry(LAWS)], CORE, '.lexlean-fixtures', 'fixtures.lexlean.lock')
+    write(ROOT / 'lexlean.toml', 'uor-x-rust', 'UorXRust', model, PACKAGES)
+    write(ROOT / 'laws.lexlean.toml', 'uor-x-rust-laws', 'UorXRust', model + [entry(LAWS)], PACKAGES, '.lexlean-laws', 'laws.lexlean.lock')
+    write(ROOT / 'fixtures.lexlean.toml', 'uor-x-rust-fixtures', 'UorXRust', [e for e in every if e != entry(LAWS)], PACKAGES, '.lexlean-fixtures', 'fixtures.lexlean.lock')
     for fixture in found:
         print(fixture['name'], 'theorems written')
     if unmeasured:

@@ -4,13 +4,13 @@
 \importmodule{Facets.Coverage}
 \importmodule{UorXCore.Census}
 \importmodule{Facets.Text}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \title{-}
 \begin{semanticmodule}
 theorem{
   name: cleans_tabs_and_line_breaks_out_of_a_cell,
   parameters: [],
-  statement: ((Facets.Coverage::clean (UorXCore.Bits::bytes "a\tb\nc")) = (UorXCore.Bits::bytes "a b c")),
+  statement: ((Facets.Coverage::clean (UorXBase.Bits::bytes "a\tb\nc")) = (UorXBase.Bits::bytes "a b c")),
   proof: reflexivity{}
 }
 \end{semanticmodule}

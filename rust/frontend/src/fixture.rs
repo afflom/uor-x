@@ -37,11 +37,11 @@ const LIBRARY: &str = "RustLibrary";
 /// The path prefix of a case's body: the case's theorem follows it.
 const CASE: &str = "uorx-case ";
 
-/// The namespace of core's structure datatypes.
-const STRUCTURE: &str = "UorXCore.Structure::";
+/// The namespace of base's structure datatypes.
+const STRUCTURE: &str = "UorXBase.Structure::";
 
-/// The namespace of core's Bits, whose `bytes` writes a text's UTF-8.
-const BITS: &str = "UorXCore.Bits::";
+/// The namespace of base's Bits, whose `bytes` writes a text's UTF-8.
+const BITS: &str = "UorXBase.Bits::";
 
 /// A case body's blocks: the call of the case's body, then the exit it
 /// returns to.
@@ -607,9 +607,9 @@ fn unit(prefix: &str, s: &Structure) -> String {
     let imports: Vec<String> = [
         format!("{prefix}Identity"),
         "Lower".into(),
-        "UorXCore.Bits".into(),
+        "UorXBase.Bits".into(),
+        "UorXBase.Structure".into(),
         "UorXCore.Census".into(),
-        "UorXCore.Structure".into(),
     ]
     .into();
     module(&format!("{prefix}Unit"), &imports, &decls)
@@ -633,7 +633,7 @@ mod tests {
             module_file("RustLibrary.B0ee1"),
             "RustLibrary/B0ee1.lex.tex"
         );
-        assert_eq!(text_bytes("a%"), "(UorXCore.Bits::bytes \"a\\u0025\")");
+        assert_eq!(text_bytes("a%"), "(UorXBase.Bits::bytes \"a\\u0025\")");
     }
 
     #[test]
@@ -661,7 +661,7 @@ mod tests {
         let text = unit("U", &s);
         assert!(text.starts_with("\\begin{lexlean}{UUnit}\n"));
         assert!(text.contains("\\importmodule{UIdentity}\n\\importmodule{Lower}\n"));
-        assert!(text.contains("body: (cons (record UorXCore.Structure::Test {name := \"t\", body := \"f\", expectsPanic := true}) (nil UorXCore.Structure::Test))"));
+        assert!(text.contains("body: (cons (record UorXBase.Structure::Test {name := \"t\", body := \"f\", expectsPanic := true}) (nil UorXBase.Structure::Test))"));
         assert!(text.contains("bodies := (cons \"f\" (nil String))"));
         assert!(text.contains(
             "effects := (UorXCore.Census::hostCalls (Lower::lower (UIdentity::program)))"

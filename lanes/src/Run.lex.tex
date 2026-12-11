@@ -1,7 +1,7 @@
 \begin{lexlean}{Run}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \importmodule{Rule}
 \importmodule{Ops}
 \importmodule{Lane}
@@ -423,7 +423,7 @@ definition{
   result: (List Rule::Cell),
   body: (match topDown
     | List.nil => (nil Rule::Cell)
-    | List.cons nodes below => (let span : Nat := (UorXCore.Bits::pow2 (levelCount below)); (if ((start + span) <=? count) then (match (Lane::cellAt nodes (prim quotient start span 0 : Nat))
+    | List.cons nodes below => (let span : Nat := (UorXBase.Bits::pow2 (levelCount below)); (if ((start + span) <=? count) then (match (Lane::cellAt nodes (prim quotient start span 0 : Nat))
       | Option.none => (cons (failed (ctor Rule::Fault.outOfBounds)) (runNodes below count (start + span)))
       | Option.some node => (cons node (runNodes below count (start + span)))) else (runNodes below count start)))),
   recursive_argument: topDown
@@ -761,7 +761,7 @@ definition{
           | Rule::Outcome.ok value => (match value
             | Rule::Value.pointer allocation offset => false
             | Rule::Value.loose address => false
-            | Rule::Value.word word => (UorXCore.Bits::sameBool (word =? 0) wantZero))))) (tagged more rest wantZero)))),
+            | Rule::Value.word word => (UorXBase.Bits::sameBool (word =? 0) wantZero))))) (tagged more rest wantZero)))),
   recursive_argument: mask
 }
 

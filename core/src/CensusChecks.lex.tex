@@ -1,11 +1,11 @@
 \begin{lexlean}{CensusChecks}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{Bits}
+\importmodule{UorXBase.Bits}
 \importmodule{Census}
 \importmodule{Checks}
 \importmodule{Eval}
-\importmodule{Structure}
+\importmodule{UorXBase.Structure}
 \importmodule{Syntax}
 \title{-}
 \begin{semanticmodule}
@@ -27,14 +27,14 @@ theorem{
 theorem{
   name: hostCallsFound,
   parameters: [],
-  statement: ((Census::hostCalls (gappy)) = (cons (record Structure::Effect {body := "a", operation := "fs.read"}) (nil Structure::Effect))),
+  statement: ((Census::hostCalls (gappy)) = (cons (record UorXBase.Structure::Effect {body := "a", operation := "fs.read"}) (nil UorXBase.Structure::Effect))),
   proof: reflexivity{}
 }
 
 theorem{
   name: testRunPasses,
   parameters: [],
-  statement: ((Census::passes (record Census::TestRun {test := (record Structure::Test {name := "throws", body := "thrower", expectsPanic := true}), outcome := (Eval::run 1 (Checks::sample) "thrower" (nil Syntax::Value))})) = true),
+  statement: ((Census::passes (record Census::TestRun {test := (record UorXBase.Structure::Test {name := "throws", body := "thrower", expectsPanic := true}), outcome := (Eval::run 1 (Checks::sample) "thrower" (nil Syntax::Value))})) = true),
   proof: reflexivity{}
 }
 
@@ -62,7 +62,7 @@ theorem{
 theorem{
   name: hostCallsCounted,
   parameters: [],
-  statement: ((Census::liftNamed (record Census::Graph {callers := (cons (record Census::Caller {path := (record Census::Name {text := "timed", key := (Bits::bytes "timed")}), targets := (nil Census::Target)}) (nil Census::Caller)), bounds := (nil Census::Bound)}) (nil Census::Named) (cons (record Census::Name {text := "timed", key := (Bits::bytes "timed")}) (nil Census::Name))) = (record Census::Lift {bodies := 1, lifted := 1, residue := 0, effects := 1})),
+  statement: ((Census::liftNamed (record Census::Graph {callers := (cons (record Census::Caller {path := (record Census::Name {text := "timed", key := (UorXBase.Bits::bytes "timed")}), targets := (nil Census::Target)}) (nil Census::Caller)), bounds := (nil Census::Bound)}) (nil Census::Named) (cons (record Census::Name {text := "timed", key := (UorXBase.Bits::bytes "timed")}) (nil Census::Name))) = (record Census::Lift {bodies := 1, lifted := 1, residue := 0, effects := 1})),
   proof: reflexivity{},
   axioms: [propext]
 }

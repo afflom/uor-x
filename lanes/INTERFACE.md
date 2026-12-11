@@ -9,7 +9,7 @@ computes, and that is proved once for the whole language (`Run::widthFree`, veri
 | Module | Holds |
 |---|---|
 | `Rule` | The data: element types, values, faults, outcomes, per-lane programs (kernels), lane state, cells, and the rule term. |
-| `Ops` | Element semantics of every operation, on bit patterns, reusing `UorXCore.Bits` and `UorXCore.Float`. |
+| `Ops` | Element semantics of every operation, on bit patterns, reusing `UorXBase.Bits` and `UorXBase.Float`. |
 | `Lane` | One lane: operands, statements, memory, calls, dispatch, effects, one block. |
 | `Run` | Every width: work items, the masked sweep, strip-mining, left-balanced trees, the rule's semantics `eval extra rule mask channels` at width `extra + 1`, and the proofs. |
 
@@ -110,5 +110,5 @@ count never changes bits.
 
 ## Imports and owners
 
-lanes imports `UorXCore` (Bits, Float, and Syntax's `Signed` until X1 splits core) and `UorXBlocks.Tree`. blocks owns the canonical
+lanes imports `UorXBase` (Bits with its `Signed`, and Float; base/INTERFACE.md), not core, and `UorXBlocks.Tree`. blocks owns the canonical
 content form and BLAKE3's tree shape (`UorXBlocks.Tree.leftSize`); lanes defines the reduction fold.

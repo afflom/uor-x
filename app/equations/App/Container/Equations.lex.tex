@@ -2,33 +2,33 @@
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{App.Container}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \title{-}
 \begin{semanticmodule}
 theorem{
   name: library_records_add_no_fuel,
   parameters: [],
-  statement: ((App.Container::ownLength (cons ((UorXCore.Bits::bytes "name"), (UorXCore.Bits::bytes "ab")) (cons ((UorXCore.Bits::bytes "body"), (UorXCore.Bits::bytes "xyz")) (cons ((UorXCore.Bits::bytes "absent"), (UorXCore.Bits::bytes "p")) (nil (Bytes * Bytes)))))) = 3),
+  statement: ((App.Container::ownLength (cons ((UorXBase.Bits::bytes "name"), (UorXBase.Bits::bytes "ab")) (cons ((UorXBase.Bits::bytes "body"), (UorXBase.Bits::bytes "xyz")) (cons ((UorXBase.Bits::bytes "absent"), (UorXBase.Bits::bytes "p")) (nil (Bytes * Bytes)))))) = 3),
   proof: reflexivity{}
 }
 
 theorem{
   name: refuses_a_record_longer_than_its_container,
   parameters: [],
-  statement: ((App.Container::container (UorXCore.Bits::bytes "uor-x-unit 1\nname 9\nab\n")) = (ctor Option.none [(List (Bytes * Bytes))])),
+  statement: ((App.Container::container (UorXBase.Bits::bytes "uor-x-unit 1\nname 9\nab\n")) = (ctor Option.none [(List (Bytes * Bytes))])),
   proof: reflexivity{}
 }
 
 theorem{
   name: reads_length_prefixed_records,
   parameters: [],
-  statement: ((App.Container::container (UorXCore.Bits::bytes "uor-x-unit 1\nname 2\nab\nfuel 1\n7\n")) = (ctor Option.some [(List (Bytes * Bytes))] (cons ((UorXCore.Bits::bytes "name"), (UorXCore.Bits::bytes "ab")) (cons ((UorXCore.Bits::bytes "fuel"), (UorXCore.Bits::bytes "7")) (nil (Bytes * Bytes)))))),
+  statement: ((App.Container::container (UorXBase.Bits::bytes "uor-x-unit 1\nname 2\nab\nfuel 1\n7\n")) = (ctor Option.some [(List (Bytes * Bytes))] (cons ((UorXBase.Bits::bytes "name"), (UorXBase.Bits::bytes "ab")) (cons ((UorXBase.Bits::bytes "fuel"), (UorXBase.Bits::bytes "7")) (nil (Bytes * Bytes)))))),
   proof: reflexivity{}
 }
 theorem{
   name: writes_the_bare_unit_as_a_container,
   parameters: [],
-  statement: ((App.Container::bareUnit) = (UorXCore.Bits::bytes "uor-x-unit 1\nname 4\nbare\nlanguage 4\nnone\n")),
+  statement: ((App.Container::bareUnit) = (UorXBase.Bits::bytes "uor-x-unit 1\nname 4\nbare\nlanguage 4\nnone\n")),
   proof: reflexivity{}
 }
 \end{semanticmodule}

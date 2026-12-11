@@ -1,9 +1,9 @@
 \begin{lexlean}{App.Generate}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \importmodule{UorXCore.Syntax}
-\importmodule{UorXCore.Structure}
+\importmodule{UorXBase.Structure}
 \importmodule{UorXCore.Census}
 \importmodule{UorXFacets.Facets.Text}
 \importmodule{UorXFacets.Facets.Behaviour}
@@ -61,7 +61,7 @@ definition{
   name: refusal,
   parameters: [mediaType : Bytes],
   result: Bytes,
-  body: (UorXFacets.Facets.Text::join (cons (UorXCore.Bits::bytes "refused: no facet has media type ") (cons mediaType (cons (UorXCore.Bits::bytes "; an empty request lists the facets") (nil Bytes)))))
+  body: (UorXFacets.Facets.Text::join (cons (UorXBase.Bits::bytes "refused: no facet has media type ") (cons mediaType (cons (UorXBase.Bits::bytes "; an empty request lists the facets") (nil Bytes)))))
 }
 
 definition{
@@ -70,7 +70,7 @@ definition{
   result: (List Bytes),
   body: (match fuel
     | Nat.zero => (nil Bytes)
-    | Nat.succ more => (let byte : Nat := (UorXFacets.Facets.Text::byteAt value offset); (if (byte =? (UorXFacets.Facets.Text::noByte)) then (nil Bytes) else (if (((UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "a")) <=? byte) && (byte <=? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "z")))) then (cons (UorXFacets.Facets.Text::byteOf (if upper then (prim subtract byte (prim subtract (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "a")) (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "A")) : Nat) : Nat) else byte)) (moduleFrom value (offset + 1) more false)) else (if ((((UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "A")) <=? byte) && (byte <=? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "Z")))) || (((UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "0")) <=? byte) && (byte <=? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "9"))))) then (cons (UorXFacets.Facets.Text::byteOf byte) (moduleFrom value (offset + 1) more false)) else (moduleFrom value (offset + 1) more true)))))),
+    | Nat.succ more => (let byte : Nat := (UorXFacets.Facets.Text::byteAt value offset); (if (byte =? (UorXFacets.Facets.Text::noByte)) then (nil Bytes) else (if (((UorXFacets.Facets.Text::code (UorXBase.Bits::bytes "a")) <=? byte) && (byte <=? (UorXFacets.Facets.Text::code (UorXBase.Bits::bytes "z")))) then (cons (UorXFacets.Facets.Text::byteOf (if upper then (prim subtract byte (prim subtract (UorXFacets.Facets.Text::code (UorXBase.Bits::bytes "a")) (UorXFacets.Facets.Text::code (UorXBase.Bits::bytes "A")) : Nat) : Nat) else byte)) (moduleFrom value (offset + 1) more false)) else (if ((((UorXFacets.Facets.Text::code (UorXBase.Bits::bytes "A")) <=? byte) && (byte <=? (UorXFacets.Facets.Text::code (UorXBase.Bits::bytes "Z")))) || (((UorXFacets.Facets.Text::code (UorXBase.Bits::bytes "0")) <=? byte) && (byte <=? (UorXFacets.Facets.Text::code (UorXBase.Bits::bytes "9"))))) then (cons (UorXFacets.Facets.Text::byteOf byte) (moduleFrom value (offset + 1) more false)) else (moduleFrom value (offset + 1) more true)))))),
   recursive_argument: fuel,
   axioms: [Quot.sound, propext]
 }
@@ -79,7 +79,7 @@ definition{
   name: moduleName,
   parameters: [name : Bytes, facet : Bytes],
   result: Bytes,
-  body: (let base : Bytes := (UorXFacets.Facets.Text::join (moduleFrom name 0 (prim length name : Nat) true)); (let lead : Nat := (UorXFacets.Facets.Text::byteAt base 0); (if (((UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "0")) <=? lead) && (lead <=? (UorXFacets.Facets.Text::code (UorXCore.Bits::bytes "9")))) then (UorXFacets.Facets.Text::join (cons (UorXCore.Bits::bytes "Unit") (cons base (cons (UorXCore.Bits::bytes ".") (cons facet (nil Bytes)))))) else (if (lead =? (UorXFacets.Facets.Text::noByte)) then (UorXFacets.Facets.Text::cat (UorXCore.Bits::bytes "Unit.") facet) else (UorXFacets.Facets.Text::join (cons base (cons (UorXCore.Bits::bytes ".") (cons facet (nil Bytes))))))))),
+  body: (let base : Bytes := (UorXFacets.Facets.Text::join (moduleFrom name 0 (prim length name : Nat) true)); (let lead : Nat := (UorXFacets.Facets.Text::byteAt base 0); (if (((UorXFacets.Facets.Text::code (UorXBase.Bits::bytes "0")) <=? lead) && (lead <=? (UorXFacets.Facets.Text::code (UorXBase.Bits::bytes "9")))) then (UorXFacets.Facets.Text::join (cons (UorXBase.Bits::bytes "Unit") (cons base (cons (UorXBase.Bits::bytes ".") (cons facet (nil Bytes)))))) else (if (lead =? (UorXFacets.Facets.Text::noByte)) then (UorXFacets.Facets.Text::cat (UorXBase.Bits::bytes "Unit.") facet) else (UorXFacets.Facets.Text::join (cons base (cons (UorXBase.Bits::bytes ".") (cons facet (nil Bytes))))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -87,7 +87,7 @@ definition{
   name: behaviourOf,
   parameters: [unit : App.Model::Source],
   result: Bytes,
-  body: (UorXFacets.Facets.Behaviour::generate (moduleName (project unit name) (UorXCore.Bits::bytes "Behaviour")) (project unit program)),
+  body: (UorXFacets.Facets.Behaviour::generate (moduleName (project unit name) (UorXBase.Bits::bytes "Behaviour")) (project unit program)),
   axioms: [Quot.sound, propext]
 }
 
@@ -111,7 +111,7 @@ definition{
   name: effectsOf,
   parameters: [unit : App.Model::Source],
   result: Bytes,
-  body: (UorXFacets.Facets.Effects::generate (moduleName (project unit name) (UorXCore.Bits::bytes "Effects")) (UorXCore.Census::hostCalls (project unit program))),
+  body: (UorXFacets.Facets.Effects::generate (moduleName (project unit name) (UorXBase.Bits::bytes "Effects")) (UorXCore.Census::hostCalls (project unit program))),
   axioms: [Quot.sound, propext]
 }
 
@@ -119,7 +119,7 @@ definition{
   name: vectorsOf,
   parameters: [unit : App.Model::Source, runs : (List UorXCore.Census::TestRun)],
   result: Bytes,
-  body: (UorXFacets.Facets.Vectors::generate (moduleName (project unit name) (UorXCore.Bits::bytes "Vectors")) runs),
+  body: (UorXFacets.Facets.Vectors::generate (moduleName (project unit name) (UorXBase.Bits::bytes "Vectors")) runs),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -168,11 +168,11 @@ definition{
 
 definition{
   name: findTest,
-  parameters: [tests : (List UorXCore.Structure::Test), name : Bytes],
-  result: (Option UorXCore.Structure::Test),
+  parameters: [tests : (List UorXBase.Structure::Test), name : Bytes],
+  result: (Option UorXBase.Structure::Test),
   body: (match tests
-    | List.nil => (ctor Option.none [UorXCore.Structure::Test])
-    | List.cons head tail => (if (UorXFacets.Facets.Text::same (prim utf8_encode (project head name) : Bytes) name) then (ctor Option.some [UorXCore.Structure::Test] head) else (findTest tail name))),
+    | List.nil => (ctor Option.none [UorXBase.Structure::Test])
+    | List.cons head tail => (if (UorXFacets.Facets.Text::same (prim utf8_encode (project head name) : Bytes) name) then (ctor Option.some [UorXBase.Structure::Test] head) else (findTest tail name))),
   recursive_argument: tests
 }
 
@@ -181,7 +181,7 @@ definition{
   parameters: [name : Bytes, runs : (List UorXCore.Census::TestRun)],
   result: Bytes,
   body: (match runs
-    | List.nil => (UorXFacets.Facets.Text::cat (UorXCore.Bits::bytes "refused: no test is named ") name)
+    | List.nil => (UorXFacets.Facets.Text::cat (UorXBase.Bits::bytes "refused: no test is named ") name)
     | List.cons taken rest => (match (App.Drive::loads (cons taken rest))
       | List.nil => (UorXFacets.Facets.Vectors::response taken)
       | List.cons path paths => (App.Drive::loadAnswer (cons path paths)))),
@@ -192,22 +192,22 @@ definition{
   name: testName,
   parameters: [request : Bytes],
   result: Bytes,
-  body: (UorXFacets.Facets.Text::rest request (prim length (UorXCore.Bits::bytes "test ") : Nat))
+  body: (UorXFacets.Facets.Text::rest request (prim length (UorXBase.Bits::bytes "test ") : Nat))
 }
 
 definition{
   name: testsOf,
   parameters: [request : Bytes, unit : App.Model::Source],
-  result: (List UorXCore.Structure::Test),
-  body: (if (UorXFacets.Facets.Text::begins request (UorXCore.Bits::bytes "test ")) then (match (findTest (project (project unit structure) tests) (testName request))
-      | Option.none => (nil UorXCore.Structure::Test)
-      | Option.some test => (cons test (nil UorXCore.Structure::Test))) else (match (parse request)
-    | Option.none => (nil UorXCore.Structure::Test)
+  result: (List UorXBase.Structure::Test),
+  body: (if (UorXFacets.Facets.Text::begins request (UorXBase.Bits::bytes "test ")) then (match (findTest (project (project unit structure) tests) (testName request))
+      | Option.none => (nil UorXBase.Structure::Test)
+      | Option.some test => (cons test (nil UorXBase.Structure::Test))) else (match (parse request)
+    | Option.none => (nil UorXBase.Structure::Test)
     | Option.some facet => (match facet
-      | Facet.behaviour => (nil UorXCore.Structure::Test)
-      | Facet.coverage => (nil UorXCore.Structure::Test)
-      | Facet.spdx => (nil UorXCore.Structure::Test)
-      | Facet.effects => (nil UorXCore.Structure::Test)
+      | Facet.behaviour => (nil UorXBase.Structure::Test)
+      | Facet.coverage => (nil UorXBase.Structure::Test)
+      | Facet.spdx => (nil UorXBase.Structure::Test)
+      | Facet.effects => (nil UorXBase.Structure::Test)
       | Facet.vectors => (project (project unit structure) tests)
       | Facet.bundle => (project (project unit structure) tests))))
 }
@@ -216,7 +216,7 @@ definition{
   name: answer,
   parameters: [request : Bytes, unit : App.Model::Source, runs : (List UorXCore.Census::TestRun)],
   result: Bytes,
-  body: (if (UorXFacets.Facets.Text::begins request (UorXCore.Bits::bytes "test ")) then (answerTest (testName request) runs) else (generate request unit runs)),
+  body: (if (UorXFacets.Facets.Text::begins request (UorXBase.Bits::bytes "test ")) then (answerTest (testName request) runs) else (generate request unit runs)),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 

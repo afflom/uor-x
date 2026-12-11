@@ -4,21 +4,21 @@
 \importmodule{UorXCore.Syntax}
 \importmodule{Facets.Text}
 \importmodule{Facets.Print}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \title{-}
 \begin{semanticmodule}
 definition{
   name: mediaType,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "text/x-lexlean;facet=behaviour")
+  body: (UorXBase.Bits::bytes "text/x-lexlean;facet=behaviour")
 }
 
 definition{
   name: bodyName,
   parameters: [index : Nat],
   result: Bytes,
-  body: (Facets.Text::cat (UorXCore.Bits::bytes "body") (Facets.Text::decimal index))
+  body: (Facets.Text::cat (UorXBase.Bits::bytes "body") (Facets.Text::decimal index))
 }
 
 definition{
@@ -27,7 +27,7 @@ definition{
   result: (List Bytes),
   body: (match bodies
     | List.nil => after
-    | List.cons head tail => (cons (UorXCore.Bits::bytes "definition{\n  name: ") (cons (bodyName index) (cons (UorXCore.Bits::bytes ",\n  parameters: [],\n  result: UorXCore.Syntax::Body,\n  body: ") (Facets.Print::piecesBody head (cons (UorXCore.Bits::bytes "\n}\n\n") (bodyDefinitions tail (index + 1) after))))))),
+    | List.cons head tail => (cons (UorXBase.Bits::bytes "definition{\n  name: ") (cons (bodyName index) (cons (UorXBase.Bits::bytes ",\n  parameters: [],\n  result: UorXCore.Syntax::Body,\n  body: ") (Facets.Print::piecesBody head (cons (UorXBase.Bits::bytes "\n}\n\n") (bodyDefinitions tail (index + 1) after))))))),
   recursive_argument: bodies,
   axioms: [Quot.sound, propext]
 }
@@ -37,8 +37,8 @@ definition{
   parameters: [from : Nat, count : Nat, fuel : Nat],
   result: Bytes,
   body: (match fuel
-    | Nat.zero => (UorXCore.Bits::bytes "(nil UorXCore.Syntax::Body)")
-    | Nat.succ more => (if (count =? 0) then (UorXCore.Bits::bytes "(nil UorXCore.Syntax::Body)") else (if (count =? 1) then (let ended : Bytes := (Facets.Text::join (cons (UorXCore.Bits::bytes "(cons (") (cons (bodyName from) (cons (UorXCore.Bits::bytes ") (nil UorXCore.Syntax::Body))") (nil Bytes))))); ended) else (let half : Nat := (prim quotient count (Facets.Text::binaryBase) 0 : Nat); (let ended : Bytes := (Facets.Text::join (cons (UorXCore.Bits::bytes "(prim append ") (cons (bodyList from half more) (cons (UorXCore.Bits::bytes " ") (cons (bodyList (from + half) (prim subtract count half : Nat) more) (cons (UorXCore.Bits::bytes " : (List UorXCore.Syntax::Body))") (nil Bytes))))))); ended))))),
+    | Nat.zero => (UorXBase.Bits::bytes "(nil UorXCore.Syntax::Body)")
+    | Nat.succ more => (if (count =? 0) then (UorXBase.Bits::bytes "(nil UorXCore.Syntax::Body)") else (if (count =? 1) then (let ended : Bytes := (Facets.Text::join (cons (UorXBase.Bits::bytes "(cons (") (cons (bodyName from) (cons (UorXBase.Bits::bytes ") (nil UorXCore.Syntax::Body))") (nil Bytes))))); ended) else (let half : Nat := (prim quotient count (Facets.Text::binaryBase) 0 : Nat); (let ended : Bytes := (Facets.Text::join (cons (UorXBase.Bits::bytes "(prim append ") (cons (bodyList from half more) (cons (UorXBase.Bits::bytes " ") (cons (bodyList (from + half) (prim subtract count half : Nat) more) (cons (UorXBase.Bits::bytes " : (List UorXCore.Syntax::Body))") (nil Bytes))))))); ended))))),
   recursive_argument: fuel
 }
 
@@ -56,7 +56,7 @@ definition{
   name: programDefinition,
   parameters: [program : UorXCore.Syntax::Program],
   result: Bytes,
-  body: (let total : Nat := (bodyCount (project program bodies)); (Facets.Text::join (cons (UorXCore.Bits::bytes "definition{\n  name: program,\n  parameters: [],\n  result: UorXCore.Syntax::Program,\n  body: (record UorXCore.Syntax::Program {bodies := ") (cons (bodyList 0 total total) (cons (UorXCore.Bits::bytes ", dictionary := ") (Facets.Print::piecesListBinding (project program dictionary) (cons (UorXCore.Bits::bytes ", pointerWidth := ") (cons (Facets.Text::decimal (project program pointerWidth)) (cons (UorXCore.Bits::bytes ", bigEndian := ") (cons (if (project program bigEndian) then (UorXCore.Bits::bytes "true") else (UorXCore.Bits::bytes "false")) (cons (UorXCore.Bits::bytes ", globals := ") (cons (Facets.Text::decimal (project program globals)) (cons (UorXCore.Bits::bytes "})\n}\n") (nil Bytes)))))))))))))),
+  body: (let total : Nat := (bodyCount (project program bodies)); (Facets.Text::join (cons (UorXBase.Bits::bytes "definition{\n  name: program,\n  parameters: [],\n  result: UorXCore.Syntax::Program,\n  body: (record UorXCore.Syntax::Program {bodies := ") (cons (bodyList 0 total total) (cons (UorXBase.Bits::bytes ", dictionary := ") (Facets.Print::piecesListBinding (project program dictionary) (cons (UorXBase.Bits::bytes ", pointerWidth := ") (cons (Facets.Text::decimal (project program pointerWidth)) (cons (UorXBase.Bits::bytes ", bigEndian := ") (cons (if (project program bigEndian) then (UorXBase.Bits::bytes "true") else (UorXBase.Bits::bytes "false")) (cons (UorXBase.Bits::bytes ", globals := ") (cons (Facets.Text::decimal (project program globals)) (cons (UorXBase.Bits::bytes "})\n}\n") (nil Bytes)))))))))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -64,7 +64,7 @@ definition{
   name: generate,
   parameters: [name : Bytes, program : UorXCore.Syntax::Program],
   result: Bytes,
-  body: (Facets.Text::join (Facets.Text::moduleHead name (cons (UorXCore.Bits::bytes "UorXCore.Syntax") (nil Bytes)) (bodyDefinitions (project program bodies) 0 (cons (programDefinition program) (cons (Facets.Text::moduleEnd) (nil Bytes)))))),
+  body: (Facets.Text::join (Facets.Text::moduleHead name (cons (UorXBase.Bits::bytes "UorXBase.Bits") (cons (UorXBase.Bits::bytes "UorXCore.Syntax") (nil Bytes))) (bodyDefinitions (project program bodies) 0 (cons (programDefinition program) (cons (Facets.Text::moduleEnd) (nil Bytes)))))),
   axioms: [Quot.sound, propext]
 }
 \end{semanticmodule}

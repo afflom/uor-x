@@ -3,6 +3,8 @@
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{UorXCore.Syntax}
 \importmodule{App.Decode.Packed}
+\importmodule{App.Decode.Bits}
+\importmodule{UorXBase.Bits}
 \title{-}
 \begin{semanticmodule}
 definition{
@@ -12,18 +14,6 @@ definition{
   body: (match (App.Decode.Packed::natAt source offset)
       | Option.none => (ctor Option.none [(Bool * Nat)])
       | Option.some tag => (if ((first tag) <? 1) then (ctor Option.some [(Bool * Nat)] (false, (second tag))) else (if ((first tag) =? 1) then (ctor Option.some [(Bool * Nat)] (true, (second tag))) else (ctor Option.none [(Bool * Nat)])))),
-  axioms: [Quot.sound, propext]
-}
-
-definition{
-  name: decodeAtSigned,
-  parameters: [source : Bytes, fuel : Nat, offset : Nat],
-  result: (Option (UorXCore.Syntax::Signed * Nat)),
-  body: (match (decodeAtBool source offset)
-      | Option.none => (ctor Option.none [(UorXCore.Syntax::Signed * Nat)])
-      | Option.some r0 => (match (App.Decode.Packed::natAt source (second r0))
-      | Option.none => (ctor Option.none [(UorXCore.Syntax::Signed * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXCore.Syntax::Signed * Nat)] ((record UorXCore.Syntax::Signed {negative := (first r0), magnitude := (first r1)}), (second r1))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -112,7 +102,7 @@ definition{
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Value * Nat)])
       | Option.some r0 => (ctor Option.some [(UorXCore.Syntax::Value * Nat)] ((ctor UorXCore.Syntax::Value.tuple (first r0)), (second r0)))) else (match (App.Decode.Packed::stringAt source (second tag))
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Value * Nat)])
-      | Option.some r0 => (match (decodeAtSigned source more (second r0))
+      | Option.some r0 => (match (App.Decode.Bits::decodeAtSigned source more (second r0))
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Value * Nat)])
       | Option.some r1 => (match (decodeAtListValue source more (second r1))
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Value * Nat)])
@@ -301,7 +291,7 @@ definition{
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Agg * Nat)])
       | Option.some tag => (if ((first tag) <? 2) then (if ((first tag) <? 1) then (ctor Option.some [(UorXCore.Syntax::Agg * Nat)] ((ctor UorXCore.Syntax::Agg.tuple), (second tag))) else (match (App.Decode.Packed::stringAt source (second tag))
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Agg * Nat)])
-      | Option.some r0 => (match (decodeAtSigned source fuel (second r0))
+      | Option.some r0 => (match (App.Decode.Bits::decodeAtSigned source fuel (second r0))
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Agg * Nat)])
       | Option.some r1 => (ctor Option.some [(UorXCore.Syntax::Agg * Nat)] ((ctor UorXCore.Syntax::Agg.adt (first r0) (first r1)), (second r1)))))) else (if ((first tag) <? 3) then (match (App.Decode.Packed::stringAt source (second tag))
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Agg * Nat)])
@@ -1038,16 +1028,6 @@ definition{
       | Option.none => (ctor Option.none [(UorXCore.Syntax::Native * Nat)])
       | Option.some r0 => (ctor Option.some [(UorXCore.Syntax::Native * Nat)] ((ctor UorXCore.Syntax::Native.stop (first r0)), (second r0)))) else (ctor Option.none [(UorXCore.Syntax::Native * Nat)]))))),
   axioms: [Classical.choice, Quot.sound, propext]
-}
-
-definition{
-  name: decodeSigned,
-  parameters: [source : Bytes],
-  result: (Option UorXCore.Syntax::Signed),
-  body: (let size : Nat := (prim length source : Nat); (match (decodeAtSigned source (size + 1) 0)
-    | Option.none => (ctor Option.none [UorXCore.Syntax::Signed])
-    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXCore.Syntax::Signed] (first read)) else (ctor Option.none [UorXCore.Syntax::Signed])))),
-  axioms: [Quot.sound, propext]
 }
 
 definition{

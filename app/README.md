@@ -36,8 +36,8 @@ the holo's acceptance vectors (`App.Holo::vectors`).
 | `name` | the unit's name |
 | `language` | `core` (a `UorXCore.Syntax::Program`), `rust` (a `UorXRust.Mir::Program`, lowered by `UorXRust.Lower`), `javascript` (a `UorXJs.Js.Syntax::Script`, lowered by `UorXJs.Js.Lower`), or `none` |
 | `program` | the program, packed |
-| `structure` | a `UorXCore.Structure::Structure`, packed |
-| `tests` | a `(List UorXCore.Structure::Test)`, packed, that replaces the structure's tests |
+| `structure` | a `UorXBase.Structure::Structure`, packed |
+| `tests` | a `(List UorXBase.Structure::Test)`, packed, that replaces the structure's tests |
 | `manifest` | `<path>\n<content>`: Cargo.toml (the unit's own first, then any dependency's), Cargo.lock, package.json, package-lock.json, yarn.lock, pnpm-lock.yaml, tsconfig.json |
 | `fuel` | evaluation fuel, in decimal (default: the length of the unit's own records plus one; `body` and `absent` records, which the host adds as a run asks, do not count) |
 
@@ -206,13 +206,13 @@ That bag holds SPDX for the Rust front end's `Cargo.lock` and `js/package-lock.j
 
 ## Checking a member
 
-`src/**/*.lex.tex` is the source: edit it directly, except `App.Decode.Core`, `.Structure`, `.Mir` and `.Js`,
-which `tools/codecs.sh` writes. Text is written as text, `(UorXCore.Bits::bytes "...")`; only byte data that is not
+`src/**/*.lex.tex` is the source: edit it directly, except `App.Decode.Bits`, `.Core`, `.Structure`, `.Mir`
+and `.Js`, which `tools/codecs.sh` writes. Text is written as text, `(UorXBase.Bits::bytes "...")`; only byte data that is not
 text (ZIP signatures and archives, digests, CRCs, the NUL separator of `App.Model`) is written in hex (`0x...`). A fact
 that computes through text is an equation check, not a kernel theorem.
 
 ```sh
-python3 tools/project.py app UorXApp uor-x-app core=core facets=facets js=js rust=rust
+python3 tools/project.py app UorXApp uor-x-app base=base core=core facets=facets js=js rust=rust
 sh tools/lx.sh app check --all
 sh tools/verify.sh app                                     # verify, setting the axiom policies LexLean observes
 ```
@@ -246,7 +246,7 @@ theorem lives in the member's equation scope:
 No bound, size, width or fuel in facets, app, the host or the tools is a number chosen here.
 Each one is derived from the input, or comes from a named source:
 
-* **Bytes and digits.** A byte is named by its glyph, `(Facets.Text::code (UorXCore.Bits::bytes "{"))`. The byte range is the length of
+* **Bytes and digits.** A byte is named by its glyph, `(Facets.Text::code (UorXBase.Bits::bytes "{"))`. The byte range is the length of
   `Text::everyByte`, and `byteAt`'s past-the-end answer is `noByte`, the first value past it. The decimal and hex bases are the
   lengths of `decimalGlyphs` and `hexGlyphs`, and a digit's value is its place in them. Base 64 (`App.Read.Npm`) uses
   its alphabet the same way: its quantum and split come from the byte range and the alphabet's length.
@@ -301,7 +301,7 @@ Each one is derived from the input, or comes from a named source:
 * **Reading a module.** `host/model.mjs` reads a module an answer carries in a LexLean scope of its own process
   (`tools/project.py --beside`), so no reader waits on another, and nothing is timed.
 * **Core.** Core fixes no width, size or fuel: widths and float formats are the program's types, the decimal
-  base is the length of `UorXCore.Bits::decimalGlyphs`, every bit pattern's radix is `Bits::binaryRadix` (IEEE 754's
+  base is the length of `UorXBase.Bits::decimalGlyphs`, every bit pattern's radix is `Bits::binaryRadix` (IEEE 754's
   radix for binary formats), a Braun tree's branching is `Eval::braunBranches`, and its checks run with measured fuel
   (core/INTERFACE.md).
 * **Runs.** `tools/verify.sh` runs until LexLean reports nothing but axiom policies to set, with no clock. The policies

@@ -5,8 +5,8 @@
 \importmodule{Mir}
 \importmodule{Natives}
 \importmodule{Testing}
+\importmodule{UorXBase.Structure}
 \importmodule{UorXCore.Census}
-\importmodule{UorXCore.Structure}
 \title{-}
 \begin{semanticmodule}
 theorem{
@@ -145,42 +145,42 @@ theorem{
 theorem{
   name: passes0,
   parameters: [],
-  statement: ((UorXCore.Census::passes (Testing::runOne 8 (AcceptIdentity::program) (record UorXCore.Structure::Test {name := "add_overflows", body := "add_overflows", expectsPanic := true}))) = true),
+  statement: ((UorXCore.Census::passes (Testing::runOne 8 (AcceptIdentity::program) (record UorXBase.Structure::Test {name := "add_overflows", body := "add_overflows", expectsPanic := true}))) = true),
   proof: reflexivity{}
 }
 
 theorem{
   name: passes1,
   parameters: [],
-  statement: ((UorXCore.Census::passes (Testing::runOne 32 (AcceptIdentity::program) (record UorXCore.Structure::Test {name := "adds_small", body := "adds_small", expectsPanic := false}))) = true),
+  statement: ((UorXCore.Census::passes (Testing::runOne 32 (AcceptIdentity::program) (record UorXBase.Structure::Test {name := "adds_small", body := "adds_small", expectsPanic := false}))) = true),
   proof: reflexivity{}
 }
 
 theorem{
   name: passes2,
   parameters: [],
-  statement: ((UorXCore.Census::passes (Testing::runOne 64 (AcceptIdentity::program) (record UorXCore.Structure::Test {name := "tests::clamps", body := "tests::clamps", expectsPanic := false}))) = true),
+  statement: ((UorXCore.Census::passes (Testing::runOne 64 (AcceptIdentity::program) (record UorXBase.Structure::Test {name := "tests::clamps", body := "tests::clamps", expectsPanic := false}))) = true),
   proof: reflexivity{}
 }
 
 theorem{
   name: passes3,
   parameters: [],
-  statement: ((UorXCore.Census::passes (Testing::runOne 512 (AcceptIdentity::program) (record UorXCore.Structure::Test {name := "tests::fib_ten", body := "tests::fib_ten", expectsPanic := false}))) = true),
+  statement: ((UorXCore.Census::passes (Testing::runOne 512 (AcceptIdentity::program) (record UorXBase.Structure::Test {name := "tests::fib_ten", body := "tests::fib_ten", expectsPanic := false}))) = true),
   proof: reflexivity{}
 }
 
 theorem{
   name: passes4,
   parameters: [],
-  statement: ((UorXCore.Census::passes (Testing::runOne 8 (AcceptIdentity::program) (record UorXCore.Structure::Test {name := "tests::share_by_zero", body := "tests::share_by_zero", expectsPanic := true}))) = true),
+  statement: ((UorXCore.Census::passes (Testing::runOne 8 (AcceptIdentity::program) (record UorXBase.Structure::Test {name := "tests::share_by_zero", body := "tests::share_by_zero", expectsPanic := true}))) = true),
   proof: reflexivity{}
 }
 
 theorem{
   name: passes5,
   parameters: [],
-  statement: ((UorXCore.Census::passes (Testing::runOne 32 (AcceptIdentity::program) (record UorXCore.Structure::Test {name := "tests::shares_evenly", body := "tests::shares_evenly", expectsPanic := false}))) = true),
+  statement: ((UorXCore.Census::passes (Testing::runOne 32 (AcceptIdentity::program) (record UorXBase.Structure::Test {name := "tests::shares_evenly", body := "tests::shares_evenly", expectsPanic := false}))) = true),
   proof: reflexivity{}
 }
 \end{semanticmodule}

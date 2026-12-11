@@ -3,23 +3,23 @@
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{AcceptIdentity}
 \importmodule{Lower}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
+\importmodule{UorXBase.Structure}
 \importmodule{UorXCore.Census}
-\importmodule{UorXCore.Structure}
 \title{-}
 \begin{semanticmodule}
 definition{
   name: tests,
   parameters: [],
-  result: (List UorXCore.Structure::Test),
-  body: (cons (record UorXCore.Structure::Test {name := "add_overflows", body := "add_overflows", expectsPanic := true}) (cons (record UorXCore.Structure::Test {name := "adds_small", body := "adds_small", expectsPanic := false}) (cons (record UorXCore.Structure::Test {name := "tests::clamps", body := "tests::clamps", expectsPanic := false}) (cons (record UorXCore.Structure::Test {name := "tests::fib_ten", body := "tests::fib_ten", expectsPanic := false}) (cons (record UorXCore.Structure::Test {name := "tests::share_by_zero", body := "tests::share_by_zero", expectsPanic := true}) (cons (record UorXCore.Structure::Test {name := "tests::shares_evenly", body := "tests::shares_evenly", expectsPanic := false}) (nil UorXCore.Structure::Test)))))))
+  result: (List UorXBase.Structure::Test),
+  body: (cons (record UorXBase.Structure::Test {name := "add_overflows", body := "add_overflows", expectsPanic := true}) (cons (record UorXBase.Structure::Test {name := "adds_small", body := "adds_small", expectsPanic := false}) (cons (record UorXBase.Structure::Test {name := "tests::clamps", body := "tests::clamps", expectsPanic := false}) (cons (record UorXBase.Structure::Test {name := "tests::fib_ten", body := "tests::fib_ten", expectsPanic := false}) (cons (record UorXBase.Structure::Test {name := "tests::share_by_zero", body := "tests::share_by_zero", expectsPanic := true}) (cons (record UorXBase.Structure::Test {name := "tests::shares_evenly", body := "tests::shares_evenly", expectsPanic := false}) (nil UorXBase.Structure::Test)))))))
 }
 
 definition{
   name: structure,
   parameters: [],
-  result: UorXCore.Structure::Structure,
-  body: (record UorXCore.Structure::Structure {name := (UorXCore.Bits::bytes "accept"), version := (UorXCore.Bits::bytes "0.1.0"), namespace := (UorXCore.Bits::bytes "cargo"), created := (UorXCore.Bits::bytes "1970-01-01T00:00:00Z"), root := 0, packages := (cons (record UorXCore.Structure::Package {name := (UorXCore.Bits::bytes "accept"), version := (UorXCore.Bits::bytes "0.1.0"), ecosystem := (ctor UorXCore.Structure::Ecosystem.cargo), source := (UorXCore.Bits::bytes "path+."), checksum := (ctor UorXCore.Structure::Checksum.none), license := (UorXCore.Bits::bytes ""), dependencies := (nil Nat), local := true}) (nil UorXCore.Structure::Package)), targets := (cons (record UorXCore.Structure::Target {name := (UorXCore.Bits::bytes "accept"), kind := (UorXCore.Bits::bytes "lib"), roots := (cons (UorXCore.Bits::bytes "src/lib.rs") (nil Bytes)), settings := (cons (record UorXCore.Structure::Setting {key := (UorXCore.Bits::bytes "edition"), value := (UorXCore.Bits::bytes "2021")}) (cons (record UorXCore.Structure::Setting {key := (UorXCore.Bits::bytes "crate-type"), value := (UorXCore.Bits::bytes "lib")}) (nil UorXCore.Structure::Setting)))}) (nil UorXCore.Structure::Target)), modules := (cons (record UorXCore.Structure::Module {path := (UorXCore.Bits::bytes "crate"), package := 0, target := 0, bodies := (cons "add" (cons "add_overflows" (cons "share" (cons "fib" (cons "clamp_sub" (cons "adds_small" (nil String)))))))}) (cons (record UorXCore.Structure::Module {path := (UorXCore.Bits::bytes "tests"), package := 0, target := 0, bodies := (cons "tests::fib_ten" (cons "tests::shares_evenly" (cons "tests::clamps" (cons "tests::share_by_zero" (cons "tests::ignored" (nil String))))))}) (nil UorXCore.Structure::Module))), effects := (UorXCore.Census::hostCalls (Lower::lower (AcceptIdentity::program))), tests := (tests)})
+  result: UorXBase.Structure::Structure,
+  body: (record UorXBase.Structure::Structure {name := (UorXBase.Bits::bytes "accept"), version := (UorXBase.Bits::bytes "0.1.0"), namespace := (UorXBase.Bits::bytes "cargo"), created := (UorXBase.Bits::bytes "1970-01-01T00:00:00Z"), root := 0, packages := (cons (record UorXBase.Structure::Package {name := (UorXBase.Bits::bytes "accept"), version := (UorXBase.Bits::bytes "0.1.0"), ecosystem := (ctor UorXBase.Structure::Ecosystem.cargo), source := (UorXBase.Bits::bytes "path+."), checksum := (ctor UorXBase.Structure::Checksum.none), license := (UorXBase.Bits::bytes ""), dependencies := (nil Nat), local := true}) (nil UorXBase.Structure::Package)), targets := (cons (record UorXBase.Structure::Target {name := (UorXBase.Bits::bytes "accept"), kind := (UorXBase.Bits::bytes "lib"), roots := (cons (UorXBase.Bits::bytes "src/lib.rs") (nil Bytes)), settings := (cons (record UorXBase.Structure::Setting {key := (UorXBase.Bits::bytes "edition"), value := (UorXBase.Bits::bytes "2021")}) (cons (record UorXBase.Structure::Setting {key := (UorXBase.Bits::bytes "crate-type"), value := (UorXBase.Bits::bytes "lib")}) (nil UorXBase.Structure::Setting)))}) (nil UorXBase.Structure::Target)), modules := (cons (record UorXBase.Structure::Module {path := (UorXBase.Bits::bytes "crate"), package := 0, target := 0, bodies := (cons "add" (cons "add_overflows" (cons "share" (cons "fib" (cons "clamp_sub" (cons "adds_small" (nil String)))))))}) (cons (record UorXBase.Structure::Module {path := (UorXBase.Bits::bytes "tests"), package := 0, target := 0, bodies := (cons "tests::fib_ten" (cons "tests::shares_evenly" (cons "tests::clamps" (cons "tests::share_by_zero" (cons "tests::ignored" (nil String))))))}) (nil UorXBase.Structure::Module))), effects := (UorXCore.Census::hostCalls (Lower::lower (AcceptIdentity::program))), tests := (tests)})
 }
 \end{semanticmodule}
 \end{lexlean}

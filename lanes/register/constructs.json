@@ -4,12 +4,12 @@
   {
    "module": "Lane",
    "path": "lanes/src/Lane.lex.tex",
-   "sha256": "4de9207f18cdc14a2c2d4a9d3f9a3af2dfe9b2c9194f5d61b48d3845ecc4bcab"
+   "sha256": "0fefcd1b22ca52ecaebeeb8a64edb1d27c5d954c47abc16eb73bc1280a4ac38e"
   },
   {
    "module": "Ops",
    "path": "lanes/src/Ops.lex.tex",
-   "sha256": "3c277ab1adb850961d17d36e83af632d4d68837813e3574297518be11a830270"
+   "sha256": "3ab1802030958c69f4213e4c024b40b93580bd6da21ca9d2c5a570eef32861d4"
   },
   {
    "module": "Rule",
@@ -19,7 +19,7 @@
   {
    "module": "Run",
    "path": "lanes/src/Run.lex.tex",
-   "sha256": "4674bd92cb1544681a7721829e7894959b3d4b48bca5d6a74911c4a56a3d9dc2"
+   "sha256": "9285f7c7656c0a8d2499e6cb5cb285f332b91147210aeb302103a9673a0c4657"
   }
  ],
  "primitiveSource": {
@@ -2904,14 +2904,14 @@
     {
      "definition": "Ops::intUnary",
      "calls": [
-      "UorXCore.Bits::pow2",
-      "UorXCore.Bits::wrapBits"
+      "UorXBase.Bits::pow2",
+      "UorXBase.Bits::wrapBits"
      ]
     },
     {
      "definition": "Ops::floatUnary",
      "calls": [
-      "UorXCore.Float::floatNeg"
+      "UorXBase.Float::floatNeg"
      ]
     }
    ],
@@ -2979,7 +2979,7 @@
     {
      "definition": "Ops::intUnary",
      "calls": [
-      "UorXCore.Bits::wrapBits"
+      "UorXBase.Bits::wrapBits"
      ]
     },
     {
@@ -3055,7 +3055,7 @@
      "definition": "Ops::intUnary",
      "calls": [
       "Ops::allOnes",
-      "UorXCore.Bits::wrapBits"
+      "UorXBase.Bits::wrapBits"
      ]
     },
     {
@@ -3128,15 +3128,15 @@
     {
      "definition": "Ops::intUnary",
      "calls": [
-      "UorXCore.Bits::pow2",
-      "UorXCore.Bits::signBit",
-      "UorXCore.Bits::wrapBits"
+      "UorXBase.Bits::pow2",
+      "UorXBase.Bits::signBit",
+      "UorXBase.Bits::wrapBits"
      ]
     },
     {
      "definition": "Ops::floatUnary",
      "calls": [
-      "UorXCore.Float::floatAbs"
+      "UorXBase.Float::floatAbs"
      ]
     }
    ],
@@ -3573,7 +3573,7 @@
      "definition": "Ops::floatUnary",
      "calls": [
       "Ops::canonical",
-      "UorXCore.Float::floatSqrt"
+      "UorXBase.Float::floatSqrt"
      ]
     }
    ],
@@ -3644,7 +3644,7 @@
      "definition": "Ops::floatUnary",
      "calls": [
       "Ops::canonical",
-      "UorXCore.Float::floatCeil"
+      "UorXBase.Float::floatCeil"
      ]
     }
    ],
@@ -3715,7 +3715,7 @@
      "definition": "Ops::floatUnary",
      "calls": [
       "Ops::canonical",
-      "UorXCore.Float::floatFloor"
+      "UorXBase.Float::floatFloor"
      ]
     }
    ],
@@ -3786,7 +3786,7 @@
      "definition": "Ops::floatUnary",
      "calls": [
       "Ops::canonical",
-      "UorXCore.Float::floatTrunc"
+      "UorXBase.Float::floatTrunc"
      ]
     }
    ],
@@ -3857,7 +3857,7 @@
      "definition": "Ops::floatUnary",
      "calls": [
       "Ops::canonical",
-      "UorXCore.Float::floatRoundTiesEven"
+      "UorXBase.Float::floatRoundTiesEven"
      ]
     }
    ],
@@ -3990,7 +3990,7 @@
      "definition": "Ops::unaryWord",
      "calls": [
       "Ops::bitsOf",
-      "UorXCore.Bits::wrapBits"
+      "UorXBase.Bits::wrapBits"
      ]
     },
     {
@@ -4060,14 +4060,14 @@
     {
      "definition": "Ops::intBinary",
      "calls": [
-      "UorXCore.Bits::wrapBits"
+      "UorXBase.Bits::wrapBits"
      ]
     },
     {
      "definition": "Ops::floatBinary",
      "calls": [
       "Ops::canonical",
-      "UorXCore.Float::floatAdd"
+      "UorXBase.Float::floatAdd"
      ]
     }
    ],
@@ -4128,15 +4128,15 @@
     {
      "definition": "Ops::intBinary",
      "calls": [
-      "UorXCore.Bits::pow2",
-      "UorXCore.Bits::wrapBits"
+      "UorXBase.Bits::pow2",
+      "UorXBase.Bits::wrapBits"
      ]
     },
     {
      "definition": "Ops::floatBinary",
      "calls": [
       "Ops::canonical",
-      "UorXCore.Float::floatSub"
+      "UorXBase.Float::floatSub"
      ]
     }
    ],
@@ -4197,14 +4197,14 @@
     {
      "definition": "Ops::intBinary",
      "calls": [
-      "UorXCore.Bits::wrapBits"
+      "UorXBase.Bits::wrapBits"
      ]
     },
     {
      "definition": "Ops::floatBinary",
      "calls": [
       "Ops::canonical",
-      "UorXCore.Float::floatMul"
+      "UorXBase.Float::floatMul"
      ]
     }
    ],
@@ -4267,15 +4267,15 @@
      "calls": [
       "Ops::allOnes",
       "Ops::intOf",
-      "UorXCore.Bits::reprOf",
-      "UorXCore.Bits::signedQuotient"
+      "UorXBase.Bits::reprOf",
+      "UorXBase.Bits::signedQuotient"
      ]
     },
     {
      "definition": "Ops::floatBinary",
      "calls": [
       "Ops::canonical",
-      "UorXCore.Float::floatDiv"
+      "UorXBase.Float::floatDiv"
      ]
     }
    ],
@@ -4337,15 +4337,15 @@
      "definition": "Ops::intBinary",
      "calls": [
       "Ops::intOf",
-      "UorXCore.Bits::reprOf",
-      "UorXCore.Bits::signedRemainder"
+      "UorXBase.Bits::reprOf",
+      "UorXBase.Bits::signedRemainder"
      ]
     },
     {
      "definition": "Ops::floatBinary",
      "calls": [
       "Ops::canonical",
-      "UorXCore.Float::floatRem"
+      "UorXBase.Float::floatRem"
      ]
     }
    ],
@@ -4407,7 +4407,7 @@
      "definition": "Ops::intBinary",
      "calls": [
       "Ops::powerBits",
-      "UorXCore.Bits::wrapBits"
+      "UorXBase.Bits::wrapBits"
      ]
     },
     {
@@ -4473,14 +4473,14 @@
     {
      "definition": "Ops::intBinary",
      "calls": [
-      "UorXCore.Bits::reprLess"
+      "UorXBase.Bits::reprLess"
      ]
     },
     {
      "definition": "Ops::floatBinary",
      "calls": [
       "Ops::canonical",
-      "UorXCore.Float::floatMinimum"
+      "UorXBase.Float::floatMinimum"
      ]
     }
    ],
@@ -4539,14 +4539,14 @@
     {
      "definition": "Ops::intBinary",
      "calls": [
-      "UorXCore.Bits::reprLess"
+      "UorXBase.Bits::reprLess"
      ]
     },
     {
      "definition": "Ops::floatBinary",
      "calls": [
       "Ops::canonical",
-      "UorXCore.Float::floatMaximum"
+      "UorXBase.Float::floatMaximum"
      ]
     }
    ],
@@ -4607,7 +4607,7 @@
     {
      "definition": "Ops::intBinary",
      "calls": [
-      "UorXCore.Bits::bitsAnd"
+      "UorXBase.Bits::bitsAnd"
      ]
     },
     {
@@ -4675,7 +4675,7 @@
     {
      "definition": "Ops::intBinary",
      "calls": [
-      "UorXCore.Bits::bitsOr"
+      "UorXBase.Bits::bitsOr"
      ]
     },
     {
@@ -4743,7 +4743,7 @@
     {
      "definition": "Ops::intBinary",
      "calls": [
-      "UorXCore.Bits::bitsXor"
+      "UorXBase.Bits::bitsXor"
      ]
     },
     {
@@ -4810,8 +4810,8 @@
      "definition": "Ops::intBinary",
      "calls": [
       "Ops::amountOf",
-      "UorXCore.Bits::pow2",
-      "UorXCore.Bits::wrapBits"
+      "UorXBase.Bits::pow2",
+      "UorXBase.Bits::wrapBits"
      ]
     },
     {
@@ -4878,7 +4878,7 @@
      "definition": "Ops::intBinary",
      "calls": [
       "Ops::amountOf",
-      "UorXCore.Bits::shiftRight"
+      "UorXBase.Bits::shiftRight"
      ]
     },
     {
@@ -5082,7 +5082,7 @@
     {
      "definition": "Ops::floatBinary",
      "calls": [
-      "UorXCore.Float::floatCopySign"
+      "UorXBase.Float::floatCopySign"
      ]
     }
    ],
@@ -5148,7 +5148,7 @@
      "definition": "Ops::floatBinary",
      "calls": [
       "Ops::truth",
-      "UorXCore.Float::floatEq"
+      "UorXBase.Float::floatEq"
      ]
     }
    ],
@@ -5214,7 +5214,7 @@
      "definition": "Ops::floatBinary",
      "calls": [
       "Ops::truth",
-      "UorXCore.Float::floatEq"
+      "UorXBase.Float::floatEq"
      ]
     }
    ],
@@ -5276,14 +5276,14 @@
      "definition": "Ops::intBinary",
      "calls": [
       "Ops::truth",
-      "UorXCore.Bits::reprLess"
+      "UorXBase.Bits::reprLess"
      ]
     },
     {
      "definition": "Ops::floatBinary",
      "calls": [
       "Ops::truth",
-      "UorXCore.Float::floatLt"
+      "UorXBase.Float::floatLt"
      ]
     }
    ],
@@ -5345,14 +5345,14 @@
      "definition": "Ops::intBinary",
      "calls": [
       "Ops::truth",
-      "UorXCore.Bits::reprAtMost"
+      "UorXBase.Bits::reprAtMost"
      ]
     },
     {
      "definition": "Ops::floatBinary",
      "calls": [
       "Ops::truth",
-      "UorXCore.Float::floatLe"
+      "UorXBase.Float::floatLe"
      ]
     }
    ],
@@ -5414,14 +5414,14 @@
      "definition": "Ops::intBinary",
      "calls": [
       "Ops::truth",
-      "UorXCore.Bits::reprLess"
+      "UorXBase.Bits::reprLess"
      ]
     },
     {
      "definition": "Ops::floatBinary",
      "calls": [
       "Ops::truth",
-      "UorXCore.Float::floatGt"
+      "UorXBase.Float::floatGt"
      ]
     }
    ],
@@ -5483,14 +5483,14 @@
      "definition": "Ops::intBinary",
      "calls": [
       "Ops::truth",
-      "UorXCore.Bits::reprAtMost"
+      "UorXBase.Bits::reprAtMost"
      ]
     },
     {
      "definition": "Ops::floatBinary",
      "calls": [
       "Ops::truth",
-      "UorXCore.Float::floatGe"
+      "UorXBase.Float::floatGe"
      ]
     }
    ],
@@ -5550,7 +5550,7 @@
      "definition": "Ops::intBinary",
      "calls": [
       "Ops::ordering",
-      "UorXCore.Bits::reprLess"
+      "UorXBase.Bits::reprLess"
      ]
     },
     {
@@ -5558,7 +5558,7 @@
      "calls": [
       "Ops::floatWidth",
       "Ops::ordering",
-      "UorXCore.Float::floatBelow"
+      "UorXBase.Float::floatBelow"
      ]
     }
    ],
@@ -5619,9 +5619,9 @@
      "calls": [
       "Ops::intOf",
       "Ops::truth",
-      "UorXCore.Bits::fitsIn",
-      "UorXCore.Bits::pow2",
-      "UorXCore.Bits::signedAdd"
+      "UorXBase.Bits::fitsIn",
+      "UorXBase.Bits::pow2",
+      "UorXBase.Bits::signedAdd"
      ]
     },
     {
@@ -5686,9 +5686,9 @@
      "calls": [
       "Ops::intOf",
       "Ops::truth",
-      "UorXCore.Bits::fitsIn",
-      "UorXCore.Bits::signedAdd",
-      "UorXCore.Bits::signedNegate"
+      "UorXBase.Bits::fitsIn",
+      "UorXBase.Bits::signedAdd",
+      "UorXBase.Bits::signedNegate"
      ]
     },
     {
@@ -5753,9 +5753,9 @@
      "calls": [
       "Ops::intOf",
       "Ops::truth",
-      "UorXCore.Bits::fitsIn",
-      "UorXCore.Bits::pow2",
-      "UorXCore.Bits::signedMultiply"
+      "UorXBase.Bits::fitsIn",
+      "UorXBase.Bits::pow2",
+      "UorXBase.Bits::signedMultiply"
      ]
     },
     {

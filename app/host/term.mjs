@@ -113,10 +113,10 @@ export function data(t) {
 }
 
 const utf8 = new TextDecoder("utf-8", { fatal: true });
-/** Bytes as text when they are UTF-8 (`UorXCore.Bits::bytes`, as a source writes text), else in hex. */
+/** Bytes as text when they are UTF-8 (`UorXBase.Bits::bytes`, as a source writes text), else in hex. */
 function bytesTerm(bytes) {
   try {
-    return `(UorXCore.Bits::bytes ${string(utf8.decode(bytes))})`;
+    return `(UorXBase.Bits::bytes ${string(utf8.decode(bytes))})`;
   } catch {
     return "0x" + Buffer.from(bytes).toString("hex");
   }

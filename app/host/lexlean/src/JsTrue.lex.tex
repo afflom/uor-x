@@ -1,7 +1,7 @@
 \begin{lexlean}{JsTrue}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{UorXCore.Structure}
+\importmodule{UorXBase.Structure}
 \importmodule{UorXJs.Js.Syntax}
 \title{-}
 \begin{semanticmodule}
@@ -15,8 +15,8 @@ definition{
 definition{
   name: tests,
   parameters: [],
-  result: (List UorXCore.Structure::Test),
-  body: (cons (record UorXCore.Structure::Test {name := "main", body := "js/main", expectsPanic := false}) (nil UorXCore.Structure::Test))
+  result: (List UorXBase.Structure::Test),
+  body: (cons (record UorXBase.Structure::Test {name := "main", body := "js/main", expectsPanic := false}) (nil UorXBase.Structure::Test))
 }
 \end{semanticmodule}
 \end{lexlean}

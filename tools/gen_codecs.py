@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate the printers and decoders of a module's datatypes from LexLean's own reading of them.
 
-    python3 tools/gen_codecs.py SNAPSHOT printer MODULE OUT.lex.tex
+    python3 tools/gen_codecs.py SNAPSHOT printer OUT.lex.tex MODULE...
     python3 tools/gen_codecs.py SNAPSHOT decoder MODULE OUT_MODULE OUT.lex.tex [TYPE_MODULE=DECODER_MODULE ...]
     python3 tools/gen_codecs.py SNAPSHOT codec MODULE OUT_MODULE OUT.lex.tex PACKED_MODULE [TYPE_MODULE=CODEC_MODULE ...]
     python3 tools/gen_codecs.py SNAPSHOT layout OUT.json MODULE...
@@ -11,9 +11,11 @@ SNAPSHOT is LexLean's semantic snapshot of app/ (`sh tools/lx.sh app snapshot --
 member's declarations as typed IR; MODULE names the module whose structures and inductives are read, in
 declaration order. Nothing here reads LexLean source text.
 
-`printer` writes Facets.Print: `print<T> : T -> Bytes` for every type T, which writes a value as the LexLean
-term that denotes it, so the behaviour facet can write a program back as LexLean source. Its fixed text is written
-as text, `(UorXCore.Bits::bytes "...")`, and its output is facets' source itself (facets/src/Facets/Print.lex.tex).
+`printer` writes Facets.Print: `print<T> : T -> Bytes` for every type T of the MODULEs, which writes a value as the
+LexLean term that denotes it, so the behaviour facet can write a program back as LexLean source. The MODULEs are named
+in their import order, so a field of an earlier MODULE's type is printed by that type's printer (core's Syntax after
+base's Bits, whose Signed it holds), and no two of them may give a printer one name. Its fixed text is written as text,
+`(UorXBase.Bits::bytes "...")`, and its output is facets' source itself (facets/src/Facets/Print.lex.tex).
 
 `decoder` writes OUT_MODULE: `decode<T> (source : Bytes) : (Option T)` for every type T, the T packed in all of
 `source`, and `decodeAt<T> source fuel offset : (Option (T * Nat))`, the T packed at `offset` and the offset after it,
@@ -38,7 +40,7 @@ Bool's and Option's constructors.
 
 A type with a field of a function type has neither (and so has every type that holds one). A type that holds
 itself through a container is generated as one mutual group with its container's printer or decoder. Fixed text
-is written as a LexLean string turned into its UTF-8 bytes by UorXCore.Bits::bytes, which the host folds at link.
+is written as a LexLean string turned into its UTF-8 bytes by UorXBase.Bits::bytes, which the host folds at link.
 Set the output's axiom policies with tools/verify.sh.
 
 `frame` writes MODULE (facets' Facets.Frame): the frame every uor-x module carries (tools/module.toml, as
@@ -53,7 +55,7 @@ PACKED_MODULE = "App.Decode.Packed"
 PRIMITIVE = {"nat": "Nat", "bool": "Bool", "string": "String", "bytes": "Bytes"}
 CONTAINER = {"list": "List", "option": "Option"}
 PRINT_MODULE = "UorXFacets.Facets.Print"
-BITS_MODULE = "UorXCore.Bits"
+BITS_MODULE = "UorXBase.Bits"
 LAYOUT_SCHEMA = "uor-x/packed-layout/1"
 # The constructors of the types Lean itself declares, in its order: a value of one is packed as its position here.
 BOOL = ("false", "true")
@@ -165,7 +167,7 @@ def module_text(name, imports, prelude, body):
 
 
 def lit(text):
-    """The Bytes of a fixed text: its LexLean string, as UTF-8 (UorXCore.Bits::bytes)."""
+    """The Bytes of a fixed text: its LexLean string, as UTF-8 (UorXBase.Bits::bytes)."""
     return f"({BITS_MODULE}::bytes {string_literal(text)})"
 
 
@@ -177,10 +179,11 @@ def chain(parts, after):
     return acc
 
 
-def printers(types, module):
+def printers(types, module, earlier=frozenset()):
     """`pieces<T> value after`: the pieces of T's LexLean term, ahead of `after`, so that a value is written
     with one balanced Facets.Text::join (each piece copied about log2 n times for n pieces) rather than by
-    nested appends, which copy a subterm once per level of nesting. `print<T> value` joins them."""
+    nested appends, which copy a subterm once per level of nesting. `print<T> value` joins them. `earlier`: the
+    (module, type) pairs whose printers an earlier module's call wrote, which a field of that type calls."""
     T = "Facets.Text"
     skip = skipped(types)
     defs, needs, order, containers = {}, {}, [], {}
@@ -202,7 +205,7 @@ def printers(types, module):
             return piece(f"({T}::lexString (prim utf8_encode {x} : Bytes))")
         if t["kind"] in CONTAINER:
             containers.setdefault(fname(t), t)
-        elif not (t["kind"] == "named" and "module" not in t["member"]):
+        elif not (t["kind"] == "named" and ("module" not in t["member"] or (t["member"]["module"], t["member"]["name"]) in earlier)):
             raise SystemExit(f"no printer for {json.dumps(t)}")
         return lambda after: f"({fname(t)} {x} {after})"
 
@@ -566,20 +569,27 @@ def main(snapshot_path, mode, *rest):
         out_path, *modules = rest
         open(out_path, "w").write(json.dumps(layout(snapshot, modules), indent=1) + "\n")
         return
-    module, *rest = rest
-    types = datatypes(snapshot, module)
     if mode == "printer":
-        (out_path,) = rest
-        policy = policies(snapshot, PRINT_MODULE)
-        text = module_text("Facets.Print", [BITS_MODULE, module, "Facets.Text"], "", "\n".join(render(d) for d in with_policies(printers(types, module), policy)))
+        out_path, *modules = rest
+        defs, earlier = [], set()
+        for module in modules:
+            types = datatypes(snapshot, module)
+            defs += printers(types, module, frozenset(earlier))
+            earlier |= {(module, name) for kind, name, items in types if name not in skipped(types)}
+        names = [d["name"] for d in defs]
+        if len(set(names)) != len(names):
+            raise SystemExit(f"two printers named {sorted({n for n in names if names.count(n) > 1})}: the modules' types share a name")
+        imports = [BITS_MODULE] + [m for m in modules if m != BITS_MODULE] + ["Facets.Text"]
+        text = module_text("Facets.Print", imports, "", "\n".join(render(d) for d in with_policies(defs, policies(snapshot, PRINT_MODULE))))
     elif mode == "decoder":
-        out_module, out_path, *others = rest
+        module, out_module, out_path, *others = rest
         other = dict(o.split("=", 1) for o in others)
         imports = [module, PACKED_MODULE] + sorted(set(other.values()) | set(other))
-        defs = with_policies(decoders(types, module, other), policies(snapshot, out_module))
+        defs = with_policies(decoders(datatypes(snapshot, module), module, other), policies(snapshot, out_module))
         text = module_text(out_module, imports, "", "\n".join(render(d) for d in defs))
     elif mode == "codec":
-        out_module, out_path, packed, *others = rest
+        module, out_module, out_path, packed, *others = rest
+        types = datatypes(snapshot, module)
         other = dict(o.split("=", 1) for o in others)
         imports = [module, packed] + sorted(set(other.values()) | set(other))
         made = decoders(types, module, other, packed) + encoders(types, module, other, packed)

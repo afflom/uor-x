@@ -1,35 +1,33 @@
 \begin{lexlean}{App.Decode.Structure}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{UorXCore.Structure}
+\importmodule{UorXBase.Structure}
 \importmodule{App.Decode.Packed}
-\importmodule{App.Decode.Core}
-\importmodule{UorXCore.Syntax}
 \title{-}
 \begin{semanticmodule}
 definition{
   name: decodeAtEcosystem,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
-  result: (Option (UorXCore.Structure::Ecosystem * Nat)),
+  result: (Option (UorXBase.Structure::Ecosystem * Nat)),
   body: (match (App.Decode.Packed::natAt source offset)
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Ecosystem * Nat)])
-      | Option.some tag => (if ((first tag) <? 1) then (ctor Option.some [(UorXCore.Structure::Ecosystem * Nat)] ((ctor UorXCore.Structure::Ecosystem.cargo), (second tag))) else (if ((first tag) =? 1) then (ctor Option.some [(UorXCore.Structure::Ecosystem * Nat)] ((ctor UorXCore.Structure::Ecosystem.npm), (second tag))) else (ctor Option.none [(UorXCore.Structure::Ecosystem * Nat)])))),
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Ecosystem * Nat)])
+      | Option.some tag => (if ((first tag) <? 1) then (ctor Option.some [(UorXBase.Structure::Ecosystem * Nat)] ((ctor UorXBase.Structure::Ecosystem.cargo), (second tag))) else (if ((first tag) =? 1) then (ctor Option.some [(UorXBase.Structure::Ecosystem * Nat)] ((ctor UorXBase.Structure::Ecosystem.npm), (second tag))) else (ctor Option.none [(UorXBase.Structure::Ecosystem * Nat)])))),
   axioms: [Quot.sound, propext]
 }
 
 definition{
   name: decodeAtChecksum,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
-  result: (Option (UorXCore.Structure::Checksum * Nat)),
+  result: (Option (UorXBase.Structure::Checksum * Nat)),
   body: (match (App.Decode.Packed::natAt source offset)
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Checksum * Nat)])
-      | Option.some tag => (if ((first tag) <? 2) then (if ((first tag) <? 1) then (ctor Option.some [(UorXCore.Structure::Checksum * Nat)] ((ctor UorXCore.Structure::Checksum.none), (second tag))) else (match (App.Decode.Packed::bytesAt source (second tag))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Checksum * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXCore.Structure::Checksum * Nat)] ((ctor UorXCore.Structure::Checksum.sha1 (first r0)), (second r0))))) else (if ((first tag) <? 3) then (match (App.Decode.Packed::bytesAt source (second tag))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Checksum * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXCore.Structure::Checksum * Nat)] ((ctor UorXCore.Structure::Checksum.sha256 (first r0)), (second r0)))) else (if ((first tag) =? 3) then (match (App.Decode.Packed::bytesAt source (second tag))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Checksum * Nat)])
-      | Option.some r0 => (ctor Option.some [(UorXCore.Structure::Checksum * Nat)] ((ctor UorXCore.Structure::Checksum.sha512 (first r0)), (second r0)))) else (ctor Option.none [(UorXCore.Structure::Checksum * Nat)]))))),
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Checksum * Nat)])
+      | Option.some tag => (if ((first tag) <? 2) then (if ((first tag) <? 1) then (ctor Option.some [(UorXBase.Structure::Checksum * Nat)] ((ctor UorXBase.Structure::Checksum.none), (second tag))) else (match (App.Decode.Packed::bytesAt source (second tag))
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Checksum * Nat)])
+      | Option.some r0 => (ctor Option.some [(UorXBase.Structure::Checksum * Nat)] ((ctor UorXBase.Structure::Checksum.sha1 (first r0)), (second r0))))) else (if ((first tag) <? 3) then (match (App.Decode.Packed::bytesAt source (second tag))
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Checksum * Nat)])
+      | Option.some r0 => (ctor Option.some [(UorXBase.Structure::Checksum * Nat)] ((ctor UorXBase.Structure::Checksum.sha256 (first r0)), (second r0)))) else (if ((first tag) =? 3) then (match (App.Decode.Packed::bytesAt source (second tag))
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Checksum * Nat)])
+      | Option.some r0 => (ctor Option.some [(UorXBase.Structure::Checksum * Nat)] ((ctor UorXBase.Structure::Checksum.sha512 (first r0)), (second r0)))) else (ctor Option.none [(UorXBase.Structure::Checksum * Nat)]))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -73,36 +71,36 @@ definition{
 definition{
   name: decodeAtPackage,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
-  result: (Option (UorXCore.Structure::Package * Nat)),
+  result: (Option (UorXBase.Structure::Package * Nat)),
   body: (match (App.Decode.Packed::bytesAt source offset)
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Package * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Package * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::bytesAt source (second r0))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Package * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Package * Nat)])
       | Option.some r1 => (match (decodeAtEcosystem source fuel (second r1))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Package * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Package * Nat)])
       | Option.some r2 => (match (App.Decode.Packed::bytesAt source (second r2))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Package * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Package * Nat)])
       | Option.some r3 => (match (decodeAtChecksum source fuel (second r3))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Package * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Package * Nat)])
       | Option.some r4 => (match (App.Decode.Packed::bytesAt source (second r4))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Package * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Package * Nat)])
       | Option.some r5 => (match (decodeAtListNat source fuel (second r5))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Package * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Package * Nat)])
       | Option.some r6 => (match (decodeAtBool source (second r6))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Package * Nat)])
-      | Option.some r7 => (ctor Option.some [(UorXCore.Structure::Package * Nat)] ((record UorXCore.Structure::Package {name := (first r0), version := (first r1), ecosystem := (first r2), source := (first r3), checksum := (first r4), license := (first r5), dependencies := (first r6), local := (first r7)}), (second r7))))))))))),
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Package * Nat)])
+      | Option.some r7 => (ctor Option.some [(UorXBase.Structure::Package * Nat)] ((record UorXBase.Structure::Package {name := (first r0), version := (first r1), ecosystem := (first r2), source := (first r3), checksum := (first r4), license := (first r5), dependencies := (first r6), local := (first r7)}), (second r7))))))))))),
   axioms: [Quot.sound, propext]
 }
 
 definition{
   name: decodeAtSetting,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
-  result: (Option (UorXCore.Structure::Setting * Nat)),
+  result: (Option (UorXBase.Structure::Setting * Nat)),
   body: (match (App.Decode.Packed::bytesAt source offset)
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Setting * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Setting * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::bytesAt source (second r0))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Setting * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXCore.Structure::Setting * Nat)] ((record UorXCore.Structure::Setting {key := (first r0), value := (first r1)}), (second r1))))),
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Setting * Nat)])
+      | Option.some r1 => (ctor Option.some [(UorXBase.Structure::Setting * Nat)] ((record UorXBase.Structure::Setting {key := (first r0), value := (first r1)}), (second r1))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -136,16 +134,16 @@ definition{
 definition{
   name: decodeItemsListSetting,
   parameters: [source : Bytes, fuel : Nat, offset : Nat, count : Nat],
-  result: (Option ((List UorXCore.Structure::Setting) * Nat)),
+  result: (Option ((List UorXBase.Structure::Setting) * Nat)),
   body: (match fuel
-    | Nat.zero => (ctor Option.none [((List UorXCore.Structure::Setting) * Nat)])
+    | Nat.zero => (ctor Option.none [((List UorXBase.Structure::Setting) * Nat)])
     | Nat.succ more => (match count
-      | Nat.zero => (ctor Option.some [((List UorXCore.Structure::Setting) * Nat)] ((nil UorXCore.Structure::Setting), offset))
+      | Nat.zero => (ctor Option.some [((List UorXBase.Structure::Setting) * Nat)] ((nil UorXBase.Structure::Setting), offset))
       | Nat.succ fewer => (match (decodeAtSetting source more offset)
-      | Option.none => (ctor Option.none [((List UorXCore.Structure::Setting) * Nat)])
+      | Option.none => (ctor Option.none [((List UorXBase.Structure::Setting) * Nat)])
       | Option.some head => (match (decodeItemsListSetting source more (second head) fewer)
-        | Option.none => (ctor Option.none [((List UorXCore.Structure::Setting) * Nat)])
-        | Option.some tail => (ctor Option.some [((List UorXCore.Structure::Setting) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
+        | Option.none => (ctor Option.none [((List UorXBase.Structure::Setting) * Nat)])
+        | Option.some tail => (ctor Option.some [((List UorXBase.Structure::Setting) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
   recursive_argument: fuel,
   axioms: [Quot.sound, propext]
 }
@@ -153,9 +151,9 @@ definition{
 definition{
   name: decodeAtListSetting,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
-  result: (Option ((List UorXCore.Structure::Setting) * Nat)),
+  result: (Option ((List UorXBase.Structure::Setting) * Nat)),
   body: (match (App.Decode.Packed::natAt source offset)
-      | Option.none => (ctor Option.none [((List UorXCore.Structure::Setting) * Nat)])
+      | Option.none => (ctor Option.none [((List UorXBase.Structure::Setting) * Nat)])
       | Option.some count => (decodeItemsListSetting source fuel (second count) (first count))),
   axioms: [Quot.sound, propext]
 }
@@ -163,16 +161,16 @@ definition{
 definition{
   name: decodeAtTarget,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
-  result: (Option (UorXCore.Structure::Target * Nat)),
+  result: (Option (UorXBase.Structure::Target * Nat)),
   body: (match (App.Decode.Packed::bytesAt source offset)
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Target * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Target * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::bytesAt source (second r0))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Target * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Target * Nat)])
       | Option.some r1 => (match (decodeAtListBytes source fuel (second r1))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Target * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Target * Nat)])
       | Option.some r2 => (match (decodeAtListSetting source fuel (second r2))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Target * Nat)])
-      | Option.some r3 => (ctor Option.some [(UorXCore.Structure::Target * Nat)] ((record UorXCore.Structure::Target {name := (first r0), kind := (first r1), roots := (first r2), settings := (first r3)}), (second r3))))))),
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Target * Nat)])
+      | Option.some r3 => (ctor Option.some [(UorXBase.Structure::Target * Nat)] ((record UorXBase.Structure::Target {name := (first r0), kind := (first r1), roots := (first r2), settings := (first r3)}), (second r3))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -206,58 +204,58 @@ definition{
 definition{
   name: decodeAtModule,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
-  result: (Option (UorXCore.Structure::Module * Nat)),
+  result: (Option (UorXBase.Structure::Module * Nat)),
   body: (match (App.Decode.Packed::bytesAt source offset)
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Module * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Module * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::natAt source (second r0))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Module * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Module * Nat)])
       | Option.some r1 => (match (App.Decode.Packed::natAt source (second r1))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Module * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Module * Nat)])
       | Option.some r2 => (match (decodeAtListString source fuel (second r2))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Module * Nat)])
-      | Option.some r3 => (ctor Option.some [(UorXCore.Structure::Module * Nat)] ((record UorXCore.Structure::Module {path := (first r0), package := (first r1), target := (first r2), bodies := (first r3)}), (second r3))))))),
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Module * Nat)])
+      | Option.some r3 => (ctor Option.some [(UorXBase.Structure::Module * Nat)] ((record UorXBase.Structure::Module {path := (first r0), package := (first r1), target := (first r2), bodies := (first r3)}), (second r3))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
   name: decodeAtEffect,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
-  result: (Option (UorXCore.Structure::Effect * Nat)),
+  result: (Option (UorXBase.Structure::Effect * Nat)),
   body: (match (App.Decode.Packed::stringAt source offset)
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Effect * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Effect * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::stringAt source (second r0))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Effect * Nat)])
-      | Option.some r1 => (ctor Option.some [(UorXCore.Structure::Effect * Nat)] ((record UorXCore.Structure::Effect {body := (first r0), operation := (first r1)}), (second r1))))),
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Effect * Nat)])
+      | Option.some r1 => (ctor Option.some [(UorXBase.Structure::Effect * Nat)] ((record UorXBase.Structure::Effect {body := (first r0), operation := (first r1)}), (second r1))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
   name: decodeAtTest,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
-  result: (Option (UorXCore.Structure::Test * Nat)),
+  result: (Option (UorXBase.Structure::Test * Nat)),
   body: (match (App.Decode.Packed::stringAt source offset)
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Test * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Test * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::stringAt source (second r0))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Test * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Test * Nat)])
       | Option.some r1 => (match (decodeAtBool source (second r1))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Test * Nat)])
-      | Option.some r2 => (ctor Option.some [(UorXCore.Structure::Test * Nat)] ((record UorXCore.Structure::Test {name := (first r0), body := (first r1), expectsPanic := (first r2)}), (second r2)))))),
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Test * Nat)])
+      | Option.some r2 => (ctor Option.some [(UorXBase.Structure::Test * Nat)] ((record UorXBase.Structure::Test {name := (first r0), body := (first r1), expectsPanic := (first r2)}), (second r2)))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
   name: decodeItemsListPackage,
   parameters: [source : Bytes, fuel : Nat, offset : Nat, count : Nat],
-  result: (Option ((List UorXCore.Structure::Package) * Nat)),
+  result: (Option ((List UorXBase.Structure::Package) * Nat)),
   body: (match fuel
-    | Nat.zero => (ctor Option.none [((List UorXCore.Structure::Package) * Nat)])
+    | Nat.zero => (ctor Option.none [((List UorXBase.Structure::Package) * Nat)])
     | Nat.succ more => (match count
-      | Nat.zero => (ctor Option.some [((List UorXCore.Structure::Package) * Nat)] ((nil UorXCore.Structure::Package), offset))
+      | Nat.zero => (ctor Option.some [((List UorXBase.Structure::Package) * Nat)] ((nil UorXBase.Structure::Package), offset))
       | Nat.succ fewer => (match (decodeAtPackage source more offset)
-      | Option.none => (ctor Option.none [((List UorXCore.Structure::Package) * Nat)])
+      | Option.none => (ctor Option.none [((List UorXBase.Structure::Package) * Nat)])
       | Option.some head => (match (decodeItemsListPackage source more (second head) fewer)
-        | Option.none => (ctor Option.none [((List UorXCore.Structure::Package) * Nat)])
-        | Option.some tail => (ctor Option.some [((List UorXCore.Structure::Package) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
+        | Option.none => (ctor Option.none [((List UorXBase.Structure::Package) * Nat)])
+        | Option.some tail => (ctor Option.some [((List UorXBase.Structure::Package) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
   recursive_argument: fuel,
   axioms: [Quot.sound, propext]
 }
@@ -265,9 +263,9 @@ definition{
 definition{
   name: decodeAtListPackage,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
-  result: (Option ((List UorXCore.Structure::Package) * Nat)),
+  result: (Option ((List UorXBase.Structure::Package) * Nat)),
   body: (match (App.Decode.Packed::natAt source offset)
-      | Option.none => (ctor Option.none [((List UorXCore.Structure::Package) * Nat)])
+      | Option.none => (ctor Option.none [((List UorXBase.Structure::Package) * Nat)])
       | Option.some count => (decodeItemsListPackage source fuel (second count) (first count))),
   axioms: [Quot.sound, propext]
 }
@@ -275,16 +273,16 @@ definition{
 definition{
   name: decodeItemsListTarget,
   parameters: [source : Bytes, fuel : Nat, offset : Nat, count : Nat],
-  result: (Option ((List UorXCore.Structure::Target) * Nat)),
+  result: (Option ((List UorXBase.Structure::Target) * Nat)),
   body: (match fuel
-    | Nat.zero => (ctor Option.none [((List UorXCore.Structure::Target) * Nat)])
+    | Nat.zero => (ctor Option.none [((List UorXBase.Structure::Target) * Nat)])
     | Nat.succ more => (match count
-      | Nat.zero => (ctor Option.some [((List UorXCore.Structure::Target) * Nat)] ((nil UorXCore.Structure::Target), offset))
+      | Nat.zero => (ctor Option.some [((List UorXBase.Structure::Target) * Nat)] ((nil UorXBase.Structure::Target), offset))
       | Nat.succ fewer => (match (decodeAtTarget source more offset)
-      | Option.none => (ctor Option.none [((List UorXCore.Structure::Target) * Nat)])
+      | Option.none => (ctor Option.none [((List UorXBase.Structure::Target) * Nat)])
       | Option.some head => (match (decodeItemsListTarget source more (second head) fewer)
-        | Option.none => (ctor Option.none [((List UorXCore.Structure::Target) * Nat)])
-        | Option.some tail => (ctor Option.some [((List UorXCore.Structure::Target) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
+        | Option.none => (ctor Option.none [((List UorXBase.Structure::Target) * Nat)])
+        | Option.some tail => (ctor Option.some [((List UorXBase.Structure::Target) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
   recursive_argument: fuel,
   axioms: [Quot.sound, propext]
 }
@@ -292,9 +290,9 @@ definition{
 definition{
   name: decodeAtListTarget,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
-  result: (Option ((List UorXCore.Structure::Target) * Nat)),
+  result: (Option ((List UorXBase.Structure::Target) * Nat)),
   body: (match (App.Decode.Packed::natAt source offset)
-      | Option.none => (ctor Option.none [((List UorXCore.Structure::Target) * Nat)])
+      | Option.none => (ctor Option.none [((List UorXBase.Structure::Target) * Nat)])
       | Option.some count => (decodeItemsListTarget source fuel (second count) (first count))),
   axioms: [Quot.sound, propext]
 }
@@ -302,16 +300,16 @@ definition{
 definition{
   name: decodeItemsListModule,
   parameters: [source : Bytes, fuel : Nat, offset : Nat, count : Nat],
-  result: (Option ((List UorXCore.Structure::Module) * Nat)),
+  result: (Option ((List UorXBase.Structure::Module) * Nat)),
   body: (match fuel
-    | Nat.zero => (ctor Option.none [((List UorXCore.Structure::Module) * Nat)])
+    | Nat.zero => (ctor Option.none [((List UorXBase.Structure::Module) * Nat)])
     | Nat.succ more => (match count
-      | Nat.zero => (ctor Option.some [((List UorXCore.Structure::Module) * Nat)] ((nil UorXCore.Structure::Module), offset))
+      | Nat.zero => (ctor Option.some [((List UorXBase.Structure::Module) * Nat)] ((nil UorXBase.Structure::Module), offset))
       | Nat.succ fewer => (match (decodeAtModule source more offset)
-      | Option.none => (ctor Option.none [((List UorXCore.Structure::Module) * Nat)])
+      | Option.none => (ctor Option.none [((List UorXBase.Structure::Module) * Nat)])
       | Option.some head => (match (decodeItemsListModule source more (second head) fewer)
-        | Option.none => (ctor Option.none [((List UorXCore.Structure::Module) * Nat)])
-        | Option.some tail => (ctor Option.some [((List UorXCore.Structure::Module) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
+        | Option.none => (ctor Option.none [((List UorXBase.Structure::Module) * Nat)])
+        | Option.some tail => (ctor Option.some [((List UorXBase.Structure::Module) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
   recursive_argument: fuel,
   axioms: [Classical.choice, Quot.sound, propext]
 }
@@ -319,9 +317,9 @@ definition{
 definition{
   name: decodeAtListModule,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
-  result: (Option ((List UorXCore.Structure::Module) * Nat)),
+  result: (Option ((List UorXBase.Structure::Module) * Nat)),
   body: (match (App.Decode.Packed::natAt source offset)
-      | Option.none => (ctor Option.none [((List UorXCore.Structure::Module) * Nat)])
+      | Option.none => (ctor Option.none [((List UorXBase.Structure::Module) * Nat)])
       | Option.some count => (decodeItemsListModule source fuel (second count) (first count))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
@@ -329,16 +327,16 @@ definition{
 definition{
   name: decodeItemsListEffect,
   parameters: [source : Bytes, fuel : Nat, offset : Nat, count : Nat],
-  result: (Option ((List UorXCore.Structure::Effect) * Nat)),
+  result: (Option ((List UorXBase.Structure::Effect) * Nat)),
   body: (match fuel
-    | Nat.zero => (ctor Option.none [((List UorXCore.Structure::Effect) * Nat)])
+    | Nat.zero => (ctor Option.none [((List UorXBase.Structure::Effect) * Nat)])
     | Nat.succ more => (match count
-      | Nat.zero => (ctor Option.some [((List UorXCore.Structure::Effect) * Nat)] ((nil UorXCore.Structure::Effect), offset))
+      | Nat.zero => (ctor Option.some [((List UorXBase.Structure::Effect) * Nat)] ((nil UorXBase.Structure::Effect), offset))
       | Nat.succ fewer => (match (decodeAtEffect source more offset)
-      | Option.none => (ctor Option.none [((List UorXCore.Structure::Effect) * Nat)])
+      | Option.none => (ctor Option.none [((List UorXBase.Structure::Effect) * Nat)])
       | Option.some head => (match (decodeItemsListEffect source more (second head) fewer)
-        | Option.none => (ctor Option.none [((List UorXCore.Structure::Effect) * Nat)])
-        | Option.some tail => (ctor Option.some [((List UorXCore.Structure::Effect) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
+        | Option.none => (ctor Option.none [((List UorXBase.Structure::Effect) * Nat)])
+        | Option.some tail => (ctor Option.some [((List UorXBase.Structure::Effect) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
   recursive_argument: fuel,
   axioms: [Classical.choice, Quot.sound, propext]
 }
@@ -346,9 +344,9 @@ definition{
 definition{
   name: decodeAtListEffect,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
-  result: (Option ((List UorXCore.Structure::Effect) * Nat)),
+  result: (Option ((List UorXBase.Structure::Effect) * Nat)),
   body: (match (App.Decode.Packed::natAt source offset)
-      | Option.none => (ctor Option.none [((List UorXCore.Structure::Effect) * Nat)])
+      | Option.none => (ctor Option.none [((List UorXBase.Structure::Effect) * Nat)])
       | Option.some count => (decodeItemsListEffect source fuel (second count) (first count))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
@@ -356,16 +354,16 @@ definition{
 definition{
   name: decodeItemsListTest,
   parameters: [source : Bytes, fuel : Nat, offset : Nat, count : Nat],
-  result: (Option ((List UorXCore.Structure::Test) * Nat)),
+  result: (Option ((List UorXBase.Structure::Test) * Nat)),
   body: (match fuel
-    | Nat.zero => (ctor Option.none [((List UorXCore.Structure::Test) * Nat)])
+    | Nat.zero => (ctor Option.none [((List UorXBase.Structure::Test) * Nat)])
     | Nat.succ more => (match count
-      | Nat.zero => (ctor Option.some [((List UorXCore.Structure::Test) * Nat)] ((nil UorXCore.Structure::Test), offset))
+      | Nat.zero => (ctor Option.some [((List UorXBase.Structure::Test) * Nat)] ((nil UorXBase.Structure::Test), offset))
       | Nat.succ fewer => (match (decodeAtTest source more offset)
-      | Option.none => (ctor Option.none [((List UorXCore.Structure::Test) * Nat)])
+      | Option.none => (ctor Option.none [((List UorXBase.Structure::Test) * Nat)])
       | Option.some head => (match (decodeItemsListTest source more (second head) fewer)
-        | Option.none => (ctor Option.none [((List UorXCore.Structure::Test) * Nat)])
-        | Option.some tail => (ctor Option.some [((List UorXCore.Structure::Test) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
+        | Option.none => (ctor Option.none [((List UorXBase.Structure::Test) * Nat)])
+        | Option.some tail => (ctor Option.some [((List UorXBase.Structure::Test) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
   recursive_argument: fuel,
   axioms: [Classical.choice, Quot.sound, propext]
 }
@@ -373,9 +371,9 @@ definition{
 definition{
   name: decodeAtListTest,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
-  result: (Option ((List UorXCore.Structure::Test) * Nat)),
+  result: (Option ((List UorXBase.Structure::Test) * Nat)),
   body: (match (App.Decode.Packed::natAt source offset)
-      | Option.none => (ctor Option.none [((List UorXCore.Structure::Test) * Nat)])
+      | Option.none => (ctor Option.none [((List UorXBase.Structure::Test) * Nat)])
       | Option.some count => (decodeItemsListTest source fuel (second count) (first count))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
@@ -383,118 +381,118 @@ definition{
 definition{
   name: decodeAtStructure,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
-  result: (Option (UorXCore.Structure::Structure * Nat)),
+  result: (Option (UorXBase.Structure::Structure * Nat)),
   body: (match (App.Decode.Packed::bytesAt source offset)
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Structure * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Structure * Nat)])
       | Option.some r0 => (match (App.Decode.Packed::bytesAt source (second r0))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Structure * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Structure * Nat)])
       | Option.some r1 => (match (App.Decode.Packed::bytesAt source (second r1))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Structure * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Structure * Nat)])
       | Option.some r2 => (match (App.Decode.Packed::bytesAt source (second r2))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Structure * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Structure * Nat)])
       | Option.some r3 => (match (App.Decode.Packed::natAt source (second r3))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Structure * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Structure * Nat)])
       | Option.some r4 => (match (decodeAtListPackage source fuel (second r4))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Structure * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Structure * Nat)])
       | Option.some r5 => (match (decodeAtListTarget source fuel (second r5))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Structure * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Structure * Nat)])
       | Option.some r6 => (match (decodeAtListModule source fuel (second r6))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Structure * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Structure * Nat)])
       | Option.some r7 => (match (decodeAtListEffect source fuel (second r7))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Structure * Nat)])
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Structure * Nat)])
       | Option.some r8 => (match (decodeAtListTest source fuel (second r8))
-      | Option.none => (ctor Option.none [(UorXCore.Structure::Structure * Nat)])
-      | Option.some r9 => (ctor Option.some [(UorXCore.Structure::Structure * Nat)] ((record UorXCore.Structure::Structure {name := (first r0), version := (first r1), namespace := (first r2), created := (first r3), root := (first r4), packages := (first r5), targets := (first r6), modules := (first r7), effects := (first r8), tests := (first r9)}), (second r9))))))))))))),
+      | Option.none => (ctor Option.none [(UorXBase.Structure::Structure * Nat)])
+      | Option.some r9 => (ctor Option.some [(UorXBase.Structure::Structure * Nat)] ((record UorXBase.Structure::Structure {name := (first r0), version := (first r1), namespace := (first r2), created := (first r3), root := (first r4), packages := (first r5), targets := (first r6), modules := (first r7), effects := (first r8), tests := (first r9)}), (second r9))))))))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
   name: decodeEcosystem,
   parameters: [source : Bytes],
-  result: (Option UorXCore.Structure::Ecosystem),
+  result: (Option UorXBase.Structure::Ecosystem),
   body: (let size : Nat := (prim length source : Nat); (match (decodeAtEcosystem source (size + 1) 0)
-    | Option.none => (ctor Option.none [UorXCore.Structure::Ecosystem])
-    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXCore.Structure::Ecosystem] (first read)) else (ctor Option.none [UorXCore.Structure::Ecosystem])))),
+    | Option.none => (ctor Option.none [UorXBase.Structure::Ecosystem])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXBase.Structure::Ecosystem] (first read)) else (ctor Option.none [UorXBase.Structure::Ecosystem])))),
   axioms: [Quot.sound, propext]
 }
 
 definition{
   name: decodeChecksum,
   parameters: [source : Bytes],
-  result: (Option UorXCore.Structure::Checksum),
+  result: (Option UorXBase.Structure::Checksum),
   body: (let size : Nat := (prim length source : Nat); (match (decodeAtChecksum source (size + 1) 0)
-    | Option.none => (ctor Option.none [UorXCore.Structure::Checksum])
-    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXCore.Structure::Checksum] (first read)) else (ctor Option.none [UorXCore.Structure::Checksum])))),
+    | Option.none => (ctor Option.none [UorXBase.Structure::Checksum])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXBase.Structure::Checksum] (first read)) else (ctor Option.none [UorXBase.Structure::Checksum])))),
   axioms: [Quot.sound, propext]
 }
 
 definition{
   name: decodePackage,
   parameters: [source : Bytes],
-  result: (Option UorXCore.Structure::Package),
+  result: (Option UorXBase.Structure::Package),
   body: (let size : Nat := (prim length source : Nat); (match (decodeAtPackage source (size + 1) 0)
-    | Option.none => (ctor Option.none [UorXCore.Structure::Package])
-    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXCore.Structure::Package] (first read)) else (ctor Option.none [UorXCore.Structure::Package])))),
+    | Option.none => (ctor Option.none [UorXBase.Structure::Package])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXBase.Structure::Package] (first read)) else (ctor Option.none [UorXBase.Structure::Package])))),
   axioms: [Quot.sound, propext]
 }
 
 definition{
   name: decodeSetting,
   parameters: [source : Bytes],
-  result: (Option UorXCore.Structure::Setting),
+  result: (Option UorXBase.Structure::Setting),
   body: (let size : Nat := (prim length source : Nat); (match (decodeAtSetting source (size + 1) 0)
-    | Option.none => (ctor Option.none [UorXCore.Structure::Setting])
-    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXCore.Structure::Setting] (first read)) else (ctor Option.none [UorXCore.Structure::Setting])))),
+    | Option.none => (ctor Option.none [UorXBase.Structure::Setting])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXBase.Structure::Setting] (first read)) else (ctor Option.none [UorXBase.Structure::Setting])))),
   axioms: [Quot.sound, propext]
 }
 
 definition{
   name: decodeTarget,
   parameters: [source : Bytes],
-  result: (Option UorXCore.Structure::Target),
+  result: (Option UorXBase.Structure::Target),
   body: (let size : Nat := (prim length source : Nat); (match (decodeAtTarget source (size + 1) 0)
-    | Option.none => (ctor Option.none [UorXCore.Structure::Target])
-    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXCore.Structure::Target] (first read)) else (ctor Option.none [UorXCore.Structure::Target])))),
+    | Option.none => (ctor Option.none [UorXBase.Structure::Target])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXBase.Structure::Target] (first read)) else (ctor Option.none [UorXBase.Structure::Target])))),
   axioms: [Quot.sound, propext]
 }
 
 definition{
   name: decodeModule,
   parameters: [source : Bytes],
-  result: (Option UorXCore.Structure::Module),
+  result: (Option UorXBase.Structure::Module),
   body: (let size : Nat := (prim length source : Nat); (match (decodeAtModule source (size + 1) 0)
-    | Option.none => (ctor Option.none [UorXCore.Structure::Module])
-    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXCore.Structure::Module] (first read)) else (ctor Option.none [UorXCore.Structure::Module])))),
+    | Option.none => (ctor Option.none [UorXBase.Structure::Module])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXBase.Structure::Module] (first read)) else (ctor Option.none [UorXBase.Structure::Module])))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
   name: decodeEffect,
   parameters: [source : Bytes],
-  result: (Option UorXCore.Structure::Effect),
+  result: (Option UorXBase.Structure::Effect),
   body: (let size : Nat := (prim length source : Nat); (match (decodeAtEffect source (size + 1) 0)
-    | Option.none => (ctor Option.none [UorXCore.Structure::Effect])
-    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXCore.Structure::Effect] (first read)) else (ctor Option.none [UorXCore.Structure::Effect])))),
+    | Option.none => (ctor Option.none [UorXBase.Structure::Effect])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXBase.Structure::Effect] (first read)) else (ctor Option.none [UorXBase.Structure::Effect])))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
   name: decodeTest,
   parameters: [source : Bytes],
-  result: (Option UorXCore.Structure::Test),
+  result: (Option UorXBase.Structure::Test),
   body: (let size : Nat := (prim length source : Nat); (match (decodeAtTest source (size + 1) 0)
-    | Option.none => (ctor Option.none [UorXCore.Structure::Test])
-    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXCore.Structure::Test] (first read)) else (ctor Option.none [UorXCore.Structure::Test])))),
+    | Option.none => (ctor Option.none [UorXBase.Structure::Test])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXBase.Structure::Test] (first read)) else (ctor Option.none [UorXBase.Structure::Test])))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
   name: decodeStructure,
   parameters: [source : Bytes],
-  result: (Option UorXCore.Structure::Structure),
+  result: (Option UorXBase.Structure::Structure),
   body: (let size : Nat := (prim length source : Nat); (match (decodeAtStructure source (size + 1) 0)
-    | Option.none => (ctor Option.none [UorXCore.Structure::Structure])
-    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXCore.Structure::Structure] (first read)) else (ctor Option.none [UorXCore.Structure::Structure])))),
+    | Option.none => (ctor Option.none [UorXBase.Structure::Structure])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [UorXBase.Structure::Structure] (first read)) else (ctor Option.none [UorXBase.Structure::Structure])))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 \end{semanticmodule}

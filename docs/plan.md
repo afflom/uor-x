@@ -131,7 +131,7 @@ No size below is chosen. Each one comes from a spec, the rule, its data or the h
   * the rustc-reading half of `rust/frontend`: dump, parse, ir, spec, layouts, layout, graph, paths, expand, structure;
   * the TS front end: `front.mjs`, `faithful.mjs`;
   * `App/Read` and `App/Bundle`, plus host `bag.mjs`;
-  * `core/src/Structure` and `core/src/Bits`, moved out of "core";
+  * `core/src/Structure` and `core/src/Bits`, moved out of "core" (now `base/`, X1);
   * facets Text, Spdx and Effects;
   * the κ store and roots: `kappa.mjs`, `roots.mjs`, `tools/roots.sh`;
   * Verdant hosting: `verdant.mjs`, `prism.mjs`;
@@ -144,7 +144,7 @@ No size below is chosen. Each one comes from a spec, the rule, its data or the h
   * host `state.mjs`, which moves from a tree heap to blocks;
   * `gen_codecs.py`;
   * `rust/frontend/src/embed.rs` and `vectors.rs`, which emit lane rules instead of `Mir::Body`;
-  * `core/src/Float`, needed for float lanes.
+  * `core/src/Float`, needed for float lanes (now `base/src/Float`).
 * **Retires** (about 70,000 lines, most of it generated):
   * the scalar middle layer: `core/src/{Syntax,Eval,Laws,Checks,CensusChecks}` and core/INTERFACE.md;
   * the hand MIR model `rust/src/{Mir,Lower,Natives,Testing,RustLaws,Smoke}` and every generated MIR module;

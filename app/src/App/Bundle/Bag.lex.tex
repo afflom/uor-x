@@ -1,7 +1,7 @@
 \begin{lexlean}{App.Bundle.Bag}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \importmodule{UorXFacets.Facets.Text}
 \importmodule{App.Bundle.Digest}
 \importmodule{App.Bundle.Archive}
@@ -18,21 +18,21 @@ definition{
   name: mediaType,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "application/zip")
+  body: (UorXBase.Bits::bytes "application/zip")
 }
 
 definition{
   name: declaration,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "BagIt-Version: 1.0\nTag-File-Character-Encoding: UTF-8\n")
+  body: (UorXBase.Bits::bytes "BagIt-Version: 1.0\nTag-File-Character-Encoding: UTF-8\n")
 }
 
 definition{
   name: path,
   parameters: [part : Part],
   result: Bytes,
-  body: (UorXFacets.Facets.Text::cat (UorXCore.Bits::bytes "data/") (project part mediaType))
+  body: (UorXFacets.Facets.Text::cat (UorXBase.Bits::bytes "data/") (project part mediaType))
 }
 
 definition{
@@ -41,7 +41,7 @@ definition{
   result: Bytes,
   body: (match parts
     | List.nil => 0x
-    | List.cons head tail => (let ended : Bytes := (UorXFacets.Facets.Text::join (cons (UorXFacets.Facets.Text::hex (App.Bundle.Digest::digest shape (project head data))) (cons (UorXCore.Bits::bytes " ") (cons (path head) (cons (UorXCore.Bits::bytes "\n") (cons (manifest shape tail) (nil Bytes))))))); ended)),
+    | List.cons head tail => (let ended : Bytes := (UorXFacets.Facets.Text::join (cons (UorXFacets.Facets.Text::hex (App.Bundle.Digest::digest shape (project head data))) (cons (UorXBase.Bits::bytes " ") (cons (path head) (cons (UorXBase.Bits::bytes "\n") (cons (manifest shape tail) (nil Bytes))))))); ended)),
   recursive_argument: parts,
   axioms: [Quot.sound, propext]
 }
@@ -70,7 +70,7 @@ definition{
   name: bagInfo,
   parameters: [parts : (List Part)],
   result: Bytes,
-  body: (UorXFacets.Facets.Text::join (cons (UorXCore.Bits::bytes "Bag-Software-Agent: uor-x\nPayload-Oxum: ") (cons (UorXFacets.Facets.Text::decimal (octets parts)) (cons (UorXCore.Bits::bytes ".") (cons (UorXFacets.Facets.Text::decimal (partCount parts)) (cons (UorXCore.Bits::bytes "\n") (nil Bytes)))))))
+  body: (UorXFacets.Facets.Text::join (cons (UorXBase.Bits::bytes "Bag-Software-Agent: uor-x\nPayload-Oxum: ") (cons (UorXFacets.Facets.Text::decimal (octets parts)) (cons (UorXBase.Bits::bytes ".") (cons (UorXFacets.Facets.Text::decimal (partCount parts)) (cons (UorXBase.Bits::bytes "\n") (nil Bytes)))))))
 }
 
 definition{
@@ -87,7 +87,7 @@ definition{
   name: bag,
   parameters: [parts : (List Part)],
   result: Bytes,
-  body: (App.Bundle.Archive::archive (cons (record App.Bundle.Archive::Entry {name := (UorXCore.Bits::bytes "bagit.txt"), data := (declaration)}) (cons (record App.Bundle.Archive::Entry {name := (UorXCore.Bits::bytes "bag-info.txt"), data := (bagInfo parts)}) (cons (record App.Bundle.Archive::Entry {name := (UorXCore.Bits::bytes "manifest-sha256.txt"), data := (manifest (App.Bundle.Digest::sha256Shape) parts)}) (cons (record App.Bundle.Archive::Entry {name := (UorXCore.Bits::bytes "manifest-sha512.txt"), data := (manifest (App.Bundle.Digest::sha512Shape) parts)}) (payload parts)))))),
+  body: (App.Bundle.Archive::archive (cons (record App.Bundle.Archive::Entry {name := (UorXBase.Bits::bytes "bagit.txt"), data := (declaration)}) (cons (record App.Bundle.Archive::Entry {name := (UorXBase.Bits::bytes "bag-info.txt"), data := (bagInfo parts)}) (cons (record App.Bundle.Archive::Entry {name := (UorXBase.Bits::bytes "manifest-sha256.txt"), data := (manifest (App.Bundle.Digest::sha256Shape) parts)}) (cons (record App.Bundle.Archive::Entry {name := (UorXBase.Bits::bytes "manifest-sha512.txt"), data := (manifest (App.Bundle.Digest::sha512Shape) parts)}) (payload parts)))))),
   axioms: [Quot.sound, propext]
 }
 

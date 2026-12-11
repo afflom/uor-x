@@ -1,19 +1,19 @@
 \begin{lexlean}{App.Read.Tsconfig}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \importmodule{UorXFacets.Facets.Text}
-\importmodule{UorXCore.Structure}
+\importmodule{UorXBase.Structure}
 \importmodule{App.Read.Json}
 \title{-}
 \begin{semanticmodule}
 definition{
   name: settings,
   parameters: [members : (List (Bytes * App.Read.Json::Json))],
-  result: (List UorXCore.Structure::Setting),
+  result: (List UorXBase.Structure::Setting),
   body: (match members
-    | List.nil => (nil UorXCore.Structure::Setting)
-    | List.cons head tail => (let text : Bytes := (App.Read.Json::textOf (ctor Option.some [App.Read.Json::Json] (second head))); (if ((prim length text : Nat) =? 0) then (settings tail) else (cons (record UorXCore.Structure::Setting {key := (first head), value := text}) (settings tail))))),
+    | List.nil => (nil UorXBase.Structure::Setting)
+    | List.cons head tail => (let text : Bytes := (App.Read.Json::textOf (ctor Option.some [App.Read.Json::Json] (second head))); (if ((prim length text : Nat) =? 0) then (settings tail) else (cons (record UorXBase.Structure::Setting {key := (first head), value := text}) (settings tail))))),
   recursive_argument: members
 }
 
@@ -40,14 +40,14 @@ definition{
 definition{
   name: extendsSetting,
   parameters: [config : (Option App.Read.Json::Json)],
-  result: (List UorXCore.Structure::Setting),
-  body: (let base : Bytes := (App.Read.Json::textOf (App.Read.Json::field config (UorXCore.Bits::bytes "extends"))); (if ((prim length base : Nat) =? 0) then (nil UorXCore.Structure::Setting) else (cons (record UorXCore.Structure::Setting {key := (UorXCore.Bits::bytes "extends"), value := base}) (nil UorXCore.Structure::Setting))))
+  result: (List UorXBase.Structure::Setting),
+  body: (let base : Bytes := (App.Read.Json::textOf (App.Read.Json::field config (UorXBase.Bits::bytes "extends"))); (if ((prim length base : Nat) =? 0) then (nil UorXBase.Structure::Setting) else (cons (record UorXBase.Structure::Setting {key := (UorXBase.Bits::bytes "extends"), value := base}) (nil UorXBase.Structure::Setting))))
 }
 
 definition{
   name: appendSettings,
-  parameters: [left : (List UorXCore.Structure::Setting), right : (List UorXCore.Structure::Setting)],
-  result: (List UorXCore.Structure::Setting),
+  parameters: [left : (List UorXBase.Structure::Setting), right : (List UorXBase.Structure::Setting)],
+  result: (List UorXBase.Structure::Setting),
   body: (match left
     | List.nil => right
     | List.cons head tail => (cons head (appendSettings tail right))),
@@ -57,8 +57,8 @@ definition{
 definition{
   name: target,
   parameters: [name : Bytes, config : (Option App.Read.Json::Json)],
-  result: UorXCore.Structure::Target,
-  body: (record UorXCore.Structure::Target {name := name, kind := (UorXCore.Bits::bytes "typescript"), roots := (appendTexts (texts (App.Read.Json::itemsOf (App.Read.Json::field config (UorXCore.Bits::bytes "files")))) (texts (App.Read.Json::itemsOf (App.Read.Json::field config (UorXCore.Bits::bytes "include"))))), settings := (appendSettings (extendsSetting config) (settings (App.Read.Json::membersOf (App.Read.Json::field config (UorXCore.Bits::bytes "compilerOptions")))))})
+  result: UorXBase.Structure::Target,
+  body: (record UorXBase.Structure::Target {name := name, kind := (UorXBase.Bits::bytes "typescript"), roots := (appendTexts (texts (App.Read.Json::itemsOf (App.Read.Json::field config (UorXBase.Bits::bytes "files")))) (texts (App.Read.Json::itemsOf (App.Read.Json::field config (UorXBase.Bits::bytes "include"))))), settings := (appendSettings (extendsSetting config) (settings (App.Read.Json::membersOf (App.Read.Json::field config (UorXBase.Bits::bytes "compilerOptions")))))})
 }
 
 \end{semanticmodule}

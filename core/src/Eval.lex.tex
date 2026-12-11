@@ -1,8 +1,8 @@
 \begin{lexlean}{Eval}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{Bits}
-\importmodule{Float}
+\importmodule{UorXBase.Bits}
+\importmodule{UorXBase.Float}
 \importmodule{Syntax}
 \title{-}
 \begin{semanticmodule}
@@ -259,7 +259,7 @@ definition{
 
 definition{
   name: switchTarget,
-  parameters: [arms : (List Syntax::Arm), value : Syntax::Signed, repr : Nat, otherwise : Nat],
+  parameters: [arms : (List Syntax::Arm), value : UorXBase.Bits::Signed, repr : Nat, otherwise : Nat],
   result: Nat,
   body: (match arms
     | List.nil => otherwise
@@ -289,20 +289,20 @@ definition{
 definition{
   name: scalarOf,
   parameters: [value : Syntax::Value],
-  result: (Option Syntax::Signed),
+  result: (Option UorXBase.Bits::Signed),
   body: (match value
-    | Syntax::Value.int bits signed repr => (ctor Option.some [Syntax::Signed] (Bits::signedOf bits signed repr))
-    | Syntax::Value.boolean b => (ctor Option.some [Syntax::Signed] (record Syntax::Signed {negative := false, magnitude := (if b then 1 else 0)}))
-    | Syntax::Value.character code => (ctor Option.some [Syntax::Signed] (record Syntax::Signed {negative := false, magnitude := code}))
-    | Syntax::Value.unit => (ctor Option.none [Syntax::Signed])
-    | Syntax::Value.tuple fields => (ctor Option.none [Syntax::Signed])
-    | Syntax::Value.adt variant discriminant fields => (ctor Option.none [Syntax::Signed])
-    | Syntax::Value.reference steps => (ctor Option.none [Syntax::Signed])
-    | Syntax::Value.pointer frame base => (ctor Option.none [Syntax::Signed])
-    | Syntax::Value.closure cp cq => (ctor Option.none [Syntax::Signed])
-    | Syntax::Value.function path => (ctor Option.none [Syntax::Signed])
-    | Syntax::Value.text content => (ctor Option.none [Syntax::Signed])
-    | Syntax::Value.uninit => (ctor Option.none [Syntax::Signed]))
+    | Syntax::Value.int bits signed repr => (ctor Option.some [UorXBase.Bits::Signed] (UorXBase.Bits::signedOf bits signed repr))
+    | Syntax::Value.boolean b => (ctor Option.some [UorXBase.Bits::Signed] (record UorXBase.Bits::Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | Syntax::Value.character code => (ctor Option.some [UorXBase.Bits::Signed] (record UorXBase.Bits::Signed {negative := false, magnitude := code}))
+    | Syntax::Value.unit => (ctor Option.none [UorXBase.Bits::Signed])
+    | Syntax::Value.tuple fields => (ctor Option.none [UorXBase.Bits::Signed])
+    | Syntax::Value.adt variant discriminant fields => (ctor Option.none [UorXBase.Bits::Signed])
+    | Syntax::Value.reference steps => (ctor Option.none [UorXBase.Bits::Signed])
+    | Syntax::Value.pointer frame base => (ctor Option.none [UorXBase.Bits::Signed])
+    | Syntax::Value.closure cp cq => (ctor Option.none [UorXBase.Bits::Signed])
+    | Syntax::Value.function path => (ctor Option.none [UorXBase.Bits::Signed])
+    | Syntax::Value.text content => (ctor Option.none [UorXBase.Bits::Signed])
+    | Syntax::Value.uninit => (ctor Option.none [UorXBase.Bits::Signed]))
 }
 
 definition{
@@ -314,9 +314,9 @@ definition{
 
 definition{
   name: orderingOf,
-  parameters: [a : Syntax::Signed, b : Syntax::Signed],
+  parameters: [a : UorXBase.Bits::Signed, b : UorXBase.Bits::Signed],
   result: Syntax::Value,
-  body: (if (Bits::signedLess a b) then (ctor Syntax::Value.adt "Less" (record Syntax::Signed {negative := true, magnitude := 1}) (nil Syntax::Value)) else (if (Bits::signedEqual a b) then (ctor Syntax::Value.adt "Equal" (record Syntax::Signed {negative := false, magnitude := 0}) (nil Syntax::Value)) else (ctor Syntax::Value.adt "Greater" (record Syntax::Signed {negative := false, magnitude := 1}) (nil Syntax::Value))))
+  body: (if (UorXBase.Bits::signedLess a b) then (ctor Syntax::Value.adt "Less" (record UorXBase.Bits::Signed {negative := true, magnitude := 1}) (nil Syntax::Value)) else (if (UorXBase.Bits::signedEqual a b) then (ctor Syntax::Value.adt "Equal" (record UorXBase.Bits::Signed {negative := false, magnitude := 0}) (nil Syntax::Value)) else (ctor Syntax::Value.adt "Greater" (record UorXBase.Bits::Signed {negative := false, magnitude := 1}) (nil Syntax::Value))))
 }
 
 definition{
@@ -419,7 +419,7 @@ definition{
 
 definition{
   name: evalCompare,
-  parameters: [op : Syntax::BinOp, a : Syntax::Signed, b : Syntax::Signed],
+  parameters: [op : Syntax::BinOp, a : UorXBase.Bits::Signed, b : UorXBase.Bits::Signed],
   result: Evaluated,
   body: (match op
     | Syntax::BinOp.add => (ctor Evaluated.stop (notIntegers))
@@ -440,12 +440,12 @@ definition{
     | Syntax::BinOp.shlUnchecked => (ctor Evaluated.stop (notIntegers))
     | Syntax::BinOp.shr => (ctor Evaluated.stop (notIntegers))
     | Syntax::BinOp.shrUnchecked => (ctor Evaluated.stop (notIntegers))
-    | Syntax::BinOp.eq => (boolValue (Bits::signedEqual a b))
-    | Syntax::BinOp.lt => (boolValue (Bits::signedLess a b))
-    | Syntax::BinOp.le => (boolValue (Bits::signedAtMost a b))
-    | Syntax::BinOp.ne => (boolValue (not (Bits::signedEqual a b)))
-    | Syntax::BinOp.ge => (boolValue (Bits::signedAtMost b a))
-    | Syntax::BinOp.gt => (boolValue (Bits::signedLess b a))
+    | Syntax::BinOp.eq => (boolValue (UorXBase.Bits::signedEqual a b))
+    | Syntax::BinOp.lt => (boolValue (UorXBase.Bits::signedLess a b))
+    | Syntax::BinOp.le => (boolValue (UorXBase.Bits::signedAtMost a b))
+    | Syntax::BinOp.ne => (boolValue (not (UorXBase.Bits::signedEqual a b)))
+    | Syntax::BinOp.ge => (boolValue (UorXBase.Bits::signedAtMost b a))
+    | Syntax::BinOp.gt => (boolValue (UorXBase.Bits::signedLess b a))
     | Syntax::BinOp.cmp => (ctor Evaluated.found (orderingOf a b))
     | Syntax::BinOp.offset => (ctor Evaluated.stop (offsetUnread)))
 }
@@ -457,83 +457,83 @@ definition{
   body: (match op
     | Syntax::BinOp.eq => (boolValue (a =? b))
     | Syntax::BinOp.ne => (boolValue (not (a =? b)))
-    | Syntax::BinOp.lt => (boolValue (Bits::reprLess bits signed a b))
-    | Syntax::BinOp.le => (boolValue (Bits::reprAtMost bits signed a b))
-    | Syntax::BinOp.gt => (boolValue (Bits::reprLess bits signed b a))
-    | Syntax::BinOp.ge => (boolValue (Bits::reprAtMost bits signed b a))
-    | Syntax::BinOp.add => (evalCompare op (Bits::signedOf bits signed a) (Bits::signedOf bits signed b))
-    | Syntax::BinOp.addUnchecked => (evalCompare op (Bits::signedOf bits signed a) (Bits::signedOf bits signed b))
-    | Syntax::BinOp.addWithOverflow => (evalCompare op (Bits::signedOf bits signed a) (Bits::signedOf bits signed b))
-    | Syntax::BinOp.sub => (evalCompare op (Bits::signedOf bits signed a) (Bits::signedOf bits signed b))
-    | Syntax::BinOp.subUnchecked => (evalCompare op (Bits::signedOf bits signed a) (Bits::signedOf bits signed b))
-    | Syntax::BinOp.subWithOverflow => (evalCompare op (Bits::signedOf bits signed a) (Bits::signedOf bits signed b))
-    | Syntax::BinOp.mul => (evalCompare op (Bits::signedOf bits signed a) (Bits::signedOf bits signed b))
-    | Syntax::BinOp.mulUnchecked => (evalCompare op (Bits::signedOf bits signed a) (Bits::signedOf bits signed b))
-    | Syntax::BinOp.mulWithOverflow => (evalCompare op (Bits::signedOf bits signed a) (Bits::signedOf bits signed b))
-    | Syntax::BinOp.div => (evalCompare op (Bits::signedOf bits signed a) (Bits::signedOf bits signed b))
-    | Syntax::BinOp.rem => (evalCompare op (Bits::signedOf bits signed a) (Bits::signedOf bits signed b))
-    | Syntax::BinOp.bitXor => (evalCompare op (Bits::signedOf bits signed a) (Bits::signedOf bits signed b))
-    | Syntax::BinOp.bitAnd => (evalCompare op (Bits::signedOf bits signed a) (Bits::signedOf bits signed b))
-    | Syntax::BinOp.bitOr => (evalCompare op (Bits::signedOf bits signed a) (Bits::signedOf bits signed b))
-    | Syntax::BinOp.shl => (evalCompare op (Bits::signedOf bits signed a) (Bits::signedOf bits signed b))
-    | Syntax::BinOp.shlUnchecked => (evalCompare op (Bits::signedOf bits signed a) (Bits::signedOf bits signed b))
-    | Syntax::BinOp.shr => (evalCompare op (Bits::signedOf bits signed a) (Bits::signedOf bits signed b))
-    | Syntax::BinOp.shrUnchecked => (evalCompare op (Bits::signedOf bits signed a) (Bits::signedOf bits signed b))
-    | Syntax::BinOp.cmp => (evalCompare op (Bits::signedOf bits signed a) (Bits::signedOf bits signed b))
-    | Syntax::BinOp.offset => (evalCompare op (Bits::signedOf bits signed a) (Bits::signedOf bits signed b)))
+    | Syntax::BinOp.lt => (boolValue (UorXBase.Bits::reprLess bits signed a b))
+    | Syntax::BinOp.le => (boolValue (UorXBase.Bits::reprAtMost bits signed a b))
+    | Syntax::BinOp.gt => (boolValue (UorXBase.Bits::reprLess bits signed b a))
+    | Syntax::BinOp.ge => (boolValue (UorXBase.Bits::reprAtMost bits signed b a))
+    | Syntax::BinOp.add => (evalCompare op (UorXBase.Bits::signedOf bits signed a) (UorXBase.Bits::signedOf bits signed b))
+    | Syntax::BinOp.addUnchecked => (evalCompare op (UorXBase.Bits::signedOf bits signed a) (UorXBase.Bits::signedOf bits signed b))
+    | Syntax::BinOp.addWithOverflow => (evalCompare op (UorXBase.Bits::signedOf bits signed a) (UorXBase.Bits::signedOf bits signed b))
+    | Syntax::BinOp.sub => (evalCompare op (UorXBase.Bits::signedOf bits signed a) (UorXBase.Bits::signedOf bits signed b))
+    | Syntax::BinOp.subUnchecked => (evalCompare op (UorXBase.Bits::signedOf bits signed a) (UorXBase.Bits::signedOf bits signed b))
+    | Syntax::BinOp.subWithOverflow => (evalCompare op (UorXBase.Bits::signedOf bits signed a) (UorXBase.Bits::signedOf bits signed b))
+    | Syntax::BinOp.mul => (evalCompare op (UorXBase.Bits::signedOf bits signed a) (UorXBase.Bits::signedOf bits signed b))
+    | Syntax::BinOp.mulUnchecked => (evalCompare op (UorXBase.Bits::signedOf bits signed a) (UorXBase.Bits::signedOf bits signed b))
+    | Syntax::BinOp.mulWithOverflow => (evalCompare op (UorXBase.Bits::signedOf bits signed a) (UorXBase.Bits::signedOf bits signed b))
+    | Syntax::BinOp.div => (evalCompare op (UorXBase.Bits::signedOf bits signed a) (UorXBase.Bits::signedOf bits signed b))
+    | Syntax::BinOp.rem => (evalCompare op (UorXBase.Bits::signedOf bits signed a) (UorXBase.Bits::signedOf bits signed b))
+    | Syntax::BinOp.bitXor => (evalCompare op (UorXBase.Bits::signedOf bits signed a) (UorXBase.Bits::signedOf bits signed b))
+    | Syntax::BinOp.bitAnd => (evalCompare op (UorXBase.Bits::signedOf bits signed a) (UorXBase.Bits::signedOf bits signed b))
+    | Syntax::BinOp.bitOr => (evalCompare op (UorXBase.Bits::signedOf bits signed a) (UorXBase.Bits::signedOf bits signed b))
+    | Syntax::BinOp.shl => (evalCompare op (UorXBase.Bits::signedOf bits signed a) (UorXBase.Bits::signedOf bits signed b))
+    | Syntax::BinOp.shlUnchecked => (evalCompare op (UorXBase.Bits::signedOf bits signed a) (UorXBase.Bits::signedOf bits signed b))
+    | Syntax::BinOp.shr => (evalCompare op (UorXBase.Bits::signedOf bits signed a) (UorXBase.Bits::signedOf bits signed b))
+    | Syntax::BinOp.shrUnchecked => (evalCompare op (UorXBase.Bits::signedOf bits signed a) (UorXBase.Bits::signedOf bits signed b))
+    | Syntax::BinOp.cmp => (evalCompare op (UorXBase.Bits::signedOf bits signed a) (UorXBase.Bits::signedOf bits signed b))
+    | Syntax::BinOp.offset => (evalCompare op (UorXBase.Bits::signedOf bits signed a) (UorXBase.Bits::signedOf bits signed b)))
 }
 
 definition{
   name: intValue,
-  parameters: [bits : Nat, signed : Bool, value : Syntax::Signed],
+  parameters: [bits : Nat, signed : Bool, value : UorXBase.Bits::Signed],
   result: Syntax::Value,
-  body: (ctor Syntax::Value.int bits signed (Bits::reprOf bits value))
+  body: (ctor Syntax::Value.int bits signed (UorXBase.Bits::reprOf bits value))
 }
 
 definition{
   name: exactValue,
-  parameters: [bits : Nat, signed : Bool, value : Syntax::Signed],
+  parameters: [bits : Nat, signed : Bool, value : UorXBase.Bits::Signed],
   result: Evaluated,
-  body: (if (Bits::fitsIn bits signed value) then (ctor Evaluated.found (intValue bits signed value)) else (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an unchecked operation overflowed")))
+  body: (if (UorXBase.Bits::fitsIn bits signed value) then (ctor Evaluated.found (intValue bits signed value)) else (ctor Evaluated.stop (ctor Syntax::Outcome.ub "an unchecked operation overflowed")))
 }
 
 definition{
   name: flaggedValue,
-  parameters: [bits : Nat, signed : Bool, value : Syntax::Signed],
+  parameters: [bits : Nat, signed : Bool, value : UorXBase.Bits::Signed],
   result: Evaluated,
-  body: (ctor Evaluated.found (ctor Syntax::Value.tuple (cons (intValue bits signed value) (cons (ctor Syntax::Value.boolean (not (Bits::fitsIn bits signed value))) (nil Syntax::Value)))))
+  body: (ctor Evaluated.found (ctor Syntax::Value.tuple (cons (intValue bits signed value) (cons (ctor Syntax::Value.boolean (not (UorXBase.Bits::fitsIn bits signed value))) (nil Syntax::Value)))))
 }
 
 definition{
   name: evalDivide,
-  parameters: [bits : Nat, signed : Bool, a : Syntax::Signed, b : Syntax::Signed, remainder : Bool],
+  parameters: [bits : Nat, signed : Bool, a : UorXBase.Bits::Signed, b : UorXBase.Bits::Signed, remainder : Bool],
   result: Evaluated,
-  body: (if ((project b magnitude) =? 0) then (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a division by zero")) else (let q : Syntax::Signed := (Bits::signedQuotient a b); (if (Bits::fitsIn bits signed q) then (ctor Evaluated.found (intValue bits signed (if remainder then (Bits::signedRemainder a b) else q))) else (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a division that overflows")))))
+  body: (if ((project b magnitude) =? 0) then (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a division by zero")) else (let q : UorXBase.Bits::Signed := (UorXBase.Bits::signedQuotient a b); (if (UorXBase.Bits::fitsIn bits signed q) then (ctor Evaluated.found (intValue bits signed (if remainder then (UorXBase.Bits::signedRemainder a b) else q))) else (ctor Evaluated.stop (ctor Syntax::Outcome.ub "a division that overflows")))))
 }
 
 definition{
   name: evalArithmetic,
-  parameters: [op : Syntax::BinOp, bits : Nat, signed : Bool, a : Nat, b : Nat, amount : Syntax::Signed],
+  parameters: [op : Syntax::BinOp, bits : Nat, signed : Bool, a : Nat, b : Nat, amount : UorXBase.Bits::Signed],
   result: Evaluated,
-  body: (let x : Syntax::Signed := (Bits::signedOf bits signed a); (let y : Syntax::Signed := (Bits::signedOf bits signed b); (match op
-    | Syntax::BinOp.add => (ctor Evaluated.found (intValue bits signed (Bits::signedAdd x y)))
-    | Syntax::BinOp.addUnchecked => (exactValue bits signed (Bits::signedAdd x y))
-    | Syntax::BinOp.addWithOverflow => (flaggedValue bits signed (Bits::signedAdd x y))
-    | Syntax::BinOp.sub => (ctor Evaluated.found (intValue bits signed (Bits::signedAdd x (Bits::signedNegate y))))
-    | Syntax::BinOp.subUnchecked => (exactValue bits signed (Bits::signedAdd x (Bits::signedNegate y)))
-    | Syntax::BinOp.subWithOverflow => (flaggedValue bits signed (Bits::signedAdd x (Bits::signedNegate y)))
-    | Syntax::BinOp.mul => (ctor Evaluated.found (intValue bits signed (Bits::signedMultiply x y)))
-    | Syntax::BinOp.mulUnchecked => (exactValue bits signed (Bits::signedMultiply x y))
-    | Syntax::BinOp.mulWithOverflow => (flaggedValue bits signed (Bits::signedMultiply x y))
+  body: (let x : UorXBase.Bits::Signed := (UorXBase.Bits::signedOf bits signed a); (let y : UorXBase.Bits::Signed := (UorXBase.Bits::signedOf bits signed b); (match op
+    | Syntax::BinOp.add => (ctor Evaluated.found (intValue bits signed (UorXBase.Bits::signedAdd x y)))
+    | Syntax::BinOp.addUnchecked => (exactValue bits signed (UorXBase.Bits::signedAdd x y))
+    | Syntax::BinOp.addWithOverflow => (flaggedValue bits signed (UorXBase.Bits::signedAdd x y))
+    | Syntax::BinOp.sub => (ctor Evaluated.found (intValue bits signed (UorXBase.Bits::signedAdd x (UorXBase.Bits::signedNegate y))))
+    | Syntax::BinOp.subUnchecked => (exactValue bits signed (UorXBase.Bits::signedAdd x (UorXBase.Bits::signedNegate y)))
+    | Syntax::BinOp.subWithOverflow => (flaggedValue bits signed (UorXBase.Bits::signedAdd x (UorXBase.Bits::signedNegate y)))
+    | Syntax::BinOp.mul => (ctor Evaluated.found (intValue bits signed (UorXBase.Bits::signedMultiply x y)))
+    | Syntax::BinOp.mulUnchecked => (exactValue bits signed (UorXBase.Bits::signedMultiply x y))
+    | Syntax::BinOp.mulWithOverflow => (flaggedValue bits signed (UorXBase.Bits::signedMultiply x y))
     | Syntax::BinOp.div => (evalDivide bits signed x y false)
     | Syntax::BinOp.rem => (evalDivide bits signed x y true)
-    | Syntax::BinOp.bitXor => (ctor Evaluated.found (ctor Syntax::Value.int bits signed (Bits::bitsXor bits a b)))
-    | Syntax::BinOp.bitAnd => (ctor Evaluated.found (ctor Syntax::Value.int bits signed (Bits::bitsAnd bits a b)))
-    | Syntax::BinOp.bitOr => (ctor Evaluated.found (ctor Syntax::Value.int bits signed (Bits::bitsOr bits a b)))
-    | Syntax::BinOp.shl => (ctor Evaluated.found (ctor Syntax::Value.int bits signed (Bits::wrapBits bits (prim multiply a (Bits::pow2 (prim remainder (Bits::reprOf bits amount) bits 0 : Nat)) : Nat))))
-    | Syntax::BinOp.shlUnchecked => (if ((not (project amount negative)) && (((project amount magnitude) + 1) <=? bits)) then (ctor Evaluated.found (ctor Syntax::Value.int bits signed (Bits::wrapBits bits (prim multiply a (Bits::pow2 (project amount magnitude)) : Nat)))) else (ctor Evaluated.stop (shiftTooWide)))
-    | Syntax::BinOp.shr => (ctor Evaluated.found (ctor Syntax::Value.int bits signed (Bits::shiftRight bits signed a (prim remainder (Bits::reprOf bits amount) bits 0 : Nat))))
-    | Syntax::BinOp.shrUnchecked => (if ((not (project amount negative)) && (((project amount magnitude) + 1) <=? bits)) then (ctor Evaluated.found (ctor Syntax::Value.int bits signed (Bits::shiftRight bits signed a (project amount magnitude)))) else (ctor Evaluated.stop (shiftTooWide)))
+    | Syntax::BinOp.bitXor => (ctor Evaluated.found (ctor Syntax::Value.int bits signed (UorXBase.Bits::bitsXor bits a b)))
+    | Syntax::BinOp.bitAnd => (ctor Evaluated.found (ctor Syntax::Value.int bits signed (UorXBase.Bits::bitsAnd bits a b)))
+    | Syntax::BinOp.bitOr => (ctor Evaluated.found (ctor Syntax::Value.int bits signed (UorXBase.Bits::bitsOr bits a b)))
+    | Syntax::BinOp.shl => (ctor Evaluated.found (ctor Syntax::Value.int bits signed (UorXBase.Bits::wrapBits bits (prim multiply a (UorXBase.Bits::pow2 (prim remainder (UorXBase.Bits::reprOf bits amount) bits 0 : Nat)) : Nat))))
+    | Syntax::BinOp.shlUnchecked => (if ((not (project amount negative)) && (((project amount magnitude) + 1) <=? bits)) then (ctor Evaluated.found (ctor Syntax::Value.int bits signed (UorXBase.Bits::wrapBits bits (prim multiply a (UorXBase.Bits::pow2 (project amount magnitude)) : Nat)))) else (ctor Evaluated.stop (shiftTooWide)))
+    | Syntax::BinOp.shr => (ctor Evaluated.found (ctor Syntax::Value.int bits signed (UorXBase.Bits::shiftRight bits signed a (prim remainder (UorXBase.Bits::reprOf bits amount) bits 0 : Nat))))
+    | Syntax::BinOp.shrUnchecked => (if ((not (project amount negative)) && (((project amount magnitude) + 1) <=? bits)) then (ctor Evaluated.found (ctor Syntax::Value.int bits signed (UorXBase.Bits::shiftRight bits signed a (project amount magnitude)))) else (ctor Evaluated.stop (shiftTooWide)))
     | Syntax::BinOp.eq => (compareRepr op bits signed a b)
     | Syntax::BinOp.lt => (compareRepr op bits signed a b)
     | Syntax::BinOp.le => (compareRepr op bits signed a b)
@@ -549,31 +549,31 @@ definition{
   parameters: [op : Syntax::BinOp, a : Bool, b : Bool],
   result: Evaluated,
   body: (match op
-    | Syntax::BinOp.bitXor => (boolValue (not (Bits::sameBool a b)))
+    | Syntax::BinOp.bitXor => (boolValue (not (UorXBase.Bits::sameBool a b)))
     | Syntax::BinOp.bitAnd => (boolValue (a && b))
     | Syntax::BinOp.bitOr => (boolValue (a || b))
-    | Syntax::BinOp.add => (evalCompare op (record Syntax::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Syntax::Signed {negative := false, magnitude := (if b then 1 else 0)}))
-    | Syntax::BinOp.addUnchecked => (evalCompare op (record Syntax::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Syntax::Signed {negative := false, magnitude := (if b then 1 else 0)}))
-    | Syntax::BinOp.addWithOverflow => (evalCompare op (record Syntax::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Syntax::Signed {negative := false, magnitude := (if b then 1 else 0)}))
-    | Syntax::BinOp.sub => (evalCompare op (record Syntax::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Syntax::Signed {negative := false, magnitude := (if b then 1 else 0)}))
-    | Syntax::BinOp.subUnchecked => (evalCompare op (record Syntax::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Syntax::Signed {negative := false, magnitude := (if b then 1 else 0)}))
-    | Syntax::BinOp.subWithOverflow => (evalCompare op (record Syntax::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Syntax::Signed {negative := false, magnitude := (if b then 1 else 0)}))
-    | Syntax::BinOp.mul => (evalCompare op (record Syntax::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Syntax::Signed {negative := false, magnitude := (if b then 1 else 0)}))
-    | Syntax::BinOp.mulUnchecked => (evalCompare op (record Syntax::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Syntax::Signed {negative := false, magnitude := (if b then 1 else 0)}))
-    | Syntax::BinOp.mulWithOverflow => (evalCompare op (record Syntax::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Syntax::Signed {negative := false, magnitude := (if b then 1 else 0)}))
-    | Syntax::BinOp.div => (evalCompare op (record Syntax::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Syntax::Signed {negative := false, magnitude := (if b then 1 else 0)}))
-    | Syntax::BinOp.rem => (evalCompare op (record Syntax::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Syntax::Signed {negative := false, magnitude := (if b then 1 else 0)}))
-    | Syntax::BinOp.shl => (evalCompare op (record Syntax::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Syntax::Signed {negative := false, magnitude := (if b then 1 else 0)}))
-    | Syntax::BinOp.shlUnchecked => (evalCompare op (record Syntax::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Syntax::Signed {negative := false, magnitude := (if b then 1 else 0)}))
-    | Syntax::BinOp.shr => (evalCompare op (record Syntax::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Syntax::Signed {negative := false, magnitude := (if b then 1 else 0)}))
-    | Syntax::BinOp.shrUnchecked => (evalCompare op (record Syntax::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Syntax::Signed {negative := false, magnitude := (if b then 1 else 0)}))
-    | Syntax::BinOp.eq => (boolValue (Bits::sameBool a b))
+    | Syntax::BinOp.add => (evalCompare op (record UorXBase.Bits::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record UorXBase.Bits::Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | Syntax::BinOp.addUnchecked => (evalCompare op (record UorXBase.Bits::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record UorXBase.Bits::Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | Syntax::BinOp.addWithOverflow => (evalCompare op (record UorXBase.Bits::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record UorXBase.Bits::Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | Syntax::BinOp.sub => (evalCompare op (record UorXBase.Bits::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record UorXBase.Bits::Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | Syntax::BinOp.subUnchecked => (evalCompare op (record UorXBase.Bits::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record UorXBase.Bits::Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | Syntax::BinOp.subWithOverflow => (evalCompare op (record UorXBase.Bits::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record UorXBase.Bits::Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | Syntax::BinOp.mul => (evalCompare op (record UorXBase.Bits::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record UorXBase.Bits::Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | Syntax::BinOp.mulUnchecked => (evalCompare op (record UorXBase.Bits::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record UorXBase.Bits::Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | Syntax::BinOp.mulWithOverflow => (evalCompare op (record UorXBase.Bits::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record UorXBase.Bits::Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | Syntax::BinOp.div => (evalCompare op (record UorXBase.Bits::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record UorXBase.Bits::Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | Syntax::BinOp.rem => (evalCompare op (record UorXBase.Bits::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record UorXBase.Bits::Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | Syntax::BinOp.shl => (evalCompare op (record UorXBase.Bits::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record UorXBase.Bits::Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | Syntax::BinOp.shlUnchecked => (evalCompare op (record UorXBase.Bits::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record UorXBase.Bits::Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | Syntax::BinOp.shr => (evalCompare op (record UorXBase.Bits::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record UorXBase.Bits::Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | Syntax::BinOp.shrUnchecked => (evalCompare op (record UorXBase.Bits::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record UorXBase.Bits::Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | Syntax::BinOp.eq => (boolValue (UorXBase.Bits::sameBool a b))
     | Syntax::BinOp.lt => (boolValue ((not a) && b))
     | Syntax::BinOp.le => (boolValue ((not a) || b))
-    | Syntax::BinOp.ne => (boolValue (not (Bits::sameBool a b)))
+    | Syntax::BinOp.ne => (boolValue (not (UorXBase.Bits::sameBool a b)))
     | Syntax::BinOp.ge => (boolValue (a || (not b)))
     | Syntax::BinOp.gt => (boolValue (a && (not b)))
-    | Syntax::BinOp.cmp => (evalCompare op (record Syntax::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record Syntax::Signed {negative := false, magnitude := (if b then 1 else 0)}))
+    | Syntax::BinOp.cmp => (evalCompare op (record UorXBase.Bits::Signed {negative := false, magnitude := (if a then 1 else 0)}) (record UorXBase.Bits::Signed {negative := false, magnitude := (if b then 1 else 0)}))
     | Syntax::BinOp.offset => (ctor Evaluated.stop (offsetUnread)))
 }
 
@@ -583,7 +583,7 @@ definition{
   result: Evaluated,
   body: (match a
     | Syntax::Value.int bits signed x => (match b
-      | Syntax::Value.int bitsB signedB y => (evalArithmetic op bits signed x (if (bits =? bitsB) then y else (Bits::wrapBits bits y)) (Bits::signedOf bitsB signedB y))
+      | Syntax::Value.int bitsB signedB y => (evalArithmetic op bits signed x (if (bits =? bitsB) then y else (UorXBase.Bits::wrapBits bits y)) (UorXBase.Bits::signedOf bitsB signedB y))
       | Syntax::Value.boolean q => (ctor Evaluated.stop (mixedOperands))
       | Syntax::Value.character q => (ctor Evaluated.stop (mixedOperands))
       | Syntax::Value.unit => (ctor Evaluated.stop (mixedOperands))
@@ -609,7 +609,7 @@ definition{
       | Syntax::Value.text q => (ctor Evaluated.stop (mixedOperands))
       | Syntax::Value.uninit => (ctor Evaluated.stop (uninitRead)))
     | Syntax::Value.character p => (match b
-      | Syntax::Value.character q => (evalCompare op (record Syntax::Signed {negative := false, magnitude := p}) (record Syntax::Signed {negative := false, magnitude := q}))
+      | Syntax::Value.character q => (evalCompare op (record UorXBase.Bits::Signed {negative := false, magnitude := p}) (record UorXBase.Bits::Signed {negative := false, magnitude := q}))
       | Syntax::Value.int q r s => (ctor Evaluated.stop (mixedOperands))
       | Syntax::Value.boolean q => (ctor Evaluated.stop (mixedOperands))
       | Syntax::Value.unit => (ctor Evaluated.stop (mixedOperands))
@@ -638,7 +638,7 @@ definition{
   result: Evaluated,
   body: (match op
     | Syntax::UnOp.not => (match a
-      | Syntax::Value.int bits signed x => (ctor Evaluated.found (ctor Syntax::Value.int bits signed (prim subtract (prim subtract (Bits::pow2 bits) 1 : Nat) x : Nat)))
+      | Syntax::Value.int bits signed x => (ctor Evaluated.found (ctor Syntax::Value.int bits signed (prim subtract (prim subtract (UorXBase.Bits::pow2 bits) 1 : Nat) x : Nat)))
       | Syntax::Value.boolean p => (boolValue (not p))
       | Syntax::Value.character p => (ctor Evaluated.stop (unaryMismatch))
       | Syntax::Value.unit => (ctor Evaluated.stop (unaryMismatch))
@@ -651,7 +651,7 @@ definition{
       | Syntax::Value.text p => (ctor Evaluated.stop (unaryMismatch))
       | Syntax::Value.uninit => (ctor Evaluated.stop (uninitRead)))
     | Syntax::UnOp.neg => (match a
-      | Syntax::Value.int bits signed x => (ctor Evaluated.found (intValue bits signed (Bits::signedNegate (Bits::signedOf bits signed x))))
+      | Syntax::Value.int bits signed x => (ctor Evaluated.found (intValue bits signed (UorXBase.Bits::signedNegate (UorXBase.Bits::signedOf bits signed x))))
       | Syntax::Value.boolean p => (ctor Evaluated.stop (unaryMismatch))
       | Syntax::Value.character p => (ctor Evaluated.stop (unaryMismatch))
       | Syntax::Value.unit => (ctor Evaluated.stop (unaryMismatch))
@@ -713,17 +713,17 @@ definition{
   parameters: [e : Nat, m : Nat, op : Syntax::BinOp, x : Nat, y : Nat],
   result: Evaluated,
   body: (match op
-    | Syntax::BinOp.add => (ctor Evaluated.found (floatValue e m (Float::floatAdd e m x y)))
+    | Syntax::BinOp.add => (ctor Evaluated.found (floatValue e m (UorXBase.Float::floatAdd e m x y)))
     | Syntax::BinOp.addUnchecked => (ctor Evaluated.stop (floatOpUnread))
     | Syntax::BinOp.addWithOverflow => (ctor Evaluated.stop (floatOpUnread))
-    | Syntax::BinOp.sub => (ctor Evaluated.found (floatValue e m (Float::floatSub e m x y)))
+    | Syntax::BinOp.sub => (ctor Evaluated.found (floatValue e m (UorXBase.Float::floatSub e m x y)))
     | Syntax::BinOp.subUnchecked => (ctor Evaluated.stop (floatOpUnread))
     | Syntax::BinOp.subWithOverflow => (ctor Evaluated.stop (floatOpUnread))
-    | Syntax::BinOp.mul => (ctor Evaluated.found (floatValue e m (Float::floatMul e m x y)))
+    | Syntax::BinOp.mul => (ctor Evaluated.found (floatValue e m (UorXBase.Float::floatMul e m x y)))
     | Syntax::BinOp.mulUnchecked => (ctor Evaluated.stop (floatOpUnread))
     | Syntax::BinOp.mulWithOverflow => (ctor Evaluated.stop (floatOpUnread))
-    | Syntax::BinOp.div => (ctor Evaluated.found (floatValue e m (Float::floatDiv e m x y)))
-    | Syntax::BinOp.rem => (ctor Evaluated.found (floatValue e m (Float::floatRem e m x y)))
+    | Syntax::BinOp.div => (ctor Evaluated.found (floatValue e m (UorXBase.Float::floatDiv e m x y)))
+    | Syntax::BinOp.rem => (ctor Evaluated.found (floatValue e m (UorXBase.Float::floatRem e m x y)))
     | Syntax::BinOp.bitXor => (ctor Evaluated.stop (floatOpUnread))
     | Syntax::BinOp.bitAnd => (ctor Evaluated.stop (floatOpUnread))
     | Syntax::BinOp.bitOr => (ctor Evaluated.stop (floatOpUnread))
@@ -731,12 +731,12 @@ definition{
     | Syntax::BinOp.shlUnchecked => (ctor Evaluated.stop (floatOpUnread))
     | Syntax::BinOp.shr => (ctor Evaluated.stop (floatOpUnread))
     | Syntax::BinOp.shrUnchecked => (ctor Evaluated.stop (floatOpUnread))
-    | Syntax::BinOp.eq => (ctor Evaluated.found (ctor Syntax::Value.boolean (Float::floatEq e m x y)))
-    | Syntax::BinOp.lt => (ctor Evaluated.found (ctor Syntax::Value.boolean (Float::floatLt e m x y)))
-    | Syntax::BinOp.le => (ctor Evaluated.found (ctor Syntax::Value.boolean (Float::floatLe e m x y)))
-    | Syntax::BinOp.ne => (ctor Evaluated.found (ctor Syntax::Value.boolean (Float::floatNe e m x y)))
-    | Syntax::BinOp.ge => (ctor Evaluated.found (ctor Syntax::Value.boolean (Float::floatGe e m x y)))
-    | Syntax::BinOp.gt => (ctor Evaluated.found (ctor Syntax::Value.boolean (Float::floatGt e m x y)))
+    | Syntax::BinOp.eq => (ctor Evaluated.found (ctor Syntax::Value.boolean (UorXBase.Float::floatEq e m x y)))
+    | Syntax::BinOp.lt => (ctor Evaluated.found (ctor Syntax::Value.boolean (UorXBase.Float::floatLt e m x y)))
+    | Syntax::BinOp.le => (ctor Evaluated.found (ctor Syntax::Value.boolean (UorXBase.Float::floatLe e m x y)))
+    | Syntax::BinOp.ne => (ctor Evaluated.found (ctor Syntax::Value.boolean (UorXBase.Float::floatNe e m x y)))
+    | Syntax::BinOp.ge => (ctor Evaluated.found (ctor Syntax::Value.boolean (UorXBase.Float::floatGe e m x y)))
+    | Syntax::BinOp.gt => (ctor Evaluated.found (ctor Syntax::Value.boolean (UorXBase.Float::floatGt e m x y)))
     | Syntax::BinOp.cmp => (ctor Evaluated.stop (floatOpUnread))
     | Syntax::BinOp.offset => (ctor Evaluated.stop (floatOpUnread)))
 }
@@ -753,17 +753,17 @@ definition{
         | Syntax::Ty.boolean => (ctor Evaluated.stop (castUnread))
         | Syntax::Ty.character => (ctor Evaluated.stop (castUnread))
         | Syntax::Ty.unit => (ctor Evaluated.stop (castUnread))
-        | Syntax::Ty.float e m => (ctor Evaluated.found (floatValue e m (if sgn then (Float::floatOfInt e m width x) else (Float::floatOfNat e m x))))
+        | Syntax::Ty.float e m => (ctor Evaluated.found (floatValue e m (if sgn then (UorXBase.Float::floatOfInt e m width x) else (UorXBase.Float::floatOfNat e m x))))
         | Syntax::Ty.other printed => (ctor Evaluated.stop (castUnread)))
       | Syntax::Ty.boolean => (ctor Evaluated.stop (castUnread))
       | Syntax::Ty.character => (ctor Evaluated.stop (castUnread))
       | Syntax::Ty.unit => (ctor Evaluated.stop (castUnread))
       | Syntax::Ty.float se sm => (match target
-        | Syntax::Ty.int bits signed => (ctor Evaluated.found (ctor Syntax::Value.int bits signed (if signed then (Float::floatToInt se sm bits x) else (Float::floatToNat se sm bits x))))
+        | Syntax::Ty.int bits signed => (ctor Evaluated.found (ctor Syntax::Value.int bits signed (if signed then (UorXBase.Float::floatToInt se sm bits x) else (UorXBase.Float::floatToNat se sm bits x))))
         | Syntax::Ty.boolean => (ctor Evaluated.stop (castUnread))
         | Syntax::Ty.character => (ctor Evaluated.stop (castUnread))
         | Syntax::Ty.unit => (ctor Evaluated.stop (castUnread))
-        | Syntax::Ty.float e m => (ctor Evaluated.found (floatValue e m (Float::floatConvert e m se sm x)))
+        | Syntax::Ty.float e m => (ctor Evaluated.found (floatValue e m (UorXBase.Float::floatConvert e m se sm x)))
         | Syntax::Ty.other printed => (ctor Evaluated.stop (castUnread)))
       | Syntax::Ty.other printed => (ctor Evaluated.stop (castUnread))))
 }
@@ -1496,7 +1496,7 @@ definition{
       | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
       | Evaluated.found a => (match (floatBitsOf a)
         | Option.none => (notFloat)
-        | Option.some x => (ctor Evaluated.found (floatValue e m (Float::floatNeg e m x)))))
+        | Option.some x => (ctor Evaluated.found (floatValue e m (UorXBase.Float::floatNeg e m x)))))
     | Syntax::Rvalue.numeric source target inner => (match (evalOperand store frame inner)
       | Evaluated.stop outcome => (ctor Evaluated.stop outcome)
       | Evaluated.found a => (evalNumeric source target a))
@@ -1985,7 +1985,7 @@ definition{
   name: localForms,
   parameters: [],
   result: LocalForms,
-  body: (let place : Syntax::Place := (record Syntax::Place {base := 0, projection := (nil Syntax::Proj)}); (let signed : Syntax::Signed := (record Syntax::Signed {negative := false, magnitude := 0}); (record LocalForms {values := (cons (ctor Syntax::Value.int 0 false 0) (cons (ctor Syntax::Value.boolean false) (cons (ctor Syntax::Value.character 0) (cons (ctor Syntax::Value.unit) (cons (ctor Syntax::Value.tuple (nil Syntax::Value)) (cons (ctor Syntax::Value.adt "" signed (nil Syntax::Value)) (cons (ctor Syntax::Value.pointer (ctor Syntax::Root.local 0 0) (nil Nat)) (cons (ctor Syntax::Value.reference (ctor Syntax::Value.unit)) (cons (ctor Syntax::Value.function "") (cons (ctor Syntax::Value.closure "" (nil Syntax::Value)) (cons (ctor Syntax::Value.text "") (cons (ctor Syntax::Value.uninit) (nil Syntax::Value))))))))))))), kinds := (cons (Syntax::intKind) (cons (Syntax::booleanKind) (cons (Syntax::characterKind) (cons (Syntax::unitKind) (cons (Syntax::tupleKind) (cons (Syntax::adtKind) (cons (Syntax::pointerKind) (cons (Syntax::referenceKind) (cons (Syntax::functionKind) (cons (Syntax::closureKind) (cons (Syntax::textKind) (cons (Syntax::uninitKind) (nil Nat))))))))))))), operands := (cons (ctor Syntax::Operand.copy place) (cons (ctor Syntax::Operand.move place) (cons (ctor Syntax::Operand.local 0) (cons (ctor Syntax::Operand.value (ctor Syntax::Value.unit)) (cons (ctor Syntax::Operand.constant (ctor Syntax::Const.function "")) (cons (ctor Syntax::Operand.context 0) (nil Syntax::Operand))))))), rvalues := (cons (ctor Syntax::Rvalue.value (ctor Syntax::Operand.local 0)) (cons (ctor Syntax::Rvalue.aggregate (ctor Syntax::Agg.tuple) (nil Syntax::Operand)) (nil Syntax::Rvalue))), aggregates := (cons (ctor Syntax::Agg.tuple) (cons (ctor Syntax::Agg.adt "" signed) (cons (ctor Syntax::Agg.closure "") (nil Syntax::Agg)))), projections := (cons (ctor Syntax::Proj.deref) (cons (ctor Syntax::Proj.field 0) (cons (ctor Syntax::Proj.index 0) (cons (ctor Syntax::Proj.constantIndex 0 false) (cons (ctor Syntax::Proj.downcast "") (nil Syntax::Proj)))))), terminators := (cons (ctor Syntax::Terminator.switch (ctor Syntax::Operand.local 0) (nil Syntax::Arm) 0) (cons (ctor Syntax::Terminator.whenKind (nil Syntax::Operand) 0 0 0) (cons (ctor Syntax::Terminator.check (ctor Syntax::Operand.local 0) false (ctor Syntax::Operand.local 0) 0) (nil Syntax::Terminator))))})))
+  body: (let place : Syntax::Place := (record Syntax::Place {base := 0, projection := (nil Syntax::Proj)}); (let signed : UorXBase.Bits::Signed := (record UorXBase.Bits::Signed {negative := false, magnitude := 0}); (record LocalForms {values := (cons (ctor Syntax::Value.int 0 false 0) (cons (ctor Syntax::Value.boolean false) (cons (ctor Syntax::Value.character 0) (cons (ctor Syntax::Value.unit) (cons (ctor Syntax::Value.tuple (nil Syntax::Value)) (cons (ctor Syntax::Value.adt "" signed (nil Syntax::Value)) (cons (ctor Syntax::Value.pointer (ctor Syntax::Root.local 0 0) (nil Nat)) (cons (ctor Syntax::Value.reference (ctor Syntax::Value.unit)) (cons (ctor Syntax::Value.function "") (cons (ctor Syntax::Value.closure "" (nil Syntax::Value)) (cons (ctor Syntax::Value.text "") (cons (ctor Syntax::Value.uninit) (nil Syntax::Value))))))))))))), kinds := (cons (Syntax::intKind) (cons (Syntax::booleanKind) (cons (Syntax::characterKind) (cons (Syntax::unitKind) (cons (Syntax::tupleKind) (cons (Syntax::adtKind) (cons (Syntax::pointerKind) (cons (Syntax::referenceKind) (cons (Syntax::functionKind) (cons (Syntax::closureKind) (cons (Syntax::textKind) (cons (Syntax::uninitKind) (nil Nat))))))))))))), operands := (cons (ctor Syntax::Operand.copy place) (cons (ctor Syntax::Operand.move place) (cons (ctor Syntax::Operand.local 0) (cons (ctor Syntax::Operand.value (ctor Syntax::Value.unit)) (cons (ctor Syntax::Operand.constant (ctor Syntax::Const.function "")) (cons (ctor Syntax::Operand.context 0) (nil Syntax::Operand))))))), rvalues := (cons (ctor Syntax::Rvalue.value (ctor Syntax::Operand.local 0)) (cons (ctor Syntax::Rvalue.aggregate (ctor Syntax::Agg.tuple) (nil Syntax::Operand)) (nil Syntax::Rvalue))), aggregates := (cons (ctor Syntax::Agg.tuple) (cons (ctor Syntax::Agg.adt "" signed) (cons (ctor Syntax::Agg.closure "") (nil Syntax::Agg)))), projections := (cons (ctor Syntax::Proj.deref) (cons (ctor Syntax::Proj.field 0) (cons (ctor Syntax::Proj.index 0) (cons (ctor Syntax::Proj.constantIndex 0 false) (cons (ctor Syntax::Proj.downcast "") (nil Syntax::Proj)))))), terminators := (cons (ctor Syntax::Terminator.switch (ctor Syntax::Operand.local 0) (nil Syntax::Arm) 0) (cons (ctor Syntax::Terminator.whenKind (nil Syntax::Operand) 0 0 0) (cons (ctor Syntax::Terminator.check (ctor Syntax::Operand.local 0) false (ctor Syntax::Operand.local 0) 0) (nil Syntax::Terminator))))})))
 }
 
 definition{
@@ -2101,7 +2101,7 @@ definition{
     | Syntax::Terminator.check condition expected payload block => (match (operandLocal frame condition)
       | Option.none => (ctor Option.none [Syntax::Frame])
       | Option.some value => (match value
-        | Syntax::Value.boolean b => (if (Bits::sameBool b expected) then (ctor Option.some [Syntax::Frame] (moveTo frame block)) else (ctor Option.none [Syntax::Frame]))
+        | Syntax::Value.boolean b => (if (UorXBase.Bits::sameBool b expected) then (ctor Option.some [Syntax::Frame] (moveTo frame block)) else (ctor Option.none [Syntax::Frame]))
         | Syntax::Value.int p q r => (ctor Option.none [Syntax::Frame])
         | Syntax::Value.character p => (ctor Option.none [Syntax::Frame])
         | Syntax::Value.unit => (ctor Option.none [Syntax::Frame])
@@ -2164,7 +2164,7 @@ definition{
       | Option.none => (match (evalOperand store frame condition)
         | Evaluated.stop outcome => (ctor Moved.stop outcome)
         | Evaluated.found value => (match value
-          | Syntax::Value.boolean b => (if (Bits::sameBool b expected) then (ctor Moved.jumped store (moveTo frame block)) else (match (evalOperand store frame payload)
+          | Syntax::Value.boolean b => (if (UorXBase.Bits::sameBool b expected) then (ctor Moved.jumped store (moveTo frame block)) else (match (evalOperand store frame payload)
             | Evaluated.stop outcome => (ctor Moved.stop outcome)
             | Evaluated.found raised => (ctor Moved.stop (raiseFrom (withTop store frame) raised))))
           | Syntax::Value.int p q r => (ctor Moved.stop (notBool))

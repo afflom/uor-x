@@ -1,16 +1,16 @@
 \begin{lexlean}{Facets.Effects}
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{UorXCore.Structure}
+\importmodule{UorXBase.Structure}
 \importmodule{Facets.Text}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \title{-}
 \begin{semanticmodule}
 definition{
   name: mediaType,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "text/x-lexlean;facet=effects")
+  body: (UorXBase.Bits::bytes "text/x-lexlean;facet=effects")
 }
 
 definition{
@@ -199,7 +199,7 @@ definition{
 
 definition{
   name: operationsOf,
-  parameters: [effects : (List UorXCore.Structure::Effect)],
+  parameters: [effects : (List UorXBase.Structure::Effect)],
   result: (List Bytes),
   body: (match effects
     | List.nil => (nil Bytes)
@@ -209,7 +209,7 @@ definition{
 
 definition{
   name: componentsOf,
-  parameters: [effects : (List UorXCore.Structure::Effect)],
+  parameters: [effects : (List UorXBase.Structure::Effect)],
   result: (List Bytes),
   body: (match effects
     | List.nil => (nil Bytes)
@@ -219,14 +219,14 @@ definition{
 
 definition{
   name: pairKey,
-  parameters: [effect : UorXCore.Structure::Effect],
+  parameters: [effect : UorXBase.Structure::Effect],
   result: Bytes,
   body: (Facets.Text::join (cons (utf8 (project effect operation)) (cons 0x00 (cons (utf8 (project effect body)) (nil Bytes)))))
 }
 
 definition{
   name: pairsOf,
-  parameters: [effects : (List UorXCore.Structure::Effect)],
+  parameters: [effects : (List UorXBase.Structure::Effect)],
   result: (List Bytes),
   body: (match effects
     | List.nil => (nil Bytes)
@@ -249,7 +249,7 @@ definition{
   name: stringList,
   parameters: [items : (List Bytes)],
   result: Bytes,
-  body: (Facets.Text::join (Facets.Text::consTerms (literals items) (UorXCore.Bits::bytes "(nil String)") (nil Bytes))),
+  body: (Facets.Text::join (Facets.Text::consTerms (literals items) (UorXBase.Bits::bytes "(nil String)") (nil Bytes))),
   axioms: [Quot.sound, propext]
 }
 
@@ -257,7 +257,7 @@ definition{
   name: assetTerm,
   parameters: [operation : Nat, component : Nat],
   result: Bytes,
-  body: (Facets.Text::join (cons (UorXCore.Bits::bytes "(record UorXFacets.Foundation.Sec::Asset {index := ") (cons (Facets.Text::decimal operation) (cons (UorXCore.Bits::bytes ", componentIndex := ") (cons (Facets.Text::decimal component) (cons (UorXCore.Bits::bytes "})") (nil Bytes)))))))
+  body: (Facets.Text::join (cons (UorXBase.Bits::bytes "(record UorXFacets.Foundation.Sec::Asset {index := ") (cons (Facets.Text::decimal operation) (cons (UorXBase.Bits::bytes ", componentIndex := ") (cons (Facets.Text::decimal component) (cons (UorXBase.Bits::bytes "})") (nil Bytes)))))))
 }
 
 definition{
@@ -276,24 +276,24 @@ definition{
 
 definition{
   name: assets,
-  parameters: [effects : (List UorXCore.Structure::Effect)],
+  parameters: [effects : (List UorXBase.Structure::Effect)],
   result: Bytes,
-  body: (Facets.Text::join (Facets.Text::consTerms (assetTerms (ranks (operationsOf effects)) (ranks (componentsOf effects)) (firsts (sorted (ctor Order.byKey) (entriesFrom (pairsOf effects) 0))) 0) (UorXCore.Bits::bytes "(nil UorXFacets.Foundation.Sec::Asset)") (nil Bytes))),
+  body: (Facets.Text::join (Facets.Text::consTerms (assetTerms (ranks (operationsOf effects)) (ranks (componentsOf effects)) (firsts (sorted (ctor Order.byKey) (entriesFrom (pairsOf effects) 0))) 0) (UorXBase.Bits::bytes "(nil UorXFacets.Foundation.Sec::Asset)") (nil Bytes))),
   axioms: [propext]
 }
 
 definition{
   name: generate,
-  parameters: [name : Bytes, effects : (List UorXCore.Structure::Effect)],
+  parameters: [name : Bytes, effects : (List UorXBase.Structure::Effect)],
   result: Bytes,
-  body: (let operations : (List Bytes) := (distinct (operationsOf effects)); (let components : (List Bytes) := (distinct (componentsOf effects)); (Facets.Text::join (Facets.Text::moduleHead name (cons (UorXCore.Bits::bytes "UorXFacets.Foundation.Sec") (nil Bytes)) (cons (UorXCore.Bits::bytes "definition{\n  name: operations,\n  parameters: [],\n  result: (List String),\n  body: ") (cons (stringList operations) (cons (UorXCore.Bits::bytes "\n}\n\ndefinition{\n  name: components,\n  parameters: [],\n  result: (List String),\n  body: ") (cons (stringList components) (cons (UorXCore.Bits::bytes "\n}\n\ndefinition{\n  name: assets,\n  parameters: [],\n  result: (List UorXFacets.Foundation.Sec::Asset),\n  body: ") (cons (assets effects) (cons (UorXCore.Bits::bytes "\n}\n") (cons (Facets.Text::moduleEnd) (nil Bytes))))))))))))),
+  body: (let operations : (List Bytes) := (distinct (operationsOf effects)); (let components : (List Bytes) := (distinct (componentsOf effects)); (Facets.Text::join (Facets.Text::moduleHead name (cons (UorXBase.Bits::bytes "UorXFacets.Foundation.Sec") (nil Bytes)) (cons (UorXBase.Bits::bytes "definition{\n  name: operations,\n  parameters: [],\n  result: (List String),\n  body: ") (cons (stringList operations) (cons (UorXBase.Bits::bytes "\n}\n\ndefinition{\n  name: components,\n  parameters: [],\n  result: (List String),\n  body: ") (cons (stringList components) (cons (UorXBase.Bits::bytes "\n}\n\ndefinition{\n  name: assets,\n  parameters: [],\n  result: (List UorXFacets.Foundation.Sec::Asset),\n  body: ") (cons (assets effects) (cons (UorXBase.Bits::bytes "\n}\n") (cons (Facets.Text::moduleEnd) (nil Bytes))))))))))))),
   axioms: [Quot.sound, propext]
 }
 
 theorem{
   name: writes_no_asset_without_an_effect,
   parameters: [],
-  statement: ((assets (nil UorXCore.Structure::Effect)) = (UorXCore.Bits::bytes "(nil UorXFacets.Foundation.Sec::Asset)")),
+  statement: ((assets (nil UorXBase.Structure::Effect)) = (UorXBase.Bits::bytes "(nil UorXFacets.Foundation.Sec::Asset)")),
   proof: reflexivity{},
   axioms: [propext]
 }

@@ -2,31 +2,31 @@
 \useglossary{lexlean.std.bool@1.2.0}
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{UorXCore.Census}
-\importmodule{UorXCore.Structure}
+\importmodule{UorXBase.Structure}
 \importmodule{UorXCore.Syntax}
 \importmodule{Facets.Text}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \title{-}
 \begin{semanticmodule}
 definition{
   name: mediaType,
   parameters: [],
   result: Bytes,
-  body: (UorXCore.Bits::bytes "text/x-lexlean;facet=vectors")
+  body: (UorXBase.Bits::bytes "text/x-lexlean;facet=vectors")
 }
 
 definition{
   name: request,
   parameters: [run : UorXCore.Census::TestRun],
   result: Bytes,
-  body: (Facets.Text::cat (UorXCore.Bits::bytes "test ") (prim utf8_encode (project (project run test) name) : Bytes))
+  body: (Facets.Text::cat (UorXBase.Bits::bytes "test ") (prim utf8_encode (project (project run test) name) : Bytes))
 }
 
 definition{
   name: response,
   parameters: [run : UorXCore.Census::TestRun],
   result: Bytes,
-  body: (Facets.Text::cat (if (UorXCore.Census::passes run) then (UorXCore.Bits::bytes "pass ") else (UorXCore.Bits::bytes "fail ")) (prim utf8_encode (UorXCore.Census::renderOutcome (project run outcome)) : Bytes)),
+  body: (Facets.Text::cat (if (UorXCore.Census::passes run) then (UorXBase.Bits::bytes "pass ") else (UorXBase.Bits::bytes "fail ")) (prim utf8_encode (UorXCore.Census::renderOutcome (project run outcome)) : Bytes)),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -34,7 +34,7 @@ definition{
   name: vector,
   parameters: [run : UorXCore.Census::TestRun],
   result: Bytes,
-  body: (Facets.Text::join (cons (UorXCore.Bits::bytes "(record UorXFacets.Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode ") (cons (Facets.Text::lexString (request run)) (cons (UorXCore.Bits::bytes " : Bytes), response := (prim utf8_encode ") (cons (Facets.Text::lexString (response run)) (cons (UorXCore.Bits::bytes " : Bytes)})") (nil Bytes))))))),
+  body: (Facets.Text::join (cons (UorXBase.Bits::bytes "(record UorXFacets.Foundation.View.Text.V1.Model::AcceptanceVector {request := (prim utf8_encode ") (cons (Facets.Text::lexString (request run)) (cons (UorXBase.Bits::bytes " : Bytes), response := (prim utf8_encode ") (cons (Facets.Text::lexString (response run)) (cons (UorXBase.Bits::bytes " : Bytes)})") (nil Bytes))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -53,7 +53,7 @@ definition{
   name: vectors,
   parameters: [runs : (List UorXCore.Census::TestRun)],
   result: Bytes,
-  body: (Facets.Text::join (Facets.Text::consTerms (vectorTerms runs) (UorXCore.Bits::bytes "(nil UorXFacets.Foundation.View.Text.V1.Model::AcceptanceVector)") (nil Bytes))),
+  body: (Facets.Text::join (Facets.Text::consTerms (vectorTerms runs) (UorXBase.Bits::bytes "(nil UorXFacets.Foundation.View.Text.V1.Model::AcceptanceVector)") (nil Bytes))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -61,7 +61,7 @@ definition{
   name: generate,
   parameters: [name : Bytes, runs : (List UorXCore.Census::TestRun)],
   result: Bytes,
-  body: (Facets.Text::join (Facets.Text::moduleHead name (cons (UorXCore.Bits::bytes "UorXFacets.Foundation.View.Text.V1.Model") (nil Bytes)) (cons (UorXCore.Bits::bytes "definition{\n  name: acceptanceVectors,\n  parameters: [],\n  result: (List UorXFacets.Foundation.View.Text.V1.Model::AcceptanceVector),\n  body: ") (cons (vectors runs) (cons (UorXCore.Bits::bytes "\n}\n") (cons (Facets.Text::moduleEnd) (nil Bytes))))))),
+  body: (Facets.Text::join (Facets.Text::moduleHead name (cons (UorXBase.Bits::bytes "UorXFacets.Foundation.View.Text.V1.Model") (nil Bytes)) (cons (UorXBase.Bits::bytes "definition{\n  name: acceptanceVectors,\n  parameters: [],\n  result: (List UorXFacets.Foundation.View.Text.V1.Model::AcceptanceVector),\n  body: ") (cons (vectors runs) (cons (UorXBase.Bits::bytes "\n}\n") (cons (Facets.Text::moduleEnd) (nil Bytes))))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 \end{semanticmodule}

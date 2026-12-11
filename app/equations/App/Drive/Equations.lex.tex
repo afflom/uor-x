@@ -5,7 +5,7 @@
 \importmodule{App.Language}
 \importmodule{App.Session}
 \importmodule{App.Bodies}
-\importmodule{UorXCore.Bits}
+\importmodule{UorXBase.Bits}
 \importmodule{UorXCore.Syntax}
 \importmodule{UorXCore.Checks}
 \title{-}
@@ -13,7 +13,7 @@
 theorem{
   name: asks_for_each_missing_body_on_its_own_line,
   parameters: [],
-  statement: ((App.Drive::loadAnswer (cons (UorXCore.Bits::bytes "f") (cons (UorXCore.Bits::bytes "g") (nil Bytes)))) = (UorXCore.Bits::bytes "load: f\ng\n")),
+  statement: ((App.Drive::loadAnswer (cons (UorXBase.Bits::bytes "f") (cons (UorXBase.Bits::bytes "g") (nil Bytes)))) = (UorXBase.Bits::bytes "load: f\ng\n")),
   proof: reflexivity{}
 }
 
