@@ -147,7 +147,9 @@ export class Arena {
     const layout = layoutChannels(columns, unit, arena.next);
     arena.ensure(layout.byteLength);
     const channels = {};
-    for (const name of Object.keys(layout.channels)) channels[name] = arena.place(columns[name]);
+    // In layoutChannels' name order, not Object.keys' own: an object lists integer-like names ("1", a tuple field's)
+    // before every other.
+    for (const name of Object.keys(columns).sort()) channels[name] = arena.place(columns[name]);
     return { arena, channels };
   }
 }

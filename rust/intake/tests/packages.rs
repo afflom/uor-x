@@ -5,17 +5,22 @@
 //! function a test reaches has MIR (C4); and runs them with libtest's JSON output for the outcome cargo gives; the intake is
 //! lowered, and
 //!
+//! * every type the intake lays out has a column plan (`uorx_intake::columns`, C11) that covers rustc's layout of it
+//!   byte for byte, and the plan is the one committed in `tests/plans/<crate>.columns.json` (for the target it was
+//!   written for);
 //! * every register row a lowered construct reached must be lowered in the register (`rust/frontend/src/register.rs`)
 //!   by the function that lowered it, and every reached instance must have had MIR (the build fails otherwise);
 //! * the lowered package runs at width 1 on the lanes' reference runner (`tests/lanes.mjs`, over
 //!   `app/host/lanes/reference.mjs`, or the directory `UORX_LANES_HOST` names), and each entry point's outcome must
 //!   be the one `cargo test` gives. When no runner is present the run is skipped and says so.
 
+use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use serde_json::Value as Json;
+use uorx_intake::columns::{ColumnType, Decimal, Form, Leaf, Plans, TagEncoding};
 use uorx_intake::intake::{EntryKind, Intake};
 use uorx_intake::lower::{self, Reach};
 use uorx_intake::rule::ToJson;
@@ -33,9 +38,10 @@ struct Package {
     package: Option<&'static str>,
 }
 
-/// What cargo gives for one package: the intakes its test targets wrote, and libtest's outcome per test.
+/// What cargo gives for one package: the intakes its test targets wrote (each with its file), and libtest's outcome
+/// per test.
 struct Built {
-    intakes: Vec<Intake>,
+    intakes: Vec<(PathBuf, Intake)>,
     /// `<crate>::<test path>` to libtest's event (`ok`, `failed`).
     outcomes: BTreeMap<String, String>,
 }
@@ -93,10 +99,11 @@ fn build(p: &Package) -> Built {
 
     let mut intakes = Vec::new();
     for entry in std::fs::read_dir(&intakes_dir).expect("the intake directory") {
-        let bytes = std::fs::read(entry.expect("an intake").path()).expect("an intake file");
+        let path = entry.expect("an intake").path();
+        let bytes = std::fs::read(&path).expect("an intake file");
         let intake: Intake = serde_json::from_slice(&bytes).expect("an intake parses");
         if !intake.entries.is_empty() {
-            intakes.push(intake);
+            intakes.push((path, intake));
         }
     }
     Built { intakes, outcomes }
@@ -128,16 +135,47 @@ fn runner() -> Option<PathBuf> {
     dir.join("reference.mjs").exists().then_some(dir)
 }
 
+/// Every type of each intake has a column plan that covers rustc's layout of it exactly once under every variant
+/// selection, and the plan is the committed one, where the committed one was written for this target.
+fn plans(p: &Package, built: &Built) {
+    for (path, intake) in &built.intakes {
+        let plans = Plans::new(intake);
+        let tally =
+            plans.check().unwrap_or_else(|e| panic!("{} ({}): column plans:\n{}", p.name, intake.krate, e.join("\n")));
+        eprintln!("{} ({}): columns: {tally}", p.name, intake.krate);
+        let committed =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/plans").join(format!("{}.columns.json", intake.krate));
+        let write = format!("uorx-columns {} {}", path.display(), committed.display());
+        let kept = std::fs::read_to_string(&committed)
+            .unwrap_or_else(|e| panic!("{}: {e}; write it with {write}", committed.display()));
+        let doc: Json = serde_json::from_str(&kept).expect("a committed plan parses");
+        if doc["target"].as_str() != Some(intake.target.as_str()) {
+            eprintln!(
+                "{}: written for {}, not this target ({}); not compared",
+                committed.display(),
+                doc["target"],
+                intake.target
+            );
+            continue;
+        }
+        assert!(kept.trim_end() == plans.json(), "{} is stale; write it with {write}", committed.display());
+    }
+}
+
 fn check(p: Package) {
     let built = build(&p);
     assert!(!built.intakes.is_empty(), "{}: no test target wrote an intake", p.name);
-    for intake in &built.intakes {
+    plans(&p, &built);
+    for (_, intake) in &built.intakes {
         let lowered = lower::lower(intake);
         let failures = coverage_failures(&lowered.coverage);
         assert!(failures.is_empty(), "{} ({}): constructs not lowered:\n{}", p.name, intake.krate, failures.join("\n"));
 
         let Some(host) = runner() else {
-            eprintln!("{}: no lanes reference runner (app/host/lanes/reference.mjs); the width-1 run is skipped", p.name);
+            eprintln!(
+                "{}: no lanes reference runner (app/host/lanes/reference.mjs); the width-1 run is skipped",
+                p.name
+            );
             continue;
         };
         let work = Path::new(env!("CARGO_TARGET_TMPDIR")).join(p.name);
@@ -170,7 +208,10 @@ fn check(p: Package) {
             let cargo = built.outcomes.get(name).map(String::as_str);
             let cargo_passes = cargo == Some("ok");
             if passes != cargo_passes {
-                mismatches.push(format!("{name}: lanes {outcome} {} (should_panic {should_panic}), cargo {cargo:?}", e["detail"]));
+                mismatches.push(format!(
+                    "{name}: lanes {outcome} {} (should_panic {should_panic}), cargo {cargo:?}",
+                    e["detail"]
+                ));
             }
         }
         assert!(mismatches.is_empty(), "{}: outcomes differ from cargo test:\n{}", p.name, mismatches.join("\n"));
@@ -188,8 +229,50 @@ fn accept() {
     check(Package { name: "accept", dir: rust_dir().join("fixtures/inputs/accept"), package: None });
 }
 
-
 #[test]
 fn cases() {
     check(Package { name: "cases", dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/cases"), package: None });
+}
+
+/// The column plan's own package: one type of each shape the plan derives (tests/columns). Its types are only
+/// planned; the lowering's packages are the ones above.
+#[test]
+fn columns() {
+    let p =
+        Package { name: "columns", dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/columns"), package: None };
+    let built = build(&p);
+    assert!(!built.intakes.is_empty(), "{}: no test target wrote an intake", p.name);
+    let failed: Vec<&String> = built.outcomes.iter().filter(|(_, o)| *o != "ok").map(|(n, _)| n).collect();
+    assert!(failed.is_empty(), "{}: cargo test fails {failed:?}", p.name);
+    plans(&p, &built);
+    for (_, intake) in &built.intakes {
+        plans_as_rustc_lays_out(&Plans::new(intake));
+    }
+}
+
+/// The column package's types plan as rustc lays them out: a `bool` is one 1-bit column and a `char` the bits of
+/// its last value; `Ordering`'s tag holds its explicit discriminants, `Slot`'s is a niche of the bool inside shared by
+/// three variants; the union is one byte column with a view of each field; a reference to a slice is a variable
+/// column.
+fn plans_as_rustc_lays_out(plans: &Plans) {
+    let plan = |name: &str| &plans.types.get(name).unwrap_or_else(|| panic!("no plan of {name}")).1;
+    let fixed = |bits: u32| ColumnType::Fixed { bits: u64::from(bits) };
+    assert_eq!(plan("bool").columns["value"].ty, fixed(1));
+    assert_eq!(plan("char").columns["value"].ty, fixed(u32::BITS - (char::MAX as u32).leading_zeros()));
+    let ordering = &plan("std::cmp::Ordering").columns["tag"].from.leaf;
+    let raw = |o: Ordering| Decimal(u128::from(o as i8 as u8));
+    let direct = [Ordering::Less, Ordering::Equal, Ordering::Greater].map(raw).to_vec();
+    assert_eq!(*ordering, Leaf::Tag { signed: true, encoding: TagEncoding::Direct { values: direct }, variants: 3 });
+    let Leaf::Tag { encoding: TagEncoding::Niche { untagged: 0, first: 1, last: 3, .. }, variants: 4, .. } =
+        plan("Slot").columns["tag"].from.leaf
+    else {
+        panic!("Slot's tag is not a niche of its held bool: {:?}", plan("Slot").columns["tag"]);
+    };
+    let bits = plan("Bits");
+    assert_eq!((bits.form, bits.columns.len()), (Form::Union, 1));
+    let Leaf::Bytes { views } = &bits.columns["bytes"].from.leaf else { panic!("Bits is not a byte column") };
+    assert_eq!(views.keys().collect::<Vec<_>>(), ["bytes", "float", "word"]);
+    let slice = plan("&[Particle]");
+    assert_eq!(slice.form, Form::Sequence);
+    assert!(slice.columns.values().all(|c| c.ty == ColumnType::Variable { variable: true }));
 }

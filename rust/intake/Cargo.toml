@@ -23,3 +23,7 @@ path = "src/driver/main.rs"
 [[bin]]
 name = "uorx-lower"
 path = "src/bin/uorx-lower.rs"
+
+[[bin]]
+name = "uorx-columns"
+path = "src/bin/uorx-columns.rs"

@@ -1,0 +1,18 @@
+# One type of each shape the column plan (src/columns.rs, docs/completeness.md C11) derives from rustc's layout, each
+# reached by a #[test] so the intake records it: structs rustc reorders, enums with direct tags and explicit
+# discriminants (cmp::Ordering's and a repr(i16) enum's), niche-encoded enums (one variant's and a range of
+# variants'), nested options, arrays of structs, a union, slices, str, Box<[T]>, Vec, String, trait objects and a
+# record with an unsized tail.
+# tests/packages.rs plans its intake and holds the plan to rustc's layouts; tests/plans/columns_cases.columns.json is
+# the committed plan.
+[workspace]
+
+[package]
+name = "columns-cases"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+path = "src/lib.rs"

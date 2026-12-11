@@ -1,5 +1,5 @@
-// Shared by the block tests: content in the pattern of the official BLAKE3 test vectors, a repeatable shuffle, and
-// byte comparison.
+// Shared by the block tests: content in the pattern of the official BLAKE3 test vectors, a repeatable generator and
+// shuffle, and byte comparison.
 
 // The official vectors (BLAKE3 repository, test_vectors/test_vectors.json) hash inputs whose byte i is i mod 251.
 export const VECTOR_PATTERN = 251;
@@ -17,12 +17,20 @@ const MODULUS = 2n ** 64n;
 const MULTIPLIER = 6364136223846793005n;
 const INCREMENT = 1442695040888963407n;
 
+/** The generator's draws from `seed`: each call gives its next 64-bit state, a BigInt. */
+export function generator(seed) {
+  let state = BigInt(seed);
+  return () => {
+    state = (state * MULTIPLIER + INCREMENT) % MODULUS;
+    return state;
+  };
+}
+
 export function shuffled(items, seed) {
   const out = items.slice();
-  let state = BigInt(seed);
+  const next = generator(seed);
   for (let i = out.length - 1; i > 0; i--) {
-    state = (state * MULTIPLIER + INCREMENT) % MODULUS;
-    const j = Number(state % BigInt(i + 1));
+    const j = Number(next() % BigInt(i + 1));
     [out[i], out[j]] = [out[j], out[i]];
   }
   return out;

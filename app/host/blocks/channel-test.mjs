@@ -34,6 +34,10 @@ const columns = {
   wide: column({ bits: 200 }, [(1n << 199n) | 5n]),
   words: column({ variable: true }, ["", "lane", "", "κ"]),
   nothing: column({ variable: true }, []),
+  // A tuple's fields' names, as a column plan gives them: an object lists the integer-like "1" before "0.x", which
+  // sorts first.
+  "0.x": column({ bits: 8 }, [5]),
+  1: column({ bits: 8 }, [3, 4]),
 };
 const expected = manifestOf(columns).kappa;
 const parts = (channels) => Object.entries(channels).flatMap(([name, c]) => (c.ends ? [[`${name}.ends`, c.ends], [`${name}.data`, c.data]] : [[name, c]]));

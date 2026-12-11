@@ -71,6 +71,7 @@ impl<'tcx> Collector<'tcx> {
         }
         ix::Intake {
             krate,
+            target: self.tcx.sess.opts.target_triple.tuple().to_string(),
             pointer_bytes: self.machine.pointer_width.bytes() as u64,
             little_endian: matches!(self.machine.endian, Endian::Little),
             checks,
@@ -600,6 +601,7 @@ impl<'tcx> Collector<'tcx> {
             },
             RigidTy::Slice(elem) => ix::TypeKind::Slice { elem: self.ty(elem) },
             RigidTy::Str => ix::TypeKind::Str,
+            RigidTy::Pat(base, _) => ix::TypeKind::Pattern { base: self.ty(base) },
             RigidTy::Dynamic(..) => ix::TypeKind::Dynamic,
             RigidTy::Never => ix::TypeKind::Never,
             RigidTy::Foreign(_) => ix::TypeKind::Foreign,

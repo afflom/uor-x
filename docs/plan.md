@@ -43,7 +43,7 @@ So a compiler from a package to SIMD is new. That compiler is the product.
 
 ## The pipeline
 
-1. **Intake (carries over).** For Rust, rustc's own output: MIR dumps, rustc's layouts (`rust/frontend/src/layouts.rs`, `mir/layout.rs`), the cargo graph (`graph.rs`), canonical paths (`mir/paths.rs`). For JS and TS, the TypeScript compiler's output (`js/frontend/front.mjs`). For both, the manifest readers (`app/src/App/Read`). uor-x reads what the toolchains produce and models no language by hand.
+1. **Intake (carries over).** For Rust, rustc's own output: MIR dumps, rustc's layouts (`rust/frontend/src/layouts.rs`, `mir/layout.rs`; in the intake, rustc_public's `LayoutShape` per type, `rust/intake/src/intake.rs`, from which `rust/intake/src/columns.rs` derives the column layout), the cargo graph (`graph.rs`), canonical paths (`mir/paths.rs`). For JS and TS, the TypeScript compiler's output (`js/frontend/front.mjs`). For both, the manifest readers (`app/src/App/Read`). uor-x reads what the toolchains produce and models no language by hand.
 2. **Lane rules (new).** One closed rule language, modelled whole in LexLean, with a total semantics over
    an abstract lane count. Each construct a package uses lowers to it:
    * control flow becomes predicates: if-conversion, and masked loops whose tails are predicated like any

@@ -28,6 +28,8 @@ pub type BlockId = usize;
 pub struct Intake {
     /// The crate rustc compiled.
     pub krate: String,
+    /// The target tuple rustc compiled for (`x86_64-unknown-linux-gnu`): the layouts below are this target's.
+    pub target: String,
     /// The target's pointer size in bytes (`MachineInfo::target_pointer_width`).
     pub pointer_bytes: u64,
     /// Whether the target is little-endian (`MachineInfo::target_endianness`).
@@ -396,6 +398,9 @@ pub enum TypeKind {
     Array { elem: TypeId, len: u64 },
     Slice { elem: TypeId },
     Str,
+    /// A pattern type (`(*const T) is !null`, `u32 is 1..`): its base type, the values its own layout's valid range
+    /// keeps.
+    Pattern { base: TypeId },
     Dynamic,
     Never,
     Foreign,
@@ -415,7 +420,8 @@ pub struct Variant {
     pub name: String,
     /// The variant's field names, in declaration order (a tuple variant's are `0`, `1`, ...).
     pub field_names: Vec<String>,
-    /// The variant's discriminant value (`AdtDef::discriminant_for_variant`).
+    /// The variant's discriminant value (`AdtDef::discriminant_for_variant`): its bits at the width of the enum's
+    /// discriminant type (`Ordering::Less`, `-1i8`, is 255). A direct tag holds it at the tag's width.
     pub discriminant: u128,
     pub fields: Vec<TypeId>,
 }
