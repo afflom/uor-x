@@ -9,7 +9,7 @@ Every constructor of every inductive type of lanes is a row. Its semantics is th
 | `lanes/src/Lane.lex.tex` | `4de9207f18cdc14a2c2d4a9d3f9a3af2dfe9b2c9194f5d61b48d3845ecc4bcab` |
 | `lanes/src/Ops.lex.tex` | `3c277ab1adb850961d17d36e83af632d4d68837813e3574297518be11a830270` |
 | `lanes/src/Rule.lex.tex` | `b0bb66c158c500ce2d89634d2f0f48444c9e3896b8d8bff4b182c40c9e2f195c` |
-| `lanes/src/Run.lex.tex` | `276b3cd2e6cfd66fb9d7655da40156313dff97261488d94ec68a23ed9b3b0c78` |
+| `lanes/src/Run.lex.tex` | `b18a943db9770d2c9337453e5fbca9821ca2be7d79912cae699bd70460243fa3` |
 | uor-foundation 0.5.2, `src/enums.rs (enum PrimitiveOp)` | `729dfd0af92185cd4140e09232accd62860f1e5d163a72c34aba9ee7af9cf423` |
 
 138 rows from 19 types. Prism's seven operators are all realised; of uor-foundation's 18 PrimitiveOps, all are realised.

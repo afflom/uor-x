@@ -337,15 +337,15 @@ definition{
 
 definition{
   name: pairsOf,
-  parameters: [combine : Combine, carry : Bool, pending : (Option Rule::Cell), cells : (List Rule::Cell)],
+  parameters: [combine : Combine, carry : Bool, pending : (List Rule::Cell), cells : (List Rule::Cell)],
   result: (List Work),
   body: (match cells
     | List.nil => (match pending
-      | Option.none => (nil Work)
-      | Option.some a => (if carry then (cons (ctor Work.cell a) (nil Work)) else (nil Work)))
+      | List.nil => (nil Work)
+      | List.cons a others => (if carry then (cons (ctor Work.cell a) (nil Work)) else (nil Work)))
     | List.cons head rest => (match pending
-      | Option.none => (pairsOf combine carry (ctor Option.some [Rule::Cell] head) rest)
-      | Option.some a => (cons (ctor Work.pair combine a head) (pairsOf combine carry (ctor Option.none [Rule::Cell]) rest)))),
+      | List.nil => (pairsOf combine carry (cons head (nil Rule::Cell)) rest)
+      | List.cons a others => (cons (ctor Work.pair combine a head) (pairsOf combine carry (nil Rule::Cell) rest)))),
   recursive_argument: cells
 }
 
@@ -353,7 +353,7 @@ definition{
   name: level,
   parameters: [channels : (List (List Rule::Cell)), extra : Nat, combine : Combine, carry : Bool, cells : (List Rule::Cell)],
   result: (List Rule::Cell),
-  body: (cellsOf (stripAt channels (noStatics) (noBlocks) extra (pairsOf combine carry (ctor Option.none [Rule::Cell]) cells)))
+  body: (cellsOf (stripAt channels (noStatics) (noBlocks) extra (pairsOf combine carry (nil Rule::Cell) cells)))
 }
 
 definition{
@@ -1221,6 +1221,282 @@ theorem{
   parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), blocks : (List Rule::Block), at : Nat, state : Rule::State, outcome : Rule::Outcome],
   statement: ((performOne channels statics blocks (ctor Work.lane at (Lane::withStatus state (ctor Rule::Status.done outcome)))) = (ctor Work.lane at (Lane::withStatus state (ctor Rule::Status.done outcome)))),
   proof: simplify{definitions: [doneIsSettled, falseAnd, finishOne, performOne, sweepKeepsSettled]},
+  axioms: [propext]
+}
+
+definition{
+  name: doubled,
+  parameters: [count : Nat],
+  result: Nat,
+  body: (match count
+    | Nat.zero => 0
+    | Nat.succ fewer => (((doubled fewer) + 1) + 1)),
+  recursive_argument: count
+}
+
+definition{
+  name: breadth,
+  parameters: [depth : Nat],
+  result: Nat,
+  body: (match depth
+    | Nat.zero => 1
+    | Nat.succ fewer => (doubled (breadth fewer))),
+  recursive_argument: depth
+}
+
+definition{
+  name: takeCells,
+  parameters: [count : Nat, cells : (List Rule::Cell)],
+  result: (List Rule::Cell),
+  body: (match count
+    | Nat.zero => (nil Rule::Cell)
+    | Nat.succ fewer => (match cells
+      | List.nil => (nil Rule::Cell)
+      | List.cons head rest => (cons head (takeCells fewer rest)))),
+  recursive_argument: count
+}
+
+definition{
+  name: dropCells,
+  parameters: [count : Nat, cells : (List Rule::Cell)],
+  result: (List Rule::Cell),
+  body: (match count
+    | Nat.zero => cells
+    | Nat.succ fewer => (match cells
+      | List.nil => (nil Rule::Cell)
+      | List.cons head rest => (dropCells fewer rest))),
+  recursive_argument: count
+}
+
+definition{
+  name: pairCells,
+  parameters: [combine : Combine, held : (List Rule::Cell), cells : (List Rule::Cell)],
+  result: (List Rule::Cell),
+  body: (match cells
+    | List.nil => (match held
+      | List.nil => (nil Rule::Cell)
+      | List.cons a others => (cons a (nil Rule::Cell)))
+    | List.cons head rest => (match held
+      | List.nil => (pairCells combine (cons head (nil Rule::Cell)) rest)
+      | List.cons a others => (cons (combineCells combine a head) (pairCells combine (nil Rule::Cell) rest)))),
+  recursive_argument: cells
+}
+
+definition{
+  name: merge,
+  parameters: [combine : Combine, left : (Option Rule::Cell), right : (Option Rule::Cell)],
+  result: (Option Rule::Cell),
+  body: (match left
+    | Option.none => right
+    | Option.some a => (match right
+      | Option.none => left
+      | Option.some b => (ctor Option.some [Rule::Cell] (combineCells combine a b))))
+}
+
+definition{
+  name: tree,
+  parameters: [combine : Combine, depth : Nat, cells : (List Rule::Cell)],
+  result: (Option Rule::Cell),
+  body: (match depth
+    | Nat.zero => (match cells
+      | List.nil => (ctor Option.none [Rule::Cell])
+      | List.cons head rest => (ctor Option.some [Rule::Cell] head))
+    | Nat.succ fewer => (merge combine (tree combine fewer (takeCells (breadth fewer) cells)) (tree combine fewer (dropCells (breadth fewer) cells)))),
+  recursive_argument: depth
+}
+
+theorem{
+  name: takeNil,
+  parameters: [count : Nat],
+  statement: ((takeCells count (nil Rule::Cell)) = (nil Rule::Cell)),
+  proof: cases{
+    branches: [
+      {proof: simplify{definitions: [takeCells]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [takeCells]}, binders: [fewer], constructor: succ}
+    ],
+    scrutinee: count
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: dropNil,
+  parameters: [count : Nat],
+  statement: ((dropCells count (nil Rule::Cell)) = (nil Rule::Cell)),
+  proof: cases{
+    branches: [
+      {proof: simplify{definitions: [dropCells]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [dropCells]}, binders: [fewer], constructor: succ}
+    ],
+    scrutinee: count
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: pairsOfNil,
+  parameters: [combine : Combine],
+  statement: ((pairsOf combine true (nil Rule::Cell) (nil Rule::Cell)) = (nil Work)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: pairsOfEnd,
+  parameters: [combine : Combine, a : Rule::Cell, others : (List Rule::Cell)],
+  statement: ((pairsOf combine true (cons a others) (nil Rule::Cell)) = (cons (ctor Work.cell a) (nil Work))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: performPair,
+  parameters: [channels : (List (List Rule::Cell)), combine : Combine, a : Rule::Cell, b : Rule::Cell],
+  statement: ((performOne channels (noStatics) (noBlocks) (ctor Work.pair combine a b)) = (ctor Work.cell (combineCells combine a b))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: performCell,
+  parameters: [channels : (List (List Rule::Cell)), a : Rule::Cell],
+  statement: ((performOne channels (noStatics) (noBlocks) (ctor Work.cell a)) = (ctor Work.cell a)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: pairsPerformed,
+  parameters: [channels : (List (List Rule::Cell)), combine : Combine, held : (List Rule::Cell), cells : (List Rule::Cell)],
+  statement: ((cellsOf (performAll channels (noStatics) (noBlocks) (pairsOf combine true held cells))) = (pairCells combine held cells)),
+  proof: induction{
+    branches: [
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [cellsOf, pairCells, pairsOfNil, performAllNil]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [cellOf, cellsOf, join, keep, pairCells, pairsOfEnd, performAllCons, performAllNil, performCell]}, binders: [a, others], constructor: cons}
+    ],
+    scrutinee: held
+  }, binders: [], constructor: nil},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [hypothesis, pairCells, pairsOf]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [cellOf, cellsOf, hypothesis, join, keep, pairCells, pairsOf, performAllCons, performPair]}, binders: [a, others], constructor: cons}
+    ],
+    scrutinee: held
+  }, binders: [head, rest, hypothesis], constructor: cons}
+    ],
+    generalizing: [held],
+    scrutinee: cells
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: levelIsPairs,
+  parameters: [channels : (List (List Rule::Cell)), extra : Nat, combine : Combine, cells : (List Rule::Cell)],
+  statement: ((level channels extra combine true cells) = (pairCells combine (nil Rule::Cell) cells)),
+  proof: simplify{definitions: [level, pairsPerformed, stripAtIsPerform]},
+  axioms: [propext]
+}
+
+theorem{
+  name: takePairs,
+  parameters: [combine : Combine, count : Nat, cells : (List Rule::Cell)],
+  statement: ((takeCells count (pairCells combine (nil Rule::Cell) cells)) = (pairCells combine (nil Rule::Cell) (takeCells (doubled count) cells))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [doubled, pairCells, takeCells]}, binders: [], constructor: zero},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [doubled, pairCells, takeCells]}, binders: [], constructor: nil},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [doubled, pairCells, takeCells, takeNil]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [doubled, hypothesis, pairCells, takeCells]}, binders: [second_, more], constructor: cons}
+    ],
+    scrutinee: rest
+  }, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: count
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: dropPairs,
+  parameters: [combine : Combine, count : Nat, cells : (List Rule::Cell)],
+  statement: ((dropCells count (pairCells combine (nil Rule::Cell) cells)) = (pairCells combine (nil Rule::Cell) (dropCells (doubled count) cells))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [doubled, dropCells]}, binders: [], constructor: zero},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [doubled, dropCells, pairCells]}, binders: [], constructor: nil},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [doubled, dropCells, dropNil, pairCells]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [doubled, dropCells, hypothesis, pairCells]}, binders: [second_, more], constructor: cons}
+    ],
+    scrutinee: rest
+  }, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: count
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: treePairs,
+  parameters: [combine : Combine, depth : Nat, cells : (List Rule::Cell)],
+  statement: ((tree combine depth (pairCells combine (nil Rule::Cell) cells)) = (tree combine (depth + 1) cells)),
+  proof: induction{
+    branches: [
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [breadth, dropCells, merge, pairCells, takeCells, tree]}, binders: [], constructor: nil},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [breadth, dropCells, merge, pairCells, takeCells, tree]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [breadth, dropCells, merge, pairCells, takeCells, tree]}, binders: [second_, more], constructor: cons}
+    ],
+    scrutinee: rest
+  }, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }, binders: [], constructor: zero},
+      {proof: simplify{definitions: [breadth, dropPairs, hypothesis, takePairs, tree]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: depth
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: reducedTree,
+  parameters: [channels : (List (List Rule::Cell)), extra : Nat, combine : Combine, depth : Nat, cells : (List Rule::Cell)],
+  statement: ((tree combine 0 (reduceLevels channels extra combine depth cells)) = (tree combine depth cells)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [reduceLevels]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [hypothesis, levelIsPairs, reduceLevels, treePairs]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: depth
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: treeColumnIsTree,
+  parameters: [channels : (List (List Rule::Cell)), extra : Nat, combine : Combine, cells : (List Rule::Cell)],
+  statement: ((tree combine 0 (treeColumn channels extra combine cells)) = (tree combine (height (Lane::cellCount cells)) cells)),
+  proof: simplify{definitions: [reducedTree, treeColumn]},
   axioms: [propext]
 }
 
