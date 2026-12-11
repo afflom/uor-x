@@ -146,6 +146,20 @@ impl<'a> Run<'a> {
         }
     }
 
+    // `read`: the column at the element index modulo its length (a one-element column broadcasts); an empty column
+    // reads zero.
+    fn read(&self, name: &str, ty: Ty, start: usize, count: usize) -> Result<Lanes, String> {
+        let column = self.column(name)?;
+        let len = column.len();
+        Ok(if len == 0 {
+            Lanes::filled(ty.storage(), count, &Nat::zero())
+        } else if start + count <= len {
+            column.slice(start, count)
+        } else {
+            column.gather(&(start..start + count).map(|i| i % len).collect::<Vec<_>>())
+        })
+    }
+
     fn column(&self, name: &str) -> Result<&Lanes, String> {
         self.columns.get(name).ok_or_else(|| format!("column {name} is read before it is defined"))
     }
@@ -164,24 +178,13 @@ impl<'a> Run<'a> {
                 let indices = Lanes::W64((start..start + count).map(|i| i as u64).collect());
                 if e.ty == index { indices } else { ops::convert(index, e.ty, &indices) }
             }
-            // The column at the element index modulo its length (a one-element column broadcasts); an empty
-            // column reads zero.
-            Kind::Read(name) => {
-                let column = self.column(name)?;
-                let len = column.len();
-                if len == 0 {
-                    Lanes::filled(e.ty.storage(), count, &Nat::zero())
-                } else if start + count <= len {
-                    column.slice(start, count)
-                } else {
-                    column.gather(&(start..start + count).map(|i| i % len).collect::<Vec<_>>())
-                }
-            }
+            Kind::Read(name) => self.read(name, e.ty, start, count)?,
             Kind::ReadAt(name, map) => {
                 let column = self.column(name)?;
                 let len = column.len();
+                // A column with no elements reads zero, as `read` does.
                 if len == 0 {
-                    return Err(format!("readAt of {name}, which has no elements"));
+                    return Ok(Lanes::filled(e.ty.storage(), count, &Nat::zero()));
                 }
                 let m = len as u64;
                 let indices: Vec<usize> = match map {
@@ -192,6 +195,10 @@ impl<'a> Run<'a> {
                     IndexMap::Rotate { by } => {
                         let b = by.modulo(m);
                         (start..start + count).map(|i| ((i as u64 % m + b) % m) as usize).collect()
+                    }
+                    IndexMap::Gather { indices } => {
+                        let ty = self.rule.columns[indices];
+                        ops::indices_modulo(&self.read(indices, ty, start, count)?, len)
                     }
                 };
                 column.gather(&indices)

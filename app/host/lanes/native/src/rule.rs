@@ -61,11 +61,14 @@ impl Op {
     }
 }
 
-// An index map for readAt: the element at (scale * i + offset) or (i + by), modulo the column's length.
+// An index map for readAt: the element at (scale * i + offset), (i + by), or the index another column holds, each
+// modulo the column's length.
 #[derive(Clone, Debug)]
 pub enum IndexMap {
     Affine { scale: Integer, offset: Integer },
     Rotate { by: Integer },
+    // The index is the word the `indices` column holds at the element index (read as `read` reads it).
+    Gather { indices: String },
 }
 
 #[derive(Clone, Debug)]
@@ -211,6 +214,11 @@ fn decode_expr(json: &Json, columns: &HashMap<String, Ty>) -> Result<Expr, Strin
             let map = match map_kind {
                 "affine" => IndexMap::Affine { scale: m.field("scale")?.integer()?, offset: m.field("offset")?.integer()? },
                 "rotate" => IndexMap::Rotate { by: m.field("by")?.integer()? },
+                "gather" => {
+                    let indices = m.field("column")?.as_str()?.to_string();
+                    column_type(&indices)?;
+                    IndexMap::Gather { indices }
+                }
                 _ => return Err(format!("unknown index map {map_kind:?}")),
             };
             Expr { ty: column_type(&column)?, kind: Kind::ReadAt(column, map) }

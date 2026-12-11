@@ -168,8 +168,10 @@ impl Lanes {
     pub fn slice(&self, from: usize, count: usize) -> Lanes {
         map_word!(self, v => v[from..from + count].to_vec(), limbs, w => w[from * limbs..(from + count) * *limbs].to_vec())
     }
+    // The elements at `indices`, each below the length. Machine words go through the multiversioned gather loop
+    // (AVX-512's vpgather where the CPU has it).
     pub fn gather(&self, indices: &[usize]) -> Lanes {
-        map_word!(self, v => indices.iter().map(|&i| v[i]).collect(), limbs, w => indices.iter().flat_map(|&i| w[i * *limbs..(i + 1) * *limbs].iter().copied()).collect())
+        map_word!(self, v => crate::machine::gather(v, indices), limbs, w => indices.iter().flat_map(|&i| w[i * *limbs..(i + 1) * *limbs].iter().copied()).collect())
     }
     pub fn append(&mut self, other: &Lanes) {
         match (self, other) {

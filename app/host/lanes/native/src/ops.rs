@@ -348,3 +348,13 @@ pub fn convert(from: Ty, to: Ty, a: &Lanes) -> Lanes {
         }
     }
 }
+
+// Index words taken modulo a column's length (a gather's indices): the word read as an unsigned number of any width.
+pub fn indices_modulo(words: &Lanes, len: usize) -> Vec<usize> {
+    let m = len as u64;
+    #[inline(always)]
+    fn go<W: Word>(v: &[W], m: u64) -> Vec<usize> {
+        lanes1(v, |x| (Into::<u64>::into(x) % m) as usize)
+    }
+    each_word!(words, v => go(v, m), limbs, w => w.chunks(*limbs).map(|l| (Nat::from_limbs(l.to_vec()).rem_u64(m)) as usize).collect())
+}

@@ -214,6 +214,47 @@ multiversion!(lanes1 = map1<A>(a: &[A], f: impl Fn(A) -> O) -> Vec<O>);
 multiversion!(lanes2 = map2<A, B>(a: &[A], b: &[B], f: impl Fn(A, B) -> O) -> Vec<O>);
 multiversion!(lanes3 = map3<A, B, C>(a: &[A], b: &[B], c: &[C], f: impl Fn(A, B, C) -> O) -> Vec<O>);
 
+// out[j] = column[indices[j]]. The bounds are checked once for the whole strip, so the loop body is a bare indexed
+// load, which LLVM turns into vector gathers (vpgatherqd / vpgatherqq on AVX-512).
+#[inline(always)]
+fn gather_loop<W: Copy + Default>(column: &[W], indices: &[usize]) -> Vec<W> {
+    let mut out = vec![W::default(); indices.len()];
+    for (o, &i) in out.iter_mut().zip(indices) {
+        // SAFETY: every index was checked against the column's length below.
+        *o = unsafe { *column.get_unchecked(i) };
+    }
+    out
+}
+
+pub fn gather<W: Copy + Default>(column: &[W], indices: &[usize]) -> Vec<W> {
+    assert!(indices.iter().all(|&i| i < column.len()), "a gather index is past its column");
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "avx512f,avx512bw")]
+    fn avx512<W: Copy + Default>(column: &[W], indices: &[usize]) -> Vec<W> {
+        gather_loop(column, indices)
+    }
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "avx2")]
+    fn avx2<W: Copy + Default>(column: &[W], indices: &[usize]) -> Vec<W> {
+        gather_loop(column, indices)
+    }
+    #[cfg(target_arch = "aarch64")]
+    #[target_feature(enable = "sve")]
+    fn sve<W: Copy + Default>(column: &[W], indices: &[usize]) -> Vec<W> {
+        gather_loop(column, indices)
+    }
+    match level() {
+        // SAFETY: each arm runs only when its features were detected.
+        #[cfg(target_arch = "x86_64")]
+        Level::Avx512 => unsafe { avx512(column, indices) },
+        #[cfg(target_arch = "x86_64")]
+        Level::Avx2 => unsafe { avx2(column, indices) },
+        #[cfg(target_arch = "aarch64")]
+        Level::Sve => unsafe { sve(column, indices) },
+        Level::Base => gather_loop(column, indices),
+    }
+}
+
 // The mask of a type's bits within its word, and the word bits above them.
 #[inline(always)]
 fn low<W: Word>(bits: u32) -> (W, u32) {

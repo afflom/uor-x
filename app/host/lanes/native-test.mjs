@@ -210,9 +210,20 @@ test("readAt, table, select, lane and narrow operands agree at every width", asy
     // A narrower word read as a wider type: its bits zero-extended.
     assign("narrowRead", w, "x", bin("add", w, read("x"), read("short"))),
     scan("prefix", "add", h, "x", read("short")),
+    // gather: the index is the word another column holds at the element index (read modulo its length), modulo the
+    // target's length; indices of any width, a target of any storage.
+    assign("gathered", x, "x", { readAt: { column: "x", map: { gather: { column: "w" } } } }),
+    assign("gatheredWide", w, "x", { readAt: { column: "w", map: { gather: { column: "x" } } } }),
+    assign("gatheredFloat", h, "x", { readAt: { column: "h", map: { gather: { column: "idx" } } } }),
+    assign("gatheredByWide", int(8), "x", { readAt: { column: "small", map: { gather: { column: "big" } } } }),
+    assign("gatheredEmpty", x, "x", { readAt: { column: "none", map: { gather: { column: "x" } } } }),
+    assign("gatheredByEmpty", x, "x", { readAt: { column: "x", map: { gather: { column: "none" } } } }),
   ];
   const rule = {
-    inputs: [{ column: "x", type: x }, { column: "w", type: w }, { column: "h", type: h }],
+    inputs: [
+      { column: "x", type: x }, { column: "w", type: w }, { column: "h", type: h }, { column: "idx", type: int(5) },
+      { column: "small", type: int(8) }, { column: "big", type: int(130) }, { column: "none", type: x },
+    ],
     outputs: columnsOf(body),
     body,
   };
@@ -221,6 +232,10 @@ test("readAt, table, select, lane and narrow operands agree at every width", asy
       ["x", columnBytes(x, intValues(x, n, 7))],
       ["w", columnBytes(w, intValues(w, n + 3, 8))],
       ["h", columnBytes(h, floatValues(h, 11, 9, true))],
+      ["idx", columnBytes(int(5), intValues(int(5), 13, 10))],
+      ["small", columnBytes(int(8), intValues(int(8), 19, 11))],
+      ["big", columnBytes(int(130), intValues(int(130), 23, 12))],
+      ["none", new Uint8Array()],
     ]);
     await everyWidth(rule, operands, `index n=${n}`);
   }
@@ -323,6 +338,11 @@ test("hand-checked corner values", async () => {
   await expect("u65 pred", [["a", int(65), [0n, 1n << 64n]]], un("pred", int(65), a), int(65), [(1n << 65n) - 1n, (1n << 64n) - 1n]);
   await expect("f32 succ pred", [["a", f32, [0x7f7fffffn, 0n]]], { table: { selector: { lane: { type: int(8) } }, candidates: [un("succ", f32, a), un("pred", f32, a)] } }, f32, [0x7f800000n, 0xffffffffn]);
   await expect("boolean succ", [["a", BOOLEAN, [0n, 1n]]], un("succ", BOOLEAN, a), BOOLEAN, [1n, 0n]);
+  // gather: indices [4, 0, 7, 2, 1] into [10, 20, 30]: 4 mod 3 = 1, 7 mod 3 = 1; the indices column (length 5)
+  // repeats for elements past its end; an empty target reads zero.
+  await expect("gather", [["a", int(8), [10n, 20n, 30n, 40n, 50n, 60n, 70n]], ["i", int(8), [4n, 0n, 7n, 2n, 1n]], ["t", int(16), [10n, 20n, 30n]], ["e", int(16), []]],
+    bin("add", int(16), { readAt: { column: "t", map: { gather: { column: "i" } } } }, { readAt: { column: "e", map: { gather: { column: "i" } } } }), int(16), [20n, 10n, 20n, 30n, 20n, 20n, 10n]);
+  await expect("gather by u130", [["a", int(8), [0n, 0n]], ["i", int(130), [(1n << 129n) + 1n, 5n]], ["t", int(65), [1n << 64n, 3n, 9n]]], { readAt: { column: "t", map: { gather: { column: "i" } } } }, int(65), [1n << 64n, 9n]);
   // Bit reordering.
   await expect("u32 swapBytes", [["a", int(32), [0x12345678n]]], un("swapBytes", int(32), a), int(32), [0x78563412n]);
   await expect("u24 swapBytes", [["a", int(24), [0x123456n]]], un("swapBytes", int(24), a), int(24), [0x563412n]);

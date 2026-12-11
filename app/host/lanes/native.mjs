@@ -127,6 +127,8 @@ export async function openNative() {
 
   return {
     name: "native",
+    // readAt's gather index map runs natively (vector gathers where the ISA has them), so execute.mjs passes it through.
+    gather: true,
     vectorBytes,
     source,
     l1dBytes: width.l1dBytes,
