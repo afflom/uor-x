@@ -70,6 +70,7 @@ read is refused with `refused: this uor-x holo does not read a <language> progra
 | --- | --- |
 | `App.Read.Json`, `App.Read.Toml`, `App.Read.Yaml` | JSON (and lenient JSONC), TOML and the YAML subset lock files use |
 | `App.Read.Cargo`, `App.Read.Npm`, `App.Read.Yarn`, `App.Read.Pnpm`, `App.Read.Tsconfig` | manifests and lock files to a `Structure` |
+| `App.Read.Index` | a balanced search tree over byte keys (`prim compare_bytes`), built once by a stable bottom-up merge sort, which every lock reader resolves its dependencies in |
 | `App.Model` | a unit (`Source`) and the structure its manifests and program give, with every manifest that does not parse (`reading`) |
 | `App.Bodies` | the library bodies a session holds, lowered, by path (a body sent again is decoded for its path and not lowered again) |
 | `App.Container` | the unit container: its records, `prepare` and `unitOf`; a load reply (`reply`) and the unit it grows (`grown`) |
@@ -96,6 +97,11 @@ have named are not listed. Each format is read by a LexLean model of its own gra
 | `package.json`, `package-lock.json` | `App.Read.Json`, `App.Read.Npm` | RFC 8259. Lock files v2 and v3 by their `packages` map; v1 by its `dependencies` tree, each entry at `node_modules/<name>` under its parent's path, its `requires` its dependencies, which resolve as Node resolves them, from the entry's own `node_modules` up. |
 | `yarn.lock` | `App.Read.Yarn` | yarn 1's lock file grammar as its parser (`src/lockfile/parse.js`) reads it: `#` comments, two-space indentation levels, quoted strings (JSON's), numbers, `true`/`false`, bare words, and an entry's keys joined by `,`, kept as one key `a, b` as yarn 2 writes it. A file that grammar refuses is read as YAML, as yarn 1 itself falls back, which reads yarn 2 and later's lock files. An entry's packages are its specs (`name@range`), a dependency resolves to the entry naming `name@range` or `name@npm:range`, and the root workspace (`@workspace:.`) and `__metadata` are not packages: the root is `package.json`. |
 | `pnpm-lock.yaml` | `App.Read.Yaml`, `App.Read.Pnpm` | pnpm's lock file formats 5.x, 6.0 and 9.0 (pnpm/spec, `lockfile/`): `/name/version_peers` keys before 6.0, `/name@version(peers)` in 6.0, and `name@version` with `snapshots` in 9.0. A dependency resolves to the first key of `/name/ref`, `/name@ref`, `name@ref` and `ref`; `link:` references are workspace links, not packages. |
+
+Every reader resolves a dependency by key in one `App.Read.Index` tree built from the lock's keys (a sort, then a
+tree built from the sorted keys, the first entry of a key kept), so reading a lock of n entries takes O(n log n)
+key comparisons, not one scan of the lock per dependency. A Cargo.toml's licence is found the same way, by
+`name version`.
 
 `App.Read.Yaml` reads the YAML 1.2 that pnpm and yarn write (js-yaml's block output): block mappings by
 indentation (spaces only, YAML 1.2 6.1), block sequences of scalars (also at their key's indentation), plain,

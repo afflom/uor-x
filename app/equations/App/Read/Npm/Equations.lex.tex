@@ -5,12 +5,13 @@
 \importmodule{UorXCore.Bits}
 \importmodule{UorXCore.Structure}
 \importmodule{App.Read.Json}
+\importmodule{App.Read.Index}
 \title{-}
 \begin{semanticmodule}
 theorem{
   name: resolves_nested_before_hoisted,
   parameters: [],
-  statement: ((App.Read.Npm::resolve (cons (0x, (ctor App.Read.Json::Json.null)) (cons ((UorXCore.Bits::bytes "node_modules/a"), (ctor App.Read.Json::Json.null)) (cons ((UorXCore.Bits::bytes "node_modules/b"), (ctor App.Read.Json::Json.null)) (cons ((UorXCore.Bits::bytes "node_modules/a/node_modules/b"), (ctor App.Read.Json::Json.null)) (nil (Bytes * App.Read.Json::Json)))))) (UorXCore.Bits::bytes "node_modules/a") (cons (UorXCore.Bits::bytes "b") (nil Bytes))) = (cons 3 (nil Nat))),
+  statement: ((App.Read.Npm::resolve (App.Read.Index::indexed (App.Read.Index::numbered (cons (0x, (ctor App.Read.Json::Json.null)) (cons ((UorXCore.Bits::bytes "node_modules/a"), (ctor App.Read.Json::Json.null)) (cons ((UorXCore.Bits::bytes "node_modules/b"), (ctor App.Read.Json::Json.null)) (cons ((UorXCore.Bits::bytes "node_modules/a/node_modules/b"), (ctor App.Read.Json::Json.null)) (nil (Bytes * App.Read.Json::Json)))))) 0)) (UorXCore.Bits::bytes "node_modules/a") (cons (UorXCore.Bits::bytes "b") (nil Bytes))) = (cons 3 (nil Nat))),
   proof: reflexivity{}
 }
 

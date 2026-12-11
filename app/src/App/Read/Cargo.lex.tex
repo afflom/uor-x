@@ -6,6 +6,7 @@
 \importmodule{UorXCore.Structure}
 \importmodule{App.Read.Json}
 \importmodule{App.Read.Toml}
+\importmodule{App.Read.Index}
 \title{-}
 \begin{semanticmodule}
 structure{
@@ -77,33 +78,39 @@ definition{
 }
 
 definition{
-  name: matches,
-  parameters: [package : Locked, reference : Bytes],
-  result: Bool,
-  body: ((UorXFacets.Facets.Text::same (project package name) (depName reference)) && (((prim length (depVersion reference) : Nat) =? 0) || (UorXFacets.Facets.Text::same (project package version) (depVersion reference)))),
-  axioms: [Quot.sound, propext]
+  name: pinned,
+  parameters: [name : Bytes, version : Bytes],
+  result: Bytes,
+  body: (UorXFacets.Facets.Text::join (cons name (cons (UorXCore.Bits::bytes " ") (cons version (nil Bytes)))))
 }
 
 definition{
-  name: indexOf,
-  parameters: [packages : (List Locked), reference : Bytes, index : Nat],
+  name: lockedKeys,
+  parameters: [items : (List Locked), at : Nat],
+  result: (List App.Read.Index::Keyed),
+  body: (match items
+    | List.nil => (nil App.Read.Index::Keyed)
+    | List.cons head tail => (cons (record App.Read.Index::Keyed {key := (pinned (project head name) (project head version)), index := at, value := (ctor App.Read.Json::Json.null)}) (cons (record App.Read.Index::Keyed {key := (project head name), index := at, value := (ctor App.Read.Json::Json.null)}) (lockedKeys tail (at + 1))))),
+  recursive_argument: items
+}
+
+definition{
+  name: located,
+  parameters: [tree : App.Read.Index::Tree, reference : Bytes],
   result: (Option Nat),
-  body: (match packages
-    | List.nil => (ctor Option.none [Nat])
-    | List.cons head tail => (if (matches head reference) then (ctor Option.some [Nat] index) else (indexOf tail reference (index + 1)))),
-  recursive_argument: packages,
+  body: (if ((prim length (depVersion reference) : Nat) =? 0) then (App.Read.Index::position tree (depName reference)) else (App.Read.Index::position tree (pinned (depName reference) (depVersion reference)))),
   axioms: [Quot.sound, propext]
 }
 
 definition{
   name: resolve,
-  parameters: [all : (List Locked), references : (List Bytes)],
+  parameters: [tree : App.Read.Index::Tree, references : (List Bytes)],
   result: (List Nat),
   body: (match references
     | List.nil => (nil Nat)
-    | List.cons head tail => (match (indexOf all head 0)
-      | Option.none => (resolve all tail)
-      | Option.some index => (cons index (resolve all tail)))),
+    | List.cons head tail => (match (located tree head)
+      | Option.none => (resolve tree tail)
+      | Option.some index => (cons index (resolve tree tail)))),
   recursive_argument: references,
   axioms: [Quot.sound, propext]
 }
@@ -116,37 +123,42 @@ definition{
 }
 
 definition{
-  name: describes,
-  parameters: [crate : (List App.Read.Toml::Table), package : Locked],
-  result: Bool,
-  body: (let declared : (List (Bytes * App.Read.Json::Json)) := (App.Read.Toml::table crate (cons (UorXCore.Bits::bytes "package") (nil Bytes))); ((UorXFacets.Facets.Text::same (text declared (UorXCore.Bits::bytes "name")) (project package name)) && ((UorXFacets.Facets.Text::same (text declared (UorXCore.Bits::bytes "version")) (project package version)) || (((prim length (text declared (UorXCore.Bits::bytes "version")) : Nat) =? 0) && ((prim length (project package source) : Nat) =? 0)))))
-}
-
-definition{
-  name: licenseOf,
-  parameters: [crates : (List (List App.Read.Toml::Table)), package : Locked],
-  result: Bytes,
+  name: crateKeys,
+  parameters: [crates : (List (List App.Read.Toml::Table))],
+  result: (List App.Read.Index::Keyed),
   body: (match crates
-    | List.nil => 0x
-    | List.cons head tail => (if (describes head package) then (text (App.Read.Toml::table head (cons (UorXCore.Bits::bytes "package") (nil Bytes))) (UorXCore.Bits::bytes "license")) else (licenseOf tail package))),
+    | List.nil => (nil App.Read.Index::Keyed)
+    | List.cons head tail => (let declared : (List (Bytes * App.Read.Json::Json)) := (App.Read.Toml::table head (cons (UorXCore.Bits::bytes "package") (nil Bytes))); (let version : Bytes := (text declared (UorXCore.Bits::bytes "version")); (cons (record App.Read.Index::Keyed {key := (if ((prim length version : Nat) =? 0) then (text declared (UorXCore.Bits::bytes "name")) else (pinned (text declared (UorXCore.Bits::bytes "name")) version)), index := 0, value := (ctor App.Read.Json::Json.text (text declared (UorXCore.Bits::bytes "license")))}) (crateKeys tail))))),
   recursive_argument: crates
 }
 
 definition{
+  name: licenseOf,
+  parameters: [licences : App.Read.Index::Tree, package : Locked],
+  result: Bytes,
+  body: (match (App.Read.Index::find licences (pinned (project package name) (project package version)))
+    | Option.some found => (App.Read.Json::textOf (ctor Option.some [App.Read.Json::Json] (project found value)))
+    | Option.none => (if ((prim length (project package source) : Nat) =? 0) then (match (App.Read.Index::find licences (project package name))
+      | Option.none => 0x
+      | Option.some found => (App.Read.Json::textOf (ctor Option.some [App.Read.Json::Json] (project found value)))) else 0x)),
+  axioms: [propext]
+}
+
+definition{
   name: toPackage,
-  parameters: [all : (List Locked), package : Locked, crates : (List (List App.Read.Toml::Table))],
+  parameters: [tree : App.Read.Index::Tree, package : Locked, licences : App.Read.Index::Tree],
   result: UorXCore.Structure::Package,
-  body: (record UorXCore.Structure::Package {name := (project package name), version := (project package version), ecosystem := (ctor UorXCore.Structure::Ecosystem.cargo), source := (download package), checksum := (if ((prim length (project package checksum) : Nat) =? 0) then (ctor UorXCore.Structure::Checksum.none) else (ctor UorXCore.Structure::Checksum.sha256 (project package checksum))), license := (licenseOf crates package), dependencies := (resolve all (project package dependencies)), local := ((prim length (project package source) : Nat) =? 0)}),
+  body: (record UorXCore.Structure::Package {name := (project package name), version := (project package version), ecosystem := (ctor UorXCore.Structure::Ecosystem.cargo), source := (download package), checksum := (if ((prim length (project package checksum) : Nat) =? 0) then (ctor UorXCore.Structure::Checksum.none) else (ctor UorXCore.Structure::Checksum.sha256 (project package checksum))), license := (licenseOf licences package), dependencies := (resolve tree (project package dependencies)), local := ((prim length (project package source) : Nat) =? 0)}),
   axioms: [Quot.sound, propext]
 }
 
 definition{
   name: toPackages,
-  parameters: [all : (List Locked), items : (List Locked), crates : (List (List App.Read.Toml::Table))],
+  parameters: [tree : App.Read.Index::Tree, items : (List Locked), licences : App.Read.Index::Tree],
   result: (List UorXCore.Structure::Package),
   body: (match items
     | List.nil => (nil UorXCore.Structure::Package)
-    | List.cons head tail => (cons (toPackage all head crates) (toPackages all tail crates))),
+    | List.cons head tail => (cons (toPackage tree head licences) (toPackages tree tail licences))),
   recursive_argument: items,
   axioms: [Quot.sound, propext]
 }
@@ -208,7 +220,7 @@ definition{
   result: UorXCore.Structure::Structure,
   body: (let package : (List (Bytes * App.Read.Json::Json)) := (App.Read.Toml::table manifest (cons (UorXCore.Bits::bytes "package") (nil Bytes))); (let rootName : Bytes := (text package (UorXCore.Bits::bytes "name")); (let fromLock : (List Locked) := (lockedAll (App.Read.Toml::tables lock (cons (UorXCore.Bits::bytes "package") (nil Bytes)))); (let all : (List Locked) := (match fromLock
       | List.nil => (manifestOnly manifest)
-      | List.cons head tail => fromLock); (record UorXCore.Structure::Structure {name := rootName, version := (text package (UorXCore.Bits::bytes "version")), namespace := namespace, created := created, root := (rootIndex all rootName 0), packages := (toPackages all all crates), targets := (targets manifest), modules := (nil UorXCore.Structure::Module), effects := (nil UorXCore.Structure::Effect), tests := (nil UorXCore.Structure::Test)}))))),
+      | List.cons head tail => fromLock); (record UorXCore.Structure::Structure {name := rootName, version := (text package (UorXCore.Bits::bytes "version")), namespace := namespace, created := created, root := (rootIndex all rootName 0), packages := (toPackages (App.Read.Index::indexed (lockedKeys all 0)) all (App.Read.Index::indexed (crateKeys crates))), targets := (targets manifest), modules := (nil UorXCore.Structure::Module), effects := (nil UorXCore.Structure::Effect), tests := (nil UorXCore.Structure::Test)}))))),
   axioms: [Quot.sound, propext]
 }
 \end{semanticmodule}

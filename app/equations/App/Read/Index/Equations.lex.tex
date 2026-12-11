@@ -1,0 +1,30 @@
+\begin{lexlean}{App.Read.Index.Equations}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{App.Read.Index}
+\importmodule{App.Read.Json}
+\importmodule{UorXCore.Bits}
+\title{-}
+\begin{semanticmodule}
+definition{
+  name: sample,
+  parameters: [],
+  result: App.Read.Index::Tree,
+  body: (App.Read.Index::indexed (App.Read.Index::numbered (cons ((UorXCore.Bits::bytes "m"), (ctor App.Read.Json::Json.null)) (cons ((UorXCore.Bits::bytes "b"), (ctor App.Read.Json::Json.null)) (cons ((UorXCore.Bits::bytes "z"), (ctor App.Read.Json::Json.null)) (cons ((UorXCore.Bits::bytes "b"), (ctor App.Read.Json::Json.null)) (cons (0x, (ctor App.Read.Json::Json.null)) (cons ((UorXCore.Bits::bytes "ba"), (ctor App.Read.Json::Json.null)) (nil (Bytes * App.Read.Json::Json)))))))) 0))
+}
+
+theorem{
+  name: finds_every_key_at_its_first_position,
+  parameters: [],
+  statement: (((App.Read.Index::position (sample) (UorXCore.Bits::bytes "m")) = (ctor Option.some [Nat] 0)) /\ (((App.Read.Index::position (sample) (UorXCore.Bits::bytes "b")) = (ctor Option.some [Nat] 1)) /\ (((App.Read.Index::position (sample) (UorXCore.Bits::bytes "z")) = (ctor Option.some [Nat] 2)) /\ (((App.Read.Index::position (sample) 0x) = (ctor Option.some [Nat] 4)) /\ (((App.Read.Index::position (sample) (UorXCore.Bits::bytes "ba")) = (ctor Option.some [Nat] 5)) /\ ((App.Read.Index::position (sample) (UorXCore.Bits::bytes "c")) = (ctor Option.none [Nat]))))))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: takes_the_first_key_found,
+  parameters: [],
+  statement: ((App.Read.Index::firstFound (sample) (cons (UorXCore.Bits::bytes "c") (cons (UorXCore.Bits::bytes "z") (cons (UorXCore.Bits::bytes "m") (nil Bytes))))) = (ctor Option.some [Nat] 2)),
+  proof: reflexivity{}
+}
+\end{semanticmodule}
+\end{lexlean}

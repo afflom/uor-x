@@ -1,0 +1,164 @@
+\begin{lexlean}{App.Read.Index}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXCore.Bits}
+\importmodule{UorXFacets.Facets.Text}
+\importmodule{App.Read.Json}
+\title{-}
+\begin{semanticmodule}
+structure{
+  name: Keyed,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: key, type: Bytes}, {name: index, type: Nat}, {name: value, type: App.Read.Json::Json}]
+}
+
+inductive{
+  name: Tree,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: leaf, fields: []}, {name: node, fields: [Tree, Keyed, Tree]}]
+}
+
+definition{
+  name: merge,
+  parameters: [left : (List Keyed), right : (List Keyed), fuel : Nat],
+  result: (List Keyed),
+  body: (match fuel
+    | Nat.zero => (prim append left right : (List Keyed))
+    | Nat.succ more => (match left
+      | List.nil => right
+      | List.cons leftHead leftTail => (match right
+        | List.nil => left
+        | List.cons rightHead rightTail => (if (UorXFacets.Facets.Text::before (project rightHead key) (project leftHead key)) then (cons rightHead (merge left rightTail more)) else (cons leftHead (merge leftTail right more)))))),
+  recursive_argument: fuel,
+  axioms: [propext]
+}
+
+definition{
+  name: mergeRuns,
+  parameters: [runs : (List (List Keyed)), held : (Option (List Keyed))],
+  result: (List (List Keyed)),
+  body: (match runs
+    | List.nil => (match held
+      | Option.none => (nil (List Keyed))
+      | Option.some kept => (cons kept (nil (List Keyed))))
+    | List.cons head tail => (match held
+      | Option.none => (mergeRuns tail (ctor Option.some [(List Keyed)] head))
+      | Option.some kept => (cons (merge kept head ((prim length kept : Nat) + (prim length head : Nat))) (mergeRuns tail (ctor Option.none [(List Keyed)]))))),
+  recursive_argument: runs,
+  axioms: [propext]
+}
+
+definition{
+  name: sortRounds,
+  parameters: [runs : (List (List Keyed)), rounds : Nat],
+  result: (List Keyed),
+  body: (match rounds
+    | Nat.zero => (nil Keyed)
+    | Nat.succ more => (match runs
+      | List.nil => (nil Keyed)
+      | List.cons head tail => (match tail
+        | List.nil => head
+        | List.cons next after => (sortRounds (mergeRuns runs (ctor Option.none [(List Keyed)])) more)))),
+  recursive_argument: rounds,
+  axioms: [propext]
+}
+
+definition{
+  name: singletons,
+  parameters: [items : (List Keyed)],
+  result: (List (List Keyed)),
+  body: (match items
+    | List.nil => (nil (List Keyed))
+    | List.cons head tail => (cons (cons head (nil Keyed)) (singletons tail))),
+  recursive_argument: items
+}
+
+definition{
+  name: sorted,
+  parameters: [items : (List Keyed)],
+  result: (List Keyed),
+  body: (sortRounds (singletons items) (prim length items : Nat)),
+  axioms: [propext]
+}
+
+definition{
+  name: firsts,
+  parameters: [items : (List Keyed), previous : (Option Bytes)],
+  result: (List Keyed),
+  body: (match items
+    | List.nil => (nil Keyed)
+    | List.cons head tail => (match previous
+      | Option.some seen => (if (UorXFacets.Facets.Text::same seen (project head key)) then (firsts tail previous) else (cons head (firsts tail (ctor Option.some [Bytes] (project head key)))))
+      | Option.none => (cons head (firsts tail (ctor Option.some [Bytes] (project head key)))))),
+  recursive_argument: items
+}
+
+definition{
+  name: build,
+  parameters: [items : (List Keyed), count : Nat, fuel : Nat],
+  result: (Tree * (List Keyed)),
+  body: (match fuel
+    | Nat.zero => ((ctor Tree.leaf), items)
+    | Nat.succ more => (match count
+      | Nat.zero => ((ctor Tree.leaf), items)
+      | Nat.succ others => (let half : Nat := (prim quotient count (UorXFacets.Facets.Text::binaryBase) 0 : Nat); (let left : (Tree * (List Keyed)) := (build items half more); (match (second left)
+        | List.nil => left
+        | List.cons root after => (let right : (Tree * (List Keyed)) := (build after (prim subtract others half : Nat) more); ((ctor Tree.node (first left) root (first right)), (second right)))))))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: indexed,
+  parameters: [items : (List Keyed)],
+  result: Tree,
+  body: (let distinct : (List Keyed) := (firsts (sorted items) (ctor Option.none [Bytes])); (first (build distinct (prim length distinct : Nat) ((prim length distinct : Nat) + 1)))),
+  axioms: [propext]
+}
+
+definition{
+  name: find,
+  parameters: [tree : Tree, wanted : Bytes],
+  result: (Option Keyed),
+  body: (match tree
+    | Tree.leaf => (ctor Option.none [Keyed])
+    | Tree.node left root right => (if (UorXFacets.Facets.Text::same wanted (project root key)) then (ctor Option.some [Keyed] root) else (if (UorXFacets.Facets.Text::before wanted (project root key)) then (find left wanted) else (find right wanted)))),
+  recursive_argument: tree,
+  axioms: [propext]
+}
+
+definition{
+  name: position,
+  parameters: [tree : Tree, wanted : Bytes],
+  result: (Option Nat),
+  body: (match (find tree wanted)
+    | Option.none => (ctor Option.none [Nat])
+    | Option.some found => (ctor Option.some [Nat] (project found index))),
+  axioms: [propext]
+}
+
+definition{
+  name: firstFound,
+  parameters: [tree : Tree, keys : (List Bytes)],
+  result: (Option Nat),
+  body: (match keys
+    | List.nil => (ctor Option.none [Nat])
+    | List.cons head tail => (match (position tree head)
+      | Option.some found => (ctor Option.some [Nat] found)
+      | Option.none => (firstFound tree tail))),
+  recursive_argument: keys,
+  axioms: [propext]
+}
+
+definition{
+  name: numbered,
+  parameters: [members : (List (Bytes * App.Read.Json::Json)), from : Nat],
+  result: (List Keyed),
+  body: (match members
+    | List.nil => (nil Keyed)
+    | List.cons head tail => (cons (record Keyed {key := (first head), index := from, value := (second head)}) (numbered tail (from + 1)))),
+  recursive_argument: members
+}
+\end{semanticmodule}
+\end{lexlean}

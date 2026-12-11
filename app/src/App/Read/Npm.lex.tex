@@ -5,6 +5,7 @@
 \importmodule{UorXFacets.Facets.Text}
 \importmodule{UorXCore.Structure}
 \importmodule{App.Read.Json}
+\importmodule{App.Read.Index}
 \title{-}
 \begin{semanticmodule}
 definition{
@@ -127,16 +128,6 @@ definition{
 }
 
 definition{
-  name: keyIndex,
-  parameters: [members : (List (Bytes * App.Read.Json::Json)), key : Bytes, index : Nat],
-  result: (Option Nat),
-  body: (match members
-    | List.nil => (ctor Option.none [Nat])
-    | List.cons head tail => (if (UorXFacets.Facets.Text::same (first head) key) then (ctor Option.some [Nat] index) else (keyIndex tail key (index + 1)))),
-  recursive_argument: members
-}
-
-definition{
   name: candidate,
   parameters: [from : Bytes, name : Bytes],
   result: Bytes,
@@ -145,26 +136,28 @@ definition{
 
 definition{
   name: locate,
-  parameters: [members : (List (Bytes * App.Read.Json::Json)), from : Bytes, name : Bytes, fuel : Nat],
+  parameters: [tree : App.Read.Index::Tree, from : Bytes, name : Bytes, fuel : Nat],
   result: (Option Nat),
   body: (match fuel
     | Nat.zero => (ctor Option.none [Nat])
-    | Nat.succ more => (match (keyIndex members (candidate from name) 0)
+    | Nat.succ more => (match (App.Read.Index::position tree (candidate from name))
       | Option.some index => (ctor Option.some [Nat] index)
-      | Option.none => (if ((prim length from : Nat) =? 0) then (ctor Option.none [Nat]) else (locate members (parentOf from) name more)))),
-  recursive_argument: fuel
+      | Option.none => (if ((prim length from : Nat) =? 0) then (ctor Option.none [Nat]) else (locate tree (parentOf from) name more)))),
+  recursive_argument: fuel,
+  axioms: [propext]
 }
 
 definition{
   name: resolve,
-  parameters: [members : (List (Bytes * App.Read.Json::Json)), from : Bytes, names : (List Bytes)],
+  parameters: [tree : App.Read.Index::Tree, from : Bytes, names : (List Bytes)],
   result: (List Nat),
   body: (match names
     | List.nil => (nil Nat)
-    | List.cons head tail => (match (locate members from head ((prim length from : Nat) + 1))
-      | Option.none => (resolve members from tail)
-      | Option.some index => (cons index (resolve members from tail)))),
-  recursive_argument: names
+    | List.cons head tail => (match (locate tree from head ((prim length from : Nat) + 1))
+      | Option.none => (resolve tree from tail)
+      | Option.some index => (cons index (resolve tree from tail)))),
+  recursive_argument: names,
+  axioms: [propext]
 }
 
 definition{
@@ -183,19 +176,19 @@ definition{
 
 definition{
   name: toPackage,
-  parameters: [members : (List (Bytes * App.Read.Json::Json)), path : Bytes, entry : App.Read.Json::Json, rootName : Bytes, rootVersion : Bytes],
+  parameters: [tree : App.Read.Index::Tree, path : Bytes, entry : App.Read.Json::Json, rootName : Bytes, rootVersion : Bytes],
   result: UorXCore.Structure::Package,
-  body: (let found : (Option App.Read.Json::Json) := (ctor Option.some [App.Read.Json::Json] entry); (let linked : Bool := (UorXFacets.Facets.Text::same (App.Read.Json::textOf (App.Read.Json::field found (UorXCore.Bits::bytes "link"))) (UorXCore.Bits::bytes "true")); (record UorXCore.Structure::Package {name := (if ((prim length path : Nat) =? 0) then (if ((prim length (nameOf path found) : Nat) =? 0) then rootName else (nameOf path found)) else (nameOf path found)), version := (if (((prim length path : Nat) =? 0) && ((prim length (App.Read.Json::textOf (App.Read.Json::field found (UorXCore.Bits::bytes "version"))) : Nat) =? 0)) then rootVersion else (App.Read.Json::textOf (App.Read.Json::field found (UorXCore.Bits::bytes "version")))), ecosystem := (ctor UorXCore.Structure::Ecosystem.npm), source := (if linked then 0x else (App.Read.Json::textOf (App.Read.Json::field found (UorXCore.Bits::bytes "resolved")))), checksum := (checksum (App.Read.Json::textOf (App.Read.Json::field found (UorXCore.Bits::bytes "integrity")))), license := (App.Read.Json::textOf (App.Read.Json::field found (UorXCore.Bits::bytes "license"))), dependencies := (resolve members path (dependencyNames found)), local := (((prim length path : Nat) =? 0) || (linked || (not (UorXFacets.Facets.Text::begins path (UorXCore.Bits::bytes "node_modules/")))))}))),
+  body: (let found : (Option App.Read.Json::Json) := (ctor Option.some [App.Read.Json::Json] entry); (let linked : Bool := (UorXFacets.Facets.Text::same (App.Read.Json::textOf (App.Read.Json::field found (UorXCore.Bits::bytes "link"))) (UorXCore.Bits::bytes "true")); (record UorXCore.Structure::Package {name := (if ((prim length path : Nat) =? 0) then (if ((prim length (nameOf path found) : Nat) =? 0) then rootName else (nameOf path found)) else (nameOf path found)), version := (if (((prim length path : Nat) =? 0) && ((prim length (App.Read.Json::textOf (App.Read.Json::field found (UorXCore.Bits::bytes "version"))) : Nat) =? 0)) then rootVersion else (App.Read.Json::textOf (App.Read.Json::field found (UorXCore.Bits::bytes "version")))), ecosystem := (ctor UorXCore.Structure::Ecosystem.npm), source := (if linked then 0x else (App.Read.Json::textOf (App.Read.Json::field found (UorXCore.Bits::bytes "resolved")))), checksum := (checksum (App.Read.Json::textOf (App.Read.Json::field found (UorXCore.Bits::bytes "integrity")))), license := (App.Read.Json::textOf (App.Read.Json::field found (UorXCore.Bits::bytes "license"))), dependencies := (resolve tree path (dependencyNames found)), local := (((prim length path : Nat) =? 0) || (linked || (not (UorXFacets.Facets.Text::begins path (UorXCore.Bits::bytes "node_modules/")))))}))),
   axioms: [Quot.sound, propext]
 }
 
 definition{
   name: toPackages,
-  parameters: [members : (List (Bytes * App.Read.Json::Json)), items : (List (Bytes * App.Read.Json::Json)), rootName : Bytes, rootVersion : Bytes],
+  parameters: [tree : App.Read.Index::Tree, items : (List (Bytes * App.Read.Json::Json)), rootName : Bytes, rootVersion : Bytes],
   result: (List UorXCore.Structure::Package),
   body: (match items
     | List.nil => (nil UorXCore.Structure::Package)
-    | List.cons head tail => (cons (toPackage members (first head) (second head) rootName rootVersion) (toPackages members tail rootName rootVersion))),
+    | List.cons head tail => (cons (toPackage tree (first head) (second head) rootName rootVersion) (toPackages tree tail rootName rootVersion))),
   recursive_argument: items,
   axioms: [Quot.sound, propext]
 }
@@ -271,9 +264,9 @@ definition{
   name: structure,
   parameters: [manifest : (Option App.Read.Json::Json), lock : (Option App.Read.Json::Json), bound : Nat, namespace : Bytes, created : Bytes],
   result: UorXCore.Structure::Structure,
-  body: (let rootName : Bytes := (declaredText manifest lock (UorXCore.Bits::bytes "name")); (let rootVersion : Bytes := (declaredText manifest lock (UorXCore.Bits::bytes "version")); (let members : (List (Bytes * App.Read.Json::Json)) := (lockMembers manifest lock bound); (rooted rootName rootVersion (match (keyIndex members 0x 0)
+  body: (let rootName : Bytes := (declaredText manifest lock (UorXCore.Bits::bytes "name")); (let rootVersion : Bytes := (declaredText manifest lock (UorXCore.Bits::bytes "version")); (let members : (List (Bytes * App.Read.Json::Json)) := (lockMembers manifest lock bound); (let tree : App.Read.Index::Tree := (App.Read.Index::indexed (App.Read.Index::numbered members 0)); (rooted rootName rootVersion (match (App.Read.Index::position tree 0x)
       | Option.none => 0
-      | Option.some index => index) (toPackages members members rootName rootVersion) namespace created)))),
+      | Option.some index => index) (toPackages tree members rootName rootVersion) namespace created))))),
   axioms: [Quot.sound, propext]
 }
 

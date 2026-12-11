@@ -5,6 +5,7 @@
 \importmodule{UorXFacets.Facets.Text}
 \importmodule{UorXCore.Structure}
 \importmodule{App.Read.Json}
+\importmodule{App.Read.Index}
 \importmodule{App.Read.Npm}
 \title{-}
 \begin{semanticmodule}
@@ -104,28 +105,6 @@ definition{
 }
 
 definition{
-  name: keyed,
-  parameters: [all : (List (Bytes * App.Read.Json::Json)), key : Bytes, index : Nat],
-  result: (Option Nat),
-  body: (match all
-    | List.nil => (ctor Option.none [Nat])
-    | List.cons head tail => (if (UorXFacets.Facets.Text::same (first head) key) then (ctor Option.some [Nat] index) else (keyed tail key (index + 1)))),
-  recursive_argument: all
-}
-
-definition{
-  name: firstKeyed,
-  parameters: [all : (List (Bytes * App.Read.Json::Json)), keys : (List Bytes)],
-  result: (Option Nat),
-  body: (match keys
-    | List.nil => (ctor Option.none [Nat])
-    | List.cons head tail => (match (keyed all head 1)
-      | Option.some index => (ctor Option.some [Nat] index)
-      | Option.none => (firstKeyed all tail))),
-  recursive_argument: keys
-}
-
-definition{
   name: candidates,
   parameters: [name : Bytes, pin : Bytes],
   result: (List Bytes),
@@ -134,23 +113,25 @@ definition{
 
 definition{
   name: resolve,
-  parameters: [all : (List (Bytes * App.Read.Json::Json)), wanted : (List (Bytes * App.Read.Json::Json))],
+  parameters: [tree : App.Read.Index::Tree, wanted : (List (Bytes * App.Read.Json::Json))],
   result: (List Nat),
   body: (match wanted
     | List.nil => (nil Nat)
-    | List.cons head tail => (let pin : Bytes := (reference (second head)); (if (UorXFacets.Facets.Text::begins pin (UorXCore.Bits::bytes "link:")) then (resolve all tail) else (match (firstKeyed all (candidates (first head) pin))
-      | Option.none => (resolve all tail)
-      | Option.some index => (cons index (resolve all tail)))))),
-  recursive_argument: wanted
+    | List.cons head tail => (let pin : Bytes := (reference (second head)); (if (UorXFacets.Facets.Text::begins pin (UorXCore.Bits::bytes "link:")) then (resolve tree tail) else (match (App.Read.Index::firstFound tree (candidates (first head) pin))
+      | Option.none => (resolve tree tail)
+      | Option.some index => (cons index (resolve tree tail)))))),
+  recursive_argument: wanted,
+  axioms: [propext]
 }
 
 definition{
   name: metadata,
-  parameters: [lock : (Option App.Read.Json::Json), unit : (Bytes * App.Read.Json::Json), slashed : Bool],
+  parameters: [packages : App.Read.Index::Tree, unit : (Bytes * App.Read.Json::Json), slashed : Bool],
   result: (Option App.Read.Json::Json),
-  body: (match (App.Read.Json::lookup (App.Read.Json::membersOf (App.Read.Json::field lock (UorXCore.Bits::bytes "packages"))) (unpeered (first unit) slashed))
-    | Option.some found => (ctor Option.some [App.Read.Json::Json] found)
-    | Option.none => (ctor Option.some [App.Read.Json::Json] (second unit)))
+  body: (match (App.Read.Index::find packages (unpeered (first unit) slashed))
+    | Option.some found => (ctor Option.some [App.Read.Json::Json] (project found value))
+    | Option.none => (ctor Option.some [App.Read.Json::Json] (second unit))),
+  axioms: [propext]
 }
 
 definition{
@@ -162,19 +143,19 @@ definition{
 
 definition{
   name: toPackage,
-  parameters: [lock : (Option App.Read.Json::Json), all : (List (Bytes * App.Read.Json::Json)), unit : (Bytes * App.Read.Json::Json), slashed : Bool],
+  parameters: [packages : App.Read.Index::Tree, tree : App.Read.Index::Tree, unit : (Bytes * App.Read.Json::Json), slashed : Bool],
   result: UorXCore.Structure::Package,
-  body: (let meta : (Option App.Read.Json::Json) := (metadata lock unit slashed); (let resolution : (Option App.Read.Json::Json) := (App.Read.Json::field meta (UorXCore.Bits::bytes "resolution")); (record UorXCore.Structure::Package {name := (stated meta (UorXCore.Bits::bytes "name") (keyName (first unit) slashed)), version := (stated meta (UorXCore.Bits::bytes "version") (keyVersion (first unit) slashed)), ecosystem := (ctor UorXCore.Structure::Ecosystem.npm), source := (App.Read.Json::textOf (App.Read.Json::field resolution (UorXCore.Bits::bytes "tarball"))), checksum := (App.Read.Npm::checksum (App.Read.Json::textOf (App.Read.Json::field resolution (UorXCore.Bits::bytes "integrity")))), license := 0x, dependencies := (resolve all (App.Read.Npm::requests (ctor Option.some [App.Read.Json::Json] (second unit)))), local := false}))),
+  body: (let meta : (Option App.Read.Json::Json) := (metadata packages unit slashed); (let resolution : (Option App.Read.Json::Json) := (App.Read.Json::field meta (UorXCore.Bits::bytes "resolution")); (record UorXCore.Structure::Package {name := (stated meta (UorXCore.Bits::bytes "name") (keyName (first unit) slashed)), version := (stated meta (UorXCore.Bits::bytes "version") (keyVersion (first unit) slashed)), ecosystem := (ctor UorXCore.Structure::Ecosystem.npm), source := (App.Read.Json::textOf (App.Read.Json::field resolution (UorXCore.Bits::bytes "tarball"))), checksum := (App.Read.Npm::checksum (App.Read.Json::textOf (App.Read.Json::field resolution (UorXCore.Bits::bytes "integrity")))), license := 0x, dependencies := (resolve tree (App.Read.Npm::requests (ctor Option.some [App.Read.Json::Json] (second unit)))), local := false}))),
   axioms: [Quot.sound, propext]
 }
 
 definition{
   name: toPackages,
-  parameters: [lock : (Option App.Read.Json::Json), all : (List (Bytes * App.Read.Json::Json)), items : (List (Bytes * App.Read.Json::Json)), slashed : Bool],
+  parameters: [packages : App.Read.Index::Tree, tree : App.Read.Index::Tree, items : (List (Bytes * App.Read.Json::Json)), slashed : Bool],
   result: (List UorXCore.Structure::Package),
   body: (match items
     | List.nil => (nil UorXCore.Structure::Package)
-    | List.cons head tail => (cons (toPackage lock all head slashed) (toPackages lock all tail slashed))),
+    | List.cons head tail => (cons (toPackage packages tree head slashed) (toPackages packages tree tail slashed))),
   recursive_argument: items,
   axioms: [Quot.sound, propext]
 }
@@ -192,7 +173,7 @@ definition{
   name: structure,
   parameters: [manifest : (Option App.Read.Json::Json), lock : (Option App.Read.Json::Json), namespace : Bytes, created : Bytes],
   result: UorXCore.Structure::Structure,
-  body: (let all : (List (Bytes * App.Read.Json::Json)) := (units lock); (App.Read.Npm::fromManifest manifest (cons (App.Read.Npm::manifestPackage manifest (resolve all (App.Read.Npm::requests (importer lock)))) (toPackages lock all all (slashKeyed lock))) namespace created)),
+  body: (let all : (List (Bytes * App.Read.Json::Json)) := (units lock); (let tree : App.Read.Index::Tree := (App.Read.Index::indexed (App.Read.Index::numbered all 1)); (let packages : App.Read.Index::Tree := (App.Read.Index::indexed (App.Read.Index::numbered (App.Read.Json::membersOf (App.Read.Json::field lock (UorXCore.Bits::bytes "packages"))) 0)); (App.Read.Npm::fromManifest manifest (cons (App.Read.Npm::manifestPackage manifest (resolve tree (App.Read.Npm::requests (importer lock)))) (toPackages packages tree all (slashKeyed lock))) namespace created)))),
   axioms: [Quot.sound, propext]
 }
 \end{semanticmodule}
