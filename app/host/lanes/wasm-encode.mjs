@@ -179,6 +179,17 @@ export class FunctionBody {
     this.scopes.at(-1)?.add(index);
     return index;
   }
+  /** The body as it stands, for `rewind`: its code, locals, free locals and instruction counts. */
+  mark() {
+    return { code: this.code.length, locals: this.locals.length, free: new Map([...this.free].map(([type, list]) => [type, [...list]])), counts: new Map(this.counts) };
+  }
+  /** Take back everything emitted since `mark` (no scope or block opened since may still be open). */
+  rewind(mark) {
+    this.code.length = mark.code;
+    this.locals.length = mark.locals;
+    this.free = mark.free;
+    this.counts = mark.counts;
+  }
   /** A local's value type (a parameter's or a declared local's). */
   typeOf(index) {
     return index < this.params.length ? this.params[index] : this.locals[index - this.params.length];

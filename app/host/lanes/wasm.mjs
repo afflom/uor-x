@@ -1604,9 +1604,16 @@ class VecGen {
 // A rule's module.
 
 class ModuleBuilder {
-  constructor(options, outline) {
-    this.options = options;
-    this.outline = outline;
+  // `split` (a test option, a count of steps) puts every statement in a function of its own, and every expression in
+  // functions of that many steps each.
+  constructor(ctx) {
+    this.options = ctx.options;
+    this.vectorBytes = ctx.vectorBytes;
+    this.split = ctx.options.split ?? 0;
+    // Whether the expression being compiled is outlined (Expr.outlined), and the spill area's slot and bytes.
+    this.outline = this.split > 0;
+    this.spillAt = null;
+    this.spillBytes = 0;
     this.helpers = [];
     this.helperIndex = new Map();
     this.opHelpers = new Map();
@@ -1626,6 +1633,23 @@ class ModuleBuilder {
   add(f) {
     this.helpers.push(f);
     return this.importedFunctions + this.helpers.length;
+  }
+  indexOf(at) {
+    return this.importedFunctions + 1 + at;
+  }
+  // The functions as they stand, for `rewind`, which drops every function added since (and its key).
+  mark() {
+    return this.helpers.length;
+  }
+  rewind(mark) {
+    this.helpers.length = mark;
+    const gone = (index) => index >= this.indexOf(mark);
+    for (const [key, index] of this.helperIndex) if (gone(index)) this.helperIndex.delete(key);
+    for (const [key, entry] of this.opHelpers) if (gone(entry.index)) this.opHelpers.delete(key);
+  }
+  // The bytes of a value of a value type in memory: a number type's bits, or the vector's measured bytes.
+  valueBytes(type) {
+    return type === "v128" ? this.vectorBytes : TYPE_BITS[type] / BITS_PER_BYTE;
   }
   // A helper whose results are those of the handle `build` gives (i64 limbs), built once per key: { index, results }.
   opHelper(key, params, build) {
@@ -1653,6 +1677,7 @@ class ModuleBuilder {
 }
 
 const TAKE = 0; // the imported take function's index: the first import
+const SPILL = "\u0000spill"; // the slot of the spill area, where live values too many to pass as arguments go
 const SLOT_BYTES = 2 * INDEX_BYTES; // a slot is two words: a column's offset and length, or a map's scale and offset
 const slotWord = (g, at) => g.oi("i32.load", [{ offset: at }], g.i32(0));
 
@@ -1754,17 +1779,19 @@ function typesNamed(plan, columns) {
   return out;
 }
 
-// A rule's module. Its expressions are evaluated in the main function; when that makes a function larger than the
-// engine takes (LIMITS), the module is built again with every expression outlined into functions that fit.
-function compileRule(rule, ctx, outline = false) {
+// A rule's module. Its statements run in the main function; when that makes a function larger than the engine takes
+// (LIMITS), the module is built again `grouped`: the statements in functions the main function calls, as many to each
+// as LIMITS take, a statement that fits no function as it is having its expressions outlined (Expr.outlined).
+function compileRule(rule, ctx, grouped = Boolean(ctx.options.split)) {
   for (const statement of rule.body) {
     const [kind] = Object.keys(statement);
     if (!["assign", "reduce", "scan"].includes(kind)) throw new Error(`wasm-simd128 refuses statement ${kind}: not lowered by this backend`);
   }
   const columns = checkRule(rule);
-  const m = new ModuleBuilder(ctx.options, outline);
+  const m = new ModuleBuilder(ctx);
   const main = new FunctionBody([], []);
-  const g = new Gen(main, m);
+  // The function code is emitted into: the main one, or the group a statement is in.
+  let g = new Gen(main, m);
   const VB = ctx.vectorBytes;
   // Slots: one per column, plus a scratch column per reduction or scan, a level area per scan, and one per index map
   // (whose two words hold the map's scale and offset reduced modulo the column's length, written by the host).
@@ -1779,6 +1806,7 @@ function compileRule(rule, ctx, outline = false) {
   const firstWord = (key) => slotWord(g, slotAt(key));
   const secondWord = (key) => slotWord(g, slotAt(key) + INDEX_BYTES);
   const scratch = [];
+  m.spillAt = () => slotAt(SPILL);
 
   // The strip loop: take(remaining) elements at a time; `body(start, end)` runs one strip.
   const strips = (n, laneType, body) => {
@@ -1958,14 +1986,45 @@ function compileRule(rule, ctx, outline = false) {
       }),
     );
   };
-  for (const statement of rule.body) g.scoped(() => void statementOf(statement));
+  if (!grouped) for (const statement of rule.body) g.scoped(() => void statementOf(statement));
+  else {
+    // Each statement is emitted into the open group and kept if the group still fits; otherwise everything it made is
+    // taken back and it goes to a new group, or, alone in its group, is emitted again with its expressions outlined.
+    let held = 0;
+    const openGroup = () => {
+      const group = new FunctionBody([], []);
+      main.op("call", m.add(group));
+      g = new Gen(group, m);
+      held = 0;
+    };
+    openGroup();
+    for (const statement of rule.body) {
+      if (m.split && held) openGroup();
+      m.outline = m.split > 0;
+      for (;;) {
+        const marks = { f: g.f.mark(), m: m.mark(), slots: slots.size, phases: phases.length, maps: maps.length, scratch: scratch.length };
+        g.scoped(() => void statementOf(statement));
+        if (g.f.fits()) break;
+        g.f.rewind(marks.f);
+        m.rewind(marks.m);
+        for (const key of [...slots.keys()].slice(marks.slots)) slots.delete(key);
+        phases.length = marks.phases;
+        maps.length = marks.maps;
+        scratch.length = marks.scratch;
+        if (held) openGroup();
+        else if (!m.outline) m.outline = true;
+        else throw new RangeError("wasm-simd128: a statement does not fit a function even outlined (JS API limits)");
+      }
+      held += 1;
+    }
+  }
 
   const functions = [main, ...m.helpers];
-  if (!outline && !functions.every((f) => f.fits())) return compileRule(rule, ctx, true);
+  if (!grouped && !functions.every((f) => f.fits())) return compileRule(rule, ctx, true);
   const bytes = encodeModule({ imports: m.imports, functions, exports: [{ name: "run", func: m.importedFunctions }] });
   const counts = new Map();
   for (const f of functions) for (const [op, count] of f.counts) counts.set(op, (counts.get(op) ?? 0) + count);
-  return { bytes, slots, phases, scratch, maps, columns, counts, registersPerStep: Math.max(vectorSteps, 1) };
+  return { bytes, slots, phases, scratch, maps, columns, counts, grouped, spillBytes: m.spillBytes, registersPerStep: Math.max(vectorSteps, 1) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -2159,55 +2218,89 @@ class Expr {
     return h;
   }
   // The steps of `run` in functions called from this one: each takes the index and the live values' locals and gives
-  // back those live after its steps. A step's code is taken aside as it is emitted and kept only if the function,
-  // given back what is then live, stays within LIMITS; otherwise it starts the next function.
+  // back those live after its steps. A step's code is kept only if the function, given back what is then live, stays
+  // within LIMITS; otherwise it is taken back and starts the next function. Live values more than a function takes as
+  // parameters or gives as results pass through the spill area in memory instead, laid out one after another.
   outlined(run, idx) {
     const caller = this.g.f;
+    const m = this.m;
     const steps = run.plan.steps;
-    const getBytes = (l) => new FunctionBody().op("local.get", l).code.length;
+    const IDX = 0; // the callee's first parameter
+    const spilled = (count, limit) => count > limit;
+    // Locals of `f` (by `g`) stored to, or values loaded from, the spill area.
+    const offsets = (types) => {
+      const out = [0];
+      for (const t of types) out.push(out.at(-1) + m.valueBytes(t));
+      return out;
+    };
+    const spill = (g, locals, types) => {
+      const at = offsets(types);
+      locals.forEach((l, i) => g.oi(`${types[i]}.store`, [{ offset: at[i] }], slotWord(g, m.spillAt()), g.get(l))());
+    };
+    const unspill = (g, types) => {
+      const at = offsets(types);
+      return types.map((t, i) => g.tmp(t, g.oi(`${t}.load`, [{ offset: at[i] }], slotWord(g, m.spillAt()))));
+    };
+    const reserve = (types) => (m.spillBytes = Math.max(m.spillBytes, offsets(types).at(-1)));
+    // How the callee gives back `outputs`: as results, or through the spill area.
+    const giveBack = (f, g, outputs) => {
+      const types = outputs.map((l) => f.typeOf(l));
+      if (spilled(outputs.length, LIMITS.results)) return spill(g, outputs, types);
+      for (const l of outputs) f.op("local.get", l);
+    };
+    const giveBackBytes = (f, outputs) => {
+      const scratch = new FunctionBody(f.params, []);
+      scratch.locals = f.locals;
+      giveBack(scratch, new Gen(scratch, m), outputs);
+      return scratch.code.length;
+    };
     let at = 0;
     while (at < steps.length) {
       const inputs = run.locals();
-      const callee = new FunctionBody([caller.typeOf(idx), ...inputs.map((l) => caller.typeOf(l))], []);
-      const index = this.m.add(callee);
-      const g = new Gen(callee, this.m);
-      const ex = new Expr(g, this.m, this.cols, this.mapSlots, this.vec && new VecGen(g, this.vec.VB, this.vec.W));
-      const IDX = 0; // the callee's first parameter
-      run.remap(new Map(inputs.map((l, i) => [l, IDX + 1 + i])));
+      const types = inputs.map((l) => caller.typeOf(l));
+      const spillIn = spilled(IDX + 1 + inputs.length, LIMITS.params);
+      const callee = new FunctionBody([caller.typeOf(idx), ...(spillIn ? [] : types)], []);
+      const index = m.add(callee);
+      const g = new Gen(callee, m);
+      const ex = new Expr(g, m, this.cols, this.mapSlots, this.vec && new VecGen(g, this.vec.VB, this.vec.W));
       callee.openScope();
+      const into = spillIn ? unspill(g, types) : inputs.map((_, i) => IDX + 1 + i);
+      run.remap(new Map(inputs.map((l, i) => [l, into[i]])));
       const first = at;
-      while (at < steps.length) {
+      while (at < steps.length && !(m.split && at - first >= m.split)) {
         const step = steps[at];
-        const { code, counts } = callee;
-        callee.code = [];
-        callee.counts = new Map();
+        const mark = callee.mark();
         const h = run.emit(ex, step, IDX);
-        const taken = { code: callee.code, counts: callee.counts };
-        callee.code = code;
-        callee.counts = counts;
         const out = run.locals(h);
-        const epilogue = out.reduce((n, l) => n + getBytes(l), 0);
-        const fits =
-          callee.size(taken.code.length + epilogue) <= LIMITS.bodyBytes &&
-          callee.params.length + callee.locals.length <= LIMITS.locals &&
-          out.length <= LIMITS.results &&
-          IDX + 1 + out.length <= LIMITS.params;
-        if (!fits && at === first) throw new RangeError("wasm-simd128: one step of an expression does not fit a function (JS API limits)");
-        if (!fits) break;
-        for (const byte of taken.code) callee.code.push(byte);
-        for (const [op, n] of taken.counts) callee.counts.set(op, (callee.counts.get(op) ?? 0) + n);
+        const fits = callee.size(giveBackBytes(callee, out)) <= LIMITS.bodyBytes && callee.params.length + callee.locals.length <= LIMITS.locals;
+        if (!fits) {
+          if (at === first) throw new RangeError("wasm-simd128: one step of an expression does not fit a function (JS API limits)");
+          callee.rewind(mark);
+          break;
+        }
         run.record(step, h, callee);
         at += 1;
       }
       const outputs = run.locals();
-      for (const l of outputs) callee.op("local.get", l);
-      callee.results = outputs.map((l) => callee.typeOf(l));
+      const outTypes = outputs.map((l) => callee.typeOf(l));
+      const spillOut = spilled(outputs.length, LIMITS.results);
+      giveBack(callee, g, outputs);
+      if (spillOut) reserve(outTypes);
+      else callee.results = outTypes;
+      if (spillIn) {
+        reserve(types);
+        spill(this.g, inputs, types);
+      }
       caller.op("local.get", idx);
-      for (const l of inputs) caller.op("local.get", l);
+      if (!spillIn) for (const l of inputs) caller.op("local.get", l);
       caller.op("call", index);
       caller.release(inputs);
-      const fresh = outputs.map((l) => caller.local(callee.typeOf(l)));
-      for (let i = fresh.length - 1; i >= 0; i--) caller.op("local.set", fresh[i]);
+      let fresh;
+      if (spillOut) fresh = unspill(this.g, outTypes);
+      else {
+        fresh = outTypes.map((t) => caller.local(t));
+        for (let i = fresh.length - 1; i >= 0; i--) caller.op("local.set", fresh[i]);
+      }
       run.remap(new Map(outputs.map((l, i) => [l, fresh[i]])));
     }
   }
@@ -2466,7 +2559,8 @@ async function probe() {
 /**
  * Open the wasm simd128 backend: { name, vectorBytes, source, take(n, type), run(rule, operands, { take }), inspect }.
  * Options for tests: `softBinary32` / `softBinary64` lower that format with the soft-float code, `noShortcut` turns off
- * the binary64 shortcut for narrow formats.
+ * the binary64 shortcut for narrow formats, `split` (a count) puts each statement in a function of its own and each
+ * expression in functions of that many steps, as a rule too large for one function is built.
  */
 export async function openWasm(options = {}) {
   const { simd, vectorBytes, pageBytes, source } = await probe();
@@ -2530,6 +2624,10 @@ export async function openWasm(options = {}) {
         words.set(key, [Number(mod(scale)), Number(mod(offset))]);
         continue;
       }
+      if (key === SPILL) {
+        regions.set(key, { type: null, count: c.spillBytes, stride: 1 });
+        continue;
+      }
       const sc = c.scratch.find((x) => x.key === key);
       const type = sc ? sc.type : types.get(key);
       regions.set(key, { type, count: sc ? lengths.get(sc.of) : lengths.get(key), stride: containerBytes(type) });
@@ -2581,11 +2679,12 @@ export async function openWasm(options = {}) {
     return outputs;
   }
 
-  /** The emitted module of a rule: its κ, its bytes and how often each instruction appears, vector ones marked. */
+  /** The emitted module of a rule: its κ, its bytes and how often each instruction appears, vector ones marked; whether
+   * its statements were grouped into functions, and the bytes of its spill area. */
   function inspect(rule) {
     const c = compiled(rule);
     const vector = [...c.counts].filter(([op]) => isVectorOp(op));
-    return { kappa: c.key, bytes: c.bytes, counts: c.counts, vectorOps: new Map(vector), registersPerStep: c.registersPerStep };
+    return { kappa: c.key, bytes: c.bytes, counts: c.counts, vectorOps: new Map(vector), registersPerStep: c.registersPerStep, grouped: c.grouped, spillBytes: c.spillBytes };
   }
 
   return { name: "wasm-simd128", vectorBytes, source, take, run, inspect, pageBytes, gather: true };

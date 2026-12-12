@@ -18,6 +18,7 @@
 //    the oracle too.
 // 6. A summary of the v128 instructions in the emitted modules.
 import { openWasm } from "./wasm.mjs";
+import { LIMITS } from "./wasm-encode.mjs";
 import { operandsFor } from "./identity.mjs";
 import { BITS_PER_BYTE, BOOLEAN, columnBytes, columnValues, CONVERSIONS, elementBits, elementBytes, leftSplit, OP1, OP2, OP3, prefixRuns, checkRule, TRUTHS, typeKey } from "./rule.mjs";
 import { blake3 } from "prism-code";
@@ -1015,6 +1016,63 @@ for (const statement of [{ loop: {} }, { import: { operation: "x", inputs: [], o
     if (bad >= 0) fail(`${DEPTH} nested adds (take ${take ?? "default"}): element ${bad} is ${hex(got[bad])}, want ${hex(want[bad])}`);
   }
   console.log(`${DEPTH} nested adds: compiled in ${backend.inspect(rule).bytes.length} bytes, every element right (${seconds()})`);
+}
+
+// Every rule above with each statement, and each step of its expressions, in a function of its own: the values live
+// between steps pass from function to function, and the oracle still agrees.
+{
+  const split = await openWasm({ split: 1 });
+  for (const rule of rules) check(split, `split ${rule.body.length} statements`, rule, [1, 17, 64]);
+  console.log(`every statement and every expression step in a function of its own: oracle agrees (${seconds()})`);
+}
+
+// More live values than a function takes as parameters or gives as results: each of WIDE sums is read twice, once
+// by a chain of adds and then by a chain of xors, so all are live between the two. Split step by step, they pass
+// through the spill area in memory (split every WIDE steps, so a few functions meet them all).
+{
+  const WIDE = Math.max(LIMITS.params, LIMITS.results) + 1;
+  const u32 = int(32);
+  const sums = Array.from({ length: WIDE }, (_, i) => bin("add", u32, read("a"), k(u32, i)));
+  const chain = (op) => sums.reduce((acc, x) => bin(op, u32, acc, x));
+  const rule = ruleOf([{ column: "a", type: u32 }], [assign("r", u32, "a", bin("sub", u32, chain("add"), chain("xor")))]);
+  const values = cornersOf(u32);
+  const want = values.map((v) => {
+    const xs = sums.map((_, i) => wrapBits(32, v + BigInt(i)));
+    return wrapBits(32, xs.reduce((x, y) => x + y) - xs.reduce((x, y) => x ^ y) + pow2(32));
+  });
+  for (const [name, b] of [["whole", backend], ["split", await openWasm({ split: WIDE })]]) {
+    const got = columnValues(u32, b.run(rule, new Map([["a", columnBytes(u32, values)]])).get("r"));
+    const bad = want.findIndex((v, i) => got[i] !== v);
+    if (bad >= 0) fail(`${WIDE} live values (${name}): element ${bad} is ${hex(got[bad])}, want ${hex(want[bad])}`);
+    if (name === "split" && !b.inspect(rule).spillBytes) fail(`${WIDE} live values (split): nothing passed through the spill area`);
+  }
+  console.log(`${WIDE} live values between steps, whole and split through the spill area: every element right (${seconds()})`);
+}
+
+// More statements than one function holds: the size one statement adds to the module, measured, gives how many
+// overflow LIMITS.bodyBytes; the statements are then grouped into functions the main one calls.
+{
+  const u32 = int(32);
+  const CHAIN = 64;
+  const statement = (i) => {
+    let expression = read("a");
+    for (let d = 0; d < CHAIN; d++) expression = bin("add", u32, expression, k(u32, i));
+    return assign(`r${i}`, u32, "a", expression);
+  };
+  const ruleWith = (count) => ruleOf([{ column: "a", type: u32 }], Array.from({ length: count }, (_, i) => statement(i)));
+  const per = backend.inspect(ruleWith(2)).bytes.length - backend.inspect(ruleWith(1)).bytes.length;
+  const count = Math.ceil(LIMITS.bodyBytes / per) + 1;
+  const rule = ruleWith(count);
+  const values = cornersOf(u32);
+  const out = backend.run(rule, new Map([["a", columnBytes(u32, values)]]));
+  let wrong = 0;
+  for (let i = 0; i < count; i++) {
+    const got = columnValues(u32, out.get(`r${i}`));
+    if (values.some((v, j) => got[j] !== wrapBits(32, v + BigInt(CHAIN * i)))) wrong += 1;
+  }
+  if (wrong) fail(`${count} statements: ${wrong} give wrong elements`);
+  if (!backend.inspect(rule).grouped) fail(`${count} statements: not grouped into functions`);
+  console.log(`${count} statements of ${per} bytes each, past one function's ${LIMITS.bodyBytes}: every element right (${seconds()})`);
 }
 
 // The v128 instructions in the emitted modules.
