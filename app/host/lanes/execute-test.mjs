@@ -302,10 +302,19 @@ const MEMORY_CASES = Array.from({ length: Math.ceil(PATHS.length / PATHS_PER_KER
   const [k, given] = memoryKernel(part * PATHS_PER_KERNEL, (part + 1) * PATHS_PER_KERNEL);
   return [`memory: paths ${part * PATHS_PER_KERNEL} on`, runKernel(k, [0], LONGEST_PATH), given];
 });
+// A pointer stored through a pointer moved by register 0, which one lane holds as a word of WIDE bits (that lane's store
+// is out of bounds, but every lane's piece part numbers are computed as wide as the offsets); then, a sweep later, a word
+// stored over it and loaded back: the load reads the arena columns the first sweep wrote.
+const SWEPT_WORD = 5;
+const storedThenLoaded = kernel([
+  block([allocate(1, constant(8), constant(8)), advance(2, register(1), u64, register(0)), store(address(8), register(2), register(1))], goto(1)),
+  block([store(u32, register(1), constant(SWEPT_WORD)), load(3, u32, register(1))], ret(register(3))),
+]);
 // Memory kept in the lanes between rules: one sweep, then the rest; and lanes left holding their memory.
 const [persisting, persistingInput] = memoryKernel(PATHS_PER_KERNEL, 2 * PATHS_PER_KERNEL);
 MEMORY_CASES.push(
   ["memory: kept between foldN rules", rule("compose", rule("start", persisting, nats([0])), rule("compose", rule("foldN", nat(1), persisting, nat(0)), rule("foldN", nat(LONGEST_PATH), persisting, nat(0)))), persistingInput],
+  ["memory: a word loaded a sweep after a pointer was stored", runKernel(storedThenLoaded, [0], LONGEST_PATH), channels(words([0, above(WIDE, 0), 0]))],
   ["memory: lanes left holding memory", rule("compose", rule("start", persisting, nats([0])), rule("foldN", nat(1), persisting, nat(0))), persistingInput],
 );
 

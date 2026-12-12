@@ -359,9 +359,10 @@ function shiftRightBy(word, k) {
 export function wordFromBytes(bytes) {
   return bytes.reduce((word, b, j) => (j === 0 ? b.value : bitOr(word, placed(b.value, j))), ZERO);
 }
+// Byte j's value moved to its place, exactly: as wide as the value's own type plus the shift, since a byte read from an
+// arena column may be typed wider than a byte.
 function placed(value, j) {
-  const bits = (j + 1) * BITS_PER_BYTE;
-  const type = unsigned(bits);
+  const type = unsigned(widthOf(value) + j * BITS_PER_BYTE);
   if (isConstant(value)) return num(value.value << BigInt(j * BITS_PER_BYTE));
   return { type, expr: { binary: { op: "shl", type, left: value.expr, right: num(j * BITS_PER_BYTE).expr } } };
 }

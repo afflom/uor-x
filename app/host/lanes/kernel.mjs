@@ -983,9 +983,11 @@ export function compileSweep(p, k, cell, active, context) {
           const plain = Memory.plainByte(fromLane(field(slot, "word")), j);
           if (!toAddress) return plain;
           const isPiece = fromLane(pointer);
+          // A piece's part: j, below `count` where the write lands, so as wide as count - 1 needs (j's own type is the
+          // arena position's).
           return {
             kind: select(isPiece, num(BYTE.piece), num(BYTE.plain)),
-            value: select(isPiece, j, plain.value),
+            value: select(isPiece, wrap(j, widthFor(count - 1)), plain.value),
             allocation: select(isPiece, fromLane(field(slot, "allocation")), ZERO),
             offset: select(isPiece, fromLane(field(slot, "offset")), ZERO),
           };
