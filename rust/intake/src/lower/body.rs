@@ -1365,11 +1365,20 @@ impl<'p, 'a> Lowering<'p, 'a> {
                     // A call through a vtable: the receiver is a wide pointer; the method's pointer is the vtable's
                     // entry `index`, and the method takes the receiver's data pointer.
                     let receiver_ty = self.operand_ty(&args[0]).expect("a typed receiver");
+                    let Some([(o0, t0), (o1, t1)]) = self.p.types.pair(receiver_ty) else {
+                        // The receiver is the unsized value itself (`move *b` in `Box<dyn FnOnce>::call_once`,
+                        // unsized fn params), passed as its place's wide pointer.
+                        let why = "a virtual call whose receiver is an unsized value (Box<dyn FnOnce>::call_once)";
+                        self.reach("TerminatorKind::Call", Reach::Blocked(why.into()));
+                        self.finish(Term::Unreachable);
+                        self.start(next);
+                        self.finish(Term::Unreachable);
+                        return;
+                    };
                     let receiver = match self.operand_scalar_ty(&args[0]) {
                         None => self.memory(&args[0]),
                         Some(_) => panic!("a virtual call's receiver is a wide pointer"),
                     };
-                    let [(o0, t0), (o1, t1)] = self.p.types.pair(receiver_ty).expect("a wide receiver");
                     let p0 = self.advance(receiver, o0);
                     let data = self.load(t0, p0);
                     let p1 = self.advance(receiver, o1);

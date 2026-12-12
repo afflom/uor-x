@@ -489,6 +489,6 @@ pub enum Global {
     Function(InstanceId),
     /// A thread-local static: one per run.
     ThreadLocal { memory: Memory, what: String },
-    /// An allocation the intake does not give (`GlobalAlloc::TypeId`), by its debug form.
+    /// An allocation the intake does not give (`GlobalAlloc::TypeId`, a foreign static), by its debug form.
     Other(String),
 }

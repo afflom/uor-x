@@ -112,8 +112,11 @@ impl<'tcx> Collector<'tcx> {
         };
         let body = match instance.kind {
             InstanceKind::Virtual { .. } => None,
-            _ if foreign || !instance.has_body() => None,
-            _ => instance.body().map(|b| self.body(&b, instance)),
+            _ if foreign => None,
+            // `Instance::body` is `None` exactly when the instance has none (rustc_public's `instance_has_body`);
+            // `Instance::has_body` asks of the item alone, which a shim's trait method (`FnOnce::call_once`,
+            // `Clone::clone`) has not.
+            _ => instance.body().or_else(|| self.constructor_body(instance)).map(|b| self.body(&b, instance)),
         };
         let caller_location = rustc_internal::internal(self.tcx, instance).def.requires_caller_location(self.tcx);
         ix::Instance {
@@ -320,9 +323,21 @@ impl<'tcx> Collector<'tcx> {
     }
 
     /// The metadata an unsizing coercion from `from` to `to` attaches: the pointees are found by walking the
-    /// pointer types (references, raw pointers, and structs such as `Box` whose one changed field leads to one).
+    /// pointer types (references, raw pointers, and structs such as `Box` whose one changed field leads to one), and
+    /// then the pointees' struct tails in lockstep (`GcBox<T>` to `GcBox<dyn Trait>` unsizes `T` to `dyn Trait`), as
+    /// rustc's codegen does (`struct_lockstep_tails_for_codegen`).
     fn unsize(&mut self, from: Ty, to: Ty) -> ix::Metadata {
-        let (source, target) = pointees(from, to).unwrap_or((from, to));
+        let (source, target) = match pointees(from, to) {
+            Some((source, target)) => {
+                let (source, target) = self.tcx.struct_lockstep_tails_for_codegen(
+                    rustc_internal::internal(self.tcx, source),
+                    rustc_internal::internal(self.tcx, target),
+                    rustc_middle::ty::TypingEnv::fully_monomorphized(),
+                );
+                (rustc_internal::stable(source), rustc_internal::stable(target))
+            }
+            None => (from, to),
+        };
         match (source.kind(), target.kind()) {
             (TyKind::RigidTy(RigidTy::Array(_, len)), TyKind::RigidTy(RigidTy::Slice(_))) => {
                 ix::Metadata::Length(len.eval_target_usize().expect("a monomorphic array length"))
@@ -408,14 +423,40 @@ impl<'tcx> Collector<'tcx> {
         }
     }
 
+    /// The body of a tuple struct's or variant's constructor used as a function (`.map(Some)`), which
+    /// rustc_public does not give (its `instance_has_body` asks for a body the user wrote): rustc's own constructor
+    /// MIR, instantiated as rustc_public_bridge's BodyBuilder instantiates every other body. A constructor's body
+    /// is one aggregate of its arguments, with no constant to evaluate.
+    fn constructor_body(&self, instance: Instance) -> Option<mir::Body> {
+        use rustc_middle::ty::{EarlyBinder, TypingEnv};
+        let tcx = self.tcx;
+        let internal = rustc_internal::internal(tcx, instance);
+        let rustc_middle::ty::InstanceKind::Item(def) = internal.def else { return None };
+        if !matches!(tcx.def_kind(def), rustc_hir::def::DefKind::Ctor(..)) {
+            return None;
+        }
+        let body = tcx.instance_mir(internal.def).clone();
+        let mono = internal.instantiate_mir_and_normalize_erasing_regions(
+            tcx,
+            TypingEnv::fully_monomorphized(),
+            EarlyBinder::bind(body),
+        );
+        Some(rustc_internal::stable(&mono))
+    }
+
     /// The caller location the terminator of block `at.1` of instance `at.0` passes, as rustc's codegen computes it
     /// (`rustc_codegen_ssa`'s `get_caller_location`): through the scopes MIR inlining left, to the instance's own
     /// caller location when it is `#[track_caller]`, else the span's constant `Location`.
     fn caller_location(&mut self, (instance, block): (Instance, usize)) -> ix::CallerLocation {
         let tcx = self.tcx;
         let internal = rustc_internal::internal(tcx, instance);
-        // The blocks of `Instance::body` are those of rustc's `instance_mir` (rustc_public_bridge's BodyBuilder).
-        let mir = tcx.instance_mir(internal.def);
+        // The blocks of `Instance::body` are those of rustc's `instance_mir` (rustc_public_bridge's BodyBuilder),
+        // which reads an intrinsic's fallback body as the item's own.
+        let def = match internal.def {
+            rustc_middle::ty::InstanceKind::Intrinsic(item) => rustc_middle::ty::InstanceKind::Item(item),
+            def => def,
+        };
+        let mir = tcx.instance_mir(def);
         let source_info = mir.basic_blocks[rustc_middle::mir::BasicBlock::from_usize(block)].terminator().source_info;
         let own = internal.def.requires_caller_location(tcx).then_some(None);
         let constant = mir.caller_location_span(source_info, own, tcx, |span| {
@@ -475,6 +516,11 @@ impl<'tcx> Collector<'tcx> {
         }
         let g = self.reserve_global();
         self.statics.insert(def, g);
+        // A foreign static (an `extern` block's, such as std's weak symbols) has no initialiser: the linker gives it.
+        if self.tcx.is_foreign_item(rustc_internal::internal(self.tcx, def.def_id())) {
+            self.globals[g] = Some(ix::Global::Other(format!("foreign static {}", def.name())));
+            return g;
+        }
         let alloc = def.eval_initializer().expect("a static's initialiser evaluates");
         let filled = ix::Global::Memory { memory: self.memory(&alloc), what: def.name() };
         self.globals[g] = Some(filled);
@@ -512,6 +558,12 @@ impl<'tcx> Collector<'tcx> {
 
     fn type_kind(&mut self, ty: Ty) -> ix::TypeKind {
         use rustc_public::ty::{FloatTy, IntTy, UintTy};
+        // rustc_public does not convert an async closure's type (`ty::CoroutineClosure`: its `Ty::kind` is a
+        // `todo!`), so its captures are read from rustc's own `CoroutineClosureArgs`.
+        if let rustc_middle::ty::CoroutineClosure(_, args) = rustc_internal::internal(self.tcx, ty).kind() {
+            let upvars = args.as_coroutine_closure().tupled_upvars_ty().tuple_fields();
+            return ix::TypeKind::Closure(upvars.iter().map(|t| self.ty(rustc_internal::stable(t))).collect());
+        }
         let TyKind::RigidTy(rigid) = ty.kind() else {
             return ix::TypeKind::Other(format!("{:?}", ty.kind()));
         };
@@ -583,7 +635,7 @@ impl<'tcx> Collector<'tcx> {
                 ix::TypeKind::Adt { kind, variants, discriminant }
             }
             RigidTy::Tuple(tys) => ix::TypeKind::Tuple(tys.into_iter().map(|t| self.ty(t)).collect()),
-            RigidTy::Closure(_, args) | RigidTy::Coroutine(_, args) | RigidTy::CoroutineClosure(_, args) => {
+            RigidTy::Closure(_, args) | RigidTy::Coroutine(_, args) => {
                 // rustc's closure arguments end with the tupled types of the captures (`ClosureArgs`).
                 let upvars = args.0.iter().rev().find_map(|a| match a {
                     GenericArgKind::Type(t) => Some(*t),
@@ -678,13 +730,15 @@ impl<'tcx> Collector<'tcx> {
     }
 }
 
-/// The pointee types an unsizing coercion changes: through references and raw pointers directly, and through a
-/// struct (`Box`, `Rc`, ...) by the one field whose type the coercion changes.
+/// The pointee types an unsizing coercion changes: through references and raw pointers directly, through a
+/// pattern type's base (`NonNull`'s `(*const T) is !null`), and through a struct (`Box`, `Rc`, ...) by the one field
+/// whose type the coercion changes.
 fn pointees(from: Ty, to: Ty) -> Option<(Ty, Ty)> {
     if let (Some(a), Some(b)) = (from.kind().builtin_deref(true), to.kind().builtin_deref(true)) {
         return Some((a.ty, b.ty));
     }
     match (from.kind(), to.kind()) {
+        (TyKind::RigidTy(RigidTy::Pat(x, _)), TyKind::RigidTy(RigidTy::Pat(y, _))) => pointees(x, y),
         (TyKind::RigidTy(RigidTy::Adt(d1, a1)), TyKind::RigidTy(RigidTy::Adt(d2, a2))) if d1 == d2 => {
             let fields = d1.variants_iter().next()?.fields();
             fields.iter().find_map(|f| {

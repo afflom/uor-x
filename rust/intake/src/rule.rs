@@ -4,6 +4,8 @@
 //! "a": [...]}` named as the lanes snapshot names it, a structure as `{"fields": {...}}`, a list as a JSON array.
 //! Only the parts the lowering writes are here: kernels and the rules that run them.
 
+use std::io::{self, Write};
+
 use serde_json::{Value as Json, json};
 
 /// An element type (`Rule::Ty`).
@@ -387,6 +389,78 @@ impl ToJson for Kernel {
                 "bytes": list(&s.bytes, ToJson::to_json),
             }})),
         }})
+    }
+}
+
+impl Kernel {
+    /// The kernel's canonical JSON (the bytes `serde_json::to_writer(w, &self.to_json())` writes), written block by
+    /// block and static by static, so a package's kernel is never held as one JSON tree.
+    pub fn write_json(&self, w: &mut impl Write) -> io::Result<()> {
+        w.write_all(br#"{"fields":{"blocks":["#)?;
+        for (i, b) in self.blocks.iter().enumerate() {
+            if i > 0 {
+                w.write_all(b",")?;
+            }
+            w.write_all(br#"{"fields":{"statements":["#)?;
+            for (j, s) in b.statements.iter().enumerate() {
+                if j > 0 {
+                    w.write_all(b",")?;
+                }
+                serde_json::to_writer(&mut *w, &s.to_json())?;
+            }
+            w.write_all(br#"],"terminator":"#)?;
+            serde_json::to_writer(&mut *w, &b.terminator.to_json())?;
+            w.write_all(b"}}")?;
+        }
+        w.write_all(br#"],"entry":"#)?;
+        serde_json::to_writer(&mut *w, &nat(self.entry))?;
+        w.write_all(br#","statics":["#)?;
+        for (i, s) in self.statics.iter().enumerate() {
+            if i > 0 {
+                w.write_all(b",")?;
+            }
+            w.write_all(br#"{"fields":{"align":"#)?;
+            serde_json::to_writer(&mut *w, &nat(s.align))?;
+            w.write_all(br#","bytes":"#)?;
+            serde_json::to_writer(&mut *w, &list(&s.bytes, ToJson::to_json))?;
+            w.write_all(b"}}")?;
+        }
+        w.write_all(b"]}}")
+    }
+}
+
+impl Rule {
+    /// The rule's canonical JSON (the bytes `serde_json::to_writer(w, &self.to_json())` writes), its kernels written
+    /// by [`Kernel::write_json`].
+    pub fn write_json(&self, w: &mut impl Write) -> io::Result<()> {
+        let (name, before, kernel, after): (&str, Vec<Json>, Option<&Kernel>, Vec<Json>) = match self {
+            Rule::Start(k, args) => ("start", vec![], Some(k), vec![list(args, |x| nat(*x))]),
+            Rule::FoldN(count, k, source) => ("foldN", vec![nat(*count)], Some(k), vec![nat(*source)]),
+            Rule::Compose(inner, outer) => {
+                w.write_all(br#"{"a":["#)?;
+                inner.write_json(w)?;
+                w.write_all(b",")?;
+                outer.write_json(w)?;
+                w.write_all(br#"],"c":"Rule::Rule.compose"}"#)?;
+                return Ok(());
+            }
+            other => return serde_json::to_writer(&mut *w, &other.to_json()).map_err(io::Error::from),
+        };
+        w.write_all(br#"{"a":["#)?;
+        for a in &before {
+            serde_json::to_writer(&mut *w, a)?;
+            w.write_all(b",")?;
+        }
+        if let Some(k) = kernel {
+            k.write_json(w)?;
+        }
+        for a in &after {
+            w.write_all(b",")?;
+            serde_json::to_writer(&mut *w, a)?;
+        }
+        w.write_all(br#"],"c":"#)?;
+        serde_json::to_writer(&mut *w, &format!("Rule::Rule.{name}"))?;
+        w.write_all(b"}")
     }
 }
 

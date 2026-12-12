@@ -9,12 +9,12 @@
 //! * `coverage`: every register row (rust/REGISTER.md) the lowering reached, `{"lowered": function}` or
 //!   `{"blocked": reason}`.
 
+use std::io::Write;
 use std::process::exit;
 
 use serde_json::{Value as Json, json};
 use uorx_intake::intake::{EntryKind, Intake};
 use uorx_intake::lower::{self, Reach};
-use uorx_intake::rule::ToJson;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -53,13 +53,21 @@ fn main() {
             (path.clone(), how)
         })
         .collect();
-    let out = json!({
-        "kernel": lowered.kernel.to_json(),
-        "rule": lowered.rule.to_json(),
-        "entries": entries,
-        "coverage": coverage,
+    // The output's keys in serde_json's order (sorted), the kernel and the rule streamed rather than built as JSON
+    // trees: a package such as Boa lowers to hundreds of thousands of blocks.
+    let written = std::fs::File::create(output).map(std::io::BufWriter::new).and_then(|mut w| {
+        w.write_all(br#"{"coverage":"#)?;
+        serde_json::to_writer(&mut w, &coverage)?;
+        w.write_all(br#","entries":"#)?;
+        serde_json::to_writer(&mut w, &entries)?;
+        w.write_all(br#","kernel":"#)?;
+        lowered.kernel.write_json(&mut w)?;
+        w.write_all(br#","rule":"#)?;
+        lowered.rule.write_json(&mut w)?;
+        w.write_all(b"}")?;
+        w.flush()
     });
-    if let Err(e) = std::fs::write(output, serde_json::to_vec(&out).expect("JSON serialises")) {
+    if let Err(e) = written {
         eprintln!("uorx-lower: writing {output}: {e}");
         exit(1);
     }
