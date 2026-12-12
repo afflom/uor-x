@@ -36,6 +36,8 @@ pub struct Reached {
     /// The `extern` block's ABI.
     pub abi: String,
     pub item: ReachedItem,
+    /// The pure-Rust `libm` function a C math function resolves to (rust/intake/src/driver/link.rs), by its path.
+    pub libm: Option<String>,
     /// The modules of the bodies that name it (`std::sys::fs`, `alloc::alloc`, ...).
     pub families: BTreeSet<String>,
 }
@@ -168,6 +170,9 @@ pub fn effect(symbol: &str, name: &str, rust_abi: bool) -> Effect {
         "read" => Effect::Host { writes: vec![Region { pointer: 1, count: Count::Returned }] },
         "clock_gettime" => Effect::Host { writes: vec![ONE_AT(1)] },
         "getrandom" => Effect::Host { writes: vec![Region { pointer: 0, count: Count::Returned }] },
+        "getentropy" | "wasi_snapshot_preview1::random_get" => {
+            Effect::Host { writes: vec![Region { pointer: 0, count: Count::Argument(1) }] }
+        }
         // A system call by number: `getrandom`'s fills the buffer at its first argument; `futex`'s writes nothing.
         "syscall" => Effect::Host { writes: vec![Region { pointer: 1, count: Count::Returned }] },
         // The local time zone is the request's.
@@ -195,6 +200,10 @@ pub fn weak_present(symbol: &str, name: &str) -> bool {
 /// The lane machine's page: the unit `mmap` maps and `sysconf(_SC_PAGESIZE)` answers. A lane's memory is
 /// allocations of any size at any alignment, with no protection to manage by pages, so its unit is one byte.
 pub const PAGE: u64 = 1;
+
+/// The C library's `errno` when it is a foreign static (wasi-libc's thread-local): `__errno_location` answers its
+/// address, so a program that reads either reads one cell.
+pub const ERRNO: &str = "errno";
 
 /// The foreign static that holds the process's environment (`environ`): a binary's start builds it from the
 /// request.
@@ -230,6 +239,9 @@ pub fn meets(row: &Reached) -> String {
         }
         ReachedItem::Static { .. } if row.symbol == ENVIRON => "the request's environment".into(),
         ReachedItem::Static { .. } => "zero".into(),
+        ReachedItem::Function { .. } if row.libm.is_some() => {
+            format!("lane: compiled from `{}`", row.libm.as_deref().unwrap_or_default())
+        }
         ReachedItem::Function { .. } => match effect(&row.symbol, &row.name, rust_abi) {
             Effect::Lane(lane) => format!("lane: {lane:?}"),
             Effect::Host { writes } if writes.is_empty() => "host".into(),
@@ -303,6 +315,7 @@ pub fn markdown(target: &str, rows: &[Reached]) -> String {
 fn category(row: &Reached) -> &'static str {
     match &row.item {
         ReachedItem::Static { .. } => "static",
+        ReachedItem::Function { .. } if row.libm.is_some() => "lane",
         ReachedItem::Function { .. } => match effect(&row.symbol, &row.name, row.abi == "Rust") {
             Effect::Lane(_) => "lane",
             Effect::Host { .. } => "host",

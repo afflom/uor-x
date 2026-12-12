@@ -100,10 +100,19 @@ function civil(seconds) {
 /** The answerers over a lowered package's `host` description, `kernel` and a request. */
 export function openImports(host, kernel, request = {}) {
   const { imports, types, operations } = host;
-  const constant = (name) => {
+  const given = (name) => {
     const v = host.constants[name];
     if (v === undefined) throw new Error(`the intake gives no libc constant ${name}`);
-    return BigInt(v);
+    return v;
+  };
+  const constant = (name) => BigInt(given(name));
+  /** Whether the argument `v` is the libc constant `name`: the number, or the address of the foreign static the
+   * target's libc defines it as (wasi-libc's clocks are `&_CLOCK_MONOTONIC`), by the static's allocation. */
+  const isConstant = (v, name, symbol, n) => {
+    const c = given(name);
+    if (typeof c === "string") return v.c !== `${VALUE}pointer` && integer(symbol, n, v) === BigInt(c);
+    const allocation = host.statics[c.static];
+    return v.c === `${VALUE}pointer` && allocation !== undefined && v.a[0] === BigInt(allocation) && v.a[1] === 0n;
   };
   const page = BigInt(host.page);
   const statics = items(kernel.fields.statics);
@@ -259,9 +268,9 @@ export function openImports(host, kernel, request = {}) {
       return found ?? loose(0n);
     },
     clock_gettime(s, lane, [clk]) {
-      const id = integer("clock_gettime", 0, clk);
-      const ns = id === constant("CLOCK_REALTIME") ? clock.realtime : id === constant("CLOCK_MONOTONIC") ? clock.monotonic : null;
-      if (ns === null) return refuse(s, "clock_gettime", `clock ${id}: the request supplies no such clock`);
+      const is = (name) => isConstant(clk, name, "clock_gettime", 0);
+      const ns = is("CLOCK_REALTIME") ? clock.realtime : is("CLOCK_MONOTONIC") ? clock.monotonic : null;
+      if (ns === null) return refuse(s, "clock_gettime", `clock ${JSON.stringify(clk, (k, x) => (typeof x === "bigint" ? x.toString() : x))}: the request supplies no such clock`);
       const second = 1_000_000_000n;
       const spec = structure(pointee("clock_gettime", 1), { tv_sec: ns / second, tv_nsec: ns % second });
       return writes(s, [spec], result("clock_gettime", 0n));
@@ -269,6 +278,13 @@ export function openImports(host, kernel, request = {}) {
     getrandom(s, lane, [, length]) {
       const bytes = random(s, Number(length.a[0]));
       return writes(s, [bytes], result("getrandom", bytes.length));
+    },
+    getentropy(s, lane, [, length]) {
+      return writes(s, [random(s, Number(length.a[0]))], result("getentropy", 0n));
+    },
+    // WASI preview 1's randomness (std's `wasip1` crate passes the buffer's address as an integer).
+    "wasi_snapshot_preview1::random_get"(s, lane, [, length]) {
+      return writes(s, [random(s, Number(length.a[0]))], result("wasi_snapshot_preview1::random_get", 0n));
     },
     // A system call by number: `getrandom` (its arguments after the number are getrandom's), and `futex`, which a
     // lane, one thread, never waits on (a wait returns at once, a wake wakes nobody).
@@ -285,7 +301,10 @@ export function openImports(host, kernel, request = {}) {
       const t = type(pointee("localtime_r", 0));
       const seconds = BigInt.asIntN(Number(t.size) * Number(BYTE_BITS), littleEndian(read(lane, time, t.size))) + utcOffset;
       const { year, month, day, weekday, yearDay, second } = civil(seconds);
-      const tm = structure(pointee("localtime_r", 1), {
+      const tmType = pointee("localtime_r", 1);
+      // The offset's field: glibc's `tm_gmtoff`, or `__tm_gmtoff` (wasi-libc and musl reserve the name).
+      const gmtoff = ["tm_gmtoff", "__tm_gmtoff"].find((n) => type(tmType).fields?.some((f) => f.name === n));
+      const tm = structure(tmType, {
         tm_sec: second % SECONDS_PER_MINUTE,
         tm_min: (second / SECONDS_PER_MINUTE) % MINUTES_PER_HOUR,
         tm_hour: second / SECONDS_PER_HOUR,
@@ -295,7 +314,7 @@ export function openImports(host, kernel, request = {}) {
         tm_wday: weekday,
         tm_yday: yearDay,
         tm_isdst: 0n,
-        tm_gmtoff: utcOffset,
+        ...(gmtoff ? { [gmtoff]: utcOffset } : {}),
       });
       // `tm_zone` is left null: the request names the zone by its offset alone.
       return writes(s, [tm], out);

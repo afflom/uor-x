@@ -117,9 +117,10 @@ count never changes bits.
 
 A compiled Rust package declares its effects: each foreign item it reaches is an import with its signature and ABI,
 and the register `rust/intake/IMPORTS.md` (generated from what the target's `std` reaches) gives each one a lane
-lowering (the allocator, errno, `memcpy`: no host round trip), a host answerer (`app/host/lanes/imports.mjs`:
+lowering (the allocator, errno, `memcpy`, and C math compiled from `libm`'s Rust: no host round trip), a host answerer (`app/host/lanes/imports.mjs`:
 stdio, clocks, randomness, the request's arguments and environment), an end (`exit`, `abort` as outcomes) or a typed
-refusal naming the import. The reference drive calls the host's answer as `answer(operation, args, lane, index)`; a
+refusal naming the import. A wasm import is named `module::field` (`wasi_snapshot_preview1::random_get`), and a
+libc constant that is a static's address (wasi-libc's clocks) is answered by which static it is. The reference drive calls the host's answer as `answer(operation, args, lane, index)`; a
 reply is a `Rule.resume` reply or `{outcome}`, which ends the lane with that outcome.
 
 ## Imports and owners

@@ -26,7 +26,8 @@ pub fn std_imports(tcx: TyCtxt<'_>) -> Vec<Reached> {
     let Some(std) = tcx.crates(()).iter().copied().find(|&c| tcx.crate_name(c) == sym::std) else {
         return Vec::new();
     };
-    let mut walk = Walk { tcx, seen: HashSet::new(), queue: VecDeque::new(), found: BTreeMap::new(), from: None };
+    let libm = super::link::Libm::new(tcx);
+    let mut walk = Walk { tcx, seen: HashSet::new(), queue: VecDeque::new(), found: BTreeMap::new(), from: None, libm };
     for index in 0..tcx.num_extern_def_ids(std) {
         let def = DefId { krate: std, index: rustc_hir::def_id::DefIndex::from_usize(index) };
         walk.push(def, def);
@@ -45,6 +46,7 @@ struct Walk<'tcx> {
     queue: VecDeque<DefId>,
     found: BTreeMap<String, Reached>,
     from: Option<DefId>,
+    libm: super::link::Libm,
 }
 
 impl<'tcx> Walk<'tcx> {
@@ -111,7 +113,8 @@ impl<'tcx> Walk<'tcx> {
     /// A foreign item reached: its symbol, path, ABI and signature, and the module of the body that names it.
     fn record(&mut self, def: DefId, origin: DefId) {
         let tcx = self.tcx;
-        let symbol = tcx.symbol_name(ty::Instance::mono(tcx, def)).name.to_string();
+        let symbol = super::link::import_symbol(tcx, def, tcx.symbol_name(ty::Instance::mono(tcx, def)).name.to_string());
+        let libm = self.libm.resolve(tcx, def).map(|f| tcx.def_path_str(f));
         let family = family(tcx, origin);
         let row = self.found.entry(symbol.clone()).or_insert_with(|| {
             let abi = tcx
@@ -128,7 +131,7 @@ impl<'tcx> Walk<'tcx> {
                 _ => ReachedItem::Function { signature: tcx.fn_sig(def).instantiate_identity().skip_norm_wip().to_string() },
             };
             let name = tcx.item_name(def).to_string();
-            Reached { symbol, name, path: tcx.def_path_str(def), abi, item, families: BTreeSet::new() }
+            Reached { symbol, name, path: tcx.def_path_str(def), abi, item, libm, families: BTreeSet::new() }
         });
         row.families.insert(family);
     }

@@ -48,7 +48,7 @@ pub struct Intake {
     pub start: Option<Start>,
     /// The `libc` constants the import register's answers read ([`crate::imports::CONSTANTS`]), as the target's
     /// `libc` defines them.
-    pub constants: std::collections::BTreeMap<String, i128>,
+    pub constants: std::collections::BTreeMap<String, LibcConstant>,
 }
 
 /// A binary's start, as rustc's codegen makes the C `main` (`rustc_codegen_ssa::base::maybe_create_entry_wrapper`):
@@ -544,4 +544,12 @@ pub enum Global {
     Foreign { import: usize },
     /// An allocation the intake does not give (`GlobalAlloc::TypeId`), by its debug form.
     Other(String),
+}
+
+/// A `libc` constant as the target defines it: a number, or the address of a foreign static (wasi-libc's clocks are
+/// `&_CLOCK_MONOTONIC`, a static the C library gives), named by the static's import symbol.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum LibcConstant {
+    Number(i128),
+    Static(String),
 }

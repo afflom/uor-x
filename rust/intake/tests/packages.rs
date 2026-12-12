@@ -1,9 +1,10 @@
 //! The intake and its lowering on the committed test packages (docs/completeness.md C3, C1, C10).
 //!
-//! For each package: cargo builds its tests (or its binary) with `uorx-intake` as the workspace wrapper, the
-//! standard library built with them (`-Zbuild-std` for the host's target) and every crate with `-Zalways-encode-mir`,
-//! so every library function a test reaches has MIR (C4); and runs them for the outcome cargo gives and what they
-//! write to stdout (libtest's JSON events, or the binary's run); the intake is lowered, and
+//! For each package: cargo builds its tests (or its binary) for [`TARGET`] with `uorx-intake` as the workspace
+//! wrapper, the standard library built with them (`-Zbuild-std`) and every crate with `-Zalways-encode-mir`, so every
+//! library function a test reaches has MIR (C4); and runs them under node's WASI with the width-1 run's request
+//! (`tests/wasi.mjs`), for the outcome cargo gives and what they write to stdout (libtest's JSON events, or the
+//! binary's run); the intake is lowered, and
 //!
 //! * every type the intake lays out has a column plan (`uorx_intake::columns`, C11) that covers rustc's layout of it
 //!   byte for byte, and the plan is the one committed in `tests/plans/<crate>.columns.json` (for the target it was
@@ -16,7 +17,7 @@
 //!   cargo's run writes. When no runner is present the run is skipped and says so.
 //!
 //! `imports_register` checks the import register (`rust/intake/IMPORTS.md`) against what the toolchain's `std`
-//! reaches on the host's target (C10).
+//! reaches on [`TARGET`] (C10).
 
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
@@ -35,8 +36,21 @@ fn rust_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("rust/intake is in rust/").to_path_buf()
 }
 
-/// The local time zone cargo's runs are given (POSIX `TZ`: UTC, no offset), the one the width-1 run's request gives.
+/// The target every package is compiled for: the plan's portable baseline (docs/plan.md, "wasm is the portable
+/// baseline": `v128` under the deterministic profile), so `cfg(target_arch)` picks each crate's portable or simd128
+/// path, never an x86 one. WASI preview 1 gives std its system calls as imports.
+const TARGET: &str = "wasm32-wasip1";
+
+/// The target's features and panic strategy: `+simd128` (the baseline's vectors), and panics that unwind
+/// (`+exception-handling`), as they do on the lanes and as libtest catches them.
+const RUSTFLAGS: &str = "-Zalways-encode-mir -Cpanic=unwind -Ctarget-feature=+simd128,+exception-handling";
+
+/// The local time zone cargo's runs are given (POSIX `TZ`: UTC, no offset), the one the width-1 run's request gives:
+/// the host's own runs (libtest's `should_panic` tests, which libtest does not run on wasm) read it.
 const LOCAL_ZONE: &str = "UTC0";
+
+/// libtest's options for one test at a time with JSON events.
+const LIBTEST: [&str; 6] = ["--format", "json", "-Z", "unstable-options", "--test-threads", "1"];
 
 /// A test package: its workspace directory and the cargo package to test.
 struct Package {
@@ -61,14 +75,6 @@ struct Built {
     work: PathBuf,
 }
 
-/// The host's target tuple, as rustc prints it: `-Zbuild-std` needs an explicit target.
-fn host_tuple() -> String {
-    let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".into());
-    let out = Command::new(rustc).args(["--print", "host-tuple"]).output().expect("rustc runs");
-    assert!(out.status.success(), "rustc --print host-tuple: {}", String::from_utf8_lossy(&out.stderr));
-    String::from_utf8(out.stdout).expect("a UTF-8 tuple").trim().to_string()
-}
-
 /// What a test or a binary is built as.
 enum Target<'a> {
     /// The package's tests, each run by libtest.
@@ -90,11 +96,10 @@ fn build(p: &Package, target: &Target, std_imports: bool) -> Built {
     };
     cmd.current_dir(&p.dir)
         .args(verb)
-        .args(["--message-format", "json", "-Zbuild-std", "--target"])
-        .arg(host_tuple())
+        .args(["--message-format", "json", "-Zbuild-std=std,panic_unwind", "--target", TARGET])
         .arg("--target-dir")
         .arg(work.join("target"))
-        .env("RUSTFLAGS", "-Zalways-encode-mir")
+        .env("RUSTFLAGS", RUSTFLAGS)
         .env("RUSTC_BOOTSTRAP", "1")
         .env("UORX_INTAKE_DIR", &intakes_dir)
         .env("RUSTC_WORKSPACE_WRAPPER", env!("CARGO_BIN_EXE_uorx-intake"));
@@ -107,21 +112,34 @@ fn build(p: &Package, target: &Target, std_imports: bool) -> Built {
     let out = cmd.output().expect("cargo runs");
     assert!(out.status.success(), "cargo {} of {}: {}", verb.join(" "), p.name, String::from_utf8_lossy(&out.stderr));
 
-    // The executables, from cargo's own JSON messages.
+    // The executables, from cargo's own JSON messages, run under node's WASI with the width-1 run's request.
     let mut runs = BTreeMap::new();
+    let host = runner();
     for line in out.stdout.split(|b| *b == b'\n').filter(|l| !l.is_empty()) {
         let message: Json = serde_json::from_slice(line).expect("cargo's JSON messages");
         let Some(exe) = message["executable"].as_str() else { continue };
+        let Some(host) = &host else { continue };
         let krate = message["target"]["name"].as_str().expect("a target name").replace('-', "_");
         match (target, message["profile"]["test"].as_bool()) {
-            (Target::Tests, Some(true)) => runs.extend(run_tests(exe, &krate)),
+            (Target::Tests, Some(true)) => {
+                // libtest's own options need its unstable features (`RUSTC_BOOTSTRAP`): the harness's, not the tests'.
+                let mut given = request(&[&krate]);
+                given["env"] = serde_json::json!(["RUSTC_BOOTSTRAP=1"]);
+                let run = wasi(&work, host, exe, &given, &LIBTEST);
+                runs.extend(test_events(&run.stdout, &krate));
+            }
             (Target::Binary(args), Some(false)) => {
-                let run = Command::new(exe).args(*args).env("TZ", LOCAL_ZONE).output().expect("the binary runs");
+                let mut argv = vec![krate.as_str()];
+                argv.extend_from_slice(args);
+                let run = wasi(&work, host, exe, &request(&argv), &[]);
                 let status = run.status.code().map_or_else(|| "signalled".into(), |c| c.to_string());
                 runs.insert(format!("{krate}::main"), Run { outcome: status, stdout: run.stdout });
             }
             _ => {}
         }
+    }
+    if runs.values().any(|r| r.outcome == IGNORED) {
+        host_should_panic(p, &work, &mut runs);
     }
 
     let mut intakes = Vec::new();
@@ -139,18 +157,62 @@ fn build(p: &Package, target: &Target, std_imports: bool) -> Built {
     Built { intakes, runs, work }
 }
 
-/// Run a test executable one test at a time with libtest's JSON events: each test's event, and the bytes it wrote
-/// to stdout itself (a line that is not an event is the running test's output).
-fn run_tests(exe: &str, krate: &str) -> BTreeMap<String, Run> {
-    let run = Command::new(exe)
-        .args(["--format", "json", "-Z", "unstable-options", "--test-threads", "1"])
-        .env("RUSTC_BOOTSTRAP", "1")
-        .env("TZ", LOCAL_ZONE)
+/// libtest's event for a test it does not run: one marked `#[ignore]`, and on wasm every `#[should_panic]` test
+/// (libtest runs those only where it can catch a panic in a process of their own).
+const IGNORED: &str = "ignored";
+
+/// Run a wasm32-wasip1 module under node's WASI (`tests/wasi.mjs`) with `request` and libtest's `extra` arguments.
+fn wasi(work: &Path, host: &Path, module: &str, request: &Json, extra: &[&str]) -> std::process::Output {
+    let path = work.join("oracle.request.json");
+    std::fs::write(&path, serde_json::to_vec(request).expect("JSON")).expect("the request is written");
+    Command::new("node")
+        .arg("--no-warnings")
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/wasi.mjs"))
+        .arg(module)
+        .arg(&path)
+        .arg(host)
+        .args(extra)
         .output()
-        .expect("the test executable runs");
+        .expect("node runs")
+}
+
+/// The `#[should_panic]` tests libtest does not run on wasm, run by cargo test on the host: the same tests, with the
+/// outcome a panic gives (the same on every target: the test panics or it does not).
+fn host_should_panic(p: &Package, work: &Path, runs: &mut BTreeMap<String, Run>) {
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+    let mut cmd = Command::new(&cargo);
+    cmd.current_dir(&p.dir).args(["test", "--no-run", "--message-format", "json", "--target-dir"]).arg(work.join("host"));
+    if let Some(pkg) = p.package {
+        cmd.args(["-p", pkg]);
+    }
+    let out = cmd.output().expect("cargo runs");
+    assert!(out.status.success(), "cargo test --no-run of {} on the host: {}", p.name, String::from_utf8_lossy(&out.stderr));
+    for line in out.stdout.split(|b| *b == b'\n').filter(|l| !l.is_empty()) {
+        let message: Json = serde_json::from_slice(line).expect("cargo's JSON messages");
+        let (Some(exe), Some(true)) = (message["executable"].as_str(), message["profile"]["test"].as_bool()) else {
+            continue;
+        };
+        let krate = message["target"]["name"].as_str().expect("a target name").replace('-', "_");
+        let run = Command::new(exe)
+            .args(LIBTEST)
+            .env("RUSTC_BOOTSTRAP", "1")
+            .env("TZ", LOCAL_ZONE)
+            .output()
+            .expect("the test executable runs");
+        for (name, host_run) in test_events(&run.stdout, &krate) {
+            if runs.get(&name).is_some_and(|r| r.outcome == IGNORED) && host_run.outcome != IGNORED {
+                runs.insert(name, host_run);
+            }
+        }
+    }
+}
+
+/// libtest's JSON events: each test's event, and the bytes it wrote to stdout itself (a line that is not an event is
+/// the running test's output).
+fn test_events(stdout: &[u8], krate: &str) -> BTreeMap<String, Run> {
     let mut runs: BTreeMap<String, Run> = BTreeMap::new();
     let mut current: Option<String> = None;
-    for line in run.stdout.split_inclusive(|b| *b == b'\n') {
+    for line in stdout.split_inclusive(|b| *b == b'\n') {
         let event: Option<Json> = serde_json::from_slice(line).ok().filter(|e: &Json| e["type"] == "test");
         let Some(event) = event else {
             if let Some(name) = &current {
@@ -161,7 +223,7 @@ fn run_tests(exe: &str, krate: &str) -> BTreeMap<String, Run> {
         let name = format!("{krate}::{}", event["name"].as_str().expect("a test name"));
         match event["event"].as_str() {
             Some("started") => current = Some(name),
-            Some(outcome @ ("ok" | "failed")) => {
+            Some(outcome @ ("ok" | "failed" | IGNORED)) => {
                 runs.entry(name).or_default().outcome = outcome.to_string();
                 current = None;
             }
@@ -226,7 +288,8 @@ fn plans(p: &Package, built: &Built) {
 
 /// The request every width-1 run is given (C10): the program's arguments, a clock, the local time zone and a seed. A
 /// test's output must not depend on the clock or the seed, so any fixed values are as good as others; the time zone
-/// is UTC, as cargo's runs are given it ([`LOCAL_ZONE`]).
+/// is UTC, as the host's runs are given it ([`LOCAL_ZONE`]). Cargo's runs under node's WASI are given the same
+/// request (`tests/wasi.mjs`).
 fn request(args: &[&str]) -> Json {
     serde_json::json!({
         "args": args,
@@ -402,7 +465,7 @@ fn std_program() {
     check_binary(Package { name: "lanes-std", dir, package: None }, &["alpha", "beta"]);
 }
 
-/// The committed import register is what the toolchain's `std` reaches on the host's target (C10): regenerate it
+/// The committed import register is what the toolchain's `std` reaches on [`TARGET`] (C10): regenerate it
 /// with `uorx-imports` (see IMPORTS.md's first line) when this fails.
 #[test]
 fn imports_register() {
@@ -411,12 +474,11 @@ fn imports_register() {
     let built = build(&p, &Target::Binary(&[]), true);
     let bytes = std::fs::read(built.work.join("intake/std.imports.json")).expect("the driver wrote std.imports.json");
     let rows: Vec<Reached> = serde_json::from_slice(&bytes).expect("the rows parse");
-    let generated = imports::markdown(&host_tuple(), &rows);
+    let generated = imports::markdown(TARGET, &rows);
     let committed = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("IMPORTS.md")).expect("IMPORTS.md");
     assert!(
         generated == committed,
-        "rust/intake/IMPORTS.md is not what std reaches on {}: regenerate it with uorx-imports",
-        host_tuple()
+        "rust/intake/IMPORTS.md is not what std reaches on {TARGET}: regenerate it with uorx-imports"
     );
 }
 

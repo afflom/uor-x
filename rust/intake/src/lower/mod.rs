@@ -48,6 +48,8 @@ pub struct Lowered {
     pub coverage: BTreeMap<String, Reach>,
     /// The `environ` static's allocation, when the package reaches it (an answer to `getenv` reads it).
     pub environ: Option<Value>,
+    /// Each foreign static's allocation, by its import symbol (an answer knows a clock by its static).
+    pub foreign_statics: BTreeMap<String, u64>,
 }
 
 /// The lane model's first address (`Lane::firstAddress`, one past `Lane::nullAddress`): where statics start.
@@ -96,6 +98,8 @@ pub struct Package<'a> {
     pub errno: Option<Value>,
     /// The `environ` static's allocation, when the package reaches it: a binary's start fills it.
     pub environ: Option<Value>,
+    /// Each foreign static's allocation, by its import symbol.
+    pub foreign_statics: BTreeMap<String, u64>,
 }
 
 impl<'a> Package<'a> {
@@ -203,6 +207,7 @@ pub fn lower(intake: &Intake) -> Lowered {
         import_functions: Vec::new(),
         errno: None,
         environ: None,
+        foreign_statics: BTreeMap::new(),
     };
     lay_out_statics(&mut p);
 
@@ -260,6 +265,7 @@ pub fn lower(intake: &Intake) -> Lowered {
         entries: intake.entries.clone(),
         coverage: p.coverage,
         environ: p.environ,
+        foreign_statics: p.foreign_statics,
     }
 }
 
@@ -360,8 +366,12 @@ fn lay_out_statics(p: &mut Package) {
         };
         p.globals.push(home);
     }
-    // The lane's errno cell, when an import reads it: one more per-lane allocation, after the globals.
-    let errno = intake.imports.iter().find_map(|im| match (imports::effect_of(im), &im.item) {
+    // The lane's errno cell, when an import reads it: the C library's own `errno` when the package reaches it (a
+    // foreign thread-local, as wasi-libc's is), else one more per-lane allocation, after the globals.
+    let errno_static = intake.imports.iter().any(|im| {
+        im.symbol == crate::imports::ERRNO && matches!(im.item, ix::ImportItem::Static { .. })
+    });
+    let errno = intake.imports.iter().filter(|_| !errno_static).find_map(|im| match (imports::effect_of(im), &im.item) {
         (crate::imports::Effect::Lane(crate::imports::Lane::Errno), ix::ImportItem::Function { output, .. }) => {
             p.types.pointee(*output)
         }
@@ -420,6 +430,7 @@ fn lay_out_statics(p: &mut Package) {
                     Some(&allocation) => (0..size).map(|part| Byte::Piece { allocation, offset: 0, part }).collect(),
                     None => vec![Byte::Plain(0); size as usize],
                 };
+                p.foreign_statics.insert(im.symbol.clone(), total + k);
                 if im.symbol == crate::imports::ENVIRON {
                     p.environ = Some(Value::Pointer { allocation: total + k, offset: 0 });
                 }
@@ -432,6 +443,9 @@ fn lay_out_statics(p: &mut Package) {
         let k = lane_count - 1;
         p.errno = Some(Value::Pointer { allocation: total + k, offset: 0 });
         images.push((usize::MAX, k, vec![Byte::Plain(0); p.types.size(cell) as usize], p.types.align(cell)));
+    }
+    if let Some(&allocation) = p.foreign_statics.get(crate::imports::ERRNO) {
+        p.errno = Some(Value::Pointer { allocation, offset: 0 });
     }
     let mut at = functions_end;
     for m in &fixed {

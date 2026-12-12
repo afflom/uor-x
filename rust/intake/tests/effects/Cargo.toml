@@ -1,4 +1,4 @@
-# A package whose #[test]s call the platform directly through `extern "C"` (docs/completeness.md C10): stdout,
+# A package whose #[test]s call the platform directly through the `libc` crate (docs/completeness.md C10): stdout,
 # libc's allocator, the clock, local time, randomness (also by system call number), errno, strlen and memcpy, and
 # Rust's allocator through `alloc`. Each test checks what it gets with `check`, which divides by zero on a wrong
 # answer. tests/packages.rs runs it at width 1 with the host's answerers and compares each test's outcome and the
@@ -14,3 +14,6 @@ publish = false
 
 [lib]
 path = "src/lib.rs"
+
+[dependencies]
+libc = { version = "0.2", default-features = false }

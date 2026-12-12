@@ -265,11 +265,6 @@ fn signature(import: &ix::Import) -> (Vec<TypeId>, TypeId) {
     }
 }
 
-/// The pointee type of an import's input `n` (a region's element).
-fn pointee(p: &Package, input: TypeId) -> TypeId {
-    p.types.pointee(input).expect("a region is behind a pointer")
-}
-
 /// Lower a call of import `k` with `args` (by the calling convention), its value in `result`; the builder ends in the
 /// block the call continues in.
 pub fn call(b: &mut Builder, k: usize, args: &[Operand], result: Reg) {
@@ -396,8 +391,10 @@ pub fn call(b: &mut Builder, k: usize, args: &[Operand], result: Reg) {
             let answer = b.effect(&import.symbol, args.to_vec());
             b.set(result, answer);
             for (index, Region { pointer, count }) in writes.into_iter().enumerate() {
-                // A region behind a variadic argument (`syscall`'s) is counted in bytes.
-                let size = inputs.get(pointer).map_or(1, |&t| b.p.types.size(pointee(b.p, t)));
+                // A region behind a variadic argument (`syscall`'s) or behind an address passed as an integer (a
+                // wasm import's) is counted in bytes; such an address is resolved to the allocation it is in.
+                let element = inputs.get(pointer).and_then(|&t| b.p.types.pointee(t));
+                let size = element.map_or(1, |e| b.p.types.size(e));
                 let (total, chunk) = match count {
                     Count::One => (word(size), size),
                     Count::Argument(n) => (b.binary(Op2::Mul, usize, arg(n), word(size)), b.word_bytes()),
@@ -410,7 +407,14 @@ pub fn call(b: &mut Builder, k: usize, args: &[Operand], result: Reg) {
                         (b.binary(Op2::Mul, usize, Operand::Register(n), word(size)), b.word_bytes())
                     }
                 };
-                let ptr = arg(pointer);
+                let ptr = match (inputs.get(pointer), element) {
+                    (Some(_), None) => {
+                        let resolved = b.fresh();
+                        b.emit(Stmt::FromAddress(resolved, arg(pointer)));
+                        Operand::Register(resolved)
+                    }
+                    _ => arg(pointer),
+                };
                 let null = b.is_null(ptr);
                 let present = b.binary(Op2::Eq, Ty::Boolean, null, word(0u8));
                 b.when(present, |b| b.receive(index, ptr, total, chunk));
@@ -492,7 +496,8 @@ fn strings(b: &mut Builder, count: Operand, operation: &str) -> Operand {
 /// What a host needs to answer a lowered package's imports, as JSON (`uorx-lower`'s `host`): each import (by symbol)
 /// with its effect, ABI and signature; the types its arguments point at, with rustc's layouts (each field's name,
 /// offset and type), so an answer writes a C structure by its fields' names; the `libc` constants the answers read;
-/// the operations the lowering waits on for data, arguments and the environment; and the lane machine's page.
+/// the operations the lowering waits on for data, arguments and the environment; the lane machine's page; and each
+/// foreign static's allocation.
 pub fn describe(intake: &ix::Intake, lowered: &super::Lowered) -> serde_json::Value {
     use serde_json::json;
     let types = super::types::Types { intake };
@@ -556,13 +561,24 @@ pub fn describe(intake: &ix::Intake, lowered: &super::Lowered) -> serde_json::Va
     json!({
         "imports": imports,
         "types": types,
-        "constants": intake.constants.iter().map(|(k, v)| (k.clone(), json!(v.to_string()))).collect::<serde_json::Map<_, _>>(),
+        "constants": intake
+            .constants
+            .iter()
+            .map(|(k, v)| {
+                let v = match v {
+                    ix::LibcConstant::Number(n) => json!(n.to_string()),
+                    ix::LibcConstant::Static(symbol) => json!({ "static": symbol }),
+                };
+                (k.clone(), v)
+            })
+            .collect::<serde_json::Map<_, _>>(),
         "operations": { "data": DATA, "arguments": ARGUMENTS, "argument": ARGUMENT, "environment": ENVIRONMENT, "variable": VARIABLE },
         "page": reg::PAGE.to_string(),
         "environ": lowered.environ.map(|v| match v {
             Value::Pointer { allocation, .. } => allocation.to_string(),
             _ => unreachable!("environ is an allocation"),
         }),
+        "statics": lowered.foreign_statics.iter().map(|(k, v)| (k.clone(), json!(v.to_string()))).collect::<serde_json::Map<_, _>>(),
         "pointer_bytes": intake.pointer_bytes,
     })
 }

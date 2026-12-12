@@ -22,6 +22,7 @@ extern crate rustc_public_bridge;
 extern crate rustc_public;
 
 mod collect;
+mod link;
 mod reach;
 
 use std::ops::ControlFlow;

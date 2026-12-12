@@ -1,7 +1,7 @@
 {
   "schema": "uor-x/columns/1",
   "krate": "lanes_cases",
-  "target": "x86_64-unknown-linux-gnu",
+  "target": "wasm32-wasip1",
   "endian": "little",
   "types": {
     "!": {
@@ -11,18 +11,18 @@
       "columns": {}
     },
     "&&dyn Area": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -32,12 +32,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -48,18 +48,18 @@
       }
     },
     "&&str": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -69,12 +69,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -85,18 +85,18 @@
       }
     },
     "&'static std::panic::Location<'static>": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -106,12 +106,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -122,18 +122,18 @@
       }
     },
     "&Rect": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -143,12 +143,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -159,18 +159,18 @@
       }
     },
     "&Shape": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -180,12 +180,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -196,18 +196,18 @@
       }
     },
     "&Square": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -217,12 +217,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -233,18 +233,18 @@
       }
     },
     "&[&dyn Area; 2]": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -254,12 +254,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -270,8 +270,8 @@
       }
     },
     "&[&dyn Area]": {
-      "size": 16,
-      "align": 8,
+      "size": 8,
+      "align": 4,
       "form": "sequence",
       "columns": {
         "allocation": {
@@ -281,12 +281,12 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
                   "offset": 0,
-                  "bytes": 8,
+                  "bytes": 4,
                   "leaf": {
                     "pointer": {
                       "part": "allocation"
@@ -304,12 +304,12 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
-                  "offset": 8,
-                  "bytes": 8,
+                  "offset": 4,
+                  "bytes": 4,
                   "leaf": {
                     "pointer": {
                       "part": "allocation"
@@ -327,12 +327,12 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
-                  "offset": 8,
-                  "bytes": 8,
+                  "offset": 4,
+                  "bytes": 4,
                   "leaf": {
                     "pointer": {
                       "part": "offset"
@@ -350,12 +350,12 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
                   "offset": 0,
-                  "bytes": 8,
+                  "bytes": 4,
                   "leaf": {
                     "pointer": {
                       "part": "offset"
@@ -369,18 +369,18 @@
       }
     },
     "&[u16; 3]": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -390,12 +390,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -406,18 +406,18 @@
       }
     },
     "&[u16; 4]": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -427,12 +427,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -443,8 +443,8 @@
       }
     },
     "&[u16]": {
-      "size": 16,
-      "align": 8,
+      "size": 8,
+      "align": 4,
       "form": "sequence",
       "columns": {
         "value": {
@@ -454,7 +454,7 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
@@ -475,18 +475,18 @@
       }
     },
     "&[u32; 0]": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -496,12 +496,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -512,18 +512,18 @@
       }
     },
     "&[u32; 4]": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -533,12 +533,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -549,8 +549,8 @@
       }
     },
     "&[u32]": {
-      "size": 16,
-      "align": 8,
+      "size": 8,
+      "align": 4,
       "form": "sequence",
       "columns": {
         "value": {
@@ -560,7 +560,7 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
@@ -581,18 +581,18 @@
       }
     },
     "&[u8; 4]": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -602,12 +602,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -618,8 +618,8 @@
       }
     },
     "&[u8]": {
-      "size": 16,
-      "align": 8,
+      "size": 8,
+      "align": 4,
       "form": "sequence",
       "columns": {
         "value": {
@@ -629,7 +629,7 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
@@ -650,18 +650,18 @@
       }
     },
     "&core::panic::panic_info::PanicInfo<'_>": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -671,12 +671,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -687,18 +687,18 @@
       }
     },
     "&dyn Area": {
-      "size": 16,
-      "align": 8,
+      "size": 8,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -708,12 +708,12 @@
         },
         "metadata.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
-            "offset": 8,
-            "bytes": 8,
+            "offset": 4,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -723,12 +723,12 @@
         },
         "metadata.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
-            "offset": 8,
-            "bytes": 8,
+            "offset": 4,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -738,12 +738,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -754,18 +754,18 @@
       }
     },
     "&mut Guard<'_>": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -775,12 +775,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -791,18 +791,18 @@
       }
     },
     "&mut std::slice::Iter<'_, &dyn Area>": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -812,12 +812,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -828,18 +828,18 @@
       }
     },
     "&mut std::slice::Iter<'_, u32>": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -849,12 +849,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -865,18 +865,18 @@
       }
     },
     "&mut u32": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -886,12 +886,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -902,18 +902,18 @@
       }
     },
     "&std::fmt::Arguments<'_>": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -923,12 +923,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -939,18 +939,18 @@
       }
     },
     "&std::panic::Location<'_>": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -960,12 +960,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -976,18 +976,18 @@
       }
     },
     "&std::ptr::NonNull<&dyn Area>": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -997,12 +997,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -1013,18 +1013,18 @@
       }
     },
     "&std::ptr::NonNull<u32>": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -1034,12 +1034,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -1050,8 +1050,8 @@
       }
     },
     "&str": {
-      "size": 16,
-      "align": 8,
+      "size": 8,
+      "align": 4,
       "form": "sequence",
       "columns": {
         "value": {
@@ -1061,7 +1061,7 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
@@ -1082,18 +1082,18 @@
       }
     },
     "&u16": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -1103,12 +1103,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -1119,18 +1119,18 @@
       }
     },
     "&u32": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -1140,12 +1140,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -1156,18 +1156,18 @@
       }
     },
     "&u8": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -1177,12 +1177,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -1193,18 +1193,18 @@
       }
     },
     "&{closure@src/lib.rs:235:21: 235:24}": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -1214,12 +1214,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -1236,18 +1236,18 @@
       "columns": {}
     },
     "(*const &dyn Area) is !null": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -1257,12 +1257,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -1273,18 +1273,18 @@
       }
     },
     "(*const ()) is !null": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -1294,12 +1294,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -1310,18 +1310,18 @@
       }
     },
     "(*const (), usize, usize)": {
-      "size": 24,
-      "align": 8,
+      "size": 12,
+      "align": 4,
       "form": "record",
       "columns": {
         "0.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -1331,12 +1331,12 @@
         },
         "0.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -1346,34 +1346,34 @@
         },
         "1": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
-            "offset": 8,
-            "bytes": 8,
+            "offset": 4,
+            "bytes": 4,
             "leaf": {
               "int": {
                 "signed": false,
                 "start": "0",
-                "end": "18446744073709551615"
+                "end": "4294967295"
               }
             }
           }
         },
         "2": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
-            "offset": 16,
-            "bytes": 8,
+            "offset": 8,
+            "bytes": 4,
             "leaf": {
               "int": {
                 "signed": false,
                 "start": "0",
-                "end": "18446744073709551615"
+                "end": "4294967295"
               }
             }
           }
@@ -1381,8 +1381,8 @@
       }
     },
     "(*const [&dyn Area]) is !null": {
-      "size": 16,
-      "align": 8,
+      "size": 8,
+      "align": 4,
       "form": "sequence",
       "columns": {
         "allocation": {
@@ -1392,12 +1392,12 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
                   "offset": 0,
-                  "bytes": 8,
+                  "bytes": 4,
                   "leaf": {
                     "pointer": {
                       "part": "allocation"
@@ -1415,12 +1415,12 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
-                  "offset": 8,
-                  "bytes": 8,
+                  "offset": 4,
+                  "bytes": 4,
                   "leaf": {
                     "pointer": {
                       "part": "allocation"
@@ -1438,12 +1438,12 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
-                  "offset": 8,
-                  "bytes": 8,
+                  "offset": 4,
+                  "bytes": 4,
                   "leaf": {
                     "pointer": {
                       "part": "offset"
@@ -1461,12 +1461,12 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
                   "offset": 0,
-                  "bytes": 8,
+                  "bytes": 4,
                   "leaf": {
                     "pointer": {
                       "part": "offset"
@@ -1480,8 +1480,8 @@
       }
     },
     "(*const [u32]) is !null": {
-      "size": 16,
-      "align": 8,
+      "size": 8,
+      "align": 4,
       "form": "sequence",
       "columns": {
         "value": {
@@ -1491,7 +1491,7 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
@@ -1512,18 +1512,18 @@
       }
     },
     "(*const core::fmt::rt::Argument<'_>) is !null": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -1533,12 +1533,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -1549,8 +1549,8 @@
       }
     },
     "(*const str) is !null": {
-      "size": 16,
-      "align": 8,
+      "size": 8,
+      "align": 4,
       "form": "sequence",
       "columns": {
         "value": {
@@ -1560,7 +1560,7 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
@@ -1581,18 +1581,18 @@
       }
     },
     "(*const u32) is !null": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -1602,12 +1602,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -1618,18 +1618,18 @@
       }
     },
     "(*const u8) is !null": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -1639,12 +1639,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -1655,18 +1655,18 @@
       }
     },
     "(std::fmt::Arguments<'_>, bool)": {
-      "size": 24,
-      "align": 8,
+      "size": 12,
+      "align": 4,
       "form": "record",
       "columns": {
         "0.args.pointer.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
-            "offset": 8,
-            "bytes": 8,
+            "offset": 4,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -1676,12 +1676,12 @@
         },
         "0.args.pointer.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
-            "offset": 8,
-            "bytes": 8,
+            "offset": 4,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -1691,12 +1691,12 @@
         },
         "0.template.pointer.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -1706,12 +1706,12 @@
         },
         "0.template.pointer.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -1725,7 +1725,7 @@
           },
           "count": 1,
           "from": {
-            "offset": 16,
+            "offset": 8,
             "bytes": 1,
             "leaf": {
               "int": {
@@ -1885,47 +1885,6 @@
         }
       }
     },
-    "(u64, bool)": {
-      "size": 16,
-      "align": 8,
-      "form": "record",
-      "columns": {
-        "0": {
-          "type": {
-            "bits": 64
-          },
-          "count": 1,
-          "from": {
-            "offset": 0,
-            "bytes": 8,
-            "leaf": {
-              "int": {
-                "signed": false,
-                "start": "0",
-                "end": "18446744073709551615"
-              }
-            }
-          }
-        },
-        "1": {
-          "type": {
-            "bits": 1
-          },
-          "count": 1,
-          "from": {
-            "offset": 8,
-            "bytes": 1,
-            "leaf": {
-              "int": {
-                "signed": false,
-                "start": "0",
-                "end": "1"
-              }
-            }
-          }
-        }
-      }
-    },
     "(u64, u32)": {
       "size": 16,
       "align": 8,
@@ -1968,23 +1927,23 @@
       }
     },
     "(usize, bool)": {
-      "size": 16,
-      "align": 8,
+      "size": 8,
+      "align": 4,
       "form": "record",
       "columns": {
         "0": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "int": {
                 "signed": false,
                 "start": "0",
-                "end": "18446744073709551615"
+                "end": "4294967295"
               }
             }
           }
@@ -1995,7 +1954,7 @@
           },
           "count": 1,
           "from": {
-            "offset": 8,
+            "offset": 4,
             "bytes": 1,
             "leaf": {
               "int": {
@@ -2009,18 +1968,18 @@
       }
     },
     "*const &dyn Area": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -2030,12 +1989,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -2046,18 +2005,18 @@
       }
     },
     "*const ()": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -2067,12 +2026,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -2083,8 +2042,8 @@
       }
     },
     "*const [&dyn Area]": {
-      "size": 16,
-      "align": 8,
+      "size": 8,
+      "align": 4,
       "form": "sequence",
       "columns": {
         "allocation": {
@@ -2094,12 +2053,12 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
                   "offset": 0,
-                  "bytes": 8,
+                  "bytes": 4,
                   "leaf": {
                     "pointer": {
                       "part": "allocation"
@@ -2117,12 +2076,12 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
-                  "offset": 8,
-                  "bytes": 8,
+                  "offset": 4,
+                  "bytes": 4,
                   "leaf": {
                     "pointer": {
                       "part": "allocation"
@@ -2140,12 +2099,12 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
-                  "offset": 8,
-                  "bytes": 8,
+                  "offset": 4,
+                  "bytes": 4,
                   "leaf": {
                     "pointer": {
                       "part": "offset"
@@ -2163,12 +2122,12 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
                   "offset": 0,
-                  "bytes": 8,
+                  "bytes": 4,
                   "leaf": {
                     "pointer": {
                       "part": "offset"
@@ -2182,8 +2141,8 @@
       }
     },
     "*const [u32]": {
-      "size": 16,
-      "align": 8,
+      "size": 8,
+      "align": 4,
       "form": "sequence",
       "columns": {
         "value": {
@@ -2193,7 +2152,7 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
@@ -2214,18 +2173,18 @@
       }
     },
     "*const core::fmt::rt::Argument<'_>": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -2235,12 +2194,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -2251,8 +2210,8 @@
       }
     },
     "*const str": {
-      "size": 16,
-      "align": 8,
+      "size": 8,
+      "align": 4,
       "form": "sequence",
       "columns": {
         "value": {
@@ -2262,7 +2221,7 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
@@ -2283,18 +2242,18 @@
       }
     },
     "*const u32": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -2304,12 +2263,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -2320,18 +2279,18 @@
       }
     },
     "*const u8": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -2341,12 +2300,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -2357,18 +2316,18 @@
       }
     },
     "*mut &dyn Area": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -2378,12 +2337,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -2394,8 +2353,8 @@
       }
     },
     "*mut [&dyn Area]": {
-      "size": 16,
-      "align": 8,
+      "size": 8,
+      "align": 4,
       "form": "sequence",
       "columns": {
         "allocation": {
@@ -2405,12 +2364,12 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
                   "offset": 0,
-                  "bytes": 8,
+                  "bytes": 4,
                   "leaf": {
                     "pointer": {
                       "part": "allocation"
@@ -2428,12 +2387,12 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
-                  "offset": 8,
-                  "bytes": 8,
+                  "offset": 4,
+                  "bytes": 4,
                   "leaf": {
                     "pointer": {
                       "part": "allocation"
@@ -2451,12 +2410,12 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
-                  "offset": 8,
-                  "bytes": 8,
+                  "offset": 4,
+                  "bytes": 4,
                   "leaf": {
                     "pointer": {
                       "part": "offset"
@@ -2474,12 +2433,12 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
                   "offset": 0,
-                  "bytes": 8,
+                  "bytes": 4,
                   "leaf": {
                     "pointer": {
                       "part": "offset"
@@ -2493,8 +2452,8 @@
       }
     },
     "*mut [u32]": {
-      "size": 16,
-      "align": 8,
+      "size": 8,
+      "align": 4,
       "form": "sequence",
       "columns": {
         "value": {
@@ -2504,7 +2463,7 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
@@ -2525,18 +2484,18 @@
       }
     },
     "*mut u32": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -2546,12 +2505,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -2562,18 +2521,18 @@
       }
     },
     "Guard<'_>": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "record",
       "columns": {
         "0.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -2583,12 +2542,12 @@
         },
         "0.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -2765,21 +2724,21 @@
       }
     },
     "[&dyn Area; 2]": {
-      "size": 32,
-      "align": 8,
+      "size": 16,
+      "align": 4,
       "form": "array",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 2,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "repeat": [
               {
-                "stride": 16,
+                "stride": 8,
                 "count": 2
               }
             ],
@@ -2792,15 +2751,15 @@
         },
         "metadata.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 2,
           "from": {
-            "offset": 8,
-            "bytes": 8,
+            "offset": 4,
+            "bytes": 4,
             "repeat": [
               {
-                "stride": 16,
+                "stride": 8,
                 "count": 2
               }
             ],
@@ -2813,15 +2772,15 @@
         },
         "metadata.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 2,
           "from": {
-            "offset": 8,
-            "bytes": 8,
+            "offset": 4,
+            "bytes": 4,
             "repeat": [
               {
-                "stride": 16,
+                "stride": 8,
                 "count": 2
               }
             ],
@@ -2834,15 +2793,15 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 2,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "repeat": [
               {
-                "stride": 16,
+                "stride": 8,
                 "count": 2
               }
             ],
@@ -2857,7 +2816,7 @@
     },
     "[&dyn Area]": {
       "size": 0,
-      "align": 8,
+      "align": 4,
       "form": "sequence",
       "columns": {
         "allocation": {
@@ -2872,7 +2831,7 @@
               "sequence": {
                 "element": {
                   "offset": 0,
-                  "bytes": 8,
+                  "bytes": 4,
                   "leaf": {
                     "pointer": {
                       "part": "allocation"
@@ -2894,8 +2853,8 @@
             "leaf": {
               "sequence": {
                 "element": {
-                  "offset": 8,
-                  "bytes": 8,
+                  "offset": 4,
+                  "bytes": 4,
                   "leaf": {
                     "pointer": {
                       "part": "allocation"
@@ -2917,8 +2876,8 @@
             "leaf": {
               "sequence": {
                 "element": {
-                  "offset": 8,
-                  "bytes": 8,
+                  "offset": 4,
+                  "bytes": 4,
                   "leaf": {
                     "pointer": {
                       "part": "offset"
@@ -2941,7 +2900,7 @@
               "sequence": {
                 "element": {
                   "offset": 0,
-                  "bytes": 8,
+                  "bytes": 4,
                   "leaf": {
                     "pointer": {
                       "part": "offset"
@@ -3255,8 +3214,8 @@
       }
     },
     "core::fmt::rt::Argument<'_>": {
-      "size": 16,
-      "align": 8,
+      "size": 8,
+      "align": 4,
       "form": "record",
       "columns": {
         "ty.Count.0": {
@@ -3265,7 +3224,7 @@
           },
           "count": 1,
           "from": {
-            "offset": 8,
+            "offset": 4,
             "bytes": 2,
             "leaf": {
               "int": {
@@ -3284,12 +3243,12 @@
         },
         "ty.Placeholder.formatter.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
-            "offset": 8,
-            "bytes": 8,
+            "offset": 4,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -3305,12 +3264,12 @@
         },
         "ty.Placeholder.formatter.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
-            "offset": 8,
-            "bytes": 8,
+            "offset": 4,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -3326,12 +3285,12 @@
         },
         "ty.Placeholder.value.pointer.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -3347,12 +3306,12 @@
         },
         "ty.Placeholder.value.pointer.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -3373,7 +3332,7 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "tag": {
                 "signed": false,
@@ -3393,8 +3352,8 @@
       }
     },
     "core::fmt::rt::ArgumentType<'_>": {
-      "size": 16,
-      "align": 8,
+      "size": 8,
+      "align": 4,
       "form": "enum",
       "columns": {
         "Count.0": {
@@ -3403,7 +3362,7 @@
           },
           "count": 1,
           "from": {
-            "offset": 8,
+            "offset": 4,
             "bytes": 2,
             "leaf": {
               "int": {
@@ -3422,12 +3381,12 @@
         },
         "Placeholder.formatter.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
-            "offset": 8,
-            "bytes": 8,
+            "offset": 4,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -3443,12 +3402,12 @@
         },
         "Placeholder.formatter.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
-            "offset": 8,
-            "bytes": 8,
+            "offset": 4,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -3464,12 +3423,12 @@
         },
         "Placeholder.value.pointer.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -3485,12 +3444,12 @@
         },
         "Placeholder.value.pointer.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -3511,7 +3470,7 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "tag": {
                 "signed": false,
@@ -3531,8 +3490,8 @@
       }
     },
     "core::panic::panic_info::PanicInfo<'_>": {
-      "size": 24,
-      "align": 8,
+      "size": 12,
+      "align": 4,
       "form": "record",
       "columns": {
         "can_unwind": {
@@ -3541,7 +3500,7 @@
           },
           "count": 1,
           "from": {
-            "offset": 16,
+            "offset": 8,
             "bytes": 1,
             "leaf": {
               "int": {
@@ -3558,7 +3517,7 @@
           },
           "count": 1,
           "from": {
-            "offset": 17,
+            "offset": 9,
             "bytes": 1,
             "leaf": {
               "int": {
@@ -3571,12 +3530,12 @@
         },
         "location.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
-            "offset": 8,
-            "bytes": 8,
+            "offset": 4,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -3586,12 +3545,12 @@
         },
         "location.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
-            "offset": 8,
-            "bytes": 8,
+            "offset": 4,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -3601,12 +3560,12 @@
         },
         "message.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -3616,12 +3575,12 @@
         },
         "message.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -3656,18 +3615,18 @@
       }
     },
     "fn(u32) -> u32": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -3677,12 +3636,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -3705,18 +3664,18 @@
       "columns": {}
     },
     "for<'a, 'b> unsafe fn(std::ptr::NonNull<()>, &'a mut std::fmt::Formatter<'b>) -> std::result::Result<(), std::fmt::Error>": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "pointer",
       "columns": {
         "allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -3726,12 +3685,12 @@
         },
         "offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -3814,23 +3773,23 @@
       }
     },
     "isize": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "scalar",
       "columns": {
         "value": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "int": {
                 "signed": true,
                 "start": "0",
-                "end": "18446744073709551615"
+                "end": "4294967295"
               }
             }
           }
@@ -3838,18 +3797,18 @@
       }
     },
     "std::fmt::Arguments<'_>": {
-      "size": 16,
-      "align": 8,
+      "size": 8,
+      "align": 4,
       "form": "record",
       "columns": {
         "args.pointer.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
-            "offset": 8,
-            "bytes": 8,
+            "offset": 4,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -3859,12 +3818,12 @@
         },
         "args.pointer.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
-            "offset": 8,
-            "bytes": 8,
+            "offset": 4,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -3874,12 +3833,12 @@
         },
         "template.pointer.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -3889,12 +3848,12 @@
         },
         "template.pointer.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -3929,18 +3888,18 @@
       "columns": {}
     },
     "std::option::Option<&&dyn Area>": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "enum",
       "columns": {
         "Some.0.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -3956,12 +3915,12 @@
         },
         "Some.0.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -3982,7 +3941,7 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "tag": {
                 "signed": false,
@@ -4002,18 +3961,18 @@
       }
     },
     "std::option::Option<&u32>": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "enum",
       "columns": {
         "Some.0.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -4029,12 +3988,12 @@
         },
         "Some.0.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -4055,7 +4014,7 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "tag": {
                 "signed": false,
@@ -4129,23 +4088,23 @@
       }
     },
     "std::option::Option<usize>": {
-      "size": 16,
-      "align": 8,
+      "size": 8,
+      "align": 4,
       "form": "enum",
       "columns": {
         "Some.0": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
-            "offset": 8,
-            "bytes": 8,
+            "offset": 4,
+            "bytes": 4,
             "leaf": {
               "int": {
                 "signed": false,
                 "start": "0",
-                "end": "18446744073709551615"
+                "end": "4294967295"
               }
             },
             "when": [
@@ -4163,7 +4122,7 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "tag": {
                 "signed": false,
@@ -4183,8 +4142,8 @@
       }
     },
     "std::panic::Location<'_>": {
-      "size": 24,
-      "align": 8,
+      "size": 16,
+      "align": 4,
       "form": "record",
       "columns": {
         "col": {
@@ -4193,7 +4152,7 @@
           },
           "count": 1,
           "from": {
-            "offset": 20,
+            "offset": 12,
             "bytes": 4,
             "leaf": {
               "int": {
@@ -4211,7 +4170,7 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
@@ -4235,7 +4194,7 @@
           },
           "count": 1,
           "from": {
-            "offset": 16,
+            "offset": 8,
             "bytes": 4,
             "leaf": {
               "int": {
@@ -4249,8 +4208,8 @@
       }
     },
     "std::panic::Location<'static>": {
-      "size": 24,
-      "align": 8,
+      "size": 16,
+      "align": 4,
       "form": "record",
       "columns": {
         "col": {
@@ -4259,7 +4218,7 @@
           },
           "count": 1,
           "from": {
-            "offset": 20,
+            "offset": 12,
             "bytes": 4,
             "leaf": {
               "int": {
@@ -4277,7 +4236,7 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
@@ -4301,7 +4260,7 @@
           },
           "count": 1,
           "from": {
-            "offset": 16,
+            "offset": 8,
             "bytes": 4,
             "leaf": {
               "int": {
@@ -4315,18 +4274,18 @@
       }
     },
     "std::ptr::NonNull<&dyn Area>": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "record",
       "columns": {
         "pointer.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -4336,12 +4295,12 @@
         },
         "pointer.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -4352,18 +4311,18 @@
       }
     },
     "std::ptr::NonNull<()>": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "record",
       "columns": {
         "pointer.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -4373,12 +4332,12 @@
         },
         "pointer.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -4389,8 +4348,8 @@
       }
     },
     "std::ptr::NonNull<[&dyn Area]>": {
-      "size": 16,
-      "align": 8,
+      "size": 8,
+      "align": 4,
       "form": "record",
       "columns": {
         "pointer.allocation": {
@@ -4400,12 +4359,12 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
                   "offset": 0,
-                  "bytes": 8,
+                  "bytes": 4,
                   "leaf": {
                     "pointer": {
                       "part": "allocation"
@@ -4423,12 +4382,12 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
-                  "offset": 8,
-                  "bytes": 8,
+                  "offset": 4,
+                  "bytes": 4,
                   "leaf": {
                     "pointer": {
                       "part": "allocation"
@@ -4446,12 +4405,12 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
-                  "offset": 8,
-                  "bytes": 8,
+                  "offset": 4,
+                  "bytes": 4,
                   "leaf": {
                     "pointer": {
                       "part": "offset"
@@ -4469,12 +4428,12 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
                   "offset": 0,
-                  "bytes": 8,
+                  "bytes": 4,
                   "leaf": {
                     "pointer": {
                       "part": "offset"
@@ -4488,8 +4447,8 @@
       }
     },
     "std::ptr::NonNull<[u32]>": {
-      "size": 16,
-      "align": 8,
+      "size": 8,
+      "align": 4,
       "form": "record",
       "columns": {
         "pointer": {
@@ -4499,7 +4458,7 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
@@ -4520,18 +4479,18 @@
       }
     },
     "std::ptr::NonNull<core::fmt::rt::Argument<'_>>": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "record",
       "columns": {
         "pointer.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -4541,12 +4500,12 @@
         },
         "pointer.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -4557,8 +4516,8 @@
       }
     },
     "std::ptr::NonNull<str>": {
-      "size": 16,
-      "align": 8,
+      "size": 8,
+      "align": 4,
       "form": "record",
       "columns": {
         "pointer": {
@@ -4568,7 +4527,7 @@
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 16,
+            "bytes": 8,
             "leaf": {
               "sequence": {
                 "element": {
@@ -4589,18 +4548,18 @@
       }
     },
     "std::ptr::NonNull<u32>": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "record",
       "columns": {
         "pointer.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -4610,12 +4569,12 @@
         },
         "pointer.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -4626,18 +4585,18 @@
       }
     },
     "std::ptr::NonNull<u8>": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "record",
       "columns": {
         "pointer.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -4647,12 +4606,12 @@
         },
         "pointer.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -4663,18 +4622,18 @@
       }
     },
     "std::slice::Iter<'_, &dyn Area>": {
-      "size": 16,
-      "align": 8,
+      "size": 8,
+      "align": 4,
       "form": "record",
       "columns": {
         "end_or_len.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
-            "offset": 8,
-            "bytes": 8,
+            "offset": 4,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -4684,12 +4643,12 @@
         },
         "end_or_len.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
-            "offset": 8,
-            "bytes": 8,
+            "offset": 4,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -4699,12 +4658,12 @@
         },
         "ptr.pointer.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -4714,12 +4673,12 @@
         },
         "ptr.pointer.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -4730,18 +4689,18 @@
       }
     },
     "std::slice::Iter<'_, u32>": {
-      "size": 16,
-      "align": 8,
+      "size": 8,
+      "align": 4,
       "form": "record",
       "columns": {
         "end_or_len.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
-            "offset": 8,
-            "bytes": 8,
+            "offset": 4,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -4751,12 +4710,12 @@
         },
         "end_or_len.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
-            "offset": 8,
-            "bytes": 8,
+            "offset": 4,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -4766,12 +4725,12 @@
         },
         "ptr.pointer.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -4781,12 +4740,12 @@
         },
         "ptr.pointer.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"
@@ -4925,23 +4884,23 @@
       }
     },
     "usize": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "scalar",
       "columns": {
         "value": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "int": {
                 "signed": false,
                 "start": "0",
-                "end": "18446744073709551615"
+                "end": "4294967295"
               }
             }
           }
@@ -4949,18 +4908,18 @@
       }
     },
     "{closure@src/lib.rs:235:21: 235:24}": {
-      "size": 8,
-      "align": 8,
+      "size": 4,
+      "align": 4,
       "form": "record",
       "columns": {
         "0.allocation": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "allocation"
@@ -4970,12 +4929,12 @@
         },
         "0.offset": {
           "type": {
-            "bits": 64
+            "bits": 32
           },
           "count": 1,
           "from": {
             "offset": 0,
-            "bytes": 8,
+            "bytes": 4,
             "leaf": {
               "pointer": {
                 "part": "offset"

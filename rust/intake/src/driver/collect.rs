@@ -37,6 +37,8 @@ pub struct Collector<'tcx> {
     statics: HashMap<StaticDef, ix::GlobalId>,
     imports: Vec<ix::Import>,
     machine: MachineInfo,
+    /// The pure-Rust math functions foreign math calls resolve to (`super::link`).
+    libm: super::link::Libm,
 }
 
 /// A binary's start as rustc's codegen makes it: `lang_start::<T>`, the `main` it is given, and `sigpipe`.
@@ -60,6 +62,7 @@ impl<'tcx> Collector<'tcx> {
             statics: HashMap::new(),
             imports: Vec::new(),
             machine: MachineInfo::target(),
+            libm: super::link::Libm::new(tcx),
         }
     }
 
@@ -108,6 +111,7 @@ impl<'tcx> Collector<'tcx> {
 
     /// The instance's id, queueing it the first time it is reached.
     fn instance(&mut self, instance: Instance) -> ix::InstanceId {
+        let instance = self.linked(instance);
         if let Some(&id) = self.instance_ids.get(&instance) {
             return id;
         }
@@ -116,6 +120,19 @@ impl<'tcx> Collector<'tcx> {
         self.instance_ids.insert(instance, id);
         self.queue.push_back((id, instance));
         id
+    }
+
+    /// A foreign math function as it links: the `libm` function it resolves to (`super::link`), else itself.
+    fn linked(&self, instance: Instance) -> Instance {
+        if !instance.is_foreign_item() {
+            return instance;
+        }
+        let tcx = self.tcx;
+        let def = rustc_internal::internal(tcx, instance).def_id();
+        match self.libm.resolve(tcx, def) {
+            Some(libm) => rustc_internal::stable(rustc_middle::ty::Instance::mono(tcx, libm)),
+            None => instance,
+        }
     }
 
     fn fill_instance(&mut self, id: ix::InstanceId, instance: Instance) -> ix::Instance {
@@ -516,6 +533,7 @@ impl<'tcx> Collector<'tcx> {
             .find(|m| m.foreign_items.contains(&def))
             .map(|m| m.abi.as_str().to_string())
             .expect("a foreign item is in a foreign module");
+        let symbol = super::link::import_symbol(tcx, def, symbol);
         self.imports.push(ix::Import { symbol, name, path, abi, item });
         self.imports.len() - 1
     }
@@ -591,6 +609,10 @@ impl<'tcx> Collector<'tcx> {
 
     fn thread_local(&mut self, item: CrateItem) -> ix::GlobalId {
         let def = StaticDef::try_from(item).expect("a thread-local is a static");
+        // A foreign thread-local (wasi-libc's `errno`) is a foreign static: an import, one per lane like any global.
+        if self.tcx.is_foreign_item(rustc_internal::internal(self.tcx, def.def_id())) {
+            return self.static_global(def);
+        }
         if let Some(&g) = self.statics.get(&def) {
             return g;
         }
@@ -881,26 +903,40 @@ fn weak_function(ty: Ty) -> Option<rustc_public::ty::FnSig> {
 
 /// The `libc` constants the import register names ([`uorx_intake::imports::CONSTANTS`]), evaluated as the target's
 /// `libc` defines them (`const_eval_poly`), from the `libc` crate the standard library links.
-fn constants(tcx: TyCtxt<'_>) -> std::collections::BTreeMap<String, i128> {
+fn constants(tcx: TyCtxt<'_>) -> std::collections::BTreeMap<String, ix::LibcConstant> {
     use rustc_hir::def::DefKind;
     use rustc_hir::def_id::{DefId, DefIndex};
-    use rustc_middle::mir::interpret::Scalar;
+    use rustc_middle::mir::interpret::{GlobalAlloc as RustcAlloc, Scalar};
     let wanted: std::collections::HashSet<&str> = uorx_intake::imports::CONSTANTS.iter().copied().collect();
     let mut out = std::collections::BTreeMap::new();
     let libc = tcx.crates(()).iter().copied().filter(|&c| tcx.crate_name(c).as_str() == "libc");
     for krate in libc {
         for index in 0..tcx.num_extern_def_ids(krate) {
             let def = DefId { krate, index: DefIndex::from_usize(index) };
-            if !matches!(tcx.def_kind(def), DefKind::Const { .. }) {
+            let kind = tcx.def_kind(def);
+            if !matches!(kind, DefKind::Const { .. } | DefKind::Static { .. }) {
                 continue;
             }
             let name = tcx.item_name(def);
             if !wanted.contains(name.as_str()) || out.contains_key(name.as_str()) {
                 continue;
             }
-            let Ok(rustc_middle::mir::ConstValue::Scalar(Scalar::Int(int))) = tcx.const_eval_poly(def) else { continue };
-            let ty = tcx.type_of(def).instantiate_identity().skip_norm_wip();
-            let value = if ty.is_signed() { int.to_int(int.size()) } else { int.to_uint(int.size()) as i128 };
+            let value = if let DefKind::Static { .. } = kind {
+                // A static constant (wasi-libc's clocks): the foreign static its one pointer names.
+                let Ok(alloc) = tcx.eval_static_initializer(def) else { continue };
+                let mut pointers = alloc.inner().provenance().ptrs().iter().map(|(_, p)| p.alloc_id());
+                let (Some(target), None) = (pointers.next(), pointers.next()) else { continue };
+                let RustcAlloc::Static(foreign) = tcx.global_alloc(target) else { continue };
+                if !tcx.is_foreign_item(foreign) {
+                    continue;
+                }
+                let symbol = tcx.symbol_name(rustc_middle::ty::Instance::mono(tcx, foreign)).name.to_string();
+                ix::LibcConstant::Static(super::link::import_symbol(tcx, foreign, symbol))
+            } else {
+                let Ok(rustc_middle::mir::ConstValue::Scalar(Scalar::Int(int))) = tcx.const_eval_poly(def) else { continue };
+                let ty = tcx.type_of(def).instantiate_identity().skip_norm_wip();
+                ix::LibcConstant::Number(if ty.is_signed() { int.to_int(int.size()) } else { int.to_uint(int.size()) as i128 })
+            };
             out.insert(name.to_string(), value);
         }
     }

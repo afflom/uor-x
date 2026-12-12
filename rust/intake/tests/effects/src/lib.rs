@@ -1,58 +1,12 @@
 //! Imports for the lowering's width-1 check (rust/intake/tests/packages.rs): every test reaches the platform through
-//! `extern "C"` declarations of libc's own functions, and checks its answers with [`check`].
+//! the `libc` crate's declarations and constants for the target (wasm32-wasip1's wasi-libc, or Linux's), and checks
+//! its answers with [`check`].
 #![cfg_attr(not(test), no_std)]
 
 extern crate alloc;
 
 use core::alloc::Layout;
-use core::ffi::{c_char, c_int, c_long, c_void};
-
-/// libc's `struct timespec` on the target (seconds and nanoseconds).
-#[repr(C)]
-pub struct Timespec {
-    pub tv_sec: i64,
-    pub tv_nsec: i64,
-}
-
-/// libc's `struct tm` on the target: a broken-down time.
-#[repr(C)]
-pub struct Tm {
-    pub tm_sec: c_int,
-    pub tm_min: c_int,
-    pub tm_hour: c_int,
-    pub tm_mday: c_int,
-    pub tm_mon: c_int,
-    pub tm_year: c_int,
-    pub tm_wday: c_int,
-    pub tm_yday: c_int,
-    pub tm_isdst: c_int,
-    pub tm_gmtoff: c_long,
-    pub tm_zone: *const c_char,
-}
-
-extern "C" {
-    fn write(fd: c_int, buf: *const c_void, count: usize) -> isize;
-    fn malloc(size: usize) -> *mut c_void;
-    fn calloc(count: usize, size: usize) -> *mut c_void;
-    fn realloc(ptr: *mut c_void, size: usize) -> *mut c_void;
-    fn free(ptr: *mut c_void);
-    fn posix_memalign(out: *mut *mut c_void, align: usize, size: usize) -> c_int;
-    fn clock_gettime(clock: c_int, tp: *mut Timespec) -> c_int;
-    fn getrandom(buf: *mut c_void, length: usize, flags: u32) -> isize;
-    fn strlen(s: *const c_char) -> usize;
-    fn memcpy(dst: *mut c_void, src: *const c_void, count: usize) -> *mut c_void;
-    fn __errno_location() -> *mut c_int;
-    fn localtime_r(time: *const i64, out: *mut Tm) -> *mut Tm;
-    fn syscall(number: c_long, ...) -> c_long;
-}
-
-/// libc's file descriptor for standard output.
-pub const STDOUT: c_int = 1;
-/// libc's monotonic clock (`CLOCK_MONOTONIC`).
-pub const MONOTONIC: c_int = 1;
-
-/// The system call number of `getrandom` (x86_64 Linux's `SYS_getrandom`).
-pub const SYS_GETRANDOM: c_long = 318;
+use core::ffi::c_void;
 
 /// Panics (an `Assert` on division by zero) unless `ok`.
 pub fn check(ok: bool) {
@@ -67,75 +21,78 @@ fn fail(zero: u32) -> u32 {
 
 /// Write `bytes` to standard output; whether all of them were written.
 pub fn say(bytes: &[u8]) -> bool {
-    unsafe { write(STDOUT, bytes.as_ptr().cast(), bytes.len()) == bytes.len() as isize }
+    unsafe { libc::write(libc::STDOUT_FILENO, bytes.as_ptr().cast(), bytes.len()) == bytes.len() as isize }
 }
 
 /// A `malloc`ed buffer grown by `realloc`, its bytes kept; a zeroed `calloc`; an aligned `posix_memalign`.
 pub fn c_allocator() -> bool {
     unsafe {
-        let p = malloc(4) as *mut u8;
+        let p = libc::malloc(4) as *mut u8;
         for i in 0..4 {
             *p.add(i) = i as u8 + 1;
         }
-        let q = realloc(p.cast(), 64) as *mut u8;
+        let q = libc::realloc(p.cast(), 64) as *mut u8;
         let kept = (0..4).all(|i| *q.add(i) == i as u8 + 1);
-        let z = calloc(8, 4) as *mut u32;
+        let z = libc::calloc(8, 4) as *mut u32;
         let zeroed = (0..8).all(|i| *z.add(i) == 0);
         let mut aligned: *mut c_void = core::ptr::null_mut();
-        let status = posix_memalign(&mut aligned, 64, 100);
+        let status = libc::posix_memalign(&mut aligned, 64, 100);
         let at = aligned as usize % 64 == 0;
-        free(q.cast());
-        free(z.cast());
-        free(aligned);
-        free(core::ptr::null_mut());
+        libc::free(q.cast());
+        libc::free(z.cast());
+        libc::free(aligned);
+        libc::free(core::ptr::null_mut());
         kept && zeroed && status == 0 && at
     }
 }
 
 /// The monotonic clock read twice: both succeed, and it does not go back.
 pub fn monotonic() -> bool {
-    let mut a = Timespec { tv_sec: -1, tv_nsec: -1 };
-    let mut b = Timespec { tv_sec: -1, tv_nsec: -1 };
+    let mut a = libc::timespec { tv_sec: -1, tv_nsec: -1 };
+    let mut b = libc::timespec { tv_sec: -1, tv_nsec: -1 };
     unsafe {
-        let ok = clock_gettime(MONOTONIC, &mut a) == 0 && clock_gettime(MONOTONIC, &mut b) == 0;
+        let ok = libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut a) == 0
+            && libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut b) == 0;
         ok && a.tv_sec >= 0 && (b.tv_sec, b.tv_nsec) >= (a.tv_sec, a.tv_nsec) && a.tv_nsec < 1_000_000_000
     }
 }
 
-/// `getrandom` fills a whole buffer.
+/// The C library's randomness fills a whole buffer: Linux's `getrandom`, wasi-libc's `getentropy`.
 pub fn random() -> bool {
     let mut bytes = [0u8; 20];
-    unsafe { getrandom(bytes.as_mut_ptr().cast(), bytes.len(), 0) == bytes.len() as isize }
+    #[cfg(target_os = "linux")]
+    let filled = unsafe { libc::getrandom(bytes.as_mut_ptr().cast(), bytes.len(), 0) == bytes.len() as isize };
+    #[cfg(target_os = "wasi")]
+    let filled = unsafe { libc::getentropy(bytes.as_mut_ptr().cast(), bytes.len()) == 0 };
+    filled
 }
 
-/// `getrandom` through `syscall`, by its number, fills a whole buffer.
+/// `getrandom` through `syscall`, by its number, fills a whole buffer (Linux).
+#[cfg(target_os = "linux")]
 pub fn random_by_number() -> bool {
     let mut bytes = [0u8; 12];
-    unsafe { syscall(SYS_GETRANDOM, bytes.as_mut_ptr(), bytes.len(), 0) == bytes.len() as c_long }
+    unsafe { libc::syscall(libc::SYS_getrandom, bytes.as_mut_ptr(), bytes.len(), 0) == bytes.len() as libc::c_long }
 }
 
 /// 1,700,000,000 seconds after the epoch in the local time zone, which the run gives as UTC (cargo's run under
 /// `TZ=UTC0`, the lanes' from the request's offset of zero): 22:13:20 on Tuesday 14 November 2023.
 pub fn local_time() -> bool {
-    let time: i64 = 1_700_000_000;
-    let mut tm = Tm {
-        tm_sec: -1,
-        tm_min: -1,
-        tm_hour: -1,
-        tm_mday: -1,
-        tm_mon: -1,
-        tm_year: -1,
-        tm_wday: -1,
-        tm_yday: -1,
-        tm_isdst: -1,
-        tm_gmtoff: -1,
-        tm_zone: core::ptr::null(),
-    };
-    let back = unsafe { localtime_r(&time, &mut tm) };
+    let time: libc::time_t = 1_700_000_000;
+    let mut out = core::mem::MaybeUninit::<libc::tm>::uninit();
+    let back = unsafe { libc::localtime_r(&time, out.as_mut_ptr()) };
+    if back != out.as_mut_ptr() {
+        return false;
+    }
+    // SAFETY: `localtime_r` filled the structure it returned.
+    let tm = unsafe { &*back };
     let clock = tm.tm_hour == 22 && tm.tm_min == 13 && tm.tm_sec == 20;
     let date = tm.tm_year == 2023 - 1900 && tm.tm_mon == 10 && tm.tm_mday == 14;
     let week = tm.tm_wday == 2 && tm.tm_yday == 317;
-    back == &mut tm as *mut Tm && clock && date && week && tm.tm_isdst == 0 && tm.tm_gmtoff == 0
+    #[cfg(target_os = "linux")]
+    let offset = tm.tm_gmtoff;
+    #[cfg(target_os = "wasi")]
+    let offset = tm.__tm_gmtoff;
+    clock && date && week && tm.tm_isdst == 0 && offset == 0
 }
 
 /// `strlen`, `memcpy` and the errno cell.
@@ -143,9 +100,9 @@ pub fn strings() -> bool {
     let text = b"lanes\0";
     let mut copy = [0u8; 6];
     unsafe {
-        let n = strlen(text.as_ptr().cast());
-        let back = memcpy(copy.as_mut_ptr().cast(), text.as_ptr().cast(), text.len());
-        let errno = __errno_location();
+        let n = libc::strlen(text.as_ptr().cast());
+        let back = libc::memcpy(copy.as_mut_ptr().cast(), text.as_ptr().cast(), text.len());
+        let errno = libc::__errno_location();
         *errno = 7;
         let mut same = true;
         let mut i = 0;
@@ -153,7 +110,7 @@ pub fn strings() -> bool {
             same &= copy[i] == text[i];
             i += 1;
         }
-        n == 5 && same && back == copy.as_mut_ptr().cast() && *__errno_location() == 7
+        n == 5 && same && back == copy.as_mut_ptr().cast() && *libc::__errno_location() == 7
     }
 }
 
@@ -205,6 +162,7 @@ mod tests {
         check(random());
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn randomness_by_number() {
         check(random_by_number());
