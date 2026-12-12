@@ -58,6 +58,9 @@ impl<'i> Builder<'i> {
     }
 
     /// The node's `text` interned.
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [SV](https://tc39.es/ecma262/#sec-static-semantics-sv).
     fn intern_text(&mut self, node: Node<'_>) -> Built<Sym> {
         let text = node.text()?;
         Ok(self.intern(&text))
@@ -71,7 +74,12 @@ impl<'i> Builder<'i> {
     /// [LabelIdentifier](https://tc39.es/ecma262/#prod-LabelIdentifier),
     /// [Identifier](https://tc39.es/ecma262/#prod-Identifier) and
     /// [IdentifierName](https://tc39.es/ecma262/#prod-IdentifierName)'s value as TypeScript's scanner gives it
-    /// ([IdentifierCodePoints](https://tc39.es/ecma262/#prod-IdentifierCodePoints)).
+    /// ([IdentifierCodePoints](https://tc39.es/ecma262/#sec-identifiercodepoints)).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [StringValue](https://tc39.es/ecma262/#sec-static-semantics-stringvalue),
+    /// [Evaluation (§13.1.3)](https://tc39.es/ecma262/#sec-identifiers-runtime-semantics-evaluation) and
+    /// [IdentifierCodePoint](https://tc39.es/ecma262/#sec-identifiercodepoint).
     fn identifier(&mut self, node: Node<'_>) -> Built<ast::expression::Identifier> {
         match node.kind() {
             "Identifier" => Ok(ast::expression::Identifier::new(self.intern_text(node)?, span())),
@@ -95,6 +103,9 @@ impl<'i> Builder<'i> {
     /// reads it the same way).
     ///
     /// Reads [Directive Prologues](https://tc39.es/ecma262/#sec-directive-prologues-and-the-use-strict-directive).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [ScriptIsStrict](https://tc39.es/ecma262/#sec-scriptisstrict).
     fn has_use_strict<'a>(statements: impl Iterator<Item = Node<'a>>) -> bool {
         for statement in statements {
             let literal = statement
@@ -121,6 +132,10 @@ impl<'i> Builder<'i> {
     ///
     /// Builds [Script](https://tc39.es/ecma262/#prod-Script) and
     /// [ScriptBody](https://tc39.es/ecma262/#prod-ScriptBody).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [Evaluation (§8.1)](https://tc39.es/ecma262/#sec-evaluation) and
+    /// [Evaluation (§16.1.3)](https://tc39.es/ecma262/#sec-script-semantics-runtime-semantics-evaluation).
     ///
     /// # Errors
     ///

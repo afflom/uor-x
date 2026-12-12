@@ -20,6 +20,13 @@ pub struct Request {
 }
 
 /// The host hooks of a request: Boa's defaults, but for the local time zone.
+///
+/// The host's system time zone is a fixed offset, and it knows no named time zone but UTC (as ECMA-262 has an
+/// implementation without ECMA-402 do):
+/// [AvailableNamedTimeZoneIdentifiers](https://tc39.es/ecma262/#sec-availablenamedtimezoneidentifiers) is UTC
+/// alone, and [GetNamedTimeZoneEpochNanoseconds](https://tc39.es/ecma262/#sec-getnamedtimezoneepochnanoseconds) and
+/// [GetNamedTimeZoneOffsetNanoseconds](https://tc39.es/ecma262/#sec-getnamedtimezoneoffsetnanoseconds) are UTC's,
+/// an offset of zero; LocalTime and UTC reach neither, as the system time zone is an offset.
 #[derive(Debug, Clone, Copy)]
 struct Hooks {
     utc_offset: i32,

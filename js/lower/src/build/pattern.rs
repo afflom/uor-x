@@ -13,6 +13,9 @@ impl Builder<'_> {
     ///
     /// Builds [BindingIdentifier](https://tc39.es/ecma262/#prod-BindingIdentifier) and
     /// [BindingPattern](https://tc39.es/ecma262/#prod-BindingPattern).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [BindingInitialization](https://tc39.es/ecma262/#sec-runtime-semantics-bindinginitialization).
     pub(super) fn binding(&mut self, node: Node<'_>) -> Built<Binding> {
         match node.production() {
             Some("ObjectBindingPattern" | "ArrayBindingPattern") => Ok(Binding::Pattern(self.binding_pattern(node)?)),
@@ -32,6 +35,12 @@ impl Builder<'_> {
     /// [BindingElement](https://tc39.es/ecma262/#prod-BindingElement),
     /// [SingleNameBinding](https://tc39.es/ecma262/#prod-SingleNameBinding) and
     /// [BindingRestElement](https://tc39.es/ecma262/#prod-BindingRestElement).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [IteratorBindingInitialization](https://tc39.es/ecma262/#sec-runtime-semantics-iteratorbindinginitialization),
+    /// [PropertyBindingInitialization](https://tc39.es/ecma262/#sec-destructuring-binding-patterns-runtime-semantics-propertybindinginitialization),
+    /// [RestBindingInitialization](https://tc39.es/ecma262/#sec-destructuring-binding-patterns-runtime-semantics-restbindinginitialization) and
+    /// [KeyedBindingInitialization](https://tc39.es/ecma262/#sec-runtime-semantics-keyedbindinginitialization).
     pub(super) fn binding_pattern(&mut self, node: Node<'_>) -> Built<Pattern> {
         match node.production() {
             Some("ObjectBindingPattern") => {

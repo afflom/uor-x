@@ -40,8 +40,21 @@ impl Builder<'_> {
     /// [ParenthesizedExpression](https://tc39.es/ecma262/#prod-ParenthesizedExpression),
     /// [CoverParenthesizedExpressionAndArrowParameterList](https://tc39.es/ecma262/#prod-CoverParenthesizedExpressionAndArrowParameterList),
     /// [Literal](https://tc39.es/ecma262/#prod-Literal),
-    /// [NullLiteral](https://tc39.es/ecma262/#prod-NullLiteral) and
-    /// [BooleanLiteral](https://tc39.es/ecma262/#prod-BooleanLiteral).
+    /// [NullLiteral](https://tc39.es/ecma262/#prod-NullLiteral),
+    /// [BooleanLiteral](https://tc39.es/ecma262/#prod-BooleanLiteral),
+    /// [SuperCall](https://tc39.es/ecma262/#prod-SuperCall),
+    /// [MetaProperty](https://tc39.es/ecma262/#prod-MetaProperty),
+    /// [NewTarget](https://tc39.es/ecma262/#prod-NewTarget),
+    /// [ImportMeta](https://tc39.es/ecma262/#prod-ImportMeta),
+    /// [YieldExpression](https://tc39.es/ecma262/#prod-YieldExpression) and
+    /// [AwaitExpression](https://tc39.es/ecma262/#prod-AwaitExpression).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [Evaluation (§13.2.1.1)](https://tc39.es/ecma262/#sec-this-keyword-runtime-semantics-evaluation),
+    /// [Evaluation (§13.2.3.1)](https://tc39.es/ecma262/#sec-literals-runtime-semantics-evaluation),
+    /// [Evaluation (§13.2.9.2)](https://tc39.es/ecma262/#sec-grouping-operator-runtime-semantics-evaluation),
+    /// [Evaluation (§13.3.12.1)](https://tc39.es/ecma262/#sec-meta-properties-runtime-semantics-evaluation) and
+    /// [Evaluation (§13.14.1)](https://tc39.es/ecma262/#sec-conditional-operator-runtime-semantics-evaluation).
     pub(super) fn expression(&mut self, node: Node<'_>) -> Built<Expression> {
         if node.production().is_none() && node.has_flag("OptionalChain") {
             return self.optional_chain(node);
@@ -130,6 +143,11 @@ impl Builder<'_> {
     /// in a class, and RegularExpressionFlags are IdentifierPartChars), and the body those between the first and it.
     ///
     /// Builds [RegularExpressionLiteral](https://tc39.es/ecma262/#prod-RegularExpressionLiteral).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [BodyText](https://tc39.es/ecma262/#sec-static-semantics-bodytext),
+    /// [FlagText](https://tc39.es/ecma262/#sec-static-semantics-flagtext) and
+    /// [Evaluation (§13.2.7.3)](https://tc39.es/ecma262/#sec-regular-expression-literals-runtime-semantics-evaluation).
     fn regular_expression(&mut self, node: Node<'_>) -> Built<RegExpLiteral> {
         let text = node.unicode_text()?;
         let (body, flags) = text
@@ -151,6 +169,10 @@ impl Builder<'_> {
     /// [TemplateHead](https://tc39.es/ecma262/#prod-TemplateHead),
     /// [TemplateMiddle](https://tc39.es/ecma262/#prod-TemplateMiddle) and
     /// [TemplateTail](https://tc39.es/ecma262/#prod-TemplateTail).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [SubstitutionEvaluation](https://tc39.es/ecma262/#sec-runtime-semantics-substitutionevaluation) and
+    /// [Evaluation (§13.2.8.6)](https://tc39.es/ecma262/#sec-template-literals-runtime-semantics-evaluation).
     fn template_literal(&mut self, node: Node<'_>) -> Built<TemplateLiteral> {
         let mut elements = Vec::new();
         for (text, substitution) in self.template_parts(node)? {
@@ -196,6 +218,10 @@ impl Builder<'_> {
     ///
     /// Builds [CallExpression](https://tc39.es/ecma262/#prod-CallExpression) `: CallExpression TemplateLiteral` and
     /// [MemberExpression](https://tc39.es/ecma262/#prod-MemberExpression) `: MemberExpression TemplateLiteral`.
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [TemplateStrings](https://tc39.es/ecma262/#sec-static-semantics-templatestrings) and
+    /// [Evaluation (§13.3.11.1)](https://tc39.es/ecma262/#sec-tagged-templates-runtime-semantics-evaluation).
     fn tagged_template(&mut self, node: Node<'_>) -> Built<TaggedTemplate> {
         let tag = self.expression(node.required("tag")?)?;
         let parts = self.template_parts(node.required("template")?)?;
@@ -218,6 +244,10 @@ impl Builder<'_> {
     /// [ElementList](https://tc39.es/ecma262/#prod-ElementList),
     /// [Elision](https://tc39.es/ecma262/#prod-Elision) and
     /// [SpreadElement](https://tc39.es/ecma262/#prod-SpreadElement).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [ArrayAccumulation](https://tc39.es/ecma262/#sec-runtime-semantics-arrayaccumulation) and
+    /// [Evaluation (§13.2.4.2)](https://tc39.es/ecma262/#sec-array-initializer-runtime-semantics-evaluation).
     fn array_literal(&mut self, node: Node<'_>) -> Built<ArrayLiteral> {
         let elements = node
             .children("elements")
@@ -241,6 +271,9 @@ impl Builder<'_> {
     }
 
     /// A call's or `new`'s arguments.
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [ArgumentListEvaluation](https://tc39.es/ecma262/#sec-runtime-semantics-argumentlistevaluation).
     fn arguments(&mut self, node: Node<'_>) -> Built<Box<[Expression]>> {
         Ok(node.children("arguments").map(|a| self.argument(a)).collect::<Built<Vec<_>>>()?.into())
     }
@@ -251,6 +284,10 @@ impl Builder<'_> {
     /// [PropertyDefinitionList](https://tc39.es/ecma262/#prod-PropertyDefinitionList),
     /// [PropertyDefinition](https://tc39.es/ecma262/#prod-PropertyDefinition) and
     /// [CoverInitializedName](https://tc39.es/ecma262/#prod-CoverInitializedName).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [Evaluation (§13.2.5.4)](https://tc39.es/ecma262/#sec-object-initializer-runtime-semantics-evaluation) and
+    /// [PropertyDefinitionEvaluation](https://tc39.es/ecma262/#sec-runtime-semantics-propertydefinitionevaluation).
     fn object_literal(&mut self, node: Node<'_>) -> Built<ObjectLiteral> {
         let properties = node.children("properties").map(|p| self.property_definition(p)).collect::<Built<Vec<_>>>()?;
         Ok(ObjectLiteral::new(properties, span()))
@@ -301,6 +338,10 @@ impl Builder<'_> {
     /// Builds [PropertyName](https://tc39.es/ecma262/#prod-PropertyName),
     /// [LiteralPropertyName](https://tc39.es/ecma262/#prod-LiteralPropertyName) and
     /// [ComputedPropertyName](https://tc39.es/ecma262/#prod-ComputedPropertyName).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [PropName](https://tc39.es/ecma262/#sec-static-semantics-propname) and
+    /// [IsComputedPropertyKey](https://tc39.es/ecma262/#sec-static-semantics-iscomputedpropertykey).
     pub(super) fn property_name(&mut self, node: Node<'_>) -> Built<PropertyName> {
         match (node.production(), node.kind()) {
             (None, "Identifier") => Ok(self.identifier(node)?.into()),
@@ -343,6 +384,9 @@ impl Builder<'_> {
     ///
     /// Builds [MemberExpression](https://tc39.es/ecma262/#prod-MemberExpression) and
     /// [SuperProperty](https://tc39.es/ecma262/#prod-SuperProperty).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [Evaluation (§13.3.2.1)](https://tc39.es/ecma262/#sec-property-accessors-runtime-semantics-evaluation).
     fn property_access(&mut self, node: Node<'_>) -> Built<PropertyAccess> {
         let field = self.access_field(node)?;
         let target = node.required("expression")?;
@@ -381,6 +425,9 @@ impl Builder<'_> {
     /// Builds [CallExpression](https://tc39.es/ecma262/#prod-CallExpression),
     /// [CallMemberExpression](https://tc39.es/ecma262/#prod-CallMemberExpression) and
     /// [CoverCallExpressionAndAsyncArrowHead](https://tc39.es/ecma262/#prod-CoverCallExpressionAndAsyncArrowHead).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [Evaluation (§13.3.6.1)](https://tc39.es/ecma262/#sec-function-calls-runtime-semantics-evaluation).
     fn call(&mut self, node: Node<'_>) -> Built<Call> {
         let function = self.expression(node.required("expression")?)?;
         Ok(Call::new(function, self.arguments(node)?, span()))
@@ -389,6 +436,9 @@ impl Builder<'_> {
     /// `import(specifier)` and `import(specifier, options)`.
     ///
     /// Builds [ImportCall](https://tc39.es/ecma262/#prod-ImportCall).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [Evaluation (§13.3.10.1)](https://tc39.es/ecma262/#sec-import-call-runtime-semantics-evaluation).
     fn import_call(&mut self, node: Node<'_>) -> Built<ImportCall> {
         let mut arguments = node.children("arguments");
         let specifier =
@@ -401,6 +451,9 @@ impl Builder<'_> {
     ///
     /// Builds [NewExpression](https://tc39.es/ecma262/#prod-NewExpression) and
     /// [MemberExpression](https://tc39.es/ecma262/#prod-MemberExpression) `: new MemberExpression Arguments`.
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [Evaluation (§13.3.5.1)](https://tc39.es/ecma262/#sec-new-operator-runtime-semantics-evaluation).
     fn new_expression(&mut self, node: Node<'_>) -> Built<New> {
         let constructor = self.expression(node.required("expression")?)?;
         Ok(New::from(Call::new(constructor, self.arguments(node)?, span())))
@@ -411,6 +464,10 @@ impl Builder<'_> {
     ///
     /// Builds [OptionalExpression](https://tc39.es/ecma262/#prod-OptionalExpression) and
     /// [OptionalChain](https://tc39.es/ecma262/#prod-OptionalChain).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [Evaluation (§13.3.9.1)](https://tc39.es/ecma262/#sec-optional-chaining-evaluation) and
+    /// [ChainEvaluation](https://tc39.es/ecma262/#sec-optional-chaining-chain-evaluation).
     fn optional_chain(&mut self, node: Node<'_>) -> Built<Expression> {
         let mut links = vec![];
         let mut current = node;
@@ -440,6 +497,15 @@ impl Builder<'_> {
     /// `delete`, `void`, `typeof`, `+`, `-`, `~`, `!`.
     ///
     /// Builds [UnaryExpression](https://tc39.es/ecma262/#prod-UnaryExpression).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [Evaluation (§13.5.1.2)](https://tc39.es/ecma262/#sec-delete-operator-runtime-semantics-evaluation),
+    /// [Evaluation (§13.5.2.1)](https://tc39.es/ecma262/#sec-void-operator-runtime-semantics-evaluation),
+    /// [Evaluation (§13.5.3.1)](https://tc39.es/ecma262/#sec-typeof-operator-runtime-semantics-evaluation),
+    /// [Evaluation (§13.5.4.1)](https://tc39.es/ecma262/#sec-unary-plus-operator-runtime-semantics-evaluation),
+    /// [Evaluation (§13.5.5.1)](https://tc39.es/ecma262/#sec-unary-minus-operator-runtime-semantics-evaluation),
+    /// [Evaluation (§13.5.6.1)](https://tc39.es/ecma262/#sec-bitwise-not-operator-runtime-semantics-evaluation) and
+    /// [Evaluation (§13.5.7.1)](https://tc39.es/ecma262/#sec-logical-not-operator-runtime-semantics-evaluation).
     fn unary(&mut self, node: Node<'_>) -> Built<Unary> {
         let (op, operand) = match node.kind() {
             "DeleteExpression" => (UnaryOp::Delete, node.required("expression")?),
@@ -463,6 +529,12 @@ impl Builder<'_> {
     /// `++x`, `x++`, `--x`, `x--`: the target is an identifier or a property access, through parentheses.
     ///
     /// Builds [UpdateExpression](https://tc39.es/ecma262/#prod-UpdateExpression).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [Evaluation (§13.4.2.1)](https://tc39.es/ecma262/#sec-postfix-increment-operator-runtime-semantics-evaluation),
+    /// [Evaluation (§13.4.3.1)](https://tc39.es/ecma262/#sec-postfix-decrement-operator-runtime-semantics-evaluation),
+    /// [Evaluation (§13.4.4.1)](https://tc39.es/ecma262/#sec-prefix-increment-operator-runtime-semantics-evaluation) and
+    /// [Evaluation (§13.4.5.1)](https://tc39.es/ecma262/#sec-prefix-decrement-operator-runtime-semantics-evaluation).
     fn update(&mut self, node: Node<'_>) -> Built<Update> {
         let prefix = node.kind() == "PrefixUnaryExpression";
         let op = match (node.kind_scalar("operator"), prefix) {
@@ -498,6 +570,15 @@ impl Builder<'_> {
     /// [AssignmentElement](https://tc39.es/ecma262/#prod-AssignmentElement),
     /// [AssignmentRestElement](https://tc39.es/ecma262/#prod-AssignmentRestElement) and
     /// [DestructuringAssignmentTarget](https://tc39.es/ecma262/#prod-DestructuringAssignmentTarget).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [Evaluation (§13.15.2)](https://tc39.es/ecma262/#sec-assignment-operators-runtime-semantics-evaluation),
+    /// [IsIdentifierRef](https://tc39.es/ecma262/#sec-static-semantics-isidentifierref),
+    /// [DestructuringAssignmentEvaluation](https://tc39.es/ecma262/#sec-runtime-semantics-destructuringassignmentevaluation),
+    /// [PropertyDestructuringAssignmentEvaluation](https://tc39.es/ecma262/#sec-runtime-semantics-propertydestructuringassignmentevaluation),
+    /// [RestDestructuringAssignmentEvaluation](https://tc39.es/ecma262/#sec-runtime-semantics-restdestructuringassignmentevaluation),
+    /// [IteratorDestructuringAssignmentEvaluation](https://tc39.es/ecma262/#sec-runtime-semantics-iteratordestructuringassignmentevaluation) and
+    /// [KeyedDestructuringAssignmentEvaluation](https://tc39.es/ecma262/#sec-runtime-semantics-keyeddestructuringassignmentevaluation).
     fn assignment(&mut self, node: Node<'_>) -> Built<Expression> {
         let operator = node.required("operatorToken")?;
         let op = match operator.kind() {
@@ -557,6 +638,19 @@ impl Builder<'_> {
     /// [LogicalORExpression](https://tc39.es/ecma262/#prod-LogicalORExpression),
     /// [CoalesceExpression](https://tc39.es/ecma262/#prod-CoalesceExpression) and
     /// [CoalesceExpressionHead](https://tc39.es/ecma262/#prod-CoalesceExpressionHead).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [Evaluation (§13.6.1)](https://tc39.es/ecma262/#sec-exp-operator-runtime-semantics-evaluation),
+    /// [Evaluation (§13.7.1)](https://tc39.es/ecma262/#sec-multiplicative-operators-runtime-semantics-evaluation),
+    /// [Evaluation (§13.8.1.1)](https://tc39.es/ecma262/#sec-addition-operator-plus-runtime-semantics-evaluation),
+    /// [Evaluation (§13.8.2.1)](https://tc39.es/ecma262/#sec-subtraction-operator-minus-runtime-semantics-evaluation),
+    /// [Evaluation (§13.9.1.1)](https://tc39.es/ecma262/#sec-left-shift-operator-runtime-semantics-evaluation),
+    /// [Evaluation (§13.9.2.1)](https://tc39.es/ecma262/#sec-signed-right-shift-operator-runtime-semantics-evaluation),
+    /// [Evaluation (§13.9.3.1)](https://tc39.es/ecma262/#sec-unsigned-right-shift-operator-runtime-semantics-evaluation),
+    /// [Evaluation (§13.11.1)](https://tc39.es/ecma262/#sec-equality-operators-runtime-semantics-evaluation),
+    /// [Evaluation (§13.12.1)](https://tc39.es/ecma262/#sec-binary-bitwise-operators-runtime-semantics-evaluation),
+    /// [Evaluation (§13.13.1)](https://tc39.es/ecma262/#sec-binary-logical-operators-runtime-semantics-evaluation) and
+    /// [Evaluation (§13.16.1)](https://tc39.es/ecma262/#sec-comma-operator-runtime-semantics-evaluation).
     fn binary(&mut self, node: Node<'_>) -> Built<Expression> {
         let operator = node.required("operatorToken")?;
         let op: BinaryOp = match operator.kind() {
@@ -597,6 +691,11 @@ impl Builder<'_> {
     }
 
     /// A method's parameters and body (an object literal's or a class's method, getter or setter).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [SpecialMethod](https://tc39.es/ecma262/#sec-static-semantics-specialmethod),
+    /// [DefineMethod](https://tc39.es/ecma262/#sec-runtime-semantics-definemethod) and
+    /// [MethodDefinitionEvaluation](https://tc39.es/ecma262/#sec-runtime-semantics-methoddefinitionevaluation).
     pub(super) fn method_parts(
         &mut self,
         node: Node<'_>,

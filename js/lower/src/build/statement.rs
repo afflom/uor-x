@@ -34,6 +34,9 @@ impl Builder<'_> {
     /// A declaration: a hoistable declaration, a class or a lexical declaration.
     ///
     /// Builds [HoistableDeclaration](https://tc39.es/ecma262/#prod-HoistableDeclaration).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [DeclarationPart](https://tc39.es/ecma262/#sec-static-semantics-declarationpart).
     pub(super) fn declaration(&mut self, node: Node<'_>) -> Built<Declaration> {
         match node.production() {
             Some("FunctionDeclaration") => Ok(self.function_declaration(node)?.into()),
@@ -53,8 +56,29 @@ impl Builder<'_> {
     /// [BreakableStatement](https://tc39.es/ecma262/#prod-BreakableStatement),
     /// [IterationStatement](https://tc39.es/ecma262/#prod-IterationStatement),
     /// [EmptyStatement](https://tc39.es/ecma262/#prod-EmptyStatement),
-    /// [ExpressionStatement](https://tc39.es/ecma262/#prod-ExpressionStatement) and
+    /// [ExpressionStatement](https://tc39.es/ecma262/#prod-ExpressionStatement),
+    /// [DoWhileStatement](https://tc39.es/ecma262/#prod-DoWhileStatement),
+    /// [WhileStatement](https://tc39.es/ecma262/#prod-WhileStatement),
+    /// [ContinueStatement](https://tc39.es/ecma262/#prod-ContinueStatement),
+    /// [BreakStatement](https://tc39.es/ecma262/#prod-BreakStatement),
+    /// [ReturnStatement](https://tc39.es/ecma262/#prod-ReturnStatement),
+    /// [WithStatement](https://tc39.es/ecma262/#prod-WithStatement),
+    /// [ThrowStatement](https://tc39.es/ecma262/#prod-ThrowStatement) and
     /// [DebuggerStatement](https://tc39.es/ecma262/#prod-DebuggerStatement).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [Evaluation (§14.1.1)](https://tc39.es/ecma262/#sec-statement-semantics-runtime-semantics-evaluation),
+    /// [LoopEvaluation](https://tc39.es/ecma262/#sec-runtime-semantics-loopevaluation),
+    /// [DoWhileLoopEvaluation](https://tc39.es/ecma262/#sec-runtime-semantics-dowhileloopevaluation),
+    /// [WhileLoopEvaluation](https://tc39.es/ecma262/#sec-runtime-semantics-whileloopevaluation),
+    /// [Evaluation (§14.8.2)](https://tc39.es/ecma262/#sec-continue-statement-runtime-semantics-evaluation),
+    /// [Evaluation (§14.9.2)](https://tc39.es/ecma262/#sec-break-statement-runtime-semantics-evaluation),
+    /// [Evaluation (§14.10.1)](https://tc39.es/ecma262/#sec-return-statement-runtime-semantics-evaluation),
+    /// [Evaluation (§14.11.2)](https://tc39.es/ecma262/#sec-with-statement-runtime-semantics-evaluation),
+    /// [Evaluation (§14.14.1)](https://tc39.es/ecma262/#sec-throw-statement-runtime-semantics-evaluation),
+    /// [Evaluation (§14.4.1)](https://tc39.es/ecma262/#sec-empty-statement-runtime-semantics-evaluation),
+    /// [Evaluation (§14.5.1)](https://tc39.es/ecma262/#sec-expression-statement-runtime-semantics-evaluation) and
+    /// [Evaluation (§14.16.1)](https://tc39.es/ecma262/#sec-debugger-statement-runtime-semantics-evaluation).
     pub(super) fn statement(&mut self, node: Node<'_>) -> Built<Statement> {
         Ok(match node.production() {
             Some("Block") => self.block(node)?.into(),
@@ -95,6 +119,9 @@ impl Builder<'_> {
     /// A block's statement list.
     ///
     /// Builds [Block](https://tc39.es/ecma262/#prod-Block).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [Evaluation (§14.2.2)](https://tc39.es/ecma262/#sec-block-runtime-semantics-evaluation).
     pub(super) fn block(&mut self, node: Node<'_>) -> Built<Block> {
         Ok(Block::from(self.statement_list(node.children("statements"), false)?))
     }
@@ -109,6 +136,9 @@ impl Builder<'_> {
     /// Builds [VariableStatement](https://tc39.es/ecma262/#prod-VariableStatement),
     /// [VariableDeclarationList](https://tc39.es/ecma262/#prod-VariableDeclarationList) and
     /// [VariableDeclaration](https://tc39.es/ecma262/#prod-VariableDeclaration).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [Evaluation (§14.3.2.1)](https://tc39.es/ecma262/#sec-variable-statement-runtime-semantics-evaluation).
     pub(super) fn var_declaration(&mut self, list: Node<'_>) -> Built<VarDeclaration> {
         Ok(VarDeclaration(self.variable_list(list)?))
     }
@@ -119,6 +149,10 @@ impl Builder<'_> {
     /// [LetOrConst](https://tc39.es/ecma262/#prod-LetOrConst),
     /// [BindingList](https://tc39.es/ecma262/#prod-BindingList) and
     /// [LexicalBinding](https://tc39.es/ecma262/#prod-LexicalBinding).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [Evaluation (§14.3.1.2)](https://tc39.es/ecma262/#sec-let-and-const-declarations-runtime-semantics-evaluation) and
+    /// [IsConstantDeclaration](https://tc39.es/ecma262/#sec-static-semantics-isconstantdeclaration).
     pub(super) fn lexical_declaration(&mut self, list: Node<'_>) -> Built<LexicalDeclaration> {
         let variables = self.variable_list(list)?;
         if list.has_flag("Const") {
@@ -139,6 +173,11 @@ impl Builder<'_> {
     /// One declaration: a binding (identifier or pattern) and its initializer.
     ///
     /// Builds [Initializer](https://tc39.es/ecma262/#prod-Initializer).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [NamedEvaluation](https://tc39.es/ecma262/#sec-runtime-semantics-namedevaluation),
+    /// [IsFunctionDefinition](https://tc39.es/ecma262/#sec-static-semantics-isfunctiondefinition) and
+    /// [HasName](https://tc39.es/ecma262/#sec-static-semantics-hasname).
     pub(super) fn variable(&mut self, declaration: Node<'_>) -> Built<Variable> {
         let binding = self.binding(declaration.required("name")?)?;
         let mut init = declaration.child("initializer").map(|i| self.expression(i)).transpose()?;
@@ -156,6 +195,9 @@ impl Builder<'_> {
     /// `if`.
     ///
     /// Builds [IfStatement](https://tc39.es/ecma262/#prod-IfStatement).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [Evaluation (§14.6.2)](https://tc39.es/ecma262/#sec-if-statement-runtime-semantics-evaluation).
     fn if_statement(&mut self, node: Node<'_>) -> Built<If> {
         let condition = self.expression(node.required("expression")?)?;
         let body = self.statement(node.required("thenStatement")?)?;
@@ -166,6 +208,9 @@ impl Builder<'_> {
     /// `for (init; condition; update)`.
     ///
     /// Builds [ForStatement](https://tc39.es/ecma262/#prod-ForStatement).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [ForLoopEvaluation](https://tc39.es/ecma262/#sec-runtime-semantics-forloopevaluation).
     fn for_statement(&mut self, node: Node<'_>) -> Built<ForLoop> {
         let init = match node.child("initializer") {
             None => None,
@@ -187,6 +232,13 @@ impl Builder<'_> {
     /// Builds [ForInOfStatement](https://tc39.es/ecma262/#prod-ForInOfStatement),
     /// [ForDeclaration](https://tc39.es/ecma262/#prod-ForDeclaration) and
     /// [ForBinding](https://tc39.es/ecma262/#prod-ForBinding).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [IsDestructuring](https://tc39.es/ecma262/#sec-static-semantics-isdestructuring),
+    /// [ForDeclarationBindingInitialization](https://tc39.es/ecma262/#sec-runtime-semantics-fordeclarationbindinginitialization),
+    /// [ForDeclarationBindingInstantiation](https://tc39.es/ecma262/#sec-runtime-semantics-fordeclarationbindinginstantiation),
+    /// [ForInOfLoopEvaluation](https://tc39.es/ecma262/#sec-runtime-semantics-forinofloopevaluation) and
+    /// [Evaluation (§14.7.5.8)](https://tc39.es/ecma262/#sec-for-in-and-for-of-statements-runtime-semantics-evaluation).
     fn for_in_of_statement(&mut self, node: Node<'_>) -> Built<Statement> {
         let head = node.required("initializer")?;
         let init = if head.kind() == "VariableDeclarationList" {
@@ -238,6 +290,10 @@ impl Builder<'_> {
     /// [CaseClauses](https://tc39.es/ecma262/#prod-CaseClauses),
     /// [CaseClause](https://tc39.es/ecma262/#prod-CaseClause) and
     /// [DefaultClause](https://tc39.es/ecma262/#prod-DefaultClause).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [CaseBlockEvaluation](https://tc39.es/ecma262/#sec-runtime-semantics-caseblockevaluation) and
+    /// [Evaluation (§14.12.4)](https://tc39.es/ecma262/#sec-switch-statement-runtime-semantics-evaluation).
     fn switch_statement(&mut self, node: Node<'_>) -> Built<Switch> {
         let value = self.expression(node.required("expression")?)?;
         let cases = node
@@ -259,6 +315,10 @@ impl Builder<'_> {
     ///
     /// Builds [LabelledStatement](https://tc39.es/ecma262/#prod-LabelledStatement) and
     /// [LabelledItem](https://tc39.es/ecma262/#prod-LabelledItem).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [Evaluation (§14.13.3)](https://tc39.es/ecma262/#sec-labelled-statements-runtime-semantics-evaluation) and
+    /// [LabelledEvaluation](https://tc39.es/ecma262/#sec-runtime-semantics-labelledevaluation).
     fn labelled_statement(&mut self, node: Node<'_>) -> Built<Labelled> {
         let label = self.identifier(node.required("label")?)?.sym();
         let body = node.required("statement")?;
@@ -275,6 +335,9 @@ impl Builder<'_> {
     /// [Catch](https://tc39.es/ecma262/#prod-Catch),
     /// [Finally](https://tc39.es/ecma262/#prod-Finally) and
     /// [CatchParameter](https://tc39.es/ecma262/#prod-CatchParameter).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [CatchClauseEvaluation](https://tc39.es/ecma262/#sec-runtime-semantics-catchclauseevaluation).
     fn try_statement(&mut self, node: Node<'_>) -> Built<Try> {
         let block = self.block(node.required("tryBlock")?)?;
         let catch = node
@@ -303,6 +366,13 @@ impl Builder<'_> {
     /// ([GeneratorBody](https://tc39.es/ecma262/#prod-GeneratorBody),
     /// [AsyncFunctionBody](https://tc39.es/ecma262/#prod-AsyncFunctionBody),
     /// [AsyncGeneratorBody](https://tc39.es/ecma262/#prod-AsyncGeneratorBody)).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [FunctionBodyContainsUseStrict](https://tc39.es/ecma262/#sec-static-semantics-functionbodycontainsusestrict),
+    /// [EvaluateFunctionBody](https://tc39.es/ecma262/#sec-runtime-semantics-evaluatefunctionbody),
+    /// [EvaluateGeneratorBody](https://tc39.es/ecma262/#sec-runtime-semantics-evaluategeneratorbody),
+    /// [EvaluateAsyncGeneratorBody](https://tc39.es/ecma262/#sec-runtime-semantics-evaluateasyncgeneratorbody) and
+    /// [EvaluateAsyncFunctionBody](https://tc39.es/ecma262/#sec-runtime-semantics-evaluateasyncfunctionbody).
     pub(super) fn function_statements(&mut self, body: Node<'_>) -> Built<(StatementList, bool)> {
         let strict = Self::has_use_strict(body.children("statements"));
         let list = self.with_strict(strict, |b| b.statement_list(body.children("statements"), strict))?;
@@ -314,6 +384,12 @@ impl Builder<'_> {
     /// Builds [ConciseBody](https://tc39.es/ecma262/#prod-ConciseBody),
     /// [AsyncConciseBody](https://tc39.es/ecma262/#prod-AsyncConciseBody) and
     /// [ExpressionBody](https://tc39.es/ecma262/#prod-ExpressionBody).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [ConciseBodyContainsUseStrict](https://tc39.es/ecma262/#sec-static-semantics-concisebodycontainsusestrict),
+    /// [AsyncConciseBodyContainsUseStrict](https://tc39.es/ecma262/#sec-static-semantics-asyncconcisebodycontainsusestrict),
+    /// [EvaluateConciseBody](https://tc39.es/ecma262/#sec-runtime-semantics-evaluateconcisebody) and
+    /// [EvaluateAsyncConciseBody](https://tc39.es/ecma262/#sec-runtime-semantics-evaluateasyncconcisebody).
     pub(super) fn concise_body(&mut self, body: Node<'_>) -> Built<StatementList> {
         if body.production() == Some("Block") {
             return Ok(self.function_statements(body)?.0);

@@ -33,6 +33,12 @@ impl Builder<'_> {
     /// [PropertySetParameterList](https://tc39.es/ecma262/#prod-PropertySetParameterList),
     /// [AsyncArrowHead](https://tc39.es/ecma262/#prod-AsyncArrowHead) and
     /// [AsyncArrowBindingIdentifier](https://tc39.es/ecma262/#prod-AsyncArrowBindingIdentifier).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [ContainsExpression](https://tc39.es/ecma262/#sec-static-semantics-containsexpression),
+    /// [IsSimpleParameterList](https://tc39.es/ecma262/#sec-static-semantics-issimpleparameterlist),
+    /// [HasInitializer](https://tc39.es/ecma262/#sec-static-semantics-hasinitializer) and
+    /// [ExpectedArgumentCount](https://tc39.es/ecma262/#sec-static-semantics-expectedargumentcount).
     pub(super) fn formal_parameters(&mut self, node: Node<'_>) -> Built<FormalParameterList> {
         let parameters = node
             .children("parameters")
@@ -57,6 +63,9 @@ impl Builder<'_> {
 
     /// A function's name, parameters and body, the code strict when the body's directive prologue says so (the
     /// parameters too: a function whose body is strict is strict code throughout, §11.2.2).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [EvaluateBody](https://tc39.es/ecma262/#sec-runtime-semantics-evaluatebody).
     fn function_parts(&mut self, node: Node<'_>) -> Built<Parts> {
         let name = node.child("name").map(|n| self.identifier(n)).transpose()?;
         let body = node.required("body")?;
@@ -82,6 +91,10 @@ impl Builder<'_> {
     /// `function f() {}`.
     ///
     /// Builds [FunctionDeclaration](https://tc39.es/ecma262/#prod-FunctionDeclaration).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [InstantiateFunctionObject](https://tc39.es/ecma262/#sec-runtime-semantics-instantiatefunctionobject) and
+    /// [InstantiateOrdinaryFunctionObject](https://tc39.es/ecma262/#sec-runtime-semantics-instantiateordinaryfunctionobject).
     pub(super) fn function_declaration(&mut self, node: Node<'_>) -> Built<FunctionDeclaration> {
         let (name, parameters, body) = self.function_parts(node)?;
         Ok(FunctionDeclaration::new(self.declared_name(node, name)?, parameters, body, LinearSpan::default()))
@@ -90,6 +103,9 @@ impl Builder<'_> {
     /// `function* g() {}`.
     ///
     /// Builds [GeneratorDeclaration](https://tc39.es/ecma262/#prod-GeneratorDeclaration).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [InstantiateGeneratorFunctionObject](https://tc39.es/ecma262/#sec-runtime-semantics-instantiategeneratorfunctionobject).
     pub(super) fn generator_declaration(&mut self, node: Node<'_>) -> Built<GeneratorDeclaration> {
         let (name, parameters, body) = self.function_parts(node)?;
         Ok(GeneratorDeclaration::new(self.declared_name(node, name)?, parameters, body, LinearSpan::default()))
@@ -98,6 +114,9 @@ impl Builder<'_> {
     /// `async function f() {}`.
     ///
     /// Builds [AsyncFunctionDeclaration](https://tc39.es/ecma262/#prod-AsyncFunctionDeclaration).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [InstantiateAsyncFunctionObject](https://tc39.es/ecma262/#sec-runtime-semantics-instantiateasyncfunctionobject).
     pub(super) fn async_function_declaration(&mut self, node: Node<'_>) -> Built<AsyncFunctionDeclaration> {
         let (name, parameters, body) = self.function_parts(node)?;
         Ok(AsyncFunctionDeclaration::new(self.declared_name(node, name)?, parameters, body, LinearSpan::default()))
@@ -106,6 +125,9 @@ impl Builder<'_> {
     /// `async function* g() {}`.
     ///
     /// Builds [AsyncGeneratorDeclaration](https://tc39.es/ecma262/#prod-AsyncGeneratorDeclaration).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [InstantiateAsyncGeneratorFunctionObject](https://tc39.es/ecma262/#sec-runtime-semantics-instantiateasyncgeneratorfunctionobject).
     pub(super) fn async_generator_declaration(&mut self, node: Node<'_>) -> Built<AsyncGeneratorDeclaration> {
         let (name, parameters, body) = self.function_parts(node)?;
         Ok(AsyncGeneratorDeclaration::new(self.declared_name(node, name)?, parameters, body, LinearSpan::default()))
@@ -114,6 +136,10 @@ impl Builder<'_> {
     /// `function () {}` and `function f() {}` as expressions.
     ///
     /// Builds [FunctionExpression](https://tc39.es/ecma262/#prod-FunctionExpression).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [InstantiateOrdinaryFunctionExpression](https://tc39.es/ecma262/#sec-runtime-semantics-instantiateordinaryfunctionexpression) and
+    /// [Evaluation (§15.2.6)](https://tc39.es/ecma262/#sec-function-definitions-runtime-semantics-evaluation).
     pub(super) fn function_expression(&mut self, node: Node<'_>) -> Built<FunctionExpression> {
         let (name, parameters, body) = self.function_parts(node)?;
         Ok(FunctionExpression::new(name, parameters, body, Some(LinearSpan::default()), name.is_some(), span()))
@@ -122,6 +148,10 @@ impl Builder<'_> {
     /// `function* () {}` as an expression.
     ///
     /// Builds [GeneratorExpression](https://tc39.es/ecma262/#prod-GeneratorExpression).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [InstantiateGeneratorFunctionExpression](https://tc39.es/ecma262/#sec-runtime-semantics-instantiategeneratorfunctionexpression) and
+    /// [Evaluation (§15.5.5)](https://tc39.es/ecma262/#sec-generator-function-definitions-runtime-semantics-evaluation).
     pub(super) fn generator_expression(&mut self, node: Node<'_>) -> Built<GeneratorExpression> {
         let (name, parameters, body) = self.function_parts(node)?;
         Ok(GeneratorExpression::new(name, parameters, body, LinearSpan::default(), name.is_some(), span()))
@@ -130,6 +160,10 @@ impl Builder<'_> {
     /// `async function () {}` as an expression.
     ///
     /// Builds [AsyncFunctionExpression](https://tc39.es/ecma262/#prod-AsyncFunctionExpression).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [InstantiateAsyncFunctionExpression](https://tc39.es/ecma262/#sec-runtime-semantics-instantiateasyncfunctionexpression) and
+    /// [Evaluation (§15.8.5)](https://tc39.es/ecma262/#sec-async-function-definitions-runtime-semantics-evaluation).
     pub(super) fn async_function_expression(&mut self, node: Node<'_>) -> Built<AsyncFunctionExpression> {
         let (name, parameters, body) = self.function_parts(node)?;
         Ok(AsyncFunctionExpression::new(name, parameters, body, LinearSpan::default(), name.is_some(), span()))
@@ -138,6 +172,10 @@ impl Builder<'_> {
     /// `async function* () {}` as an expression.
     ///
     /// Builds [AsyncGeneratorExpression](https://tc39.es/ecma262/#prod-AsyncGeneratorExpression).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [InstantiateAsyncGeneratorFunctionExpression](https://tc39.es/ecma262/#sec-runtime-semantics-instantiateasyncgeneratorfunctionexpression) and
+    /// [Evaluation (§15.6.5)](https://tc39.es/ecma262/#sec-asyncgenerator-definitions-evaluation).
     pub(super) fn async_generator_expression(&mut self, node: Node<'_>) -> Built<AsyncGeneratorExpression> {
         let (name, parameters, body) = self.function_parts(node)?;
         Ok(AsyncGeneratorExpression::new(name, parameters, body, LinearSpan::default(), name.is_some(), span()))
@@ -156,6 +194,10 @@ impl Builder<'_> {
     /// `(a) => body`.
     ///
     /// Builds [ArrowFunction](https://tc39.es/ecma262/#prod-ArrowFunction).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [InstantiateArrowFunctionExpression](https://tc39.es/ecma262/#sec-runtime-semantics-instantiatearrowfunctionexpression) and
+    /// [Evaluation (§15.3.5)](https://tc39.es/ecma262/#sec-arrow-function-definitions-runtime-semantics-evaluation).
     pub(super) fn arrow_function(&mut self, node: Node<'_>) -> Built<ArrowFunction> {
         let (parameters, body) = self.arrow_parts(node)?;
         Ok(ArrowFunction::new(None, parameters, body, LinearSpan::default(), span()))
@@ -164,6 +206,10 @@ impl Builder<'_> {
     /// `async (a) => body`.
     ///
     /// Builds [AsyncArrowFunction](https://tc39.es/ecma262/#prod-AsyncArrowFunction).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [InstantiateAsyncArrowFunctionExpression](https://tc39.es/ecma262/#sec-runtime-semantics-instantiateasyncarrowfunctionexpression) and
+    /// [Evaluation (§15.9.5)](https://tc39.es/ecma262/#sec-async-arrow-function-definitions-runtime-semantics-evaluation).
     pub(super) fn async_arrow_function(&mut self, node: Node<'_>) -> Built<AsyncArrowFunction> {
         let (parameters, body) = self.arrow_parts(node)?;
         Ok(AsyncArrowFunction::new(None, parameters, body, LinearSpan::default(), span()))
@@ -172,6 +218,9 @@ impl Builder<'_> {
     /// `class C extends B { ... }`.
     ///
     /// Builds [ClassDeclaration](https://tc39.es/ecma262/#prod-ClassDeclaration).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [BindingClassDeclarationEvaluation](https://tc39.es/ecma262/#sec-runtime-semantics-bindingclassdeclarationevaluation).
     pub(super) fn class_declaration(&mut self, node: Node<'_>) -> Built<ClassDeclaration> {
         let (name, heritage, constructor, elements) = self.class_parts(node)?;
         Ok(ClassDeclaration::new(self.declared_name(node, name)?, heritage, constructor, elements))
@@ -180,6 +229,9 @@ impl Builder<'_> {
     /// `class [C] extends B { ... }` as an expression.
     ///
     /// Builds [ClassExpression](https://tc39.es/ecma262/#prod-ClassExpression).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [Evaluation (§15.7.16)](https://tc39.es/ecma262/#sec-class-definitions-runtime-semantics-evaluation).
     pub(super) fn class_expression(&mut self, node: Node<'_>) -> Built<ClassExpression> {
         let (name, heritage, constructor, elements) = self.class_parts(node)?;
         Ok(ClassExpression::new(name, heritage, constructor, elements, name.is_some(), span()))
@@ -191,6 +243,11 @@ impl Builder<'_> {
     /// [ClassHeritage](https://tc39.es/ecma262/#prod-ClassHeritage),
     /// [ClassBody](https://tc39.es/ecma262/#prod-ClassBody) and
     /// [ClassElementList](https://tc39.es/ecma262/#prod-ClassElementList).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [ClassDefinitionEvaluation](https://tc39.es/ecma262/#sec-runtime-semantics-classdefinitionevaluation),
+    /// [ConstructorMethod](https://tc39.es/ecma262/#sec-static-semantics-constructormethod) and
+    /// [NonConstructorElements](https://tc39.es/ecma262/#sec-static-semantics-nonconstructorelements).
     fn class_parts(&mut self, node: Node<'_>) -> Built<ClassParts> {
         let name = node.child("name").map(|n| self.identifier(n)).transpose()?;
         self.with_strict(true, |b| {
@@ -237,6 +294,14 @@ impl Builder<'_> {
     /// [GeneratorMethod](https://tc39.es/ecma262/#prod-GeneratorMethod),
     /// [AsyncMethod](https://tc39.es/ecma262/#prod-AsyncMethod) and
     /// [AsyncGeneratorMethod](https://tc39.es/ecma262/#prod-AsyncGeneratorMethod).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [ClassElementKind](https://tc39.es/ecma262/#sec-static-semantics-classelementkind),
+    /// [IsStatic](https://tc39.es/ecma262/#sec-static-semantics-isstatic),
+    /// [ClassElementEvaluation](https://tc39.es/ecma262/#sec-static-semantics-classelementevaluation),
+    /// [ClassFieldDefinitionEvaluation](https://tc39.es/ecma262/#sec-runtime-semantics-classfielddefinitionevaluation),
+    /// [ClassStaticBlockDefinitionEvaluation](https://tc39.es/ecma262/#sec-runtime-semantics-classstaticblockdefinitionevaluation) and
+    /// [EvaluateClassStaticBlockBody](https://tc39.es/ecma262/#sec-runtime-semantics-evaluateclassstaticblockbody).
     fn class_element(&mut self, member: Node<'_>) -> Built<Option<ClassElement>> {
         let is_static = member.has_modifier("StaticKeyword");
         Ok(Some(match member.kind() {

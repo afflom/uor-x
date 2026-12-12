@@ -10,6 +10,7 @@
 # Boa's features are those of rust/intake/tests/js_engine: `float16` and `annex-b` on; `temporal` (not ES2025),
 # `xsum` (ES2026) and `intl` (ECMA-402) off.
 [workspace]
+members = ["register"]
 
 [package]
 name = "uorx-js-lower"

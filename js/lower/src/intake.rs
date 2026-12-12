@@ -1,11 +1,10 @@
 //! The C6 intake as the builders read it (js/frontend/intake.mjs): `{ compiler, target, root, modules, refusals }`,
 //! each module `{ name, file, format, specifiers, ast }`, and each AST node `{ kind, production?, flags?, <scalars>,
 //! <children> }`: `kind` is the node's `ts.SyntaxKind` name, `production` the ECMA-262 nonterminal it instantiates,
-//! and each child is under the property name TypeScript gives it. The lexical grammar (§12) is TypeScript's scanner's:
+//! and each child is under the property name TypeScript gives it. The
+//! [lexical grammar](https://tc39.es/ecma262/#sec-ecmascript-language-lexical-grammar) (§12) is TypeScript's scanner's:
 //! identifiers, literals and template parts arrive as their values, and a literal's text that is not well-formed
 //! UTF-16 arrives as its code units (`{ codeUnits }`).
-//!
-//! [spec]: https://tc39.es/ecma262/#sec-ecmascript-language-lexical-grammar
 
 use serde_json::Value;
 

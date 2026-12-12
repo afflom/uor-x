@@ -158,6 +158,32 @@ of the Boa kernel with no blocked row below it. The map is derived, not hand-wri
 * **Implementation-defined** time zone operations are the host's fixed UTC answers. The **normative annex** rows are
   Boa's `annex-b`.
 
+js/lower/register (`cargo test -p uorx-js-register` in js/lower) derives the map. It runs rustdoc's JSON output for
+`boa_engine`, `boa_ast` and `uorx-js-lower` and reads each item's doc links with `pulldown-cmark` and `url`. A row is
+then handled by one of three things. The first is an item citing the row's id (969 rows). The second, for a
+production row, is a builder citing `prod-<Nonterminal>` (487). The third is a delegation (865): a subtree of the
+specification, given by its root clause, which another component implements whole, entered through the function
+citing the entry clause. These delegations are the lexical grammar (C6, through `uorx_js_lower::intake`), the RegExp
+pattern grammar, its semantics and its Annex B form (regress, through `RegExpInitialize`), the StringNumericLiteral
+and StringIntegerLiteral grammars (`ToNumber`, `StringToBigInt`) and the NativeFunction grammar
+(`Function.prototype.toString`). The test gives the map to check.mjs's `compare`.
+
+That makes 2,321 of 2,985 rows handled. The other 664 are listed in js/lower/register/uncited.json, each with its
+open reason where Boa is known to fail it. They break down as:
+
+* 197 built-ins and 117 built-in clauses, mostly data properties (`prototype`, `constructor`, `length`,
+  `%Symbol.toStringTag%`) that Boa's intrinsic initializers define without a link;
+* 194 abstract operations, 39 concrete methods (environment and module records), 32 numeric methods, 3 internal
+  methods and 4 host-defined operations, which Boa implements without citing the clause;
+* 26 HTML-like comment productions (open);
+* 32 UTCOffset productions;
+* 5 early-error SDOs;
+* 15 Annex B changes.
+
+The build fails on any other row that has no handler. It also fails on a listed row that gains a handler, and
+`UORX_JS_REGISTER_BLESS=1` then rewrites the list. The list only shrinks: either by a link in Boa (offered upstream)
+or by a C7 function that cites the row.
+
 ### Rows Boa's conformance leaves open
 
 Boa publishes test262 results per release (github.com/boa-dev/data, `test262/refs/tags/v0.22/latest.json`;

@@ -17,6 +17,8 @@
 //                            the kind names the grammar by its colon token (§5.1): ":" syntactic,
 //                            "::" lexical (also the RegExp grammar, §22.2.1), ":::" numeric string;
 //                            each row carries its nonterminal (the production's name, without parameters)
+// Clauses: each clause that holds a row, with its section, title and ancestors (the ids of the clauses that contain
+// it, outermost first), so a lowering can name a whole subtree of the specification by its root clause.
 //   operations               every clause with a type attribute (kind = that type: abstract operation,
 //                            sdo, internal method, ...) and every clause with an aoid attribute
 //   built-ins                in the built-in scope (below), every clause whose heading ecmarkup parses as
@@ -374,6 +376,13 @@ export function totals(rows) {
   return { rows: rows.length, namedByTitle, byKind: count("kind"), byStatus: count("status") };
 }
 
+// The ids of the clauses that contain a clause, outermost first.
+function ancestors(clause) {
+  const ids = [];
+  for (let parent = clause.parent; parent !== null; parent = parent.parent) ids.unshift(parent.id);
+  return ids;
+}
+
 export async function generate() {
   const source = await pinned(SOURCE.spec);
   const document = parse(source, { sourceCodeLocationInfo: true });
@@ -407,7 +416,7 @@ export async function generate() {
       annexA,
       totals: totals(rows),
     },
-    clauses: clauses.filter((c) => used.has(c.id)).map((c) => ({ id: c.id, section: c.section, title: c.title })),
+    clauses: clauses.filter((c) => used.has(c.id)).map((c) => ({ id: c.id, section: c.section, title: c.title, ancestors: ancestors(c) })),
     rows,
   };
 }

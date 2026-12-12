@@ -18,6 +18,11 @@ impl Builder<'_> {
     /// [ModuleItemList](https://tc39.es/ecma262/#prod-ModuleItemList) and
     /// [ModuleItem](https://tc39.es/ecma262/#prod-ModuleItem).
     ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [Evaluation (§16.2.1.14)](https://tc39.es/ecma262/#sec-module-semantics-runtime-semantics-evaluation),
+    /// [ImportEntriesForModule](https://tc39.es/ecma262/#sec-static-semantics-importentriesformodule) and
+    /// [ExportEntriesForModule](https://tc39.es/ecma262/#sec-static-semantics-exportentriesformodule).
+    ///
     /// # Errors
     ///
     /// The refusal of the first node that cannot be built.
@@ -55,6 +60,9 @@ impl Builder<'_> {
     /// Builds [WithClause](https://tc39.es/ecma262/#prod-WithClause),
     /// [WithEntries](https://tc39.es/ecma262/#prod-WithEntries) and
     /// [AttributeKey](https://tc39.es/ecma262/#prod-AttributeKey).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [WithClauseToAttributes](https://tc39.es/ecma262/#sec-withclausetoattributes).
     fn attributes(&mut self, node: Node<'_>) -> Built<Box<[ImportAttribute]>> {
         let Some(clause) = node.child("attributes") else { return Ok(Box::new([])) };
         clause
@@ -127,6 +135,10 @@ impl Builder<'_> {
     /// [NamedExports](https://tc39.es/ecma262/#prod-NamedExports),
     /// [ExportsList](https://tc39.es/ecma262/#prod-ExportsList) and
     /// [ExportSpecifier](https://tc39.es/ecma262/#prod-ExportSpecifier).
+    ///
+    /// On what it builds, Boa (`boa_ast`'s scope analysis and the `ByteCompiler`) implements
+    /// [ReferencedBindings](https://tc39.es/ecma262/#sec-static-semantics-referencedbindings) and
+    /// [Evaluation (§16.2.3.7)](https://tc39.es/ecma262/#sec-exports-runtime-semantics-evaluation).
     fn export_declaration(&mut self, node: Node<'_>) -> Built<ExportDeclaration> {
         match node.kind() {
             "ExportAssignment" => {

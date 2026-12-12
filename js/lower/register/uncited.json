@@ -1,0 +1,2658 @@
+{
+  "String.prototype.trimleft": {
+    "kind": "normative annex change",
+    "open": null
+  },
+  "String.prototype.trimright": {
+    "kind": "normative annex change",
+    "open": null
+  },
+  "await": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-%arrayiteratorprototype%-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-%asynciteratorprototype%-%symbol.asynciterator%": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-%iteratorhelperprototype%-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-%mapiteratorprototype%-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-%regexpstringiteratorprototype%-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-%setiteratorprototype%-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-%stringiteratorprototype%-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-%stringiteratorprototype%.next": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-%symbol.tostringtag%": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-%typedarray%.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-%typedarray%.prototype-%symbol.iterator%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-%typedarray%.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-%typedarray%.prototype.tostring": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-AllImportAttributesSupported": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-ContinueModuleLoading": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-GetImportedModule": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-IncrementModuleAsyncEvaluationCount": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-IsHTMLDDA-internal-slot-aec": {
+    "kind": "normative annex change",
+    "open": "test262 annexB custom-*-emulates-undefined (6 tests)"
+  },
+  "sec-IsHTMLDDA-internal-slot-to-boolean": {
+    "kind": "normative annex change",
+    "open": "test262 annexB custom-*-emulates-undefined (6 tests)"
+  },
+  "sec-IsHTMLDDA-internal-slot-typeof": {
+    "kind": "normative annex change",
+    "open": "test262 annexB custom-*-emulates-undefined (6 tests)"
+  },
+  "sec-LoadRequestedModules": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-ModuleRequestsEqual": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-ParseJSON": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-add-value-to-keyed-group": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-addrestrictedfunctionproperties": {
+    "kind": "abstract operation",
+    "open": "test262 ignored: `caller` and `arguments` of strict functions (23)"
+  },
+  "sec-addwaiter": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-agentsignifier": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-aggregate-error.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-aggregate-error.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-aggregate-error.prototype.message": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-aggregate-error.prototype.name": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-applystringornumericbinaryoperator": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-array": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-array.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-array.prototype-%symbol.iterator%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-array.prototype-%symbol.unscopables%": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-array.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-array.prototype.findlast": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-array.prototype.findlastindex": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-array.prototype.flatmap": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-array.prototype.splice": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-array.prototype.tolocalestring": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-arraybuffer.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-arraybuffer.prototype-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-arraybuffer.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-arraybuffer.prototype.transfer": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-arraybuffer.prototype.transfertofixedlength": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-arraybufferbytelength": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-arraybuffercopyanddetach": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-async-function-constructor-prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-async-function-instances-length": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-async-function-instances-name": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-async-function-prototype-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-async-function-prototype-properties-constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-async-functions-abstract-operations-async-function-start": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-asyncblockstart": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-asyncgenerator-prototype-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-asyncgenerator-prototype-constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-asyncgeneratorfunction-instance-length": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-asyncgeneratorfunction-instance-name": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-asyncgeneratorfunction-instance-prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-asyncgeneratorfunction-prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-asyncgeneratorfunction-prototype-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-asyncgeneratorfunction-prototype-constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-asyncgeneratorfunction-prototype-prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-asyncgeneratorstart": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-asyncgeneratorunwrapyieldresumption": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-asyncgeneratorvalidate": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-asynciterable-interface": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-asynciterator-interface": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-atomiccompareexchangeinsharedblock": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-atomicreadmodifywrite": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-atomics-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-atomics.waitasync": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-bigint-constructor-number-value": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-bigint.asintn": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-bigint.asuintn": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-bigint.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-bigint.prototype-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-bigint.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-bigint.prototype.tolocalestring": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-bigintbitwiseop": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-binaryand": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-binaryor": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-binaryxor": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-block-duplicates-allowed-static-semantics": {
+    "kind": "normative annex change",
+    "open": null
+  },
+  "sec-boolean-constructor-boolean-value": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-boolean.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-boolean.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-boolean.prototype.tostring": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-built-in-function-objects-call-thisargument-argumentslist": {
+    "kind": "internal method",
+    "open": null
+  },
+  "sec-built-in-function-objects-construct-argumentslist-newtarget": {
+    "kind": "internal method",
+    "open": null
+  },
+  "sec-builtincallorconstruct": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-bytelistbitwiseop": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-bytelistequal": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-canbeheldweakly": {
+    "kind": "abstract operation",
+    "open": "test262 ignored: symbols as WeakMap, WeakSet, WeakRef and FinalizationRegistry keys (19)"
+  },
+  "sec-codepointat": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-codepointstostring": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-completepropertydescriptor": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-completion-ao": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-composewriteeventbytes": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-aggregate-error": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-array": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-arraybuffer": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-bigint": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-bigint64array": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-biguint64array": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-boolean": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-dataview": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-date": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-error": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-evalerror": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-finalization-registry": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-function": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-iterator": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-number": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-object": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-promise": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-proxy": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-rangeerror": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-referenceerror": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-regexp": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-sharedarraybuffer": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-string": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-symbol": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-syntaxerror": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-typeerror": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-urierror": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-weakmap": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-weakref": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-constructor-properties-of-the-global-object-weakset": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-copydatablockbytes": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-create-default-export-synthetic-module": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-createasynciteratorfromclosure": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-createbuiltinfunction": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-createimportbinding": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-createiteratorfromclosure": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-createiterresultobject": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-createlistiteratorRecord": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-createnonenumerabledatapropertyorthrow": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-createperiterationenvironment": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-dataview-with-buffer-witness-records": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-dataview.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-dataview.prototype-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-dataview.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-date": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-date.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-date.prototype-%symbol.toprimitive%": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-date.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-date.prototype.togmtstring": {
+    "kind": "normative annex change",
+    "open": null
+  },
+  "sec-date.prototype.tolocaledatestring": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-date.prototype.tolocalestring": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-date.prototype.tolocaletimestring": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-declarative-environment-records-createimmutablebinding-n-s": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-declarative-environment-records-createmutablebinding-n-d": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-declarative-environment-records-deletebinding-n": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-declarative-environment-records-getbindingvalue-n-s": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-declarative-environment-records-hasbinding-n": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-declarative-environment-records-hassuperbinding": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-declarative-environment-records-hasthisbinding": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-declarative-environment-records-initializebinding-n-v": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-declarative-environment-records-setmutablebinding-n-v-s": {
+    "kind": "concrete method",
+    "open": "corpus downlevel/01: Boa assigns to a let binding in its temporal dead zone"
+  },
+  "sec-declarative-environment-records-withbaseobject": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-detacharraybuffer": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-dowait": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-encodeforregexpescape": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-enqueueatomicswaitasynctimeoutjob": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-enqueueresolveinagentjob": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-entercriticalsection": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-enumerableownproperties": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-enumerate-object-properties": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-error-message": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-error.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-error.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-error.prototype.message": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-error.prototype.name": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-evaluate-import-call": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-evaluate-property-access-with-expression-key": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-evaluate-property-access-with-identifier-key": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-evaluatecall": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-evaluatenew": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-evaluatestringornumericbinaryexpression": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-event-set": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-expanded-years": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-finalization-registry.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-finalization-registry.prototype-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-finalization-registry.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-finalization-registry.prototype.register": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-fixed-length-and-growable-sharedarraybuffer-objects": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-fixed-length-and-resizable-arraybuffer-objects": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-float16array": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-float32array": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-float64array": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-forbodyevaluation": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-fulfillpromise": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-function-instances-length": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-function-instances-name": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-function-instances-prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-function.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-function.prototype-%symbol.hasinstance%": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-function.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-functiondeclarations-in-ifstatement-statement-clauses": {
+    "kind": "normative annex change",
+    "open": null
+  },
+  "sec-generator.prototype-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-generator.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-generatorfunction-instances-length": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-generatorfunction-instances-name": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-generatorfunction-instances-prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-generatorfunction.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-generatorfunction.prototype-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-generatorfunction.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-generatorfunction.prototype.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-generatorstart": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-generatoryield": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-get-%typedarray%-%symbol.species%": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-get-%typedarray%.prototype-%symbol.tostringtag%": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-get-array-%symbol.species%": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-get-arraybuffer-%symbol.species%": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-get-arraybuffer.prototype.detached": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-get-iterator.prototype-%symbol.tostringtag%": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-get-iterator.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-get-map-%symbol.species%": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-get-promise-%symbol.species%": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-get-regexp-%symbol.species%": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-get-regexp.prototype.hasIndices": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-get-set-%symbol.species%": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-get-set.prototype.size": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-getgeneratorkind": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-getglobalobject": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-getidentifierreference": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-getmatchindexpair": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-getmatchstring": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-getmodifysetvalueinbuffer": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-getnewtarget": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-getrawbytesfromsharedblock": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-getstringindex": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-getsuperbase": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-getsuperconstructor": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-gettemplateobject": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-getthisvalue": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-getutcepochnanoseconds": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-getvalue": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-getwaiterlist": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-global-environment-records-createimmutablebinding-n-s": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-global-environment-records-createmutablebinding-n-d": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-global-environment-records-deletebinding-n": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-global-environment-records-getbindingvalue-n-s": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-global-environment-records-getthisbinding": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-global-environment-records-hasbinding-n": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-global-environment-records-hassuperbinding": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-global-environment-records-hasthisbinding": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-global-environment-records-initializebinding-n-v": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-global-environment-records-setmutablebinding-n-v-s": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-global-environment-records-withbaseobject": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-globalthis": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-groupby": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-growable-sharedarraybuffer-guidelines": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-haslexicaldeclaration": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-host-cleanup-finalization-registry": {
+    "kind": "host-defined abstract operation",
+    "open": null
+  },
+  "sec-hosteventset": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-hostgetsupportedimportattributes": {
+    "kind": "host-defined abstract operation",
+    "open": null
+  },
+  "sec-hostgrowsharedarraybuffer": {
+    "kind": "host-defined abstract operation",
+    "open": null
+  },
+  "sec-hostresizearraybuffer": {
+    "kind": "host-defined abstract operation",
+    "open": null
+  },
+  "sec-html-like-comments": {
+    "kind": "normative annex change",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:Comment:1": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:Comment:2": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:Comment:3": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:Comment:4": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:Comment:5": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:FirstCommentLine:1": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:HTMLCloseComment:1": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:InputElementHashbangOrRegExp:1": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:InputElementHashbangOrRegExp:2": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:InputElementHashbangOrRegExp:3": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:InputElementHashbangOrRegExp:4": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:InputElementHashbangOrRegExp:5": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:InputElementHashbangOrRegExp:6": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:InputElementHashbangOrRegExp:7": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:MultiLineComment:1": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:SingleLineDelimitedComment:1": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:SingleLineDelimitedCommentChars:1": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:SingleLineDelimitedCommentChars:2": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:SingleLineDelimitedCommentSequence:1": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:SingleLineHTMLCloseComment:1": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:SingleLineHTMLOpenComment:1": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:SingleLineNotAsteriskChar:1": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:SingleLineNotForwardSlashOrAsteriskChar:1": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:SingleLinePostAsteriskCommentChars:1": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:SingleLinePostAsteriskCommentChars:2": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-html-like-comments:WhiteSpaceSequence:1": {
+    "kind": "lexical production",
+    "open": "test262 annexB HTML-close comments (3 tests); TypeScript's scanner (C6) reads no HTML-like comments either"
+  },
+  "sec-importedlocalnames": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-initializeboundname": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-initializereferencedbinding": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-initializers-in-forin-statement-heads": {
+    "kind": "normative annex change",
+    "open": null
+  },
+  "sec-installerrorcause": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-int16array": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-int32array": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-int8array": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-isarraybufferviewoutofbounds": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-isbigintelementtype": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-isconcatspreadable": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-isfixedlengtharraybuffer": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-isintailposition": {
+    "kind": "abstract operation",
+    "open": "test262 tco-* (34 tests): Boa has no proper tail calls"
+  },
+  "sec-islessthan": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-islooselyequal": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-isnotearconfiguration": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-isprivatereference": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-ispromise": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-ispropertyreference": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-issharedarraybuffer": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-isstrict": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-isstrictlyequal": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-isstringwellformedunicode": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-issuperreference": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-istimezoneoffsetstring": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-istypedarrayoutofbounds": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-isunclampedintegerelementtype": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-isunresolvablereference": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-isunsignedelementtype": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-isvalidregularexpressionliteral": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-iterable-interface": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-iterator-interface": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-iterator.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-iterator.prototype-%symbol.iterator%": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-iteratorresult-interface": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-json-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-json-serialization-record": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-keyforsymbol": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-lastindex": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-leavecriticalsection": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-loopcontinues": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-makebasicobject": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-makeclassconstructor": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-makeconstructor": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-makedataviewwithbufferwitnessrecord": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-makematchindicesindexpairarray": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-makemethod": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-makeprivatereference": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-makesuperpropertyreference": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-maketypedarraywithbufferwitnessrecord": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-map": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-map.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-map.prototype-%symbol.iterator%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-map.prototype-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-map.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-match-records": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-math-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-math.e": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-math.f16round": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-math.ln10": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-math.ln2": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-math.log10e": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-math.log2e": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-math.pi": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-math.sqrt1_2": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-math.sqrt2": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-module-environment-records-getbindingvalue-n-s": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-module-environment-records-getthisbinding": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-module-environment-records-hasthisbinding": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-nativeerror.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-nativeerror.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-nativeerror.prototype.message": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-nativeerror.prototype.name": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-newdeclarativeenvironment": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-newfunctionenvironment": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-newglobalenvironment": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-newmoduleenvironment": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-newobjectenvironment": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-newprivateenvironment": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-normalcompletion": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-number-constructor-number-value": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-number.epsilon": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-number.isnan": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-number.issafeinteger": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-number.nan": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-number.negative_infinity": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-number.parsefloat": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-number.parseint": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-number.positive_infinity": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-number.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-number.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-number.prototype.tolocalestring": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-numberbitwiseop": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-numeric-types-bigint-add": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-bigint-bitwiseAND": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-bigint-bitwiseNOT": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-bigint-bitwiseOR": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-bigint-bitwiseXOR": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-bigint-divide": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-bigint-exponentiate": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-bigint-leftShift": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-bigint-lessThan": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-bigint-multiply": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-bigint-remainder": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-bigint-signedRightShift": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-bigint-subtract": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-bigint-tostring": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-bigint-unaryMinus": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-bigint-unsignedRightShift": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-number-add": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-number-bitwiseAND": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-number-bitwiseNOT": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-number-bitwiseOR": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-number-bitwiseXOR": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-number-divide": {
+    "kind": "numeric method",
+    "open": "corpus numbers/02, numbers/14: Boa divides 0 / -5 to +0"
+  },
+  "sec-numeric-types-number-exponentiate": {
+    "kind": "numeric method",
+    "open": "corpus strings/10: Boa computes 2 ** -1074 as 0"
+  },
+  "sec-numeric-types-number-leftShift": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-number-lessThan": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-number-multiply": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-number-remainder": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-number-signedRightShift": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-number-subtract": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-number-tostring": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-number-unaryMinus": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numeric-types-number-unsignedRightShift": {
+    "kind": "numeric method",
+    "open": null
+  },
+  "sec-numerictorawbytes": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-object-environment-records-createmutablebinding-n-d": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-object-environment-records-deletebinding-n": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-object-environment-records-getbindingvalue-n-s": {
+    "kind": "concrete method",
+    "open": "test262 with/*-proxy-env and a binding deleted in %Symbol.unscopables% (5 tests)"
+  },
+  "sec-object-environment-records-hasbinding-n": {
+    "kind": "concrete method",
+    "open": "test262 with/*-proxy-env and a binding deleted in %Symbol.unscopables% (5 tests)"
+  },
+  "sec-object-environment-records-hassuperbinding": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-object-environment-records-hasthisbinding": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-object-environment-records-initializebinding-n-v": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-object-environment-records-setmutablebinding-n-v-s": {
+    "kind": "concrete method",
+    "open": "test262 with/*-proxy-env and a binding deleted in %Symbol.unscopables% (5 tests)"
+  },
+  "sec-object-environment-records-withbaseobject": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-object-value": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-object.defineproperty": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-object.getprototypeof": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-object.is": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-object.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-object.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-objectdefineproperties": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-ordinarycallbindthis": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-ordinarycallevaluatebody": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-ordinarycreatefromconstructor": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-ordinaryfunctioncreate": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-ordinarysetwithowndescriptor": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-parse-json-module": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-parsehexoctet": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-parsepattern": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-parsetext": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-parsetimezoneoffsetstring": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-prepareforordinarycall": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-preparefortailcall": {
+    "kind": "abstract operation",
+    "open": "test262 tco-* (34 tests): Boa has no proper tail calls"
+  },
+  "sec-promise-reject-functions": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-promise-resolve-functions": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-promise.all-resolve-element-functions": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-promise.allsettled-reject-element-functions": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-promise.allsettled-resolve-element-functions": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-promise.any-reject-element-functions": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-promise.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-promise.prototype-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-promise.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-promise.try": {
+    "kind": "built-in",
+    "open": "test262 Promise.try avoiding a wrap (2 tests)"
+  },
+  "sec-properties-of-aggregate-error-instances": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-properties-of-array-instances-length": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-properties-of-array-iterator-instances": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-properties-of-asyncgenerator-intances": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-properties-of-bigint-instances": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-properties-of-boolean-instances": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-properties-of-dataview-instances": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-properties-of-date-instances": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-properties-of-error-instances": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-properties-of-finalization-registry-instances": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-properties-of-for-in-iterator-instances": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-properties-of-generator-instances": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-properties-of-map-instances": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-properties-of-nativeerror-instances": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-properties-of-number-instances": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-properties-of-object-instances": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-properties-of-promise-instances": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-properties-of-regexp-string-iterator-instances": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-properties-of-set-instances": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-properties-of-string-instances-length": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-properties-of-symbol-instances": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-properties-of-the-arraybuffer-instances": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-properties-of-the-sharedarraybuffer-instances": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-properties-of-typedarray-instances": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-properties-of-weak-ref-instances": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-properties-of-weakmap-instances": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-properties-of-weakset-instances": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-proxycreate": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-putvalue": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-rawbytestonumeric": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-reads-bytes-from": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-reflect-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-reflect.defineproperty": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-regexp-prototype-%symbol.matchall%": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-regexp.escape": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-regexp.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-regexp.prototype-%symbol.match%": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-regexp.prototype-%symbol.replace%": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-regexp.prototype-%symbol.search%": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-regexp.prototype-%symbol.split%": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-regexp.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-regexpalloc": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-regexphasflag": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-rejectpromise": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-removewaiter": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-requireinternalslot": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-resolvebinding": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-resolvethisbinding": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-returncompletion": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-returnifabrupt": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-revalidateatomicaccess": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-runtime-semantics-caseclauseisselected": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-runtime-semantics-forin-div-ofbodyevaluation-lhs-stmt-iterator-lhskind-labelset": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-runtime-semantics-forinofheadevaluation": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-sametype": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-samevaluenonnumber": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-set": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-set-immutable-prototype": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-set-iterator.prototype-%symbol.tostringtag%": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-set-iterator.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-set-records": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-set.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-set.prototype-%symbol.iterator%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-set.prototype-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-set.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-set.prototype.has": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-set.prototype.keys": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-setdatahas": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-setdataindex": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-setdatasize": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-setfunctionlength": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-setsyntheticmoduleexport": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-sharedarraybuffer-%symbol.species%": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-sharedarraybuffer-length": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-sharedarraybuffer.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-sharedarraybuffer.prototype-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-sharedarraybuffer.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-sharedarraybuffer.prototype.grow": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-sharedatablockeventset": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-smr-Evaluate": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-smr-Link": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-smr-LoadRequestedModules": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-smr-getexportednames": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-smr-resolveexport": {
+    "kind": "concrete method",
+    "open": null
+  },
+  "sec-static-semantics-computedpropertycontains": {
+    "kind": "sdo",
+    "open": null
+  },
+  "sec-static-semantics-hascallintailposition": {
+    "kind": "sdo",
+    "open": "test262 tco-* (34 tests): Boa has no proper tail calls"
+  },
+  "sec-static-semantics-privateboundidentifiers": {
+    "kind": "sdo",
+    "open": null
+  },
+  "sec-static-semantics-propertynamelist": {
+    "kind": "sdo",
+    "open": null
+  },
+  "sec-static-semantics-prototypepropertynamelist": {
+    "kind": "sdo",
+    "open": null
+  },
+  "sec-string.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-string.prototype-%symbol.iterator%": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-string.prototype.at": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-string.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-string.prototype.localecompare": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-string.prototype.tolocalelowercase": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-string.prototype.tolocaleuppercase": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-string.prototype.tolowercase": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-string.prototype.touppercase": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-string.prototype.valueof": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-stringindexof": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-stringlastindexof": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-stringpaddingbuiltinsimpl": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-stringtocodepoints": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-suspendthisagent": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-switch-duplicates-allowed-static-semantics": {
+    "kind": "normative annex change",
+    "open": null
+  },
+  "sec-symbol.asynciterator": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-symbol.for": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-symbol.hasinstance": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-symbol.isconcatspreadable": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-symbol.iterator": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-symbol.keyfor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-symbol.match": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-symbol.matchall": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-symbol.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-symbol.prototype-%symbol.toprimitive%": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-symbol.prototype-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-symbol.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-symbol.replace": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-symbol.search": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-symbol.species": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-symbol.split": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-symbol.toprimitive": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-symbol.tostringtag": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-symbol.unscopables": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-templatestring": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-thisstringvalue": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-thissymbolvalue": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-throwcompletion": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-time-related-constants": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-time-values-and-time-range": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-time-zone-identifier-record": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-time-zone-identifiers": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:ASCIISign:1": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:ASCIISign:2": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:Hour:1": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:Hour:2": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:Hour:3": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:Hour:4": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:Hour:5": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:Hour:6": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:HourSubcomponents:1": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:HourSubcomponents:2": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:MinuteSecond:1": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:MinuteSecond:2": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:MinuteSecond:3": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:MinuteSecond:4": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:MinuteSecond:5": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:MinuteSecond:6": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:TemporalDecimalFraction:1": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:TemporalDecimalFraction:2": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:TemporalDecimalFraction:3": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:TemporalDecimalFraction:4": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:TemporalDecimalFraction:5": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:TemporalDecimalFraction:6": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:TemporalDecimalFraction:7": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:TemporalDecimalFraction:8": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:TemporalDecimalFraction:9": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:TemporalDecimalSeparator:1": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:TemporalDecimalSeparator:2": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:TimeSeparator:1": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:TimeSeparator:2": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:UTCOffset:1": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:UTCOffset:2": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-time-zone-offset-strings:UTCOffset:3": {
+    "kind": "numeric string production",
+    "open": null
+  },
+  "sec-tostring": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-tozeropaddeddecimalstring": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-triggerpromisereactions": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-trimstring": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-typedarray-preventextensions": {
+    "kind": "internal method",
+    "open": null
+  },
+  "sec-typedarray.bytes_per_element": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-typedarray.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-typedarray.prototype.bytes_per_element": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-typedarray.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-typedarraycreate": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-typedarrayelementsize": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-typedarrayelementtype": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-typedarraygetelement": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-uint16array": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-uint32array": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-uint8array": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-uint8clampedarray": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-undefined": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-unicodeescape": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-updateempty": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-utf16decodesurrogatepair": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-utf16encodecodepoint": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-validateatomicaccessonintegertypedarray": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-validatenonrevokedproxy": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-validatetypedarray": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-value-properties-of-the-global-object-infinity": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-value-properties-of-the-global-object-nan": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-valueofreadevent": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-variablestatements-in-catch-blocks": {
+    "kind": "normative annex change",
+    "open": null
+  },
+  "sec-waiter-record": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-waiterlist-records": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-weak-ref.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-weak-ref.prototype-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-weak-ref.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-weakmap.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-weakmap.prototype-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-weakmap.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-weakrefderef": {
+    "kind": "abstract operation",
+    "open": null
+  },
+  "sec-weakset.prototype": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-weakset.prototype-%symbol.tostringtag%": {
+    "kind": "built-in clause",
+    "open": null
+  },
+  "sec-weakset.prototype.constructor": {
+    "kind": "built-in",
+    "open": null
+  },
+  "sec-web-compat-blockdeclarationinstantiation": {
+    "kind": "normative annex change",
+    "open": "test262 annexB call expressions as assignment targets (7), nested block functions (1)"
+  },
+  "sec-web-compat-host-ensure-can-add-private-field": {
+    "kind": "normative annex change",
+    "open": null
+  },
+  "sec-web-compat-host-make-job-callback": {
+    "kind": "normative annex change",
+    "open": null
+  }
+}

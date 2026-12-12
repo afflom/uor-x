@@ -1,0 +1,16 @@
+# The JS register's handlers (docs/js-lowering.md, "The register, held by js/register/check.mjs"): every row of
+# js/register/ecma262.json mapped to the Boa or C7 function that implements it, derived from the functions' own doc
+# links to tc39.es/ecma262, read from rustdoc's JSON with a Markdown parser. A package of its own, so its
+# dependencies stay out of the runtime package (js/lower) that the Rust intake compiles.
+[package]
+name = "uorx-js-register"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+percent-encoding = "2"
+pulldown-cmark = { version = "0.13", default-features = false }
+serde_json = "1"
+url = "2"
