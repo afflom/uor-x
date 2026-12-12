@@ -13,7 +13,7 @@
 use crate::lanes::{Lanes, Ty};
 use crate::nat::Nat;
 use crate::ops;
-use crate::rule::{Expr, IndexMap, Kind, Op, Rule, Statement, StatementKind};
+use crate::rule::{Expr, IndexMap, Kind, Node, Op, Rule, Statement, StatementKind};
 use crate::width::Width;
 use std::collections::HashMap;
 
@@ -69,7 +69,7 @@ impl<'a> Run<'a> {
             Take::Host => {
                 let w = self.width;
                 let lanes = (w.vector_bytes / statement.ty.storage().bytes()).max(1);
-                let buffers = statement.expression.nodes() + 1;
+                let buffers = statement.expression.nodes.len() + 1;
                 let registers = w.l1d_bytes.map_or(1, |cache| (cache / (w.vector_bytes * buffers)).max(1));
                 Box::new(move |_| lanes * registers)
             }
@@ -169,22 +169,36 @@ impl<'a> Run<'a> {
         Ok(self.eval(e, start, count)?.extend(ty.storage()))
     }
 
+    // The nodes in order, each over the whole strip. An operand's words are taken when the one node that reads it
+    // runs, so a buffer lives only until it is read.
     fn eval(&self, e: &Expr, start: usize, count: usize) -> Result<Lanes, String> {
-        Ok(match &e.kind {
-            Kind::Constant(v) => Lanes::filled(e.ty.storage(), count, v),
+        let mut values: Vec<Option<Lanes>> = Vec::with_capacity(e.nodes.len());
+        for node in &e.nodes {
+            let value = self.node(e, node, &mut values, start, count)?;
+            values.push(Some(value));
+        }
+        Ok(values.pop().flatten().expect("an expression has a node"))
+    }
+
+    // One node of `e`, its operands taken from `values`.
+    fn node(&self, e: &Expr, node: &Node, values: &mut [Option<Lanes>], start: usize, count: usize) -> Result<Lanes, String> {
+        // An operand's words.
+        let mut take = |i: usize| values[i].take().expect("an operand is evaluated before its one reader");
+        Ok(match &node.kind {
+            Kind::Constant(v) => Lanes::filled(node.ty.storage(), count, v),
             // The element index: an unsigned 64-bit integer converted (Ops.convertWord) to the lane's type.
             Kind::Lane => {
                 let index = Ty::Int { bits: u64::BITS, signed: false };
                 let indices = Lanes::W64((start..start + count).map(|i| i as u64).collect());
-                if e.ty == index { indices } else { ops::convert(index, e.ty, &indices) }
+                if node.ty == index { indices } else { ops::convert(index, node.ty, &indices) }
             }
-            Kind::Read(name) => self.read(name, e.ty, start, count)?,
+            Kind::Read(name) => self.read(name, node.ty, start, count)?,
             Kind::ReadAt(name, map) => {
                 let column = self.column(name)?;
                 let len = column.len();
                 // A column with no elements reads zero, as `read` does.
                 if len == 0 {
-                    return Ok(Lanes::filled(e.ty.storage(), count, &Nat::zero()));
+                    return Ok(Lanes::filled(node.ty.storage(), count, &Nat::zero()));
                 }
                 let m = len as u64;
                 let indices: Vec<usize> = match map {
@@ -204,31 +218,32 @@ impl<'a> Run<'a> {
                 column.gather(&indices)
             }
             Kind::Unary(op, reading, arg) => {
-                let a = self.eval_as(arg, *reading, start, count)?;
+                let a = take(*arg).extend(reading.storage());
                 match op {
-                    Op::Convert => ops::convert(*reading, e.ty, &a),
+                    Op::Convert => ops::convert(*reading, node.ty, &a),
                     // The bits stay; equal bit counts share a storage.
                     Op::Bitcast => a,
                     _ => ops::unary(*op, *reading, &a),
                 }
             }
             Kind::Binary(op, reading, left, right) => {
-                let (a, b) = (self.eval_as(left, *reading, start, count)?, self.eval_as(right, *reading, start, count)?);
+                let (a, b) = (take(*left).extend(reading.storage()), take(*right).extend(reading.storage()));
                 ops::binary(*op, *reading, &a, &b)
             }
             Kind::Ternary(op, reading, a, b, c) => {
-                let (y, z) = (self.eval_as(b, *reading, start, count)?, self.eval_as(c, *reading, start, count)?);
+                let (y, z) = (take(*b).extend(reading.storage()), take(*c).extend(reading.storage()));
                 match op {
-                    Op::Fma => ops::fma(*reading, &self.eval_as(a, *reading, start, count)?, &y, &z),
+                    Op::Fma => ops::fma(*reading, &take(*a).extend(reading.storage()), &y, &z),
                     // select: b where a is not zero, else c; a may have any type.
-                    _ => ops::select(&ops::nonzero(&self.eval(a, start, count)?), &y, &z),
+                    _ => ops::select(&ops::nonzero(&take(*a)), &y, &z),
                 }
             }
             Kind::Table(selector, candidates) => {
-                let sel = self.eval(selector, start, count)?;
+                let sel = take(*selector);
+                let selector_ty = e.nodes[*selector].ty;
                 // Each lane's candidate index: a signed selector that is negative, or any too large, picks none,
                 // which gives zero.
-                let (bits, signed) = selector.ty.as_int().unwrap_or((selector.ty.bits(), false));
+                let (bits, signed) = selector_ty.as_int().unwrap_or((selector_ty.bits(), false));
                 let choice: Vec<Option<usize>> = (0..count)
                     .map(|i| {
                         let v = sel.get(i);
@@ -239,10 +254,10 @@ impl<'a> Run<'a> {
                     })
                     .collect();
                 // The candidates' words, each zero-extended to the widest of them.
-                let mut out = Lanes::filled(e.ty.storage(), count, &Nat::zero());
-                for (k, candidate) in candidates.iter().enumerate() {
+                let mut out = Lanes::filled(node.ty.storage(), count, &Nat::zero());
+                for (k, &candidate) in candidates.iter().enumerate() {
                     let picked: Vec<u8> = choice.iter().map(|c| u8::from(*c == Some(k))).collect();
-                    out = ops::select(&picked, &self.eval_as(candidate, e.ty, start, count)?, &out);
+                    out = ops::select(&picked, &take(candidate).extend(node.ty.storage()), &out);
                 }
                 out
             }

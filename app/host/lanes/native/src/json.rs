@@ -4,7 +4,7 @@
 
 use crate::nat::Nat;
 
-#[derive(Clone, Debug)]
+// No Clone or Debug: both would recurse on the nesting. Drop is written out below for the same reason.
 pub enum Json {
     Null,
     Bool(bool),
@@ -14,6 +14,28 @@ pub enum Json {
     Array(Vec<Json>),
     // Keys in the order they were written.
     Object(Vec<(String, Json)>),
+}
+
+// Dropping a value takes its children out first and drops them from a list, so no drop recurses on the nesting.
+impl Drop for Json {
+    fn drop(&mut self) {
+        let mut pending = Vec::new();
+        self.move_children(&mut pending);
+        while let Some(mut child) = pending.pop() {
+            // `child` drops at the end of this step with no children left, so its own drop does no work.
+            child.move_children(&mut pending);
+        }
+    }
+}
+
+impl Json {
+    fn move_children(&mut self, into: &mut Vec<Json>) {
+        match self {
+            Json::Array(items) => into.append(items),
+            Json::Object(fields) => into.extend(fields.drain(..).map(|(_, value)| value)),
+            _ => {}
+        }
+    }
 }
 
 // The key rule.mjs marks an integer with.
@@ -143,6 +165,12 @@ pub fn quote(s: &str) -> String {
     out
 }
 
+// An array or object the reader is inside: what it holds so far (and, in an object, the key of the value being read).
+enum Open {
+    Array(Vec<Json>),
+    Object(Vec<(String, Json)>, String),
+}
+
 struct Reader<'a> {
     bytes: &'a [u8],
     at: usize,
@@ -174,54 +202,78 @@ impl Reader<'_> {
             Err(format!("JSON has an unknown word at byte {}", self.at))
         }
     }
+    // A value, read with a stack of the arrays and objects still open, so a value may nest to any depth.
     fn value(&mut self) -> Result<Json, String> {
+        let mut open: Vec<Open> = Vec::new();
+        loop {
+            self.space();
+            let mut value = match self.peek() {
+                Some(b'{') => {
+                    self.at += 1;
+                    self.space();
+                    if self.peek() == Some(b'}') {
+                        self.at += 1;
+                        Json::Object(Vec::new())
+                    } else {
+                        open.push(Open::Object(Vec::new(), self.key()?));
+                        continue;
+                    }
+                }
+                Some(b'[') => {
+                    self.at += 1;
+                    self.space();
+                    if self.peek() == Some(b']') {
+                        self.at += 1;
+                        Json::Array(Vec::new())
+                    } else {
+                        open.push(Open::Array(Vec::new()));
+                        continue;
+                    }
+                }
+                _ => self.scalar()?,
+            };
+            // A finished value goes into the innermost open container; each container it finishes goes into the
+            // next one out, until one has more to read (or the outermost value is done).
+            loop {
+                let Some(container) = open.last_mut() else { return Ok(value) };
+                match container {
+                    Open::Array(items) => items.push(value),
+                    Open::Object(fields, key) => fields.push((std::mem::take(key), value)),
+                }
+                self.space();
+                match (self.peek(), container) {
+                    (Some(b','), Open::Array(_)) => {
+                        self.at += 1;
+                        break;
+                    }
+                    (Some(b','), Open::Object(_, key)) => {
+                        self.at += 1;
+                        *key = self.key()?;
+                        break;
+                    }
+                    (Some(b']'), Open::Array(_)) | (Some(b'}'), Open::Object(..)) => {
+                        self.at += 1;
+                        value = match open.pop().expect("the container just read into") {
+                            Open::Array(items) => Json::Array(items),
+                            Open::Object(fields, _) => Json::Object(fields),
+                        };
+                    }
+                    (_, Open::Array(_)) => return Err(format!("JSON expected ',' or ']' at byte {}", self.at)),
+                    (_, Open::Object(..)) => return Err(format!("JSON expected ',' or '}}' at byte {}", self.at)),
+                }
+            }
+        }
+    }
+    // An object's key and the colon after it.
+    fn key(&mut self) -> Result<String, String> {
         self.space();
+        let key = self.string()?;
+        self.expect(b':')?;
+        Ok(key)
+    }
+    // A string, a word or a number.
+    fn scalar(&mut self) -> Result<Json, String> {
         match self.peek() {
-            Some(b'{') => {
-                self.at += 1;
-                let mut fields = Vec::new();
-                self.space();
-                if self.peek() == Some(b'}') {
-                    self.at += 1;
-                    return Ok(Json::Object(fields));
-                }
-                loop {
-                    self.space();
-                    let key = self.string()?;
-                    self.expect(b':')?;
-                    fields.push((key, self.value()?));
-                    self.space();
-                    match self.peek() {
-                        Some(b',') => self.at += 1,
-                        Some(b'}') => {
-                            self.at += 1;
-                            return Ok(Json::Object(fields));
-                        }
-                        _ => return Err(format!("JSON expected ',' or '}}' at byte {}", self.at)),
-                    }
-                }
-            }
-            Some(b'[') => {
-                self.at += 1;
-                let mut items = Vec::new();
-                self.space();
-                if self.peek() == Some(b']') {
-                    self.at += 1;
-                    return Ok(Json::Array(items));
-                }
-                loop {
-                    items.push(self.value()?);
-                    self.space();
-                    match self.peek() {
-                        Some(b',') => self.at += 1,
-                        Some(b']') => {
-                            self.at += 1;
-                            return Ok(Json::Array(items));
-                        }
-                        _ => return Err(format!("JSON expected ',' or ']' at byte {}", self.at)),
-                    }
-                }
-            }
             Some(b'"') => Ok(Json::String(self.string()?)),
             Some(b't') => self.word("true", Json::Bool(true)),
             Some(b'f') => self.word("false", Json::Bool(false)),

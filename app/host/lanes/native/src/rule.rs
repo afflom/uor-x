@@ -71,24 +71,33 @@ pub enum IndexMap {
     Gather { indices: String },
 }
 
+// An expression as a list of nodes in evaluation order: every operand comes before the node that reads it, and a
+// node names its operands by their index in the list. The last node is the expression's value. Kept flat (as
+// rule.mjs's expressionNodes), so an expression may nest to any depth without anything here recursing on it.
 #[derive(Clone, Debug)]
 pub struct Expr {
-    // The type of the words this expression gives.
+    pub nodes: Vec<Node>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Node {
+    // The type of the words this node gives.
     pub ty: Ty,
     pub kind: Kind,
 }
 
+// A node; an operand is the index of an earlier node.
 #[derive(Clone, Debug)]
 pub enum Kind {
     Constant(Nat),
     Lane,
     Read(String),
     ReadAt(String, IndexMap),
-    // op, the type the operand is read as, the operand; a conversion's target is the expression's own type.
-    Unary(Op, Ty, Box<Expr>),
-    Binary(Op, Ty, Box<Expr>, Box<Expr>),
-    Ternary(Op, Ty, Box<Expr>, Box<Expr>, Box<Expr>),
-    Table(Box<Expr>, Vec<Expr>),
+    // op, the type the operand is read as, the operand; a conversion's target is the node's own type.
+    Unary(Op, Ty, usize),
+    Binary(Op, Ty, usize, usize),
+    Ternary(Op, Ty, usize, usize, usize),
+    Table(usize, Vec<usize>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -173,7 +182,7 @@ impl Rule {
                 return Err(format!("length of unknown column {length_of}"));
             }
             let expression = decode_expr(s.field("expression")?, &columns)?;
-            fits(expression.ty, ty, &format!("the expression of {column}"))?;
+            fits(expression.ty(), ty, &format!("the expression of {column}"))?;
             if columns.insert(column.clone(), ty).is_some() {
                 return Err(format!("column {column} is defined twice"));
             }
@@ -189,10 +198,56 @@ impl Rule {
     }
 }
 
+// The operands of an expression, in the order its node names them.
+fn operands<'a>(kind: &str, e: &'a Json) -> Result<Vec<&'a Json>, String> {
+    Ok(match kind {
+        "unary" => vec![e.field("arg")?],
+        "binary" => vec![e.field("left")?, e.field("right")?],
+        "ternary" => vec![e.field("a")?, e.field("b")?, e.field("c")?],
+        "table" => std::iter::once(e.field("selector")).chain(e.field("candidates")?.as_array()?.iter().map(Ok)).collect::<Result<_, String>>()?,
+        _ => Vec::new(),
+    })
+}
+
+// The walk's work: an expression still to visit, or one whose `count` operands are in the list, to be made a node.
+enum Step<'a> {
+    Visit(&'a Json),
+    Make(&'a str, &'a Json, usize),
+}
+
+// An expression's nodes, operands first, walked with a stack of its own.
 fn decode_expr(json: &Json, columns: &HashMap<String, Ty>) -> Result<Expr, String> {
-    let (kind, e) = json.tagged()?;
+    let mut nodes: Vec<Node> = Vec::new();
+    // The node index of each operand made so far and not yet read.
+    let mut made: Vec<usize> = Vec::new();
+    let mut steps = vec![Step::Visit(json)];
+    while let Some(step) = steps.pop() {
+        let node = match step {
+            Step::Visit(json) => {
+                let (kind, e) = json.tagged()?;
+                let parts = operands(kind, e)?;
+                if parts.is_empty() {
+                    leaf(kind, e, columns)?
+                } else {
+                    steps.push(Step::Make(kind, e, parts.len()));
+                    steps.extend(parts.into_iter().rev().map(Step::Visit));
+                    continue;
+                }
+            }
+            Step::Make(kind, e, count) => {
+                let parts = made.split_off(made.len() - count);
+                inner(kind, e, &parts, &nodes)?
+            }
+        };
+        made.push(nodes.len());
+        nodes.push(node);
+    }
+    Ok(Expr { nodes })
+}
+
+// A node with no operands.
+fn leaf(kind: &str, e: &Json, columns: &HashMap<String, Ty>) -> Result<Node, String> {
     let column_type = |name: &str| columns.get(name).copied().ok_or_else(|| format!("unknown column {name}"));
-    let boxed = |j: &Json| decode_expr(j, columns).map(Box::new);
     Ok(match kind {
         "constant" => {
             let ty = decode_type(e.field("type")?)?;
@@ -201,12 +256,12 @@ fn decode_expr(json: &Json, columns: &HashMap<String, Ty>) -> Result<Expr, Strin
             let bits = u64::from(ty.bits());
             let magnitude = value.magnitude.low_bits(bits);
             let v = if value.negative && !magnitude.is_zero() { Nat::power_of_two(bits).sub(&magnitude) } else { magnitude };
-            Expr { ty, kind: Kind::Constant(v) }
+            Node { ty, kind: Kind::Constant(v) }
         }
-        "lane" => Expr { ty: decode_type(e.field("type")?)?, kind: Kind::Lane },
+        "lane" => Node { ty: decode_type(e.field("type")?)?, kind: Kind::Lane },
         "read" => {
             let column = e.field("column")?.as_str()?.to_string();
-            Expr { ty: column_type(&column)?, kind: Kind::Read(column) }
+            Node { ty: column_type(&column)?, kind: Kind::Read(column) }
         }
         "readAt" => {
             let column = e.field("column")?.as_str()?.to_string();
@@ -221,13 +276,20 @@ fn decode_expr(json: &Json, columns: &HashMap<String, Ty>) -> Result<Expr, Strin
                 }
                 _ => return Err(format!("unknown index map {map_kind:?}")),
             };
-            Expr { ty: column_type(&column)?, kind: Kind::ReadAt(column, map) }
+            Node { ty: column_type(&column)?, kind: Kind::ReadAt(column, map) }
         }
+        _ => return Err(format!("unknown expression {kind:?}")),
+    })
+}
+
+// A node over operands already made: `parts` are their indices in `nodes`, in the order `operands` gives them.
+fn inner(kind: &str, e: &Json, parts: &[usize], nodes: &[Node]) -> Result<Node, String> {
+    let ty_of = |i: usize| nodes[parts[i]].ty;
+    Ok(match kind {
         "unary" => {
             let op = named(OP1, e.field("op")?.as_str()?, "Op1")?;
             let reading = decode_type(e.field("type")?)?;
-            let arg = boxed(e.field("arg")?)?;
-            fits(arg.ty, reading, "the operand")?;
+            fits(ty_of(0), reading, "the operand")?;
             let ty = match op {
                 Op::Convert | Op::Bitcast => {
                     let target = decode_type(e.field("target")?)?;
@@ -238,53 +300,43 @@ fn decode_expr(json: &Json, columns: &HashMap<String, Ty>) -> Result<Expr, Strin
                 }
                 _ => reading,
             };
-            Expr { ty, kind: Kind::Unary(op, reading, arg) }
+            Node { ty, kind: Kind::Unary(op, reading, parts[0]) }
         }
         "binary" => {
             let op = named(OP2, e.field("op")?.as_str()?, "Op2")?;
             let reading = decode_type(e.field("type")?)?;
-            let (left, right) = (boxed(e.field("left")?)?, boxed(e.field("right")?)?);
-            fits(left.ty, reading, "the left operand")?;
-            fits(right.ty, reading, "the right operand")?;
+            fits(ty_of(0), reading, "the left operand")?;
+            fits(ty_of(1), reading, "the right operand")?;
             let ty = if op.truth() { Ty::Boolean } else { reading };
-            Expr { ty, kind: Kind::Binary(op, reading, left, right) }
+            Node { ty, kind: Kind::Binary(op, reading, parts[0], parts[1]) }
         }
         "ternary" => {
             let op = named(OP3, e.field("op")?.as_str()?, "Op3")?;
             let reading = decode_type(e.field("type")?)?;
-            let (a, b, c) = (boxed(e.field("a")?)?, boxed(e.field("b")?)?, boxed(e.field("c")?)?);
             // select's first operand is a condition of any type (not zero); fma reads all three.
             if op == Op::Fma {
-                fits(a.ty, reading, "the first operand")?;
+                fits(ty_of(0), reading, "the first operand")?;
             }
-            fits(b.ty, reading, "the second operand")?;
-            fits(c.ty, reading, "the third operand")?;
-            Expr { ty: reading, kind: Kind::Ternary(op, reading, a, b, c) }
+            fits(ty_of(1), reading, "the second operand")?;
+            fits(ty_of(2), reading, "the third operand")?;
+            Node { ty: reading, kind: Kind::Ternary(op, reading, parts[0], parts[1], parts[2]) }
         }
-        "table" => {
-            let selector = boxed(e.field("selector")?)?;
-            let candidates = e.field("candidates")?.as_array()?.iter().map(|c| decode_expr(c, columns)).collect::<Result<Vec<_>, _>>()?;
+        _ => {
+            let (selector, candidates) = parts.split_first().expect("a table's selector");
             // As wide as the widest candidate's word (the first of equal widths).
             let ty = candidates
                 .iter()
-                .map(|c| c.ty)
+                .map(|&c| nodes[c].ty)
                 .reduce(|wide, t| if t.bits() > wide.bits() { t } else { wide })
                 .ok_or("a table has at least one candidate")?;
-            Expr { ty, kind: Kind::Table(selector, candidates) }
+            Node { ty, kind: Kind::Table(*selector, candidates.to_vec()) }
         }
-        _ => return Err(format!("unknown expression {kind:?}")),
     })
 }
 
 impl Expr {
-    // The nodes in this expression: each holds one strip buffer while the strip is evaluated.
-    pub fn nodes(&self) -> usize {
-        1 + match &self.kind {
-            Kind::Constant(_) | Kind::Lane | Kind::Read(_) | Kind::ReadAt(..) => 0,
-            Kind::Unary(_, _, a) => a.nodes(),
-            Kind::Binary(_, _, a, b) => a.nodes() + b.nodes(),
-            Kind::Ternary(_, _, a, b, c) => a.nodes() + b.nodes() + c.nodes(),
-            Kind::Table(s, cs) => s.nodes() + cs.iter().map(Expr::nodes).sum::<usize>(),
-        }
+    // The type of the expression's value, its last node's.
+    pub fn ty(&self) -> Ty {
+        self.nodes.last().expect("an expression has a node").ty
     }
 }

@@ -399,3 +399,22 @@ test("a reduction over no elements is one zero; reads wrap modulo the column len
   assert.deepEqual(columnValues(t, wrapped.get("d")), [242n, 243n, 244n, 245n, 246n]);
   assert.deepEqual(columnValues(t, wrapped.get("e")), [0n, 0n, 0n, 0n, 0n]);
 });
+
+// An expression nested far deeper than any call stack: the rule goes over the wire, is read and is evaluated without
+// recursing on its depth. a + 1 + 1 + ... in u32, as many additions as DEPTH, wraps modulo 2^32.
+test("an expression nested 200,000 deep runs", async () => {
+  const DEPTH = 200_000;
+  const t = int(32);
+  let expression = read("a");
+  for (let i = 0; i < DEPTH; i++) expression = bin("add", t, expression, constant(t, 1));
+  const rule = { inputs: [{ column: "a", type: t }], outputs: ["out"], body: [assign("out", t, "a", expression)] };
+  checkRule(rule);
+  const values = intValues(t, LENGTHS[1], DEPTH);
+  const operands = new Map([["a", columnBytes(t, values)]]);
+  const modulus = 1n << BigInt(t.integer.bits);
+  const expected = values.map((v) => (v + BigInt(DEPTH)) % modulus);
+  for (const take of [undefined, CYCLE]) {
+    const out = await native.run(rule, operands, take === undefined ? {} : { take });
+    assert.deepEqual(columnValues(t, out.get("out")), expected);
+  }
+});
