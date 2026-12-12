@@ -17,15 +17,15 @@
 // Every construct the rule language has is executed here. Within a foldN, lane memory is laid out as arenas
 // (memory.mjs) and read back after the sweeps; a construct the executor did not know would throw kernel.mjs's
 // NotLowered rather than give different bytes.
-import { growProgram, layMemory, powerAtLeast, readMemory } from "./memory.mjs";
-import { columnBytes, columnValues, elementBits } from "./rule.mjs";
+import { BYTE_FIELDS, BYTES, TABLE_FIELDS, growProgram, layMemory, powerAtLeast, readMemory } from "./memory.mjs";
+import { BITS_PER_BYTE, columnBytes, columnValues, elementBits, elementBytes } from "./rule.mjs";
 import { ctor, items, list, record } from "./value.mjs";
 import {
   CELL, CELLS, FAULT, FAULTS, NotLowered, ONE, OUTCOME, OUTCOMES, PAD, Program, RAISING_SLOT, SLOT_FIELDS, STATUS, STATUSES,
   UNWIND, UNWINDS, VALUE, VALUES, VALUE_SLOT, ZERO, frameField, laneEditor, add, affineCell, and, argumentSlot, combine, compileSweep, ctorName, eq, faultCell,
-  field, gatherCell, irType, isConstant, isFailure, isLane, isOkWord, isOutcome, kernelFacts, laneIndex, le, letCell,
+  field, fit, gatherCell, irType, isConstant, isFailure, isLane, isOkWord, isOutcome, kernelFacts, laneIndex, le, letCell,
   lt, not, num, or, outcomeCell, readCell, readKernel, registerSlot, select, selectCell, shiftRight, slotField, slotOf,
-  unsigned, widthFor, widthOf, withoutLanes, wordOrFailure, wordSlot, wrap,
+  unsigned, widthFor, widthOf, withoutLanes, wordOrFailure, wordSlot,
 } from "./kernel.mjs";
 
 export { NotLowered } from "./kernel.mjs";
@@ -191,7 +191,7 @@ async function* steps(context, rule, mask, channels) {
 
 // Run::startLanes: a lane per active element, its registers the argument channels' values at its index.
 async function start(context, kernelValue, args, mask, channels) {
-  const k = readKernel(kernelValue);
+  const k = await readKernel(kernelValue);
   const m = mask.length;
   if (m === 0) return padChannel(0);
   const p = new Program(context);
@@ -218,13 +218,53 @@ async function start(context, kernelValue, args, mask, channels) {
   return { length: m, columns, registers: args.length, args: 0, replies: 0, frames: 0, ...emptyTables(), plain: false };
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// Stable sweep programs. A sweep's block program depends on its input columns' names and types, so a foldN gives every
+// lane field (and every field of its arenas) a column of a fixed width: the width of the field's class, from the
+// kernel's own types and bounds, raised to a power of two at least what any value given or made needs, and never
+// lowered. A field no lane holds is a column of zeros. The sweeps of a run then repeat one program until a function is
+// loaded, a class widens, the stacks outgrow the levels laid out or an arena grows, and the last three grow
+// geometrically.
+
+// A lane field's class, by its last part: a value slot's fields (a register, an argument, a frame's saved register, the
+// outcome's value, the raising value), then a lane's or a frame's own (the layout of a cell in kernel.mjs).
+const SLOT_CLASSES = { kind: "valueKind", word: "word", allocation: "word", offset: "word" };
+const LANE_CLASSES = {
+  kind: "cellKind", outcome: "outcome", fault: "fault", status: "status", raising: "flag", unwind: "unwind", block: "block", next: "block",
+  cleanup: "block", count: "register", reply: "register", result: "register", argCount: "argument", depth: "depth", operation: "operation",
+  extra: "extra", index: "index", top: "word", allocs: "slots", used: "capacity",
+};
+const ARENA_CLASSES = { kind: "byteKind", value: "byteValue", allocation: "word", offset: "word" };
+const TABLE_CLASSES = { base: "word", size: "word", start: "word", live: "flag" };
+// A frame's own fields, before its saved registers.
+const FRAME_FIELDS = ["count", "result", "next", "unwind", "cleanup"];
+const laneClass = (name) => {
+  const last = name.slice(name.lastIndexOf(".") + 1);
+  return (name.includes(".") && SLOT_CLASSES[last]) || LANE_CLASSES[last] || "word";
+};
+const enumBits = (names) => widthFor(names.length - 1);
+const largestOf = (column) => columnValues(column.type, column.bytes).reduce((a, b) => (a > b ? a : b), 0n);
+
+/** The lane fields a sweep's columns hold, in order: `registers` registers, `levels` frames, `args` arguments. */
+function laneFields({ registers, levels, args, pointers, memory }) {
+  const slot = (name) => SLOT_FIELDS.filter((f) => pointers || f === "kind" || f === "word").map((f) => slotField(name, f));
+  const saved = (prefix) => Array.from({ length: registers }, (_, i) => slot(prefix(registerSlot(i)))).flat();
+  const frames = Array.from({ length: levels }, (_, level) => [...FRAME_FIELDS.map((f) => frameField(level, f)), ...saved((r) => frameField(level, r))]).flat();
+  const waiting = ["operation", "reply", "next", "argCount", ...Array.from({ length: args }, (_, j) => slot(argumentSlot(j))).flat()];
+  return [
+    "kind", "outcome", "fault", ...slot(VALUE_SLOT), "index", "block", "top", "status", "count", ...saved((r) => r), "raising", ...slot(RAISING_SLOT),
+    "depth", ...frames, ...waiting, "extra", ...(memory ? ["allocs", "used"] : []),
+  ];
+}
+
 // Run::foldSweeps: `count` masked sweeps; once no lane runs, the rest change nothing (Run::settledStays). A stored
 // kernel is read as the lanes reach it: a sweep that finds a running lane at a block not loaded yet loads that block's
-// function and runs again from the same lanes, as a sweep whose arena overflowed does.
+// function and runs again from the same lanes, as a sweep whose arena overflowed does, and as one does that made a value
+// wider than its field's class.
 async function foldN(context, countValue, kernelValue, source, mask, channels) {
   const n = source.length;
   if (n === 0 || countValue === 0n) return source;
-  const k = readKernel(kernelValue);
+  const k = await readKernel(kernelValue);
   const operations = [...source.operations];
   const extras = source.extras.slice(1);
   const lanes = { ...source, operations, plain: false };
@@ -250,63 +290,157 @@ async function foldN(context, countValue, kernelValue, source, mask, channels) {
   };
   learn();
   layOut();
-  // A sweep runs one block of each lane, so a call deepens a stack by one frame at most: a sweep lays out one level
-  // more than the deepest stack before it, and reads the deepest after it.
+  // A sweep runs one block of each lane, so a call deepens a stack by one frame at most: a sweep lays out at least one
+  // level more than the deepest stack before it (a power of two of them), and reads the deepest after it.
   let deepest = lanes.frames;
-  // A field a sweep made wider than its column (an address that grows, a step added) is read the next sweep at the
-  // width its largest value needs, so no column widens sweep after sweep.
-  const narrow = new Map();
-  const grows = [];
+  // The levels and class widths a sweep of this kernel has used (kept with the kernel, so later runs start from them).
+  const used = (k.sweeps ??= { levels: 0, widths: new Map() });
+  let levels = used.levels;
+  // Whether a value slot can hold a pointer: lanes given one, or lane memory.
+  const pointers = [...source.columns.keys()].some((name) => name.endsWith(".allocation") || name.endsWith(".offset"));
+
+  // The classes' widths, raised (never lowered) to powers of two; each field's columns at its class's width.
+  const { widths } = used;
+  const raise = (c, bits) => {
+    const wanted = powerAtLeast(Math.max(bits, widths.get(c) ?? 0));
+    if (wanted <= (widths.get(c) ?? 0)) return false;
+    widths.set(c, wanted);
+    return true;
+  };
+  const zeros = new Map();
+  const zeroColumn = (key, type, length) => {
+    const at = `${key} ${elementBits(type)} ${length}`;
+    if (!zeros.has(at)) zeros.set(at, { type, bytes: new Uint8Array(length * elementBytes(type)) });
+    return zeros.get(at);
+  };
+  const parts = () => [
+    { key: "lane", get: () => lanes.columns, set: (c) => (lanes.columns = c), classOf: laneClass, length: n, names: laneFields({ registers: lanes.registers, levels, args: lanes.args, pointers: pointers || layout !== null, memory: layout !== null }) },
+    ...(layout
+      ? [
+          { key: "table", get: () => layout.table, set: (c) => (layout.table = c), classOf: (f) => TABLE_CLASSES[f], length: n * layout.slots, names: TABLE_FIELDS },
+          { key: "arena", get: () => layout.arena, set: (c) => (layout.arena = c), classOf: (f) => ARENA_CLASSES[f], length: n * layout.capacity, names: BYTE_FIELDS },
+        ]
+      : []),
+  ];
+  // Every part's columns as its fields at their classes' widths: a column typed wider than its class is read back to
+  // widen the class if a value needs it, then each column is written at its class's width (a missing one is zeros).
+  const shape = () => {
+    raise("cellKind", enumBits(CELLS));
+    raise("outcome", enumBits(OUTCOMES));
+    raise("fault", enumBits(FAULTS));
+    raise("status", enumBits(STATUSES));
+    raise("valueKind", enumBits(VALUES));
+    raise("unwind", enumBits(UNWINDS));
+    raise("byteKind", enumBits(BYTES));
+    raise("byteValue", BITS_PER_BYTE);
+    for (const c of ["flag", "extra", "index"]) raise(c, 1);
+    raise("block", widthFor(k.total));
+    raise("register", widthFor(lanes.registers));
+    raise("argument", widthFor(lanes.args));
+    raise("depth", widthFor(levels));
+    raise("operation", widthFor(operations.length));
+    raise("word", Math.max(facts.wordBits, widthFor(n), widthFor(k.top)));
+    raise("slots", widthFor(layout?.slots ?? 0));
+    raise("capacity", widthFor(layout?.capacity ?? 0));
+    for (const part of parts())
+      for (const [name, column] of part.get()) {
+        const c = part.classOf(name) ?? "word";
+        if (elementBits(column.type) > widths.get(c)) raise(c, widthFor(largestOf(column)));
+      }
+    for (const part of parts()) {
+      const columns = part.get();
+      const out = new Map();
+      const named = new Set(part.names);
+      for (const name of [...part.names, ...[...columns.keys()].filter((name) => !named.has(name))]) {
+        const type = unsigned(widths.get(part.classOf(name) ?? "word"));
+        const column = columns.get(name);
+        if (!column) out.set(name, zeroColumn(`${part.key} ${name}`, type, part.length));
+        else if (elementBits(column.type) === elementBits(type)) out.set(name, column);
+        else out.set(name, { type, bytes: columnBytes(type, columnValues(column.type, column.bytes)) });
+      }
+      part.set(out);
+    }
+  };
+  const lay = () => {
+    const needed = deepest + (facts.calls ? 1 : 0);
+    if (needed > levels) levels = powerAtLeast(needed);
+    used.levels = levels;
+    shape();
+  };
+  lay();
+
   for (let sweep = 0n; sweep < countValue; sweep += 1n) {
     const p = new Program(context);
-    const given = readCell(p, lanes);
-    for (const [name, bits] of narrow) if (given.has(name)) given.set(name, wrap(given.get(name), bits));
-    const { cell, running, memory, unloaded } = compileSweep(p, k, given, maskTerm(p, active), {
+    const { cell, running, memory, unloaded } = compileSweep(p, k, readCell(p, lanes), maskTerm(p, active), {
       length: n,
       channels,
       registers: lanes.registers,
-      frames: deepest + (facts.calls ? 1 : 0),
+      frames: levels,
       operationIndex: (name) => operations.indexOf(name),
       memory: layout ? { layout, statics: k.statics } : null,
     });
     if (p.empty) break;
-    const most = (name, term, length) => (isConstant(term) ? { constant: term.value } : p.keep(p.reduce("max", term.type, term, length), 1));
+    const most = (term, length) => (isConstant(term) ? { constant: term.value } : p.keep(p.reduce("max", term.type, term, length), 1));
     const flag = isConstant(running) ? running : p.reduce("or", FLAG, running, n);
-    const kept = { running: p.keep(flag, 1), depth: most("depth", field(cell, "depth"), n), unloaded: most("unloaded", unloaded, n) };
-    grows.length = 0;
-    for (const [name, term] of cell) {
-      const before = lanes.columns.get(name);
-      if (!isConstant(term) && widthOf(term) > (before ? elementBits(before.type) : 0)) grows.push([name, most(name, term, n)]);
-    }
+    const kept = { running: p.keep(flag, 1), depth: most(field(cell, "depth"), n), unloaded: most(unloaded, n) };
+    // Each output at its class's width; one typed wider has its largest value read back, to widen the class if needed.
+    const wide = [];
+    let widened = false;
+    const fitted = (terms, classOf, length) =>
+      new Map(
+        [...terms].map(([name, term]) => {
+          const c = classOf(name) ?? "word";
+          const bits = widths.get(c);
+          if (isConstant(term)) widened = raise(c, widthFor(term.value)) || widened;
+          else if (widthOf(term) > bits) wide.push([c, most(term, length)]);
+          return [name, fit(term, bits)];
+        }),
+      );
+    const lane = fitted(cell, laneClass, n);
     let tables = null;
     if (memory) {
-      kept.allocs = most("allocs", field(cell, "allocs"), n);
-      kept.used = most("used", field(cell, "used"), n);
+      kept.allocs = most(field(cell, "allocs"), n);
+      kept.used = most(field(cell, "used"), n);
+      const table = fitted(memory.table, (f) => TABLE_CLASSES[f], n * layout.slots);
+      const arena = fitted(memory.arena, (f) => ARENA_CLASSES[f], n * layout.capacity);
       tables = {
-        table: new Map([...memory.table].map(([f, term]) => [f, p.keep(term, n * layout.slots)])),
-        arena: new Map([...memory.arena].map(([f, term]) => [f, p.keep(term, n * layout.capacity)])),
+        table: new Map([...table].map(([f, term]) => [f, p.keep(term, n * layout.slots)])),
+        arena: new Map([...arena].map(([f, term]) => [f, p.keep(term, n * layout.capacity)])),
       };
     }
+    if (widened) {
+      // A constant wider than its class: widen it and build the sweep again.
+      shape();
+      sweep -= 1n;
+      continue;
+    }
     const values = {};
-    const largest = new Map();
     let out;
-    const [columns] = await runCells(context, p, [keepCell(p, cell, n)], async (read) => {
+    const [columns] = await runCells(context, p, [keepCell(p, lane, n)], async (read) => {
       const value = (k) => (k.constant !== undefined ? k.constant : valueOf(read(k)));
       for (const name of Object.keys(kept)) values[name] = value(kept[name]);
-      for (const [name, k] of grows) largest.set(name, value(k));
+      for (const [c, k] of wide) widened = raise(c, widthFor(value(k))) || widened;
       if (tables) out = Object.fromEntries(Object.entries(tables).map(([part, m]) => [part, new Map([...m].map(([f, k]) => [f, read(k)]).filter(([, c]) => c))]));
     });
     if (values.unloaded > 0n) {
       // A lane stands at a block not loaded: load its function and run the sweep again from the same lanes.
-      k.reach(values.unloaded - 1n);
+      await k.reach(values.unloaded - 1n);
       learn();
       layOut();
+      lay();
       sweep -= 1n;
       continue;
     }
     if (layout && (values.allocs > BigInt(layout.slots) || values.used > BigInt(layout.capacity))) {
       // An arena overflowed: lay it out larger and run the sweep again from the same lanes.
       layout = await grow(context, layout, n, powerAtLeast(Number(values.allocs)), powerAtLeast(Number(values.used)));
+      shape();
+      sweep -= 1n;
+      continue;
+    }
+    if (widened) {
+      // A value wider than its class: widen it and run the sweep again from the same lanes.
+      shape();
       sweep -= 1n;
       continue;
     }
@@ -314,8 +448,7 @@ async function foldN(context, countValue, kernelValue, source, mask, channels) {
     if (layout) layout = { ...layout, ...out };
     deepest = Math.max(deepest, Number(values.depth));
     lanes.frames = deepest;
-    narrow.clear();
-    for (const [name, value] of largest) narrow.set(name, widthFor(value));
+    lay();
     if (values.running === 0n) break;
   }
   if (layout) {

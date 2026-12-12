@@ -128,24 +128,30 @@ try {
     guest: GUEST,
   });
   const store = freshStore("a");
-  const label = buildA(store, backends);
+  const label = await buildA(store, backends);
   const reading = watched(store);
   const holo = openHolo(reading, label);
   check(holo.holo.schema === HOLO_SCHEMA && Object.values(holo.holo).every((v) => typeof v === "string"), "the holo names its kernel, entries, data and targets by κ and inlines nothing");
   check(show(holo.targets.backends.map((b) => b.backend)) === show(backends.map((b) => b.name)) && holo.targets.backends.every((b) => b.vectorBytes > 0), "the targets name each backend it was checked on, with its width");
   check(canonicalJson(holo.targets.guest) === canonicalJson(GUEST), "the targets name the guest profile it was compiled for");
   const read = [...reading.read];
-  const parts = [label, holo.holo.entries, holo.holo.targets, holo.holo.kernel, holo.holo.data];
-  check(read.length === parts.length && parts.every((p) => read.includes(p)), "opening reads the holo, its entries and targets, the kernel root and the data manifest, and nothing else");
+  // The kernel's opening reads its root, the root's own objects, its tables' manifests and the columns of each table
+  // that has entries, which its slices are read from (kernel-store.mjs openKernel).
+  const { root } = holo.kernel;
+  const tables = [root.functions, root.statics];
+  const tableColumns = tables.filter((t) => t.count > 0).flatMap((t) => Object.values(JSON.parse(new TextDecoder().decode(store.get(t.kappa))).columns).map((c) => c.kappa));
+  const kernelParts = [holo.holo.kernel, root.entries, root.host, root.coverage, ...tables.map((t) => t.kappa), ...tableColumns];
+  const parts = [label, holo.holo.entries, holo.holo.targets, ...kernelParts, holo.holo.data];
+  check(read.length === new Set(parts).size && parts.every((p) => read.includes(p)), "opening reads the holo, its entries and targets, the kernel's root and tables, and the data manifest, and nothing else");
   check(holo.entries.map((e) => e.name).join() === NAMES.join() && new Set(holo.entries.map((e) => e.rule)).size === 1, "the entries are the kernel's, every one started by one rule object");
   check(show(holo.rule("cube")) === show(RULE("start", packageA, nats([0]))), "an entry's rule, read when asked, starts the kernel");
   check(show(holo.arguments("cube")) === show(list([list([ok(1)])])), "an entry's own channel holds its index");
-  check(valueKappa(holo.kernel.materialize()) === valueKappa(packageA), "the kernel reads back from its root");
+  check(valueKappa(await holo.kernel.materialize()) === valueKappa(packageA), "the kernel reads back from its root");
   check(holo.data().elements.count === REQUEST.length, "the data reads back from its manifest");
   await refuses(() => openHolo(watched(store, new Set([holo.holo.entries])), label), "an altered entries table is refused");
   await refuses(() => openHolo(watched(store, new Set([holo.holo.targets])), label), "altered targets are refused");
   await refuses(() => openHolo(watched(store, new Set([label])), label), "an altered holo is refused");
-  const lazy = openHolo(watched(store, new Set([holo.kernel.root.functions[CUBE], holo.entries[0].rule])), label);
+  const lazy = openHolo(watched(store, new Set([await holo.kernel.functionKappa(CUBE), holo.entries[0].rule])), label);
   check(lazy.kernel.counts.functions === items(packageA.fields.functions).length, "a holo whose function and rule are altered still opens: nothing is read before it is asked for");
   await refuses(() => lazy.kernel.function(CUBE), "the altered function is refused when asked for");
   await refuses(() => lazy.rule("cube"), "the altered rule is refused when asked for");
@@ -166,7 +172,7 @@ try {
   const [b] = await computeEverywhere("package B, squares of the request", buildB, "squares", request);
   const expectedB = await reference.run(RULE("compose", RULE("start", packageB, nats([0])), RULE("compose", RULE("foldN", nat(REQUEST.length), packageB, nat(0)), RULE("settle", nat(0)))), request.channels);
   check(show(readChannels(b.store, b.answer.answer.channels)) === show(expectedB) && show(items(items(expectedB)[0])) === show(REQUEST.map((x) => ok(x * x))), "package B: the answer is the request squared, as the reference's whole run gives it");
-  const other = storeComputation(b.store, buildB(b.store, backends), "squares", { channels: list([list(REQUEST.slice(1).map(ok))]) });
+  const other = storeComputation(b.store, await buildB(b.store, backends), "squares", { channels: list([list(REQUEST.slice(1).map(ok))]) });
   check(other !== b.label, "package B: another request is another computation");
 
   // ---- Compiled packages: each entry run with the request every width-1 run is given (rust/intake/tests/packages.rs).

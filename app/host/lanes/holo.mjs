@@ -89,9 +89,9 @@ const kernelValue = (opened) => opened.materialize();
  * every entry started by `Rule.start kernel [0 .. n)`, its lanes' registers read from its own `arguments` (as many
  * channels for every entry) and then the `requestChannels` channels each request adds; `data` a channel manifest's κ
  * or null; `backends` the opened backends (width.mjs) the holo was checked on; `guest` the profile it was compiled for
- * ({ target, ... }, e.g. the target tuple and its features). Gives the holo's κ.
+ * ({ target, ... }, e.g. the target tuple and its features). Gives (a promise of) the holo's κ.
  */
-export function storeHolo(store, { kernel, entries = null, requestChannels = 0, data = null, backends, guest }) {
+export async function storeHolo(store, { kernel, entries = null, requestChannels = 0, data = null, backends, guest }) {
   if (!guest?.target) throw new Error("a holo names the guest profile it was compiled for: { target, ... }");
   if (!Array.isArray(backends)) throw new Error("a holo names the backends it was checked on");
   if (data !== null) checkHeld(store, data, "data channel manifest");
@@ -104,7 +104,7 @@ export function storeHolo(store, { kernel, entries = null, requestChannels = 0, 
   if (own.size > 1) throw new Error(`a holo's entries start from as many channels each, not ${[...own].join(" and ")}`);
   const sources = (table[0]?.arguments.length ?? 0) + requestChannels;
   // Every entry starts the same kernel from the same channels, so their rule is one object.
-  const rule = storeRule(store, RULE("start", kernelValue(opened), list(Array.from({ length: sources }, (_, i) => nat(i)))));
+  const rule = storeRule(store, RULE("start", await kernelValue(opened), list(Array.from({ length: sources }, (_, i) => nat(i)))));
   for (const e of table) e.rule = rule;
   return putJson(store, {
     schema: HOLO_SCHEMA,
@@ -200,7 +200,7 @@ export async function openComputation(store, label, { backends, reference = null
   const entry = holo.entry(computation.entry);
   const effects = request.effects === null ? {} : readJson(store, request.effects, EFFECTS_SCHEMA);
 
-  const kernel = kernelValue(holo.kernel);
+  const kernel = await kernelValue(holo.kernel);
   const steps = {
     fold: storeRule(store, RULE("foldN", nat(slice), kernel, nat(LANES))),
     resume: storeRule(store, RULE("resume", nat(LANES), nat(REPLIES))),
