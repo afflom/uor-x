@@ -534,6 +534,109 @@ function callParts(t) {
   return { selector, candidates, list, result, next, unwind };
 }
 
+// The statements that write an address (a pointer, or a loose address, as wide as an address the lanes can hold), and
+// those that write the operand at these places as it is.
+const ADDRESS_STATEMENTS = ["advance", "address", "withAddress", "fromAddress"];
+const COPY_OPERANDS = { withAddress: [2], fromAddress: [1] };
+const isOperand = (v) => typeof v?.c === "string" && local(v.c).startsWith("Operand.");
+
+/**
+ * What the loaded blocks can write in each value slot (a register, an argument, the outcome's value, the raising
+ * value), the least fixed point of their statements and terminators: `bits`, a Map from slot to the widest word, and
+ * `pointers`, the slots that can hold a pointer or a loose address. A word a statement makes is as wide as its type
+ * (namedBits); one it copies is as wide as its operand, a register's as its slot, the lane's index `laneBits`, a pick's
+ * its channel's (`channel(at)`: { bits, pointer }), an address `addressBits`. A frame saves a register as it is, so its
+ * slots are the register's. Values a lane is given or answered with come from outside the kernel: the executor widens
+ * for those as it sees them.
+ */
+export function slotsWritten(k, { laneBits, addressBits, channel }) {
+  const bits = new Map();
+  const pointers = new Set();
+  let changed = true;
+  const widen = (slot, { word, pointer }) => {
+    if (word > (bits.get(slot) ?? 0)) {
+      bits.set(slot, word);
+      changed = true;
+    }
+    if (pointer && !pointers.has(slot)) {
+      pointers.add(slot);
+      changed = true;
+    }
+  };
+  const slot = (name) => ({ word: bits.get(name) ?? 0, pointer: pointers.has(name) });
+  const either = (...all) => ({ word: Math.max(0, ...all.map((w) => w.word)), pointer: all.some((w) => w.pointer) });
+  const constantOf = (v) => ({ word: namedBits(v), pointer: ctorName(v.c) !== "word" });
+  const of = (o) => {
+    const { register, lane, constant } = operandOf(o);
+    if (register !== undefined) return slot(registerSlot(Number(register)));
+    return lane ? { word: laneBits, pointer: false } : constantOf(constant);
+  };
+  const word = (b) => ({ word: b, pointer: false });
+  const address = (...from) => ({ word: Math.max(addressBits, ...from.map((w) => w.word)), pointer: true });
+  const written = (s) => {
+    switch (s.kind) {
+      case "unary": {
+        const [, opValue, tyValue, a] = s.a;
+        const target = opValue.a[0];
+        return target && ctorName(target.c) === "address" ? address(of(a)) : word(namedBits(target ?? tyValue));
+      }
+      case "binary":
+        return word(namedBits(s.a[2]));
+      case "ternary": {
+        const [, opValue, tyValue, , b, c] = s.a;
+        return ctorName(opValue.c) === "select" ? either(of(b), of(c)) : word(namedBits(tyValue));
+      }
+      case "pick":
+        return channel(Number(s.a[1]));
+      case "lookup":
+        return either(...listItems(s.a[1]).map(constantOf));
+      case "caught":
+        return slot(RAISING_SLOT);
+      case "allocate":
+        // A pointer: an allocation, no word.
+        return { word: 0, pointer: true };
+      case "load":
+        return ctorName(s.a[1].c) === "address" ? address() : word(namedBits(s.a[1]));
+    }
+    if (COPY_OPERANDS[s.kind]) return address(...COPY_OPERANDS[s.kind].map((i) => of(s.a[i])));
+    if (ADDRESS_STATEMENTS.includes(s.kind)) return address(...s.a.filter(isOperand).map(of));
+    return either(word(namedBits(s.a)), ...s.a.filter(isOperand).map(of));
+  };
+  while (changed) {
+    changed = false;
+    k.blocks.forEach((block) => {
+      for (const s of block.statements) {
+        if (!NO_DESTINATION.includes(s.kind)) widen(registerSlot(Number(s.a[DESTINATION])), written(s));
+        // A pick that ends its lane raised ends it with the picked value.
+        if (s.kind === "pick") widen(VALUE_SLOT, written(s));
+      }
+      const t = block.terminator;
+      switch (t.kind) {
+        case "call":
+        case "dispatch": {
+          // The arguments become the callee's registers; the value it returns, the caller's result register.
+          const { list, result } = callParts(t);
+          listItems(list).forEach((o, j) => widen(registerSlot(j), of(o)));
+          widen(registerSlot(Number(result)), slot(VALUE_SLOT));
+          break;
+        }
+        case "effect":
+          listItems(t.a[1]).forEach((o, j) => widen(argumentSlot(j), of(o)));
+          break;
+        case "return":
+          widen(VALUE_SLOT, of(t.a[0]));
+          break;
+        case "raise":
+          // An unwind no frame stops ends the lane raised with the value.
+          widen(RAISING_SLOT, of(t.a[0]));
+          widen(VALUE_SLOT, of(t.a[0]));
+          break;
+      }
+    });
+  }
+  return { bits, pointers };
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Editing lanes in a program.
 
