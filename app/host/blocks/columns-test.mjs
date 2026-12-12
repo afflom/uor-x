@@ -29,7 +29,7 @@ function check(ok, what) {
 // The directory the test packages build in (rust/intake's CARGO_TARGET_TMPDIR), one directory per package.
 const BUILDS = new URL("../../../rust/intake/target/tmp/", import.meta.url);
 const PLAN_SUFFIX = ".columns.json";
-const SCHEMA = "uor-x/columns/2";
+const SCHEMA = "uor-x/columns/3";
 // How many values of each type the test lays out: several, so that a column's elements of different values are
 // told apart.
 const VALUES = 5;
@@ -203,7 +203,9 @@ check(files.length > 0, "plans are found (run cargo test --test packages in rust
 for (const file of files) {
   const plan = JSON.parse(readFileSync(file, "utf8"));
   check(plan.schema === SCHEMA, `${file}: the plan's schema`);
-  for (const [ty, p] of Object.entries(plan.types)) {
+  // Plans are keyed by intake type id; a type's name labels the messages.
+  for (const p of Object.values(plan.types)) {
+    const ty = p.name;
     types++;
     // The plan's columns for VALUES values, and sample columns of that many: random elements of each column's width.
     const planned = {};

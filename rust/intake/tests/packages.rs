@@ -55,12 +55,20 @@ const LOCAL_ZONE: &str = "UTC0";
 /// libtest's options for one test at a time with JSON events.
 const LIBTEST: [&str; 6] = ["--format", "json", "-Z", "unstable-options", "--test-threads", "1"];
 
-/// A test package: its workspace directory and the cargo package to test.
+/// A test package: its workspace directory, the cargo package to test, and what runs its lowered rules
+/// (`tests/lanes.mjs`'s `UORX_LANES_BACKEND`).
 struct Package {
     name: &'static str,
     dir: PathBuf,
     package: Option<&'static str>,
+    lanes: &'static str,
 }
+
+/// The lanes' reference runner, which takes each entry's kernel as one value (its reachable functions).
+const REFERENCE: &str = "reference";
+/// The executor on the native backend, which reads a stored kernel's functions as lanes reach them: for a kernel too
+/// large to materialize (Boa's).
+const NATIVE: &str = "native";
 
 /// What cargo's run of an entry point gave: libtest's event (`ok`, `failed`) or the binary's exit status, and the
 /// bytes it wrote to stdout.
@@ -342,6 +350,7 @@ fn run_lowered(p: &Package, built: &Built, request: &Json) -> Option<Vec<(Json, 
         let request_path = built.work.join(format!("{}.request.json", intake.krate));
         std::fs::write(&request_path, serde_json::to_vec(request).expect("JSON")).expect("the request is written");
         let run = Command::new("node")
+            .env("UORX_LANES_BACKEND", p.lanes)
             .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/lanes.mjs"))
             .arg(&path)
             .arg(&store)
@@ -429,17 +438,17 @@ fn check_binary(p: Package, args: &[&str]) {
 
 #[test]
 fn shapes() {
-    check(Package { name: "shapes", dir: rust_dir().join("examples/shapes"), package: Some("app") });
+    check(Package { name: "shapes", dir: rust_dir().join("examples/shapes"), package: Some("app"), lanes: REFERENCE });
 }
 
 #[test]
 fn accept() {
-    check(Package { name: "accept", dir: rust_dir().join("fixtures/inputs/accept"), package: None });
+    check(Package { name: "accept", dir: rust_dir().join("fixtures/inputs/accept"), package: None, lanes: REFERENCE });
 }
 
 /// A test package of this crate's own (`tests/<name>`).
 fn own(name: &'static str) -> Package {
-    Package { name, dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join(name), package: None }
+    Package { name, dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join(name), package: None, lanes: REFERENCE }
 }
 
 #[test]
@@ -477,18 +486,19 @@ fn simd() {
 /// Boa (tests/js_engine), the ECMAScript engine whose semantics the JS lowering compiles rather than models
 /// (docs/js-lowering.md), checked like the packages above once it lowers.
 #[test]
-#[ignore = "Boa does not lower yet: docs/js-lowering.md lists what blocks it"]
+#[ignore = "Boa lowers and its plan checks; its run (the native executor over the stored kernel, each function read as a lane reaches it) is not yet checked against cargo test"]
 fn js_engine() {
     check(Package {
         name: "js_engine",
         dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/js_engine"),
         package: None,
+        lanes: NATIVE,
     });
 }
 
 #[test]
 fn effects() {
-    check(Package { name: "effects", dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/effects"), package: None });
+    check(Package { name: "effects", dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/effects"), package: None, lanes: REFERENCE });
 }
 
 /// Registry crates (C5): a package whose tests use `itoa`, `smallvec`, `hashbrown` and `regex` from crates.io, their
@@ -496,14 +506,14 @@ fn effects() {
 #[test]
 #[ignore = "it lowers and its plan checks, but its width-1 run outlasts the suite on the reference runner (over half an hour)"]
 fn registry() {
-    check(Package { name: "registry", dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/registry"), package: None });
+    check(Package { name: "registry", dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/registry"), package: None, lanes: REFERENCE });
 }
 
 #[test]
 #[ignore = "it lowers and its plan checks, but its width-1 run outlasts the suite on the reference runner (over ten minutes)"]
 fn std_program() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/std");
-    check_binary(Package { name: "lanes-std", dir, package: None }, &["alpha", "beta"]);
+    check_binary(Package { name: "lanes-std", dir, package: None, lanes: REFERENCE }, &["alpha", "beta"]);
 }
 
 /// The committed import register is what the toolchain's `std` reaches on [`TARGET`] (C10): regenerate it
@@ -511,7 +521,7 @@ fn std_program() {
 #[test]
 fn imports_register() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/std");
-    let p = Package { name: "imports", dir, package: None };
+    let p = Package { name: "imports", dir, package: None, lanes: REFERENCE };
     let built = build(&p, &Target::Binary(&[]), true);
     let bytes = std::fs::read(built.work.join("intake/std.imports.json")).expect("the driver wrote std.imports.json");
     let rows: Vec<Reached> = serde_json::from_slice(&bytes).expect("the rows parse");
@@ -527,8 +537,8 @@ fn imports_register() {
 /// planned; the lowering's packages are the ones above.
 #[test]
 fn columns() {
-    let p =
-        Package { name: "columns", dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/columns"), package: None };
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/columns");
+    let p = Package { name: "columns", dir, package: None, lanes: REFERENCE };
     let built = build(&p, &Target::Tests, false);
     assert!(!built.intakes.is_empty(), "{}: no test target wrote an intake", p.name);
     let failed: Vec<&String> = built.runs.iter().filter(|(_, r)| r.outcome != "ok").map(|(n, _)| n).collect();
@@ -544,7 +554,12 @@ fn columns() {
 /// three variants; the union is one byte column with a view of each field; a reference to a slice is a variable
 /// column.
 fn plans_as_rustc_lays_out(plans: &Plans) {
-    let plan = |name: &str| &plans.types.get(name).unwrap_or_else(|| panic!("no plan of {name}")).1;
+    let plan = |name: &str| {
+        let mut named = plans.types.values().filter(|p| p.name == name);
+        let plan = named.next().unwrap_or_else(|| panic!("no plan of {name}"));
+        assert!(named.all(|p| p == plan), "the types named {name} plan alike");
+        plan
+    };
     let fixed = |bits: u32| ColumnType::Fixed { bits: u64::from(bits) };
     assert_eq!(plan("bool").columns["value"].ty, fixed(1));
     assert_eq!(plan("char").columns["value"].ty, fixed(u32::BITS - (char::MAX as u32).leading_zeros()));

@@ -20,7 +20,7 @@
 //! * An array `[T; N]` keeps N in its columns' element count.
 //! * A slice or `str`, and a pointer to one (`&[T]`, `&str`, `Box<[T]>` through its pointer), is one variable-width
 //!   column (B1's ends and data) of its elements: a slice's are values of its element type, laid out by that type's
-//!   own plan, which the column names by type and never inlines (so a plan's size is its type's alone, however deep
+//!   own plan, which the column names by type id and never inlines (so a plan's size is its type's alone, however deep
 //!   the sequences it reaches nest); `str`'s are its code units. A slice of an element of no bytes stays a pointer,
 //!   its length the only data.
 //!   An owning container whose length is a field beside a thin pointer (`Vec`, `String`) is the struct rustc lays
@@ -45,7 +45,7 @@ use crate::intake::{self as ix, Intake, TypeId};
 use crate::lower::types::BYTE_BITS;
 
 /// The schema the plan's JSON names.
-pub const SCHEMA: &str = "uor-x/columns/2";
+pub const SCHEMA: &str = "uor-x/columns/3";
 
 /// The name of a scalar's column where it has no field path.
 const VALUE: &str = "value";
@@ -124,8 +124,8 @@ pub enum Leaf {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Run {
-    /// Values of a type, each laid out by that type's plan (the plan of that name).
-    Plan(String),
+    /// Values of a type, each laid out by that type's plan (the plan of that intake type id).
+    Plan(TypeId),
     /// `str`'s code units, unsigned integers of this many bytes.
     Units { bytes: u64 },
 }
@@ -203,9 +203,11 @@ pub enum Form {
     Dynamic,
 }
 
-/// One type's plan: rustc's size and alignment, what it is, and its columns by name.
+/// One type's plan: its name (a label: two types may print the same name), rustc's size and alignment, what it
+/// is, and its columns by name.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Plan {
+    pub name: String,
     pub size: u64,
     pub align: u64,
     pub form: Form,
@@ -557,7 +559,7 @@ impl<'a> Planner<'a> {
         let element = match e {
             Element::Type(t) => match &self.intake.types[t].layout {
                 Some(l) if l.sized && l.size == 0 => return,
-                _ => Run::Plan(self.intake.types[t].name.clone()),
+                _ => Run::Plan(t),
             },
             Element::Byte { bytes } => Run::Units { bytes },
         };
@@ -636,13 +638,13 @@ fn scalar_form(s: &ix::Scalar) -> Form {
     if s.primitive == ix::Primitive::Pointer { Form::Pointer } else { Form::Scalar }
 }
 
-/// Every type's plan, by the type's name.
+/// Every type's plan, by the type's intake id: a type's name labels its plan but need not be unique (two types
+/// of one path in two crates, or two anonymous items of one module, print alike).
 pub struct Plans<'a> {
     intake: &'a Intake,
-    /// Each planned type's id and plan, by its name.
-    pub types: BTreeMap<String, (TypeId, Plan)>,
-    /// Names given twice: a column name two columns of a plan share, a type name two types with different plans
-    /// share.
+    /// Each planned type's plan, by its intake type id.
+    pub types: BTreeMap<TypeId, Plan>,
+    /// Column names two columns of a plan share.
     clashes: Vec<String>,
 }
 
@@ -653,13 +655,13 @@ struct Document<'a> {
     krate: &'a str,
     target: &'a str,
     endian: &'a str,
-    types: BTreeMap<&'a str, &'a Plan>,
+    types: &'a BTreeMap<TypeId, Plan>,
 }
 
 impl<'a> Plans<'a> {
     /// The plan of every type the intake lays out.
     pub fn new(intake: &'a Intake) -> Plans<'a> {
-        let mut types: BTreeMap<String, (TypeId, Plan)> = BTreeMap::new();
+        let mut types: BTreeMap<TypeId, Plan> = BTreeMap::new();
         let mut clashes = Vec::new();
         for (t, ty) in intake.types.iter().enumerate() {
             let Some(l) = &ty.layout else { continue };
@@ -672,29 +674,20 @@ impl<'a> Plans<'a> {
             if columns.len() != planned {
                 clashes.push(format!("{}: two columns share a name", ty.name));
             }
-            let plan = Plan { size: l.size, align: l.align, form, columns, pieces: p.pieces };
-            match types.get(&ty.name) {
-                Some((_, kept)) if *kept != plan => {
-                    clashes.push(format!("{}: two types of this name plan differently", ty.name))
-                }
-                Some(_) => {}
-                None => {
-                    types.insert(ty.name.clone(), (t, plan));
-                }
-            }
+            types.insert(t, Plan { name: ty.name.clone(), size: l.size, align: l.align, form, columns, pieces: p.pieces });
         }
         Plans { intake, types, clashes }
     }
 
-    /// The plan's JSON: `{schema, krate, target, endian, types: {type: {size, align, form, columns: {name: {type,
-    /// count, from}}}}}`.
+    /// The plan's JSON: `{schema, krate, target, endian, types: {type id: {name, size, align, form, columns: {name:
+    /// {type, count, from}}}}}`.
     pub fn json(&self) -> String {
         let doc = Document {
             schema: SCHEMA,
             krate: &self.intake.krate,
             target: &self.intake.target,
             endian: if self.intake.little_endian { "little" } else { "big" },
-            types: self.types.iter().map(|(name, (_, plan))| (name.as_str(), plan)).collect(),
+            types: &self.types,
         };
         serde_json::to_string_pretty(&doc).expect("a plan serialises")
     }
@@ -897,7 +890,8 @@ impl Plans<'_> {
     pub fn check(&self) -> Result<Tally, Vec<String>> {
         let mut tally = Tally::default();
         let mut errors = self.clashes.clone();
-        for (ty, (t, plan)) in &self.types {
+        for (&t, plan) in &self.types {
+            let ty = &plan.name;
             tally.types += 1;
             tally.columns += plan.columns.len();
             match plan.form {
@@ -915,7 +909,8 @@ impl Plans<'_> {
                 }
                 if let Leaf::Sequence { element: Run::Plan(element) } = &c.from.leaf {
                     if !self.types.contains_key(element) {
-                        errors.push(format!("{ty}: column {name} is a sequence of {element}, which has no plan"));
+                        let of = &self.intake.types[*element].name;
+                        errors.push(format!("{ty}: column {name} is a sequence of {of}, which has no plan"));
                     }
                 }
                 let elements: u64 = c.from.repeat.iter().map(|a| a.count).product();
@@ -927,7 +922,7 @@ impl Plans<'_> {
             for s in selections(plan) {
                 tally.selections += 1;
                 let mut expected = BTreeSet::new();
-                if self.data_bytes(*t, 0, &[], &s, &mut expected).is_none() {
+                if self.data_bytes(t, 0, &[], &s, &mut expected).is_none() {
                     errors.push(format!("{ty}: no layout"));
                     continue;
                 }

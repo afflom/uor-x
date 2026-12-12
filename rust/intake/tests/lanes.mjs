@@ -1,21 +1,27 @@
 #!/usr/bin/env node
-// Run a lowered package at width 1 on the lane rule language's reference runner, and give each entry point's outcome
-// and what it wrote.
+// Run a lowered package as one lane per entry point, and give each entry point's outcome and what it wrote.
 //
-//   node rust/intake/tests/lanes.mjs LOWERED.ndjson STORE_DIR [LANES_HOST_DIR] [REQUEST.json]
+//   [UORX_LANES_BACKEND=native|wasm-simd128|webgpu|reference] node rust/intake/tests/lanes.mjs LOWERED.ndjson STORE_DIR
+//     [LANES_HOST_DIR] [REQUEST.json]
 //
 // LOWERED is uorx-lower's `--functions` lines. The kernel is stored in the κ store at STORE_DIR as a graph of κ
 // objects (kernel-store.mjs storeKernel), opened from its root's κ (openKernel), and run from that: what runs is the
-// stored form. LANES_HOST_DIR is the directory of app/host/lanes (reference.mjs, imports.mjs, value.mjs,
-// kernel-store.mjs; its parent's verdant.mjs gives the folder store); by default this checkout's.
+// stored form. LANES_HOST_DIR is the directory of app/host/lanes (execute.mjs, width.mjs, reference.mjs, imports.mjs,
+// value.mjs, kernel-store.mjs; its parent's verdant.mjs gives the folder store); by default this checkout's.
 //
 // Each entry point runs as the one lane of its own run: its channel-0 cell is the entry's index, which the kernel's
 // entry function switches on. Lanes never share state (every lane has its own memory and its own host answers), so a
-// lane's outcome is the same whether it runs beside the others or alone. Running each alone lets the kernel it runs
-// on be the stored kernel with every function the entry cannot reach emptied (the root's `entries[i].functions`,
-// Kernel::reached in rust/intake/src/rule.rs): the same steps for that lane, function indices unchanged, but a far
-// smaller value for each reference request to carry. The entries spread over the host's cores, one worker thread per
-// core (`os.availableParallelism`), each opening the stored kernel from its root.
+// lane's outcome is the same whether it runs beside the others or alone. The entries spread over the host's cores, one
+// worker thread per core (`os.availableParallelism`), each opening the stored kernel from its root.
+//
+// What runs the rules is UORX_LANES_BACKEND, `native` by default:
+// * a backend of width.mjs runs each rule with the executor (execute.mjs) over the opened stored kernel, which reads
+//   a function from the store when a lane first reaches it, so a kernel of any size runs without being loaded whole
+//   (Boa's reaches about 69 thousand functions);
+// * `reference` runs each rule on the lane rule language's reference runner (reference.mjs), which takes the kernel
+//   as one value: the stored kernel with every function the entry cannot reach emptied (the root's
+//   `entries[i].functions`, Kernel::reached in rust/intake/src/rule.rs), the same steps for that lane and function
+//   indices unchanged, materialized for each entry.
 //
 // The host drive is lanes/INTERFACE.md's (reference.mjs `drive`), and a waiting lane is answered by the host's imports
 // (imports.mjs, C10) from REQUEST: `args` and `env` (strings), `stdin` (a string), `clock` ({ realtime, monotonic },
@@ -30,6 +36,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 
 const [loweredPath, storeDir, hostDir, requestPath] = process.argv.slice(2);
+// The runner by default, and the name that picks the reference runner instead of a backend.
+const DEFAULT_BACKEND = "native";
+const REFERENCE = "reference";
 const lanes = resolve(hostDir || fileURLToPath(new URL("../../../app/host/lanes", import.meta.url)));
 const { openKernel, storeKernel } = await import(pathToFileURL(`${lanes}/kernel-store.mjs`).href);
 const { folderStore } = await import(pathToFileURL(resolve(lanes, "../verdant.mjs")).href);
@@ -56,6 +65,8 @@ if (isMainThread) {
   console.log(JSON.stringify({ entries: outcomes }));
 } else {
   const { drive, openReference } = await import(pathToFileURL(`${lanes}/reference.mjs`).href);
+  const { execute } = await import(pathToFileURL(`${lanes}/execute.mjs`).href);
+  const { openBackends } = await import(pathToFileURL(`${lanes}/width.mjs`).href);
   const { openImports } = await import(pathToFileURL(`${lanes}/imports.mjs`).href);
   const { ctor, items, list, nat, record } = await import(pathToFileURL(`${lanes}/value.mjs`).href);
 
@@ -70,7 +81,10 @@ if (isMainThread) {
     seed: text.encode(given.seed ?? ""),
     utcOffset: given.utc_offset ?? 0,
   });
-  const reference = await openReference({ verdant: false });
+  // The runner of each rule, and the kernel an entry runs: the opened stored kernel for the executor, the entry's
+  // materialized kernel for the reference.
+  const backendName = process.env.UORX_LANES_BACKEND || DEFAULT_BACKEND;
+  const runner = backendName === REFERENCE ? await openReference({ verdant: false }) : await executorOn(backendName);
 
   // The sweeps per round: the host's slice. It changes no bit of the result (Run's foldN on finished lanes is the
   // identity), so any count is the same answer; a round is one reference request.
@@ -90,11 +104,16 @@ if (isMainThread) {
     return record({ entry: nat(lowered.root.entry), functions: list(functions), statics: list(statics) });
   };
 
+  /** The kernel's statics, all the imports read of a kernel (what an argument may point into), read once. */
+  let statics = null;
+  const staticsOf = async () =>
+    (statics ??= record({ statics: list(await Promise.all(Array.from({ length: lowered.counts.statics }, (_, i) => lowered.static(i)))) }));
+
   /** Entry `entry` run as the one lane of a run, with a host of its own. */
   const runEntry = async (entry) => {
-    const kernel = await kernelFor(entry);
-    const host = openImports(lowered.host, kernel, request());
-    const settled = await drive(kernel, list([list([cell(entry.index)])]), { count: SWEEPS, answer: host.answer, reference });
+    const kernel = backendName === REFERENCE ? await kernelFor(entry) : lowered;
+    const host = openImports(lowered.host, await staticsOf(), request());
+    const settled = await drive(kernel, list([list([cell(entry.index)])]), { count: SWEEPS, answer: host.answer, reference: runner });
     const outcome = items(items(settled)[0])[0].a[0];
     const { stdout, stderr, ended } = host.report(0);
     return {
@@ -107,6 +126,14 @@ if (isMainThread) {
       ended: ended && JSON.parse(show(ended)),
     };
   };
+
+  /** A runner of rules ({ run(rule, channels) }) with the executor on the backend `name`. */
+  async function executorOn(name) {
+    const { backends, missing } = await openBackends([name]);
+    if (backends.length === 0) throw new Error(`no backend ${name}: ${missing.map((m) => m.reason).join("; ")}`);
+    const [backend] = backends;
+    return { run: (rule, channels) => execute(backend, rule, channels) };
+  }
 
   parentPort.on("message", async (at) => {
     if (at === null) return parentPort.close();

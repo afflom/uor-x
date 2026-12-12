@@ -3,8 +3,8 @@
 //! against rustc's layouts.
 //!
 //! With `--kappa`, OUT is the plan's κ (`Plans::kappa`) and a newline, the form the test packages commit
-//! (rust/intake/tests/plans). Otherwise the plan is written to OUT, or printed; its JSON is `{schema: "uor-x/columns/2", krate, target, endian, types:
-//! {type: {size, align, form, columns: {name: {type, count, from}}}}}`. The check (every data byte of every type
+//! (rust/intake/tests/plans). Otherwise the plan is written to OUT, or printed; its JSON is `{schema: "uor-x/columns/3", krate, target, endian, types:
+//! {type id: {name, size, align, form, columns: {name: {type, count, from}}}}}`. The check (every data byte of every type
 //! covered exactly once under every variant selection) is reported on stderr, and a failure exits 1 with no plan
 //! written.
 

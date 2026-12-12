@@ -323,7 +323,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
                     let Some(r) = r else { continue };
                     let fty = self.p.types.field_ty(ty, None, j).expect("a tuple field");
                     let at = self.advance(Operand::Register(tuple), self.p.types.field_offset(ty, None, j));
-                    let src = match self.p.types.scalar(fty) {
+                    let src = match self.p.types.direct(fty) {
                         Some(s) => Source::Scalar(Operand::Register(r), s),
                         None => Source::Memory(Operand::Register(r)),
                     };
@@ -339,8 +339,10 @@ impl<'p, 'a> Lowering<'p, 'a> {
                 self.homes[a] = Home::Mem(m);
                 continue;
             };
-            match self.p.types.scalar(ty) {
-                Some(s) if taken.contains(&a) => {
+            // A direct argument arrives as its value: one that lives in memory (its address is taken, or it is not a
+            // primitive) is stored into a place of its own.
+            match self.p.types.direct(ty) {
+                Some(s) if taken.contains(&a) || self.p.types.scalar(ty).is_none() => {
                     let m = self.allocate(ty);
                     self.frees.push(m);
                     self.store(s, Operand::Register(m), Operand::Register(r));
@@ -1478,8 +1480,9 @@ impl<'p, 'a> Lowering<'p, 'a> {
                 self.operand_kind(op);
                 continue;
             }
-            let pass = self.pass(op, &mut temps);
             if Some(i) == spread {
+                // The tuple's fields are passed each as an argument of its own, read from the tuple's place.
+                let pass = self.memory(op);
                 let ty = ty.expect("a typed tuple");
                 let fields = match &self.p.types.get(ty).kind {
                     ix::TypeKind::Tuple(fields) => fields.clone(),
@@ -1490,28 +1493,32 @@ impl<'p, 'a> Lowering<'p, 'a> {
                         continue;
                     }
                     let at = self.advance(pass, self.p.types.field_offset(ty, None, j));
-                    match self.p.types.scalar(fty) {
+                    match self.p.types.direct(fty) {
                         Some(s) => out.push(self.load(s, at)),
                         None => out.push(at),
                     }
                 }
             } else {
-                out.push(pass);
+                out.push(self.pass(op, &mut temps));
             }
         }
         (out, temps)
     }
 
-    /// One argument as it is passed: a value, the moved place's address, or a copy's address.
+    /// One argument as it is passed: a value (a direct one's loaded from its place, `Types::direct`), the moved
+    /// place's address, or a copy's address.
     pub(super) fn pass(&mut self, op: &ix::Operand, temps: &mut Vec<Reg>) -> Operand {
         if self.operand_scalar_ty(op).is_some() {
             return self.scalar(op).0;
         }
         let from = self.memory(op);
+        let ty = self.operand_ty(op).expect("a typed argument");
+        if let Some(s) = self.p.types.direct(ty) {
+            return self.load(s, from);
+        }
         if let ix::Operand::Move(_) = op {
             return from;
         }
-        let ty = self.operand_ty(op).expect("a typed argument");
         let t = self.allocate(ty);
         self.write(Operand::Register(t), ty, Source::Memory(from));
         temps.push(t);
@@ -1658,7 +1665,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
         let mut staged = Vec::new();
         for (j, &value) in passed.iter().enumerate() {
             let ty = own_passed.get(j).copied();
-            match ty.filter(|&t| types.scalar(t).is_none()) {
+            match ty.filter(|&t| types.direct(t).is_none()) {
                 Some(t) => {
                     let m = self.allocate(t);
                     self.write(Operand::Register(m), t, Source::Memory(value));

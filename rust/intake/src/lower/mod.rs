@@ -87,12 +87,14 @@ impl Signature {
     /// The signature of a function of ABI argument types `args` and result type `ret`.
     pub fn of(types: &Types, args: &[ix::TypeId], ret: ix::TypeId) -> Signature {
         let args = types.passed_args(args);
-        let pass = |t: ix::TypeId| match types.sized(t) {
-            true => Pass { scalar: types.scalar(t).is_some(), size: types.size(t), align: types.align(t) },
+        // An argument is passed in a register when it is direct (`Types::direct`), a result when it is a primitive.
+        let pass = |t: ix::TypeId, scalar: bool| match types.sized(t) {
+            true => Pass { scalar, size: types.size(t), align: types.align(t) },
             // An unsized value is passed by its address (`move *b` of a `Box<dyn FnOnce>`): a pointer's.
             false => Pass { scalar: true, size: types.intake.pointer_bytes, align: types.intake.pointer_bytes },
         };
-        Signature { arity: args.len(), rest: args.iter().skip(1).map(|&t| pass(t)).collect(), ret: pass(ret) }
+        let rest = args.iter().skip(1).map(|&t| pass(t, types.direct(t).is_some())).collect();
+        Signature { arity: args.len(), rest, ret: pass(ret, types.scalar(ret).is_some()) }
     }
 
     /// An instance's signature.

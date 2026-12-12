@@ -106,6 +106,22 @@ impl<'a> Types<'a> {
         }
     }
 
+    /// The element type a call passes a value of `t` as, in a register (rustc's `PassMode::Direct` of a
+    /// `BackendRepr::Scalar`): a primitive, or a newtype or enum whose layout is one initialized scalar (`NonNull`,
+    /// `Pin<&mut T>`, `Option<&T>`, `Ordering`). So a function pointer transmuted between such signatures
+    /// (`fmt::rt::Argument`'s `fn(NonNull<()>, ..)` for a `fn(&T, ..)`) passes what its function takes. A union's
+    /// scalar (`MaybeUninit<u32>`) may be uninitialized, which a register cannot hold: it is passed by its address,
+    /// as every other value is.
+    pub fn direct(&self, t: TypeId) -> Option<Ty> {
+        if let Some(s) = self.scalar(t) {
+            return Some(s);
+        }
+        match &self.layout(t).abi {
+            ix::ValueAbi::Scalar(s) if s.valid.is_some() => Some(self.primitive(s.primitive)),
+            _ => None,
+        }
+    }
+
     /// A value of two scalars (`ValueAbi::ScalarPair`: a wide pointer, `Box<dyn T>`, a two-scalar enum): each part's
     /// offset (rustc's) and element type.
     pub fn pair(&self, t: TypeId) -> Option<[(u64, Ty); 2]> {

@@ -271,16 +271,6 @@ pub fn call(b: &mut Builder, k: usize, args: &[Operand], result: Reg) {
     let intake = b.p.intake;
     let import = &intake.imports[k];
     let (inputs, output) = signature(import);
-    // The calling convention passes a value that is not a primitive (a newtype such as `Alignment`) by its address;
-    // the import takes it by its ABI's scalar, so it is loaded.
-    let args: Vec<Operand> = args
-        .iter()
-        .enumerate()
-        .map(|(i, &a)| match inputs.get(i).map(|&t| (b.p.types.scalar(t), b.p.types.abi_scalar(t))) {
-            Some((None, Some(s))) => b.load(s, a),
-            _ => a,
-        })
-        .collect();
     let arg = |i: usize| args.get(i).copied().unwrap_or(word(0u8));
     let usize = b.usize();
     match effect_of(import) {
