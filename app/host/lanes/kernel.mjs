@@ -11,9 +11,9 @@
 //     selects: a program for each function's blocks, then one for the stacks.
 // Nothing here runs anything: execute.mjs owns channels on the host and drives the backends.
 import { BYTE, Memory, placeStatics, wordFromBytes } from "./memory.mjs";
-import { BITS_PER_BYTE, elementBits, elementBytes } from "./rule.mjs";
+import { BITS_PER_BYTE, elementBits, elementBytes, typeOf } from "./rule.mjs";
 import {
-  BOOLEAN_TYPE, ONE, ZERO, add, and, binaryWord, bitcastWord, choose, convertWord, eq, fmaWord, isConstant, le, lt, minus, ne, not, num, or,
+  BOOLEAN_TYPE, ONE, ZERO, add, and, binaryWord, bitcastWord, choose, convertWord, eq, fmaWord, isConstant, laneIndex, le, lt, minus, ne, not, num, or,
   quotient, remainder, saturating, select, signedOf, times, unaryWord, unsigned, widthFor, widthOf, wrap,
 } from "./words.mjs";
 
@@ -112,6 +112,10 @@ export function irType(ty) {
  * index map itself; otherwise a gather is written as a table of single-element reads (exact, and as long as the
  * column).
  */
+// The expressions that hold no other, and the parts of each other expression that are expressions (rule.mjs).
+const LEAF_EXPRESSIONS = ["constant", "lane", "read", "readAt"];
+const EXPRESSION_PARTS = { table: ["selector", "candidates"], unary: ["arg"], binary: ["left", "right"], ternary: ["a", "b", "c"] };
+
 export class Program {
   constructor({ gather }) {
     this.gather = gather;
@@ -122,6 +126,9 @@ export class Program {
     this.lengths = new Map();
     this.known = new Map();
     this.names = 0;
+    // Each input's host column, and the columns the program made itself (zeros a length is read from).
+    this.sources = new Map();
+    this.own = new Set();
   }
   get empty() {
     return this.body.length === 0;
@@ -132,6 +139,7 @@ export class Program {
     const name = `in${this.inputs.length}`;
     this.inputs.push({ column: name, type: column.type });
     this.operands.set(name, column.bytes);
+    this.sources.set(name, column);
     this.lengths.set(name, length);
     const term = { type: column.type, expr: { read: { column: name } }, column: name, direct: true, source: column };
     this.known.set(column, term);
@@ -141,6 +149,7 @@ export class Program {
   shape(length) {
     for (const [name, count] of this.lengths) if (count === length) return name;
     const zeros = { type: unsigned(1), bytes: new Uint8Array(length * elementBytes(unsigned(1))) };
+    this.own.add(zeros);
     return this.input(zeros, length).column;
   }
   /** The term as a column of `length` elements (a constant or a column already stays as it is). */
@@ -192,13 +201,99 @@ export class Program {
     if (!this.outputs.includes(made.column)) this.outputs.push(made.column);
     return { name: made.column, type: made.type };
   }
+  /**
+   * The rule, built once. Terms share subterms (a term read twice is one object), and a rule's text is a tree: so every
+   * subexpression a statement's expressions hold more than once (at one length) becomes a column of its own, defined
+   * just before the first statement that reads it, and the rule's size follows the program's terms, not the number of
+   * ways down to them.
+   */
+  rule() {
+    if (this.built) return this.built;
+    const isLeaf = (expression) => LEAF_EXPRESSIONS.includes(Object.keys(expression)[0]);
+    const childrenOf = (expression) => {
+      const [kind] = Object.keys(expression);
+      const e = expression[kind];
+      return EXPRESSION_PARTS[kind].filter((part) => e[part] !== undefined).flatMap((part) => (Array.isArray(e[part]) ? e[part] : [e[part]]));
+    };
+    // How many times each subexpression is held, at each length.
+    const holds = new Map();
+    const heldAt = (expression, length) => holds.get(expression)?.get(length) ?? 0;
+    for (const statement of this.body) {
+      const s = Object.values(statement)[0];
+      const stack = [s.expression];
+      while (stack.length) {
+        const expression = stack.pop();
+        if (isLeaf(expression)) continue;
+        if (!holds.has(expression)) holds.set(expression, new Map());
+        const count = heldAt(expression, s.length.of);
+        holds.get(expression).set(s.length.of, count + 1);
+        if (count === 0) stack.push(...childrenOf(expression));
+      }
+    }
+    const columns = new Map(this.inputs.map((i) => [i.column, i.type]));
+    const body = [];
+    const shared = new Map();
+    let names = 0;
+    for (const statement of this.body) {
+      const [statementKind] = Object.keys(statement);
+      const s = statement[statementKind];
+      const length = s.length.of;
+      const made = new Map();
+      // Rebuilt bottom-up, a shared subexpression as a read of its column.
+      const rebuild = (expression) => {
+        if (isLeaf(expression)) return expression;
+        const key = shared.get(expression)?.get(length);
+        if (key) return { read: { column: key } };
+        if (made.has(expression)) return made.get(expression);
+        return null;
+      };
+      const stack = [{ expression: s.expression }];
+      while (stack.length) {
+        const frame = stack.pop();
+        const { expression } = frame;
+        if (rebuild(expression)) continue;
+        if (!frame.ready) {
+          stack.push({ expression, ready: true });
+          for (const child of childrenOf(expression)) if (!rebuild(child)) stack.push({ expression: child });
+          continue;
+        }
+        const [kind] = Object.keys(expression);
+        const e = { ...expression[kind] };
+        for (const part of EXPRESSION_PARTS[kind]) {
+          if (e[part] === undefined) continue;
+          e[part] = Array.isArray(e[part]) ? e[part].map(rebuild) : rebuild(e[part]);
+        }
+        const rebuilt = { [kind]: e };
+        if (heldAt(expression, length) > 1) {
+          const column = `s${names++}`;
+          const type = typeOf(rebuilt, columns);
+          body.push({ assign: { column, type, length: { of: length }, expression: rebuilt } });
+          columns.set(column, type);
+          if (!shared.has(expression)) shared.set(expression, new Map());
+          shared.get(expression).set(length, column);
+        } else made.set(expression, rebuilt);
+      }
+      body.push({ [statementKind]: { ...s, expression: rebuild(s.expression) } });
+      columns.set(s.column, s.type);
+    }
+    this.built = { inputs: this.inputs, outputs: this.outputs, body };
+    return this.built;
+  }
+  /**
+   * The program again on other operands: `operands` maps each input's name to its host column. The program's own
+   * columns (and its rule, its bytes and κ) stay; the terms that built it, and the columns they read, are let go.
+   */
+  reuse(operands) {
+    this.rule();
+    this.known.clear();
+    for (const [name, column] of this.sources) if (!this.own.has(column)) this.sources.delete(name);
+    this.operands = new Map([...this.inputs].map(({ column }) => [column, (this.sources.get(column) ?? operands.get(column)).bytes]));
+    return this;
+  }
   /** Run on `backend`; gives a reader of kept outputs. */
   async run(backend, take) {
     let results = new Map();
-    if (this.outputs.length > 0) {
-      const rule = { inputs: this.inputs, outputs: this.outputs, body: this.body };
-      results = await backend.run(rule, this.operands, take ? { take } : {});
-    }
+    if (this.outputs.length > 0) results = await backend.run(this.rule(), this.operands, take ? { take } : {});
     const body = new Map(this.body.map((s) => Object.values(s)[0]).map((s) => [s.column, s.type]));
     return (kept) => (kept.zero ? null : kept.column ? kept.column : { type: body.get(kept.name), bytes: results.get(kept.name) });
   }
@@ -642,11 +737,56 @@ export function slotsWritten(k, { laneBits, addressBits, channel }) {
 // ---------------------------------------------------------------------------------------------------------------------
 // Editing lanes in a program.
 
+// The frames of a cell's lanes, two ways. As fields (frameField: frame L's own fields and saved registers, each a
+// column of the lanes), for a rule that changes a stack once; and as stack columns (stackFrames), for a sweep's stack
+// program, whose size then does not grow with the levels.
+function fieldFrames(get, put, frames) {
+  return {
+    at: (level, name) => choose(Array.from({ length: frames }, (_, L) => [eq(level, num(L)), get(frameField(L, name))]), ZERO),
+    push(when, depth, pushed) {
+      for (let L = 0; L < frames; L += 1) {
+        const here = and(when, eq(depth, num(L)));
+        for (const [name, term] of pushed) put(frameField(L, name), select(here, term, get(frameField(L, name))));
+      }
+    },
+  };
+}
+/** A frame field's stack column: every level's, level-major (frame L of lane i is element L * lanes + i). */
+export const stackField = (name) => `f.${name}`;
+/**
+ * The frames of `length` lanes as stack columns of `length * levels` elements, held in `cell` (a Map from stackField
+ * name to term, changed in place): a frame at a level is a gather, a push one select per field over the stack.
+ */
+export function stackFrames(p, cell, { length, levels }) {
+  const total = length * levels;
+  // A lane's term read at each of its frames (the stack's element L * lanes + i reads element i).
+  const atLane = (term) => (isConstant(term) ? term : p.affine(p.let(term, length), 1, 0));
+  let levelOfElement = null;
+  return {
+    at(level, name) {
+      const column = field(cell, stackField(name));
+      if (isConstant(column)) return column;
+      if (isConstant(level)) return p.affine(column, 1, Number(level.value) * length);
+      return p.gathered(column, p.let(add(times(level, num(length)), laneIndex(length)), length));
+    },
+    push(when, depth, pushed) {
+      levelOfElement ??= p.let(quotient(laneIndex(total), num(length)), total);
+      const here = p.let(and(atLane(when), eq(levelOfElement, atLane(depth))), total);
+      for (const [name, term] of pushed) {
+        const made = p.let(select(here, atLane(term), field(cell, stackField(name))), total);
+        if (isConstant(made) && made.value === 0n) cell.delete(stackField(name));
+        else cell.set(stackField(name), made);
+      }
+    },
+  };
+}
+
 /**
  * The lane updates Lane and Run make, on the cell `lanes` (a Map field -> term, changed in place) in program `p` over
- * `length` elements, each under a flag: `registers` registers and `frames` levels of stack are laid out.
+ * `length` elements, each under a flag: `registers` registers and `frames` levels of stack are laid out, the frames
+ * as fields of the cell or, given `stack` (stackFrames), as stack columns.
  */
-export function laneEditor(p, lanes, { length, registers, frames }) {
+export function laneEditor(p, lanes, { length, registers, frames, stack: given }) {
   const get = (name) => field(lanes, name);
   const put = (name, term) => {
     const made = p.let(term, length);
@@ -679,8 +819,9 @@ export function laneEditor(p, lanes, { length, registers, frames }) {
     const at = num(register);
     put("count", select(and(when, le(get("count"), at)), add(at, ONE), get("count")));
   };
-  /** The registers (count and slots, a Map like a cell's) of the frame at `level`, a term. */
-  const frameAt = (level, name) => choose(Array.from({ length: frames }, (_, L) => [eq(level, num(L)), get(frameField(L, name))]), ZERO);
+  const stack = given ?? fieldFrames(get, put, frames);
+  /** A field of the frame at `level`, a term. */
+  const frameAt = (level, name) => stack.at(level, name);
   const registerNames = ["count", ...Array.from({ length: registers }, (_, i) => SLOT_FIELDS.map((f) => slotField(registerSlot(i), f))).flat()];
   /** Every register of the lane from the frame at `level` (all terms read before any is written). */
   const restoreIf = (when, level) => {
@@ -694,10 +835,7 @@ export function laneEditor(p, lanes, { length, registers, frames }) {
     if (never(when)) return;
     const depth = get("depth");
     const pushed = [...registerNames.map((name) => [name, get(name)]), ...["result", "next", "unwind", "cleanup"].map((name) => [name, call[name]])];
-    for (let L = 0; L < frames; L += 1) {
-      const here = and(when, eq(depth, num(L)));
-      for (const [name, term] of pushed) put(frameField(L, name), select(here, term, get(frameField(L, name))));
-    }
+    stack.push(when, depth, pushed);
     for (let i = 0; i < registers; i += 1) putSlot(when, registerSlot(i), call.values[i] ?? PAD);
     put("count", select(when, call.count, get("count")));
     put("block", select(when, call.entry, get("block")));
@@ -727,7 +865,7 @@ export function laneEditor(p, lanes, { length, registers, frames }) {
     let found = ZERO;
     let level = ZERO;
     for (let L = 0; L < frames; L += 1) {
-      const stops = and(lt(num(L), depth), ne(get(frameField(L, "unwind")), num(UNWIND.continue)));
+      const stops = and(lt(num(L), depth), ne(frameAt(num(L), "unwind"), num(UNWIND.continue)));
       level = select(stops, num(L), level);
       found = or(found, stops);
     }
@@ -775,13 +913,19 @@ export const requestSlot = (request) => `${request}.${request === LEAVE ? VALUE_
 export class InputCell extends Map {
   constructor(p, columns, length) {
     super();
-    Object.assign(this, { p, columns, length });
+    // `asked`: each field read before it was written, and the column it had then (null: none, so zero).
+    Object.assign(this, { p, columns, length, asked: new Map() });
+  }
+  ask(name) {
+    if (!super.has(name) && !this.asked.has(name)) this.asked.set(name, this.columns.get(name) ?? null);
   }
   get(name) {
+    this.ask(name);
     if (!super.has(name) && this.columns.has(name)) super.set(name, this.p.input(this.columns.get(name), this.length));
     return super.get(name);
   }
   has(name) {
+    this.ask(name);
     return super.has(name) || this.columns.has(name);
   }
 }
@@ -793,7 +937,7 @@ export class InputCell extends Map {
  * a request (CALL_FIELDS, LEAVE, UNWINDING) for compileStack. Gives the new cell and the memory's tables if a block reads
  * or writes lane memory.
  *
- * `context`: { length, range: [first, end), at (a term), channels (the rule's host channels, for pick), registers,
+ * `context`: { length, range: [first, end), at (a term), channel(i) (the rule's host channel i, for pick), registers,
  * operationIndex(name), memory ({ layout, statics }, when the lanes have memory) }.
  */
 export function compileBlocks(p, k, cell, active, context) {
@@ -956,7 +1100,7 @@ export function compileBlocks(p, k, cell, active, context) {
       case "pick": {
         const [, channelAt, index] = s.a;
         const I = wordOperand(operandOf(index));
-        const source = context.channels[Number(channelAt)];
+        const source = context.channel(Number(channelAt));
         let picked;
         if (!source) picked = faultCell("noChannel");
         else if (source.length === 0) picked = faultCell("outOfBounds");
@@ -1366,15 +1510,17 @@ export function compileBlocks(p, k, cell, active, context) {
 /**
  * Run::finishAll over the lanes of `cell` after the sweep's function programs: a running lane that began the sweep
  * (`at`, its block then) past the last block faults noBlock; the calls, returns and unwinds the blocks left as requests
- * change the stacks (Lane::enter, leave, unwindFrames), and the requests are cleared.
+ * change the stacks (Lane::enter, leave, unwindFrames), and the requests are cleared. The frames are the stack columns
+ * in `stack` (a cell of stackField names, changed in place).
  *
  * `context`: { length, at (a term), registers, frames (the stack levels laid out: more than any lane's depth can reach
  * in the sweep) }.
  */
-export function compileStack(p, k, cell, active, context) {
+export function compileStack(p, k, cell, stack, active, context) {
   const { length, at } = context;
   const lanes = cell;
-  const { get, faultIf, enterIf, leaveIf, unwindIf } = laneEditor(p, lanes, context);
+  const frames = stackFrames(p, stack, { length, levels: context.frames });
+  const { get, faultIf, enterIf, leaveIf, unwindIf } = laneEditor(p, lanes, { ...context, stack: frames });
   const isSet = (name) => p.let(ne(get(name), ZERO), length);
   const call = Object.fromEntries(CALL_FIELDS.map((name) => [name, get(callField(name))]));
   call.values = Array.from({ length: context.registers }, (_, i) => slotOf(lanes, callField(registerSlot(i))));
@@ -1389,7 +1535,7 @@ export function compileStack(p, k, cell, active, context) {
   leaveIf(leaving, leaveSlot);
   unwindIf(unwinding, unwindSlot);
   for (const name of [...lanes.keys()]) if (isRequestField(name)) lanes.set(name, ZERO);
-  return { cell: lanes };
+  return { cell: lanes, stack };
 }
 /** Whether a lane field is a request's (compileBlocks leaves it for compileStack). */
 export const isRequestField = (name) => [callField(""), `${LEAVE}.`, `${UNWINDING}.`].some((prefix) => name.startsWith(prefix));

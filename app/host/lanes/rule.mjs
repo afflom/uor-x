@@ -41,7 +41,12 @@
 // lengths or the host (width.mjs).
 import { readFileSync } from "node:fs";
 import { kappa } from "prism-code";
-import { canonicalText, fold } from "./walk.mjs";
+// prism-code's own BLAKE3, read a piece at a time (its index exports only the one-shot forms).
+import { Blake3, toHex } from "../node_modules/prism-code/src/blake3.mjs";
+import { canonicalChunks, canonicalText, fold } from "./walk.mjs";
+
+// The name a κ label starts with: prism-code's kappa's own.
+const KAPPA_HASH = kappa(new Uint8Array()).slice(0, kappa(new Uint8Array()).indexOf(":"));
 
 export const BITS_PER_BYTE = 8;
 
@@ -161,12 +166,33 @@ const revive = (root) => {
   return holder.root;
 };
 const shown = (value) => canonicalText(value, integerForm);
-export const ruleBytes = (rule) => new TextEncoder().encode(shown(rule));
-export const ruleFromBytes = (bytes) => revive(JSON.parse(new TextDecoder().decode(bytes)));
-// A rule is a value: its κ is worked out once per rule object and kept while the object lives.
+/** A rule's canonical bytes as chunks, in order: a rule of any size is never one string. */
+export const ruleChunks = (rule) => canonicalChunks(rule, integerForm);
+// A rule is a value: its bytes and its κ are worked out once per rule object and kept while the object lives.
+const BYTES = new WeakMap();
 const KAPPAS = new WeakMap();
+/** The rule's canonical bytes (the chunks of ruleChunks, one after another). */
+export const ruleBytes = (rule) => {
+  if (!BYTES.has(rule)) {
+    const chunks = [...ruleChunks(rule)];
+    const bytes = new Uint8Array(chunks.reduce((total, chunk) => total + chunk.length, 0));
+    let at = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, at);
+      at += chunk.length;
+    }
+    BYTES.set(rule, bytes);
+  }
+  return BYTES.get(rule);
+};
+export const ruleFromBytes = (bytes) => revive(JSON.parse(new TextDecoder().decode(bytes)));
+/** The rule's κ: prism-code's kappa of its bytes, hashed chunk by chunk (the bytes once read, if they were). */
 export const ruleKappa = (rule) => {
-  if (!KAPPAS.has(rule)) KAPPAS.set(rule, kappa(ruleBytes(rule)));
+  if (!KAPPAS.has(rule)) {
+    const hasher = new Blake3();
+    for (const chunk of BYTES.has(rule) ? [BYTES.get(rule)] : ruleChunks(rule)) hasher.update(chunk);
+    KAPPAS.set(rule, `${KAPPA_HASH}:${toHex(hasher.digest())}`);
+  }
   return KAPPAS.get(rule);
 };
 

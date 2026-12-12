@@ -66,11 +66,13 @@ export function buildNative() {
   return built;
 }
 
-const frame = (bytes) => {
+// A frame's length, as its first bytes.
+const lengthHead = (length) => {
   const head = new Uint8Array(LENGTH_BYTES);
-  new DataView(head.buffer).setBigUint64(0, BigInt(bytes.length), true);
-  return [head, bytes];
+  new DataView(head.buffer).setBigUint64(0, BigInt(length), true);
+  return head;
 };
+const frame = (bytes) => [lengthHead(bytes.length), bytes];
 
 // The frames `bytes` holds, all of it.
 function unframe(bytes) {
@@ -93,8 +95,8 @@ function cutFrame(bytes) {
   return { body: bytes.subarray(LENGTH_BYTES, LENGTH_BYTES + length), rest: bytes.subarray(LENGTH_BYTES + length) };
 }
 
-// A `uorx-lanes serve` child, started again when it has died: ask(request) sends one request and resolves to its
-// answer's bytes. Requests go one at a time, in order. The child holds the event loop open only while it is asked.
+// A `uorx-lanes serve` child, started again when it has died: ask(parts) sends one request (the frame of its parts,
+// written one part after another, never joined) and resolves to its answer's bytes. Requests go one at a time, in order. The child holds the event loop open only while it is asked.
 function server(binary) {
   let current = null;
   let queue = Promise.resolve();
@@ -132,13 +134,13 @@ function server(binary) {
     return state;
   };
 
-  const send = (request) => {
+  const send = (parts) => {
     current ??= start();
     const state = current;
     return new Promise((resolve, reject) => {
       state.waiting = { resolve, reject };
       state.hold(true);
-      state.child.stdin.write(Buffer.concat(frame(request)));
+      for (const part of [lengthHead(parts.reduce((total, part) => total + part.length, 0)), ...parts]) state.child.stdin.write(part);
     }).finally(() => state.hold(false));
   };
 
@@ -146,9 +148,9 @@ function server(binary) {
     start() {
       current ??= start();
     },
-    ask(request) {
+    ask(parts) {
       if (closed) return Promise.reject(new Error("native: the backend is closed"));
-      const answer = queue.then(() => send(request));
+      const answer = queue.then(() => send(parts));
       queue = answer.catch(() => {});
       return answer;
     },
@@ -233,7 +235,7 @@ export async function openNative() {
         lengths[column] = bytes.length / elementBytes(type);
       }
       const header = new TextEncoder().encode(canonicalJson({ lengths, take: wireTake(take, rule, types, operands) }));
-      const plan = Buffer.concat([...frame(ruleBytes(rule)), ...frame(header), ...rule.inputs.flatMap(({ column }) => frame(operands.get(column)))]);
+      const plan = [...frame(ruleBytes(rule)), ...frame(header), ...rule.inputs.flatMap(({ column }) => frame(operands.get(column)))];
       const [error, ...outputs] = unframe(await serving.ask(plan));
       if (error.length) throw new Error(`native: ${new TextDecoder().decode(error)}`);
       if (outputs.length !== rule.outputs.length) throw new Error(`native: ${outputs.length} outputs answered for ${rule.outputs.length} columns`);

@@ -38,12 +38,16 @@ class Text {
  * its own stack. `leaf(value)` may answer a replacement for a value before it is written (a bigint as its own form).
  */
 export function canonicalText(root, leaf = (v) => v) {
-  const out = [];
+  return [...canonicalPieces(root, leaf)].join("");
+}
+
+/** canonicalText's text as pieces, in order (each a short string), so a text of any size is never one string. */
+export function* canonicalPieces(root, leaf = (v) => v) {
   const stack = [root];
   while (stack.length) {
     const item = stack.pop();
     if (item instanceof Text) {
-      out.push(item.text);
+      yield item.text;
       continue;
     }
     const v = leaf(item);
@@ -53,7 +57,7 @@ export function canonicalText(root, leaf = (v) => v) {
         stack.push(v[i]);
         if (i > 0) stack.push(new Text(","));
       }
-      out.push("[");
+      yield "[";
     } else if (v && typeof v === "object") {
       const keys = Object.keys(v).sort();
       stack.push(new Text("}"));
@@ -61,8 +65,27 @@ export function canonicalText(root, leaf = (v) => v) {
         stack.push(v[keys[i]]);
         stack.push(new Text(`${i > 0 ? "," : ""}${JSON.stringify(keys[i])}:`));
       }
-      out.push("{");
-    } else out.push(`${JSON.stringify(v)}`);
+      yield "{";
+    } else yield `${JSON.stringify(v)}`;
   }
-  return out.join("");
+}
+
+// The characters of text a chunk gathers before it is encoded: enough that a chunk's own cost (one encoding, one
+// buffer) is small beside its text's.
+const CHUNK_CHARACTERS = 1 << 16;
+const encoder = new TextEncoder();
+
+/** canonicalText's UTF-8 bytes as chunks (Uint8Arrays), in order: the text of any size, never as one string. */
+export function* canonicalChunks(root, leaf = (v) => v) {
+  let pending = [];
+  let characters = 0;
+  for (const piece of canonicalPieces(root, leaf)) {
+    pending.push(piece);
+    characters += piece.length;
+    if (characters < CHUNK_CHARACTERS) continue;
+    yield encoder.encode(pending.join(""));
+    pending = [];
+    characters = 0;
+  }
+  if (pending.length) yield encoder.encode(pending.join(""));
 }

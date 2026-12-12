@@ -18,10 +18,11 @@
 // (memory.mjs) and read back after the sweeps; a construct the executor did not know would throw kernel.mjs's
 // NotLowered rather than give different bytes.
 import { BYTE_FIELDS, BYTES, TABLE_FIELDS, growProgram, layMemory, powerAtLeast, readMemory } from "./memory.mjs";
-import { BITS_PER_BYTE, columnBytes, columnValues, elementBits, elementBytes } from "./rule.mjs";
+import { BITS_PER_BYTE, columnBytes, columnValues, elementBits, elementBytes, typeKey } from "./rule.mjs";
 import { ctor, items, list, record } from "./value.mjs";
+import { canonicalText } from "./walk.mjs";
 import {
-  CALL_FIELDS, CALL_ON, CELL, CELLS, FAULT, FAULTS, InputCell, LEAVE, NotLowered, ONE, OUTCOME, OUTCOMES, PAD, Program, RAISING_SLOT,
+  CALL_FIELDS, CALL_ON, CELL, CELLS, FAULT, FAULTS, InputCell, LEAVE, NotLowered, ONE, OUTCOME, OUTCOMES, PAD, Program, RAISING_SLOT, stackField,
   SLOT_FIELDS, STATUS, STATUSES, UNWINDING, callField, isRequestField, requestOn, requestSlot,
   UNWIND, UNWINDS, VALUE, VALUES, VALUE_SLOT, ZERO, frameField, laneEditor, add, affineCell, and, argumentSlot, combine, compileBlocks, compileStack, ctorName, eq, faultCell,
   field, fit, gatherCell, irType, isConstant, isFailure, isLane, isOkWord, isOutcome, kernelFacts, laneIndex, le, letCell,
@@ -257,15 +258,28 @@ const holdsAny = (column) => column.bytes.some((b) => b !== 0);
 // A value slot's fields that only a pointer (or a loose address) gives anything but zero.
 const POINTER_FIELDS = SLOT_FIELDS.filter((f) => f !== WORD_FIELD);
 
-/** The lane fields a sweep's columns can hold, in order: `registers` registers, `levels` frames, `args` arguments. */
-function laneFields({ registers, levels, args }) {
-  const slot = (name) => SLOT_FIELDS.map((f) => slotField(name, f));
-  const saved = (prefix) => Array.from({ length: registers }, (_, i) => slot(prefix(registerSlot(i)))).flat();
-  const frames = Array.from({ length: levels }, (_, level) => [...FRAME_FIELDS.map((f) => frameField(level, f)), ...saved((r) => frameField(level, r))]).flat();
+const slotFields = (name) => SLOT_FIELDS.map((f) => slotField(name, f));
+const savedFields = (registers, prefix) => Array.from({ length: registers }, (_, i) => slotFields(prefix(registerSlot(i)))).flat();
+/** The frame fields a sweep's stack columns can hold, in order: a frame's own, then `registers` saved registers. */
+const frameFields = (registers) => [...FRAME_FIELDS, ...savedFields(registers, (r) => r)].map(stackField);
+const isStackField = (name) => name.startsWith(stackField(""));
+// A frame field of a lane (frameField), as its level and its name, or null for any other field.
+const FRAME_PREFIX = frameField("", "").slice(0, -".".length);
+const frameOf = (name) => {
+  const dot = name.indexOf(".");
+  if (!name.startsWith(FRAME_PREFIX) || dot <= FRAME_PREFIX.length) return null;
+  const level = Number(name.slice(FRAME_PREFIX.length, dot));
+  return Number.isInteger(level) && frameField(level, name.slice(dot + 1)) === name ? { level, name: name.slice(dot + 1) } : null;
+};
+
+/** The lane fields a sweep's columns can hold, in order: `registers` registers, `args` arguments (no frames). */
+function laneFields({ registers, args }) {
+  const slot = slotFields;
+  const saved = (prefix) => savedFields(registers, prefix);
   const waiting = ["operation", "reply", "next", "argCount", ...Array.from({ length: args }, (_, j) => slot(argumentSlot(j))).flat()];
   return [
     "kind", "outcome", "fault", ...slot(VALUE_SLOT), "index", "block", "top", "status", "count", ...saved((r) => r), "raising", ...slot(RAISING_SLOT),
-    "depth", ...frames, ...waiting, "extra", "allocs", "used",
+    "depth", ...waiting, "extra", "allocs", "used",
     // The requests a sweep's function programs leave for its stack program (kernel.mjs compileBlocks).
     CALL_ON, ...CALL_FIELDS.map(callField), ...saved(callField),
     ...[LEAVE, UNWINDING].flatMap((request) => [requestOn(request), ...slot(requestSlot(request))]),
@@ -336,6 +350,17 @@ async function foldN(context, countValue, kernelValue, source, mask, channels) {
   // level more than the deepest stack before it (a power of two of them), and reads the deepest after it.
   let deepest = lanes.frames;
   let levels = used.levels;
+  // The lanes' frames as stack columns (kernel.mjs stackFrames), `levels` of them a lane: the frame fields the lanes
+  // came with move there once the levels are laid out, and back when the sweeps are done.
+  let stack = new Map();
+  const given = new Map();
+  for (const [name, column] of lanes.columns) {
+    const frame = frameOf(name);
+    if (!frame) continue;
+    if (!given.has(frame.name)) given.set(frame.name, new Map());
+    given.get(frame.name).set(frame.level, column);
+  }
+  lanes.columns = new Map([...lanes.columns].filter(([name]) => !frameOf(name)));
 
   const zeros = new Map();
   const zeroColumn = (key, type, length) => {
@@ -344,7 +369,8 @@ async function foldN(context, countValue, kernelValue, source, mask, channels) {
     return zeros.get(at);
   };
   const parts = () => [
-    { key: "lane", get: () => lanes.columns, set: (c) => (lanes.columns = c), classOf: laneClass, length: n, names: laneFields({ registers: lanes.registers, levels, args: lanes.args }), sparse: true },
+    { key: "lane", get: () => lanes.columns, set: (c) => (lanes.columns = c), classOf: laneClass, length: n, names: laneFields({ registers: lanes.registers, args: lanes.args }), sparse: true, owns: (name) => !isStackField(name) },
+    { key: "stack", get: () => stack, set: (c) => (stack = c), classOf: laneClass, length: n * levels, names: frameFields(lanes.registers), sparse: true, owns: isStackField },
     ...(layout
       ? [
           { key: "table", get: () => layout.table, set: (c) => (layout.table = c), classOf: (f) => TABLE_CLASSES[f], length: n * layout.slots, names: TABLE_FIELDS },
@@ -384,14 +410,18 @@ async function foldN(context, countValue, kernelValue, source, mask, channels) {
       const columns = part.get();
       const out = new Map();
       const named = new Set(part.names);
-      const others = part.sparse ? [...present] : [...columns.keys()];
+      const others = part.sparse ? [...present].filter(part.owns) : [...columns.keys()];
       const names = [...(part.sparse ? part.names.filter((name) => present.has(name)) : part.names), ...others.filter((name) => !named.has(name))];
       for (const name of names) {
         const type = unsigned(widthOfClass(part.classOf(name) ?? WORD_FIELD));
         const column = columns.get(name);
         if (!column) out.set(name, zeroColumn(`${part.key} ${name}`, type, part.length));
-        else if (elementBits(column.type) === elementBits(type)) out.set(name, column);
-        else out.set(name, { type, bytes: columnBytes(type, columnValues(column.type, column.bytes)) });
+        else if (elementBits(column.type) === elementBits(type) && column.bytes.length === part.length * elementBytes(type)) out.set(name, column);
+        else {
+          // At the class's width, and as long as the part (the stack grows by levels, each one more lane's length).
+          const values = columnValues(column.type, column.bytes);
+          out.set(name, { type, bytes: columnBytes(type, [...values, ...new Array(part.length - values.length).fill(0n)]) });
+        }
       }
       part.set(out);
     }
@@ -400,7 +430,7 @@ async function foldN(context, countValue, kernelValue, source, mask, channels) {
   // own, a frame's for every level laid out, a slot's word where the kernel writes one, a pointer's fields where it can
   // write a pointer). A register's fields come with the frames' saved copies of them, and a pointer's fields together.
   const expect = () => {
-    for (const [name, column] of lanes.columns) if (!present.has(name) && holdsAny(column)) present.add(name);
+    for (const [name, column] of [...lanes.columns, ...stack]) if (!present.has(name) && holdsAny(column)) present.add(name);
     const calls = facts.calls || lanes.frames > 0;
     const own = ["kind", "outcome", "fault", "index", "block", "top", "status", "count", ...(calls ? ["depth"] : []), ...(layout ? ["extra", "allocs", "used"] : [])];
     if (facts.operations.length > 0) own.push("operation", "reply", "next", "argCount");
@@ -425,14 +455,21 @@ async function foldN(context, countValue, kernelValue, source, mask, channels) {
         if (slot === VALUE_SLOT) present.add(slotField(requestSlot(LEAVE), f));
         if (slot === RAISING_SLOT) present.add(slotField(requestSlot(UNWINDING), f));
         if (calls && registers.has(slot)) present.add(slotField(callField(slot), f));
-        if (calls && registers.has(slot)) for (let level = 0; level < levels; level += 1) present.add(frameField(level, slotField(slot, f)));
+        if (calls && registers.has(slot)) present.add(stackField(slotField(slot, f)));
       }
-    if (calls) for (let level = 0; level < levels; level += 1) for (const f of FRAME_FIELDS) present.add(frameField(level, f));
+    if (calls) for (const f of FRAME_FIELDS) present.add(stackField(f));
   };
   const lay = () => {
     const needed = deepest + (facts.calls ? 1 : 0);
     if (needed > levels) levels = powerAtLeast(needed);
     used.levels = levels;
+    // The frames the lanes came with, as stack columns: level L's at L lanes' length on.
+    for (const [name, byLevel] of given) {
+      const values = Array.from({ length: levels }, (_, L) => (byLevel.has(L) ? columnValues(byLevel.get(L).type, byLevel.get(L).bytes) : new Array(n).fill(0n))).flat();
+      const type = unsigned(Math.max(...[...byLevel.values()].map((column) => elementBits(column.type))));
+      stack.set(stackField(name), { type, bytes: columnBytes(type, values) });
+    }
+    given.clear();
     expect();
     shape();
   };
@@ -461,50 +498,158 @@ async function foldN(context, countValue, kernelValue, source, mask, channels) {
   const anyHeld = (names) => names.some((name) => lanes.columns.has(name) && holdsAny(lanes.columns.get(name)));
   const REQUESTS = [CALL_ON, requestOn(LEAVE), requestOn(UNWINDING)];
 
-  // Run one program of the sweep: its lane outputs (and the arenas', if it has memory) at their classes' widths, merged
-  // into the lanes; `widened` if an output needs a wider class (the sweep then runs again from its first lanes).
+  // The sweep's programs, kept with the kernel, each with what it was built from: the sweep's bounds, the fields it read
+  // (and their types, or that they had no column), the channels it picks from, the arenas if it reads them, and the
+  // classes' widths it wrote at. One is run again while all of that is still so: a sweep then builds, prints and
+  // hashes no program.
+  const programs = (used.programs ??= new Map());
+  const STACK = "stack";
+  const typed = (columns) => [...columns].map(([name, column]) => `${name}:${typeKey(column.type)}`).join(",");
+  const typeOrNone = (column) => (column ? typeKey(column.type) : null);
+  const boundsOf = (kind, at) =>
+    canonicalText({
+      n,
+      registers: lanes.registers,
+      // Only the stack program lays out the levels.
+      levels: kind === STACK ? levels : null,
+      operations: operations.length,
+      at: typeKey(at.type),
+      mask: Boolean(active.column),
+      memory: Boolean(layout),
+    });
+  const channelOf = (c) => (c ? `${c.length} ${typed(c.columns)}` : null);
+  const arenasOf = () => `${layout.slots} ${layout.capacity} ${typed(layout.table)} ${typed(layout.arena)}`;
+  const holds = (entry, kind, at) =>
+    entry.bounds === boundsOf(kind, at) &&
+    [...entry.fields].every(([name, type]) => typeOrNone(lanes.columns.get(name)) === type) &&
+    [...entry.frames].every(([name, type]) => typeOrNone(stack.get(name)) === type) &&
+    [...entry.channels].every(([i, channel]) => channelOf(channels[i]) === channel) &&
+    (entry.arenas === null || entry.arenas === arenasOf()) &&
+    [...entry.widths].every(([c, bits]) => widths.get(c) === bits);
+  // The sweep's columns now as a program is built from them, each a column object of its own (one column held under
+  // two names is two), and where each comes from: a program run again reads the same field of the columns then.
+  const viewOf = (at) => {
+    const sources = new Map();
+    const own = (column, source) => {
+      const copy = { type: column.type, bytes: column.bytes };
+      sources.set(copy, source);
+      return copy;
+    };
+    const named = (columns, source) => new Map([...columns].map(([name, column]) => [name, own(column, source(name))]));
+    for (const part of ["table", "arena"]) k.statics[part]?.forEach((column) => sources.set(column, { fixed: column }));
+    return {
+      sources,
+      at: own(at, { at: true }),
+      active: active.column ? { ...active, column: own(active.column, { mask: true }) } : active,
+      lanes: named(lanes.columns, (name) => ({ lane: name })),
+      stack: named(stack, (name) => ({ frame: name })),
+      layout: layout && { ...layout, table: named(layout.table, (name) => ({ part: "table", name })), arena: named(layout.arena, (name) => ({ part: "arena", name })) },
+      // The channels, each one a pick reads noted.
+      picked: new Set(),
+      channels: channels.map((c, i) => c && { ...c, columns: named(c.columns, (name) => ({ channel: i, name })) }),
+    };
+  };
+  const columnOf = (source, at) => {
+    if (source.fixed) return source.fixed;
+    if (source.at) return at;
+    if (source.mask) return active.column;
+    if (source.lane) return lanes.columns.get(source.lane);
+    if (source.frame) return stack.get(source.frame);
+    if (source.part) return layout[source.part].get(source.name);
+    return channels[source.channel].columns.get(source.name);
+  };
+
+  // A program of the sweep, built: its lane outputs (and the arenas', if it has memory) at their classes' widths;
+  // null when an output is a constant wider than its class (`widened`: the sweep runs again from its first lanes).
   let widened = false;
-  const runPart = async (p, cell, memory) => {
+  const build = (p, { cell, memory, frames }, view, kind, at) => {
     const wide = [];
+    const written = new Map();
     const most = (term, length) => (isConstant(term) ? { constant: term.value } : p.keep(p.reduce("max", term.type, term, length), 1));
     const fitted = (terms, classOf, length) =>
       new Map(
         [...terms].map(([name, term]) => {
           const c = classOf(name) ?? WORD_FIELD;
           const bits = widthOfClass(c);
+          written.set(c, bits);
           if (isConstant(term)) widened = raise(c, widthFor(term.value)) || widened;
           else if (widthOf(term) > bits) wide.push([c, most(term, length)]);
           return [name, fit(term, bits)];
         }),
       );
     const lane = keepCell(p, fitted(cell, laneClass, n), n);
+    const kept = frames && keepCell(p, fitted(frames, laneClass, n * levels), n * levels);
     const tables = memory
       ? {
           table: keepCell(p, fitted(memory.table, (f) => TABLE_CLASSES[f], n * layout.slots), n * layout.slots),
           arena: keepCell(p, fitted(memory.arena, (f) => ARENA_CLASSES[f], n * layout.capacity), n * layout.capacity),
         }
       : null;
-    // A constant wider than its class: widen it and run the sweep again.
-    if (widened) return;
+    if (widened) return null;
+    // A kept column passed through is the input it reads, named by where that comes from.
+    const { sources } = view;
+    const sourceOf = (column) => {
+      if (!sources.has(column)) throw new Error("a sweep program reads a column the sweep does not hold");
+      return sources.get(column);
+    };
+    const named = (kept) => new Map([...kept].map(([name, k]) => [name, k.column ? { source: sourceOf(k.column) } : k]));
+    const inputs = new Map([...p.sources].filter(([, column]) => !p.own.has(column)).map(([name, column]) => [name, sourceOf(column)]));
+    return {
+      p,
+      lane: named(lane),
+      stack: kept ? named(kept) : null,
+      tables: tables && { table: named(tables.table), arena: named(tables.arena) },
+      wide,
+      inputs,
+      bounds: boundsOf(kind, at),
+      fields: new Map([...cell.asked].map(([name, column]) => [name, typeOrNone(column)])),
+      frames: new Map(frames ? [...frames.asked].map(([name, column]) => [name, typeOrNone(column)]) : []),
+      channels: new Map([...view.picked].map((i) => [i, channelOf(channels[i])])),
+      arenas: memory ? arenasOf() : null,
+      widths: written,
+    };
+  };
+  // Run a built program on the sweep's columns now, its outputs merged into the lanes (and arenas).
+  const runBuilt = async (entry, at) => {
+    const { p, lane, stack: stackKept, tables, wide, inputs } = entry;
+    p.reuse(new Map([...inputs].map(([name, source]) => [name, columnOf(source, at)])));
     const read = await p.run(context.backend, context.take);
-    for (const [c, k] of wide) widened = raise(c, widthFor(k.constant !== undefined ? k.constant : valueOf(read(k)))) || widened;
+    p.operands = new Map();
+    const value = (k) => (k.source ? columnOf(k.source, at) : read(k));
+    for (const [c, k] of wide) widened = raise(c, widthFor(k.constant !== undefined ? k.constant : valueOf(value(k)))) || widened;
     const merged = (columns, kept) => {
       const out = new Map(columns);
       for (const [name, k] of kept) {
-        const column = read(k);
+        const column = value(k);
         if (column) out.set(name, column);
         else out.delete(name);
       }
       return out;
     };
     lanes.columns = merged(lanes.columns, lane);
+    if (stackKept) stack = merged(stack, stackKept);
     if (tables) layout = { ...layout, table: merged(layout.table, tables.table), arena: merged(layout.arena, tables.arena) };
+  };
+  // A program of the sweep, from the kept ones or built by `make(p, view)` (which gives { cell, memory, frames }: the
+  // lane cell, the memory if it reads any, the stack cell if it has one), then run.
+  const runProgram = async (kind, at, make) => {
+    if (!programs.has(kind)) programs.set(kind, []);
+    let entry = programs.get(kind).find((kept) => holds(kept, kind, at));
+    if (!entry) {
+      const p = new Program(context);
+      const view = viewOf(at);
+      entry = build(p, make(p, view), view, kind, at);
+      if (!entry) return;
+      programs.get(kind).push(entry);
+    }
+    await runBuilt(entry, at);
   };
 
   for (let sweep = 0n; sweep < countValue; sweep += 1n) {
-    const before = { columns: lanes.columns, layout };
+    const before = { columns: lanes.columns, stack, layout };
     const again = () => {
       lanes.columns = before.columns;
+      stack = before.stack;
       layout = before.layout;
       sweep -= 1n;
     };
@@ -539,24 +684,25 @@ async function foldN(context, countValue, kernelValue, source, mask, channels) {
     const at = { type: block.type, bytes: block.bytes };
     widened = false;
     for (const range of [...occupied.values()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
-      const p = new Program(context);
-      const { cell, memory } = compileBlocks(p, k, new InputCell(p, lanes.columns, n), maskTerm(p, active), {
-        length: n,
-        range,
-        at: p.input(at, n),
-        channels,
-        registers: lanes.registers,
-        operationIndex: (name) => operations.indexOf(name),
-        memory: layout ? { layout, statics: k.statics } : null,
-      });
-      await runPart(p, cell, memory);
+      await runProgram(`blocks ${range[0]}`, at, (p, view) =>
+        compileBlocks(p, k, new InputCell(p, view.lanes, n), maskTerm(p, view.active), {
+          length: n,
+          range,
+          at: p.input(view.at, n),
+          channel: (i) => (view.picked.add(i), view.channels[i]),
+          registers: lanes.registers,
+          operationIndex: (name) => operations.indexOf(name),
+          memory: layout ? { layout: view.layout, statics: k.statics } : null,
+        }),
+      );
       if (widened) break;
     }
     if (!widened && (noBlock || anyHeld(REQUESTS))) {
-      const p = new Program(context);
-      const stack = { length: n, at: p.input(at, n), registers: lanes.registers, frames: levels };
-      const { cell } = compileStack(p, k, new InputCell(p, lanes.columns, n), maskTerm(p, active), stack);
-      await runPart(p, cell, null);
+      await runProgram(STACK, at, (p, view) => {
+        const bounds = { length: n, at: p.input(view.at, n), registers: lanes.registers, frames: levels };
+        const { cell, stack: frames } = compileStack(p, k, new InputCell(p, view.lanes, n), new InputCell(p, view.stack, n * levels), maskTerm(p, view.active), bounds);
+        return { cell, memory: null, frames };
+      });
     }
     if (widened) {
       // A value wider than its class: widen it and run the sweep again from the same lanes.
@@ -577,8 +723,15 @@ async function foldN(context, countValue, kernelValue, source, mask, channels) {
     lanes.frames = deepest;
     lay();
   }
-  // The requests are the sweep's own.
+  // The requests are the sweep's own; the frames go back to the lanes' frame fields, a level each.
   lanes.columns = new Map([...lanes.columns].filter(([name]) => !isRequestField(name)));
+  for (const [name, column] of stack) {
+    const bytes = n * elementBytes(column.type);
+    for (let level = 0; level < deepest; level += 1) {
+      const part = { type: column.type, bytes: column.bytes.subarray(level * bytes, (level + 1) * bytes) };
+      if (holdsAny(part)) lanes.columns.set(frameField(level, name.slice(stackField("").length)), part);
+    }
+  }
   if (layout) {
     // The memories back to the model's lists, a lane with any holding its index in the table of extras.
     const allocs = lanes.columns.get("allocs");
