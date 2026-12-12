@@ -23,7 +23,6 @@ use serde_json::Value as Json;
 use uorx_intake::columns::{ColumnType, Decimal, Form, Leaf, Plans, TagEncoding};
 use uorx_intake::intake::{EntryKind, Intake};
 use uorx_intake::lower::{self, Reach};
-use uorx_intake::rule::ToJson;
 use uorx_mir::register::{self, Status};
 
 /// The repository's `rust` directory.
@@ -189,8 +188,13 @@ fn check(p: Package) {
                 serde_json::json!({ "name": e.name, "index": index, "should_panic": should_panic })
             })
             .collect();
-        let doc = serde_json::json!({ "kernel": lowered.kernel.to_json(), "entries": entries });
-        std::fs::write(&path, serde_json::to_vec(&doc).expect("JSON")).expect("the lowered package is written");
+        // `{"entries": ..., "kernel": ...}`, the kernel streamed (Kernel::write_json) rather than built as one tree.
+        let mut doc = br#"{"entries":"#.to_vec();
+        serde_json::to_writer(&mut doc, &entries).expect("JSON");
+        doc.extend_from_slice(br#","kernel":"#);
+        lowered.kernel.write_json(&mut doc).expect("JSON");
+        doc.push(b'}');
+        std::fs::write(&path, doc).expect("the lowered package is written");
         let run = Command::new("node")
             .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/lanes.mjs"))
             .arg(&path)
@@ -232,6 +236,18 @@ fn accept() {
 #[test]
 fn cases() {
     check(Package { name: "cases", dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/cases"), package: None });
+}
+
+/// Boa (tests/js_engine), the ECMAScript engine whose semantics the JS lowering compiles rather than models
+/// (docs/js-lowering.md), checked like the packages above once it lowers.
+#[test]
+#[ignore = "Boa does not lower yet: docs/js-lowering.md lists what blocks it"]
+fn js_engine() {
+    check(Package {
+        name: "js_engine",
+        dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/js_engine"),
+        package: None,
+    });
 }
 
 /// The column plan's own package: one type of each shape the plan derives (tests/columns). Its types are only

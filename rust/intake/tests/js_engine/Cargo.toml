@@ -1,0 +1,23 @@
+# The ECMAScript semantics uor-x compiles rather than models (docs/js-lowering.md): Boa, a spec-conformant engine in
+# Rust, as a package the Rust lowering (C3, C4) takes like any other. `run` evaluates a script and gives its
+# completion value; the #[test]s run one program per area of the language. tests/packages.rs builds it with the
+# intake and lowers it.
+#
+# Boa's default features are trimmed to what a deterministic host needs: `temporal` (Temporal reads the system's time
+# zones; it is not in ES2025) and `xsum` (Math.sumPrecise, ES2026) are off; `float16` (Float16Array, Math.f16round,
+# DataView's Float16 accessors, all ES2025) stays, and `annex-b` (ECMA-262 Annex B, rows of the JS register) is on.
+# `intl` (ECMA-402) is off: docs/js-lowering.md lists the register rows whose locale-sensitive behaviour it would give.
+[workspace]
+
+[package]
+name = "js-engine"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+boa_engine = { version = "0.22.0", default-features = false, features = ["float16", "annex-b"] }
