@@ -19,7 +19,7 @@
   {
    "module": "Run",
    "path": "lanes/src/Run.lex.tex",
-   "sha256": "f0b57b343d715600759f38500a6b18cfa085a8a04202874b3dd1cefea003df81"
+   "sha256": "78d60380f200120f3e88bd5a61fb105732c84b9f4ef303cb3f34b42c6c2c7e64"
   }
  ],
  "primitiveSource": {
@@ -7801,7 +7801,7 @@
     "Lane::readAt",
     "Lane::readCell",
     "Lane::writeAt",
-    "Run::runNodes"
+    "Run::foundNode"
    ],
    "alsoBranchedBy": [],
    "width": {

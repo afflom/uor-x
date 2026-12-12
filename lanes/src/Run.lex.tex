@@ -418,14 +418,21 @@ definition{
 }
 
 definition{
+  name: foundNode,
+  parameters: [found : (Option Rule::Cell)],
+  result: Rule::Cell,
+  body: (match found
+    | Option.none => (failed (ctor Rule::Fault.outOfBounds))
+    | Option.some node => node)
+}
+
+definition{
   name: runNodes,
-  parameters: [topDown : (List (List Rule::Cell)), count : Nat, start : Nat],
+  parameters: [topDown : (List (List Rule::Cell)), count : Nat, start : Nat, index : Nat],
   result: (List Rule::Cell),
   body: (match topDown
     | List.nil => (nil Rule::Cell)
-    | List.cons nodes below => (let span : Nat := (UorXBase.Bits::pow2 (levelCount below)); (if ((start + span) <=? count) then (match (Lane::cellAt nodes (prim quotient start span 0 : Nat))
-      | Option.none => (cons (failed (ctor Rule::Fault.outOfBounds)) (runNodes below count (start + span)))
-      | Option.some node => (cons node (runNodes below count (start + span)))) else (runNodes below count start)))),
+    | List.cons nodes below => (let span : Nat := (breadth (levelCount below)); (if ((start + span) <=? count) then (cons (foundNode (Lane::cellAt nodes index)) (runNodes below count (start + span) (doubled (index + 1)))) else (runNodes below count start (doubled index))))),
   recursive_argument: topDown
 }
 
@@ -476,7 +483,7 @@ definition{
   result: (List Work),
   body: (match mask
     | List.nil => (nil Work)
-    | List.cons on more => (cons (if on then (ctor Work.fold combine (runNodes topDown (index + 1) 0)) else (ctor Work.cell (pad))) (scanWorks topDown combine more (index + 1)))),
+    | List.cons on more => (cons (if on then (ctor Work.fold combine (runNodes topDown (index + 1) 0 0)) else (ctor Work.cell (pad))) (scanWorks topDown combine more (index + 1)))),
   recursive_argument: mask
 }
 
@@ -1983,6 +1990,1913 @@ theorem{
   statement: ((tree combine (depth + 1) (takeCells (breadth depth) cells)) = (tree combine depth cells)),
   proof: simplify{definitions: [dropAll, merge, takeTwice, tree, treeNil, treeTakes]},
   axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: fullPairs,
+  parameters: [combine : Combine, held : (List Rule::Cell), cells : (List Rule::Cell)],
+  result: (List Rule::Cell),
+  body: (match cells
+    | List.nil => (nil Rule::Cell)
+    | List.cons head rest => (match held
+      | List.nil => (fullPairs combine (cons head (nil Rule::Cell)) rest)
+      | List.cons a others => (cons (combineCells combine a head) (fullPairs combine (nil Rule::Cell) rest)))),
+  recursive_argument: cells
+}
+
+theorem{
+  name: pairsOfDropNil,
+  parameters: [combine : Combine],
+  statement: ((pairsOf combine false (nil Rule::Cell) (nil Rule::Cell)) = (nil Work)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: pairsOfDropEnd,
+  parameters: [combine : Combine, a : Rule::Cell, others : (List Rule::Cell)],
+  statement: ((pairsOf combine false (cons a others) (nil Rule::Cell)) = (nil Work)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: fullPerformed,
+  parameters: [channels : (List (List Rule::Cell)), combine : Combine, held : (List Rule::Cell), cells : (List Rule::Cell)],
+  statement: ((cellsOf (performAll channels (noStatics) (noBlocks) (pairsOf combine false held cells))) = (fullPairs combine held cells)),
+  proof: induction{
+    branches: [
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [cellsOf, fullPairs, pairsOfDropNil, performAllNil]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [cellsOf, fullPairs, pairsOfDropEnd, performAllNil]}, binders: [a, others], constructor: cons}
+    ],
+    scrutinee: held
+  }, binders: [], constructor: nil},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [fullPairs, hypothesis, pairsOf]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [cellOf, cellsOf, fullPairs, hypothesis, join, keep, pairsOf, performAllCons, performPair]}, binders: [a, others], constructor: cons}
+    ],
+    scrutinee: held
+  }, binders: [head, rest, hypothesis], constructor: cons}
+    ],
+    generalizing: [held],
+    scrutinee: cells
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: levelIsFull,
+  parameters: [channels : (List (List Rule::Cell)), extra : Nat, combine : Combine, cells : (List Rule::Cell)],
+  statement: ((level channels extra combine false cells) = (fullPairs combine (nil Rule::Cell) cells)),
+  proof: simplify{definitions: [fullPerformed, level, stripAtIsPerform]},
+  axioms: [propext]
+}
+
+definition{
+  name: perfect,
+  parameters: [combine : Combine, depth : Nat, cells : (List Rule::Cell)],
+  result: (List Rule::Cell),
+  body: (match depth
+    | Nat.zero => cells
+    | Nat.succ fewer => (perfect combine fewer (fullPairs combine (nil Rule::Cell) cells))),
+  recursive_argument: depth
+}
+
+definition{
+  name: levelsDown,
+  parameters: [combine : Combine, depth : Nat, cells : (List Rule::Cell), below : (List (List Rule::Cell))],
+  result: (List (List Rule::Cell)),
+  body: (match depth
+    | Nat.zero => (cons cells below)
+    | Nat.succ fewer => (cons (perfect combine (fewer + 1) cells) (levelsDown combine fewer cells below))),
+  recursive_argument: depth
+}
+
+theorem{
+  name: levelsShift,
+  parameters: [combine : Combine, depth : Nat, cells : (List Rule::Cell), below : (List (List Rule::Cell))],
+  statement: ((levelsDown combine depth (fullPairs combine (nil Rule::Cell) cells) (cons cells below)) = (levelsDown combine (depth + 1) cells below)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [levelsDown, perfect]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [hypothesis, levelsDown, perfect]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    scrutinee: depth
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: levelsReversed,
+  parameters: [channels : (List (List Rule::Cell)), extra : Nat, combine : Combine, depth : Nat, cells : (List Rule::Cell), built : (List (List Rule::Cell))],
+  statement: ((reverseLevels (levelsUp channels extra combine depth cells) built) = (levelsDown combine depth cells built)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [levelsDown, levelsUp, reverseLevels]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [hypothesis, levelIsFull, levelsShift, levelsUp, reverseLevels]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [built, cells],
+    scrutinee: depth
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: levelCountDown,
+  parameters: [combine : Combine, depth : Nat, cells : (List Rule::Cell)],
+  statement: ((levelCount (levelsDown combine depth cells (nil (List Rule::Cell)))) = (depth + 1)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [levelCount, levelsDown]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [hypothesis, levelCount, levelsDown]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    scrutinee: depth
+  },
+  axioms: [propext]
+}
+
+definition{
+  name: scaled,
+  parameters: [index : Nat, depth : Nat],
+  result: Nat,
+  body: (match depth
+    | Nat.zero => index
+    | Nat.succ fewer => (scaled (doubled index) fewer)),
+  recursive_argument: depth
+}
+
+definition{
+  name: nodeAt,
+  parameters: [combine : Combine, depth : Nat, cells : (List Rule::Cell)],
+  result: Rule::Cell,
+  body: (foundNode (Lane::cellAt (perfect combine depth cells) 0))
+}
+
+definition{
+  name: walk,
+  parameters: [combine : Combine, depth : Nat, cells : (List Rule::Cell), remaining : Nat],
+  result: (List Rule::Cell),
+  body: (match depth
+    | Nat.zero => (nil Rule::Cell)
+    | Nat.succ fewer => (if ((breadth fewer) <=? remaining) then (cons (nodeAt combine fewer cells) (walk combine fewer (dropCells (breadth fewer) cells) (prim subtract remaining (breadth fewer) : Nat))) else (walk combine fewer cells remaining))),
+  recursive_argument: depth
+}
+
+theorem{
+  name: cellAtDrop,
+  parameters: [count : Nat, cells : (List Rule::Cell)],
+  statement: ((Lane::cellAt (dropCells count cells) 0) = (Lane::cellAt cells count)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [dropCells]}, binders: [], constructor: zero},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [dropCells, Lane::cellAt]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [dropCells, hypothesis, Lane::cellAt]}, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: count
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: zeroAdd,
+  parameters: [count : Nat],
+  statement: ((0 + count) = count),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: succAdd,
+  parameters: [count : Nat, other : Nat],
+  statement: (((count + 1) + other) = ((count + other) + 1)),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: dropDrop,
+  parameters: [count : Nat, other : Nat, cells : (List Rule::Cell)],
+  statement: ((dropCells other (dropCells count cells)) = (dropCells (count + other) cells)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [dropCells, zeroAdd]}, binders: [], constructor: zero},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [dropCells, dropNil, succAdd]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [dropCells, hypothesis, succAdd]}, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: count
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: dropFullRev,
+  parameters: [combine : Combine, count : Nat, cells : (List Rule::Cell)],
+  statement: ((fullPairs combine (nil Rule::Cell) (dropCells (doubled count) cells)) = (dropCells count (fullPairs combine (nil Rule::Cell) cells))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [doubled, dropCells]}, binders: [], constructor: zero},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [doubled, dropCells, fullPairs]}, binders: [], constructor: nil},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [doubled, dropCells, fullPairs]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [doubled, dropCells, fullPairs, hypothesis]}, binders: [second_, more], constructor: cons}
+    ],
+    scrutinee: rest
+  }, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: count
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: scaledDoubled,
+  parameters: [index : Nat, depth : Nat],
+  statement: ((scaled (doubled index) depth) = (doubled (scaled index depth))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [scaled]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [hypothesis, scaled]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [index],
+    scrutinee: depth
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: dropPerfectRev,
+  parameters: [combine : Combine, depth : Nat, index : Nat, cells : (List Rule::Cell)],
+  statement: ((perfect combine depth (dropCells (scaled index depth) cells)) = (dropCells index (perfect combine depth cells))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [perfect, scaled]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [dropFullRev, hypothesis, perfect, scaled, scaledDoubled]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells, index],
+    scrutinee: depth
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: nodeAtDrop,
+  parameters: [combine : Combine, depth : Nat, index : Nat, cells : (List Rule::Cell)],
+  statement: ((nodeAt combine depth (dropCells (scaled index depth) cells)) = (foundNode (Lane::cellAt (perfect combine depth cells) index))),
+  proof: simplify{definitions: [cellAtDrop, dropPerfectRev, nodeAt]},
+  axioms: [propext]
+}
+
+theorem{
+  name: nodeAtDropNext,
+  parameters: [combine : Combine, depth : Nat, index : Nat, cells : (List Rule::Cell)],
+  statement: ((nodeAt combine (depth + 1) (dropCells (scaled (doubled index) depth) cells)) = (foundNode (Lane::cellAt (perfect combine (depth + 1) cells) index))),
+  proof: apply{arguments: [combine, (depth + 1), index, cells], theorem: nodeAtDrop},
+  axioms: [propext]
+}
+
+theorem{
+  name: addTwice,
+  parameters: [count : Nat, other : Nat],
+  statement: (((count + other) + other) = (count + (other + other))),
+  proof: linear_arithmetic{},
+  axioms: [propext]
+}
+
+theorem{
+  name: scaledSucc,
+  parameters: [index : Nat, depth : Nat],
+  statement: ((scaled (index + 1) depth) = ((scaled index depth) + (breadth depth))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [breadth, scaled]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [addTwice, breadth, doubled, hypothesis, scaled]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [index],
+    scrutinee: depth
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: scaledNext,
+  parameters: [index : Nat, depth : Nat],
+  statement: ((scaled (doubled (index + 1)) depth) = ((scaled (doubled index) depth) + (breadth (depth + 1)))),
+  proof: simplify{definitions: [addTwice, breadth, doubled, scaledSucc]},
+  axioms: [propext]
+}
+
+theorem{
+  name: scaledZero,
+  parameters: [depth : Nat],
+  statement: ((scaled 0 depth) = 0),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [scaled]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [doubled, hypothesis, scaled]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    scrutinee: depth
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: bleSucc,
+  parameters: [count : Nat, other : Nat],
+  statement: (((count + 1) <=? (other + 1)) = (count <=? other)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: bleZero,
+  parameters: [count : Nat],
+  statement: ((0 <=? count) = true),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: succBleZero,
+  parameters: [count : Nat],
+  statement: (((count + 1) <=? 0) = false),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: zeroSub,
+  parameters: [count : Nat],
+  statement: ((prim subtract 0 count : Nat) = 0),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: subZero,
+  parameters: [count : Nat],
+  statement: ((prim subtract count 0 : Nat) = count),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: succSubSucc,
+  parameters: [count : Nat, other : Nat],
+  statement: ((prim subtract (count + 1) (other + 1) : Nat) = (prim subtract count other : Nat)),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: lowFull,
+  parameters: [depth : Nat],
+  result: Nat,
+  body: (match depth
+    | Nat.zero => 0
+    | Nat.succ fewer => ((breadth fewer) + (lowFull fewer))),
+  recursive_argument: depth
+}
+
+theorem{
+  name: breadthLow,
+  parameters: [depth : Nat],
+  statement: ((breadth depth) = ((lowFull depth) + 1)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [breadth, lowFull]}, binders: [], constructor: zero},
+      {proof: linear_arithmetic{definitions: [breadth, lowFull]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    scrutinee: depth
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: lowSucc,
+  parameters: [depth : Nat],
+  statement: (((lowFull depth) + 1) = (breadth depth)),
+  proof: simplify{definitions: [breadthLow]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: breadthBleZero,
+  parameters: [depth : Nat],
+  statement: (((breadth depth) <=? 0) = false),
+  proof: simplify{definitions: [breadthLow, succBleZero]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: condSub,
+  parameters: [start : Nat, depth : Nat, count : Nat],
+  statement: (((start + (breadth depth)) <=? count) = ((breadth depth) <=? (prim subtract count start : Nat))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [subZero, zeroAdd]}, binders: [], constructor: zero},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [breadthBleZero, succAdd, succBleZero, zeroSub]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [bleSucc, hypothesis, succAdd, succSubSucc]}, binders: [less], constructor: succ}
+    ],
+    scrutinee: count
+  }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [count],
+    scrutinee: start
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: subSub,
+  parameters: [count : Nat, start : Nat, other : Nat],
+  statement: ((prim subtract (prim subtract count start : Nat) other : Nat) = (prim subtract count (start + other) : Nat)),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: runNodesWalk,
+  parameters: [combine : Combine, depth : Nat, cells : (List Rule::Cell), count : Nat, start : Nat, index : Nat],
+  statement: ((runNodes (levelsDown combine depth cells (nil (List Rule::Cell))) count start index) = (walk combine (depth + 1) (dropCells (scaled index depth) cells) (prim subtract count start : Nat))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [cellAtDrop, condSub, levelCount, levelsDown, nodeAt, perfect, runNodes, scaled, walk]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [condSub, dropDrop, hypothesis, levelCountDown, levelsDown, nodeAtDropNext, runNodes, scaled, scaledNext, subSub, walk]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [index, start],
+    scrutinee: depth
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: foldOpt,
+  parameters: [combine : Combine, cells : (List Rule::Cell)],
+  result: (Option Rule::Cell),
+  body: (match cells
+    | List.nil => (ctor Option.none [Rule::Cell])
+    | List.cons head rest => (merge combine (ctor Option.some [Rule::Cell] head) (foldOpt combine rest))),
+  recursive_argument: cells
+}
+
+definition{
+  name: orPad,
+  parameters: [found : (Option Rule::Cell)],
+  result: Rule::Cell,
+  body: (match found
+    | Option.none => (pad)
+    | Option.some node => node)
+}
+
+theorem{
+  name: foldOptTwo,
+  parameters: [combine : Combine, a : Rule::Cell, b : Rule::Cell, rest : (List Rule::Cell)],
+  statement: ((foldOpt combine (cons a (cons b rest))) = (merge combine (ctor Option.some [Rule::Cell] a) (foldOpt combine (cons b rest)))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: foldRightTwo,
+  parameters: [combine : Combine, a : Rule::Cell, b : Rule::Cell, rest : (List Rule::Cell)],
+  statement: ((foldRight combine (cons a (cons b rest))) = (combineCells combine a (foldRight combine (cons b rest)))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: mergeSomeSome,
+  parameters: [combine : Combine, a : Rule::Cell, b : Rule::Cell],
+  statement: ((merge combine (ctor Option.some [Rule::Cell] a) (ctor Option.some [Rule::Cell] b)) = (ctor Option.some [Rule::Cell] (combineCells combine a b))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: foldOptSome,
+  parameters: [combine : Combine, head : Rule::Cell, rest : (List Rule::Cell)],
+  statement: ((foldOpt combine (cons head rest)) = (ctor Option.some [Rule::Cell] (foldRight combine (cons head rest)))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [foldOpt, foldRight, merge]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [foldOptTwo, foldRightTwo, hypothesis, mergeSomeSome]}, binders: [next, more, hypothesis], constructor: cons}
+    ],
+    generalizing: [head],
+    scrutinee: rest
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: foldRightOpt,
+  parameters: [combine : Combine, cells : (List Rule::Cell)],
+  statement: ((foldRight combine cells) = (orPad (foldOpt combine cells))),
+  proof: cases{
+    branches: [
+      {proof: simplify{definitions: [foldOpt, foldRight, orPad]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [foldOptSome, orPad]}, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  },
+  axioms: [propext]
+}
+
+definition{
+  name: select,
+  type_parameters: [Item],
+  parameters: [choice : Bool, a : 'Item, b : 'Item],
+  result: 'Item,
+  body: (if choice then a else b)
+}
+
+theorem{
+  name: selectTrue,
+  type_parameters: [Item],
+  parameters: [a : 'Item, b : 'Item],
+  statement: ((select ['Item] true a b) = a),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: selectFalse,
+  type_parameters: [Item],
+  parameters: [a : 'Item, b : 'Item],
+  statement: ((select ['Item] false a b) = b),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: iteIsSelect,
+  type_parameters: [Item],
+  parameters: [choice : Bool, a : 'Item, b : 'Item],
+  statement: ((if choice then a else b) = (select ['Item] choice a b)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: selectThen,
+  type_parameters: [Item],
+  parameters: [choice : Bool, a : 'Item, b : 'Item, c : 'Item],
+  statement: ((select ['Item] choice (select ['Item] choice a b) c) = (select ['Item] choice a c)),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: selectElse,
+  type_parameters: [Item],
+  parameters: [choice : Bool, a : 'Item, b : 'Item, c : 'Item],
+  statement: ((select ['Item] choice a (select ['Item] choice b c)) = (select ['Item] choice a c)),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: selectSame,
+  type_parameters: [Item],
+  parameters: [choice : Bool, a : 'Item],
+  statement: ((select ['Item] choice a a) = a),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: consSelect,
+  parameters: [choice : Bool, x : Rule::Cell, a : (List Rule::Cell), b : (List Rule::Cell)],
+  statement: ((cons x (select [(List Rule::Cell)] choice a b)) = (select [(List Rule::Cell)] choice (cons x a) (cons x b))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: consSelectHead,
+  parameters: [choice : Bool, x : Rule::Cell, y : Rule::Cell, rest : (List Rule::Cell)],
+  statement: ((cons (select [Rule::Cell] choice x y) rest) = (select [(List Rule::Cell)] choice (cons x rest) (cons y rest))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: takeSelect,
+  parameters: [choice : Bool, count : Nat, a : (List Rule::Cell), b : (List Rule::Cell)],
+  statement: ((takeCells count (select [(List Rule::Cell)] choice a b)) = (select [(List Rule::Cell)] choice (takeCells count a) (takeCells count b))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: treeSelect,
+  parameters: [choice : Bool, combine : Combine, depth : Nat, a : (List Rule::Cell), b : (List Rule::Cell)],
+  statement: ((tree combine depth (select [(List Rule::Cell)] choice a b)) = (select [(Option Rule::Cell)] choice (tree combine depth a) (tree combine depth b))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: mergeSelectLeft,
+  parameters: [choice : Bool, combine : Combine, a : (Option Rule::Cell), b : (Option Rule::Cell), r : (Option Rule::Cell)],
+  statement: ((merge combine (select [(Option Rule::Cell)] choice a b) r) = (select [(Option Rule::Cell)] choice (merge combine a r) (merge combine b r))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: mergeSelectRight,
+  parameters: [choice : Bool, combine : Combine, l : (Option Rule::Cell), a : (Option Rule::Cell), b : (Option Rule::Cell)],
+  statement: ((merge combine l (select [(Option Rule::Cell)] choice a b)) = (select [(Option Rule::Cell)] choice (merge combine l a) (merge combine l b))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: foundSelect,
+  parameters: [choice : Bool, a : (Option Rule::Cell), b : (Option Rule::Cell)],
+  statement: ((foundNode (select [(Option Rule::Cell)] choice a b)) = (select [Rule::Cell] choice (foundNode a) (foundNode b))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: someSelect,
+  parameters: [choice : Bool, a : Rule::Cell, b : Rule::Cell],
+  statement: ((ctor Option.some [Rule::Cell] (select [Rule::Cell] choice a b)) = (select [(Option Rule::Cell)] choice (ctor Option.some [Rule::Cell] a) (ctor Option.some [Rule::Cell] b))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: foldOptSelect,
+  parameters: [choice : Bool, combine : Combine, a : (List Rule::Cell), b : (List Rule::Cell)],
+  statement: ((foldOpt combine (select [(List Rule::Cell)] choice a b)) = (select [(Option Rule::Cell)] choice (foldOpt combine a) (foldOpt combine b))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: mergeNone,
+  parameters: [combine : Combine, l : (Option Rule::Cell)],
+  statement: ((merge combine l (ctor Option.none [Rule::Cell])) = l),
+  proof: reflexivity{}
+}
+
+definition{
+  name: takeMark,
+  parameters: [count : Nat, cells : (List Rule::Cell)],
+  result: (List Rule::Cell),
+  body: (match count
+    | Nat.zero => (nil Rule::Cell)
+    | Nat.succ fewer => (match cells
+      | List.nil => (nil Rule::Cell)
+      | List.cons head rest => (cons head (takeMark fewer rest)))),
+  recursive_argument: count
+}
+
+definition{
+  name: dropMark,
+  parameters: [count : Nat, cells : (List Rule::Cell)],
+  result: (List Rule::Cell),
+  body: (match count
+    | Nat.zero => cells
+    | Nat.succ fewer => (match cells
+      | List.nil => (nil Rule::Cell)
+      | List.cons head rest => (dropMark fewer rest))),
+  recursive_argument: count
+}
+
+definition{
+  name: fullMark,
+  parameters: [combine : Combine, cells : (List Rule::Cell)],
+  result: (List Rule::Cell),
+  body: (fullPairs combine (nil Rule::Cell) cells)
+}
+
+theorem{
+  name: takeMarkIs,
+  parameters: [count : Nat, cells : (List Rule::Cell)],
+  statement: ((takeMark count cells) = (takeCells count cells)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [takeCells, takeMark]}, binders: [], constructor: zero},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [takeCells, takeMark]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [hypothesis, takeCells, takeMark]}, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: count
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: fullMarkPair,
+  parameters: [combine : Combine, a : Rule::Cell, b : Rule::Cell, rest : (List Rule::Cell)],
+  statement: ((fullMark combine (cons a (cons b rest))) = (cons (combineCells combine a b) (fullMark combine rest))),
+  proof: simplify{definitions: [fullMark, fullPairs]},
+  axioms: [propext]
+}
+
+theorem{
+  name: takeFull,
+  parameters: [combine : Combine, count : Nat, cells : (List Rule::Cell)],
+  statement: ((takeCells count (fullPairs combine (nil Rule::Cell) cells)) = (fullPairs combine (nil Rule::Cell) (takeCells (doubled count) cells))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [doubled, fullPairs, takeCells]}, binders: [], constructor: zero},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [doubled, fullPairs, takeCells]}, binders: [], constructor: nil},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [doubled, fullPairs, takeCells]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [doubled, fullPairs, hypothesis, takeCells]}, binders: [second_, more], constructor: cons}
+    ],
+    scrutinee: rest
+  }, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: count
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: fullBy,
+  parameters: [combine : Combine, count : Nat, cells : (List Rule::Cell)],
+  statement: ((fullPairs combine (nil Rule::Cell) (takeCells (doubled count) cells)) = (select [(List Rule::Cell)] ((doubled count) <=? (Lane::cellCount cells)) (pairCells combine (nil Rule::Cell) (takeCells (doubled count) cells)) (fullMark combine (takeCells (doubled count) cells)))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [bleZero, doubled, fullPairs, pairCells, selectTrue, takeCells]}, binders: [], constructor: zero},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [doubled, fullMark, fullPairs, selectFalse, succBleZero, takeCells, Lane::cellCount]}, binders: [], constructor: nil},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [bleSucc, doubled, fullMark, fullPairs, selectFalse, succBleZero, takeCells, Lane::cellCount]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [bleSucc, consSelect, doubled, fullMarkPair, fullPairs, hypothesis, pairCells, takeCells, Lane::cellCount]}, binders: [second_, more], constructor: cons}
+    ],
+    scrutinee: rest
+  }, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: count
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: takeCons,
+  parameters: [count : Nat, head : Rule::Cell, rest : (List Rule::Cell)],
+  statement: ((takeCells (count + 1) (cons head rest)) = (cons head (takeCells count rest))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: takeMarkCons,
+  parameters: [count : Nat, head : Rule::Cell, rest : (List Rule::Cell)],
+  statement: ((takeMark (count + 1) (cons head rest)) = (cons head (takeMark count rest))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: dropCons,
+  parameters: [count : Nat, head : Rule::Cell, rest : (List Rule::Cell)],
+  statement: ((dropCells (count + 1) (cons head rest)) = (dropCells count rest)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: foundSome,
+  parameters: [node : Rule::Cell],
+  statement: ((foundNode (ctor Option.some [Rule::Cell] node)) = node),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: foundNone,
+  parameters: [],
+  statement: ((foundNode (ctor Option.none [Rule::Cell])) = (failed (ctor Rule::Fault.outOfBounds))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: countFull,
+  parameters: [combine : Combine, count : Nat, cells : (List Rule::Cell)],
+  statement: ((count <=? (Lane::cellCount (fullPairs combine (nil Rule::Cell) cells))) = ((doubled count) <=? (Lane::cellCount cells))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [bleZero, doubled]}, binders: [], constructor: zero},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [doubled, fullPairs, succBleZero, Lane::cellCount]}, binders: [], constructor: nil},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [bleSucc, doubled, fullPairs, succBleZero, Lane::cellCount]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [bleSucc, doubled, fullPairs, hypothesis, Lane::cellCount]}, binders: [second_, more], constructor: cons}
+    ],
+    scrutinee: rest
+  }, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: count
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: headPerfectTakes,
+  parameters: [combine : Combine, depth : Nat, cells : (List Rule::Cell)],
+  statement: ((Lane::cellAt (perfect combine depth cells) 0) = (select [(Option Rule::Cell)] ((breadth depth) <=? (Lane::cellCount cells)) (tree combine depth (takeCells (breadth depth) cells)) (ctor Option.none [Rule::Cell]))),
+  proof: induction{
+    branches: [
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [breadthBleZero, perfect, selectFalse, Lane::cellAt, Lane::cellCount]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [bleSucc, bleZero, breadth, perfect, selectTrue, takeCells, tree, Lane::cellAt, Lane::cellCount]}, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }, binders: [], constructor: zero},
+      {proof: simplify{definitions: [breadthDoubled, countFull, fullBy, hypothesis, perfect, selectThen, takeFull, treePairs, treeSelect]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: depth
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: headPerfect,
+  parameters: [combine : Combine, depth : Nat, cells : (List Rule::Cell)],
+  statement: ((Lane::cellAt (perfect combine depth cells) 0) = (select [(Option Rule::Cell)] ((breadth depth) <=? (Lane::cellCount cells)) (tree combine depth cells) (ctor Option.none [Rule::Cell]))),
+  proof: simplify{definitions: [headPerfectTakes, treeTakes]},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: optOf,
+  parameters: [cells : (List Rule::Cell), node : Rule::Cell],
+  result: (Option Rule::Cell),
+  body: (match cells
+    | List.nil => (ctor Option.none [Rule::Cell])
+    | List.cons head rest => (ctor Option.some [Rule::Cell] node))
+}
+
+definition{
+  name: mergeOf,
+  parameters: [combine : Combine, left : Rule::Cell, cells : (List Rule::Cell), node : Rule::Cell],
+  result: Rule::Cell,
+  body: (match cells
+    | List.nil => left
+    | List.cons head rest => (combineCells combine left node))
+}
+
+definition{
+  name: treeCell,
+  parameters: [combine : Combine, depth : Nat, cells : (List Rule::Cell)],
+  result: Rule::Cell,
+  body: (foundNode (tree combine depth cells))
+}
+
+theorem{
+  name: optOfNil,
+  parameters: [node : Rule::Cell],
+  statement: ((optOf (nil Rule::Cell) node) = (ctor Option.none [Rule::Cell])),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: optOfCons,
+  parameters: [head : Rule::Cell, rest : (List Rule::Cell), node : Rule::Cell],
+  statement: ((optOf (cons head rest) node) = (ctor Option.some [Rule::Cell] node)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: mergeSomeOpt,
+  parameters: [combine : Combine, left : Rule::Cell, cells : (List Rule::Cell), node : Rule::Cell],
+  statement: ((merge combine (ctor Option.some [Rule::Cell] left) (optOf cells node)) = (ctor Option.some [Rule::Cell] (mergeOf combine left cells node))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: nil},
+      {proof: reflexivity{}, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }
+}
+
+theorem{
+  name: treeCellSucc,
+  parameters: [combine : Combine, depth : Nat, cells : (List Rule::Cell)],
+  statement: ((treeCell combine (depth + 1) cells) = (foundNode (tree combine (depth + 1) cells))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: treeOpt,
+  parameters: [combine : Combine, depth : Nat, cells : (List Rule::Cell)],
+  statement: ((tree combine depth cells) = (optOf cells (treeCell combine depth cells))),
+  proof: induction{
+    branches: [
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [optOfNil, tree]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [foundSome, optOfCons, tree, treeCell]}, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }, binders: [], constructor: zero},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [optOfNil, treeNil]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [breadthLow, dropCons, foundSome, hypothesis, mergeSomeOpt, optOfCons, takeCons, tree, treeCellSucc]}, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: depth
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: perfectNil,
+  parameters: [combine : Combine, depth : Nat],
+  statement: ((perfect combine depth (nil Rule::Cell)) = (nil Rule::Cell)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [perfect]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [fullPairs, hypothesis, perfect]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    scrutinee: depth
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: nodeSome,
+  parameters: [combine : Combine, depth : Nat, cells : (List Rule::Cell)],
+  statement: ((ctor Option.some [Rule::Cell] (nodeAt combine depth cells)) = (select [(Option Rule::Cell)] ((breadth depth) <=? (Lane::cellCount cells)) (tree combine depth cells) (ctor Option.some [Rule::Cell] (failed (ctor Rule::Fault.outOfBounds))))),
+  proof: cases{
+    branches: [
+      {proof: simplify{definitions: [breadthBleZero, foundNode, nodeAt, perfectNil, selectFalse, Lane::cellAt, Lane::cellCount]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [foundNone, foundSelect, foundSome, headPerfect, nodeAt, optOfCons, someSelect, treeOpt]}, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: takeSuccBy,
+  parameters: [count : Nat, cells : (List Rule::Cell)],
+  statement: ((takeCells (count + 1) cells) = (select [(List Rule::Cell)] ((count + 1) <=? (Lane::cellCount cells)) (takeMark (count + 1) cells) (takeCells count cells))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [selectFalse, succBleZero, takeCells, takeNil, Lane::cellCount]}, binders: [], constructor: nil},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [bleSucc, bleZero, selectTrue, takeCells, takeMark, Lane::cellCount]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [bleSucc, consSelect, hypothesis, takeCons, takeMarkCons, Lane::cellCount]}, binders: [fewer], constructor: succ}
+    ],
+    scrutinee: count
+  }, binders: [head, rest, hypothesis], constructor: cons}
+    ],
+    generalizing: [count],
+    scrutinee: cells
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: treeTakeMark,
+  parameters: [combine : Combine, depth : Nat, cells : (List Rule::Cell)],
+  statement: ((tree combine depth (takeMark ((lowFull depth) + 1) cells)) = (tree combine depth cells)),
+  proof: simplify{definitions: [lowSucc, takeMarkIs, treeTakes]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: treeTakesNode,
+  parameters: [combine : Combine, depth : Nat, cells : (List Rule::Cell)],
+  statement: ((tree combine depth (takeCells (breadth depth) cells)) = (select [(Option Rule::Cell)] ((breadth depth) <=? (Lane::cellCount cells)) (ctor Option.some [Rule::Cell] (nodeAt combine depth cells)) (tree combine depth (takeCells (lowFull depth) cells)))),
+  proof: simplify{definitions: [breadthLow, nodeSome, selectThen, takeSuccBy, treeSelect, treeTakeMark]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: dropBy,
+  parameters: [count : Nat, cells : (List Rule::Cell)],
+  statement: ((dropCells count cells) = (select [(List Rule::Cell)] (count <=? (Lane::cellCount cells)) (dropMark count cells) (nil Rule::Cell))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [bleZero, dropCells, dropMark, selectTrue]}, binders: [], constructor: zero},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [dropCells, selectFalse, succBleZero, Lane::cellCount]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [bleSucc, dropCells, dropMark, hypothesis, Lane::cellCount]}, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: count
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: plusIsAdd,
+  parameters: [count : Nat, other : Nat],
+  statement: ((plus count other) = (count + other)),
+  proof: induction{
+    branches: [
+      {proof: linear_arithmetic{definitions: [plus]}, binders: [], constructor: zero},
+      {proof: linear_arithmetic{definitions: [plus]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    scrutinee: count
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: lowFullPlus,
+  parameters: [depth : Nat],
+  statement: ((lowFull (depth + 1)) = (plus (breadth depth) (lowFull depth))),
+  proof: simplify{definitions: [lowFull, plusIsAdd]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: treeSplit,
+  parameters: [combine : Combine, depth : Nat, cells : (List Rule::Cell)],
+  statement: ((tree combine (depth + 1) (takeCells (lowFull (depth + 1)) cells)) = (merge combine (tree combine depth (takeCells (breadth depth) cells)) (tree combine depth (takeCells (lowFull depth) (dropCells (breadth depth) cells))))),
+  proof: simplify{definitions: [dropTake, lowFullPlus, takeTake, tree]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: mergeSplit,
+  parameters: [combine : Combine, depth : Nat, cells : (List Rule::Cell)],
+  statement: ((merge combine (tree combine depth (takeCells (breadth depth) cells)) (tree combine depth (takeCells (lowFull depth) (dropCells (breadth depth) cells)))) = (select [(Option Rule::Cell)] ((breadth depth) <=? (Lane::cellCount cells)) (merge combine (ctor Option.some [Rule::Cell] (nodeAt combine depth cells)) (tree combine depth (takeCells (lowFull depth) (dropCells (breadth depth) cells)))) (tree combine depth (takeCells (lowFull depth) cells)))),
+  proof: simplify{definitions: [dropBy, mergeNone, mergeSelectLeft, mergeSelectRight, selectElse, selectThen, takeNil, takeSelect, treeNil, treeSelect, treeTakesNode]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: countDrop,
+  parameters: [count : Nat, cells : (List Rule::Cell)],
+  statement: ((prim subtract (Lane::cellCount cells) count : Nat) = (Lane::cellCount (dropCells count cells))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [dropCells, subZero]}, binders: [], constructor: zero},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [dropCells, zeroSub, Lane::cellCount]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [dropCells, hypothesis, succSubSucc, Lane::cellCount]}, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: count
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: walkTree,
+  parameters: [combine : Combine, depth : Nat, cells : (List Rule::Cell)],
+  statement: ((foldOpt combine (walk combine depth cells (Lane::cellCount cells))) = (tree combine depth (takeCells (lowFull depth) cells))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [foldOpt, lowFull, takeCells, tree, walk]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [countDrop, foldOpt, foldOptSelect, hypothesis, iteIsSelect, mergeSplit, treeSplit, walk]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: depth
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: trueAnd,
+  parameters: [b : Bool],
+  statement: ((true && b) = b),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: countTakeAnd,
+  parameters: [count : Nat, other : Nat, cells : (List Rule::Cell)],
+  statement: ((count <=? (Lane::cellCount (takeCells other cells))) = ((count <=? other) && (count <=? (Lane::cellCount cells)))),
+  proof: induction{
+    branches: [
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [bleZero, takeCells, trueAnd, Lane::cellCount]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [falseAnd, succBleZero, takeCells, Lane::cellCount]}, binders: [fewer], constructor: succ}
+    ],
+    scrutinee: count
+  }, binders: [], constructor: zero},
+      {proof: cases{
+    branches: [
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [bleZero, takeNil, trueAnd, Lane::cellCount]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [andFalse, succBleZero, takeNil, Lane::cellCount]}, binders: [fewer], constructor: succ}
+    ],
+    scrutinee: count
+  }, binders: [], constructor: nil},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [bleZero, takeCons, trueAnd, Lane::cellCount]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [bleSucc, hypothesis, takeCons, Lane::cellCount]}, binders: [fewer], constructor: succ}
+    ],
+    scrutinee: count
+  }, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }, binders: [less, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells, count],
+    scrutinee: other
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: selectAnd,
+  type_parameters: [Item],
+  parameters: [a : Bool, b : Bool, x : 'Item, y : 'Item],
+  statement: ((select ['Item] (a && b) x y) = (select ['Item] a (select ['Item] b x y) y)),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: a
+  }
+}
+
+theorem{
+  name: selectInner,
+  type_parameters: [Item],
+  parameters: [a : Bool, b : Bool, x : 'Item, y : 'Item, z : 'Item, w : 'Item],
+  statement: ((select ['Item] a (select ['Item] b (select ['Item] a x y) z) w) = (select ['Item] a (select ['Item] b x z) w)),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: a
+  }
+}
+
+theorem{
+  name: takeMin,
+  parameters: [count : Nat, other : Nat, cells : (List Rule::Cell)],
+  statement: ((takeCells count (takeCells other cells)) = (select [(List Rule::Cell)] (count <=? other) (takeCells count cells) (takeCells other cells))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [bleZero, selectTrue, takeCells]}, binders: [], constructor: zero},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [selectFalse, succBleZero, takeCells]}, binders: [], constructor: zero},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [selectSame, takeNil]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [bleSucc, consSelect, hypothesis, takeCons]}, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }, binders: [less], constructor: succ}
+    ],
+    scrutinee: other
+  }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells, other],
+    scrutinee: count
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: nodeTake,
+  parameters: [combine : Combine, depth : Nat, count : Nat, cells : (List Rule::Cell)],
+  statement: ((nodeAt combine depth (takeCells count cells)) = (select [Rule::Cell] ((breadth depth) <=? count) (nodeAt combine depth cells) (failed (ctor Rule::Fault.outOfBounds)))),
+  proof: simplify{definitions: [countTakeAnd, foundNone, foundSelect, headPerfectTakes, nodeAt, selectAnd, selectInner, takeMin, treeSelect]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: dropTakeSub,
+  parameters: [count : Nat, other : Nat, cells : (List Rule::Cell)],
+  statement: ((dropCells count (takeCells other cells)) = (takeCells (prim subtract other count : Nat) (dropCells count cells))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [dropCells, subZero]}, binders: [], constructor: zero},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [dropNil, takeCells, zeroSub]}, binders: [], constructor: zero},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [dropNil, takeNil]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [dropCons, hypothesis, succSubSucc, takeCons]}, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }, binders: [less], constructor: succ}
+    ],
+    scrutinee: other
+  }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells, other],
+    scrutinee: count
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: walkTake,
+  parameters: [combine : Combine, depth : Nat, count : Nat, cells : (List Rule::Cell)],
+  statement: ((walk combine depth (takeCells count cells) count) = (walk combine depth cells count)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [walk]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [consSelectHead, dropTakeSub, hypothesis, iteIsSelect, nodeTake, selectThen, walk]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells, count],
+    scrutinee: depth
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: foldOptMark,
+  parameters: [combine : Combine, cells : (List Rule::Cell)],
+  result: (Option Rule::Cell),
+  body: (foldOpt combine cells)
+}
+
+theorem{
+  name: walkSelect,
+  parameters: [choice : Bool, combine : Combine, depth : Nat, cells : (List Rule::Cell), a : Nat, b : Nat],
+  statement: ((walk combine depth cells (select [Nat] choice a b)) = (select [(List Rule::Cell)] choice (walk combine depth cells a) (walk combine depth cells b))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: succSelect,
+  parameters: [choice : Bool, a : Nat, b : Nat],
+  statement: (((select [Nat] choice a b) + 1) = (select [Nat] choice (a + 1) (b + 1))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: countTakeBy,
+  parameters: [count : Nat, cells : (List Rule::Cell)],
+  statement: ((Lane::cellCount (takeCells count cells)) = (select [Nat] (count <=? (Lane::cellCount cells)) count (Lane::cellCount cells))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [bleZero, selectTrue, takeCells, Lane::cellCount]}, binders: [], constructor: zero},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [selectFalse, succBleZero, takeNil, Lane::cellCount]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [bleSucc, hypothesis, succSelect, takeCons, Lane::cellCount]}, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: count
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: treeWalk,
+  parameters: [combine : Combine, depth : Nat, cells : (List Rule::Cell)],
+  statement: ((tree combine depth (takeCells (lowFull depth) cells)) = (foldOpt combine (walk combine depth cells (Lane::cellCount cells)))),
+  proof: simplify{definitions: [walkTree]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: laneOpt,
+  parameters: [combine : Combine, depth : Nat, count : Nat, cells : (List Rule::Cell)],
+  statement: ((foldOpt combine (walk combine depth cells count)) = (select [(Option Rule::Cell)] (count <=? (Lane::cellCount cells)) (tree combine depth (takeCells (lowFull depth) (takeCells count cells))) (foldOptMark combine (walk combine depth cells count)))),
+  proof: simplify{definitions: [countTakeBy, foldOptMark, foldOptSelect, selectSame, selectThen, treeWalk, walkSelect, walkTake]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: takeLong,
+  parameters: [count : Nat, cells : (List Rule::Cell)],
+  statement: ((takeCells count cells) = (select [(List Rule::Cell)] ((Lane::cellCount cells) <=? count) cells (takeMark count cells))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [bleZero, selectTrue, takeNil, Lane::cellCount]}, binders: [], constructor: nil},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [selectFalse, succBleZero, takeCells, takeMark, Lane::cellCount]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [bleSucc, consSelect, hypothesis, takeCons, takeMarkCons, Lane::cellCount]}, binders: [fewer], constructor: succ}
+    ],
+    scrutinee: count
+  }, binders: [head, rest, hypothesis], constructor: cons}
+    ],
+    generalizing: [count],
+    scrutinee: cells
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: dropLong,
+  parameters: [count : Nat, cells : (List Rule::Cell)],
+  statement: ((dropCells count cells) = (select [(List Rule::Cell)] ((Lane::cellCount cells) <=? count) (nil Rule::Cell) (dropMark count cells))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [bleZero, dropNil, selectTrue, Lane::cellCount]}, binders: [], constructor: nil},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [dropCells, dropMark, selectFalse, succBleZero, Lane::cellCount]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [bleSucc, dropCons, dropMark, hypothesis, Lane::cellCount]}, binders: [fewer], constructor: succ}
+    ],
+    scrutinee: count
+  }, binders: [head, rest, hypothesis], constructor: cons}
+    ],
+    generalizing: [count],
+    scrutinee: cells
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: selectLe,
+  parameters: [count : Nat, other : Nat],
+  statement: ((select [Nat] (count <=? other) count other) <= other),
+  proof: linear_arithmetic{definitions: [select]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: countTakeLe,
+  parameters: [count : Nat, cells : (List Rule::Cell)],
+  statement: ((Lane::cellCount (takeCells count cells)) <= (Lane::cellCount cells)),
+  proof: simplify{definitions: [countTakeBy, selectLe]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: fitsBreadth,
+  parameters: [count : Nat],
+  statement: (count <= (breadth (height count))),
+  proof: simplify{definitions: [largestShape, reachIsBreadth]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: breadthLowNext,
+  parameters: [depth : Nat],
+  statement: ((breadth depth) <= (lowFull (depth + 1))),
+  proof: linear_arithmetic{definitions: [lowFull]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: fitsLowGiven,
+  parameters: [count : Nat, size : Nat],
+  statement: ((count <= size) -> ((size <= (breadth (height size))) -> (((breadth (height size)) <= (lowFull ((height size) + 1))) -> ((count <=? (lowFull ((height size) + 1))) = true)))),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: fitsLow,
+  parameters: [count : Nat, cells : (List Rule::Cell)],
+  statement: (((Lane::cellCount (takeCells count cells)) <=? (lowFull ((height (Lane::cellCount cells)) + 1))) = true),
+  proof: simplify{definitions: [breadthLowNext, countTakeLe, fitsBreadth, fitsLowGiven]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: takeLongOf,
+  parameters: [size : Nat, count : Nat, cells : (List Rule::Cell)],
+  statement: ((takeCells size (takeCells count cells)) = (select [(List Rule::Cell)] ((Lane::cellCount (takeCells count cells)) <=? size) (takeCells count cells) (takeMark size (takeCells count cells)))),
+  proof: apply{arguments: [size, (takeCells count cells)], theorem: takeLong},
+  axioms: [propext]
+}
+
+theorem{
+  name: takeLow,
+  parameters: [count : Nat, cells : (List Rule::Cell)],
+  statement: ((takeCells (lowFull ((height (Lane::cellCount cells)) + 1)) (takeCells count cells)) = (takeCells count cells)),
+  proof: simplify{definitions: [fitsLow, selectTrue, takeLongOf]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: addZero,
+  parameters: [count : Nat],
+  statement: ((count + 0) = count),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: plusZero,
+  parameters: [count : Nat],
+  statement: ((plus count 0) = count),
+  proof: simplify{definitions: [addZero, plusIsAdd]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: countSplit,
+  parameters: [count : Nat, cells : (List Rule::Cell)],
+  statement: ((plus (Lane::cellCount (dropCells count cells)) (Lane::cellCount (takeCells count cells))) = (Lane::cellCount cells)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [dropCells, plusZero, takeCells, Lane::cellCount]}, binders: [], constructor: zero},
+      {proof: cases{
+    branches: [
+      {proof: simplify{definitions: [dropNil, plus, takeNil, Lane::cellCount]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [dropCons, hypothesis, plusSucc, takeCons, Lane::cellCount]}, binders: [head, rest], constructor: cons}
+    ],
+    scrutinee: cells
+  }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [cells],
+    scrutinee: count
+  },
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: heightGap,
+  parameters: [count : Nat, base : Nat],
+  result: Nat,
+  body: (match count
+    | Nat.zero => 0
+    | Nat.succ fewer => (if ((breadth (height (plus fewer base))) <? ((plus fewer base) + 1)) then ((heightGap fewer base) + 1) else (heightGap fewer base))),
+  recursive_argument: count
+}
+
+theorem{
+  name: plusSelect,
+  parameters: [choice : Bool, a : Nat, b : Nat, other : Nat],
+  statement: ((plus (select [Nat] choice a b) other) = (select [Nat] choice (plus a other) (plus b other))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: heightPlus,
+  parameters: [count : Nat, base : Nat],
+  statement: ((height (plus count base)) = (plus (heightGap count base) (height base))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [heightGap, plus]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [height, heightGap, hypothesis, iteIsSelect, plus, plusSelect]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    scrutinee: count
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: plusSuccRev,
+  parameters: [count : Nat, other : Nat],
+  statement: (((plus count other) + 1) = (plus (count + 1) other)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: breadthPlus,
+  parameters: [count : Nat, depth : Nat],
+  statement: ((breadth depth) <= (breadth (plus count depth))),
+  proof: induction{
+    branches: [
+      {proof: linear_arithmetic{definitions: [plus]}, binders: [], constructor: zero},
+      {proof: linear_arithmetic{definitions: [breadth, plus]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    scrutinee: count
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: fitsPadGiven,
+  parameters: [count : Nat, gap : Nat, depth : Nat],
+  statement: ((count <= (breadth depth)) -> (((breadth depth) <= (breadth (plus gap depth))) -> ((count <=? (breadth (plus gap depth))) = true))),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: fitsPad,
+  parameters: [gap : Nat, cells : (List Rule::Cell)],
+  statement: (((Lane::cellCount cells) <=? (breadth (plus gap (height (Lane::cellCount cells))))) = true),
+  proof: simplify{definitions: [breadthPlus, fitsBreadth, fitsPadGiven]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: treePadded,
+  parameters: [combine : Combine, gap : Nat, cells : (List Rule::Cell)],
+  statement: ((tree combine (plus gap (height (Lane::cellCount cells))) cells) = (tree combine (height (Lane::cellCount cells)) cells)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [plus]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [dropLong, fitsPad, hypothesis, mergeNone, plus, selectTrue, takeLong, tree, treeNil]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    scrutinee: gap
+  },
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: treeTopSplit,
+  parameters: [combine : Combine, count : Nat, cells : (List Rule::Cell)],
+  statement: ((tree combine ((height (Lane::cellCount cells)) + 1) (takeCells count cells)) = (tree combine ((height (plus (Lane::cellCount (dropCells count cells)) (Lane::cellCount (takeCells count cells)))) + 1) (takeCells count cells))),
+  proof: simplify{definitions: [countSplit]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: treeTop,
+  parameters: [combine : Combine, count : Nat, cells : (List Rule::Cell)],
+  statement: ((tree combine ((height (Lane::cellCount cells)) + 1) (takeCells count cells)) = (tree combine (height (Lane::cellCount (takeCells count cells))) (takeCells count cells))),
+  proof: simplify{definitions: [heightPlus, plusSuccRev, treePadded, treeTopSplit]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: heightSelect,
+  parameters: [choice : Bool, a : Nat, b : Nat],
+  statement: ((height (select [Nat] choice a b)) = (select [Nat] choice (height a) (height b))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: treeDepthSelect,
+  parameters: [choice : Bool, combine : Combine, a : Nat, b : Nat, cells : (List Rule::Cell)],
+  statement: ((tree combine (select [Nat] choice a b) cells) = (select [(Option Rule::Cell)] choice (tree combine a cells) (tree combine b cells))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: treePrefix,
+  parameters: [combine : Combine, count : Nat, cells : (List Rule::Cell)],
+  statement: ((tree combine (height (Lane::cellCount (takeCells count cells))) (takeCells count cells)) = (select [(Option Rule::Cell)] (count <=? (Lane::cellCount cells)) (tree combine (height count) (takeCells count cells)) (tree combine (height (Lane::cellCount cells)) (takeCells count cells)))),
+  proof: simplify{definitions: [countTakeBy, heightSelect, treeDepthSelect]},
+  axioms: [propext]
+}
+
+theorem{
+  name: laneTree,
+  parameters: [combine : Combine, count : Nat, cells : (List Rule::Cell)],
+  statement: ((foldOpt combine (walk combine ((height (Lane::cellCount cells)) + 1) cells count)) = (select [(Option Rule::Cell)] (count <=? (Lane::cellCount cells)) (tree combine (height count) (takeCells count cells)) (foldOptMark combine (walk combine ((height (Lane::cellCount cells)) + 1) cells count)))),
+  proof: simplify{definitions: [laneOpt, selectThen, takeLow, treePrefix, treeTop]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: orPadSelect,
+  parameters: [choice : Bool, a : (Option Rule::Cell), b : (Option Rule::Cell)],
+  statement: ((orPad (select [(Option Rule::Cell)] choice a b)) = (select [Rule::Cell] choice (orPad a) (orPad b))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: dropZero,
+  parameters: [cells : (List Rule::Cell)],
+  statement: ((dropCells 0 cells) = cells),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: laneIs,
+  parameters: [channels : (List (List Rule::Cell)), extra : Nat, combine : Combine, index : Nat, cells : (List Rule::Cell)],
+  statement: ((foldRight combine (runNodes (reverseLevels (levelsUp channels extra combine (height (Lane::cellCount cells)) cells) (nil (List Rule::Cell))) (index + 1) 0 0)) = (select [Rule::Cell] ((index + 1) <=? (Lane::cellCount cells)) (orPad (tree combine (height (index + 1)) (takeCells (index + 1) cells))) (orPad (foldOptMark combine (walk combine ((height (Lane::cellCount cells)) + 1) cells (index + 1)))))),
+  proof: simplify{definitions: [dropZero, foldRightOpt, laneTree, levelsReversed, orPadSelect, runNodesWalk, scaledZero, subZero]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: laneCells,
+  parameters: [topDown : (List (List Rule::Cell)), combine : Combine, mask : (List Bool), index : Nat],
+  result: (List Rule::Cell),
+  body: (match mask
+    | List.nil => (nil Rule::Cell)
+    | List.cons on more => (cons (if on then (foldRight combine (runNodes topDown (index + 1) 0 0)) else (pad)) (laneCells topDown combine more (index + 1)))),
+  recursive_argument: mask
+}
+
+definition{
+  name: prefixTrees,
+  parameters: [combine : Combine, mask : (List Bool), cells : (List Rule::Cell), index : Nat],
+  result: (List Rule::Cell),
+  body: (match mask
+    | List.nil => (nil Rule::Cell)
+    | List.cons on more => (cons (if on then (orPad (tree combine (height (index + 1)) (takeCells (index + 1) cells))) else (pad)) (prefixTrees combine more cells (index + 1)))),
+  recursive_argument: mask
+}
+
+theorem{
+  name: performSelect,
+  parameters: [choice : Bool, channels : (List (List Rule::Cell)), a : Work, b : Work],
+  statement: ((performOne channels (noStatics) (noBlocks) (select [Work] choice a b)) = (select [Work] choice (performOne channels (noStatics) (noBlocks) a) (performOne channels (noStatics) (noBlocks) b))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: keepSelect,
+  parameters: [choice : Bool, a : Work, b : Work],
+  statement: ((keep (select [Work] choice a b)) = (select [(List Work)] choice (keep a) (keep b))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: joinSelect,
+  parameters: [choice : Bool, a : (List Work), b : (List Work), rest : (List Work)],
+  statement: ((join (select [(List Work)] choice a b) rest) = (select [(List Work)] choice (join a rest) (join b rest))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: cellsOfSelect,
+  parameters: [choice : Bool, a : (List Work), b : (List Work)],
+  statement: ((cellsOf (select [(List Work)] choice a b)) = (select [(List Rule::Cell)] choice (cellsOf a) (cellsOf b))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: performFold,
+  parameters: [channels : (List (List Rule::Cell)), combine : Combine, cells : (List Rule::Cell)],
+  statement: ((performOne channels (noStatics) (noBlocks) (ctor Work.fold combine cells)) = (ctor Work.cell (foldRight combine cells))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: keepCell,
+  parameters: [node : Rule::Cell],
+  statement: ((keep (ctor Work.cell node)) = (cons (ctor Work.cell node) (nil Work))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: joinOne,
+  parameters: [work : Work, rest : (List Work)],
+  statement: ((join (cons work (nil Work)) rest) = (cons work rest)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: cellsOfCell,
+  parameters: [node : Rule::Cell, rest : (List Work)],
+  statement: ((cellsOf (cons (ctor Work.cell node) rest)) = (cons node (cellsOf rest))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: scanPerformed,
+  parameters: [channels : (List (List Rule::Cell)), topDown : (List (List Rule::Cell)), combine : Combine, mask : (List Bool), index : Nat],
+  statement: ((cellsOf (performAll channels (noStatics) (noBlocks) (scanWorks topDown combine mask index))) = (laneCells topDown combine mask index)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [cellsOf, laneCells, performAllNil, scanWorks]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [cellsOfCell, cellsOfSelect, consSelectHead, hypothesis, iteIsSelect, joinOne, joinSelect, keepCell, keepSelect, laneCells, performAllCons, performCell, performFold, performSelect, scanWorks]}, binders: [on, more, hypothesis], constructor: cons}
+    ],
+    generalizing: [index],
+    scrutinee: mask
+  },
+  axioms: [propext]
+}
+
+definition{
+  name: subMark,
+  parameters: [count : Nat, other : Nat],
+  result: Nat,
+  body: (prim subtract count other : Nat)
+}
+
+theorem{
+  name: subBy,
+  parameters: [count : Nat, other : Nat],
+  statement: ((prim subtract count other : Nat) = (select [Nat] ((other + 1) <=? count) ((subMark count (other + 1)) + 1) 0)),
+  proof: linear_arithmetic{definitions: [select, subMark]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: takeCountSelect,
+  parameters: [choice : Bool, a : Nat, b : Nat, cells : (List Rule::Cell)],
+  statement: ((takeCells (select [Nat] choice a b) cells) = (select [(List Rule::Cell)] choice (takeCells a cells) (takeCells b cells))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: takeSubCons,
+  parameters: [count : Nat, index : Nat, head : Rule::Cell, rest : (List Rule::Cell)],
+  statement: ((takeCells (prim subtract count index : Nat) (cons head rest)) = (select [(List Rule::Cell)] ((index + 1) <=? count) (cons head (takeCells (subMark count (index + 1)) rest)) (nil Rule::Cell))),
+  proof: simplify{definitions: [subBy, takeCells, takeCountSelect]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: selectLane,
+  parameters: [choice : Bool, on : Bool, a : Rule::Cell, b : Rule::Cell, c : Rule::Cell, rest : (List Rule::Cell), d : (List Rule::Cell)],
+  statement: ((select [(List Rule::Cell)] choice (cons (select [Rule::Cell] on (select [Rule::Cell] choice a b) c) rest) d) = (select [(List Rule::Cell)] choice (cons (select [Rule::Cell] on a c) rest) d)),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: columnFrom,
+  parameters: [channels : (List (List Rule::Cell)), extra : Nat, combine : Combine, mask : (List Bool), cells : (List Rule::Cell), index : Nat],
+  statement: ((takeCells (prim subtract (Lane::cellCount cells) index : Nat) (laneCells (reverseLevels (levelsUp channels extra combine (height (Lane::cellCount cells)) cells) (nil (List Rule::Cell))) combine mask index)) = (takeCells (prim subtract (Lane::cellCount cells) index : Nat) (prefixTrees combine mask cells index))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [laneCells, prefixTrees]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [hypothesis, iteIsSelect, laneCells, laneIs, prefixTrees, selectLane, subMark, takeSubCons]}, binders: [on, more, hypothesis], constructor: cons}
+    ],
+    generalizing: [index],
+    scrutinee: mask
+  },
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: columnFromZero,
+  parameters: [channels : (List (List Rule::Cell)), extra : Nat, combine : Combine, mask : (List Bool), cells : (List Rule::Cell)],
+  statement: ((takeCells (Lane::cellCount cells) (laneCells (reverseLevels (levelsUp channels extra combine (height (Lane::cellCount cells)) cells) (nil (List Rule::Cell))) combine mask 0)) = (takeCells (Lane::cellCount cells) (prefixTrees combine mask cells 0))),
+  proof: apply{arguments: [channels, extra, combine, mask, cells, 0], theorem: columnFrom},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: scanIsPrefixTrees,
+  parameters: [channels : (List (List Rule::Cell)), extra : Nat, combine : Combine, mask : (List Bool), cells : (List Rule::Cell)],
+  statement: ((takeCells (Lane::cellCount cells) (scanColumn channels extra combine mask cells)) = (takeCells (Lane::cellCount cells) (prefixTrees combine mask cells 0))),
+  proof: simplify{definitions: [columnFromZero, scanColumn, scanPerformed, stripAtIsPerform]},
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 \end{semanticmodule}

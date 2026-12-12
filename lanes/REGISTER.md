@@ -9,7 +9,7 @@ Every constructor of every inductive type of lanes is a row. Its semantics is th
 | `lanes/src/Lane.lex.tex` | `0fefcd1b22ca52ecaebeeb8a64edb1d27c5d954c47abc16eb73bc1280a4ac38e` |
 | `lanes/src/Ops.lex.tex` | `3ab1802030958c69f4213e4c024b40b93580bd6da21ca9d2c5a570eef32861d4` |
 | `lanes/src/Rule.lex.tex` | `2d6031c8cc0496302a568cb74c52b8bbacba00f87f424f87903f60f682fbd2e4` |
-| `lanes/src/Run.lex.tex` | `f0b57b343d715600759f38500a6b18cfa085a8a04202874b3dd1cefea003df81` |
+| `lanes/src/Run.lex.tex` | `78d60380f200120f3e88bd5a61fb105732c84b9f4ef303cb3f34b42c6c2c7e64` |
 | uor-foundation 0.5.2, `src/enums.rs (enum PrimitiveOp)` | `729dfd0af92185cd4140e09232accd62860f1e5d163a72c34aba9ee7af9cf423` |
 
 138 rows from 19 types. Prism's seven operators are all realised; of uor-foundation's 18 PrimitiveOps, all are realised.
@@ -312,7 +312,7 @@ The lemmas below rest on `Run::chunkIsPerform`, `Run::finishSweep`, `Run::interc
 | `noChannel` |  |  | built by `Lane::readCell` | none | `Run::widthFree` (start, foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
 | `noCandidate` |  |  | built by `Lane::terminate` | none | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
 | `noAllocation` |  |  | built by `Lane::addressOf`, `Lane::allocationAt`, `Lane::freeStep`, `Lane::pointerOperand`, `Lane::writeAt` | none | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
-| `outOfBounds` |  |  | built by `Lane::advanceStep`, `Lane::freeStep`, `Lane::readAt`, `Lane::readCell`, `Lane::writeAt`, `Run::runNodes` | none | `Run::widthFree` (start, foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
+| `outOfBounds` |  |  | built by `Lane::advanceStep`, `Lane::freeStep`, `Lane::readAt`, `Lane::readCell`, `Lane::writeAt`, `Run::foundNode` | none | `Run::widthFree` (start, foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
 | `notAWord` |  |  | built by `Lane::advanceStep`, `Lane::pickStep`, `Lane::pointerTo`, `Lane::pointerUnary`, `Lane::settleWord`, `Lane::storeStep`, `Lane::wordOperand`, `Run::admits`, `Run::argValues`, `Run::chooseCell`, `Run::combineCells`, `Run::combineValues`, `Run::pickWork` | none | `Run::widthFree` (start, foldN, permute, scan, treeFold, firstAdmit, coproduct) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
 | `notAPointer` |  |  | built by `Lane::addressOf`, `Lane::advanceStep`, `Lane::decodeValue`, `Lane::pointerOperand`, `Lane::withAddressStep` | none | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
 | `exposedAddress` |  |  | built by `Lane::orderBytes`, `Lane::wordOf` | none | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
