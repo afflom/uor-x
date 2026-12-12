@@ -982,7 +982,17 @@ impl<'p, 'a> Lowering<'p, 'a> {
                 }
                 None => {
                     let from = self.memory(op);
-                    self.load_into(dst, dty, from);
+                    let source = self.operand_ty(op).and_then(|t| self.p.types.abi_scalar(t));
+                    match (source, dty) {
+                        // A pointer in memory (a newtype of one, `NonNull`) read as an integer: its bytes are pointer
+                        // pieces, which only a load of an address reads, so it is loaded as one and its address taken
+                        // (`ptr.addr()` through a wrapper), as a pointer in a register is converted.
+                        (Some(a @ Ty::Address { .. }), Ty::Integer { .. }) => {
+                            let ptr = self.load(a, from);
+                            self.emit(Stmt::Address(dst, ptr));
+                        }
+                        _ => self.load_into(dst, dty, from),
+                    }
                 }
             },
             ix::Cast::PtrToPtr
