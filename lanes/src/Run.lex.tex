@@ -342,7 +342,7 @@ definition{
   result: Nat,
   body: (match depth
     | Nat.zero => 1
-    | Nat.succ fewer => ((breadth fewer) + (breadth fewer))),
+    | Nat.succ fewer => (let half : Nat := (breadth fewer); (half + half))),
   recursive_argument: depth
 }
 
@@ -352,7 +352,7 @@ definition{
   result: Nat,
   body: (match count
     | Nat.zero => 0
-    | Nat.succ fewer => (if ((breadth (height fewer)) <? (fewer + 1)) then ((height fewer) + 1) else (height fewer))),
+    | Nat.succ fewer => (let lower : Nat := (height fewer); (if ((breadth lower) <? (fewer + 1)) then (lower + 1) else lower))),
   recursive_argument: count
 }
 
