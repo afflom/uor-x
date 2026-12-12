@@ -66,8 +66,8 @@ not separate work items: a construct lowers once, and every library that uses it
 - [ ] C4 Rust's libraries (core, alloc, std) compiled by the same lowering from their MIR. No hand natives. std's system calls become host imports at block boundaries.
 - [ ] C5 Crates from a registry compiled as packages in the cargo graph (`graph.rs`). Today `examples/graph.mjs` refuses any dependency outside the workspace.
 - [ ] C6 The JS front end targets the TypeScript compiler's ES2025 output, not its ES5 emit. The ES5 choice served the retired hand runtime.
-- [ ] C7 The JS lowering: syntax to lane rules, with objects as columns of property blocks and closures and generators as block-held state.
-- [ ] C8 The JS built-ins compiled from their specification steps through C7, including RegExp (§22.2), BigInt and binary data. No hand prelude.
+- [ ] C7 The JS lowering: syntax to lane rules, with objects as columns of property blocks and closures and generators as block-held state. The semantics are Boa's (`boa_engine`, compiled by C3/C4), driven from the C6 intake without Boa's parser or interpreter loop. docs/js-lowering.md has the design and what blocks Boa today (`rust/intake/tests/js_engine`).
+- [ ] C8 The JS built-ins, including RegExp (§22.2, through `regress`), BigInt and binary data, are Boa's, compiled through C3/C4 and held to the register by Boa's own clause links (docs/js-lowering.md). No hand prelude.
 - [ ] C9 JS packages and modules compiled through package resolution (`exports` maps, ES modules), with dynamic `require` and `import()` resolved against the compiled graph.
 - [ ] C10 Effects (clock, randomness, I/O) as host imports declared by the compile, each with an answerer or a typed refusal.
 - [ ] C11 Column layout chosen by the compiler (array of structs to struct of arrays), derived from rustc's layouts and the JS shapes the compile sees, with no fixed sizes.
