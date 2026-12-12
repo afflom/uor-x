@@ -102,7 +102,8 @@ from the right).
   BLAKE3's left-balanced tree. Scans use the perfect levels. Kernel-verified: `treeColumnIsTree` (the
   level-by-level reduction is `tree combine (height n)`, which splits at 2^(depth-1)), `treeIsLeftSizeSplit`
   (for two or more cells that split is `UorXBlocks.Tree::leftSize n`, each side at depth `height n - 1`) and
-  `treePads` (a deeper tree over fewer cells is the same tree), so the shape is BLAKE3's at every node.
+  `treePads` (a deeper tree over fewer cells is the same tree), so the shape is BLAKE3's at every node; and
+  `scanIsPrefixTrees` (scan element i is `tree combine (height (i+1))` over the first i+1 cells, per lane `laneIs`).
 * Theorems: `interchange` (block-major sweep = lane-major), `chunkIsPerform`, `stripIsPerform` (any chunk size
   with masked tails = one work item at a time), `stripAtWidthFree`, the per-leaf lemmas, `widthFree` and
   `runWidthFree`: `eval extra rule mask channels = eval 0 rule mask channels` for every rule.

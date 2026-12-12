@@ -35,12 +35,12 @@ check it.
 | L The lane rule language | 0 |
 | C Compiling packages to lane rules | 13 |
 | W Load-time width and backends | 8 |
-| B Blocks: κ, memory, transport | 1 |
+| B Blocks: κ, memory, transport | 0 |
 | P Prism and Verdant | 6 |
 | A Atlas operations that do real work | 3 |
 | X Retiring the scalar machinery | 8 |
 | T Tools and outputs | 3 |
-| **Total** | **42** |
+| **Total** | **41** |
 
 The audits of 8 December (MIR 164 rows, Rust types and library 155, ECMA-262 183, machine paths 129) remain
 the inventory of what a package can contain. Under this plan they are the rows of the registers in C1 and C2,
@@ -94,7 +94,7 @@ not separate work items: a construct lowers once, and every library that uses it
 - [x] B5 Transport frames are whole BLAKE3 subtrees of κ, checked as they arrive. A frame is the largest that fits the transport's own spec limit (RFC 8831's 16 KiB for WebRTC). This replaces verdant-x's 4,600-byte IPNS parts and Verdant's stitch literals (2,700-byte chunks, 4,096-byte wire frames). Done: `app/host/blocks/tree.mjs` (BLAKE3's tree from its spec, held to prism-code's `blake3`), `frame.mjs` (transports and their spec limits; ordered streams carry no header, unordered ones the least index, addressed ones none), `blocks/src/Layout` `frameBytes`. verdant-x's adoption path is in `publish.mjs`'s header.
 - [x] B6 One content form everywhere, with no encode or decode between the κ store, memory and the wire. A receiver whose alignment unit differs from the sender's makes one aligned copy. This retires LEB128 packing (`packed.mjs`) for runtime data. Done: the one form above is what the κ store, channels and frames hold; a receiver copies each verified frame once into its aligned destination. `packed.mjs`'s remaining uses feed the evaluator guest and retire with it (X3, X7).
 - [x] B7 Subtrees are loaded on demand by κ when a rule first reads them. This keeps the on-demand idea and drops per-value fragments. Done: `app/host/blocks/slice.mjs` `openContent(κ, source).read(start, end)` fetches only the frames covering the range and the parent nodes on their paths, each checked against κ.
-- [ ] B8 Reduction trees: the left-balanced binary tree over element indices, the shape of BLAKE3's chunk tree, for every reduction and scan, floats included.
+- [x] B8 Reduction trees: the left-balanced binary tree over element indices, the shape of BLAKE3's chunk tree, for every reduction and scan, floats included. Done, kernel-verified in `lanes/src/Run`: `treeColumnIsTree` (every tree reduction is `tree combine (height n)`), `treeIsLeftSizeSplit` (it splits at `UorXBlocks.Tree::leftSize n`, BLAKE3's split), `treePads`, and `scanIsPrefixTrees` (scan element i is the tree over the first i+1 elements). The combine is any `Op2`, floats included, so the order is fixed by the shape.
 
 ## P. Prism and Verdant
 
