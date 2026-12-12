@@ -231,36 +231,47 @@ async function openOnDevice(gpu) {
     return out;
   };
 
-  // The probe and every later run go through dispatches recorded, then encoded with one params buffer.
+  // The probe and every later run go through dispatches recorded, then encoded with a params buffer per group: a group
+  // holds as many dispatches as the device's buffer limits allow one params buffer, so a run at a small take (a
+  // dispatch per strip) never asks for a buffer past them. Copies keep their place before the dispatch they precede.
   async function execute(dispatches, copies = []) {
     // A fold, not a spread: a run at a small take records a dispatch per strip, past any call's argument count.
     const stride = dispatches.reduce((most, d) => Math.max(most, d.params.length * WORD_BYTES), WORD_BYTES);
     const aligned = Math.ceil(stride / limits.minStorageBufferOffsetAlignment) * limits.minStorageBufferOffsetAlignment;
-    const params = new Uint32Array(Math.max(1, (dispatches.length * aligned) / WORD_BYTES));
-    dispatches.forEach((d, n) => params.set(d.params, (n * aligned) / WORD_BYTES));
-    const paramBuffer = storage(params);
+    const perGroup = Math.max(1, Math.floor(Math.min(limits.maxBufferSize, limits.maxStorageBufferBindingSize) / aligned));
+    device.pushErrorScope("out-of-memory");
     device.pushErrorScope("validation");
-    const encoder = device.createCommandEncoder();
     let copied = 0;
-    dispatches.forEach((d, n) => {
-      for (; copied < copies.length && copies[copied].after === n; copied++) encoder.copyBufferToBuffer(...copies[copied].args);
-      const pass = encoder.beginComputePass();
-      pass.setPipeline(d.pipeline);
-      pass.setBindGroup(
-        0,
-        device.createBindGroup({
-          layout: d.k.layout,
-          entries: [{ binding: 0, resource: { buffer: paramBuffer, offset: n * aligned, size: d.params.length * WORD_BYTES } }, ...d.buffers.map((buffer, b) => ({ binding: b + 1, resource: { buffer } }))],
-        }),
-      );
-      pass.dispatchWorkgroups(d.workgroups);
-      pass.end();
-    });
-    for (; copied < copies.length; copied++) encoder.copyBufferToBuffer(...copies[copied].args);
-    device.queue.submit([encoder.finish()]);
+    const used = [];
+    for (let first = 0; first < dispatches.length || copied < copies.length; first += perGroup) {
+      const group = dispatches.slice(first, first + perGroup);
+      const params = new Uint32Array(Math.max(1, (group.length * aligned) / WORD_BYTES));
+      group.forEach((d, n) => params.set(d.params, (n * aligned) / WORD_BYTES));
+      const paramBuffer = storage(params);
+      used.push(paramBuffer);
+      const encoder = device.createCommandEncoder();
+      group.forEach((d, n) => {
+        for (; copied < copies.length && copies[copied].after === first + n; copied++) encoder.copyBufferToBuffer(...copies[copied].args);
+        const pass = encoder.beginComputePass();
+        pass.setPipeline(d.pipeline);
+        pass.setBindGroup(
+          0,
+          device.createBindGroup({
+            layout: d.k.layout,
+            entries: [{ binding: 0, resource: { buffer: paramBuffer, offset: n * aligned, size: d.params.length * WORD_BYTES } }, ...d.buffers.map((buffer, b) => ({ binding: b + 1, resource: { buffer } }))],
+          }),
+        );
+        pass.dispatchWorkgroups(d.workgroups);
+        pass.end();
+      });
+      if (first + perGroup >= dispatches.length) for (; copied < copies.length; copied++) encoder.copyBufferToBuffer(...copies[copied].args);
+      device.queue.submit([encoder.finish()]);
+    }
     const invalid = await device.popErrorScope();
-    paramBuffer.destroy();
+    const memory = await device.popErrorScope();
+    for (const b of used) b.destroy();
     if (invalid) throw new Error(`webgpu: WebGPU refused a dispatch: ${invalid.message}`);
+    if (memory) throw new Error(`webgpu: WebGPU ran out of memory: ${memory.message}`);
   }
   // The subgroup probe: one invocation writing one word, outside the rule kernels' shape.
   async function dispatchOne(wgsl) {

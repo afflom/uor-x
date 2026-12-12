@@ -34,13 +34,13 @@ check it.
 |---|---|
 | L The lane rule language | 0 |
 | C Compiling packages to lane rules | 13 |
-| W Load-time width and backends | 8 |
+| W Load-time width and backends | 2 |
 | B Blocks: κ, memory, transport | 0 |
 | P Prism and Verdant | 6 |
 | A Atlas operations that do real work | 3 |
 | X Retiring the scalar machinery | 8 |
 | T Tools and outputs | 3 |
-| **Total** | **41** |
+| **Total** | **35** |
 
 The audits of 8 December (MIR 164 rows, Rust types and library 155, ECMA-262 183, machine paths 129) remain
 the inventory of what a package can contain. Under this plan they are the rows of the registers in C1 and C2,
@@ -76,13 +76,13 @@ not separate work items: a construct lowers once, and every library that uses it
 
 ## W. Load-time width and backends
 
-- [ ] W1 A width query shaped like `vsetvli`, `take(n)`: "I have n elements left; how many will you take?". It is answered by the environment: RVV `vsetvli`, SVE `whilelt` with `cntb`, an AVX-512 k-mask, 16 bytes on wasm `v128`, a WebGPU subgroup times its dispatch.
-- [ ] W2 Strip-mining with predicated tails, so any n runs at any width.
-- [ ] W3 Guests name rules by κ and answer plans (the rule's κ and its operands' κ). The host runs a plan at native width and returns canonical bytes, following prism-code's `src/webgpu.mjs`, with the agreement guard until each lowering family is proved.
-- [ ] W4 Native x86 and ARM backends.
-- [ ] W5 A WebGPU subgroup backend.
-- [ ] W6 Width 1 for hosts without vectors: the reference semantics, not a separate evaluator.
-- [ ] W7 Byte-identity acceptance: every compiled package replayed at every width available on each target, plus width 1, with any difference failing the build.
+- [x] W1 A width query shaped like `vsetvli`, `take(n)`: "I have n elements left; how many will you take?". It is answered by the environment: RVV `vsetvli`, SVE `whilelt` with `cntb`, an AVX-512 k-mask, 16 bytes on wasm `v128`, a WebGPU subgroup times its dispatch. Done: each backend answers `take` from what its environment reports (`app/host/lanes/width.mjs`; native `width.rs` reads AVX-512/AVX2/SSE2, SVE `cntb`/NEON, RVV `vlenb`; wasm `v128`; WebGPU subgroup × workgroup × dispatch from `device.limits`).
+- [x] W2 Strip-mining with predicated tails, so any n runs at any width. Done: `strips(n, take)` in `app/host/lanes/rule.mjs`, the last strip predicated; every backend runs any n at any take (`identity.mjs` replays takes 1 to full width).
+- [x] W3 Guests name rules by κ and answer plans (the rule's κ and its operands' κ). The host runs a plan at native width and returns canonical bytes, following prism-code's `src/webgpu.mjs`, with the agreement guard until each lowering family is proved. Done on the host: `app/host/lanes/plan.mjs` stores a rule and its channels by κ (blocks' content form), answers a plan at a backend's full width, holds it to the width-1 reference by channel κ (a difference throws), keeps the answer under κ({of, plan}), and answers a guest's plans in rounds (`withPlans`). Verdant's own plan capability is P2.
+- [x] W4 Native x86 and ARM backends. Done: `app/host/lanes/native/` (Rust; x86_64 runs here, aarch64 and riscv64 build), held to the reference by `native-test.mjs` and `identity.mjs`.
+- [x] W5 A WebGPU subgroup backend. Done: `app/host/lanes/webgpu.mjs` (WGSL from `wgsl.mjs`, prism-code's `webgpu.mjs` plan and readback rules); `wasm.mjs` adds wasm simd128. Kernels with memory, calls and unwinding run on all three (`execute.mjs`, `execute-test.mjs`).
+- [x] W6 Width 1 for hosts without vectors: the reference semantics, not a separate evaluator. Done: the width-1 instance is `Run::run 0` on the reference (`app/host/lanes/reference.mjs`), not a separate evaluator.
+- [ ] W7 Byte-identity acceptance: every compiled package replayed at every width available on each target, plus width 1, with any difference failing the build. Progress: `app/host/lanes/identity.mjs` replays the rule corpus at every take each backend has, plus width 1 (3393 runs across native, wasm simd128 and WebGPU agree); compiled packages join it as C lands them.
 - [ ] W8 Frame rate per environment measured per backend, so a regression in throughput fails like a wrong answer.
 
 ## B. Blocks: κ, memory, transport
