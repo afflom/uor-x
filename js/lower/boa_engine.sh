@@ -6,6 +6,8 @@
 #   Script::from_ast and Module::from_ast: ParseScript and ParseModule from a built boa_ast tree (Boa's scope
 #   analysis and optimizer, as Script::parse and Module::parse run them after the parser);
 #   Context::next_parser_identifier made public: the per-tree number a tagged template's site identifier carries.
+#   CodeBlock::instruction_plan, handler_plan and functions: a code block's instructions, exception handlers and
+#   nested code blocks, read-only, for a compiler of the bytecode to other code (docs/js-lowering.md step 3).
 #
 # Run before cargo builds the package (tests/corpus.rs's harness and rust/intake/tests/packages.rs run it); it does
 # nothing when ./boa_engine already holds this patch.

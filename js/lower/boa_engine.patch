@@ -114,3 +114,98 @@ index ceba9c2..fc67c54 100644
      /// Compiles the codeblock of this script.
      ///
      /// This is a no-op if this has been called previously.
+diff --git a/a/src/vm/code_block.rs b/b/src/vm/code_block.rs
+index 8d98737..925c8e5 100644
+--- a/a/src/vm/code_block.rs
++++ b/b/src/vm/code_block.rs
+@@ -369,6 +369,77 @@ impl CodeBlock {
+     }
+ }
+ 
++/// One instruction of a code block, as a compiler of the bytecode to other code reads it.
++#[derive(Debug, Clone, PartialEq, Eq)]
++pub struct InstructionPlan {
++    /// The instruction's address.
++    pub pc: u32,
++    /// The address after it: where `pc` stands while its operation runs.
++    pub next: u32,
++    /// The opcode's name (the `vm::opcode` type whose `operation` executes it).
++    pub opcode: &'static str,
++    /// The operands, as the compiled output shows them.
++    pub operands: String,
++}
++
++/// An exception handler of a code block: the instructions it covers and where it resumes.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub struct HandlerPlan {
++    /// The first address covered.
++    pub start: u32,
++    /// The address after the last covered.
++    pub end: u32,
++    /// The handler's address.
++    pub handler: u32,
++    /// The environments the handler pops.
++    pub environment_count: u32,
++}
++
++/// ---- `CodeBlock` read-only plan API: what a compiler of the bytecode to other code needs ----
++impl CodeBlock {
++    /// The code block's instructions, in order.
++    #[must_use]
++    pub fn instruction_plan(&self) -> Vec<InstructionPlan> {
++        let mut iterator = InstructionIterator::new(&self.bytecode);
++        let mut plan = Vec::new();
++        while let Some((pc, opcode, instruction)) = iterator.next() {
++            plan.push(InstructionPlan {
++                pc: pc as u32,
++                next: iterator.pc() as u32,
++                opcode: opcode.as_str(),
++                operands: self.instruction_operands(&instruction),
++            });
++        }
++        plan
++    }
++
++    /// The code block's exception handlers, innermost first (as `find_handler` searches them).
++    #[must_use]
++    pub fn handler_plan(&self) -> Vec<HandlerPlan> {
++        self.handlers
++            .iter()
++            .map(|h| HandlerPlan {
++                start: u32::from(h.start),
++                end: u32::from(h.end),
++                handler: u32::from(h.handler()),
++                environment_count: h.environment_count,
++            })
++            .collect()
++    }
++
++    /// The code blocks of the functions this one creates (its function constants), in constant order.
++    #[must_use]
++    pub fn functions(&self) -> Vec<Gc<Self>> {
++        self.constants
++            .iter()
++            .filter_map(|c| match c {
++                Constant::Function(f) => Some(f.clone()),
++                _ => None,
++            })
++            .collect()
++    }
++}
++
+ /// ---- `CodeBlock` private API ----
+ impl CodeBlock {
+     /// Get the operands after the `Opcode` pointed to by `pc` as a `String`.
+diff --git a/a/src/vm/mod.rs b/b/src/vm/mod.rs
+index 5f6170b..82c41fe 100644
+--- a/a/src/vm/mod.rs
++++ b/b/src/vm/mod.rs
+@@ -37,7 +37,7 @@ pub(crate) use {
+ pub use runtime_limits::RuntimeLimits;
+ pub use {
+     call_frame::{CallFrame, GeneratorResumeKind},
+-    code_block::CodeBlock,
++    code_block::{CodeBlock, HandlerPlan, InstructionPlan},
+     source_info::{NativeSourceInfo, SourcePath},
+ };
+ 

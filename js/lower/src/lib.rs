@@ -7,6 +7,7 @@
 //! one strict script whose jobs run when it ends) and gives the observer's string, `__result`.
 
 pub mod build;
+pub mod compile;
 pub mod host;
 pub mod intake;
 pub mod modules;

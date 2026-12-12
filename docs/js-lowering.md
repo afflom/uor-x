@@ -210,3 +210,46 @@ and `annexB`, with the 60 ignored there, leave these rows open until Boa fixes t
 
 Each row has its handler as soon as the function exists. The register records the row as open until the test262
 cases citing it pass on the lowered kernel at width 1.
+
+## Status of steps 1–4 in js/lower
+
+**Programs of modules (C9).** js/lower/src/modules.rs runs a program of modules the way its reference
+(harness/node-modules.mjs) does:
+
+* ES modules are Boa module records (`Module::from_ast`), linked and evaluated by Boa through a `ModuleLoader` that
+  answers from the intake's resolved specifiers.
+* CommonJS modules are node's wrapper function, loaded by node's `require` rules: a cache, cycles that see exports
+  as they stand, and a module whose body throws is not kept.
+* An ES module that imports a CommonJS module gets a synthetic module of that module's exports.
+* An ES module that calls `require` (TypeScript keeps `import x = require()` as such a call) gets its own `require`
+  through an import of a host module.
+* A non-literal specifier refuses the program.
+
+tests/modules.rs passes all 9 programs of js/corpus-modules against node.
+
+**Step 3, compile-time half.** js/lower/src/compile.rs compiles a built tree with Boa's `ByteCompiler`
+(`Script::codeblock`, natively). It reads each code block through the patch's read-only `CodeBlock::instruction_plan`,
+`handler_plan` and `functions`. tests/compiled.rs compiles all 181 corpus programs twice, in fresh realms, and checks
+that the plans are equal; this is the native half of the agreement guard. Totals:
+
+* 1,669 code blocks and 116,630 instructions;
+* 139 distinct opcodes across the corpus, at most 68 in one program (41 in control/01-if-else).
+
+**What the substitution changes in the kernel.** Static reach was measured over control/01-if-else's lowered
+kernel, with uorx-lower's reach rule (callees, dispatch candidates, statics); the analysis gives 68,994 functions,
+against uorx-lower's own count of 68,976. Each of the following roots reaches 68,894 of them:
+
+* `Context::run` alone;
+* the 41 `operation` instances the program's code blocks use, alone;
+* `ContextBuilder::build` (realm creation) alone.
+
+Cutting `Context::run` out entirely removes 5 functions. The reasons are structural:
+
+* Realm creation stores a pointer to every intrinsic's native function in a static.
+* `Call`, `GetPropertyByName` and the other operations reach `JsObject::call`, `JsObject::construct` and the
+  internal methods, which dispatch through those pointers.
+
+So threaded code makes a program's control flow the kernel's own: per-instruction decode and table dispatch go away,
+and the kernel takes fewer steps. It does not by itself shrink the reachable kernel. Shrinking it needs a realm that
+installs only the intrinsics a program can reach, or call sites whose dispatch candidates are narrowed to the
+functions the program can actually hold. Both are whole-program analyses over the intake, separate from step 3.
