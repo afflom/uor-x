@@ -8,6 +8,7 @@ use std::rc::Rc;
 
 use boa_engine::context::time::FixedClock;
 use boa_engine::context::{ContextBuilder, HostHooks};
+use boa_engine::module::ModuleLoader;
 use boa_engine::{Context, JsResult};
 
 /// What a run is given: the local time zone and the clock.
@@ -49,8 +50,20 @@ impl HostHooks for Hooks {
 ///
 /// Boa's, if the realm cannot be made.
 pub fn context(request: Request) -> JsResult<Context> {
+    builder(request).build()
+}
+
+/// A context for `request` whose modules `loader` loads.
+///
+/// # Errors
+///
+/// Boa's, if the realm cannot be made.
+pub fn context_with_loader<L: ModuleLoader + 'static>(request: Request, loader: Rc<L>) -> JsResult<Context> {
+    builder(request).module_loader(loader).build()
+}
+
+fn builder(request: Request) -> ContextBuilder {
     ContextBuilder::new()
         .host_hooks(Rc::new(Hooks { utc_offset: request.utc_offset }))
         .clock(Rc::new(FixedClock::from_millis(request.clock)))
-        .build()
 }

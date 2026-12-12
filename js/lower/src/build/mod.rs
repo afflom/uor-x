@@ -17,6 +17,8 @@ mod module;
 mod pattern;
 mod statement;
 
+pub use module::{REQUIRE, WRAPPER_PARAMETERS};
+
 use boa_engine::ast::{self, LinearPosition, Position, Span, StatementList, StatementListItem};
 use boa_engine::interner::{Interner, Sym};
 

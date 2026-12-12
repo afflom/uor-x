@@ -9,6 +9,7 @@
 pub mod build;
 pub mod host;
 pub mod intake;
+pub mod modules;
 
 use boa_engine::{Context, JsError, JsValue, Script, js_string};
 
@@ -92,7 +93,7 @@ fn string(value: &JsValue, context: &mut Context) -> Result<String, String> {
 }
 
 /// The string of a thrown value.
-fn shown(error: JsError, context: &mut Context) -> String {
+pub(crate) fn shown(error: JsError, context: &mut Context) -> String {
     match error.into_opaque(context) {
         Ok(thrown) => string(&thrown, context).unwrap_or_else(|e| e),
         Err(e) => e.to_string(),

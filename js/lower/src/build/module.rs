@@ -1,14 +1,25 @@
 //! Modules: imports and exports (ECMA-262 §16.2).
 
+use boa_engine::ast::declaration::Variable;
 use boa_engine::ast::declaration::{
     ExportDeclaration, ExportSpecifier, ImportAttribute, ImportDeclaration, ImportKind, ImportSpecifier,
     ModuleSpecifier, ReExportKind,
 };
-use boa_engine::ast::{Declaration, ModuleItem, ModuleItemList};
+use boa_engine::ast::expression::{Identifier, Parenthesized};
+use boa_engine::ast::function::{FormalParameter, FormalParameterList, FunctionBody, FunctionExpression};
+use boa_engine::ast::{
+    Declaration, Expression, LinearSpan, ModuleItem, ModuleItemList, Statement, StatementList, StatementListItem,
+};
 use boa_engine::interner::Sym;
 
-use super::Builder;
+use super::{Builder, linear_end, span};
 use crate::intake::{Built, Node};
+
+/// The name of the function that loads a CommonJS module.
+pub const REQUIRE: &str = "require";
+
+/// The parameters of node's CommonJS module wrapper (node's `Module.wrapper`), in order.
+pub const WRAPPER_PARAMETERS: [&str; 5] = ["exports", REQUIRE, "module", "__filename", "__dirname"];
 
 impl Builder<'_> {
     /// The module `source` (a `SourceFile` whose production is `Module`). All of a module is strict code.
@@ -34,6 +45,62 @@ impl Builder<'_> {
             let items = source.children("statements").map(|s| b.module_item(s)).collect::<Built<Vec<ModuleItem>>>()?;
             Ok(boa_engine::ast::Module::new(ModuleItemList::from(items)))
         })
+    }
+
+    /// The module `source`, with the host's `require` bound in it: an import of the default export of `specifier`
+    /// named `require`, before its own items. TypeScript keeps `import x = require("m")` in a module as a call of
+    /// `require` (`module: preserve`), which the program's reference meaning (TypeScript's CommonJS emit, run by
+    /// node) gives the module through its wrapper; the import gives it the same binding, the module's own require.
+    ///
+    /// # Errors
+    ///
+    /// The refusal of the first node that cannot be built.
+    pub fn module_requiring(&mut self, source: Node<'_>, specifier: &str) -> Built<boa_engine::ast::Module> {
+        let module = self.module(source)?;
+        let require = Identifier::new(self.interner.get_or_intern(REQUIRE), span());
+        let import = ImportDeclaration::new(
+            Some(require),
+            ImportKind::DefaultOrUnnamed,
+            ModuleSpecifier::new(self.interner.get_or_intern(specifier)),
+            Box::new([]),
+        );
+        let items =
+            std::iter::once(ModuleItem::ImportDeclaration(import)).chain(module.items().items().iter().cloned());
+        Ok(boa_engine::ast::Module::new(ModuleItemList::from(items.collect::<Vec<_>>())))
+    }
+
+    /// The CommonJS module `source` (a `SourceFile` whose production is `Script`) as node's module wrapper gives
+    /// it: a script whose value is `(function (exports, require, module, __filename, __dirname) { <source> })`, the
+    /// function the host calls with the module's bindings. The function is strict when the module's directive
+    /// prologue says so.
+    ///
+    /// # Errors
+    ///
+    /// The refusal of the first node that cannot be built.
+    pub fn commonjs(&mut self, source: Node<'_>) -> Built<boa_engine::ast::Script> {
+        if source.production() != Some("Script") {
+            return Err(source.refuse("not a CommonJS module"));
+        }
+        let parameters = WRAPPER_PARAMETERS
+            .iter()
+            .map(|name| {
+                let binding = Identifier::new(self.interner.get_or_intern(*name), span());
+                FormalParameter::new(Variable::from_identifier(binding, None), false)
+            })
+            .collect::<Vec<_>>();
+        let parameters = FormalParameterList::from_parameters(parameters);
+        let (body, _) = self.function_statements(source)?;
+        let function = FunctionExpression::new(
+            None,
+            parameters,
+            FunctionBody::new(body, span()),
+            Some(LinearSpan::default()),
+            false,
+            span(),
+        );
+        let wrapper = Expression::from(Parenthesized::new(function.into(), span()));
+        let item = StatementListItem::from(Statement::Expression(wrapper));
+        Ok(boa_engine::ast::Script::new(StatementList::new([item], linear_end(), false)))
     }
 
     /// One item of a module: an import, an export, or a statement list item.
