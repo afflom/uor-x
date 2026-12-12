@@ -6,9 +6,9 @@
 //   their own κ object;
 // * `entries`: a κ object { schema: "uor-x/lanes-entries/1", requestChannels, entries: [{ name, should_panic, rule,
 //   arguments }] }: how many channels a request adds, and per entry the κ of the rule that starts the kernel there
-//   (stored as plans' rules are, plan.mjs storeRule) and the channels it starts from ([{ kappa, cells }], plan.mjs
-//   storeChannels; for a compiled package, one cell holding the entry's index, which the kernel's entry block
-//   switches on);
+//   (stored as plans' rules are, plan.mjs storeRule: its kernel a reference to the holo's `kernel`, so the rule holds
+//   no function) and the channels it starts from ([{ kappa, cells }], plan.mjs storeChannels; for a compiled
+//   package, one cell holding the entry's index, which the kernel's entry block switches on);
 // * `data`: the channel manifest (host/blocks/content.mjs putChannels) of the data the holo carries, or null;
 // * `targets`: a κ object { schema: "uor-x/lanes-targets/1", backends, guest }: the backends and widths the holo was
 //   checked on (width.mjs backendWidths) and the guest profile it was compiled for.
@@ -26,12 +26,9 @@
 // so opening it again reads the kept answer and runs nothing.
 import { canonicalJson, kappa } from "prism-code";
 import { getChannels } from "../blocks/content.mjs";
-import { unshred } from "../blocks/shred.mjs";
 import { openImports } from "./imports.mjs";
-import { openKernel } from "./kernel-store.mjs";
-import { answerPlan, putPlan, readChannels, storeChannels, storeRule } from "./plan.mjs";
-import { laneTypes } from "./types.mjs";
-import { ctor, items, list, nat } from "./value.mjs";
+import { answerPlan, openRule, openStored, putPlan, readChannels, storeChannels, storeRule } from "./plan.mjs";
+import { ctor, items, list, nat, record } from "./value.mjs";
 import { backendWidths } from "./width.mjs";
 
 export const HOLO_SCHEMA = "uor-x/lanes-holo/1";
@@ -77,25 +74,18 @@ const LANES = 0;
 const REPLIES = 1;
 
 /**
- * The kernel as one value, which the executor takes today (`Rule.start` and `Rule.foldN` hold a `Rule::Kernel`). This
- * is the seam for the lazy path: when the executor reads a stored kernel's functions by κ as it reaches them
- * (`opened.function(i)`), the drive hands it `opened` here and nothing is materialized.
- */
-const kernelValue = (opened) => opened.materialize();
-
-/**
  * Store a holo. `kernel` is a stored kernel's root κ; `entries` (by default the kernel's own, each started from a
  * channel holding its index) is [{ name, should_panic, arguments }] with `arguments` a model-eval List (List Cell),
  * every entry started by `Rule.start kernel [0 .. n)`, its lanes' registers read from its own `arguments` (as many
  * channels for every entry) and then the `requestChannels` channels each request adds; `data` a channel manifest's κ
  * or null; `backends` the opened backends (width.mjs) the holo was checked on; `guest` the profile it was compiled for
- * ({ target, ... }, e.g. the target tuple and its features). Gives (a promise of) the holo's κ.
+ * ({ target, ... }, e.g. the target tuple and its features). Gives the holo's κ.
  */
-export async function storeHolo(store, { kernel, entries = null, requestChannels = 0, data = null, backends, guest }) {
+export function storeHolo(store, { kernel, entries = null, requestChannels = 0, data = null, backends, guest }) {
   if (!guest?.target) throw new Error("a holo names the guest profile it was compiled for: { target, ... }");
   if (!Array.isArray(backends)) throw new Error("a holo names the backends it was checked on");
   if (data !== null) checkHeld(store, data, "data channel manifest");
-  const opened = openKernel(store, kernel);
+  const opened = openStored(store, kernel);
   const given = entries ?? opened.entries.map(({ name, index, should_panic }) => ({ name, should_panic, arguments: list([list([wordCell(index)])]) }));
   const names = new Set(given.map((e) => e.name));
   if (names.size !== given.length) throw new Error("a holo's entries are named once each");
@@ -103,8 +93,8 @@ export async function storeHolo(store, { kernel, entries = null, requestChannels
   const own = new Set(table.map((e) => e.arguments.length));
   if (own.size > 1) throw new Error(`a holo's entries start from as many channels each, not ${[...own].join(" and ")}`);
   const sources = (table[0]?.arguments.length ?? 0) + requestChannels;
-  // Every entry starts the same kernel from the same channels, so their rule is one object.
-  const rule = storeRule(store, RULE("start", await kernelValue(opened), list(Array.from({ length: sources }, (_, i) => nat(i)))));
+  // Every entry starts the same kernel from the same channels, so their rule is one object, naming the kernel by κ.
+  const { rule } = storeRule(store, RULE("start", opened, list(Array.from({ length: sources }, (_, i) => nat(i)))));
   for (const e of table) e.rule = rule;
   return putJson(store, {
     schema: HOLO_SCHEMA,
@@ -119,14 +109,14 @@ export async function storeHolo(store, { kernel, entries = null, requestChannels
  * Open the holo `label`: the holo, its entries table, its targets, its kernel's root and its data's manifest are
  * checked against their κ; nothing else is read until asked. Gives { label, holo, kernel (kernel-store.mjs
  * openKernel), entries ([{ name, should_panic, rule, arguments }], κ only), requestChannels, entry(name), targets,
- * rule(name) (the entry's rule, read and checked), arguments(name) (its channels, read and checked), data() (the
- * data's columns) }.
+ * rule(name) (the entry's rule, read and checked, over the opened kernel), arguments(name) (its channels, read and
+ * checked), data() (the data's columns) }.
  */
 export function openHolo(store, label) {
   const holo = readJson(store, label, HOLO_SCHEMA);
   const { entries, requestChannels } = readJson(store, holo.entries, ENTRIES_SCHEMA);
   const targets = readJson(store, holo.targets, TARGETS_SCHEMA);
-  const kernel = openKernel(store, holo.kernel);
+  const kernel = openStored(store, holo.kernel);
   if (holo.data !== null) checkHeld(store, holo.data, "data channel manifest");
   const entry = (name) => {
     const found = entries.find((e) => e.name === name);
@@ -141,7 +131,7 @@ export function openHolo(store, label) {
     requestChannels,
     entry,
     targets,
-    rule: (name) => unshred(laneTypes().rule, getChannels(store, entry(name).rule), 1)[0],
+    rule: (name) => openRule(store, entry(name).rule, [holo.kernel]).rule,
     arguments: (name) => readChannels(store, entry(name).arguments),
     data: () => (holo.data === null ? null : getChannels(store, holo.data)),
   };
@@ -200,15 +190,23 @@ export async function openComputation(store, label, { backends, reference = null
   const entry = holo.entry(computation.entry);
   const effects = request.effects === null ? {} : readJson(store, request.effects, EFFECTS_SCHEMA);
 
-  const kernel = await kernelValue(holo.kernel);
+  // The executor is given the opened stored kernel, which loads each function when a lane first reaches it; the
+  // plans name it by its root.
+  const kernel = holo.kernel;
   const steps = {
+    start: { rule: entry.rule, kernels: [holo.holo.kernel] },
     fold: storeRule(store, RULE("foldN", nat(slice), kernel, nat(LANES))),
     resume: storeRule(store, RULE("resume", nat(LANES), nat(REPLIES))),
     settle: storeRule(store, RULE("settle", nat(LANES))),
   };
   // The host's answers to waiting lanes, opened when a lane first waits.
   let imports = null;
-  const host = () => (imports ??= openImports(holo.kernel.host, kernel, effectsOf(effects)));
+  let statics = null;
+  const host = async () => {
+    // The imports read only the kernel's statics (what an argument may point into).
+    statics ??= record({ statics: list(await Promise.all(Array.from({ length: kernel.counts.statics }, (_, i) => kernel.static(i)))) });
+    return (imports ??= openImports(kernel.host, statics, effectsOf(effects)));
+  };
 
   const plans = [];
   const step = async (rule, named) => {
@@ -219,17 +217,18 @@ export async function openComputation(store, label, { backends, reference = null
   };
   const cellsOf = (named) => items(items(readChannels(store, named))[0]);
 
-  let [lanes] = await step(entry.rule, [...entry.arguments, ...request.channels]);
+  let [lanes] = await step(steps.start, [...entry.arguments, ...request.channels]);
   let settled;
   for (;;) {
     [lanes] = await step(steps.fold, [lanes]);
     const cells = cellsOf([lanes]);
     const waiting = cells.map((cell) => cell.c === LANE && cell.a[0].fields.status.c === WAITING);
     if (waiting.some(Boolean)) {
+      const answerer = await host();
       const replies = cells.map((cell, i) => {
         if (!waiting[i]) return IGNORED;
         const [operation, args] = cell.a[0].fields.status.a;
-        const reply = host().answer(operation, items(args), cell.a[0], i);
+        const reply = answerer.answer(operation, items(args), cell.a[0], i);
         return reply?.outcome ? ctor("Rule::Cell.outcome", reply.outcome) : okCell(reply);
       });
       [lanes] = await step(steps.resume, [lanes, ...storeChannels(store, list([list(replies)]))]);

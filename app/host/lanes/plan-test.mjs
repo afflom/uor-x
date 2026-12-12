@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { folderStore } from "../verdant.mjs";
 import { answerPlan, openPlan, readChannels, storePlan, withPlans } from "./plan.mjs";
 import { openReference } from "./reference.mjs";
-import { ctor, list, nat, record } from "./value.mjs";
+import { ctor, list, nat, record, valueKappa } from "./value.mjs";
 import { closeBackends, openBackends } from "./width.mjs";
 
 const R = (name, ...a) => ctor(`Rule::${name}`, ...a);
@@ -51,7 +51,8 @@ const check = (holds, what) => {
 try {
   const label = storePlan(store, rule, channels);
   const back = openPlan(store, label);
-  check(JSON.stringify(back.rule, (k, v) => (typeof v === "bigint" ? `${v}` : v)) === JSON.stringify(rule, (k, v) => (typeof v === "bigint" ? `${v}` : v)), "the rule reads back from its κ");
+  check(valueKappa(await back.value()) === valueKappa(rule), "the rule reads back from its κ");
+  check(back.plan.kernels.length === 1 && back.rule.a[1].a[0].a[0].a[0] === back.rule.a[1].a[0].a[1].a[0].a[1] && typeof back.rule.a[1].a[0].a[0].a[0].function === "function", "the plan names its kernel by root, and the rule's kernels resolve to one opened kernel");
   const expected = await reference.run(rule, channels);
   for (const backend of backends) {
     const fresh = folderStore(mkdtempSync(join(tmpdir(), `lanes-plan-${backend.name}-`)));

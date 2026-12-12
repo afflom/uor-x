@@ -1,9 +1,10 @@
 // Plans: a guest names a rule by κ, and the host runs it at its own width (docs/completeness.md W3).
 //
-// A guest never runs a wide rule itself. It answers a plan: the κ of a rule (a value of UorXLanes Rule::Rule) and the
-// κ of each channel it runs on (a list of Rule::Cell). The host runs the plan with the executor (lanes/execute.mjs) on
-// its widest backend and gives back the κ of each output channel. This is prism-code's WebGPU bridge (src/webgpu.mjs,
-// "a guest never calls the GPU; it answers a plan") made general: any backend, any width.
+// A guest never runs a wide rule itself. It answers a plan: the κ of a rule (a value of UorXLanes Rule::Rule), the
+// roots of the stored kernels it runs (below) and the κ of each channel it runs on (a list of Rule::Cell). The host
+// runs the plan with the executor (lanes/execute.mjs) on its widest backend and gives back the κ of each output
+// channel. This is prism-code's WebGPU bridge (src/webgpu.mjs, "a guest never calls the GPU; it answers a plan") made
+// general: any backend, any width.
 //
 // Rules and channels are stored in the one content form (host/blocks/shred.mjs: a value as columns, its κ the channel
 // manifest's), so a plan's operands are channels a host lays into its arenas without decoding, and nothing about a
@@ -21,9 +22,11 @@ import { getChannels, putChannels } from "../blocks/content.mjs";
 import { shred, unshred } from "../blocks/shred.mjs";
 import { execute } from "./execute.mjs";
 import { laneTypes } from "./types.mjs";
-import { items, list } from "./value.mjs";
+import { openKernel, putKernel } from "./kernel-store.mjs";
+import { items, list, nat, record } from "./value.mjs";
+import { fold } from "./walk.mjs";
 
-export const PLAN_SCHEMA = "uor-x/lanes-plan/2";
+export const PLAN_SCHEMA = "uor-x/lanes-plan/3";
 export const ANSWER_SCHEMA = "uor-x/lanes-answer/2";
 
 const encoder = new TextEncoder();
@@ -49,21 +52,107 @@ export function readChannels(store, named) {
   return list(named.map(({ kappa: label, cells }) => list(unshred(laneTypes().cell, getChannels(store, label), cells))));
 }
 
-/** Store a rule (a model-eval Rule::Rule) in the one content form; give its κ. */
-export const storeRule = (store, rule) => putChannels(store, shred(laneTypes().rule, [rule]));
+// A plan's rule names its kernels by κ and holds none. Each `Rule::Kernel` in a stored rule (the kernel of a
+// `Rule.start` or a `Rule.foldN`) is a reference: a kernel of no functions and no statics whose `entry` is an index
+// into the plan's `kernels`, the roots of stored kernels (kernel-store.mjs). So a rule over a package of any size is a
+// few columns, the same rule over the same kernel is one object in every plan, and a host resolves the references
+// when the rule runs: the executor is given the opened stored kernel, which loads a function when a lane first
+// reaches it, and the reference, which takes the kernel as one value, its materialized value.
+const KERNEL_AT = { "Rule::Rule.start": 0, "Rule::Rule.foldN": 1 };
+const RULES = "Rule::Rule.";
+const kernelRef = (index) => record({ entry: nat(index), functions: list([]), statics: list([]) });
+// What a kernel given as a value is stored with: it is a kernel only, with no entries, imports or coverage.
+const BARE = { entries: [], host: {}, coverage: {} };
 
-/** Store the plan of a rule already stored as `ruleKappa` on channels already stored as `named` ([{ kappa, cells }]). */
-export const putPlan = (store, ruleKappa, named) => store.put(json({ schema: PLAN_SCHEMA, rule: ruleKappa, channels: named }));
+/** `rule` with each kernel in it replaced by `replace(kernel)`, walked with its own stack (walk.mjs). */
+function mapKernels(rule, replace) {
+  return fold(rule, (node) => {
+    if (node?.slot !== undefined) return { value: replace(node.slot) };
+    if (typeof node?.c !== "string" || !node.c.startsWith(RULES)) return { value: node };
+    const at = KERNEL_AT[node.c];
+    return { parts: node.a.map((part, i) => (i === at ? { slot: part } : part)), make: (a) => ({ c: node.c, a }) };
+  });
+}
+
+// Each store's opened kernels by root, so every plan over one kernel shares one opened kernel (whose functions are
+// loaded once) and one materialized value (whose packed bytes the reference keeps).
+const openedKernels = new WeakMap();
+const rootsOf = new WeakMap();
+const values = new WeakMap();
+
+/** The kernel `store` holds under the root `root`, opened once per store (kernel-store.mjs openKernel). */
+export function openStored(store, root) {
+  if (!openedKernels.has(store)) openedKernels.set(store, new Map());
+  const opened = openedKernels.get(store);
+  if (!opened.has(root)) {
+    const kernel = openKernel(store, root);
+    rootsOf.set(kernel, root);
+    opened.set(root, kernel);
+  }
+  return opened.get(root);
+}
+
+/** An opened kernel's whole value, materialized once. */
+const valueOf = (opened) => {
+  if (!values.has(opened)) values.set(opened, opened.materialize());
+  return values.get(opened);
+};
+
+/**
+ * Store a rule (a model-eval Rule::Rule whose kernels are kernel values or kernels opened with `openStored`) in the
+ * one content form, each kernel stored (a value with putKernel) and named by its root. Gives { rule, kernels }: the
+ * stored rule's κ and the kernels' roots its references index.
+ */
+export function storeRule(store, rule) {
+  const kernels = [];
+  const indexOf = new Map();
+  const linked = mapKernels(rule, (kernel) => {
+    if (!indexOf.has(kernel)) {
+      indexOf.set(kernel, kernels.length);
+      kernels.push(rootsOf.get(kernel) ?? putKernel(store, kernel, BARE));
+    }
+    return kernelRef(indexOf.get(kernel));
+  });
+  return { rule: putChannels(store, shred(laneTypes().rule, [linked])), kernels };
+}
+
+/** Store the plan of a rule stored as `stored` ({ rule, kernels }, storeRule) on channels stored as `named`. */
+export const putPlan = (store, { rule, kernels }, named) => store.put(json({ schema: PLAN_SCHEMA, rule, kernels, channels: named }));
 
 /** Store a rule and its channels; give the plan's κ. */
 export const storePlan = (store, rule, channels) => putPlan(store, storeRule(store, rule), storeChannels(store, channels));
 
-/** Read the plan `label` back: its rule and its channels, every column checked against its κ. */
+/**
+ * Read the stored rule `ruleKappa` back with its kernel references resolved to `kernels` (roots): every column
+ * checked against its κ, each kernel opened (openStored), nothing of a kernel read until it runs. Gives { rule,
+ * value() }: the rule over the opened kernels, for the executor, and a promise of it over their values, for the
+ * reference.
+ */
+export function openRule(store, ruleKappa, kernels) {
+  const [linked] = unshred(laneTypes().rule, getChannels(store, ruleKappa), 1);
+  const opened = kernels.map((root) => openStored(store, root));
+  const resolve = (pick) => mapKernels(linked, (ref) => {
+    const index = Number(ref.fields.entry);
+    if (!(index < opened.length) || items(ref.fields.functions).length || items(ref.fields.statics).length) {
+      throw new Error(`the rule ${ruleKappa} holds a kernel that is not a reference to one of its ${opened.length} kernels`);
+    }
+    return pick(index);
+  });
+  return {
+    rule: resolve((i) => opened[i]),
+    value: async () => {
+      const whole = await Promise.all(opened.map(valueOf));
+      return resolve((i) => whole[i]);
+    },
+  };
+}
+
+/** Read the plan `label` back: its rule (openRule) and its channels, every column checked against its κ. */
 export function openPlan(store, label) {
   const plan = JSON.parse(decoder.decode(read(store, label, "the plan")));
   if (plan.schema !== PLAN_SCHEMA) throw new Error(`${label} is not a ${PLAN_SCHEMA}`);
-  const [rule] = unshred(laneTypes().rule, getChannels(store, plan.rule), 1);
-  return { plan, rule, channels: readChannels(store, plan.channels) };
+  const { rule, value } = openRule(store, plan.rule, plan.kernels);
+  return { plan, rule, value, channels: readChannels(store, plan.channels) };
 }
 
 /** Whether two answers' channels are the same content, channel by channel. */
@@ -79,7 +168,7 @@ export async function answerPlan(store, label, { backends, reference = null, pro
   const key = kappa(json({ of: ANSWER_SCHEMA, plan: label }));
   const kept = store.bound?.(key);
   if (kept) return { answer: JSON.parse(decoder.decode(read(store, kept, "the answer"))), label: kept, backend: null, checkedBy: null, verdict: "kept" };
-  const { rule, channels } = openPlan(store, label);
+  const { rule, value, channels } = openPlan(store, label);
   const refusals = [];
   for (const backend of backends) {
     let outputs;
@@ -92,7 +181,7 @@ export async function answerPlan(store, label, { backends, reference = null, pro
     const guard = proved(rule) ? null : reference;
     let verdict = "not-run";
     if (guard) {
-      verdict = sameChannels(outputs, storeChannels(store, await guard.run(rule, channels))) ? "agree" : "differ";
+      verdict = sameChannels(outputs, storeChannels(store, await guard.run(await value(), channels))) ? "agree" : "differ";
       if (verdict === "differ") throw new Error(`${backend.name} and ${guard.name} differ on plan ${label}; nothing is kept`);
     }
     const answer = { schema: ANSWER_SCHEMA, plan: label, channels: outputs };

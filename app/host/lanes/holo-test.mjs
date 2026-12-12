@@ -4,12 +4,14 @@
 // opening it again reads the kept answer. Run from app/host with LEXLEAN set (the reference and the content form read
 // the lanes snapshot):
 //
-//   BACKENDS=native,wasm-simd128 node lanes/holo-test.mjs [LOWERED.ndjson ...]
+//   BACKENDS=native,wasm-simd128 node lanes/holo-test.mjs [LOWERED.ndjson REQUEST.json EXPECTED.json ...]
 //
 // Two packages built here (stored with kernel-store.mjs putKernel) always run. Each LOWERED is uorx-lower's
-// `--functions` lines for a compiled package (rust/intake), stored with storeKernel; its entries run with an empty
-// request, or only those named in ENTRIES (comma-separated).
-import { mkdtempSync } from "node:fs";
+// `--functions` lines for a compiled package (rust/intake), stored with storeKernel; each of its entries (or only
+// those named in ENTRIES, comma-separated) runs as a computation with REQUEST (rust/intake/tests/lanes.mjs's request)
+// as what the host answers its imports from, and its outcome, detail, stdout, stderr and end must be the ones
+// EXPECTED gives (what rust/intake/tests/lanes.mjs printed for the same LOWERED and REQUEST at width 1).
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { canonicalJson } from "prism-code";
@@ -66,7 +68,7 @@ const REQUEST = Array.from({ length: 37 }, (_, i) => i * 3 + 1);
 // The sweeps per round: the answer is the same object at each.
 const SLICES = (process.env.SLICES ?? "1,4096").split(",").map(Number);
 // The guest profile the packages are compiled for (rust/intake/tests/packages.rs TARGET and RUSTFLAGS).
-const GUEST = { target: "wasm32-wasip1", features: ["simd128", "exception-handling"], panic: "unwind" };
+const GUEST = { target: "wasm32-wasip1", features: ["simd128", "exception-handling", "tail-call"], panic: "unwind" };
 
 const show = (v) => JSON.stringify(v, (k, x) => (typeof x === "bigint" ? x.toString() : x));
 const freshStore = (name) => folderStore(mkdtempSync(join(tmpdir(), `lanes-holo-${name}-`)));
@@ -88,6 +90,8 @@ const watched = (store, altered = new Set()) => {
   const read = new Set();
   return { ...store, read, get: (label) => (read.add(label), altered.has(label) ? new TextEncoder().encode("{}") : store.get(label)) };
 };
+// How much of a refusal's message a failed check shows (an executor's message may print a whole program).
+const ERROR_SHOWN = 300;
 const outcomeOf = (cell) => cell.a[0].c.slice("Rule::Outcome.".length);
 
 const reference = await openReference({ verdant: false });
@@ -107,7 +111,13 @@ async function computeEverywhere(what, build, entry, options) {
       const holo = await build(store, backends);
       const label = storeComputation(store, holo, entry, options);
       const started = Date.now();
-      const first = await openComputation(store, label, { backends: [backend], reference, slice });
+      let first;
+      try {
+        first = await openComputation(store, label, { backends: [backend], reference, slice });
+      } catch (error) {
+        check(false, `${what} on ${backend.name}, slice ${slice}: ${error.message.slice(0, ERROR_SHOWN)}`);
+        continue;
+      }
       const ms = Date.now() - started;
       const steps = first.plans.filter((p) => p.verdict !== "kept");
       check(first.verdict === "computed" && steps.length > 0 && steps.every((p) => p.backend === backend.name && p.verdict === "agree"), `${what} on ${backend.name}, slice ${slice}: every one of ${first.plans.length} steps ran on ${backend.name} and agreed with the reference (${ms} ms)`);
@@ -115,7 +125,7 @@ async function computeEverywhere(what, build, entry, options) {
       check(again.verdict === "kept" && again.label === first.label && again.plans.length === 0, `${what} on ${backend.name}, slice ${slice}: opening it again reads the kept answer`);
       answers.push({ backend: backend.name, slice, store, label, answer: first });
     }
-  check(answers.length > 0 && answers.every((a) => a.answer.label === answers[0].answer.label && a.label === answers[0].label), `${what}: the computation and its answer are one κ on every backend and slice`);
+  check(answers.length === backends.length * SLICES.length && answers.every((a) => a.answer.label === answers[0].answer.label && a.label === answers[0].label), `${what}: the computation and its answer are one κ on every backend and slice`);
   return answers;
 }
 
@@ -144,7 +154,8 @@ try {
   const parts = [label, holo.holo.entries, holo.holo.targets, ...kernelParts, holo.holo.data];
   check(read.length === new Set(parts).size && parts.every((p) => read.includes(p)), "opening reads the holo, its entries and targets, the kernel's root and tables, and the data manifest, and nothing else");
   check(holo.entries.map((e) => e.name).join() === NAMES.join() && new Set(holo.entries.map((e) => e.rule)).size === 1, "the entries are the kernel's, every one started by one rule object");
-  check(show(holo.rule("cube")) === show(RULE("start", packageA, nats([0]))), "an entry's rule, read when asked, starts the kernel");
+  const started = holo.rule("cube");
+  check(started.c === "Rule::Rule.start" && started.a[0] === holo.kernel && show(started.a[1]) === show(nats([0])), "an entry's rule, read when asked, starts the opened kernel");
   check(show(holo.arguments("cube")) === show(list([list([ok(1)])])), "an entry's own channel holds its index");
   check(valueKappa(await holo.kernel.materialize()) === valueKappa(packageA), "the kernel reads back from its root");
   check(holo.data().elements.count === REQUEST.length, "the data reads back from its manifest");
@@ -172,22 +183,34 @@ try {
   const [b] = await computeEverywhere("package B, squares of the request", buildB, "squares", request);
   const expectedB = await reference.run(RULE("compose", RULE("start", packageB, nats([0])), RULE("compose", RULE("foldN", nat(REQUEST.length), packageB, nat(0)), RULE("settle", nat(0)))), request.channels);
   check(show(readChannels(b.store, b.answer.answer.channels)) === show(expectedB) && show(items(items(expectedB)[0])) === show(REQUEST.map((x) => ok(x * x))), "package B: the answer is the request squared, as the reference's whole run gives it");
+  const holoB = openHolo(b.store, JSON.parse(new TextDecoder().decode(b.store.get(b.label))).holo);
+  check(holoB.entries[0].rule === holo.entries[0].rule, "an entry's stored rule names its kernel by reference: package A's and B's start rules are one object");
   const other = storeComputation(b.store, await buildB(b.store, backends), "squares", { channels: list([list(REQUEST.slice(1).map(ok))]) });
   check(other !== b.label, "package B: another request is another computation");
 
-  // ---- Compiled packages: each entry run with the request every width-1 run is given (rust/intake/tests/packages.rs).
+  // ---- Compiled packages, each entry's answer the width-1 run's.
   const only = process.env.ENTRIES ? new Set(process.env.ENTRIES.split(",")) : null;
-  for (const lowered of process.argv.slice(2)) {
+  const given = process.argv.slice(2);
+  const PER_PACKAGE = ["lowered", "request", "expected"].length;
+  if (given.length % PER_PACKAGE) throw new Error("each compiled package is given as LOWERED.ndjson REQUEST.json EXPECTED.json");
+  for (let at = 0; at < given.length; at += PER_PACKAGE) {
+    const [lowered, requestPath, expectedPath] = given.slice(at, at + PER_PACKAGE);
+    const effects = JSON.parse(readFileSync(requestPath, "utf8"));
+    const expected = new Map(JSON.parse(readFileSync(expectedPath, "utf8")).entries.map((e) => [e.name, e]));
     const build = async (s, checked) => storeHolo(s, { kernel: await storeKernel(s, lowered), backends: checked, guest: GUEST });
     const listing = freshStore("lowered");
     const entries = openHolo(listing, await build(listing, backends)).entries.filter((e) => !only || only.has(e.name));
     for (const entry of entries) {
-      const effects = { args: [entry.name], env: [], clock: { realtime: "0", monotonic: "0" }, utc_offset: 0, seed: "" };
       const [first] = await computeEverywhere(entry.name, build, entry.name, { effects });
+      if (!first) continue;
       const [cell] = items(items(readChannels(first.store, first.answer.answer.channels))[0]);
-      const stdout = new TextDecoder().decode(first.store.get(first.answer.answer.lanes[0].stdout));
-      const outcome = outcomeOf(cell);
-      check(entry.should_panic ? outcome !== "ok" : outcome === "ok", `${entry.name}: ${outcome}${entry.should_panic ? " (should panic)" : ""}${stdout ? `, wrote ${JSON.stringify(stdout)}` : ""}`);
+      const [lane] = first.answer.answer.lanes;
+      const bytesOf = (label) => Array.from(first.store.get(label));
+      const got = { outcome: outcomeOf(cell), detail: show(cell.a[0].a[0]), stdout: bytesOf(lane.stdout), stderr: bytesOf(lane.stderr), ended: lane.ended };
+      const want = expected.get(entry.name);
+      const same = want && Object.keys(got).every((k) => canonicalJson(got[k]) === canonicalJson(want[k]));
+      const wrote = got.stdout.length ? `, wrote ${JSON.stringify(new TextDecoder().decode(Uint8Array.from(got.stdout)))}` : "";
+      check(same, `${entry.name}: ${got.outcome}${entry.should_panic ? " (should panic)" : ""}${wrote}, as the width-1 run gives`);
     }
   }
 } finally {
