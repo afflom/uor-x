@@ -195,7 +195,7 @@ async function openOnDevice(gpu) {
       buffers: sizes.length,
       outputs: k.shape.bindings.filter((b) => b.access === "read_write").length,
       emptyBuffers: sizes.filter((s) => s === 0).length,
-      largestBuffer: Math.max(...sizes),
+      largestBuffer: sizes.reduce((most, size) => Math.max(most, size), 0),
       bufferLimit: limits.maxStorageBufferBindingSize,
       invocations,
       workgroupSize: k.shape.workgroupSize,
@@ -233,7 +233,8 @@ async function openOnDevice(gpu) {
 
   // The probe and every later run go through dispatches recorded, then encoded with one params buffer.
   async function execute(dispatches, copies = []) {
-    const stride = Math.max(...dispatches.map((d) => d.params.length * WORD_BYTES), WORD_BYTES);
+    // A fold, not a spread: a run at a small take records a dispatch per strip, past any call's argument count.
+    const stride = dispatches.reduce((most, d) => Math.max(most, d.params.length * WORD_BYTES), WORD_BYTES);
     const aligned = Math.ceil(stride / limits.minStorageBufferOffsetAlignment) * limits.minStorageBufferOffsetAlignment;
     const params = new Uint32Array(Math.max(1, (dispatches.length * aligned) / WORD_BYTES));
     dispatches.forEach((d, n) => params.set(d.params, (n * aligned) / WORD_BYTES));
