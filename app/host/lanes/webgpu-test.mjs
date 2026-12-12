@@ -478,7 +478,7 @@ const everyOp = (t) => [
 ];
 
 const cases = [];
-const add = (label, rule, values, { takes = TAKES, expect = null } = {}) => cases.push({ label, rule, operands: operandsOf(rule, values), takes, expect });
+const add = (label, rule, values, { takes = TAKES, expect = null, storage } = {}) => cases.push({ label, rule, operands: operandsOf(rule, values), takes, expect, storage });
 
 for (const t of [BOOL, U1, I7, U12, I12, I32, I64, U65, I130, F32, F64, F13, F40, F70]) {
   const n = 70;
@@ -602,13 +602,30 @@ for (const [t, ops] of [
   add(`a table of ${COUNT} candidates`, ruleOf([["a", U32], ["s", U32]], [assign("t", U32, { table: { selector: read("s"), candidates } })]), { a, s }, { takes: [1, 3, null], expect: { t: want } });
 }
 
-// A constant wider than WGSL's array constructor takes (2047 elements): an integer of one word more. (Arithmetic on
-// a type this wide compiles slowly on SwiftShader, loops or not, so the constant is stored as it is.)
+// Arithmetic on integers wider than WGSL's array constructor takes (2047 elements), held in scratch storage: a sum
+// with a constant of that width, a difference, a product, an exclusive or and an order, computed here in BigInt.
 {
-  const WIDE = int(2047 * 32 + 1, false);
-  const constant = allOnes(N(elementBits(WIDE))) / 3n;
-  const a = valuesOf(WIDE, 3, 8);
-  add("a constant past the array constructor's elements", ruleOf([["a", WIDE]], [assign("c", WIDE, { constant: { type: WIDE, value: constant } })]), { a }, { takes: [1, null], expect: { c: a.map(() => constant) } });
+  const WIDE = int(2048 * 32 + 1, false);
+  const bits = N(elementBits(WIDE));
+  const constant = allOnes(bits) / 3n;
+  const a = [...valuesOf(WIDE, 3, 8), allOnes(bits), 0n];
+  const b = [...valuesOf(WIDE, 3, 9), 1n, allOnes(bits)];
+  const k = { constant: { type: WIDE, value: constant } };
+  const body = [
+    assign("sum", WIDE, bin("add", WIDE, read("a"), k)),
+    assign("diff", WIDE, bin("sub", WIDE, read("a"), read("b"))),
+    assign("prod", WIDE, bin("mul", WIDE, read("a"), read("b"))),
+    assign("xor", WIDE, bin("xor", WIDE, read("a"), read("b"))),
+    assign("lt", BOOL, bin("lt", WIDE, read("a"), read("b"))),
+  ];
+  const expect = {
+    sum: a.map((x) => wrapBits(bits, x + constant)),
+    diff: a.map((x, j) => wrapBits(bits, x + pow2(bits) - b[j])),
+    prod: a.map((x, j) => wrapBits(bits, x * b[j])),
+    xor: a.map((x, j) => x ^ b[j]),
+    lt: a.map((x, j) => truth(x < b[j])),
+  };
+  add(`arithmetic on ${key(WIDE)}, past the array constructor's elements`, ruleOf([["a", WIDE], ["b", WIDE]], body), { a, b }, { takes: [2, null], expect });
 }
 
 // Hand-checked corner values.
@@ -708,6 +725,11 @@ for (const [t, ops] of [
   add("hand-checked corners", ruleOf([["x", F32], ["y", F32], ["p", I7], ["q", I7], ["g", U12], ["d", F64], ["e", F64], ["c", F64]], body), values, { expect });
 }
 
+// The op sweep again with every value held in scratch storage (wgsl.mjs Module), as only values past the WGSL
+// spec's limits otherwise are: the same printer's other way, held to the same oracle.
+for (const c of cases.filter((c) => c.label.startsWith("every op on ") || c.label.startsWith("reduce and scan") || ["wide-exponent conversions", "narrow words, conversions, lanes, tables, index maps", "hand-checked corners"].includes(c.label)))
+  cases.push({ ...c, label: `${c.label}, in scratch`, takes: [3, null], storage: "all" });
+
 // ---- Run. ----
 const started = Date.now();
 {
@@ -728,7 +750,7 @@ try {
     let runs = 0;
     try {
       for (const take of c.takes) {
-        const out = await gpu.run(c.rule, c.operands, take ? { take: (n) => Math.min(n, take) } : {});
+        const out = await gpu.run(c.rule, c.operands, { ...(take ? { take: (n) => Math.min(n, take) } : {}), storage: c.storage });
         for (const v of out.verdicts) assert.equal(v.verdict, "agree", `${v.column} at take ${take ?? "default"}: ${v.verdict}`);
         if (first === null) first = out;
         else for (const column of c.rule.outputs) assert.deepEqual(out.get(column), first.get(column), `${column} differs between takes`);

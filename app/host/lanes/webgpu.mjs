@@ -233,7 +233,7 @@ async function openOnDevice(gpu) {
     if (!planAdmitted(facts)) throw new Error(`webgpu: the plan for kernel ${k.kernel} breaks a rule of model/webgpu-bridge: ${JSON.stringify(facts)}`);
     return workgroups;
   };
-  const storage = (words) => {
+  const bufferOf = (words) => {
     const buffer = device.createBuffer({ size: words.byteLength, usage: S.STORAGE | S.COPY_SRC | S.COPY_DST });
     device.queue.writeBuffer(buffer, 0, words);
     return buffer;
@@ -274,7 +274,7 @@ async function openOnDevice(gpu) {
       const group = dispatches.slice(first, first + perGroup);
       const params = new Uint32Array(Math.max(1, (group.length * aligned) / WORD_BYTES));
       group.forEach((d, n) => params.set(d.params, (n * aligned) / WORD_BYTES));
-      const paramBuffer = storage(params);
+      const paramBuffer = bufferOf(params);
       used.push(paramBuffer);
       const encoder = device.createCommandEncoder();
       group.forEach((d, n) => {
@@ -302,7 +302,7 @@ async function openOnDevice(gpu) {
   }
   // The subgroup probe: one invocation writing one word, outside the rule kernels' shape.
   async function dispatchOne(wgsl) {
-    const out = storage(new Uint32Array(1));
+    const out = bufferOf(new Uint32Array(1));
     const pipeline = device.createComputePipeline({ layout: "auto", compute: { module: device.createShaderModule({ code: wgsl }), entryPoint: "main" } });
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginComputePass();
@@ -319,7 +319,7 @@ async function openOnDevice(gpu) {
   const width = await readWidth(adapter, device, dispatchOne);
   const deviceTake = (n) => Math.min(n, width.lanes);
 
-  async function run(rule, operands, { take = deviceTake } = {}) {
+  async function run(rule, operands, { take = deviceTake, storage } = {}) {
     refuseStatements(rule);
     const types = checkRule(rule);
     const owned = [];
@@ -330,19 +330,27 @@ async function openOnDevice(gpu) {
       if (!bytes) throw new Error(`webgpu: no operand for ${column}`);
       if (bytes.length % elementBytes(type) !== 0) throw new RangeError(`webgpu: the operand ${column} is not whole ${typeKey(type)} elements`);
       const words = bytesToWords(type, bytes);
-      columns.set(column, { type, length: bytes.length / elementBytes(type), buffer: keep(storage(words)), words: words.length });
+      columns.set(column, { type, length: bytes.length / elementBytes(type), buffer: keep(bufferOf(words)), words: words.length });
     }
     const dispatches = [];
     const copies = [];
     const sizeOf = (buffer) => buffer.size;
-    // One phase: `count` elements, strip by strip, each strip one admitted dispatch.
-    const phase = async (wgsl, count, buffers, paramsFor) => {
+    // One phase: `count` elements, strip by strip, each strip one admitted dispatch. A kernel holding values in scratch
+    // (wgsl.mjs Module) is bound a scratch buffer after `buffers`, `frame` words an invocation: a strip whose frames
+    // pass the device's largest binding is dispatched in pieces that fit, one after another over the same buffer.
+    const phase = async ({ wgsl, frame, scratch }, count, buffers, paramsFor) => {
       const k = await kernelOf(wgsl);
-      for (const { start, count: c } of strips(count, take)) {
+      const fits = Math.floor(Math.min(limits.maxStorageBufferBindingSize, limits.maxBufferSize) / (Math.max(1, frame) * WORD_BYTES));
+      if (scratch && fits < 1) throw new RangeError(`webgpu: an invocation's scratch frame of ${frame} words is past this device's largest binding`);
+      const pieces = [...strips(count, take)].flatMap(({ start, count: c }) => [...strips(c, (r) => (scratch ? Math.min(r, fits) : r))].map((p) => ({ start: start + p.start, count: p.count })));
+      const frames = scratch ? borrow(pieces.reduce((most, p) => Math.max(most, p.count * frame), 0)) : null;
+      const bound = frames ? [...buffers, frames] : buffers;
+      for (const { start, count: c } of pieces) {
         const params = Uint32Array.from([start, c, ...paramsFor(start)]);
-        const workgroups = admit(k, c, [params.byteLength, ...buffers.map(sizeOf)]);
-        dispatches.push({ k, pipeline: pipelineOf(k, workgroups * k.shape.workgroupSize), params, buffers, workgroups });
+        const workgroups = admit(k, c, [params.byteLength, ...bound.map(sizeOf)]);
+        dispatches.push({ k, pipeline: pipelineOf(k, workgroups * k.shape.workgroupSize), params, buffers: bound, workgroups });
       }
+      if (frames) giveBack(frames);
     };
     const fresh = (words) => keep(device.createBuffer({ size: Math.max(1, words) * WORD_BYTES, usage: S.STORAGE | S.COPY_SRC | S.COPY_DST }));
     const reduce = (value, length) => (length === 0 ? 0 : Number(((value % BigInt(length)) + BigInt(length)) % BigInt(length)));
@@ -360,7 +368,7 @@ async function openOnDevice(gpu) {
     // into one buffer, read by later kernels as columns; the last stores the expression's value into `out`. A spill
     // buffer goes back once every spill in it has been read for the last time.
     const expressionPhase = async (s, n, out) => {
-      const kernels = printExpressionKernels({ plan: expressionPlan(s.expression, types), types, type: s.type, workgroupSize: width.workgroupSize, budget: await budgetOf() });
+      const kernels = printExpressionKernels({ plan: expressionPlan(s.expression, types), types, type: s.type, workgroupSize: width.workgroupSize, budget: await budgetOf(), storage });
       const lastReader = new Map();
       kernels.forEach((kernel, j) => kernel.columns.forEach((c) => lastReader.set(c, j)));
       const live = new Map();
@@ -391,7 +399,7 @@ async function openOnDevice(gpu) {
           if (p.store !== undefined) return columns.get(p.store).offset;
           return reduce(p.readAt.scale ?? p.readAt.offset, columns.get(p.readAt.column).length);
         });
-        await phase(kernel.wgsl, n, [bundle, target], () => fixed);
+        await phase(kernel, n, [bundle, target], () => fixed);
         giveBack(bundle);
         for (const c of kernel.columns) {
           if (typeof c === "string" || lastReader.get(c) !== j) continue;
@@ -419,16 +427,16 @@ async function openOnDevice(gpu) {
       const offsets = sizes.map((_, k) => sizes.slice(0, k).reduce((a, b) => a + b, 0));
       const pyramid = fresh(offsets.at(-1) * w + sizes.at(-1) * w);
       await expressionPhase(s, n, pyramid);
-      const level = printLevelKernel({ op: s.op, type: s.type, workgroupSize: width.workgroupSize, budget: await budgetOf() });
-      for (let k = 0; k + 1 < sizes.length; k++) await phase(level.wgsl, sizes[k + 1], [pyramid], () => [offsets[k], sizes[k], offsets[k + 1]]);
+      const level = printLevelKernel({ op: s.op, type: s.type, workgroupSize: width.workgroupSize, budget: await budgetOf(), storage });
+      for (let k = 0; k + 1 < sizes.length; k++) await phase(level, sizes[k + 1], [pyramid], () => [offsets[k], sizes[k], offsets[k + 1]]);
       if (kind === "reduce") {
         const out = fresh(w);
         copies.push({ after: dispatches.length, args: [pyramid, offsets.at(-1) * w * WORD_BYTES, out, 0, w * WORD_BYTES] });
         columns.set(s.column, { type: s.type, length: 1, buffer: out, words: w });
       } else {
         const out = fresh(n * w);
-        const scan = printScanKernel({ op: s.op, type: s.type, workgroupSize: width.workgroupSize, budget: await budgetOf() });
-        await phase(scan.wgsl, n, [pyramid, out], () => [sizes.length, ...offsets]);
+        const scan = printScanKernel({ op: s.op, type: s.type, workgroupSize: width.workgroupSize, budget: await budgetOf(), storage });
+        await phase(scan, n, [pyramid, out], () => [sizes.length, ...offsets]);
         columns.set(s.column, { type: s.type, length: n, buffer: out, words: Math.max(1, n * w) });
       }
     }
@@ -451,9 +459,9 @@ async function openOnDevice(gpu) {
     source: width.source,
     take: deviceTake,
     run,
-    // The page side of the Node bridge: the rule as its canonical bytes, operands and outputs as base64, and take as
-    // the answers Node's take gave for every count this run asks about.
-    async runEncoded(ruleB64, operandsB64, answers) {
+    // The page side of the Node bridge: the rule as its canonical bytes, operands and outputs as base64, take as the
+    // answers Node's take gave for every count this run asks about, and the run's `storage`.
+    async runEncoded(ruleB64, operandsB64, answers, storage) {
       const table = answers && new Map(answers);
       const take = table
         ? (n) => {
@@ -461,7 +469,7 @@ async function openOnDevice(gpu) {
             return table.get(n);
           }
         : deviceTake;
-      const outputs = await run(ruleFromBytes(fromBase64(ruleB64)), new Map(operandsB64.map(([c, b]) => [c, fromBase64(b)])), { take });
+      const outputs = await run(ruleFromBytes(fromBase64(ruleB64)), new Map(operandsB64.map(([c, b]) => [c, fromBase64(b)])), { take, storage });
       return [...outputs].map(([c, bytes]) => [c, toBase64(bytes)]);
     },
     close: async () => device.destroy(),
@@ -555,7 +563,7 @@ async function openThroughChromium() {
     return {
       ...opened,
       take: deviceTake,
-      async run(rule, operands, { take } = {}) {
+      async run(rule, operands, { take, storage } = {}) {
         refuseStatements(rule);
         checkRule(rule);
         let answers = null;
@@ -566,7 +574,7 @@ async function openThroughChromium() {
           answers = [...table];
         }
         try {
-          const out = await page.evaluate(([r, o, t]) => window.lanes.runEncoded(r, o, t), [toBase64(ruleBytes(rule)), [...operands].map(([c, b]) => [c, toBase64(b)]), answers]);
+          const out = await page.evaluate(([r, o, t, h]) => window.lanes.runEncoded(r, o, t, h), [toBase64(ruleBytes(rule)), [...operands].map(([c, b]) => [c, toBase64(b)]), answers, storage ?? null]);
           return new Map(out.map(([c, b]) => [c, fromBase64(b)]));
         } catch (error) {
           // The page's error, without Playwright's prefix.
@@ -585,7 +593,9 @@ async function openThroughChromium() {
 
 /**
  * Open the WebGPU backend: `null` when this host has no WebGPU adapter (or, in Node, no Playwright Chromium to lend
- * one). `{ guard: cpuBackend }` holds every run to that backend (`guard`).
+ * one). `{ guard: cpuBackend }` holds every run to that backend (`guard`). A run takes `{ take, storage }`: take(n)
+ * as above, and `storage: "all"` to hold every value in scratch storage rather than only those the WGSL spec's limits
+ * keep out of arrays (wgsl.mjs printExpressionKernels): the same results, printed the other way.
  */
 export async function openWebGpu({ guard: cpu = null } = {}) {
   const gpu = globalThis.navigator?.gpu;
