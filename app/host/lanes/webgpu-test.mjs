@@ -10,7 +10,7 @@
 // against the platform's IEEE arithmetic (Math.fround and doubles) before anything runs.
 import assert from "node:assert/strict";
 import { guard, openWebGpu } from "./webgpu.mjs";
-import { BITS_PER_BYTE, checkRule, columnBytes, columnValues, elementBits, elementBytes, leftSplit, typeOf, OP1, OP2, TRUTHS } from "./rule.mjs";
+import { BITS_PER_BYTE, checkRule, columnBytes, columnValues, elementBits, elementBytes, expressionNodes, leftSplit, OP1, OP2, TRUTHS } from "./rule.mjs";
 
 const TAKES = [1, 2, 3, 7, 64, 1000, null];
 
@@ -324,16 +324,20 @@ function convertWord(source, target, x) {
 }
 const unaryWord = (op, t, target, x) => (op === "convert" ? convertWord(t, target, x) : op === "bitcast" ? wrapBits(bitsOf(target), x) : wordUnary(op, t, x));
 
-// Expressions and statements, as rule.mjs describes them.
-function evaluate(expr, types, columns, i) {
-  const [kind] = Object.keys(expr);
-  const e = expr[kind];
-  const t = typeOf(expr, types);
-  const at = (x) => evaluate(x, types, columns, i);
+// Expressions and statements, as rule.mjs describes them. An expression is its node list (rule.mjs expressionNodes,
+// operands first), evaluated in order, so it may nest to any depth.
+function evaluate(nodes, columns, i) {
+  const values = [];
+  for (const { kind, e, operands } of nodes) values.push(evaluateNode(kind, e, columns, i, operands.map((k) => values[k])));
+  return values.at(-1);
+}
+// One node, given its operands' values.
+function evaluateNode(kind, e, columns, i, operands) {
+  const [x, y, z] = operands;
   switch (kind) {
-    case "constant": return wrapBits(bitsOf(t), N(e.value));
+    case "constant": return wrapBits(bitsOf(e.type), N(e.value));
     // The index wrapped to an integer type, a boolean's low bit, rounded to a float format (as wasm.mjs reads lane).
-    case "lane": return t.float ? fOfNat(...em(t), N(i)) : wrapBits(bitsOf(t), N(i));
+    case "lane": return e.type.float ? fOfNat(...em(e.type), N(i)) : wrapBits(bitsOf(e.type), N(i));
     // The index modulo the column's length; an empty column reads zero.
     case "read": { const c = columns.get(e.column); return c.length ? c[i % c.length] : 0n; }
     case "readAt": {
@@ -347,10 +351,11 @@ function evaluate(expr, types, columns, i) {
       const { scale, offset } = e.map.affine ?? { scale: 1n, offset: e.map.rotate.by };
       return c[Number((((N(scale) * N(i) + N(offset)) % n) + n) % n)];
     }
-    case "unary": return unaryWord(e.op, e.type, e.target, at(e.arg));
-    case "binary": return wordBinary(e.op, e.type, at(e.left), at(e.right));
-    case "ternary": return e.op === "fma" ? wordFma(e.type, at(e.a), at(e.b), at(e.c)) : at(e.a) !== 0n ? at(e.b) : at(e.c);
-    case "table": { const k = at(e.selector); return k < N(e.candidates.length) ? at(e.candidates[Number(k)]) : 0n; }
+    case "unary": return unaryWord(e.op, e.type, e.target, x);
+    case "binary": return wordBinary(e.op, e.type, x, y);
+    case "ternary": return e.op === "fma" ? wordFma(e.type, x, y, z) : x !== 0n ? y : z;
+    // The selector, then the candidates.
+    case "table": return x < N(operands.length - 1) ? operands[Number(x) + 1] : 0n;
   }
   throw new Error(`oracle: no expression ${kind}`);
 }
@@ -363,7 +368,8 @@ const oracle = {
       const [kind] = Object.keys(statement);
       const s = statement[kind];
       const n = columns.get(s.length.of).length;
-      const values = Array.from({ length: n }, (_, i) => evaluate(s.expression, types, columns, i));
+      const nodes = expressionNodes(s.expression);
+      const values = Array.from({ length: n }, (_, i) => evaluate(nodes, columns, i));
       if (kind === "assign") {
         columns.set(s.column, values);
         continue;
@@ -568,6 +574,16 @@ for (const [t, ops] of [
   const { CORPUS } = await import("./corpus.mjs");
   const { operandsFor } = await import("./identity.mjs");
   for (const c of CORPUS) cases.push({ label: `corpus: ${c.name}, n=17`, rule: c.rule, operands: operandsFor(c.rule, 17, c.special), takes: [1, 3, 16, null], expect: null });
+}
+
+// An expression nested 200,000 deep: a column plus one, added once a level. Its values are computed here in plain
+// BigInt arithmetic, and the run is held to the oracle as well; the takes split it into strips.
+{
+  const DEPTH = 200000;
+  let expression = read("a");
+  for (let k = 0; k < DEPTH; k++) expression = bin("add", U32, expression, { constant: { type: U32, value: 1n } });
+  const a = [0n, 1n, allOnes(32n), allOnes(32n) - N(DEPTH), ...valuesOf(U32, 3, 5)];
+  add(`${DEPTH} nested adds`, ruleOf([["a", U32]], [assign("b", U32, expression)]), { a }, { takes: [3, null], expect: { b: a.map((x) => wrapBits(32n, x + N(DEPTH))) } });
 }
 
 // Hand-checked corner values.

@@ -16,7 +16,7 @@
 // Playwright's Chromium (the full browser, whose WebGPU falls back to SwiftShader on a machine without a GPU), serves
 // this directory to it on localhost (WebGPU needs a secure context) and runs the same code in the page.
 import { checkRule, elementBits, elementBytes, strips, ruleBytes, ruleFromBytes, BITS_PER_BYTE, typeKey } from "./rule.mjs";
-import { WORD_BITS, wordsOf, printExpressionKernel, printLevelKernel, printScanKernel, SUBGROUP_PROBE } from "./wgsl.mjs";
+import { WORD_BITS, wordsOf, expressionPlan, printExpressionKernels, printLevelKernel, printScanKernel, SUBGROUP_PROBE } from "./wgsl.mjs";
 import { compare, kernelAddress, kernelShape, planAdmitted, readbackAdmitted, readbackFacts } from "prism-code/webgpu";
 
 const WORD_BYTES = WORD_BITS / BITS_PER_BYTE;
@@ -319,18 +319,46 @@ async function openOnDevice(gpu) {
     };
     const fresh = (words) => keep(device.createBuffer({ size: Math.max(1, words) * WORD_BYTES, usage: S.STORAGE | S.COPY_SRC | S.COPY_DST }));
     const reduce = (value, length) => (length === 0 ? 0 : Number(((value % BigInt(length)) + BigInt(length)) % BigInt(length)));
+    // Buffers a statement's kernels hold only while they run (bundles and spills), handed back once the last dispatch
+    // that reads one is recorded and taken again by a later kernel asking for as many words: the queue runs
+    // dispatches and copies in the order they are recorded, so a reuse never overtakes a read.
+    const spare = new Map();
+    const borrow = (words) => spare.get(Math.max(1, words))?.pop() ?? fresh(words);
+    const giveBack = (buffer) => {
+      const words = buffer.size / WORD_BYTES;
+      if (!spare.has(words)) spare.set(words, []);
+      spare.get(words).push(buffer);
+    };
+    // A statement's expression, as its kernels (wgsl.mjs printExpressionKernels): each but the last stores its node's
+    // value into a spill buffer that later kernels read as a column; the last stores the expression's into `out`.
     const expressionPhase = async (s, n, out) => {
-      const kernel = printExpressionKernel({ expression: s.expression, types, type: s.type, workgroupSize: width.workgroupSize });
-      // The columns it reads, copied one after another into a bundle before its first dispatch.
-      const bases = new Map();
-      let words = 0;
-      for (const c of kernel.columns) bases.set(c, words), (words += columns.get(c).words);
-      const bundle = fresh(words);
-      for (const c of kernel.columns) copies.push({ after: dispatches.length, args: [columns.get(c).buffer, 0, bundle, bases.get(c) * WORD_BYTES, columns.get(c).words * WORD_BYTES] });
-      const fixed = kernel.params
-        .slice(STRIP_WORDS)
-        .map((p) => (p.length !== undefined ? columns.get(p.length).length : p.base !== undefined ? bases.get(p.base) : reduce(p.readAt.scale ?? p.readAt.offset, columns.get(p.readAt.column).length)));
-      await phase(kernel.wgsl, n, [bundle, out], () => fixed);
+      const kernels = printExpressionKernels({ plan: expressionPlan(s.expression, types), types, type: s.type, workgroupSize: width.workgroupSize });
+      const lastReader = new Map();
+      kernels.forEach((kernel, j) => kernel.columns.forEach((c) => lastReader.set(c, j)));
+      for (const [j, kernel] of kernels.entries()) {
+        let target = out;
+        if (kernel.spill) {
+          const words = Math.max(1, n * wordsOf(kernel.spill.type));
+          target = borrow(words);
+          columns.set(kernel.spill, { type: kernel.spill.type, length: n, buffer: target, words });
+        }
+        // The columns it reads, copied one after another into a bundle before its first dispatch.
+        const bases = new Map();
+        let words = 0;
+        for (const c of kernel.columns) bases.set(c, words), (words += columns.get(c).words);
+        const bundle = borrow(words);
+        for (const c of kernel.columns) copies.push({ after: dispatches.length, args: [columns.get(c).buffer, 0, bundle, bases.get(c) * WORD_BYTES, columns.get(c).words * WORD_BYTES] });
+        const fixed = kernel.params
+          .slice(STRIP_WORDS)
+          .map((p) => (p.length !== undefined ? columns.get(p.length).length : p.base !== undefined ? bases.get(p.base) : reduce(p.readAt.scale ?? p.readAt.offset, columns.get(p.readAt.column).length)));
+        await phase(kernel.wgsl, n, [bundle, target], () => fixed);
+        giveBack(bundle);
+        for (const c of kernel.columns) {
+          if (typeof c === "string" || lastReader.get(c) !== j) continue;
+          giveBack(columns.get(c).buffer);
+          columns.delete(c);
+        }
+      }
     };
     for (const statement of rule.body) {
       const [kind] = Object.keys(statement);

@@ -1,8 +1,9 @@
 // The WGSL printer: a lane rule's statements as WebGPU compute kernels, printed from the rule's structure.
 //
 // Every number in the text comes from the rule (its types, constants and ops), from the word size of WGSL's u32 or
-// from the workgroup size the host read from its device. Nothing is parsed: each expression node becomes one `let` in
-// the kernel's body and each op a function printed for its type, once per module.
+// from the workgroup size the host read from its device. Nothing is parsed: each expression node becomes one `let`, in
+// a kernel of its own with the leaves it reads (printExpressionKernels), and each op a function printed for its type,
+// once per module.
 //
 // Representation. A column is a storage buffer of u32 words; an element of b bits takes ceil(b/32) words (its limbs,
 // least significant first), with every bit above b zero: the canonical bytes of rule.mjs, regrouped into words. In a
@@ -18,7 +19,7 @@
 // order, as `@group(0) @binding(i) var<storage, ...>`, sets `override invocations` to the invocations it dispatched and
 // puts the strip's first element index and element count in params. The shape is prism-code's WebGPU bridge (src/webgpu.mjs), so its
 // rules admit every plan printed here.
-import { BITS_PER_BYTE, BOOLEAN, CONVERSIONS, OP1, OP2, elementBits, typeKey, typeOf } from "./rule.mjs";
+import { BITS_PER_BYTE, BOOLEAN, CONVERSIONS, OP1, OP2, elementBits, expressionNodes, typeKey, typeOf } from "./rule.mjs";
 
 /** The bits of a WGSL u32, the unit of every buffer and limb. */
 export const WORD_BITS = 32;
@@ -984,14 +985,65 @@ const combiner = (m, op, type) => {
   return m.fn(`combine_${op}_${name(type)}`, () => `fn combine_${op}_${name(type)}(a: ${A}, b: ${A}) -> ${A} { return ${widen(m, `${fn}(a, b)`, result, type)}; }`);
 };
 
+// The fields of a node of each kind that hold its operands, in expressionNodes' order (rule.mjs OPERANDS).
+const WITH_OPERANDS = {
+  table: (e, [selector, ...candidates]) => ({ ...e, selector, candidates }),
+  unary: (e, [arg]) => ({ ...e, arg }),
+  binary: (e, [left, right]) => ({ ...e, left, right }),
+  ternary: (e, [a, b, c]) => ({ ...e, a, b, c }),
+};
+
 /**
- * The kernel computing one statement's expression at every element of a strip: element `params[0] + gid.x` of the
- * output buffer, as a word of `type`. Gives `{ wgsl, columns, params }`: the columns the host copies into the bundle, in
- * order, and what each params word holds ({start}, {count}, {length: column}, {base: column} or {readAt: {column,
- * scale | offset}}),
- * for the host to fill.
+ * An expression as the nodes its kernels print (rule.mjs expressionNodes: operands first) and each node's type. A
+ * node's type is typeOf on the node over constants of its operands' types, so typing stays rule.mjs's and the walk
+ * stays one pass over the list, however deep the expression nests.
  */
-export function printExpressionKernel({ expression, types, type, workgroupSize }) {
+export function expressionPlan(expression, types) {
+  const nodes = expressionNodes(expression);
+  const nodeTypes = [];
+  for (const { kind, e, operands } of nodes) {
+    const shallow = WITH_OPERANDS[kind] ? WITH_OPERANDS[kind](e, operands.map((k) => ({ constant: { type: nodeTypes[k], value: 0n } }))) : e;
+    nodeTypes.push(typeOf({ [kind]: shallow }, types));
+  }
+  return { nodes, types: nodeTypes };
+}
+
+/**
+ * The kernels computing one statement's expression at every element of a strip, in the order they run: one kernel for
+ * each node that has operands, printing the leaves (constants, lanes and reads) it reads and then the node, each as
+ * its own `let`; an expression that is a leaf is one kernel. A kernel's value is a spill that later kernels read as
+ * they read a column, stored at element `params[0] + gid.x` of its output buffer as a word of its node's type; the
+ * last kernel's is the expression's, stored as a word of `type`.
+ *
+ * A kernel holds one node, so its text is the node's and never grows with the expression: a WGSL compiler's time and
+ * memory grow faster than a function's length, and no device reports the length it takes, so no expression is
+ * printed as one function. Kernels of like nodes print the same text and compile once.
+ *
+ * Each kernel is `{ wgsl, columns, params, spill }`: the columns the host copies into its bundle, in order (a rule's
+ * column by name, a spill by its `spill`); what each params word holds ({start}, {count}, {length: column}, {base:
+ * column} or {readAt: {column, scale | offset}}), for the host to fill; and the spill it stores, `{ node, type }`, or
+ * null for the last.
+ */
+export function printExpressionKernels({ plan, types, type, workgroupSize }) {
+  const { nodes } = plan;
+  const isLeaf = (k) => nodes[k].operands.length === 0;
+  const root = nodes.length - 1;
+  const spills = new Map();
+  const kernels = [];
+  nodes.forEach(({ operands }, k) => {
+    if (isLeaf(k) && k !== root) return;
+    const members = [...new Set(operands.filter(isLeaf)), k];
+    const spill = k === root ? null : { node: k, type: plan.types[k] };
+    kernels.push(printNode({ plan, types, type, workgroupSize, members, spills, spill }));
+    if (spill) spills.set(k, spill);
+  });
+  return kernels;
+}
+
+// The kernel printing `members` of `plan` (leaves, then the node whose value it stores as `spill`, or as a word of
+// `type`); every other node it reads is read from its spill.
+function printNode({ plan, types, type, workgroupSize, members, spills, spill }) {
+  const { nodes, types: nodeTypes } = plan;
   const m = new Module();
   const params = [{ start: true }, { count: true }];
   const columns = [];
@@ -999,43 +1051,51 @@ export function printExpressionKernel({ expression, types, type, workgroupSize }
     params.push(word);
     return `params[${u(params.length - 1)}]`;
   };
+  const columnType = (column) => (typeof column === "string" ? types.get(column) : column.type);
   const columnLoad = (column) => {
     if (!columns.includes(column)) columns.push(column);
     const index = columns.indexOf(column);
     const length = params.findIndex((p) => p.length === column);
     const len = length >= 0 ? `params[${u(length)}]` : slot({ length: column });
-    // Every column the expression reads is in one bundle buffer, each at its base word (a params word), so a kernel
-    // binds three buffers however many columns it reads.
+    // Every column the kernel reads is in one bundle buffer, each at its base word (a params word), so a kernel binds
+    // three buffers however many columns it reads.
     const base = params.findIndex((p) => p.base === column);
     const at = base >= 0 ? `params[${u(base)}]` : slot({ base: column });
-    return { load: loader(m, "cols", wordsOf(types.get(column)), len, `col${index}`, at), len };
+    return { load: loader(m, "cols", wordsOf(columnType(column)), len, `col${index}`, at), len };
   };
   const lines = [];
-  let next = 0;
-  const bind = (t, value) => {
-    const v = `v${next++}`;
+  const bind = (v, t, value) => {
     lines.push(`  let ${v}: ${arr(wordsOf(t))} = ${value};`);
     return v;
   };
-  // Lower `expr` and give its value as a word of `as` (no narrower than its own type).
-  const operand = (expr, as) => widen(m, lower(expr), typeOf(expr, types), as);
-  const lower = (expr) => {
-    const [kind] = Object.keys(expr);
-    const e = expr[kind];
-    const t = typeOf(expr, types);
+  // Names count within the kernel, so kernels of like nodes print the same text.
+  const names = new Map(members.map((k, n) => [k, `v${n}`]));
+  // Node k's value, as a word of its own type: a node of an earlier kernel is read from its spill, once.
+  const valueOf = (k) => {
+    if (!names.has(k)) names.set(k, bind(`p${names.size - members.length}`, nodeTypes[k], `${columnLoad(spills.get(k)).load}(i)`));
+    return names.get(k);
+  };
+  // Node k's value as a word of `as` (no narrower than its own type).
+  const operand = (k, as) => widen(m, valueOf(k), nodeTypes[k], as);
+  for (const k of members) {
+    const { kind, e, operands } = nodes[k];
+    const t = nodeTypes[k];
     const W = wordsOf(t);
+    const v = names.get(k);
     switch (kind) {
       case "constant":
-        return bind(t, words(BigInt(e.value) & ((1n << BigInt(elementBits(t))) - 1n), W));
+        bind(v, t, words(BigInt(e.value) & ((1n << BigInt(elementBits(t))) - 1n), W));
+        break;
       case "lane": {
         // The element index: wrapped to an integer type, a boolean's low bit, rounded to a float format.
         const index = UNSIGNED(WORD_BITS);
-        if (t.float) return bind(t, `${conversion(m, "convert", index, t)}(${arr(1)}(i))`);
-        const T = intType(m, asInteger(t));
-        return bind(t, `${T.canon()}(${resize(m, 1, W)}(${arr(1)}(i)))`);
+        if (t.float) bind(v, t, `${conversion(m, "convert", index, t)}(${arr(1)}(i))`);
+        else bind(v, t, `${intType(m, asInteger(t)).canon()}(${resize(m, 1, W)}(${arr(1)}(i)))`);
+        break;
       }
       case "read":
-        return bind(t, `${columnLoad(e.column).load}(i)`);
+        bind(v, t, `${columnLoad(e.column).load}(i)`);
+        break;
       case "readAt": {
         const { load, len } = columnLoad(e.column);
         if (e.map.gather) {
@@ -1043,9 +1103,10 @@ export function printExpressionKernel({ expression, types, type, workgroupSize }
           // target's length; the target's loader takes it modulo again and reads zero from an empty column.
           const ix = e.map.gather.column;
           const wi = wordsOf(types.get(ix));
-          const at = bind(types.get(ix), `${columnLoad(ix).load}(i)`);
+          const at = bind(`${v}_at`, types.get(ix), `${columnLoad(ix).load}(i)`);
           const index = wi === 1 ? `${at}[0] % max(${len}, 1u)` : `${limb(m, wi).modSmall()}(${at}, max(${len}, 1u))`;
-          return bind(t, `${load}(${index})`);
+          bind(v, t, `${load}(${index})`);
+          break;
         }
         const map = e.map.affine ?? { scale: 1n, offset: e.map.rotate?.by };
         if (map.offset === undefined) throw new TypeError(`unknown index map ${JSON.stringify(Object.keys(e.map))}`);
@@ -1060,52 +1121,55 @@ fn mulmod(a: u32, b: u32, n: u32) -> u32 {
   return r;
 }`,
         );
-        return bind(t, `${limb(m, W).sel()}(${len} != 0u, ${load}(addmod(mulmod(${scale}, i % max(${len}, 1u), max(${len}, 1u)), ${offset}, max(${len}, 1u))), ${arr(W)}())`);
+        bind(v, t, `${limb(m, W).sel()}(${len} != 0u, ${load}(addmod(mulmod(${scale}, i % max(${len}, 1u), max(${len}, 1u)), ${offset}, max(${len}, 1u))), ${arr(W)}())`);
+        break;
       }
       case "unary": {
-        const arg = operand(e.arg, e.type);
-        if (CONVERSIONS.includes(e.op)) return bind(t, `${conversion(m, e.op, e.type, e.target)}(${arg})`);
-        return bind(t, `${unaryOp(m, e.op, e.type)}(${arg})`);
+        const arg = operand(operands[0], e.type);
+        bind(v, t, CONVERSIONS.includes(e.op) ? `${conversion(m, e.op, e.type, e.target)}(${arg})` : `${unaryOp(m, e.op, e.type)}(${arg})`);
+        break;
       }
       case "binary": {
-        const a = operand(e.left, e.type);
-        const b = operand(e.right, e.type);
-        return bind(t, `${binaryOp(m, e.op, e.type).fn}(${a}, ${b})`);
+        const [a, b] = operands.map((o) => operand(o, e.type));
+        bind(v, t, `${binaryOp(m, e.op, e.type).fn}(${a}, ${b})`);
+        break;
       }
       case "ternary": {
         if (e.op === "fma") {
-          const [a, b, c] = [e.a, e.b, e.c].map((x) => operand(x, e.type));
-          return bind(t, `${fmaOp(m, e.type)}(${a}, ${b}, ${c})`);
+          const [a, b, c] = operands.map((o) => operand(o, e.type));
+          bind(v, t, `${fmaOp(m, e.type)}(${a}, ${b}, ${c})`);
+          break;
         }
         if (e.op !== "select") throw new TypeError(`no Op3 ${e.op}`);
         // b where a is not zero, else c; a of any type.
-        const wa = wordsOf(typeOf(e.a, types));
-        const a = lower(e.a);
-        const b = operand(e.b, e.type);
-        const c = operand(e.c, e.type);
-        return bind(t, `${limb(m, W).sel()}(!${limb(m, wa).isZero()}(${a}), ${b}, ${c})`);
+        const [sa, sb, sc] = operands;
+        const a = valueOf(sa);
+        const [b, c] = [sb, sc].map((o) => operand(o, e.type));
+        bind(v, t, `${limb(m, W).sel()}(!${limb(m, wordsOf(nodeTypes[sa])).isZero()}(${a}), ${b}, ${c})`);
+        break;
       }
       case "table": {
         // The selector's bits as an unsigned index; out of range gives zero.
-        const selType = typeOf(e.selector, types);
-        const s = lower(e.selector);
-        const candidates = e.candidates.map((c) => operand(c, t));
-        const ws = wordsOf(selType);
+        const [selector, ...rest] = operands;
+        const s = valueOf(selector);
+        const candidates = rest.map((o) => operand(o, t));
+        const ws = wordsOf(nodeTypes[selector]);
         const high = ws > 1 ? `${limb(m, ws).isZero()}(${limb(m, ws).shr()}(${s}, WORD_BITS))` : "true";
-        const v = `v${next++}`;
         lines.push(`  var ${v}: ${arr(W)};`);
         lines.push(`  if (${high}) { switch (${s}[0]) { ${candidates.map((c, n) => `case ${u(n)}: { ${v} = ${c}; }`).join(" ")} default: {} } }`);
-        return v;
+        break;
       }
+      default:
+        throw new TypeError(`unknown expression ${kind}`);
     }
-    throw new TypeError(`unknown expression ${kind}`);
-  };
-  const result = operand(expression, type);
-  storer(m, "out", wordsOf(type));
-  lines.push(`  store_out(i, ${result});`);
+  }
+  const k = members.at(-1);
+  const as = spill ? spill.type : type;
+  storer(m, "out", wordsOf(as));
+  lines.push(`  store_out(i, ${operand(k, as)});`);
   const bindings = [{ name: "params", access: "read" }, { name: "cols", access: "read" }, { name: "out", access: "read_write" }];
   const wgsl = `${PRELUDE}${header(bindings)}${m.text()}\n${entry(workgroupSize, `  let i = params[0u] + gid.x;\n${lines.join("\n")}`)}\n`;
-  return { wgsl, columns, params };
+  return { wgsl, columns, params, spill };
 }
 
 /**
