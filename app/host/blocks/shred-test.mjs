@@ -225,7 +225,7 @@ const W = (n) => R("Value.word", BigInt(n));
 const U32 = R("Ty.integer", 32n, false);
 const reg = (n) => R("Operand.register", BigInt(n));
 const kernel = fill("Rule::Kernel", record({
-  blocks: list(
+  functions: list(record({ blocks: list(
     record({
       statements: list(
         R("Stmt.binary", 2n, R("Op2.add"), U32, reg(0), R("Operand.constant", W(1))),
@@ -235,7 +235,7 @@ const kernel = fill("Rule::Kernel", record({
       terminator: R("Term.switch", reg(2), list(record({ value: 0n, target: 1n })), 1n),
     }),
     record({ statements: list(), terminator: R("Term.effect", "uor.load", list(reg(2)), 4n, 0n) }),
-  ),
+  ) })),
   entry: 0n,
 }));
 const frame = record({ registers: list(W(7)), result: 1n, next: 2n, unwind: R("Unwind.cleanup", 3n) });
@@ -255,7 +255,7 @@ const rules = [
 ].map((v) => fill("Rule::Rule", v));
 const rule = roundTrip("Rule::Rule", type("Rule::Rule"), rules);
 check(rule["node"].count === 3 && rule["nodes/tag"].count === 10, "Rule::Rule: one node per rule term");
-check(rule["nodes/start.0/blocks/ends"].count === 1 && rule["nodes/foldN.1/blocks/ends"].count === 1, "Rule::Rule: a kernel argument costs nothing for other constructors");
+check(rule["nodes/start.0/functions/ends"].count === 1 && rule["nodes/foldN.1/functions/element/blocks/ends"].count === 1, "Rule::Rule: a kernel argument costs nothing for other constructors");
 check(!("nodes/start.0/entry" in rule), "Rule::Rule: a kernel entry of 0 has no column");
 const COMPOSE = "Rule::Rule.compose";
 deep("Rule::Rule", type("Rule::Rule"), { leaf: R("Rule.settle", 0n), wrap: (r) => R("Rule.compose", r, R("Rule.settle", 1n)) }, (r) => (r.c === COMPOSE ? r.a[0] : null));

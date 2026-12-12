@@ -14,12 +14,12 @@
   {
    "module": "Rule",
    "path": "lanes/src/Rule.lex.tex",
-   "sha256": "b0bb66c158c500ce2d89634d2f0f48444c9e3896b8d8bff4b182c40c9e2f195c"
+   "sha256": "2d6031c8cc0496302a568cb74c52b8bbacba00f87f424f87903f60f682fbd2e4"
   },
   {
    "module": "Run",
    "path": "lanes/src/Run.lex.tex",
-   "sha256": "9285f7c7656c0a8d2499e6cb5cb285f332b91147210aeb302103a9673a0c4657"
+   "sha256": "f0b57b343d715600759f38500a6b18cfa085a8a04202874b3dd1cefea003df81"
   }
  ],
  "primitiveSource": {
@@ -438,6 +438,7 @@
      "calls": [
       "Lane::firstAddress",
       "Lane::topOf",
+      "Run::entryBlock",
       "Run::placed",
       "Run::startLanes"
      ]
@@ -471,6 +472,7 @@
      "calls": [
       "Run::column",
       "Run::foldSweeps",
+      "Run::linked",
       "Run::placed"
      ]
     }
@@ -1979,7 +1981,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::linkTerm"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -2042,7 +2046,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::linkTerm"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -2106,7 +2112,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::linkTerm"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -2169,7 +2177,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::linkTerm"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -2236,7 +2246,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::linkTerm"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -2300,7 +2312,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::linkTerm"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -2359,7 +2373,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::linkTerm"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -2420,7 +2436,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::linkTerm"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -2478,7 +2496,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::linkTerm"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -2535,7 +2555,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::linkTerm"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -2592,7 +2614,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::shiftUnwind"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -2650,7 +2674,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::shiftUnwind"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -2709,7 +2735,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::shiftUnwind"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -2768,7 +2796,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::shiftUnwind"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [

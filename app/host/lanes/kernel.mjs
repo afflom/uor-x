@@ -402,16 +402,54 @@ const alignUp = (at, align) => (align === 0n ? at : ((at + align - 1n) / align) 
 const NULL_ADDRESS = 0n;
 const FIRST_ADDRESS = NULL_ADDRESS + 1n;
 
-/** The kernel `{blocks, entry, statics}` as plain objects; `top` is Lane::topOf the placed statics (a new lane's top). */
+// Run::linkTerm: a terminator of a function whose blocks start at `base`, with its block targets made global and its
+// callees (function indices) replaced by their entry blocks (Run::offsetOf: past the last function gives `total`).
+const shiftUnwind = (base, u) => (ctorName(u.c) === "cleanup" ? { ...u, a: [u.a[0] + base] } : u);
+const linkTerm = (starts, total, base, t) => {
+  const entryOf = (callee) => (callee < BigInt(starts.length) ? starts[Number(callee)] : total);
+  const a = t.a;
+  switch (ctorName(t.c)) {
+    case "goto":
+      return [a[0] + base];
+    case "branch":
+      return [a[0], a[1] + base, a[2] + base];
+    case "switch":
+      return [a[0], listItems(a[1]).map((arm) => ({ fields: { value: arm.fields.value, target: arm.fields.target + base } })), a[2] + base];
+    case "call":
+      return [entryOf(a[0]), a[1], a[2], a[3] + base, shiftUnwind(base, a[4])];
+    case "dispatch":
+      return [a[0], listItems(a[1]).map(entryOf), a[2], a[3], a[4] + base, shiftUnwind(base, a[5])];
+    case "effect":
+      return [a[0], a[1], a[2], a[3] + base];
+    default:
+      return a;
+  }
+};
+
+/**
+ * The kernel `{functions, entry, statics}` as plain objects, its functions linked into one list of blocks as Run::linked
+ * does (each function's blocks after the ones before it); `entry` is Run::entryBlock and `top` is Lane::topOf the placed
+ * statics (a new lane's top). Switch arms and dispatch callees come out as arrays.
+ */
 export function readKernel(kernel) {
-  const blocks = listItems(kernel.fields.blocks).map((block) => ({
-    statements: listItems(block.fields.statements).map((s) => ({ kind: ctorName(s.c), a: s.a })),
-    terminator: { kind: ctorName(block.fields.terminator.c), a: block.fields.terminator.a },
-  }));
+  const functions = listItems(kernel.fields.functions).map((f) => listItems(f.fields.blocks));
+  const starts = [];
+  let total = 0n;
+  for (const blocks of functions) {
+    starts.push(total);
+    total += BigInt(blocks.length);
+  }
+  const blocks = functions.flatMap((list, f) =>
+    list.map((block) => ({
+      statements: listItems(block.fields.statements).map((s) => ({ kind: ctorName(s.c), a: s.a })),
+      terminator: { kind: ctorName(block.fields.terminator.c), a: linkTerm(starts, total, starts[f], block.fields.terminator) },
+    })),
+  );
+  const entry = kernel.fields.entry < BigInt(starts.length) ? starts[Number(kernel.fields.entry)] : total;
   const statics = listItems(kernel.fields.statics ?? { c: "List.nil", a: [] });
   let top = FIRST_ADDRESS;
   for (const s of statics) top = alignUp(top, s.fields.align) + byteCount(s.fields.bytes);
-  return { blocks, entry: kernel.fields.entry, statics: statics.length, top, value: kernel };
+  return { blocks, entry, statics: statics.length, top, value: kernel };
 }
 
 // Statements and terminators lowered here; every other one refuses (NotLowered) when a kernel holds it.
@@ -702,7 +740,7 @@ export function compileSweep(p, k, cell, active, context) {
         const G = wordOperand(operandOf(given));
         faultIf(and(live, G.failed), G.code);
         const target = choose(
-          listItems(arms).map((arm) => [eq(G.word, num(arm.fields.value)), num(arm.fields.target)]),
+          arms.map((arm) => [eq(G.word, num(arm.fields.value)), num(arm.fields.target)]),
           num(otherwise),
         );
         jump(and(live, not(G.failed)), target);

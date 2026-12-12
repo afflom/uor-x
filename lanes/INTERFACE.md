@@ -23,9 +23,15 @@ computes, and that is proved once for the whole language (`Run::widthFree`, veri
   `noRegister`, `noChannel`, `noCandidate`, `noAllocation`, `outOfBounds`, `notAWord`, `notAPointer`,
   `exposedAddress`, `uninitialized`, `readOnly`, `freed`, `terminated`, `notUnwinding`). A fault poisons its lane
   only.
-* `Kernel`: a per-lane program: `blocks` (each `statements` then a `terminator`, like MIR basic blocks), an
-  `entry` block, and `statics`: read-only `Static {align, bytes}` allocations (constants, string literals) that
-  every lane points into without a copy. Mutable statics and thread-locals are per-lane allocations the code makes.
+* `Kernel`: a per-lane program: `functions`, each a `Function {blocks}` (each block `statements` then a
+  `terminator`, like MIR basic blocks; block 0 is the function's entry, block targets are local to the function),
+  an `entry` function, and `statics`: read-only `Static {align, bytes}` allocations (constants, string literals)
+  that every lane points into without a copy. Mutable statics and thread-locals are per-lane allocations the code
+  makes. A kernel is a graph: each `Function` and each `Static` is its own κ object, calls name a callee by
+  function index, and a host loads a function on first reach. `Run::linked` lays the functions end to end
+  (targets relocated, callees replaced by their entry blocks; a callee past the last function gives the fault
+  `noBlock`) and `Run::entryBlock` is the entry function's first block, so the lane semantics and every width
+  theorem are unchanged by how blocks are found.
 * Memory: a lane's `memory` is a list of `Allocation {base, bytes, live}`. Allocation indices below the number of
   statics name the kernel's statics. Every allocation has a deterministic address: statics are laid out from the
   first address after null in order, each aligned, and a lane's allocations follow from its `top`, each at
@@ -42,7 +48,7 @@ computes, and that is proved once for the whole language (`Run::widthFree`, veri
     `ty`), `caught dst` (the value being unwound, in a cleanup or catch block; reading it does not end the unwinding,
     so a cleanup block may read it and still `resumeUnwind`). Converting a pointer to an
     integer gives its address; an integer to a pointer resolves it like `fromAddress`.
-  * `Term`: `goto`, `branch`, `switch`, `call entry args result next unwind`, `dispatch selector candidates args
+  * `Term`: `goto`, `branch`, `switch`, `call callee args result next unwind` (callee is a function index), `dispatch selector callees args
     result next unwind` (dyn and fn pointers: a per-lane index into a candidate table; out of range is the fault
     `noCandidate`), `effect operation args result next` (a host import: the lane waits), `return`, `raise`,
     `resumeUnwind` (MIR's UnwindResume), `unreachable`. `unwind` is MIR's unwind action: `continue` (propagate

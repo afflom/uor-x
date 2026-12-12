@@ -1225,7 +1225,7 @@
     ]
    ]
   },
-  "Rule::Kernel": {
+  "Rule::Function": {
    "fields": [
     [
      "blocks",
@@ -1236,6 +1236,24 @@
        "member": {
         "module": "Rule",
         "name": "Block"
+       },
+       "arguments": []
+      }
+     }
+    ]
+   ]
+  },
+  "Rule::Kernel": {
+   "fields": [
+    [
+     "functions",
+     {
+      "kind": "list",
+      "element": {
+       "kind": "named",
+       "member": {
+        "module": "Rule",
+        "name": "Function"
        },
        "arguments": []
       }

@@ -40,7 +40,8 @@ const register = (i) => ctor("Rule::Operand.register", nat(i));
 const constant = (n) => ctor("Rule::Operand.constant", word(n));
 const binary = (to, op, ty, a, b) => ctor("Rule::Stmt.binary", nat(to), ctor(`Rule::Op2.${op}`), ty, a, b);
 const block = (statements, terminator) => record({ statements: list(statements), terminator });
-const kernel = (blocks) => record({ blocks: list(blocks), entry: nat(0), statics: list([]) });
+// One function (Rule::Function) whose block 0 is the entry.
+const kernel = (blocks) => record({ functions: list([record({ blocks: list(blocks) })]), entry: nat(0), statics: list([]) });
 const goto = (target) => ctor("Rule::Term.goto", nat(target));
 const branch = (condition, yes, no) => ctor("Rule::Term.branch", condition, nat(yes), nat(no));
 const arm = (value, target) => record({ value: nat(value), target: nat(target) });

@@ -216,10 +216,17 @@ structure{
 }
 
 structure{
+  name: Function,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: blocks, type: (List Block)}]
+}
+
+structure{
   name: Kernel,
   type_parameters: [],
   parameters: [],
-  fields: [{name: blocks, type: (List Block)}, {name: entry, type: Nat}, {name: statics, type: (List Static)}]
+  fields: [{name: functions, type: (List Function)}, {name: entry, type: Nat}, {name: statics, type: (List Static)}]
 }
 
 structure{

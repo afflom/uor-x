@@ -819,6 +819,130 @@ definition{
 }
 
 definition{
+  name: joinBlocks,
+  parameters: [lead : (List Rule::Block), rest : (List Rule::Block)],
+  result: (List Rule::Block),
+  body: (match lead
+    | List.nil => rest
+    | List.cons head others => (cons head (joinBlocks others rest))),
+  recursive_argument: lead
+}
+
+definition{
+  name: offsets,
+  parameters: [functions : (List Rule::Function), start : Nat],
+  result: (List Nat),
+  body: (match functions
+    | List.nil => (nil Nat)
+    | List.cons head rest => (cons start (offsets rest (start + (blockCount (project head blocks)))))),
+  recursive_argument: functions
+}
+
+definition{
+  name: linkedCount,
+  parameters: [functions : (List Rule::Function)],
+  result: Nat,
+  body: (match functions
+    | List.nil => 0
+    | List.cons head rest => ((blockCount (project head blocks)) + (linkedCount rest))),
+  recursive_argument: functions
+}
+
+definition{
+  name: offsetOf,
+  parameters: [starts : (List Nat), total : Nat, callee : Nat],
+  result: Nat,
+  body: (match starts
+    | List.nil => total
+    | List.cons head rest => (match callee
+      | Nat.zero => head
+      | Nat.succ fewer => (offsetOf rest total fewer))),
+  recursive_argument: starts
+}
+
+definition{
+  name: offsetsOf,
+  parameters: [starts : (List Nat), total : Nat, callees : (List Nat)],
+  result: (List Nat),
+  body: (match callees
+    | List.nil => (nil Nat)
+    | List.cons head rest => (cons (offsetOf starts total head) (offsetsOf starts total rest))),
+  recursive_argument: callees
+}
+
+definition{
+  name: shiftArms,
+  parameters: [base : Nat, arms : (List Rule::Arm)],
+  result: (List Rule::Arm),
+  body: (match arms
+    | List.nil => (nil Rule::Arm)
+    | List.cons head rest => (cons (record Rule::Arm {value := (project head value), target := ((project head target) + base)}) (shiftArms base rest))),
+  recursive_argument: arms
+}
+
+definition{
+  name: shiftUnwind,
+  parameters: [base : Nat, unwind : Rule::Unwind],
+  result: Rule::Unwind,
+  body: (match unwind
+    | Rule::Unwind.cleanup target => (ctor Rule::Unwind.cleanup (target + base))
+    | Rule::Unwind.continue => unwind
+    | Rule::Unwind.terminate => unwind
+    | Rule::Unwind.unreachable => unwind)
+}
+
+definition{
+  name: linkTerm,
+  parameters: [starts : (List Nat), total : Nat, base : Nat, term : Rule::Term],
+  result: Rule::Term,
+  body: (match term
+    | Rule::Term.goto target => (ctor Rule::Term.goto (target + base))
+    | Rule::Term.branch condition yes no => (ctor Rule::Term.branch condition (yes + base) (no + base))
+    | Rule::Term.switch selector arms otherwise => (ctor Rule::Term.switch selector (shiftArms base arms) (otherwise + base))
+    | Rule::Term.call callee args result next unwind => (ctor Rule::Term.call (offsetOf starts total callee) args result (next + base) (shiftUnwind base unwind))
+    | Rule::Term.dispatch selector callees args result next unwind => (ctor Rule::Term.dispatch selector (offsetsOf starts total callees) args result (next + base) (shiftUnwind base unwind))
+    | Rule::Term.effect operation args result next => (ctor Rule::Term.effect operation args result (next + base))
+    | Rule::Term.return value => term
+    | Rule::Term.raise value => term
+    | Rule::Term.resumeUnwind => term
+    | Rule::Term.unreachable => term)
+}
+
+definition{
+  name: linkBlocks,
+  parameters: [starts : (List Nat), total : Nat, base : Nat, blocks : (List Rule::Block)],
+  result: (List Rule::Block),
+  body: (match blocks
+    | List.nil => (nil Rule::Block)
+    | List.cons head rest => (cons (record Rule::Block {statements := (project head statements), terminator := (linkTerm starts total base (project head terminator))}) (linkBlocks starts total base rest))),
+  recursive_argument: blocks
+}
+
+definition{
+  name: linkFunctions,
+  parameters: [starts : (List Nat), total : Nat, base : Nat, functions : (List Rule::Function)],
+  result: (List Rule::Block),
+  body: (match functions
+    | List.nil => (nil Rule::Block)
+    | List.cons head rest => (joinBlocks (linkBlocks starts total base (project head blocks)) (linkFunctions starts total (base + (blockCount (project head blocks))) rest))),
+  recursive_argument: functions
+}
+
+definition{
+  name: linked,
+  parameters: [kernel : Rule::Kernel],
+  result: (List Rule::Block),
+  body: (linkFunctions (offsets (project kernel functions) 0) (linkedCount (project kernel functions)) 0 (project kernel functions))
+}
+
+definition{
+  name: entryBlock,
+  parameters: [kernel : Rule::Kernel],
+  result: Nat,
+  body: (offsetOf (offsets (project kernel functions) 0) (linkedCount (project kernel functions)) (project kernel entry))
+}
+
+definition{
   name: placed,
   parameters: [kernel : Rule::Kernel],
   result: (List Rule::Allocation),
@@ -831,8 +955,8 @@ definition{
   result: (List (List Rule::Cell)),
   body: (match rule
     | Rule::Rule.columns at => (picked channels at)
-    | Rule::Rule.start kernel args => (cons (startLanes channels (Lane::topOf (placed kernel) (Lane::firstAddress)) (project kernel entry) args mask 0) (nil (List Rule::Cell)))
-    | Rule::Rule.foldN count kernel source => (cons (foldSweeps channels (placed kernel) (project kernel blocks) extra count mask (column channels source)) (nil (List Rule::Cell)))
+    | Rule::Rule.start kernel args => (cons (startLanes channels (Lane::topOf (placed kernel) (Lane::firstAddress)) (entryBlock kernel) args mask 0) (nil (List Rule::Cell)))
+    | Rule::Rule.foldN count kernel source => (cons (foldSweeps channels (placed kernel) (linked kernel) extra count mask (column channels source)) (nil (List Rule::Cell)))
     | Rule::Rule.settle source => (cons (settleColumn mask (column channels source)) (nil (List Rule::Cell)))
     | Rule::Rule.resume source replies => (cons (resumeColumn mask (column channels source) (column channels replies)) (nil (List Rule::Cell)))
     | Rule::Rule.permute source map => (cons (cellsOf (stripAt channels (noStatics) (noBlocks) extra (pickWorks channels source map mask 0))) (nil (List Rule::Cell)))

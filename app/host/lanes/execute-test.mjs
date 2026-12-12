@@ -52,7 +52,9 @@ const lookup = (to, table, index) => ctor("Rule::Stmt.lookup", nat(to), list(tab
 const caught = (to) => ctor("Rule::Stmt.caught", nat(to));
 const allocate = (to, size, align) => ctor("Rule::Stmt.allocate", nat(to), size, align);
 const block = (statements, terminator) => record({ statements: list(statements), terminator });
-const kernel = (blocks, entry = 0) => record({ blocks: list(blocks), entry: nat(entry), statics: list([]) });
+// A kernel of functions (each a list of blocks, block 0 its entry), entered at function `entry`; `kernel` is one function.
+const kernelOf = (functions, entry = 0) => record({ functions: list(functions.map((blocks) => record({ blocks: list(blocks) }))), entry: nat(entry), statics: list([]) });
+const kernel = (blocks) => kernelOf([blocks]);
 const goto = (target) => ctor("Rule::Term.goto", nat(target));
 const branch = (condition, yes, no) => ctor("Rule::Term.branch", condition, nat(yes), nat(no));
 const arm = (value, target) => record({ value: nat(value), target: nat(target) });
@@ -62,7 +64,7 @@ const ret = (given) => ctor("Rule::Term.return", given);
 const raise = (given) => ctor("Rule::Term.raise", given);
 const resumeUnwind = ctor("Rule::Term.resumeUnwind");
 const unreachable = ctor("Rule::Term.unreachable");
-const call = (entry, args, result, next) => ctor("Rule::Term.call", nat(entry), list(args), nat(result), nat(next), ctor("Rule::Unwind.continue"));
+const call = (callee, args, result, next) => ctor("Rule::Term.call", nat(callee), list(args), nat(result), nat(next), ctor("Rule::Unwind.continue"));
 const affine = (scale, shift) => ctor("Rule::IndexMap.affine", nat(scale), nat(shift));
 const gather = (from) => ctor("Rule::IndexMap.gather", nat(from));
 // Lane states, for channels that hold lanes already.
@@ -162,7 +164,7 @@ const CASES = [
 // Rules this executor must refuse.
 const REFUSED = [
   ["allocate (lane memory)", runKernel(kernel([block([allocate(1, constant(4), constant(1))], ret(register(1)))]), [0], 1), channels(words([1]))],
-  ["call (frames)", runKernel(kernel([block([], call(1, [], 0, 1)), block([], ret(register(0)))]), [0], 1), channels(words([1]))],
+  ["call (frames)", runKernel(kernelOf([[block([], call(1, [], 0, 1)), block([], ret(register(0)))], [block([], ret(register(0)))]]), [0], 1), channels(words([1]))],
 ];
 
 // ---------------------------------------------------------------------------------------------------------------------

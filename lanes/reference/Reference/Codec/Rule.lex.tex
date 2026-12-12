@@ -573,6 +573,43 @@ definition{
 }
 
 definition{
+  name: decodeAtFunction,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option (Rule::Function * Nat)),
+  body: (match (decodeAtListBlock source fuel offset)
+      | Option.none => (ctor Option.none [(Rule::Function * Nat)])
+      | Option.some r0 => (ctor Option.some [(Rule::Function * Nat)] ((record Rule::Function {blocks := (first r0)}), (second r0)))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeItemsListFunction,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat, count : Nat],
+  result: (Option ((List Rule::Function) * Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [((List Rule::Function) * Nat)])
+    | Nat.succ more => (match count
+      | Nat.zero => (ctor Option.some [((List Rule::Function) * Nat)] ((nil Rule::Function), offset))
+      | Nat.succ fewer => (match (decodeAtFunction source more offset)
+      | Option.none => (ctor Option.none [((List Rule::Function) * Nat)])
+      | Option.some head => (match (decodeItemsListFunction source more (second head) fewer)
+        | Option.none => (ctor Option.none [((List Rule::Function) * Nat)])
+        | Option.some tail => (ctor Option.some [((List Rule::Function) * Nat)] ((cons (first head) (first tail)), (second tail))))))),
+  recursive_argument: fuel,
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
+  name: decodeAtListFunction,
+  parameters: [source : Bytes, fuel : Nat, offset : Nat],
+  result: (Option ((List Rule::Function) * Nat)),
+  body: (match (Reference.Packed::natAt source offset)
+      | Option.none => (ctor Option.none [((List Rule::Function) * Nat)])
+      | Option.some count => (decodeItemsListFunction source fuel (second count) (first count))),
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+definition{
   name: decodeItemsListStatic,
   parameters: [source : Bytes, fuel : Nat, offset : Nat, count : Nat],
   result: (Option ((List Rule::Static) * Nat)),
@@ -603,13 +640,13 @@ definition{
   name: decodeAtKernel,
   parameters: [source : Bytes, fuel : Nat, offset : Nat],
   result: (Option (Rule::Kernel * Nat)),
-  body: (match (decodeAtListBlock source fuel offset)
+  body: (match (decodeAtListFunction source fuel offset)
       | Option.none => (ctor Option.none [(Rule::Kernel * Nat)])
       | Option.some r0 => (match (Reference.Packed::natAt source (second r0))
       | Option.none => (ctor Option.none [(Rule::Kernel * Nat)])
       | Option.some r1 => (match (decodeAtListStatic source fuel (second r1))
       | Option.none => (ctor Option.none [(Rule::Kernel * Nat)])
-      | Option.some r2 => (ctor Option.some [(Rule::Kernel * Nat)] ((record Rule::Kernel {blocks := (first r0), entry := (first r1), statics := (first r2)}), (second r2)))))),
+      | Option.some r2 => (ctor Option.some [(Rule::Kernel * Nat)] ((record Rule::Kernel {functions := (first r0), entry := (first r1), statics := (first r2)}), (second r2)))))),
   axioms: [Classical.choice, Quot.sound, propext]
 }
 
@@ -996,6 +1033,16 @@ definition{
     | Option.none => (ctor Option.none [Rule::Allocation])
     | Option.some read => (if ((second read) =? size) then (ctor Option.some [Rule::Allocation] (first read)) else (ctor Option.none [Rule::Allocation])))),
   axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: decodeFunction,
+  parameters: [source : Bytes],
+  result: (Option Rule::Function),
+  body: (let size : Nat := (prim length source : Nat); (match (decodeAtFunction source (size + 1) 0)
+    | Option.none => (ctor Option.none [Rule::Function])
+    | Option.some read => (if ((second read) =? size) then (ctor Option.some [Rule::Function] (first read)) else (ctor Option.none [Rule::Function])))),
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 
 definition{
@@ -1407,6 +1454,30 @@ definition{
 }
 
 definition{
+  name: piecesFunction,
+  parameters: [value : Rule::Function, after : (List Bytes)],
+  result: (List Bytes),
+  body: (piecesListBlock (project value blocks) after)
+}
+
+definition{
+  name: countedListFunction,
+  parameters: [items : (List Rule::Function), after : (List Bytes)],
+  result: (Nat * (List Bytes)),
+  body: (match items
+    | List.nil => (0, after)
+    | List.cons head tail => (let written : (Nat * (List Bytes)) := (countedListFunction tail after); (((first written) + 1), (piecesFunction head (second written))))),
+  recursive_argument: items
+}
+
+definition{
+  name: piecesListFunction,
+  parameters: [items : (List Rule::Function), after : (List Bytes)],
+  result: (List Bytes),
+  body: (let written : (Nat * (List Bytes)) := (countedListFunction items after); (Reference.Packed::natPieces (first written) (second written)))
+}
+
+definition{
   name: countedListStatic,
   parameters: [items : (List Rule::Static), after : (List Bytes)],
   result: (Nat * (List Bytes)),
@@ -1427,7 +1498,7 @@ definition{
   name: piecesKernel,
   parameters: [value : Rule::Kernel, after : (List Bytes)],
   result: (List Bytes),
-  body: (piecesListBlock (project value blocks) (Reference.Packed::natPieces (project value entry) (piecesListStatic (project value statics) after)))
+  body: (piecesListFunction (project value functions) (Reference.Packed::natPieces (project value entry) (piecesListStatic (project value statics) after)))
 }
 
 definition{
@@ -1646,6 +1717,13 @@ definition{
   parameters: [value : Rule::Allocation],
   result: Bytes,
   body: (Reference.Packed::join (piecesAllocation value (nil Bytes)))
+}
+
+definition{
+  name: encodeFunction,
+  parameters: [value : Rule::Function],
+  result: Bytes,
+  body: (Reference.Packed::join (piecesFunction value (nil Bytes)))
 }
 
 definition{
