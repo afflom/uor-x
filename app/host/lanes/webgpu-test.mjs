@@ -602,6 +602,15 @@ for (const [t, ops] of [
   add(`a table of ${COUNT} candidates`, ruleOf([["a", U32], ["s", U32]], [assign("t", U32, { table: { selector: read("s"), candidates } })]), { a, s }, { takes: [1, 3, null], expect: { t: want } });
 }
 
+// A constant wider than WGSL's array constructor takes (2047 elements): an integer of one word more. (Arithmetic on
+// a type this wide compiles slowly on SwiftShader, loops or not, so the constant is stored as it is.)
+{
+  const WIDE = int(2047 * 32 + 1, false);
+  const constant = allOnes(N(elementBits(WIDE))) / 3n;
+  const a = valuesOf(WIDE, 3, 8);
+  add("a constant past the array constructor's elements", ruleOf([["a", WIDE]], [assign("c", WIDE, { constant: { type: WIDE, value: constant } })]), { a }, { takes: [1, null], expect: { c: a.map(() => constant) } });
+}
+
 // Hand-checked corner values.
 {
   const f32b = (x) => (view.setFloat32(0, x), N(view.getUint32(0)));

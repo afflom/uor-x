@@ -16,14 +16,14 @@
 // Playwright's Chromium (the full browser, whose WebGPU falls back to SwiftShader on a machine without a GPU), serves
 // this directory to it on localhost (WebGPU needs a secure context) and runs the same code in the page.
 import { checkRule, elementBits, elementBytes, strips, ruleBytes, ruleFromBytes, BITS_PER_BYTE, typeKey } from "./rule.mjs";
-import { WORD_BITS, wordsOf, expressionPlan, printExpressionKernels, printLevelKernel, printScanKernel, SUBGROUP_PROBE } from "./wgsl.mjs";
+import { WORD_BITS, wordsOf, expressionPlan, printExpressionKernels, printedSize, printLevelKernel, printScanKernel, SUBGROUP_PROBE } from "./wgsl.mjs";
 import { compare, kernelAddress, kernelShape, planAdmitted, readbackAdmitted, readbackFacts } from "prism-code/webgpu";
 
 const WORD_BYTES = WORD_BITS / BITS_PER_BYTE;
 const STATEMENTS = ["assign", "reduce", "scan"];
 // Every kernel's params begin with the strip: its first element and its element count.
 const STRIP_WORDS = 2;
-// The column the fusion probe's kernels read.
+// The column the budget probe's kernels read.
 const PROBE_COLUMN = "probe";
 
 // ---- Columns as words. ----
@@ -186,26 +186,29 @@ async function openOnDevice(gpu) {
     if (!p) k.pipelines.set(invocations, (p = device.createComputePipeline({ layout: k.pipelineLayout, compute: { module: k.module, entryPoint: "main", constants: { invocations } } })));
     return p;
   };
-  // How many nodes a kernel fuses (wgsl.mjs printExpressionKernels), measured on first need and kept for the device:
-  // kernels of a chain of one-word additions, the number of nodes doubling while the compile time per node falls
-  // (a kernel's fixed cost spread wider); the last length before it rose. As rate.mjs finds a frame, nothing is chosen.
-  let fusion = null;
-  async function fusionOf() {
-    if (fusion) return fusion;
+  // The printed size a kernel may reach (wgsl.mjs printExpressionKernels, printedSize), measured on first need and kept
+  // for the device: kernels of a chain of one-word additions, the chain doubling while the compile time per unit of
+  // printed size falls (a kernel's fixed cost spread wider); the size of the last before it rose. As rate.mjs finds a
+  // frame, nothing is chosen.
+  let budget = null;
+  async function budgetOf() {
+    if (budget) return budget;
     const word = { integer: { bits: WORD_BITS, signed: false } };
     const types = new Map([[PROBE_COLUMN, word]]);
     let expression = { read: { column: PROBE_COLUMN } };
     let adds = 0;
     let best = Infinity;
-    for (let size = 1; ; size *= 2) {
-      for (; adds < size; adds++) expression = { binary: { op: "add", type: word, left: expression, right: { constant: { type: word, value: 1n } } } };
-      const [kernel] = printExpressionKernels({ plan: expressionPlan(expression, types), types, type: word, workgroupSize: width.workgroupSize, fusion: size });
+    let last = null;
+    for (let length = 1; ; length *= 2) {
+      for (; adds < length; adds++) expression = { binary: { op: "add", type: word, left: expression, right: { constant: { type: word, value: 1n } } } };
+      const [kernel] = printExpressionKernels({ plan: expressionPlan(expression, types), types, type: word, workgroupSize: width.workgroupSize, budget: Infinity });
       const start = performance.now();
       const module = device.createShaderModule({ code: kernel.wgsl });
       await device.createComputePipelineAsync({ layout: "auto", compute: { module, entryPoint: "main", constants: { invocations: 1 } } });
-      const perNode = (performance.now() - start) / size;
-      if (perNode >= best) return (fusion = size / 2);
-      best = perNode;
+      const perUnit = (performance.now() - start) / printedSize(kernel);
+      if (perUnit >= best) return (budget = last);
+      best = perUnit;
+      last = printedSize(kernel);
     }
   }
   // The bridge's facts for one dispatch, decided by its rules before anything runs.
@@ -357,7 +360,7 @@ async function openOnDevice(gpu) {
     // into one buffer, read by later kernels as columns; the last stores the expression's value into `out`. A spill
     // buffer goes back once every spill in it has been read for the last time.
     const expressionPhase = async (s, n, out) => {
-      const kernels = printExpressionKernels({ plan: expressionPlan(s.expression, types), types, type: s.type, workgroupSize: width.workgroupSize, fusion: await fusionOf() });
+      const kernels = printExpressionKernels({ plan: expressionPlan(s.expression, types), types, type: s.type, workgroupSize: width.workgroupSize, budget: await budgetOf() });
       const lastReader = new Map();
       kernels.forEach((kernel, j) => kernel.columns.forEach((c) => lastReader.set(c, j)));
       const live = new Map();

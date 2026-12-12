@@ -31,6 +31,8 @@ const ROOT_STEP = 2;
 const OPERANDS = 2;
 const MIN_EXPONENT_BITS = 2;
 const ROUND_CARRY = 1;
+// The elements an array constructor may take (the WGSL spec's Limits).
+const ARRAY_ELEMENTS = 2047;
 // The case selectors a WGSL switch may hold, its default among them (the WGSL spec's Limits).
 const SWITCH_SELECTORS = 1023;
 /** The u32 words an element of `type` takes in a buffer and in a kernel. */
@@ -49,11 +51,17 @@ const I32_LIMIT = 2 ** (WORD_BITS - 1);
 const u = (n) => `${n}u`;
 const i = (n) => `${n}i`;
 const arr = (w) => `array<u32, ${w}>`;
-const words = (value, w) => {
+// A value as w words: an array constructor, or past the elements one may take, a function of the module setting each
+// nonzero word, printed once for each value.
+const words = (m, value, w) => {
   const out = [];
   const wordMask = (1n << BigInt(WORD_BITS)) - 1n;
-  for (let k = 0, v = BigInt(value); k < w; k++, v >>= BigInt(WORD_BITS)) out.push(u(v & wordMask));
-  return `${arr(w)}(${out.join(", ")})`;
+  for (let k = 0, v = BigInt(value); k < w; k++, v >>= BigInt(WORD_BITS)) out.push(v & wordMask);
+  if (w <= ARRAY_ELEMENTS) return `${arr(w)}(${out.map(u).join(", ")})`;
+  const key = `${w}:${out.join(",")}`;
+  if (!m.literals.has(key)) m.literals.set(key, `literal${m.literals.size}_w${w}`);
+  const f = m.literals.get(key);
+  return `${m.fn(f, () => `fn ${f}() -> ${arr(w)} { var r: ${arr(w)}; ${out.map((word, k) => (word ? `r[${u(k)}] = ${u(word)};` : "")).join("")} return r; }`)}()`;
 };
 const name = (type) => typeKey(type).split(".").join("_");
 // The text of f(k) for each k from `from` up to `to`, or down from `to` - 1: limb loops are printed unrolled, as a WGSL
@@ -69,13 +77,37 @@ const byteShift = (k) => (k % BYTES_PER_WORD) * BITS_PER_BYTE;
 class Module {
   constructor() {
     this.parts = new Map();
+    // Constants printed as functions (words), by value.
+    this.literals = new Map();
+    // The functions each function asks for, and its inlined size.
+    this.calls = new Map();
+    this.sizes = new Map();
+    this.used = null;
   }
   fn(key, build) {
+    this.used?.add(key);
     if (!this.parts.has(key)) {
       this.parts.set(key, "");
-      this.parts.set(key, build());
+      this.calls.set(key, this.watch(() => this.parts.set(key, build())));
     }
     return key;
+  }
+  // The functions `print` asks for itself (not those they ask for).
+  watch(print) {
+    const outer = this.used;
+    this.used = new Set();
+    print();
+    const used = this.used;
+    this.used = outer;
+    return used;
+  }
+  // The characters a call of `key` stands for once a compiler inlines it: its text and, once each, what it calls.
+  inlined(key) {
+    if (!this.sizes.has(key)) {
+      this.sizes.set(key, 0);
+      this.sizes.set(key, [...this.calls.get(key)].reduce((size, called) => size + this.inlined(called), this.parts.get(key).length));
+    }
+    return this.sizes.get(key);
   }
   text() {
     return [...this.parts.values()].join("\n");
@@ -404,7 +436,7 @@ function intBinary(m, op, type) {
       const up = resize(m, w, w2);
       if (!signed) return flag(`!iszero_w${w2}(shr_w${w2}(mul_w${w2}(${up}(a), ${up}(b)), ${u(bits)}))`);
       T.mag(), T.isNeg();
-      return `let p = mul_w${w2}(${up}(mag_${k}(a)), ${up}(mag_${k}(b))); let lim = ${words(1n << BigInt(bits - 1), w2)};
+      return `let p = mul_w${w2}(${up}(mag_${k}(a)), ${up}(mag_${k}(b))); let lim = ${words(m, 1n << BigInt(bits - 1), w2)};
   if (isneg_${k}(a) != isneg_${k}(b)) { ${flag(`lt_w${w2}(lim, p)`)} } ${flag(`!lt_w${w2}(p, lim)`)}`;
     },
   }[op];
@@ -485,7 +517,7 @@ function exponents(m, bound) {
   const x = wordsForBits(bitLength(bound) + 1);
   const T = arr(x);
   const X = limb(m, x);
-  const lit = (n) => words(BigInt(n), x);
+  const lit = (n) => words(m, BigInt(n), x);
   const lt = () => (X.lt(), m.fn(`xlt_w${x}`, () => `fn xlt_w${x}(a: ${T}, b: ${T}) -> bool { var p = a; var q = b; p[${u(x - 1)}] = p[${u(x - 1)}] ^ ${SIGN_BIT}; q[${u(x - 1)}] = q[${u(x - 1)}] ^ ${SIGN_BIT}; return lt_w${x}(p, q); }`));
   const Ex = {
     key: `w${x}`,
@@ -552,7 +584,7 @@ function floatType(m, type) {
     N,
     work,
     Ex,
-    nan: () => m.fn(`nan_${k}`, () => `fn nan_${k}() -> ${A} { return ${words(nan, w)}; }`),
+    nan: () => m.fn(`nan_${k}`, () => `fn nan_${k}() -> ${A} { return ${words(m, nan, w)}; }`),
     sign: () => m.fn(`sign_${k}`, () => (L.bit(), `fn sign_${k}(a: ${A}) -> u32 { return bit_w${w}(a, ${u(N - 1)}); }`)),
     // The biased exponent field, as an exponent.
     biased: () =>
@@ -568,7 +600,7 @@ function floatType(m, type) {
     // The magnitude bits: everything but the sign (Float::floatMag).
     abs: () => m.fn(`fmag_${k}`, () => (L.and(), L.lowMask(), `fn fmag_${k}(a: ${A}) -> ${A} { return and_w${w}(a, lowmask_w${w}(${u(N - 1)})); }`)),
     isZero: () => m.fn(`isfzero_${k}`, () => (Fl.abs(), L.isZero(), `fn isfzero_${k}(a: ${A}) -> bool { return iszero_w${w}(fmag_${k}(a)); }`)),
-    signed: (what, bits) => m.fn(`${what}_${k}`, () => (L.orBits(), `fn ${what}_${k}(s: u32) -> ${A} { return orbits_w${w}(${words(bits, w)}, ${u(N - 1)}, s); }`)),
+    signed: (what, bits) => m.fn(`${what}_${k}`, () => (L.orBits(), `fn ${what}_${k}(s: u32) -> ${A} { return orbits_w${w}(${words(m, bits, w)}, ${u(N - 1)}, s); }`)),
     zero: () => Fl.signed("zero", 0n),
     inf: () => Fl.signed("inf", expMax << BigInt(F)),
     // A finite nonzero value is sig * 2^exp: the significand with its hidden bit, at x words.
@@ -866,12 +898,12 @@ function conversion(m, op, from, to) {
     const limit = to.integer.signed ? 1n << BigInt(B - 1) : 1n << BigInt(B);
     if (to.integer.signed) X.sub(), X.unit();
     const fit = to.integer.signed
-      ? `let lim = ${words(limit, x)};
+      ? `let lim = ${words(m, limit, x)};
   if (s == 0u) { if (sat || !lt_w${x}(mag, lim)) { return canon_${t}(${back}(sub_w${x}(lim, unit_w${x}()))); } return ${back}(mag); }
   if (sat || lt_w${x}(lim, mag)) { return canon_${t}(${back}(lim)); }
   return ineg_${t}(${back}(mag));`
       : `if (s == 1u) { return ${arr(wt)}(); }
-  if (sat || !lt_w${x}(mag, ${words(limit, x)})) { return ones_${t}(); }
+  if (sat || !lt_w${x}(mag, ${words(m, limit, x)})) { return ones_${t}(); }
   return ${back}(mag);`;
     return m.fn(
       f,
@@ -1006,42 +1038,50 @@ export function expressionPlan(expression, types) {
 
 /**
  * The kernels computing one statement's expression at every element of a strip, in the order they run. The nodes with
- * operands are cut, in order, into runs of `fusion`; each run is one kernel, printing each of its nodes, and the leaves
- * (constants, lanes and reads) they read, as its own `let`. An expression that is a leaf is one kernel. A node a later
- * kernel reads is a spill: its kernel stores it as a column of the node's type, at its base word (a params word) of
- * its output buffer, and the later kernel reads it as it reads a column. The last kernel stores the expression's value
- * at element `params[0] + gid.x` of its output buffer, as a word of `type`.
+ * operands are cut, in order, into runs whose printed size (printedSize: each node's lines, and every function it calls
+ * counted as inlined) stays within `budget`, a run taking one node at least; each run is one kernel, printing each of
+ * its nodes, and the leaves (constants, lanes and reads) they read, as its own `let`. An expression that is a leaf is
+ * one kernel. A node a later kernel reads is a spill: its kernel stores it as a column of the node's type, at its base
+ * word (a params word) of its output buffer, and the later kernel reads it as it reads a column. The last kernel
+ * stores the expression's value at element `params[0] + gid.x` of its output buffer, as a word of `type`.
  *
- * `fusion` is the host's: a WGSL compiler's time on a kernel can grow faster than the kernel's length, and no device
- * reports a length, so the host measures one (webgpu.mjs fusionOf). Kernels of like nodes print the same text and
+ * `budget` is the host's: a WGSL compiler's time on a kernel can grow faster than the kernel's size, and no device
+ * reports a size, so the host measures one (webgpu.mjs budgetOf). Kernels of like nodes print the same text and
  * compile once.
  *
  * Each kernel is `{ wgsl, columns, params, spills }`: the columns the host copies into its bundle, in order (a rule's
  * column by name, a spill by its `{ node, type }`); what each params word holds ({start}, {count}, {length: column},
- * {base: column}, {readAt: {column, scale | offset}} or {store: spill}), for the host to fill; and the spills it
- * stores, none for the last.
+ * {base: column}, {readAt: {column, scale | offset}} or {store: spill}), for the host to fill; the spills it stores,
+ * none for the last; and each member's printed size, `weights`.
  */
-export function printExpressionKernels({ plan, types, type, workgroupSize, fusion }) {
+export function printExpressionKernels({ plan, types, type, workgroupSize, budget }) {
   const { nodes } = plan;
   const isLeaf = (k) => nodes[k].operands.length === 0;
   const root = nodes.length - 1;
+  const membersOf = (run) => [...new Set(run.flatMap((k) => [...nodes[k].operands.filter(isLeaf), k]))];
+  const cut = nodes.map((_, k) => k).filter((k) => !isLeaf(k) || k === root);
+  // The whole expression as one kernel, which is also each node's printed size.
+  const whole = printRun({ plan, types, type, workgroupSize, members: membersOf(cut), spills: new Map(), stores: [] });
+  if (printedSize(whole) <= budget) return [whole];
+  const weightOf = (k) => whole.weights.get(k) + nodes[k].operands.filter(isLeaf).reduce((size, o) => size + whole.weights.get(o), 0);
   const runs = [];
   let run = [];
-  nodes.forEach((_, k) => {
-    if (isLeaf(k) && k !== root) return;
+  let size = 0;
+  for (const k of cut) {
+    if (run.length && size + weightOf(k) > budget) runs.push(run), (run = []), (size = 0);
     run.push(k);
-    if (run.length === fusion || k === root) runs.push(run), (run = []);
-  });
+    size += weightOf(k);
+  }
+  runs.push(run);
   const runOf = new Map(runs.flatMap((r, n) => r.map((k) => [k, n])));
   const spills = new Map();
   nodes.forEach(({ operands }, k) => {
     for (const o of operands) if (!isLeaf(o) && runOf.get(o) !== runOf.get(k) && !spills.has(o)) spills.set(o, { node: o, type: plan.types[o] });
   });
-  return runs.map((r) => {
-    const members = [...new Set(r.flatMap((k) => [...nodes[k].operands.filter(isLeaf), k]))];
-    return printRun({ plan, types, type, workgroupSize, members, spills, stores: r.filter((k) => spills.has(k)).map((k) => spills.get(k)) });
-  });
+  return runs.map((r) => printRun({ plan, types, type, workgroupSize, members: membersOf(r), spills, stores: r.filter((k) => spills.has(k)).map((k) => spills.get(k)) }));
 }
+/** A printed kernel's size: its members' printed sizes, each call counted as its function inlined. */
+export const printedSize = (kernel) => [...kernel.weights.values()].reduce((a, b) => a + b, 0);
 
 // The kernel printing `members` of `plan` (nodes in order, each after the leaves it reads) and storing `stores`, or,
 // with none, the root as a word of `type`; every other node it reads is read from its spill.
@@ -1080,14 +1120,14 @@ function printRun({ plan, types, type, workgroupSize, members, spills, stores })
   };
   // Node k's value as a word of `as` (no narrower than its own type).
   const operand = (k, as) => widen(m, valueOf(k), nodeTypes[k], as);
-  for (const k of members) {
+  const print = (k) => {
     const { kind, e, operands } = nodes[k];
     const t = nodeTypes[k];
     const W = wordsOf(t);
     const v = names.get(k);
     switch (kind) {
       case "constant":
-        bind(v, t, words(BigInt(e.value) & ((1n << BigInt(elementBits(t))) - 1n), W));
+        bind(v, t, words(m, BigInt(e.value) & ((1n << BigInt(elementBits(t))) - 1n), W));
         break;
       case "lane": {
         // The element index: wrapped to an integer type, a boolean's low bit, rounded to a float format.
@@ -1172,12 +1212,19 @@ fn mulmod(a: u32, b: u32, n: u32) -> u32 {
       default:
         throw new TypeError(`unknown expression ${kind}`);
     }
+  };
+  // Each member's printed size: its lines, and what the functions it calls stand for inlined.
+  const weights = new Map();
+  for (const k of members) {
+    const from = lines.length;
+    const used = m.watch(() => print(k));
+    weights.set(k, [...used].reduce((size, key) => size + m.inlined(key), lines.slice(from).join("").length));
   }
   if (!stores.length) lines.push(`  ${storer(m, "out", wordsOf(type))}(i, ${operand(members.at(-1), type)});`);
   stores.forEach((spill, n) => lines.push(`  ${storer(m, "out", wordsOf(spill.type), `s${n}`, slot({ store: spill }))}(i, ${valueOf(spill.node)});`));
   const bindings = [{ name: "params", access: "read" }, { name: "cols", access: "read" }, { name: "out", access: "read_write" }];
   const wgsl = `${PRELUDE}${header(bindings)}${m.text()}\n${entry(workgroupSize, `  let i = params[0u] + gid.x;\n${lines.join("\n")}`)}\n`;
-  return { wgsl, columns, params, spills: stores };
+  return { wgsl, columns, params, spills: stores, weights };
 }
 
 /**
