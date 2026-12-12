@@ -419,7 +419,7 @@ async function openOnDevice(gpu) {
       const offsets = sizes.map((_, k) => sizes.slice(0, k).reduce((a, b) => a + b, 0));
       const pyramid = fresh(offsets.at(-1) * w + sizes.at(-1) * w);
       await expressionPhase(s, n, pyramid);
-      const level = printLevelKernel({ op: s.op, type: s.type, workgroupSize: width.workgroupSize });
+      const level = printLevelKernel({ op: s.op, type: s.type, workgroupSize: width.workgroupSize, budget: await budgetOf() });
       for (let k = 0; k + 1 < sizes.length; k++) await phase(level.wgsl, sizes[k + 1], [pyramid], () => [offsets[k], sizes[k], offsets[k + 1]]);
       if (kind === "reduce") {
         const out = fresh(w);
@@ -427,7 +427,7 @@ async function openOnDevice(gpu) {
         columns.set(s.column, { type: s.type, length: 1, buffer: out, words: w });
       } else {
         const out = fresh(n * w);
-        const scan = printScanKernel({ op: s.op, type: s.type, workgroupSize: width.workgroupSize });
+        const scan = printScanKernel({ op: s.op, type: s.type, workgroupSize: width.workgroupSize, budget: await budgetOf() });
         await phase(scan.wgsl, n, [pyramid, out], () => [sizes.length, ...offsets]);
         columns.set(s.column, { type: s.type, length: n, buffer: out, words: Math.max(1, n * w) });
       }
