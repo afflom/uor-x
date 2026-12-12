@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Run a lowered package as one lane per entry point, and give each entry point's outcome and what it wrote.
 //
-//   [UORX_LANES_BACKEND=native|wasm-simd128|webgpu|reference] node rust/intake/tests/lanes.mjs LOWERED.ndjson STORE_DIR
+//   [UORX_LANES_BACKEND=reference|native|wasm-simd128|webgpu] [UORX_LANES_WORKERS=N] node rust/intake/tests/lanes.mjs LOWERED.ndjson STORE_DIR
 //     [LANES_HOST_DIR] [REQUEST.json]
 //
 // LOWERED is uorx-lower's `--functions` lines. The kernel is stored in the κ store at STORE_DIR as a graph of κ
@@ -12,9 +12,11 @@
 // Each entry point runs as the one lane of its own run: its channel-0 cell is the entry's index, which the kernel's
 // entry function switches on. Lanes never share state (every lane has its own memory and its own host answers), so a
 // lane's outcome is the same whether it runs beside the others or alone. The entries spread over the host's cores, one
-// worker thread per core (`os.availableParallelism`), each opening the stored kernel from its root.
+// worker thread per core (`os.availableParallelism`, or UORX_LANES_WORKERS where memory holds fewer kernels), each
+// opening the stored kernel from its root.
 //
-// What runs the rules is UORX_LANES_BACKEND, `native` by default:
+// What runs the rules is UORX_LANES_BACKEND, `reference` by default (until the executor runs the test packages
+// faster):
 // * a backend of width.mjs runs each rule with the executor (execute.mjs) over the opened stored kernel, which reads
 //   a function from the store when a lane first reaches it, so a kernel of any size runs without being loaded whole
 //   (Boa's reaches about 69 thousand functions);
@@ -28,7 +30,9 @@
 // nanoseconds as decimal strings), `utc_offset` (the local time zone, seconds east of UTC) and `seed` (a string).
 //
 // Prints one JSON object: { entries: [{ name, should_panic, outcome: "ok" | "raised" | "faulted", detail, stdout,
-// stderr (byte arrays), ended (how the host ended the lane, or null) }] }.
+// stderr (byte arrays), ended (how the host ended the lane, or null), seconds (the entry's run), functions (on the
+// executor, how many functions its lane reached: each entry opens the stored kernel afresh, so it reads only those;
+// null on the reference) }] }.
 import { readFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { resolve } from "node:path";
@@ -37,8 +41,9 @@ import { Worker, isMainThread, parentPort, workerData } from "node:worker_thread
 
 const [loweredPath, storeDir, hostDir, requestPath] = process.argv.slice(2);
 // The runner by default, and the name that picks the reference runner instead of a backend.
-const DEFAULT_BACKEND = "native";
+const DEFAULT_BACKEND = "reference";
 const REFERENCE = "reference";
+const MS_PER_SECOND = 1000;
 const lanes = resolve(hostDir || fileURLToPath(new URL("../../../app/host/lanes", import.meta.url)));
 const { openKernel, storeKernel } = await import(pathToFileURL(`${lanes}/kernel-store.mjs`).href);
 const { folderStore } = await import(pathToFileURL(resolve(lanes, "../verdant.mjs")).href);
@@ -60,7 +65,8 @@ if (isMainThread) {
       w.on("error", failed);
       w.on("exit", (code) => (code === 0 ? done() : failed(new Error(`a lane worker exited with ${code}`))));
     });
-  const count = Math.max(1, Math.min(availableParallelism(), entries.length));
+  const workers = Number(process.env.UORX_LANES_WORKERS) || availableParallelism();
+  const count = Math.max(1, Math.min(workers, entries.length));
   await Promise.all(Array.from({ length: count }, worker));
   console.log(JSON.stringify({ entries: outcomes }));
 } else {
@@ -109,9 +115,26 @@ if (isMainThread) {
   const staticsOf = async () =>
     (statics ??= record({ statics: list(await Promise.all(Array.from({ length: lowered.counts.statics }, (_, i) => lowered.static(i)))) }));
 
+  /**
+   * The stored kernel opened afresh for one entry, with the functions its lanes reach counted as the executor reads
+   * them (each once per opened kernel): `run` the kernel, `reached()` how many.
+   */
+  const counted = () => {
+    const run = openKernel(store, workerData.rootKappa);
+    const read = new Set();
+    const functionAt = run.function;
+    run.function = (i) => {
+      read.add(i);
+      return functionAt(i);
+    };
+    return { run, reached: () => read.size };
+  };
+
   /** Entry `entry` run as the one lane of a run, with a host of its own. */
   const runEntry = async (entry) => {
-    const kernel = backendName === REFERENCE ? await kernelFor(entry) : lowered;
+    const started = performance.now();
+    const fresh = backendName === REFERENCE ? null : counted();
+    const kernel = fresh ? fresh.run : await kernelFor(entry);
     const host = openImports(lowered.host, await staticsOf(), request());
     const settled = await drive(kernel, list([list([cell(entry.index)])]), { count: SWEEPS, answer: host.answer, reference: runner });
     const outcome = items(items(settled)[0])[0].a[0];
@@ -124,6 +147,8 @@ if (isMainThread) {
       stdout: Array.from(stdout),
       stderr: Array.from(stderr),
       ended: ended && JSON.parse(show(ended)),
+      seconds: (performance.now() - started) / MS_PER_SECOND,
+      functions: fresh ? fresh.reached() : null,
     };
   };
 

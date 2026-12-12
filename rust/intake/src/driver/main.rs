@@ -1,7 +1,8 @@
 //! `uorx-intake`: uor-x's Rust intake, a rustc driver over rustc_public (docs/completeness.md C3).
 //!
 //! Run as cargo's `RUSTC_WORKSPACE_WRAPPER`: cargo calls it with the real rustc's path and rustc's arguments. For a
-//! workspace crate compiled as a test harness (`--test`) or a binary (`--crate-type bin`) it compiles the crate
+//! workspace crate compiled as a test harness (`--test`) or a binary (`--crate-type bin`) for the target (`--target`;
+//! cargo compiles a build script for the host, and it is not one of the package's programs) it compiles the crate
 //! with rustc's own driver and, after analysis, writes the target's [`uorx_intake::intake::Intake`] as JSON to
 //! `$UORX_INTAKE_DIR/<crate>.<test|bin>.intake.json`, then lets the compilation finish so cargo has its artifacts.
 //! Every other invocation (libraries, `--print`, `-vV`) runs the real rustc unchanged.
@@ -47,7 +48,9 @@ fn main() {
     };
     let has = |flag: &str| args.iter().any(|a| a == flag);
     let test = has("--test");
-    let bin = args.windows(2).any(|w| w[0] == "--crate-type" && w[1] == "bin");
+    // A binary cargo builds for the target (`--target`): a build script, which cargo compiles for the host when it
+    // builds a package for a target, runs at build time and is not one of the package's programs.
+    let bin = args.windows(2).any(|w| w[0] == "--crate-type" && w[1] == "bin") && has("--target");
     let query = args.iter().any(|a| a.starts_with("--print") || a == "-vV" || a == "-V" || a == "--version");
     let out = std::env::var_os(OUT_DIR).map(PathBuf::from);
     let (Some(out), false, true) = (out, query, test || bin) else {

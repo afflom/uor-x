@@ -13,10 +13,12 @@
 //!   by the function that lowered it, and every reached instance must have had MIR (the build fails otherwise); the
 //!   rows reached, and how, are written beside the package's build as `<crate>.coverage.json`;
 //! * the lowered package (`uorx-lower --functions`) is stored as a graph of κ objects and runs from its stored root at
-//!   width 1 on the lanes' reference runner (`tests/lanes.mjs`, over `app/host/lanes/kernel-store.mjs`,
-//!   `app/host/lanes/reference.mjs` and the host's imports `app/host/lanes/imports.mjs`, or the directory
-//!   `UORX_LANES_HOST` names), and each entry point's outcome must be the one cargo gives, and its stdout the bytes
-//!   cargo's run writes. When no runner is present the run is skipped and says so.
+//!   width 1 (`tests/lanes.mjs`: the lanes' reference runner by default, or the executor on what
+//!   `UORX_LANES_BACKEND` names; over `app/host/lanes/kernel-store.mjs` and the host's imports
+//!   `app/host/lanes/imports.mjs`, in `app/host/lanes` or the directory `UORX_LANES_HOST` names), and each entry
+//!   point's outcome must be the one cargo gives, and its stdout the bytes cargo's run writes (the run, with each
+//!   entry's time and functions reached, is written beside the build as `<crate>.lanes.json`). When no runner is
+//!   present the run is skipped and says so.
 //!
 //! `imports_register` checks the import register (`rust/intake/IMPORTS.md`) against what the toolchain's `std`
 //! reaches on [`TARGET`] (C10).
@@ -55,20 +57,12 @@ const LOCAL_ZONE: &str = "UTC0";
 /// libtest's options for one test at a time with JSON events.
 const LIBTEST: [&str; 6] = ["--format", "json", "-Z", "unstable-options", "--test-threads", "1"];
 
-/// A test package: its workspace directory, the cargo package to test, and what runs its lowered rules
-/// (`tests/lanes.mjs`'s `UORX_LANES_BACKEND`).
+/// A test package: its workspace directory and the cargo package to test.
 struct Package {
     name: &'static str,
     dir: PathBuf,
     package: Option<&'static str>,
-    lanes: &'static str,
 }
-
-/// The lanes' reference runner, which takes each entry's kernel as one value (its reachable functions).
-const REFERENCE: &str = "reference";
-/// The executor on the native backend, which reads a stored kernel's functions as lanes reach them: for a kernel too
-/// large to materialize (Boa's).
-const NATIVE: &str = "native";
 
 /// What cargo's run of an entry point gave: libtest's event (`ok`, `failed`) or the binary's exit status, and the
 /// bytes it wrote to stdout.
@@ -350,7 +344,6 @@ fn run_lowered(p: &Package, built: &Built, request: &Json) -> Option<Vec<(Json, 
         let request_path = built.work.join(format!("{}.request.json", intake.krate));
         std::fs::write(&request_path, serde_json::to_vec(request).expect("JSON")).expect("the request is written");
         let run = Command::new("node")
-            .env("UORX_LANES_BACKEND", p.lanes)
             .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/lanes.mjs"))
             .arg(&path)
             .arg(&store)
@@ -360,6 +353,8 @@ fn run_lowered(p: &Package, built: &Built, request: &Json) -> Option<Vec<(Json, 
             .expect("node runs");
         assert!(run.status.success(), "{}: the width-1 run failed: {}", p.name, String::from_utf8_lossy(&run.stderr));
         let result: Json = serde_json::from_slice(&run.stdout).expect("the runner's JSON");
+        // Each entry's outcome, time and functions reached, beside the package's build.
+        std::fs::write(built.work.join(format!("{}.lanes.json", intake.krate)), &run.stdout).expect("the run is written");
         let count = lowered.entries.len();
         for e in result["entries"].as_array().expect("entries") {
             results.push((e.clone(), count));
@@ -438,17 +433,17 @@ fn check_binary(p: Package, args: &[&str]) {
 
 #[test]
 fn shapes() {
-    check(Package { name: "shapes", dir: rust_dir().join("examples/shapes"), package: Some("app"), lanes: REFERENCE });
+    check(Package { name: "shapes", dir: rust_dir().join("examples/shapes"), package: Some("app") });
 }
 
 #[test]
 fn accept() {
-    check(Package { name: "accept", dir: rust_dir().join("fixtures/inputs/accept"), package: None, lanes: REFERENCE });
+    check(Package { name: "accept", dir: rust_dir().join("fixtures/inputs/accept"), package: None });
 }
 
 /// A test package of this crate's own (`tests/<name>`).
 fn own(name: &'static str) -> Package {
-    Package { name, dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join(name), package: None, lanes: REFERENCE }
+    Package { name, dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join(name), package: None }
 }
 
 #[test]
@@ -473,7 +468,7 @@ fn forms() {
 
 /// core's and alloc's library code (iterators, core::fmt, Vec, String, BTreeMap, Box), run when asked.
 #[test]
-#[ignore = "it lowers and its plan checks, but its width-1 run outlasts the suite: about 50 ms a sweep on the reference runner, over ten minutes an entry"]
+#[ignore = "it lowers and its plan checks, but its width-1 run outlasts the suite: about 16 ms a sweep on the reference runner, over ten minutes an entry"]
 fn library() {
     check(own("library"));
 }
@@ -486,19 +481,35 @@ fn simd() {
 /// Boa (tests/js_engine), the ECMAScript engine whose semantics the JS lowering compiles rather than models
 /// (docs/js-lowering.md), checked like the packages above once it lowers.
 #[test]
-#[ignore = "Boa lowers and its plan checks; its run (the native executor over the stored kernel, each function read as a lane reaches it) is not yet checked against cargo test"]
+#[ignore = "Boa lowers and its plan checks; its width-1 run is not yet checked against cargo test (its kernel is too large for the reference to materialize; UORX_LANES_BACKEND=native runs it on the executor)"]
 fn js_engine() {
     check(Package {
         name: "js_engine",
         dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/js_engine"),
         package: None,
-        lanes: NATIVE,
+    });
+}
+
+/// JS corpus programs as threaded code (tests/js_threaded over js/lower/threaded, docs/js-lowering.md step 3): each
+/// program's code blocks run by Boa's `Context::run` hook, its outcome node's, checked like the packages above. Boa
+/// builds patched (js/lower/boa_engine.sh writes the patched crate first) and the programs' intakes come from js/'s
+/// front end, which needs js/'s node packages (`npm ci` in js/).
+#[test]
+#[ignore = "it builds, its plan checks and it lowers (70797 functions); its width-1 run of each program outlasts the suite and a worker per core outgrows 15 GB (UORX_LANES_WORKERS=1)"]
+fn js_threaded() {
+    let patch = rust_dir().parent().expect("the repository").join("js/lower/boa_engine.sh");
+    let patched = Command::new("sh").arg(&patch).output().expect("sh runs");
+    assert!(patched.status.success(), "{}: {}", patch.display(), String::from_utf8_lossy(&patched.stderr));
+    check(Package {
+        name: "js_threaded",
+        dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/js_threaded"),
+        package: None,
     });
 }
 
 #[test]
 fn effects() {
-    check(Package { name: "effects", dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/effects"), package: None, lanes: REFERENCE });
+    check(Package { name: "effects", dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/effects"), package: None });
 }
 
 /// Registry crates (C5): a package whose tests use `itoa`, `smallvec`, `hashbrown` and `regex` from crates.io, their
@@ -506,14 +517,14 @@ fn effects() {
 #[test]
 #[ignore = "it lowers and its plan checks, but its width-1 run outlasts the suite on the reference runner (over half an hour)"]
 fn registry() {
-    check(Package { name: "registry", dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/registry"), package: None, lanes: REFERENCE });
+    check(Package { name: "registry", dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/registry"), package: None });
 }
 
 #[test]
 #[ignore = "it lowers and its plan checks, but its width-1 run outlasts the suite on the reference runner (over ten minutes)"]
 fn std_program() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/std");
-    check_binary(Package { name: "lanes-std", dir, package: None, lanes: REFERENCE }, &["alpha", "beta"]);
+    check_binary(Package { name: "lanes-std", dir, package: None }, &["alpha", "beta"]);
 }
 
 /// The committed import register is what the toolchain's `std` reaches on [`TARGET`] (C10): regenerate it
@@ -521,7 +532,7 @@ fn std_program() {
 #[test]
 fn imports_register() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/std");
-    let p = Package { name: "imports", dir, package: None, lanes: REFERENCE };
+    let p = Package { name: "imports", dir, package: None };
     let built = build(&p, &Target::Binary(&[]), true);
     let bytes = std::fs::read(built.work.join("intake/std.imports.json")).expect("the driver wrote std.imports.json");
     let rows: Vec<Reached> = serde_json::from_slice(&bytes).expect("the rows parse");
@@ -538,7 +549,7 @@ fn imports_register() {
 #[test]
 fn columns() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/columns");
-    let p = Package { name: "columns", dir, package: None, lanes: REFERENCE };
+    let p = Package { name: "columns", dir, package: None };
     let built = build(&p, &Target::Tests, false);
     assert!(!built.intakes.is_empty(), "{}: no test target wrote an intake", p.name);
     let failed: Vec<&String> = built.runs.iter().filter(|(_, r)| r.outcome != "ok").map(|(n, _)| n).collect();

@@ -1,0 +1,28 @@
+# A subset of the JS corpus (js/corpus) as threaded code (js/lower/threaded, docs/js-lowering.md step 3): each
+# program's code blocks run through Boa's Context::run hook, and its observed outcome must be node's, code unit for
+# code unit. tests/packages.rs builds it with the intake, lowers it, and runs each program as a lane at width 1.
+# The programs are UORX_JS_CORPUS (.cargo/config.toml), which js/lower/threaded's build reads too.
+[workspace]
+
+[package]
+name = "lanes-js-threaded"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+build = "build.rs"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+boa_engine = { version = "=0.22.0", default-features = false, features = ["float16", "annex-b"] }
+uorx-js-lower = { path = "../../../../js/lower" }
+uorx-js-threaded = { path = "../../../../js/lower/threaded" }
+
+[build-dependencies]
+serde_json = "1"
+
+# js/lower's patched boa_engine (js/lower/boa_engine.sh writes it), as js/lower's workspace has it.
+[patch.crates-io]
+boa_engine = { path = "../../../../js/lower/boa_engine" }

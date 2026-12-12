@@ -1,0 +1,4 @@
+# The corpus programs this package runs (names as js/corpus/expected.tsv gives them): a few of each kind of control
+# and data, small enough for a width-1 run of each in the suite.
+[env]
+UORX_JS_CORPUS = "arrays/01-literal-index.js control/01-if-else.js functions/01-closure-counter.js functions/02-recursion.js exceptions/05-finally-order.js"
