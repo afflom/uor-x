@@ -9,8 +9,9 @@
 //! run them and what the lowering reached:
 //!
 //! * `kernel`: the `Rule::Kernel`; `rule`: `Rule::Rule.start kernel [0]`;
-//! * `entries`: per entry point its `name`, `index` (the word a lane's channel-0 cell holds to run it) and
-//!   `should_panic` (`null` for `main`);
+//! * `entries`: per entry point its `name`, `index` (the word a lane's channel-0 cell holds to run it),
+//!   `should_panic` (`null` for `main`) and `functions`, the indices of the functions that entry can reach
+//!   (`Kernel::reached`; `rust/intake/tests/lanes.mjs` runs each entry with the others emptied);
 //! * `host`: what a host needs to answer the package's imports (C10, `lower::imports::describe`);
 //! * `coverage`: every register row (rust/REGISTER.md) the lowering reached, `{"lowered": function}` or
 //!   `{"blocked": reason}`.
@@ -52,7 +53,8 @@ fn main() {
                 EntryKind::Test { should_panic } => Json::Bool(should_panic),
                 EntryKind::Main => Json::Null,
             };
-            json!({ "name": e.name, "index": index, "should_panic": should_panic })
+            let functions = lowered.kernel.reached(index as u128, &lowered.functions);
+            json!({ "name": e.name, "index": index, "should_panic": should_panic, "functions": functions })
         })
         .collect();
     let coverage: serde_json::Map<String, Json> = lowered

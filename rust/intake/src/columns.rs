@@ -18,9 +18,11 @@
 //!   or `niche`. Every payload column holds an element for every value; a value of another variant leaves it zero,
 //!   an inactive lane.
 //! * An array `[T; N]` keeps N in its columns' element count.
-//! * A slice or `str`, and a pointer to one (`&[T]`, `&str`, `Box<[T]>` through its pointer), is a variable-width
-//!   column (B1's ends and data) per scalar of its element. A slice reached again inside its own element (a
-//!   recursive type) stays a pointer, as does a slice of an element with no columns, whose length is the only data.
+//! * A slice or `str`, and a pointer to one (`&[T]`, `&str`, `Box<[T]>` through its pointer), is one variable-width
+//!   column (B1's ends and data) of its elements: a slice's are values of its element type, laid out by that type's
+//!   own plan, which the column names by type and never inlines (so a plan's size is its type's alone, however deep
+//!   the sequences it reaches nest); `str`'s are its code units. A slice of an element of no bytes stays a pointer,
+//!   its length the only data.
 //!   An owning container whose length is a field beside a thin pointer (`Vec`, `String`) is the struct rustc lays
 //!   out: its pointer's `allocation` and `offset`, its capacity and its length, the elements in the allocation the
 //!   pointer names. Nothing in rustc's layout ties that length to that pointer, and no type is singled out by name.
@@ -43,7 +45,7 @@ use crate::intake::{self as ix, Intake, TypeId};
 use crate::lower::types::BYTE_BITS;
 
 /// The schema the plan's JSON names.
-pub const SCHEMA: &str = "uor-x/columns/1";
+pub const SCHEMA: &str = "uor-x/columns/2";
 
 /// The name of a scalar's column where it has no field path.
 const VALUE: &str = "value";
@@ -114,8 +116,18 @@ pub enum Leaf {
         #[serde(skip_serializing_if = "BTreeMap::is_empty")]
         views: BTreeMap<String, View>,
     },
-    /// One scalar of each element of a sequence: its place in the element.
-    Sequence { element: Box<From> },
+    /// The elements of a sequence.
+    Sequence { element: Run },
+}
+
+/// What a sequence's elements are.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Run {
+    /// Values of a type, each laid out by that type's plan (the plan of that name).
+    Plan(String),
+    /// `str`'s code units, unsigned integers of this many bytes.
+    Units { bytes: u64 },
 }
 
 /// A field of a union seen through its bytes: its type, its offset in the union and its own columns.
@@ -339,7 +351,7 @@ fn element(intake: &Intake, t: TypeId) -> Option<Element> {
 /// A wide pointer's two scalars, each with its offset: rustc's `ScalarPair` at the layout's two offsets.
 fn pair(l: &ix::Layout) -> Option<[(u64, ix::Scalar); 2]> {
     match (&l.abi, &l.fields) {
-        (ix::ValueAbi::ScalarPair(a, b), ix::Fields::Arbitrary { offsets }) => match offsets.as_slice() {
+        (ix::ValueAbi::ScalarPair { first: a, second: b, .. }, ix::Fields::Arbitrary { offsets }) => match offsets.as_slice() {
             [first, second] => Some([(*first, *a), (*second, *b)]),
             _ => None,
         },
@@ -352,13 +364,11 @@ struct Planner<'a> {
     intake: &'a Intake,
     columns: Vec<(String, Column)>,
     pieces: Vec<Piece>,
-    /// The element types of the sequences being planned, outermost first: one reached again stays a pointer.
-    sequences: Vec<TypeId>,
 }
 
 impl<'a> Planner<'a> {
-    fn new(intake: &'a Intake, sequences: Vec<TypeId>) -> Self {
-        Planner { intake, columns: Vec::new(), pieces: Vec::new(), sequences }
+    fn new(intake: &'a Intake) -> Self {
+        Planner { intake, columns: Vec::new(), pieces: Vec::new() }
     }
 
     fn push(&mut self, name: String, ty: ColumnType, count: u64, from: From) {
@@ -449,7 +459,8 @@ impl<'a> Planner<'a> {
         }
         if let Some(e) = element(intake, t) {
             // An unsized slice or `str` alone: the run of elements is the value, held in no bytes of its own.
-            return self.sequence(e, at, vec![at.piece(0)]).map(|()| Form::Sequence);
+            self.sequence(e, at, vec![at.piece(0)]);
+            return Ok(Form::Sequence);
         }
         if l.sized && l.size == 0 {
             return Ok(Form::Empty);
@@ -459,7 +470,7 @@ impl<'a> Planner<'a> {
             | ix::TypeKind::Char
             | ix::TypeKind::Int { .. }
             | ix::TypeKind::Float { .. }
-            | ix::TypeKind::FnPtr => {
+            | ix::TypeKind::FnPtr { .. } => {
                 let ix::ValueAbi::Scalar(s) = &l.abi else { return Err(Unknown) };
                 self.scalar(s, at);
                 Ok(scalar_form(s))
@@ -526,11 +537,11 @@ impl<'a> Planner<'a> {
             held.iter().map(|(o, s)| at.shifted(*o).piece(primitive_bytes(self.intake, s.primitive))).collect();
         if let Some(e) = element(self.intake, pointee) {
             let columns = self.columns.len();
-            self.sequence(e, at, pieces)?;
+            self.sequence(e, at, pieces);
             if self.columns.len() > columns {
                 return Ok(Form::Sequence);
             }
-            // A sequence of nothing, or of its own element: the pointer it is.
+            // A sequence of nothing: the pointer it is.
         }
         let [(offset, data), metadata @ ..] = held.as_slice() else { return Err(Unknown) };
         self.scalar(data, &at.shifted(*offset));
@@ -540,49 +551,27 @@ impl<'a> Planner<'a> {
         Ok(Form::Pointer)
     }
 
-    /// A sequence's columns at `at`: one variable column per scalar of its element, each holding every value's run of
-    /// that scalar, and `holder` the pieces of the value that holds the run (a pointer's scalars). Plans none where
-    /// the element is one of the sequences being planned or has no columns.
-    fn sequence(&mut self, e: Element, at: &Place, holder: Vec<Piece>) -> Result<(), Unknown> {
-        let inner_columns = match e {
-            Element::Type(t) if self.sequences.contains(&t) => return Ok(()),
-            Element::Type(t) => {
-                let mut stack = self.sequences.clone();
-                stack.push(t);
-                let mut inner = Planner::new(self.intake, stack);
-                inner.value(t, &Place::default())?;
-                inner.columns
-            }
-            Element::Byte { bytes } => {
-                let range = (0, mask(bytes * BYTE_BITS));
-                let byte = ix::Scalar {
-                    primitive: ix::Primitive::Int { bits: bytes * BYTE_BITS, signed: false },
-                    valid: Some(range),
-                };
-                let mut inner = Planner::new(self.intake, Vec::new());
-                inner.scalar(&byte, &Place::default());
-                inner.columns
-            }
+    /// A sequence's column at `at`: one variable column of its elements, and `holder` the pieces of the value that
+    /// holds the run (a pointer's scalars). None where the elements have no bytes.
+    fn sequence(&mut self, e: Element, at: &Place, holder: Vec<Piece>) {
+        let element = match e {
+            Element::Type(t) => match &self.intake.types[t].layout {
+                Some(l) if l.sized && l.size == 0 => return,
+                _ => Run::Plan(self.intake.types[t].name.clone()),
+            },
+            Element::Byte { bytes } => Run::Units { bytes },
         };
-        if inner_columns.is_empty() {
-            return Ok(());
-        }
-        let single = inner_columns.len() == 1;
         let bytes = holder.iter().map(|p| p.bytes).sum();
-        for (name, column) in inner_columns {
-            let leaf = Leaf::Sequence { element: Box::new(column.from) };
-            let name = if single { at.name(None) } else { at.field(&name, 0).name(None) };
-            self.push(name, ColumnType::Variable { variable: true }, at.count(), at.from(bytes, leaf));
-        }
+        let leaf = Leaf::Sequence { element };
+        self.push(at.name(None), ColumnType::Variable { variable: true }, at.count(), at.from(bytes, leaf));
         self.pieces.extend(holder);
-        Ok(())
     }
 
     /// A union's fields' views: each field's columns at offset 0, where rustc lays every field of a union.
     fn views(&mut self, names: &[String], types: &[TypeId]) -> Result<BTreeMap<String, View>, Unknown> {
         let mut views = BTreeMap::new();
         for (name, t) in names.iter().zip(types) {
-            let mut inner = Planner::new(self.intake, self.sequences.clone());
+            let mut inner = Planner::new(self.intake);
             inner.value(*t, &Place::default())?;
             let ty = self.intake.types[*t].name.clone();
             views.insert(name.clone(), View { ty, offset: 0, columns: inner.columns.into_iter().collect() });
@@ -674,7 +663,7 @@ impl<'a> Plans<'a> {
         let mut clashes = Vec::new();
         for (t, ty) in intake.types.iter().enumerate() {
             let Some(l) = &ty.layout else { continue };
-            let mut p = Planner::new(intake, Vec::new());
+            let mut p = Planner::new(intake);
             // A type whose layout rustc gives but whose kind the plan does not know is its bytes; an unsized one of
             // no known shape has none, its layout in its metadata.
             let form = p.value(t, &Place::default()).unwrap_or(Form::Dynamic);
@@ -829,7 +818,7 @@ impl Plans<'_> {
                 | ix::TypeKind::Char
                 | ix::TypeKind::Int { .. }
                 | ix::TypeKind::Float { .. }
-                | ix::TypeKind::FnPtr
+                | ix::TypeKind::FnPtr { .. }
                 | ix::TypeKind::Pointer { .. } => match (&l.abi, pair(l)) {
                     (ix::ValueAbi::Scalar(sc), _) => scalar(0, sc, &mut mine),
                     (_, Some([(o1, a), (o2, b)])) => {
@@ -887,7 +876,8 @@ impl Plans<'_> {
 
     /// Check every plan against rustc's layout of its type: under every variant selection, the pieces the columns
     /// are made of lie within rustc's size, cover each byte that holds data exactly once (their widths sum to the
-    /// count of those bytes) and no other; every column comes from a piece; a column's count is its arrays' product
+    /// count of those bytes) and no other; every column comes from a piece; a sequence's elements have a plan; a
+    /// column's count is its arrays' product
     /// (a byte column's, times its bytes); no name is two columns. The errors, where any fails.
     pub fn check(&self) -> Result<Tally, Vec<String>> {
         let mut tally = Tally::default();
@@ -907,6 +897,11 @@ impl Plans<'_> {
                 });
                 if !found {
                     errors.push(format!("{ty}: column {name} comes from no piece"));
+                }
+                if let Leaf::Sequence { element: Run::Plan(element) } = &c.from.leaf {
+                    if !self.types.contains_key(element) {
+                        errors.push(format!("{ty}: column {name} is a sequence of {element}, which has no plan"));
+                    }
                 }
                 let elements: u64 = c.from.repeat.iter().map(|a| a.count).product();
                 let per = if matches!(c.from.leaf, Leaf::Bytes { .. }) { c.from.bytes } else { 1 };

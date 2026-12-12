@@ -1,0 +1,15 @@
+# A no_std crate whose #[test]s reach the MIR forms beyond tests/cases: subslice patterns on arrays and slices, trait
+# upcasting, TypeId constants, unsafe binders, tail calls, coroutines, async functions and closures polled by a
+# simple executor, and assertion failures with their messages. tests/packages.rs runs it at width 1 and compares each
+# outcome with cargo test's.
+[workspace]
+
+[package]
+name = "lanes-forms"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+path = "src/lib.rs"

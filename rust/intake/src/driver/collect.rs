@@ -17,9 +17,16 @@ use rustc_public::ty::{
     AdtKind, Allocation, ClosureKind, ConstantKind, GenericArgKind, MirConst, RigidTy, Ty, TyConstKind, TyKind,
 };
 use rustc_public::{CrateDef, CrateItem, ItemKind};
-use rustc_middle::ty::TyCtxt;
+use rustc_hir::LangItem;
+use rustc_middle::middle::codegen_fn_attrs::CodegenFnAttrFlags;
+use rustc_middle::mir::visit::MutVisitor;
+use rustc_middle::ty::layout::ValidityRequirement;
+use rustc_middle::ty::print::{with_no_trimmed_paths, with_no_visible_paths};
+use rustc_middle::ty::{self as rty, TyCtxt};
+use rustc_middle::mir as rmir;
 use rustc_public::rustc_internal;
 use rustc_public_bridge::IndexedVal;
+use rustc_span::DUMMY_SP;
 
 use uorx_intake::intake as ix;
 
@@ -39,6 +46,8 @@ pub struct Collector<'tcx> {
     machine: MachineInfo,
     /// The pure-Rust math functions foreign math calls resolve to (`super::link`).
     libm: super::link::Libm,
+    /// The locals of the body being read, for the types of the places it projects.
+    locals: Vec<mir::LocalDecl>,
 }
 
 /// A binary's start as rustc's codegen makes it: `lang_start::<T>`, the `main` it is given, and `sigpipe`.
@@ -63,6 +72,7 @@ impl<'tcx> Collector<'tcx> {
             imports: Vec::new(),
             machine: MachineInfo::target(),
             libm: super::link::Libm::new(tcx),
+            locals: Vec::new(),
         }
     }
 
@@ -97,6 +107,10 @@ impl<'tcx> Collector<'tcx> {
             pointer_bytes: self.machine.pointer_width.bytes() as u64,
             little_endian: matches!(self.machine.endian, Endian::Little),
             checks,
+            vtable: ix::VtableEntries {
+                size: rty::COMMON_VTABLE_ENTRIES_SIZE as u64,
+                align: rty::COMMON_VTABLE_ENTRIES_ALIGN as u64,
+            },
             entries,
             instances: self.instances.into_iter().map(|i| i.expect("every queued instance is filled")).collect(),
             types: self.types.into_iter().map(|t| t.expect("every reserved type is filled")).collect(),
@@ -140,6 +154,7 @@ impl<'tcx> Collector<'tcx> {
             InstanceKind::Item => ix::InstanceKind::Item,
             InstanceKind::Intrinsic => ix::InstanceKind::Intrinsic {
                 name: instance.intrinsic_name().map(|s| s.to_string()).unwrap_or_default(),
+                path: self.def_path(instance),
             },
             InstanceKind::Virtual { idx } => ix::InstanceKind::Virtual { index: idx as u64 },
             InstanceKind::Shim => ix::InstanceKind::Shim,
@@ -149,13 +164,16 @@ impl<'tcx> Collector<'tcx> {
             Ok(abi) => (abi.args.iter().map(|a| self.ty(a.ty)).collect(), self.ty(abi.ret.ty)),
             Err(_) => (Vec::new(), self.ty(Ty::new_tuple(&[]))),
         };
+        // `Instance::has_body` asks whether the item has a body of its own, which a shim (a closure's `call_once`, drop
+        // glue, a vtable shim) never needs: rustc builds its MIR (`InstanceKind` other than an item or intrinsic).
         let body = match instance.kind {
             InstanceKind::Virtual { .. } => None,
             _ if foreign => None,
-            // `Instance::body` is `None` exactly when the instance has none (rustc_public's `instance_has_body`);
-            // `Instance::has_body` asks of the item alone, which a shim's trait method (`FnOnce::call_once`,
-            // `Clone::clone`) has not.
-            _ => instance.body().or_else(|| self.constructor_body(instance)).map(|b| self.body(&b, instance)),
+            InstanceKind::Shim => self.instance_body(instance),
+            // A tuple struct's or variant's constructor used as a function (`map(Some)`) has the MIR rustc builds for
+            // it (`rustc_mir_build::build_adt_ctor`), though no body of its own.
+            _ if !instance.has_body() && !self.is_constructor(instance) => None,
+            _ => self.instance_body(instance),
         };
         let caller_location = rustc_internal::internal(self.tcx, instance).def.requires_caller_location(self.tcx);
         if foreign {
@@ -163,7 +181,7 @@ impl<'tcx> Collector<'tcx> {
         }
         ix::Instance {
             name: instance.name(),
-            symbol: instance.mangled_name(),
+            symbol: if foreign { self.import_name(instance) } else { instance.mangled_name() },
             kind,
             foreign,
             abi_args,
@@ -173,10 +191,120 @@ impl<'tcx> Collector<'tcx> {
         }
     }
 
+    /// An instance's definition path as rustc prints it without visible re-exports or trimming
+    /// (`core::intrinsics::simd::simd_add`).
+    fn def_path(&self, instance: Instance) -> String {
+        let def_id = rustc_internal::internal(self.tcx, instance).def_id();
+        with_no_visible_paths!(with_no_trimmed_paths!(self.tcx.def_path_str(def_id)))
+    }
+
+    /// Whether the instance is a tuple struct's or variant's constructor.
+    fn is_constructor(&self, instance: Instance) -> bool {
+        let def_id = rustc_internal::internal(self.tcx, instance).def_id();
+        matches!(self.tcx.def_kind(def_id), rustc_hir::def::DefKind::Ctor(..))
+    }
+
+    /// The name a foreign item is imported by: its link name (`#[link_name]`, else its own name) when rustc mangles it
+    /// as a std-internal symbol (`rustc_symbol_mangling::compute_symbol_name`), else its symbol.
+    fn import_name(&self, instance: Instance) -> String {
+        let tcx = self.tcx;
+        let def_id = rustc_internal::internal(tcx, instance).def_id();
+        let attrs = tcx.codegen_fn_attrs(def_id);
+        if attrs.flags.contains(CodegenFnAttrFlags::RUSTC_STD_INTERNAL_SYMBOL) {
+            return attrs.symbol_name.unwrap_or_else(|| tcx.item_name(def_id)).to_string();
+        }
+        instance.mangled_name()
+    }
+
+    /// The instance whose `instance_mir` is `instance`'s body: an intrinsic's fallback body is its item's
+    /// (rustc_public_bridge's BodyBuilder), every other instance's its own.
+    fn body_instance(&self, instance: Instance) -> rty::Instance<'tcx> {
+        let internal = rustc_internal::internal(self.tcx, instance);
+        match internal.def {
+            rty::InstanceKind::Intrinsic(def_id) => rty::Instance::new_raw(def_id, internal.args),
+            _ => internal,
+        }
+    }
+
+    /// The monomorphic body of `instance` (`Instance::body`). rustc_public converts every MIR construct except tail
+    /// calls and unsafe binders (its conversion has no case for them), and builds no body for a constructor; such a
+    /// body is converted here instead, built as rustc_public builds a body (the instance's `instance_mir`,
+    /// instantiated, its constants evaluated) with each such construct rewritten to one rustc_public converts, then
+    /// restored in the intake.
+    fn instance_body(&mut self, instance: Instance) -> Option<ix::Body> {
+        let tcx = self.tcx;
+        let def = self.body_instance(instance);
+        let mir = tcx.instance_mir(def.def);
+        if !Unconvertible::any(mir) {
+            // rustc_public builds a body only for an instance with a body of its own or a shim; a constructor's is
+            // built here like the others.
+            if let Some(b) = instance.body() {
+                return Some(self.body(&b, instance));
+            }
+        }
+        let mut body = def.instantiate_mir_and_normalize_erasing_regions(
+            tcx,
+            rty::TypingEnv::fully_monomorphized(),
+            rty::EarlyBinder::bind(mir.clone()),
+        );
+        let mut rewrite = Unconvertible { tcx, tails: Vec::new(), wraps: Vec::new() };
+        rewrite.visit_body(&mut body);
+        for &b in &rewrite.tails {
+            let source_info = body.basic_blocks[b].terminator().source_info;
+            let returns = body.basic_blocks_mut().push(rmir::BasicBlockData::new(
+                Some(rmir::Terminator {
+                    source_info,
+                    kind: rmir::TerminatorKind::Return,
+                }),
+                false,
+            ));
+            let terminator = body.basic_blocks_mut()[b].terminator_mut();
+            let rmir::TerminatorKind::TailCall { func, args, fn_span } = terminator.kind.clone() else {
+                unreachable!("a recorded tail call")
+            };
+            terminator.kind = rmir::TerminatorKind::Call {
+                func,
+                args,
+                destination: rmir::RETURN_PLACE.into(),
+                target: Some(returns),
+                unwind: rmir::UnwindAction::Continue,
+                call_source: rmir::CallSource::Normal,
+                fn_span,
+            };
+        }
+        let stable: mir::Body = rustc_internal::stable(&body);
+        let mut out = self.body(&stable, instance);
+        for &b in &rewrite.tails {
+            let ix::Terminator::Call { callee, args, rust_call, location, .. } = out.blocks[b.as_usize()].terminator.clone()
+            else {
+                unreachable!("a tail call converted as a call")
+            };
+            out.blocks[b.as_usize()].terminator = ix::Terminator::TailCall { callee, args, rust_call, location };
+        }
+        // The rewritten unsafe binder places: every `OpaqueCast` of this body is one (runtime MIR has no opaque casts,
+        // `RuntimePhase::Initial`).
+        for_each_place(&mut out, &mut |place| {
+            for p in &mut place.projection {
+                if let ix::Projection::OpaqueCast(ty) = *p {
+                    *p = ix::Projection::UnwrapUnsafeBinder(ty);
+                }
+            }
+        });
+        for (b, s, ty) in rewrite.wraps {
+            let ty = self.ty(rustc_internal::stable(ty));
+            let statement = &mut out.blocks[b.as_usize()].statements[s];
+            if let ix::Statement::Assign(place, ix::Rvalue::Use(op)) = statement {
+                *statement = ix::Statement::Assign(place.clone(), ix::Rvalue::WrapUnsafeBinder(op.clone(), ty));
+            }
+        }
+        Some(out)
+    }
+
     // ---- bodies ----
 
     /// The body of `instance` (`Instance::body`).
     fn body(&mut self, body: &mir::Body, instance: Instance) -> ix::Body {
+        self.locals = body.locals().to_vec();
         let locals: Vec<ix::TypeId> = body.locals().iter().map(|l| self.ty(l.ty)).collect();
         let blocks = body
             .blocks
@@ -219,7 +347,8 @@ impl<'tcx> Collector<'tcx> {
         let projection = place
             .projection
             .iter()
-            .map(|p| match p {
+            .enumerate()
+            .map(|(at, p)| match p {
                 P::Deref => ix::Projection::Deref,
                 P::Field(index, ty) => ix::Projection::Field { index: *index, ty: self.ty(*ty) },
                 P::Index(l) => ix::Projection::Index(*l),
@@ -229,7 +358,9 @@ impl<'tcx> Collector<'tcx> {
                     from_end: *from_end,
                 },
                 P::Subslice { from, to, from_end } => {
-                    ix::Projection::Subslice { from: *from, to: *to, from_end: *from_end }
+                    let prefix = mir::Place { local: place.local, projection: place.projection[..=at].to_vec() };
+                    let ty = prefix.ty(&self.locals).expect("a typed subslice");
+                    ix::Projection::Subslice { from: *from, to: *to, from_end: *from_end, ty: self.ty(ty) }
                 }
                 P::Downcast(v) => ix::Projection::Downcast(v.to_index()),
                 P::OpaqueCast(ty) => ix::Projection::OpaqueCast(self.ty(*ty)),
@@ -366,26 +497,32 @@ impl<'tcx> Collector<'tcx> {
 
     /// The metadata an unsizing coercion from `from` to `to` attaches: the pointees are found by walking the
     /// pointer types (references, raw pointers, and structs such as `Box` whose one changed field leads to one), and
-    /// then the pointees' struct tails in lockstep (`GcBox<T>` to `GcBox<dyn Trait>` unsizes `T` to `dyn Trait`), as
-    /// rustc's codegen does (`struct_lockstep_tails_for_codegen`).
+    /// then their last fields in lockstep to the types that differ (`struct_lockstep_tails_for_codegen`, as
+    /// `rustc_codegen_ssa::base::unsized_info` does: `&Tail<[T; n]>` to `&Tail<[T]>` attaches `n`).
     fn unsize(&mut self, from: Ty, to: Ty) -> ix::Metadata {
-        let (source, target) = match pointees(from, to) {
-            Some((source, target)) => {
-                let (source, target) = self.tcx.struct_lockstep_tails_for_codegen(
-                    rustc_internal::internal(self.tcx, source),
-                    rustc_internal::internal(self.tcx, target),
-                    rustc_middle::ty::TypingEnv::fully_monomorphized(),
-                );
-                (rustc_internal::stable(source), rustc_internal::stable(target))
-            }
-            None => (from, to),
-        };
+        let (source, target) = pointees(from, to).unwrap_or((from, to));
+        let tcx = self.tcx;
+        let (a, b) = tcx.struct_lockstep_tails_for_codegen(
+            rustc_internal::internal(tcx, source),
+            rustc_internal::internal(tcx, target),
+            rty::TypingEnv::fully_monomorphized(),
+        );
+        let (source, target): (Ty, Ty) = (rustc_internal::stable(a), rustc_internal::stable(b));
         match (source.kind(), target.kind()) {
             (TyKind::RigidTy(RigidTy::Array(_, len)), TyKind::RigidTy(RigidTy::Slice(_))) => {
                 ix::Metadata::Length(len.eval_target_usize().expect("a monomorphic array length"))
             }
-            (TyKind::RigidTy(RigidTy::Dynamic(..)), _) => {
-                ix::Metadata::Unresolved(self.ty(source), self.ty(target))
+            (TyKind::RigidTy(RigidTy::Dynamic(..)), TyKind::RigidTy(RigidTy::Dynamic(..))) => {
+                // `rustc_codegen_ssa::base::unsized_info`: the same vtable when the principal is kept or dropped, else
+                // the entry `supertrait_vtable_slot` names.
+                let tcx = self.tcx;
+                let (a, b) = (rustc_internal::internal(tcx, source), rustc_internal::internal(tcx, target));
+                let (rty::Dynamic(da, ..), rty::Dynamic(db, ..)) = (a.kind(), b.kind()) else {
+                    unreachable!("trait objects")
+                };
+                let kept = da.principal_def_id() == db.principal_def_id() || db.principal_def_id().is_none();
+                let slot = if kept { None } else { tcx.supertrait_vtable_slot((a, b)).map(|s| s as u64) };
+                ix::Metadata::Upcast { slot }
             }
             (_, TyKind::RigidTy(RigidTy::Dynamic(..))) => {
                 let principal = target.kind().trait_principal();
@@ -425,6 +562,7 @@ impl<'tcx> Collector<'tcx> {
                     .fn_sig()
                     .is_some_and(|sig| matches!(sig.value.abi, rustc_public::ty::Abi::RustCall));
                 let mut location = None;
+                let mut decided = None;
                 let callee = match fty.kind().fn_def() {
                     Some((def, gargs)) => {
                         let gargs = gargs.clone();
@@ -435,6 +573,7 @@ impl<'tcx> Collector<'tcx> {
                         {
                             location = Some(self.caller_location(at));
                         }
+                        decided = self.decided(internal);
                         ix::Callee::Instance(self.instance(instance))
                     }
                     None => ix::Callee::Pointer(self.operand(func)),
@@ -447,6 +586,7 @@ impl<'tcx> Collector<'tcx> {
                     target: *target,
                     unwind: unwind_of(unwind),
                     location,
+                    decided,
                 }
             }
             T::Assert { cond, expected, msg, target, unwind } => ix::Terminator::Assert {
@@ -458,6 +598,7 @@ impl<'tcx> Collector<'tcx> {
                 },
                 target: *target,
                 unwind: unwind_of(unwind),
+                panic: self.assert_panic(msg, at),
             },
             T::InlineAsm { destination, unwind, .. } => {
                 ix::Terminator::InlineAsm { target: *destination, unwind: unwind_of(unwind) }
@@ -465,25 +606,65 @@ impl<'tcx> Collector<'tcx> {
         }
     }
 
-    /// The body of a tuple struct's or variant's constructor used as a function (`.map(Some)`), which
-    /// rustc_public does not give (its `instance_has_body` asks for a body the user wrote): rustc's own constructor
-    /// MIR, instantiated as rustc_public_bridge's BodyBuilder instantiates every other body. A constructor's body
-    /// is one aggregate of its arguments, with no constant to evaluate.
-    fn constructor_body(&self, instance: Instance) -> Option<mir::Body> {
-        use rustc_middle::ty::{EarlyBinder, TypingEnv};
+    /// The call a failed assertion of block `at.1` of instance `at.0` makes, as rustc's codegen makes it
+    /// (`codegen_assert_terminator`): the panic lang item for its `AssertKind`, the message's operands, and the
+    /// caller location. `None` for an optional overflow check in a session without overflow checks, which codegen
+    /// takes to hold.
+    fn assert_panic(&mut self, msg: &AssertMessage, at: (Instance, usize)) -> Option<ix::AssertPanic> {
         let tcx = self.tcx;
-        let internal = rustc_internal::internal(tcx, instance);
-        let rustc_middle::ty::InstanceKind::Item(def) = internal.def else { return None };
-        if !matches!(tcx.def_kind(def), rustc_hir::def::DefKind::Ctor(..)) {
+        let mir = tcx.instance_mir(self.body_instance(at.0).def);
+        let terminator = mir.basic_blocks[rmir::BasicBlock::from_usize(at.1)].terminator();
+        let rmir::TerminatorKind::Assert { msg: kind, .. } = &terminator.kind else {
+            unreachable!("the terminator rustc_public converted as an assertion")
+        };
+        if !tcx.sess.overflow_checks() && kind.is_optional_overflow_check() {
             return None;
         }
-        let body = tcx.instance_mir(internal.def).clone();
-        let mono = internal.instantiate_mir_and_normalize_erasing_regions(
-            tcx,
-            TypingEnv::fully_monomorphized(),
-            EarlyBinder::bind(body),
-        );
-        Some(rustc_internal::stable(&mono))
+        let (item, args) = match msg {
+            AssertMessage::BoundsCheck { len, index } => (LangItem::PanicBoundsCheck, vec![index, len]),
+            AssertMessage::MisalignedPointerDereference { required, found } => {
+                (LangItem::PanicMisalignedPointerDereference, vec![required, found])
+            }
+            AssertMessage::NullPointerDereference => (LangItem::PanicNullPointerDereference, vec![]),
+            AssertMessage::InvalidEnumConstruction(source) => (LangItem::PanicInvalidEnumConstruction, vec![source]),
+            _ => (kind.panic_function(), vec![]),
+        };
+        let function = self.lang_item(item);
+        let args = args.into_iter().map(|a| self.operand(a)).collect();
+        let location = self.caller_location(at);
+        Some(ix::AssertPanic { function, args, location })
+    }
+
+    /// The monomorphic instance of a lang item function (`common::build_langcall`).
+    fn lang_item(&mut self, item: LangItem) -> ix::InstanceId {
+        let tcx = self.tcx;
+        let def = tcx.require_lang_item(item, DUMMY_SP);
+        self.instance(rustc_internal::stable(rty::Instance::mono(tcx, def)))
+    }
+
+    /// What rustc's codegen decides at compile time for a call of `instance` (`codegen_panic_intrinsic`): the panic of
+    /// an `assert_*` intrinsic whose type fails its validity requirement.
+    fn decided(&mut self, instance: rty::Instance<'tcx>) -> Option<ix::Decided> {
+        let tcx = self.tcx;
+        let name = tcx.intrinsic(instance.def_id())?.name;
+        let requirement = ValidityRequirement::from_intrinsic(name)?;
+        let ty = instance.args.type_at(0);
+        let env = rty::TypingEnv::fully_monomorphized();
+        let valid = tcx
+            .check_validity_requirement((requirement, env.as_query_input(ty)))
+            .expect("a monomorphic type has a layout");
+        if valid {
+            return None;
+        }
+        let uninhabited = tcx.layout_of(env.as_query_input(ty)).expect("a layout").is_uninhabited();
+        let message = with_no_visible_paths!(with_no_trimmed_paths!(if uninhabited {
+            format!("attempted to instantiate uninhabited type `{ty}`")
+        } else if requirement == ValidityRequirement::Zero {
+            format!("attempted to zero-initialize type `{ty}`, which is invalid")
+        } else {
+            format!("attempted to leave type `{ty}` uninitialized, which is invalid")
+        }));
+        Some(ix::Decided::Panics { function: self.lang_item(LangItem::PanicNounwind), message })
     }
 
     /// The caller location the terminator of block `at.1` of instance `at.0` passes, as rustc's codegen computes it
@@ -491,14 +672,9 @@ impl<'tcx> Collector<'tcx> {
     /// caller location when it is `#[track_caller]`, else the span's constant `Location`.
     fn caller_location(&mut self, (instance, block): (Instance, usize)) -> ix::CallerLocation {
         let tcx = self.tcx;
-        let internal = rustc_internal::internal(tcx, instance);
-        // The blocks of `Instance::body` are those of rustc's `instance_mir` (rustc_public_bridge's BodyBuilder),
-        // which reads an intrinsic's fallback body as the item's own.
-        let def = match internal.def {
-            rustc_middle::ty::InstanceKind::Intrinsic(item) => rustc_middle::ty::InstanceKind::Item(item),
-            def => def,
-        };
-        let mir = tcx.instance_mir(def);
+        // The blocks of `Instance::body` are those of rustc's `instance_mir` (rustc_public_bridge's BodyBuilder).
+        let internal = self.body_instance(instance);
+        let mir = tcx.instance_mir(internal.def);
         let source_info = mir.basic_blocks[rustc_middle::mir::BasicBlock::from_usize(block)].terminator().source_info;
         let own = internal.def.requires_caller_location(tcx).then_some(None);
         let constant = mir.caller_location_span(source_info, own, tcx, |span| {
@@ -515,11 +691,16 @@ impl<'tcx> Collector<'tcx> {
 
     /// The foreign function `instance` (instance `id`) as an import, with its declared signature (`FnSig`).
     fn function_import(&mut self, instance: Instance, id: ix::InstanceId) {
-        let sig = instance.ty().kind().fn_sig().expect("a foreign function has a signature").value;
-        let inputs = sig.inputs().iter().map(|t| self.ty(*t)).collect();
-        let output = self.ty(sig.output());
-        let def = rustc_internal::internal(self.tcx, instance).def_id();
-        let item = ix::ImportItem::Function { instance: id, inputs, output, c_variadic: sig.c_variadic };
+        // The signature with its late-bound regions erased (and normalized): a foreign function's parameters may
+        // name a lifetime of its own (`__rust_start_panic(&mut dyn PanicPayload)`), which the binder's bare value
+        // leaves escaping.
+        let tcx = self.tcx;
+        let def = rustc_internal::internal(tcx, instance).def_id();
+        let declared = tcx.fn_sig(def).instantiate_identity().skip_normalization();
+        let sig = tcx.normalize_erasing_late_bound_regions(rty::TypingEnv::fully_monomorphized(), declared);
+        let inputs = sig.inputs().iter().map(|&t| self.ty(rustc_internal::stable(t))).collect();
+        let output = self.ty(rustc_internal::stable(sig.output()));
+        let item = ix::ImportItem::Function { instance: id, inputs, output, c_variadic: sig.c_variadic() };
         self.import(def, instance.name(), instance.mangled_name(), item);
     }
 
@@ -566,6 +747,7 @@ impl<'tcx> Collector<'tcx> {
                     GlobalAlloc::Memory(alloc) => {
                         ix::Global::Memory { memory: self.memory(&alloc), what: "constant".into() }
                     }
+                    GlobalAlloc::TypeId { .. } => ix::Global::TypeId,
                     other => ix::Global::Other(format!("{other:?}")),
                 };
                 self.globals[g] = Some(filled);
@@ -626,27 +808,37 @@ impl<'tcx> Collector<'tcx> {
 
     // ---- types ----
 
-    /// The type's id, its row reserved before its parts are read (types reach themselves through pointers).
+    /// The type's id, its row reserved before its parts are read (types reach themselves through pointers). An
+    /// unsafe binder `unsafe<'a> T` is `T` with its lifetimes erased, as its layout is (`rustc_ty_utils::layout`); it
+    /// is read through rustc's own type, since rustc_public's conversion has no case for it.
     fn ty(&mut self, ty: Ty) -> ix::TypeId {
         if let Some(&id) = self.type_ids.get(&ty) {
+            return id;
+        }
+        let internal = rustc_internal::internal(self.tcx, ty);
+        if let rty::UnsafeBinder(bound) = *internal.kind() {
+            let inner = self.tcx.instantiate_bound_regions_with_erased(bound.into());
+            let id = self.ty(rustc_internal::stable(inner));
+            self.type_ids.insert(ty, id);
             return id;
         }
         let id = self.types.len();
         self.types.push(None);
         self.type_ids.insert(ty, id);
         let kind = self.type_kind(ty);
-        let layout = ty.layout().ok().map(|l| self.layout(&l.shape()));
+        let layout = ty.layout().ok().map(|l| self.layout(&l.shape(), ty));
         self.types[id] = Some(ix::Type { name: format!("{ty}"), kind, layout });
         id
     }
 
     fn type_kind(&mut self, ty: Ty) -> ix::TypeKind {
         use rustc_public::ty::{FloatTy, IntTy, UintTy};
-        // rustc_public does not convert an async closure's type (`ty::CoroutineClosure`: its `Ty::kind` is a
-        // `todo!`), so its captures are read from rustc's own `CoroutineClosureArgs`.
-        if let rustc_middle::ty::CoroutineClosure(_, args) = rustc_internal::internal(self.tcx, ty).kind() {
-            let upvars = args.as_coroutine_closure().tupled_upvars_ty().tuple_fields();
-            return ix::TypeKind::Closure(upvars.iter().map(|t| self.ty(rustc_internal::stable(t))).collect());
+        // An async closure (a coroutine closure) is read through rustc's own type, since rustc_public's conversion
+        // has no case for it: a closure whose fields are its captures (`CoroutineClosureArgs::upvar_tys`).
+        if let rty::CoroutineClosure(_, args) = *rustc_internal::internal(self.tcx, ty).kind() {
+            let captures: Vec<Ty> =
+                args.as_coroutine_closure().upvar_tys().iter().map(|t| rustc_internal::stable(t)).collect();
+            return ix::TypeKind::Closure(captures.into_iter().map(|t| self.ty(t)).collect());
         }
         let TyKind::RigidTy(rigid) = ty.kind() else {
             return ix::TypeKind::Other(format!("{:?}", ty.kind()));
@@ -680,7 +872,11 @@ impl<'tcx> Collector<'tcx> {
             RigidTy::RawPtr(pointee, _) | RigidTy::Ref(_, pointee, _) => {
                 ix::TypeKind::Pointer { pointee: self.ty(pointee) }
             }
-            RigidTy::FnPtr(_) => ix::TypeKind::FnPtr,
+            // The pointer's signature as rustc's codegen passes it (`fn_abi_of_fn_ptr`), as an instance's `abi_args`.
+            RigidTy::FnPtr(sig) => {
+                let abi = sig.fn_ptr_abi().expect("a function pointer's ABI");
+                ix::TypeKind::FnPtr { args: abi.args.iter().map(|a| self.ty(a.ty)).collect(), ret: self.ty(abi.ret.ty) }
+            }
             RigidTy::FnDef(..) => ix::TypeKind::FnDef,
             RigidTy::Adt(def, args) => {
                 let kind = match def.kind() {
@@ -719,7 +915,18 @@ impl<'tcx> Collector<'tcx> {
                 ix::TypeKind::Adt { kind, variants, discriminant }
             }
             RigidTy::Tuple(tys) => ix::TypeKind::Tuple(tys.into_iter().map(|t| self.ty(t)).collect()),
-            RigidTy::Closure(_, args) | RigidTy::Coroutine(_, args) => {
+            RigidTy::Coroutine(..) => {
+                let internal = rustc_internal::internal(self.tcx, ty);
+                let rty::Coroutine(def, args) = *internal.kind() else { unreachable!("a coroutine") };
+                let coroutine = args.as_coroutine();
+                let captures: Vec<Ty> =
+                    coroutine.upvar_tys().iter().map(|t| rustc_internal::stable(t)).collect();
+                // The states rustc's `StateTransform` laid out (`CoroutineArgs::variant_range`).
+                let layout = self.tcx.coroutine_layout(def, args).expect("a coroutine's layout");
+                let variants = layout.variant_fields.len();
+                ix::TypeKind::Coroutine { captures: captures.into_iter().map(|t| self.ty(t)).collect(), variants }
+            }
+            RigidTy::Closure(_, args) | RigidTy::CoroutineClosure(_, args) => {
                 // rustc's closure arguments end with the tupled types of the captures (`ClosureArgs`).
                 let upvars = args.0.iter().rev().find_map(|a| match a {
                     GenericArgKind::Type(t) => Some(*t),
@@ -750,7 +957,9 @@ impl<'tcx> Collector<'tcx> {
         self.machine.pointer_width.bits() / self.machine.pointer_width.bytes()
     }
 
-    fn layout(&mut self, shape: &LayoutShape) -> ix::Layout {
+    /// `ty`'s layout as rustc_public gives it (`shape`), with the offset of a scalar pair's second scalar from rustc's
+    /// own layout (rustc_public's `ValueAbi::ScalarPair` does not give it).
+    fn layout(&mut self, shape: &LayoutShape, ty: Ty) -> ix::Layout {
         let fields = match &shape.fields {
             FieldsShape::Primitive => ix::Fields::Primitive,
             FieldsShape::Union(n) => ix::Fields::Union(n.get() as u64),
@@ -784,7 +993,16 @@ impl<'tcx> Collector<'tcx> {
         };
         let abi = match &shape.abi {
             abi::ValueAbi::Scalar(s) => ix::ValueAbi::Scalar(self.scalar(s)),
-            abi::ValueAbi::ScalarPair(a, b) => ix::ValueAbi::ScalarPair(self.scalar(a), self.scalar(b)),
+            abi::ValueAbi::ScalarPair(a, b) => {
+                let tcx = self.tcx;
+                let env = rty::TypingEnv::fully_monomorphized();
+                let layout = tcx.layout_of(env.as_query_input(rustc_internal::internal(tcx, ty))).expect("a layout");
+                let rustc_abi::BackendRepr::ScalarPair(first, second) = layout.backend_repr else {
+                    unreachable!("rustc_public's scalar pair is rustc's")
+                };
+                let offset = first.size(&tcx).align_to(second.align(&tcx).abi).bytes();
+                ix::ValueAbi::ScalarPair { first: self.scalar(a), second: self.scalar(b), offset }
+            }
             abi::ValueAbi::Vector { element, count } => {
                 ix::ValueAbi::Vector { element: self.scalar(element), count: *count }
             }
@@ -1064,4 +1282,171 @@ fn variant_at(alloc: &Allocation, at: usize, ty: Ty) -> String {
 fn mask(bytes: usize) -> u128 {
     let bits = bytes * u8::BITS as usize;
     if bits >= u128::BITS as usize { u128::MAX } else { (1u128 << bits) - 1 }
+}
+
+// ---- the constructs rustc_public does not convert ----
+
+/// Rewrites a monomorphic body's tail calls and unsafe binders, which rustc_public's conversion has no case for, into
+/// constructs it converts, recording where each was, and evaluates the body's constants as rustc_public's own
+/// `BodyBuilder` does:
+///
+/// * `TailCall` becomes a call into the return place (the block is recorded; the caller makes the call and the
+///   return block it targets);
+/// * `Rvalue::WrapUnsafeBinder(op, ty)` becomes `Rvalue::Use(op)` (recorded with `ty`);
+/// * `ProjectionElem::UnwrapUnsafeBinder(ty)` becomes `ProjectionElem::OpaqueCast(ty)`, which runtime MIR otherwise
+///   never holds (`RuntimePhase::Initial`), so every one in the converted body is an unwrap.
+struct Unconvertible<'tcx> {
+    tcx: TyCtxt<'tcx>,
+    tails: Vec<rmir::BasicBlock>,
+    wraps: Vec<(rmir::BasicBlock, usize, rty::Ty<'tcx>)>,
+}
+
+impl<'tcx> Unconvertible<'tcx> {
+    /// Whether `body` holds a construct rustc_public does not convert.
+    fn any(body: &rmir::Body<'tcx>) -> bool {
+        use rmir::visit::Visitor;
+        struct Find(bool);
+        impl<'tcx> Visitor<'tcx> for Find {
+            fn visit_rvalue(&mut self, rvalue: &rmir::Rvalue<'tcx>, location: rmir::Location) {
+                self.0 |= matches!(rvalue, rmir::Rvalue::WrapUnsafeBinder(..));
+                self.super_rvalue(rvalue, location);
+            }
+            fn visit_projection_elem(
+                &mut self,
+                place: rmir::PlaceRef<'tcx>,
+                elem: rmir::PlaceElem<'tcx>,
+                context: rmir::visit::PlaceContext,
+                location: rmir::Location,
+            ) {
+                self.0 |= matches!(elem, rmir::ProjectionElem::UnwrapUnsafeBinder(_));
+                self.super_projection_elem(place, elem, context, location);
+            }
+            fn visit_terminator(&mut self, terminator: &rmir::Terminator<'tcx>, location: rmir::Location) {
+                self.0 |= matches!(terminator.kind, rmir::TerminatorKind::TailCall { .. });
+                self.super_terminator(terminator, location);
+            }
+        }
+        let mut find = Find(false);
+        find.visit_body(body);
+        find.0
+    }
+}
+
+impl<'tcx> MutVisitor<'tcx> for Unconvertible<'tcx> {
+    fn tcx(&self) -> TyCtxt<'tcx> {
+        self.tcx
+    }
+
+    fn visit_const_operand(&mut self, constant: &mut rmir::ConstOperand<'tcx>, location: rmir::Location) {
+        let env = rty::TypingEnv::fully_monomorphized();
+        if let Ok(value) = constant.const_.eval(self.tcx, env, constant.span) {
+            constant.const_ = rmir::Const::Val(value, constant.ty());
+        }
+        self.super_const_operand(constant, location);
+    }
+
+    fn visit_rvalue(&mut self, rvalue: &mut rmir::Rvalue<'tcx>, location: rmir::Location) {
+        if let rmir::Rvalue::WrapUnsafeBinder(op, ty) = rvalue {
+            self.wraps.push((location.block, location.statement_index, *ty));
+            *rvalue = rmir::Rvalue::Use(op.clone(), rmir::WithRetag::Yes);
+        }
+        self.super_rvalue(rvalue, location);
+    }
+
+    fn process_projection_elem(
+        &mut self,
+        elem: rmir::PlaceElem<'tcx>,
+        _: rmir::Location,
+    ) -> Option<rmir::PlaceElem<'tcx>> {
+        match elem {
+            rmir::ProjectionElem::UnwrapUnsafeBinder(ty) => Some(rmir::ProjectionElem::OpaqueCast(ty)),
+            _ => None,
+        }
+    }
+
+    fn visit_terminator(&mut self, terminator: &mut rmir::Terminator<'tcx>, location: rmir::Location) {
+        if let rmir::TerminatorKind::TailCall { .. } = terminator.kind {
+            self.tails.push(location.block);
+        }
+        self.super_terminator(terminator, location);
+    }
+}
+
+/// Apply `f` to every place of an intake body: assigned places, places operands read, and terminators' places.
+fn for_each_place(body: &mut ix::Body, f: &mut impl FnMut(&mut ix::Place)) {
+    fn operand(op: &mut ix::Operand, f: &mut impl FnMut(&mut ix::Place)) {
+        if let ix::Operand::Copy(p) | ix::Operand::Move(p) = op {
+            f(p);
+        }
+    }
+    for block in &mut body.blocks {
+        for s in &mut block.statements {
+            match s {
+                ix::Statement::Assign(place, rvalue) => {
+                    f(place);
+                    match rvalue {
+                        ix::Rvalue::Use(op)
+                        | ix::Rvalue::Repeat(op, _)
+                        | ix::Rvalue::Cast(_, op, _)
+                        | ix::Rvalue::UnaryOp(_, op)
+                        | ix::Rvalue::WrapUnsafeBinder(op, _) => operand(op, f),
+                        ix::Rvalue::BinaryOp(_, a, b) | ix::Rvalue::CheckedBinaryOp(_, a, b) => {
+                            operand(a, f);
+                            operand(b, f);
+                        }
+                        ix::Rvalue::Aggregate(_, ops) => ops.iter_mut().for_each(|op| operand(op, f)),
+                        ix::Rvalue::Ref(_, p)
+                        | ix::Rvalue::AddressOf(p)
+                        | ix::Rvalue::Len(p)
+                        | ix::Rvalue::Discriminant(p)
+                        | ix::Rvalue::CopyForDeref(p)
+                        | ix::Rvalue::Reborrow(p) => f(p),
+                        ix::Rvalue::ThreadLocalRef(_) => {}
+                    }
+                }
+                ix::Statement::SetDiscriminant { place, .. } | ix::Statement::PlaceMention(place) => f(place),
+                ix::Statement::Assume(op) => operand(op, f),
+                ix::Statement::CopyNonOverlapping { src, dst, count } => {
+                    operand(src, f);
+                    operand(dst, f);
+                    operand(count, f);
+                }
+                ix::Statement::StorageLive(_)
+                | ix::Statement::StorageDead(_)
+                | ix::Statement::Coverage
+                | ix::Statement::ConstEvalCounter
+                | ix::Statement::Nop
+                | ix::Statement::Other(_) => {}
+            }
+        }
+        match &mut block.terminator {
+            ix::Terminator::SwitchInt { discr, .. } => operand(discr, f),
+            ix::Terminator::Drop { place, .. } => f(place),
+            ix::Terminator::Call { callee, args, destination, .. } => {
+                if let ix::Callee::Pointer(op) = callee {
+                    operand(op, f);
+                }
+                args.iter_mut().for_each(|op| operand(op, f));
+                f(destination);
+            }
+            ix::Terminator::TailCall { callee, args, .. } => {
+                if let ix::Callee::Pointer(op) = callee {
+                    operand(op, f);
+                }
+                args.iter_mut().for_each(|op| operand(op, f));
+            }
+            ix::Terminator::Assert { cond, panic, .. } => {
+                operand(cond, f);
+                if let Some(panic) = panic {
+                    panic.args.iter_mut().for_each(|op| operand(op, f));
+                }
+            }
+            ix::Terminator::Goto(_)
+            | ix::Terminator::Resume
+            | ix::Terminator::Abort
+            | ix::Terminator::Return
+            | ix::Terminator::Unreachable
+            | ix::Terminator::InlineAsm { .. } => {}
+        }
+    }
 }

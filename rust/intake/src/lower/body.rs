@@ -2,9 +2,9 @@
 //!
 //! **Calling convention.** A callee's register 0 is its return place: the address of the caller's destination
 //! when the return type lives in memory, else unused (the value comes back through `Term.return`). Registers
-//! `1..` are the arguments, one per ABI argument (a rust-call tuple untupled): a value when its type lives in a
-//! register ([`Types::scalar`]), else the address of the argument's memory (the moved place itself, or a copy the
-//! caller made of a copied or constant one).
+//! `1..` are the arguments, one per ABI argument (a rust-call tuple untupled) of any bytes (rustc ignores one of
+//! none, [`Types::passed`]): a value when its type lives in a register ([`Types::scalar`]), else the address of the
+//! argument's memory (the moved place itself, or a copy the caller made of a copied or constant one).
 //!
 //! **Locals.** A local whose type lives in a register and whose address is never taken is a register. Every other
 //! local is an allocation of rustc's size and alignment, made in the prologue and freed at `Return` (argument and
@@ -15,9 +15,9 @@
 use std::collections::HashSet;
 
 use super::types::BYTE_BITS;
-use super::{FIRST_ADDRESS, Package, Reach, word};
+use super::{FIRST_ADDRESS, Package, Reach, Signature, word};
 use crate::intake::{self as ix, InstanceId, Local, TypeId};
-use crate::rule::{Block, BlockId, Op1, Op2, Op3, Operand, Reg, Stmt, Term, Ty, Unwind, Value};
+use crate::rule::{Block, BlockId, FunctionId, Op1, Op2, Op3, Operand, Reg, Stmt, Term, Ty, Unwind, Value};
 
 /// The register row a construct is, and the function here that lowers it.
 macro_rules! lowered {
@@ -60,7 +60,7 @@ pub fn operands(block: &ix::Block) -> Vec<&ix::Operand> {
 
 /// Where a local lives.
 #[derive(Clone, Copy, Debug)]
-enum Home {
+pub(super) enum Home {
     /// The value is in this register.
     Reg(Reg),
     /// The value is in memory; this register holds its address.
@@ -69,23 +69,36 @@ enum Home {
 
 /// A place's address: the pointer, the metadata of an unsized place, its type and the variant it was downcast to.
 #[derive(Clone, Copy, Debug)]
-struct Addr {
-    ptr: Operand,
-    meta: Option<Operand>,
-    ty: TypeId,
-    variant: Option<usize>,
+pub(super) struct Addr {
+    pub(super) ptr: Operand,
+    pub(super) meta: Option<Operand>,
+    pub(super) ty: TypeId,
+    pub(super) variant: Option<usize>,
 }
 
 /// A value to write: in a register (with its element type) or in memory at an address.
 #[derive(Clone, Copy, Debug)]
-enum Source {
+pub(super) enum Source {
     Scalar(Operand, Ty),
     Memory(Operand),
 }
 
-struct Lowering<'p, 'a> {
-    p: &'p mut Package<'a>,
-    body: &'a ix::Body,
+/// A call terminator's parts.
+#[derive(Clone, Copy)]
+pub(super) struct Call<'c> {
+    pub(super) callee: &'c ix::Callee,
+    pub(super) args: &'c [ix::Operand],
+    pub(super) rust_call: bool,
+    pub(super) destination: &'c ix::Place,
+    pub(super) target: Option<ix::BlockId>,
+    pub(super) unwind: ix::Unwind,
+}
+
+pub(super) struct Lowering<'p, 'a> {
+    pub(super) p: &'p mut Package<'a>,
+    pub(super) body: &'a ix::Body,
+    /// The instance being lowered.
+    instance: InstanceId,
     homes: Vec<Home>,
     next: Reg,
     blocks: Vec<BlockId>,
@@ -97,7 +110,7 @@ struct Lowering<'p, 'a> {
     location: Option<Reg>,
 }
 
-/// Lower instance `id` into its function: its reserved entry block (block 0) and the blocks it adds.
+/// Lower instance `id` into its reserved entry block and the blocks it adds.
 pub fn lower_instance(p: &mut Package, id: InstanceId) {
     let intake = p.intake;
     let inst = &intake.instances[id];
@@ -107,7 +120,7 @@ pub fn lower_instance(p: &mut Package, id: InstanceId) {
         if inst.foreign {
             // A foreign function reached as a function (a pointer to it): its import's lowering (C10).
             let k = super::imports::import_of(intake, id).expect("a foreign instance is an import");
-            super::imports::shim(p, k, entry, inst.abi_args.len());
+            super::imports::shim(p, k, entry, p.types.passed_args(&inst.abi_args).len());
             return;
         }
         let terminator = match &inst.kind {
@@ -125,6 +138,7 @@ pub fn lower_instance(p: &mut Package, id: InstanceId) {
     let mut l = Lowering {
         p,
         body,
+        instance: id,
         homes: Vec::new(),
         next: 0,
         blocks,
@@ -146,43 +160,43 @@ pub fn lower_instance(p: &mut Package, id: InstanceId) {
 impl<'p, 'a> Lowering<'p, 'a> {
     // ---- blocks and registers ----
 
-    fn fresh(&mut self) -> Reg {
+    pub(super) fn fresh(&mut self) -> Reg {
         self.next += 1;
         self.next - 1
     }
 
-    fn emit(&mut self, s: Stmt) {
+    pub(super) fn emit(&mut self, s: Stmt) {
         self.statements.push(s);
     }
 
-    fn start(&mut self, id: BlockId) {
+    pub(super) fn start(&mut self, id: BlockId) {
         self.current = id;
         self.statements.clear();
     }
 
     /// End the current block with `term`.
-    fn finish(&mut self, term: Term) {
+    pub(super) fn finish(&mut self, term: Term) {
         let statements = std::mem::take(&mut self.statements);
         self.p.set(self.current, Block { statements, terminator: term });
     }
 
     /// End the current block with `term` and continue in a new block.
-    fn finish_into(&mut self, term: impl FnOnce(BlockId) -> Term) {
+    pub(super) fn finish_into(&mut self, term: impl FnOnce(BlockId) -> Term) {
         let next = self.p.reserve();
         self.finish(term(next));
         self.start(next);
     }
 
-    fn mov(&mut self, dst: Reg, v: Operand) {
+    pub(super) fn mov(&mut self, dst: Reg, v: Operand) {
         // `select` with a constant true condition is the copy of any value, word or pointer.
         self.emit(Stmt::Ternary(dst, Op3::Select, Ty::Boolean, word(1u8), v, v));
     }
 
-    fn usize(&self) -> Ty {
+    pub(super) fn usize(&self) -> Ty {
         self.p.types.usize()
     }
 
-    fn advance(&mut self, ptr: Operand, offset: u64) -> Operand {
+    pub(super) fn advance(&mut self, ptr: Operand, offset: u64) -> Operand {
         if offset == 0 {
             return ptr;
         }
@@ -192,49 +206,85 @@ impl<'p, 'a> Lowering<'p, 'a> {
         Operand::Register(t)
     }
 
-    fn load(&mut self, ty: Ty, ptr: Operand) -> Operand {
+    pub(super) fn load(&mut self, ty: Ty, ptr: Operand) -> Operand {
         let t = self.fresh();
-        self.emit(Stmt::Load(t, ty, ptr));
+        self.load_into(t, ty, ptr);
         Operand::Register(t)
     }
 
-    fn binary(&mut self, op: Op2, ty: Ty, a: Operand, b: Operand) -> Operand {
+    /// Whether a value of element type `ty` is stored in the target's byte order rather than the lane's own: the lane
+    /// model's memory holds a word least significant byte first (`Lane::wordBytes`), so on a big-endian target
+    /// (the intake's `little_endian`, from the target's data layout) every integer and float wider than a byte is
+    /// byte-swapped as it is stored and loaded, and memory holds the bytes the target's would. An address keeps the
+    /// lane's order: its bytes are a pointer's pieces, which only a load of an address reads back.
+    pub(super) fn swapped(&self, ty: Ty) -> bool {
+        !self.p.intake.little_endian
+            && matches!(ty, Ty::Integer { .. } | Ty::Float { .. })
+            && super::types::element_bytes(ty) > 1
+    }
+
+    /// Load a value of element type `ty` from `ptr` into `dst`, in the target's byte order.
+    pub(super) fn load_into(&mut self, dst: Reg, ty: Ty, ptr: Operand) {
+        if self.swapped(ty) {
+            let t = self.fresh();
+            self.emit(Stmt::Load(t, ty, ptr));
+            self.emit(Stmt::Unary(dst, Op1::SwapBytes, ty, Operand::Register(t)));
+        } else {
+            self.emit(Stmt::Load(dst, ty, ptr));
+        }
+    }
+
+    /// Store `value` of element type `ty` at `ptr`, in the target's byte order.
+    pub(super) fn store(&mut self, ty: Ty, ptr: Operand, value: Operand) {
+        if self.swapped(ty) {
+            let t = self.fresh();
+            self.emit(Stmt::Unary(t, Op1::SwapBytes, ty, value));
+            self.emit(Stmt::Store(ty, ptr, Operand::Register(t)));
+        } else {
+            self.emit(Stmt::Store(ty, ptr, value));
+        }
+    }
+
+    pub(super) fn binary(&mut self, op: Op2, ty: Ty, a: Operand, b: Operand) -> Operand {
         let t = self.fresh();
         self.emit(Stmt::Binary(t, op, ty, a, b));
         Operand::Register(t)
     }
 
-    fn allocate(&mut self, ty: TypeId) -> Reg {
+    pub(super) fn allocate(&mut self, ty: TypeId) -> Reg {
         let t = self.fresh();
         let (size, align) = (self.p.types.size(ty), self.p.types.align(ty));
         self.emit(Stmt::Allocate(t, word(size), word(align)));
         t
     }
 
-    fn reach(&mut self, path: &str, how: Reach) {
+    pub(super) fn reach(&mut self, path: &str, how: Reach) {
         self.p.reach(path, how);
     }
 
     // ---- the prologue ----
 
-    fn prologue(&mut self, inst: &ix::Instance) {
+    pub(super) fn prologue(&mut self, inst: &ix::Instance) {
         let body = self.body;
         let types = self.p.types;
         let taken = address_taken(body);
         // Registers: 0 the return place, then the incoming arguments.
-        let mut incoming: Vec<(Local, Vec<Reg>)> = Vec::new();
         let mut reg: Reg = 1;
+        // An argument of no bytes takes no register: the caller does not pass it.
+        let mut take = |t: TypeId| {
+            types.passed(t).then(|| {
+                reg += 1;
+                reg - 1
+            })
+        };
+        let mut incoming: Vec<(Local, Vec<Option<Reg>>)> = Vec::new();
         for a in 1..=body.arg_count {
-            let count = if body.spread_arg == Some(a) {
-                match &types.get(body.locals[a]).kind {
-                    ix::TypeKind::Tuple(fields) => fields.len() as Reg,
-                    _ => 1,
-                }
-            } else {
-                1
+            let ty = body.locals[a];
+            let regs = match &types.get(ty).kind {
+                ix::TypeKind::Tuple(fields) if body.spread_arg == Some(a) => fields.iter().map(|&f| take(f)).collect(),
+                _ => vec![take(ty)],
             };
-            incoming.push((a, (reg..reg + count).collect()));
-            reg += count;
+            incoming.push((a, regs));
         }
         // A `#[track_caller]` instance's caller location follows its arguments (rustc's FnAbi).
         if inst.caller_location {
@@ -270,6 +320,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
                 let tuple = self.allocate(ty);
                 self.frees.push(tuple);
                 for (j, &r) in regs.iter().enumerate() {
+                    let Some(r) = r else { continue };
                     let fty = self.p.types.field_ty(ty, None, j).expect("a tuple field");
                     let at = self.advance(Operand::Register(tuple), self.p.types.field_offset(ty, None, j));
                     let src = match self.p.types.scalar(fty) {
@@ -281,12 +332,18 @@ impl<'p, 'a> Lowering<'p, 'a> {
                 self.homes[a] = Home::Mem(tuple);
                 continue;
             }
-            let r = regs[0];
+            let Some(r) = regs[0] else {
+                // An argument of no bytes: an allocation of none gives its place an address.
+                let m = self.allocate(ty);
+                self.frees.push(m);
+                self.homes[a] = Home::Mem(m);
+                continue;
+            };
             match self.p.types.scalar(ty) {
                 Some(s) if taken.contains(&a) => {
                     let m = self.allocate(ty);
                     self.frees.push(m);
-                    self.emit(Stmt::Store(s, Operand::Register(m), Operand::Register(r)));
+                    self.store(s, Operand::Register(m), Operand::Register(r));
                     self.homes[a] = Home::Mem(m);
                 }
                 Some(_) => self.homes[a] = Home::Reg(r),
@@ -303,7 +360,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
     // ---- places ----
 
     /// The type of a place (and the variant it was downcast to), without emitting anything.
-    fn place_ty(&self, place: &ix::Place) -> (TypeId, Option<usize>) {
+    pub(super) fn place_ty(&self, place: &ix::Place) -> (TypeId, Option<usize>) {
         let types = self.p.types;
         let mut ty = self.body.locals[place.local];
         let mut variant = None;
@@ -321,16 +378,19 @@ impl<'p, 'a> Lowering<'p, 'a> {
                     ty = types.elem(ty).expect("an indexed array or slice");
                     variant = None;
                 }
-                ix::Projection::Subslice { .. } => {}
+                ix::Projection::Subslice { ty: t, .. } => {
+                    ty = *t;
+                    variant = None;
+                }
                 ix::Projection::Downcast(v) => variant = Some(*v),
-                ix::Projection::OpaqueCast(t) => ty = *t,
+                ix::Projection::OpaqueCast(t) | ix::Projection::UnwrapUnsafeBinder(t) => ty = *t,
             }
         }
         (ty, variant)
     }
 
     /// A place that is a register local, as it is.
-    fn register_place(&self, place: &ix::Place) -> Option<Reg> {
+    pub(super) fn register_place(&self, place: &ix::Place) -> Option<Reg> {
         match (self.homes[place.local], place.projection.is_empty()) {
             (Home::Reg(r), true) => Some(r),
             _ => None,
@@ -338,7 +398,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
     }
 
     /// The address of a place.
-    fn place(&mut self, place: &ix::Place) -> Addr {
+    pub(super) fn place(&mut self, place: &ix::Place) -> Addr {
         let ty = self.body.locals[place.local];
         let mut projections = place.projection.iter().peekable();
         let mut at = match self.homes[place.local] {
@@ -358,7 +418,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
         at
     }
 
-    fn project(&mut self, at: Addr, proj: &ix::Projection) -> Addr {
+    pub(super) fn project(&mut self, at: Addr, proj: &ix::Projection) -> Addr {
         let types = self.p.types;
         match proj {
             ix::Projection::Deref => {
@@ -378,9 +438,27 @@ impl<'p, 'a> Lowering<'p, 'a> {
             ix::Projection::Field { index, ty } => {
                 self.reach("ProjectionElem::Field", lowered!(place));
                 let offset = types.field_offset(at.ty, at.variant, *index);
-                let meta = if self.p.types.sized(*ty) { None } else { at.meta };
-                let ptr = self.advance(at.ptr, offset);
-                Addr { ptr, meta, ty: *ty, variant: None }
+                if types.sized(*ty) {
+                    let ptr = self.advance(at.ptr, offset);
+                    return Addr { ptr, meta: None, ty: *ty, variant: None };
+                }
+                // An unsized last field whose alignment only its metadata gives (a trait object, or a struct ending
+                // in one) is at the static offset rounded up to that alignment, as rustc's codegen places it
+                // (`PlaceRef::project_field`); a slice's or `str`'s alignment is its element's, already in the layout.
+                let meta = at.meta.expect("an unsized place has metadata");
+                let ptr = match &types.get(*ty).kind {
+                    ix::TypeKind::Slice { .. } | ix::TypeKind::Str | ix::TypeKind::Foreign => self.advance(at.ptr, offset),
+                    _ if offset == 0 => at.ptr,
+                    _ => {
+                        let (_, align) = self.size_and_align(*ty, Some(meta));
+                        let aligned = self.align_up(word(offset), align);
+                        let usize = self.usize();
+                        let t = self.fresh();
+                        self.emit(Stmt::Advance(t, at.ptr, usize, aligned));
+                        Operand::Register(t)
+                    }
+                };
+                Addr { ptr, meta: Some(meta), ty: *ty, variant: None }
             }
             ix::Projection::Index(l) => {
                 self.reach("ProjectionElem::Index", lowered!(place));
@@ -410,24 +488,22 @@ impl<'p, 'a> Lowering<'p, 'a> {
                 };
                 Addr { ptr, meta: None, ty: elem, variant: None }
             }
-            ix::Projection::Subslice { from, to, from_end } => {
+            ix::Projection::Subslice { from, to, from_end, ty } => {
+                self.reach("ProjectionElem::Subslice", lowered!(place));
                 let elem = types.elem(at.ty).expect("a sliced array or slice");
-                let stride = types.size(elem);
-                match (&types.get(at.ty).kind, from_end) {
+                let ptr = self.advance(at.ptr, from * types.size(elem));
+                // A slice's subslice is a slice: elements `from` to `to` counted from its end (`from_end`), or to `to`.
+                // An array's is an array, whose length its type has.
+                let meta = match (&types.get(*ty).kind, from_end) {
                     (ix::TypeKind::Slice { .. }, true) => {
-                        self.reach("ProjectionElem::Subslice", lowered!(place));
                         let usize = self.usize();
-                        let ptr = self.advance(at.ptr, from * stride);
                         let len = self.length(at);
-                        let meta = self.binary(Op2::Sub, usize, len, word(from + to));
-                        Addr { ptr, meta: Some(meta), ty: at.ty, variant: None }
+                        Some(self.binary(Op2::Sub, usize, len, word(from + to)))
                     }
-                    _ => {
-                        // An array's subslice is an array type the intake does not list.
-                        self.reach("ProjectionElem::Subslice", Reach::Blocked("a subslice of an array (its array type is not in the intake)".into()));
-                        at
-                    }
-                }
+                    (ix::TypeKind::Slice { .. }, false) => Some(word(to - from)),
+                    _ => None,
+                };
+                Addr { ptr, meta, ty: *ty, variant: None }
             }
             ix::Projection::Downcast(v) => {
                 self.reach("ProjectionElem::Downcast", lowered!(place));
@@ -437,11 +513,16 @@ impl<'p, 'a> Lowering<'p, 'a> {
                 self.reach("ProjectionElem::OpaqueCast", lowered!(place));
                 Addr { ty: *t, ..at }
             }
+            // An unsafe binder has its inner type's layout: the place is the same memory, of the inner type.
+            ix::Projection::UnwrapUnsafeBinder(t) => {
+                self.reach("ProjectionElem::UnwrapUnsafeBinder", lowered!(place));
+                Addr { ty: *t, variant: None, ..at }
+            }
         }
     }
 
     /// An array's or slice's length: the array type's, or the slice place's metadata.
-    fn length(&mut self, at: Addr) -> Operand {
+    pub(super) fn length(&mut self, at: Addr) -> Operand {
         match &self.p.types.get(at.ty).kind {
             ix::TypeKind::Array { len, .. } => word(*len),
             _ => at.meta.expect("a slice place carries its length"),
@@ -450,7 +531,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
 
     // ---- operands ----
 
-    fn operand_ty(&self, op: &ix::Operand) -> Option<TypeId> {
+    pub(super) fn operand_ty(&self, op: &ix::Operand) -> Option<TypeId> {
         match op {
             ix::Operand::Copy(p) | ix::Operand::Move(p) => Some(self.place_ty(p).0),
             ix::Operand::Constant(c) => Some(c.ty),
@@ -459,14 +540,14 @@ impl<'p, 'a> Lowering<'p, 'a> {
     }
 
     /// The element type of an operand that lives in a register.
-    fn operand_scalar_ty(&self, op: &ix::Operand) -> Option<Ty> {
+    pub(super) fn operand_scalar_ty(&self, op: &ix::Operand) -> Option<Ty> {
         match self.operand_ty(op) {
             Some(t) => self.p.types.scalar(t),
             None => Some(Ty::Boolean),
         }
     }
 
-    fn read_scalar(&mut self, place: &ix::Place) -> (Operand, Ty) {
+    pub(super) fn read_scalar(&mut self, place: &ix::Place) -> (Operand, Ty) {
         let (ty, _) = self.place_ty(place);
         let s = self.p.types.scalar(ty).expect("a register value");
         if let Some(r) = self.register_place(place) {
@@ -476,7 +557,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
         (self.load(s, at.ptr), s)
     }
 
-    fn operand_kind(&mut self, op: &ix::Operand) {
+    pub(super) fn operand_kind(&mut self, op: &ix::Operand) {
         let path = match op {
             ix::Operand::Copy(_) => "Operand::Copy",
             ix::Operand::Move(_) => "Operand::Move",
@@ -487,7 +568,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
     }
 
     /// An operand whose type lives in a register, as a rule operand.
-    fn scalar(&mut self, op: &ix::Operand) -> (Operand, Ty) {
+    pub(super) fn scalar(&mut self, op: &ix::Operand) -> (Operand, Ty) {
         self.operand_kind(op);
         match op {
             ix::Operand::Copy(p) | ix::Operand::Move(p) => self.read_scalar(p),
@@ -508,17 +589,14 @@ impl<'p, 'a> Lowering<'p, 'a> {
         }
     }
 
-    /// A scalar constant's value: its bytes little-endian, a pointer when rustc's allocation gives it provenance,
-    /// a loose address when a pointer has none.
-    fn constant_value(&mut self, c: &ix::Constant, s: Ty) -> Value {
+    /// A scalar constant's value: its bytes in the target's byte order, a pointer when rustc's allocation gives it
+    /// provenance (a loose address when that provenance is one codegen drops), a loose address when it has none.
+    pub(super) fn constant_value(&mut self, c: &ix::Constant, s: Ty) -> Value {
         let ix::ConstValue::Bytes(m) = &c.value else {
             self.reach("Operand::Constant", Reach::Blocked(format!("a constant rustc_public gives no value: {:?}", c.value)));
             return Value::Word(0);
         };
-        if !self.p.intake.little_endian {
-            self.reach("Operand::Constant", Reach::Blocked("a big-endian target".into()));
-        }
-        let raw = super::little_endian(m.bytes.iter().map(|b| b.unwrap_or(0)));
+        let raw = self.p.number(&m.bytes);
         if let Some(&(_, g)) = m.pointers.iter().find(|(at, _)| *at == 0) {
             return match self.p.global_pointer(g, raw as u64) {
                 Some(v) => v,
@@ -535,7 +613,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
     }
 
     /// An operand whose type lives in memory, as the address of its value (read only).
-    fn memory(&mut self, op: &ix::Operand) -> Operand {
+    pub(super) fn memory(&mut self, op: &ix::Operand) -> Operand {
         self.operand_kind(op);
         match op {
             ix::Operand::Copy(p) | ix::Operand::Move(p) => self.place(p).ptr,
@@ -558,7 +636,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
     }
 
     /// An operand as a value to write.
-    fn source(&mut self, op: &ix::Operand) -> Source {
+    pub(super) fn source(&mut self, op: &ix::Operand) -> Source {
         match self.operand_scalar_ty(op) {
             Some(_) => {
                 let (v, s) = self.scalar(op);
@@ -569,9 +647,9 @@ impl<'p, 'a> Lowering<'p, 'a> {
     }
 
     /// Write a value of type `ty` at `ptr`.
-    fn write(&mut self, ptr: Operand, ty: TypeId, src: Source) {
+    pub(super) fn write(&mut self, ptr: Operand, ty: TypeId, src: Source) {
         match src {
-            Source::Scalar(v, s) => self.emit(Stmt::Store(s, ptr, v)),
+            Source::Scalar(v, s) => self.store(s, ptr, v),
             Source::Memory(from) => {
                 let size = self.p.types.size(ty);
                 if size > 0 {
@@ -583,7 +661,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
 
     // ---- statements ----
 
-    fn statement(&mut self, s: &ix::Statement) {
+    pub(super) fn statement(&mut self, s: &ix::Statement) {
         match s {
             ix::Statement::Assign(place, rv) => {
                 self.reach("StatementKind::Assign", lowered!(statement));
@@ -623,7 +701,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
         }
     }
 
-    fn assign(&mut self, place: &ix::Place, rv: &ix::Rvalue) {
+    pub(super) fn assign(&mut self, place: &ix::Place, rv: &ix::Rvalue) {
         let (ty, _) = self.place_ty(place);
         match self.p.types.scalar(ty) {
             Some(s) => {
@@ -633,7 +711,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
                     let t = self.fresh();
                     self.rvalue_scalar(rv, t, s);
                     let at = self.place(place);
-                    self.emit(Stmt::Store(s, at.ptr, Operand::Register(t)));
+                    self.store(s, at.ptr, Operand::Register(t));
                 }
             }
             None => {
@@ -643,7 +721,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
         }
     }
 
-    fn rvalue_path(rv: &ix::Rvalue) -> &'static str {
+    pub(super) fn rvalue_path(rv: &ix::Rvalue) -> &'static str {
         match rv {
             ix::Rvalue::Use(_) => "Rvalue::Use",
             ix::Rvalue::Repeat(..) => "Rvalue::Repeat",
@@ -658,10 +736,11 @@ impl<'p, 'a> Lowering<'p, 'a> {
             ix::Rvalue::Aggregate(..) => "Rvalue::Aggregate",
             ix::Rvalue::CopyForDeref(_) => "Rvalue::CopyForDeref",
             ix::Rvalue::Reborrow(_) => "Rvalue::Reborrow",
+            ix::Rvalue::WrapUnsafeBinder(..) => "Rvalue::WrapUnsafeBinder",
         }
     }
 
-    fn borrow(&mut self, rv: &ix::Rvalue) {
+    pub(super) fn borrow(&mut self, rv: &ix::Rvalue) {
         if let ix::Rvalue::Ref(kind, _) = rv {
             let path = match kind {
                 ix::BorrowKind::Shared => "BorrowKind::Shared",
@@ -673,11 +752,12 @@ impl<'p, 'a> Lowering<'p, 'a> {
     }
 
     /// An rvalue whose type lives in a register, into `dst` of element type `dty`.
-    fn rvalue_scalar(&mut self, rv: &ix::Rvalue, dst: Reg, dty: Ty) {
+    pub(super) fn rvalue_scalar(&mut self, rv: &ix::Rvalue, dst: Reg, dty: Ty) {
         self.reach(Self::rvalue_path(rv), lowered!(assign));
         self.borrow(rv);
         match rv {
-            ix::Rvalue::Use(op) => {
+            // An unsafe binder has its inner type's layout: wrapping keeps the value.
+            ix::Rvalue::Use(op) | ix::Rvalue::WrapUnsafeBinder(op, _) => {
                 let (v, _) = self.scalar(op);
                 self.mov(dst, v);
             }
@@ -716,11 +796,11 @@ impl<'p, 'a> Lowering<'p, 'a> {
     }
 
     /// An rvalue whose type lives in memory, written at `at`.
-    fn rvalue_memory(&mut self, rv: &ix::Rvalue, at: Addr, ty: TypeId) {
+    pub(super) fn rvalue_memory(&mut self, rv: &ix::Rvalue, at: Addr, ty: TypeId) {
         self.reach(Self::rvalue_path(rv), lowered!(assign));
         self.borrow(rv);
         match rv {
-            ix::Rvalue::Use(op) => {
+            ix::Rvalue::Use(op) | ix::Rvalue::WrapUnsafeBinder(op, _) => {
                 let src = self.source(op);
                 self.write(at.ptr, ty, src);
             }
@@ -745,7 +825,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
                     Some(s) => {
                         let t = self.fresh();
                         self.rvalue_scalar(rv, t, s);
-                        self.emit(Stmt::Store(s, at.ptr, Operand::Register(t)));
+                        self.store(s, at.ptr, Operand::Register(t));
                     }
                     None if self.p.types.size(ty) == 0 => {}
                     None => panic!("{rv:?} into memory of {}", self.p.types.get(ty).name),
@@ -758,15 +838,15 @@ impl<'p, 'a> Lowering<'p, 'a> {
     }
 
     /// A wide pointer `(data, meta)` written at `ptr` by `ty`'s pair layout.
-    fn wide(&mut self, ptr: Operand, ty: TypeId, data: Operand, meta: Operand) {
+    pub(super) fn wide(&mut self, ptr: Operand, ty: TypeId, data: Operand, meta: Operand) {
         let [(o0, t0), (o1, t1)] = self.p.types.pair(ty).expect("a wide pointer type");
         let p0 = self.advance(ptr, o0);
-        self.emit(Stmt::Store(t0, p0, data));
+        self.store(t0, p0, data);
         let p1 = self.advance(ptr, o1);
-        self.emit(Stmt::Store(t1, p1, meta));
+        self.store(t1, p1, meta);
     }
 
-    fn aggregate(&mut self, kind: &ix::Aggregate, ops: &[ix::Operand], ptr: Operand, ty: TypeId) {
+    pub(super) fn aggregate(&mut self, kind: &ix::Aggregate, ops: &[ix::Operand], ptr: Operand, ty: TypeId) {
         let path = match kind {
             ix::Aggregate::Array(_) => "AggregateKind::Array",
             ix::Aggregate::Tuple => "AggregateKind::Tuple",
@@ -777,10 +857,6 @@ impl<'p, 'a> Lowering<'p, 'a> {
             ix::Aggregate::RawPtr(_) => "AggregateKind::RawPtr",
         };
         match kind {
-            ix::Aggregate::Coroutine | ix::Aggregate::CoroutineClosure => {
-                self.reach(path, Reach::Blocked("coroutines (MIR before StateTransform has no coroutine layout)".into()));
-                return;
-            }
             ix::Aggregate::RawPtr(_) => {
                 self.reach(path, lowered!(assign));
                 let (data, _) = self.scalar(&ops[0]);
@@ -790,6 +866,9 @@ impl<'p, 'a> Lowering<'p, 'a> {
             }
             _ => self.reach(path, lowered!(assign)),
         }
+        // As rustc's codegen writes an aggregate (`codegen_rvalue`): an ADT's fields in its variant, any other's in the
+        // type's own fields (a coroutine's are its captures, its layout's prefix), then the discriminant of the
+        // variant, the first for a non-ADT (a coroutine starts in its first state, `UNRESUMED`).
         let (variant, union_field) = match kind {
             ix::Aggregate::Adt { variant, active_field } => {
                 let is_enum = matches!(self.p.types.get(ty).kind, ix::TypeKind::Adt { kind: ix::AdtKind::Enum, .. });
@@ -805,13 +884,12 @@ impl<'p, 'a> Lowering<'p, 'a> {
             let src = self.source(op);
             self.write(at, fty, src);
         }
-        if let Some(v) = variant {
-            self.set_discriminant(ptr, ty, v);
-        }
+        let first = 0;
+        self.set_discriminant(ptr, ty, variant.unwrap_or(first));
     }
 
     /// `(a op b, overflowed)` written at `ptr` by the tuple's layout.
-    fn checked(&mut self, op: ix::BinOp, a: &ix::Operand, b: &ix::Operand, ptr: Operand, ty: TypeId) {
+    pub(super) fn checked(&mut self, op: ix::BinOp, a: &ix::Operand, b: &ix::Operand, ptr: Operand, ty: TypeId) {
         let (path, wrapped, flag) = match op {
             ix::BinOp::Add => ("BinOp::AddWithOverflow", Op2::Add, Op2::AddOverflows),
             ix::BinOp::Sub => ("BinOp::SubWithOverflow", Op2::Sub, Op2::SubOverflows),
@@ -827,12 +905,12 @@ impl<'p, 'a> Lowering<'p, 'a> {
         let value = self.binary(wrapped, s, va, vb);
         let overflowed = self.binary(flag, s, va, vb);
         let p0 = self.advance(ptr, self.p.types.field_offset(ty, None, 0));
-        self.emit(Stmt::Store(s, p0, value));
+        self.store(s, p0, value);
         let p1 = self.advance(ptr, self.p.types.field_offset(ty, None, 1));
-        self.emit(Stmt::Store(Ty::Boolean, p1, overflowed));
+        self.store(Ty::Boolean, p1, overflowed);
     }
 
-    fn repeat(&mut self, op: &ix::Operand, count: u64, ptr: Operand, ty: TypeId) {
+    pub(super) fn repeat(&mut self, op: &ix::Operand, count: u64, ptr: Operand, ty: TypeId) {
         let elem = self.p.types.elem(ty).expect("a repeated array");
         let stride = self.p.types.size(elem);
         if count == 0 || stride == 0 {
@@ -860,7 +938,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
 
     // ---- casts ----
 
-    fn cast_path(kind: &ix::Cast) -> &'static str {
+    pub(super) fn cast_path(kind: &ix::Cast) -> &'static str {
         match kind {
             ix::Cast::PointerExposeAddress => "CastKind::PointerExposeProvenance",
             ix::Cast::PointerWithExposedProvenance => "CastKind::PointerWithExposedProvenance",
@@ -881,7 +959,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
         }
     }
 
-    fn cast_scalar(&mut self, kind: &ix::Cast, op: &ix::Operand, dst: Reg, dty: Ty) {
+    pub(super) fn cast_scalar(&mut self, kind: &ix::Cast, op: &ix::Operand, dst: Reg, dty: Ty) {
         self.reach(Self::cast_path(kind), lowered!(assign));
         match kind {
             ix::Cast::IntToInt
@@ -904,7 +982,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
                 }
                 None => {
                     let from = self.memory(op);
-                    self.emit(Stmt::Load(dst, dty, from));
+                    self.load_into(dst, dty, from);
                 }
             },
             ix::Cast::PtrToPtr
@@ -923,27 +1001,50 @@ impl<'p, 'a> Lowering<'p, 'a> {
                     let ty = self.operand_ty(op).expect("a typed operand");
                     let [(o0, t0), _] = self.p.types.pair(ty).expect("a wide pointer");
                     let p0 = self.advance(from, o0);
-                    self.emit(Stmt::Load(dst, t0, p0));
+                    self.load_into(dst, t0, p0);
                 }
             },
             ix::Cast::Unsize(_) => panic!("an unsizing cast into a register"),
         }
     }
 
-    fn cast_memory(&mut self, kind: &ix::Cast, op: &ix::Operand, ptr: Operand, ty: TypeId) {
+    pub(super) fn cast_memory(&mut self, kind: &ix::Cast, op: &ix::Operand, ptr: Operand, ty: TypeId) {
         self.reach(Self::cast_path(kind), lowered!(assign));
         match kind {
             ix::Cast::Unsize(meta) => {
-                let data = match self.operand_scalar_ty(op) {
-                    Some(_) => self.scalar(op).0,
+                // The source's data pointer, and its metadata when it is wide (a `dyn A` upcast to a `dyn B`).
+                let (data, old) = match self.operand_scalar_ty(op) {
+                    Some(_) => (self.scalar(op).0, None),
                     None => {
-                        // A smart pointer (`Box<T>`): its one pointer is at its start.
                         let from = self.memory(op);
-                        let address = self.p.types.address();
-                        self.load(address, from)
+                        let source = self.operand_ty(op).expect("a typed operand");
+                        match self.p.types.pair(source) {
+                            Some([(o0, t0), (o1, t1)]) => {
+                                let p0 = self.advance(from, o0);
+                                let data = self.load(t0, p0);
+                                let p1 = self.advance(from, o1);
+                                (data, Some(self.load(t1, p1)))
+                            }
+                            None => {
+                                // A smart pointer (`Box<T>`) to a sized value: its one pointer is at its start.
+                                let address = self.p.types.address();
+                                (self.load(address, from), None)
+                            }
+                        }
                     }
                 };
                 let meta = match meta {
+                    ix::Metadata::Upcast { slot } => {
+                        let old = old.expect("an upcast's source is a wide pointer");
+                        match slot {
+                            None => old,
+                            Some(slot) => {
+                                let entry = self.advance(old, slot * self.p.intake.pointer_bytes);
+                                let address = self.p.types.address();
+                                self.load(address, entry)
+                            }
+                        }
+                    }
                     ix::Metadata::Length(n) => word(*n),
                     ix::Metadata::VTable(g) => match self.p.global_pointer(*g, 0) {
                         Some(v) => Operand::Constant(v),
@@ -952,8 +1053,10 @@ impl<'p, 'a> Lowering<'p, 'a> {
                             return;
                         }
                     },
-                    ix::Metadata::Unresolved(..) => {
-                        self.reach("CastKind::PointerCoercion", Reach::Blocked("trait upcasting (dyn to dyn)".into()));
+                    ix::Metadata::Unresolved(from, to) => {
+                        let types = self.p.types;
+                        let why = format!("an unsizing coercion from {} to {}", types.get(*from).name, types.get(*to).name);
+                        self.reach("CastKind::PointerCoercion", Reach::Blocked(why));
                         return;
                     }
                 };
@@ -969,7 +1072,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
 
     // ---- operators ----
 
-    fn binary_op(&mut self, op: ix::BinOp, a: &ix::Operand, b: &ix::Operand, dst: Reg, dty: Ty) {
+    pub(super) fn binary_op(&mut self, op: ix::BinOp, a: &ix::Operand, b: &ix::Operand, dst: Reg, dty: Ty) {
         use ix::BinOp as B;
         let path = match op {
             B::Add => "BinOp::Add",
@@ -1040,7 +1143,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
     }
 
     /// `a op b` in `ty` into `dst`; `cmp` gives −1/0/1 in `ty`, converted to the destination's type.
-    fn compare(&mut self, op: Op2, ty: Ty, a: Operand, b: Operand, dst: Reg, dty: Ty) {
+    pub(super) fn compare(&mut self, op: Op2, ty: Ty, a: Operand, b: Operand, dst: Reg, dty: Ty) {
         if op == Op2::Cmp {
             let t = self.binary(Op2::Cmp, ty, a, b);
             self.emit(Stmt::Unary(dst, Op1::Convert(dty), ty, t));
@@ -1049,7 +1152,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
         }
     }
 
-    fn unary_op(&mut self, op: ix::UnOp, a: &ix::Operand, dst: Reg, dty: Ty) {
+    pub(super) fn unary_op(&mut self, op: ix::UnOp, a: &ix::Operand, dst: Reg, dty: Ty) {
         match op {
             ix::UnOp::Not | ix::UnOp::Neg => {
                 self.reach(if op == ix::UnOp::Not { "UnOp::Not" } else { "UnOp::Neg" }, lowered!(assign));
@@ -1063,7 +1166,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
                 let from = self.memory(a);
                 let [_, (o1, t1)] = self.p.types.pair(ty).expect("a wide pointer's metadata");
                 let p1 = self.advance(from, o1);
-                self.emit(Stmt::Load(dst, t1, p1));
+                self.load_into(dst, t1, p1);
                 let _ = dty;
             }
         }
@@ -1072,11 +1175,11 @@ impl<'p, 'a> Lowering<'p, 'a> {
     // ---- enums ----
 
     /// The discriminant of the `ty` value at `ptr`, read through rustc's tag encoding, as `dty`.
-    fn discriminant(&mut self, ptr: Operand, ty: TypeId, dty: Ty) -> Operand {
+    pub(super) fn discriminant(&mut self, ptr: Operand, ty: TypeId, dty: Ty) -> Operand {
         let types = self.p.types;
-        let ix::TypeKind::Adt { kind: ix::AdtKind::Enum, variants, .. } = &types.get(ty).kind else {
+        if types.discriminant_of(ty, 0).is_none() {
             return word(0u8);
-        };
+        }
         let layout = types.layout(ty);
         let bits = match dty {
             Ty::Integer { bits, .. } => bits,
@@ -1084,7 +1187,9 @@ impl<'p, 'a> Lowering<'p, 'a> {
         };
         match &layout.variants {
             ix::Variants::Empty => word(0u8),
-            ix::Variants::Single { index } => word(truncate(variants[*index].discriminant, bits)),
+            ix::Variants::Single { index } => {
+                word(truncate(types.discriminant_of(ty, *index).expect("an enum or coroutine variant"), bits))
+            }
             ix::Variants::Multiple { tag, encoding, tag_field, .. } => {
                 let offset = types.field_offset(ty, None, *tag_field);
                 let tag_ty = types.primitive(tag.primitive);
@@ -1123,15 +1228,15 @@ impl<'p, 'a> Lowering<'p, 'a> {
     }
 
     /// Write variant `v`'s tag into the `ty` value at `ptr`.
-    fn set_discriminant(&mut self, ptr: Operand, ty: TypeId, v: usize) {
+    pub(super) fn set_discriminant(&mut self, ptr: Operand, ty: TypeId, v: usize) {
         let types = self.p.types;
-        let ix::TypeKind::Adt { variants, .. } = &types.get(ty).kind else { return };
+        let Some(discriminant) = types.discriminant_of(ty, v) else { return };
         let ix::Variants::Multiple { tag, encoding, tag_field, .. } = &types.layout(ty).variants else { return };
         let offset = types.field_offset(ty, None, *tag_field);
         let tag_ty = types.primitive(tag.primitive);
         let tag_bits = types.primitive_size(tag.primitive) * BYTE_BITS;
         let value = match encoding {
-            ix::TagEncoding::Direct => truncate(variants[v].discriminant, tag_bits),
+            ix::TagEncoding::Direct => truncate(discriminant, tag_bits),
             ix::TagEncoding::Niche { untagged_variant, niche_first, niche_start, .. } => {
                 if v == *untagged_variant {
                     return;
@@ -1144,12 +1249,12 @@ impl<'p, 'a> Lowering<'p, 'a> {
             Ty::Address { .. } => Value::Loose(value),
             _ => Value::Word(value),
         };
-        self.emit(Stmt::Store(tag_ty, at, Operand::Constant(v)));
+        self.store(tag_ty, at, Operand::Constant(v));
     }
 
     // ---- terminators ----
 
-    fn unwind(&self, u: ix::Unwind) -> Unwind {
+    pub(super) fn unwind(&self, u: ix::Unwind) -> Unwind {
         match u {
             ix::Unwind::Continue => Unwind::Continue,
             ix::Unwind::Unreachable => Unwind::Unreachable,
@@ -1158,14 +1263,14 @@ impl<'p, 'a> Lowering<'p, 'a> {
         }
     }
 
-    fn target(&mut self, target: Option<ix::BlockId>) -> Term {
+    pub(super) fn target(&mut self, target: Option<ix::BlockId>) -> Term {
         match target {
             Some(b) => Term::Goto(self.blocks[b]),
             None => Term::Unreachable,
         }
     }
 
-    fn terminator(&mut self, t: &ix::Terminator) {
+    pub(super) fn terminator(&mut self, t: &ix::Terminator) {
         match t {
             ix::Terminator::Goto(b) => {
                 self.reach("TerminatorKind::Goto", lowered!(terminator));
@@ -1205,9 +1310,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
                         self.load(s, Operand::Register(r))
                     }
                 };
-                for r in self.frees.clone() {
-                    self.emit(Stmt::Free(Operand::Register(r)));
-                }
+                self.free_frame();
                 self.finish(Term::Return(value));
             }
             ix::Terminator::Unreachable => {
@@ -1236,35 +1339,46 @@ impl<'p, 'a> Lowering<'p, 'a> {
                 let unwind = self.unwind(*unwind);
                 self.finish(Term::Call { callee, args: vec![word(0u8), arg], result: r, next, unwind });
             }
-            ix::Terminator::Call { callee, args, rust_call, destination, target, unwind, location } => {
+            ix::Terminator::Call { callee, args, rust_call, destination, target, unwind, location, decided } => {
                 self.reach("TerminatorKind::Call", lowered!(terminator));
-                self.call(callee, args, *rust_call, destination, *target, *unwind, location.as_ref());
+                let call = Call { callee, args, rust_call: *rust_call, destination, target: *target, unwind: *unwind };
+                self.call(&call, location.as_ref(), decided.as_ref());
             }
-            ix::Terminator::Assert { cond, expected, msg, target, unwind } => {
+            ix::Terminator::TailCall { callee, args, rust_call, location } => {
+                self.reach("TerminatorKind::TailCall", lowered!(terminator));
+                self.tail_call(callee, args, *rust_call, location.as_ref());
+            }
+            ix::Terminator::Assert { cond, expected, msg, target, unwind, panic } => {
                 self.reach("TerminatorKind::Assert", lowered!(terminator));
                 self.reach(&msg.kind, lowered!(terminator));
+                let ok = self.blocks[*target];
+                let Some(panic) = panic else {
+                    // An optional overflow check without overflow checks: codegen takes it to hold.
+                    self.finish(Term::Goto(ok));
+                    return;
+                };
                 let (v, _) = self.scalar(cond);
                 let fail = self.p.reserve();
-                let ok = self.blocks[*target];
                 let term = if *expected { Term::Branch(v, ok, fail) } else { Term::Branch(v, fail, ok) };
                 self.finish(term);
-                // A failed assertion panics with its message: the raiser, called with the assertion's unwind.
+                // A failed assertion calls its panic lang item with the message's operands and the caller location, as
+                // codegen does, under the assertion's unwind action; the panic never returns.
                 self.start(fail);
-                let message = Value::Pointer { allocation: self.p.messages[&msg.description], offset: 0 };
+                let (mut passed, temps) = self.arguments(&panic.args, false);
+                passed.push(self.caller_location(Some(&panic.location)));
+                debug_assert!(temps.is_empty(), "a panic's operands are scalars");
                 let r = self.fresh();
-                let raiser = self.p.raiser;
+                let callee = self.p.function_of[panic.function];
                 let unwind = self.unwind(*unwind);
-                self.finish_into(|next| Term::Call {
-                    callee: raiser,
-                    args: vec![word(0u8), Operand::Constant(message)],
-                    result: r,
-                    next,
-                    unwind,
-                });
+                let mut all = vec![word(0u8)];
+                all.extend(passed);
+                self.finish_into(|next| Term::Call { callee, args: all, result: r, next, unwind });
                 self.finish(Term::Unreachable);
             }
             ix::Terminator::InlineAsm { .. } => {
-                self.reach("TerminatorKind::InlineAsm", Reach::Blocked("inline assembly has no lane meaning".into()));
+                // One target's machine code, which no lane rule carries (the register's NotApplicable, docs/plan.md).
+                let why = "inline assembly is one target's machine code, which no lane rule carries";
+                self.reach("TerminatorKind::InlineAsm", Reach::Blocked(why.into()));
                 self.finish(Term::Unreachable);
             }
         }
@@ -1272,12 +1386,17 @@ impl<'p, 'a> Lowering<'p, 'a> {
 
     /// The arguments of a call by the calling convention (see the module's documentation), and the temporaries
     /// the caller made for copied arguments.
-    fn arguments(&mut self, args: &[ix::Operand], rust_call: bool) -> (Vec<Operand>, Vec<Reg>) {
+    pub(super) fn arguments(&mut self, args: &[ix::Operand], rust_call: bool) -> (Vec<Operand>, Vec<Reg>) {
         let mut out = Vec::new();
         let mut temps = Vec::new();
         let spread = if rust_call { args.len().checked_sub(1) } else { None };
         for (i, op) in args.iter().enumerate() {
             let ty = self.operand_ty(op);
+            if Some(i) != spread && ty.is_some_and(|t| !self.p.types.passed(t)) {
+                // An argument of no bytes is not passed (its operand's kind is still reached).
+                self.operand_kind(op);
+                continue;
+            }
             let pass = self.pass(op, &mut temps);
             if Some(i) == spread {
                 let ty = ty.expect("a typed tuple");
@@ -1286,6 +1405,9 @@ impl<'p, 'a> Lowering<'p, 'a> {
                     _ => vec![ty],
                 };
                 for (j, fty) in fields.into_iter().enumerate() {
+                    if !self.p.types.passed(fty) {
+                        continue;
+                    }
                     let at = self.advance(pass, self.p.types.field_offset(ty, None, j));
                     match self.p.types.scalar(fty) {
                         Some(s) => out.push(self.load(s, at)),
@@ -1300,7 +1422,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
     }
 
     /// One argument as it is passed: a value, the moved place's address, or a copy's address.
-    fn pass(&mut self, op: &ix::Operand, temps: &mut Vec<Reg>) -> Operand {
+    pub(super) fn pass(&mut self, op: &ix::Operand, temps: &mut Vec<Reg>) -> Operand {
         if self.operand_scalar_ty(op).is_some() {
             return self.scalar(op).0;
         }
@@ -1315,26 +1437,23 @@ impl<'p, 'a> Lowering<'p, 'a> {
         Operand::Register(t)
     }
 
-    fn call(
-        &mut self,
-        callee: &ix::Callee,
-        args: &[ix::Operand],
-        rust_call: bool,
-        destination: &ix::Place,
-        target: Option<ix::BlockId>,
-        unwind: ix::Unwind,
-        location: Option<&ix::CallerLocation>,
-    ) {
+    pub(super) fn call(&mut self, call: &Call, location: Option<&ix::CallerLocation>, decided: Option<&ix::Decided>) {
+        let Call { callee, args, rust_call, destination, target, unwind } = *call;
         let intake = self.p.intake;
         let (dest_ty, _) = self.place_ty(destination);
         let dest_scalar = self.p.types.scalar(dest_ty);
         if let ix::Callee::Instance(i) = callee {
-            if let ix::InstanceKind::Intrinsic { name } = &intake.instances[*i].kind {
-                if intake.instances[*i].body.is_none() {
-                    self.intrinsic(name, args, destination, target, location);
+            if let ix::InstanceKind::Intrinsic { path, .. } = &intake.instances[*i].kind {
+                if let Some(ix::Decided::Panics { function, message }) = decided {
+                    self.reach(path, lowered!(intrinsic));
+                    self.panic_nounwind(*function, message, unwind);
                     return;
                 }
-                self.reach(&format!("core::intrinsics::{name}"), lowered!(call));
+                if intake.instances[*i].body.is_none() {
+                    self.intrinsic(*i, call, location);
+                    return;
+                }
+                self.reach(path, lowered!(call));
             }
         }
         let ret = match dest_scalar {
@@ -1378,30 +1497,10 @@ impl<'p, 'a> Lowering<'p, 'a> {
                 ix::InstanceKind::Virtual { index } => {
                     // A call through a vtable: the receiver is a wide pointer; the method's pointer is the vtable's
                     // entry `index`, and the method takes the receiver's data pointer.
-                    let receiver_ty = self.operand_ty(&args[0]).expect("a typed receiver");
-                    let Some([(o0, t0), (o1, t1)]) = self.p.types.pair(receiver_ty) else {
-                        // The receiver is the unsized value itself (`move *b` in `Box<dyn FnOnce>::call_once`,
-                        // unsized fn params), passed as its place's wide pointer.
-                        let why = "a virtual call whose receiver is an unsized value (Box<dyn FnOnce>::call_once)";
-                        self.reach("TerminatorKind::Call", Reach::Blocked(why.into()));
-                        self.finish(Term::Unreachable);
-                        self.start(next);
-                        self.finish(Term::Unreachable);
-                        return;
-                    };
-                    let receiver = match self.operand_scalar_ty(&args[0]) {
-                        None => self.memory(&args[0]),
-                        Some(_) => panic!("a virtual call's receiver is a wide pointer"),
-                    };
-                    let p0 = self.advance(receiver, o0);
-                    let data = self.load(t0, p0);
-                    let p1 = self.advance(receiver, o1);
-                    let vtable = self.load(t1, p1);
-                    let slot = self.advance(vtable, index * self.p.intake.pointer_bytes);
-                    let address = self.p.types.address();
-                    let method = self.load(address, slot);
+                    let (data, method) = self.vtable_method(&args[0], index);
                     passed[0] = data;
-                    self.dispatch(method, ret, passed, result, next, unwind)
+                    let signature = Signature::of_instance(&self.p.types, &intake.instances[*i]);
+                    self.dispatch(method, &signature, ret, passed, result, next, unwind)
                 }
                 _ => {
                     let mut all = vec![ret];
@@ -1411,7 +1510,8 @@ impl<'p, 'a> Lowering<'p, 'a> {
             },
             ix::Callee::Pointer(op) => {
                 let (f, _) = self.scalar(op);
-                self.dispatch(f, ret, passed, result, next, unwind)
+                let signature = Signature::of_pointer(&self.p.types, self.operand_ty(op).expect("a typed callee"));
+                self.dispatch(f, &signature, ret, passed, result, next, unwind)
             }
         };
         self.finish(term);
@@ -1424,7 +1524,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
     fn after_call(&mut self, destination: &ix::Place, dest_scalar: Option<Ty>, result: Reg, temps: Vec<Reg>, target: Option<ix::BlockId>) {
         if let (Some(s), None) = (dest_scalar, self.register_place(destination)) {
             let at = self.place(destination);
-            self.emit(Stmt::Store(s, at.ptr, Operand::Register(result)));
+            self.store(s, at.ptr, Operand::Register(result));
         }
         for t in temps {
             self.emit(Stmt::Free(Operand::Register(t)));
@@ -1433,21 +1533,165 @@ impl<'p, 'a> Lowering<'p, 'a> {
         self.finish(term);
     }
 
-    /// A call through a function pointer: `Term.dispatch` over the function table, the selector the pointer's
-    /// distance from the first function's address (each function's static is one byte, laid out first).
-    fn dispatch(&mut self, f: Operand, ret: Operand, passed: Vec<Operand>, result: Reg, next: BlockId, unwind: Unwind) -> Term {
+    /// Free the allocations the prologue made: the frame ends.
+    pub(super) fn free_frame(&mut self) {
+        for r in self.frees.clone() {
+            self.emit(Stmt::Free(Operand::Register(r)));
+        }
+    }
+
+    /// A tail call (`become f(args)`): the callee takes over this frame's memory and returns to this instance's caller.
+    /// Caller and callee have one signature (rustc's `check_tail_calls`), so the callee's arguments go where this
+    /// instance's own arrived: a value into its argument register, a value in memory into the memory its argument
+    /// register points to (the caller's, which outlives this frame). Every argument is staged first, since one may
+    /// read another's place; then this frame's allocations are freed, and the callee is called with this instance's
+    /// return place and argument registers, its result returned (through the functions of the call's signature under
+    /// a selector for a pointer or a vtable method). A kernel's functions are joined only by calls, so the lane keeps
+    /// this frame's registers until the callee returns; no memory of it outlives the call.
+    pub(super) fn tail_call(&mut self, callee: &ix::Callee, args: &[ix::Operand], rust_call: bool, location: Option<&ix::CallerLocation>) {
+        let intake = self.p.intake;
+        let types = self.p.types;
+        let own = &intake.instances[self.instance];
+        let own_passed = types.passed_args(&own.abi_args);
+        let (mut passed, temps) = self.arguments(args, rust_call);
+        let selector = match callee {
+            ix::Callee::Instance(i) => {
+                if intake.instances[*i].caller_location {
+                    passed.push(self.caller_location(location));
+                }
+                match intake.instances[*i].kind {
+                    ix::InstanceKind::Virtual { index } => {
+                        let (data, method) = self.vtable_method(&args[0], index);
+                        passed[0] = data;
+                        Some((method, Signature::of_instance(&types, &intake.instances[*i])))
+                    }
+                    _ => None,
+                }
+            }
+            ix::Callee::Pointer(op) => {
+                let f = self.scalar(op).0;
+                Some((f, Signature::of_pointer(&types, self.operand_ty(op).expect("a typed callee"))))
+            }
+        };
+        // Stage every argument: a value into a fresh register, a value in memory into a fresh allocation.
+        let mut staged = Vec::new();
+        for (j, &value) in passed.iter().enumerate() {
+            let ty = own_passed.get(j).copied();
+            match ty.filter(|&t| types.scalar(t).is_none()) {
+                Some(t) => {
+                    let m = self.allocate(t);
+                    self.write(Operand::Register(m), t, Source::Memory(value));
+                    staged.push((j, Some(t), Operand::Register(m)));
+                }
+                None => {
+                    let r = self.fresh();
+                    self.mov(r, value);
+                    staged.push((j, None, Operand::Register(r)));
+                }
+            }
+        }
+        for t in temps {
+            self.emit(Stmt::Free(Operand::Register(t)));
+        }
+        for (j, ty, value) in staged {
+            let slot = j as Reg + 1;
+            match ty {
+                Some(t) => {
+                    self.write(Operand::Register(slot), t, Source::Memory(value));
+                    self.emit(Stmt::Free(value));
+                }
+                None => self.mov(slot, value),
+            }
+        }
+        self.free_frame();
+        // Register 0 is this instance's return place, `1..` its arguments, now the callee's.
+        let ret = Operand::Register(0);
+        let own_args: Vec<Operand> = (1..=passed.len() as Reg).map(Operand::Register).collect();
+        let result = self.fresh();
+        let done = self.p.reserve();
+        let term = match (selector, callee) {
+            (None, ix::Callee::Instance(i)) => {
+                let mut all = vec![ret];
+                all.extend(own_args);
+                Term::Call { callee: self.p.function_of[*i], args: all, result, next: done, unwind: Unwind::Continue }
+            }
+            (Some((f, signature)), _) => self.dispatch(f, &signature, ret, own_args, result, done, Unwind::Continue),
+            (None, ix::Callee::Pointer(_)) => unreachable!("a pointer callee has a selector"),
+        };
+        self.finish(term);
+        self.start(done);
+        self.finish(Term::Return(Operand::Register(result)));
+    }
+
+    /// A virtual call's receiver (a wide pointer, the operand) split into its data pointer and the method's pointer, the
+    /// vtable's entry `index`.
+    ///
+    /// The receiver may instead be the unsized value itself (`move *b` in `Box<dyn FnOnce>::call_once`, unsized fn
+    /// params): its place's address is the data pointer and its metadata the vtable, and the method (a `VTableShim`
+    /// of a by-value `self`) takes the data pointer, as rustc's codegen passes an unsized argument.
+    pub(super) fn vtable_method(&mut self, receiver: &ix::Operand, index: u64) -> (Operand, Operand) {
+        let receiver_ty = self.operand_ty(receiver).expect("a typed receiver");
+        let (data, vtable) = match (self.p.types.pair(receiver_ty), receiver) {
+            (Some([(o0, t0), (o1, t1)]), _) => {
+                let at = match self.operand_scalar_ty(receiver) {
+                    None => self.memory(receiver),
+                    Some(_) => panic!("a virtual call's receiver is a wide pointer"),
+                };
+                let p0 = self.advance(at, o0);
+                let data = self.load(t0, p0);
+                let p1 = self.advance(at, o1);
+                (data, self.load(t1, p1))
+            }
+            (None, ix::Operand::Copy(p) | ix::Operand::Move(p)) => {
+                self.operand_kind(receiver);
+                let at = self.place(p);
+                (at.ptr, at.meta.expect("an unsized receiver has metadata"))
+            }
+            (None, _) => panic!("a virtual call's receiver is a wide pointer or an unsized place"),
+        };
+        let slot = self.advance(vtable, index * self.p.intake.pointer_bytes);
+        let address = self.p.types.address();
+        (data, self.load(address, slot))
+    }
+
+    /// The panic rustc's codegen makes of an intrinsic it decides fails (`codegen_panic_intrinsic`): `panic_nounwind`
+    /// called with the message (a `&'static str` of one of the kernel's statics) under the call's unwind action.
+    pub(super) fn panic_nounwind(&mut self, function: InstanceId, message: &str, unwind: ix::Unwind) {
+        let arg_ty = self.p.intake.instances[function].abi_args[0];
+        let text = Value::Pointer { allocation: self.p.messages[message], offset: 0 };
+        let m = self.allocate(arg_ty);
+        self.wide(Operand::Register(m), arg_ty, Operand::Constant(text), word(message.len() as u128));
+        let r = self.fresh();
+        let callee = self.p.function_of[function];
+        let unwind = self.unwind(unwind);
+        self.finish_into(|next| Term::Call { callee, args: vec![word(0u8), Operand::Register(m)], result: r, next, unwind });
+        self.finish(Term::Unreachable);
+    }
+
+    /// The functions a call of `signature` through a pointer can reach (the function table's group of that
+    /// signature, empty when no function of it has its address taken), and the pointer `f`'s selector among them: its
+    /// distance from the group's first function's address (each function's static is one byte, laid out first).
+    pub(super) fn selector(&mut self, f: Operand, signature: &Signature) -> (Operand, Vec<FunctionId>) {
+        let group = self.p.signatures.get(signature).cloned().unwrap_or_default();
+        let first = FIRST_ADDRESS + group.start as u64;
         let usize = self.usize();
         let a = self.fresh();
         self.emit(Stmt::Address(a, f));
-        let selector = self.binary(Op2::Sub, usize, Operand::Register(a), word(FIRST_ADDRESS));
-        let candidates = self.p.candidates();
+        let selector = self.binary(Op2::Sub, usize, Operand::Register(a), word(first));
+        (selector, self.p.functions[group].iter().map(|&e| self.p.function_of_entry(e)).collect())
+    }
+
+    /// A call of `signature` through a function pointer: `Term.dispatch` over the functions of that signature.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn dispatch(&mut self, f: Operand, signature: &Signature, ret: Operand, passed: Vec<Operand>, result: Reg, next: BlockId, unwind: Unwind) -> Term {
+        let (selector, candidates) = self.selector(f, signature);
         let mut args = vec![ret];
         args.extend(passed);
         Term::Dispatch { selector, candidates, args, result, next, unwind }
     }
 
     /// The caller location a call passes (`&'static Location`): the instance's own, or a constant.
-    fn caller_location(&mut self, location: Option<&ix::CallerLocation>) -> Operand {
+    pub(super) fn caller_location(&mut self, location: Option<&ix::CallerLocation>) -> Operand {
         match location.expect("rustc gives a caller location for a call that passes one") {
             ix::CallerLocation::Caller => Operand::Register(self.location.expect("a #[track_caller] instance")),
             ix::CallerLocation::Constant(c) => {
@@ -1457,40 +1701,15 @@ impl<'p, 'a> Lowering<'p, 'a> {
         }
     }
 
-    /// An intrinsic without a fallback body, lowered to lane statements.
-    fn intrinsic(
-        &mut self,
-        name: &str,
-        args: &[ix::Operand],
-        destination: &ix::Place,
-        target: Option<ix::BlockId>,
-        location: Option<&ix::CallerLocation>,
-    ) {
-        let path = format!("core::intrinsics::{name}");
-        let value = match name {
-            // `caller_location()`: the location the call passes, as rustc's codegen computes it.
-            "caller_location" => self.caller_location(location),
-            _ => {
-                self.reach(&path, Reach::Blocked(format!("intrinsic {name} ({} arguments) has no lowering yet", args.len())));
-                self.finish(Term::Unreachable);
-                return;
-            }
-        };
-        self.reach(&path, lowered!(intrinsic));
-        self.set_scalar(destination, value);
-        let term = self.target(target);
-        self.finish(term);
-    }
-
     /// Write a register value to a place whose type lives in a register.
-    fn set_scalar(&mut self, place: &ix::Place, value: Operand) {
+    pub(super) fn set_scalar(&mut self, place: &ix::Place, value: Operand) {
         match self.register_place(place) {
             Some(r) => self.mov(r, value),
             None => {
                 let (ty, _) = self.place_ty(place);
                 let s = self.p.types.scalar(ty).expect("a register value");
                 let at = self.place(place);
-                self.emit(Stmt::Store(s, at.ptr, value));
+                self.store(s, at.ptr, value);
             }
         }
     }

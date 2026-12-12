@@ -1,0 +1,23 @@
+# A no_std crate whose #[test]s go through core's and alloc's library code: iterator adapters, formatting with
+# core::fmt (integers, floats, Debug, padding), and Vec, String, BTreeMap, Box and Rc over the global allocator.
+# tests/packages.rs runs it at width 1 and compares each outcome with cargo test's.
+[workspace]
+
+[package]
+name = "lanes-library"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+# Optimised, so MIR inlining folds the library's small functions into their callers: about half the lane blocks of an
+# unoptimised build, and each width-1 run of the reference carries its entry point's whole kernel. Overflow checks and
+# debug assertions stay on, as in any test build.
+[profile.dev]
+opt-level = 2
+incremental = false
+overflow-checks = true
+debug-assertions = true

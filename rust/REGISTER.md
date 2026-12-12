@@ -2,19 +2,19 @@
 
 # The Rust register
 
-Every construct a Rust package's MIR can contain at toolchain 1.97.1, each with its lowering status (docs/completeness.md C1). The constructs come from rustc's own sources: MIR's kinds (`rust/frontend/src/mir/spec.rs`, from `mir/syntax.rs`), core's intrinsics (`rust/frontend/src/mir/intrinsics.rs`, every `#[rustc_intrinsic]` of `core::intrinsics` and its modules) and rustc's lang items (`rust/frontend/src/mir/lang_items.rs`, from `language_item_table!`). `rust/frontend/src/register.rs` matches every kind exhaustively, so the build fails on an unregistered construct. A construct is open until it lowers to lane rules; it is not applicable only where rustc's own documentation says it cannot occur in the MIR uor-x reads.
+Every construct a Rust package's MIR can contain at toolchain 1.97.1, each with its lowering status (docs/completeness.md C1). The constructs come from rustc's own sources: MIR's kinds (`rust/frontend/src/mir/spec.rs`, from `mir/syntax.rs`), core's intrinsics (`rust/frontend/src/mir/intrinsics.rs`, every `#[rustc_intrinsic]` of `core::intrinsics` and its modules) and rustc's lang items (`rust/frontend/src/mir/lang_items.rs`, from `language_item_table!`). `rust/frontend/src/register.rs` matches every kind exhaustively, so the build fails on an unregistered construct. A construct is open until it lowers to lane rules (an open row with a reason says what it waits on); it is not applicable only where rustc's own documentation or source says it cannot occur in the MIR uor-x reads, or docs/plan.md excludes it. A row is lowered once a test package (`rust/intake/tests/packages.rs`) reaches it and gives cargo test's outcome at width 1.
 
 ## Totals
 
 | Source | open | not applicable | lowered | total |
 |---|---:|---:|---:|---:|
-| `rustc_middle::mir` | 10 | 5 | 103 | 118 |
-| `core::intrinsics` | 223 | 0 | 2 | 225 |
+| `rustc_middle::mir` | 0 | 9 | 109 | 118 |
+| `core::intrinsics` | 46 | 38 | 141 | 225 |
 | `core::intrinsics::gpu` | 2 | 0 | 0 | 2 |
-| `core::intrinsics::simd` | 75 | 0 | 0 | 75 |
+| `core::intrinsics::simd` | 7 | 0 | 68 | 75 |
 | `core::intrinsics::simd::scalable` | 5 | 0 | 0 | 5 |
 | `rustc_hir::LangItem` | 214 | 0 | 0 | 214 |
-| **total** | **529** | **5** | **105** | **639** |
+| **total** | **274** | **47** | **318** | **639** |
 
 ## Constructs
 
@@ -31,7 +31,7 @@ Every construct a Rust package's MIR can contain at toolchain 1.97.1, each with 
 | `StatementKind::Intrinsic` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::statement |
 | `StatementKind::ConstEvalCounter` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::statement |
 | `StatementKind::Nop` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::statement |
-| `StatementKind::BackwardIncompatibleDropHint` | `rustc_middle::mir` | open |  |
+| `StatementKind::BackwardIncompatibleDropHint` | `rustc_middle::mir` | not applicable | rustc_mir_transform::cleanup_post_borrowck::CleanupPostBorrowck replaces it with Nop ("semantically equivalent to Nop"; "the only use case of this statement is for linting"); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
 | `NonDivergingIntrinsic::Assume` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::statement |
 | `NonDivergingIntrinsic::CopyNonOverlapping` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::statement |
 | `TerminatorKind::Goto` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
@@ -42,13 +42,13 @@ Every construct a Rust package's MIR can contain at toolchain 1.97.1, each with 
 | `TerminatorKind::Unreachable` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
 | `TerminatorKind::Drop` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
 | `TerminatorKind::Call` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
-| `TerminatorKind::TailCall` | `rustc_middle::mir` | open |  |
+| `TerminatorKind::TailCall` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
 | `TerminatorKind::Assert` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
-| `TerminatorKind::Yield` | `rustc_middle::mir` | open |  |
-| `TerminatorKind::CoroutineDrop` | `rustc_middle::mir` | open |  |
+| `TerminatorKind::Yield` | `rustc_middle::mir` | not applicable | rustc_middle::mir::RuntimePhase::Initial: "beginning with this phase, the following variants are disallowed: TerminatorKind::Yield, TerminatorKind::CoroutineDrop" (StateTransform has made each coroutine its state machine); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `TerminatorKind::CoroutineDrop` | `rustc_middle::mir` | not applicable | rustc_middle::mir::RuntimePhase::Initial: "beginning with this phase, the following variants are disallowed: TerminatorKind::Yield, TerminatorKind::CoroutineDrop" (StateTransform has made each coroutine its state machine); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
 | `TerminatorKind::FalseEdge` | `rustc_middle::mir` | not applicable | rustc_middle::mir::TerminatorKind::FalseEdge: "Disallowed after drop elaboration.", and AnalysisPhase::PostCleanup: "Beginning in this phase, the following variants are disallowed: ... TerminatorKind::FalseEdge"; uor-x reads MIR before ElaborateBoxDerefs (src/dump.rs), which rustc runs after CleanupPostBorrowck (entering AnalysisPhase::PostCleanup) and ElaborateDrops |
 | `TerminatorKind::FalseUnwind` | `rustc_middle::mir` | not applicable | rustc_middle::mir::TerminatorKind::FalseUnwind: "Disallowed after drop elaboration.", and AnalysisPhase::PostCleanup: "Beginning in this phase, the following variants are disallowed: ... TerminatorKind::FalseUnwind"; uor-x reads MIR before ElaborateBoxDerefs (src/dump.rs), which rustc runs after CleanupPostBorrowck (entering AnalysisPhase::PostCleanup) and ElaborateDrops |
-| `TerminatorKind::InlineAsm` | `rustc_middle::mir` | open |  |
+| `TerminatorKind::InlineAsm` | `rustc_middle::mir` | not applicable | docs/plan.md, Thesis: "The rules do not name a lane width ... The same κ runs at the full width of whatever host opens it" (wasm v128, x86, ARM, a GPU). An asm! block is one target's machine code, which no lane rule can carry and still run on every host |
 | `Rvalue::Use` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
 | `Rvalue::Repeat` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
 | `Rvalue::Ref` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
@@ -60,7 +60,7 @@ Every construct a Rust package's MIR can contain at toolchain 1.97.1, each with 
 | `Rvalue::Discriminant` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
 | `Rvalue::Aggregate` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
 | `Rvalue::CopyForDeref` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
-| `Rvalue::WrapUnsafeBinder` | `rustc_middle::mir` | open |  |
+| `Rvalue::WrapUnsafeBinder` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
 | `Rvalue::Reborrow` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
 | `Operand::Copy` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::operand_kind |
 | `Operand::Move` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::operand_kind |
@@ -70,10 +70,10 @@ Every construct a Rust package's MIR can contain at toolchain 1.97.1, each with 
 | `ProjectionElem::Field` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::place |
 | `ProjectionElem::Index` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::place |
 | `ProjectionElem::ConstantIndex` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::place |
-| `ProjectionElem::Subslice` | `rustc_middle::mir` | open |  |
+| `ProjectionElem::Subslice` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::place |
 | `ProjectionElem::Downcast` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::place |
 | `ProjectionElem::OpaqueCast` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::place |
-| `ProjectionElem::UnwrapUnsafeBinder` | `rustc_middle::mir` | open |  |
+| `ProjectionElem::UnwrapUnsafeBinder` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::place |
 | `BorrowKind::Shared` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
 | `BorrowKind::Fake` | `rustc_middle::mir` | not applicable | rustc_middle::mir::AnalysisPhase::PostCleanup: "Beginning in this phase, the following variants are disallowed: ... Rvalue::Ref with BorrowKind::Fake" (BorrowKind::Fake: "An immutable, aliasable borrow that is discarded after borrow-checking"); uor-x reads MIR before ElaborateBoxDerefs (src/dump.rs), which rustc runs after CleanupPostBorrowck (entering AnalysisPhase::PostCleanup) and ElaborateDrops |
 | `BorrowKind::Mut` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
@@ -92,8 +92,8 @@ Every construct a Rust package's MIR can contain at toolchain 1.97.1, each with 
 | `AggregateKind::Tuple` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
 | `AggregateKind::Adt` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
 | `AggregateKind::Closure` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
-| `AggregateKind::Coroutine` | `rustc_middle::mir` | open |  |
-| `AggregateKind::CoroutineClosure` | `rustc_middle::mir` | open |  |
+| `AggregateKind::Coroutine` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
+| `AggregateKind::CoroutineClosure` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
 | `AggregateKind::RawPtr` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
 | `BinOp::Add` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
 | `BinOp::AddUnchecked` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::assign |
@@ -138,313 +138,313 @@ Every construct a Rust package's MIR can contain at toolchain 1.97.1, each with 
 | `AssertKind::MisalignedPointerDereference` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
 | `AssertKind::NullPointerDereference` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
 | `AssertKind::InvalidEnumConstruction` | `rustc_middle::mir` | lowered | uorx_intake::lower::body::terminator |
-| `core::intrinsics::atomic_cxchg` | `core::intrinsics` | open |  |
-| `core::intrinsics::atomic_cxchgweak` | `core::intrinsics` | open |  |
-| `core::intrinsics::atomic_load` | `core::intrinsics` | open |  |
-| `core::intrinsics::atomic_store` | `core::intrinsics` | open |  |
-| `core::intrinsics::atomic_xchg` | `core::intrinsics` | open |  |
-| `core::intrinsics::atomic_xadd` | `core::intrinsics` | open |  |
-| `core::intrinsics::atomic_xsub` | `core::intrinsics` | open |  |
-| `core::intrinsics::atomic_and` | `core::intrinsics` | open |  |
-| `core::intrinsics::atomic_nand` | `core::intrinsics` | open |  |
-| `core::intrinsics::atomic_or` | `core::intrinsics` | open |  |
-| `core::intrinsics::atomic_xor` | `core::intrinsics` | open |  |
-| `core::intrinsics::atomic_max` | `core::intrinsics` | open |  |
-| `core::intrinsics::atomic_min` | `core::intrinsics` | open |  |
-| `core::intrinsics::atomic_umin` | `core::intrinsics` | open |  |
-| `core::intrinsics::atomic_umax` | `core::intrinsics` | open |  |
-| `core::intrinsics::atomic_fence` | `core::intrinsics` | open |  |
-| `core::intrinsics::atomic_singlethreadfence` | `core::intrinsics` | open |  |
-| `core::intrinsics::prefetch_read_data` | `core::intrinsics` | open |  |
-| `core::intrinsics::prefetch_write_data` | `core::intrinsics` | open |  |
-| `core::intrinsics::prefetch_read_instruction` | `core::intrinsics` | open |  |
-| `core::intrinsics::prefetch_write_instruction` | `core::intrinsics` | open |  |
-| `core::intrinsics::breakpoint` | `core::intrinsics` | open |  |
-| `core::intrinsics::rustc_peek` | `core::intrinsics` | open |  |
-| `core::intrinsics::abort` | `core::intrinsics` | open |  |
-| `core::intrinsics::unreachable` | `core::intrinsics` | open |  |
-| `core::intrinsics::assume` | `core::intrinsics` | open |  |
+| `core::intrinsics::atomic_cxchg` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::atomic_cxchgweak` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::atomic_load` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::atomic_store` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::atomic_xchg` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::atomic_xadd` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::atomic_xsub` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::atomic_and` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::atomic_nand` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::atomic_or` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::atomic_xor` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::atomic_max` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::atomic_min` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::atomic_umin` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::atomic_umax` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::atomic_fence` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::atomic_singlethreadfence` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::prefetch_read_data` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::prefetch_write_data` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::prefetch_read_instruction` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::prefetch_write_instruction` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::breakpoint` | `core::intrinsics` | open | lowered (the lane ends as terminated, as the raiser does under Unwind::Terminate), but no test can check it against cargo test: it ends the test executable (SIGABRT, SIGTRAP), so libtest reports no outcome for it |
+| `core::intrinsics::rustc_peek` | `core::intrinsics` | open | a marker for rustc_mir_dataflow's own tests ("This intrinsic should not be used outside of the compiler"): neither rustc_codegen_ssa nor rustc_codegen_llvm implements it, so a call fails to build and cargo test gives no outcome to check a lowering against |
+| `core::intrinsics::abort` | `core::intrinsics` | open | lowered (the lane ends as terminated, as the raiser does under Unwind::Terminate), but no test can check it against cargo test: it ends the test executable (SIGABRT, SIGTRAP), so libtest reports no outcome for it |
+| `core::intrinsics::unreachable` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::assume` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
 | `core::intrinsics::cold_path` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
-| `core::intrinsics::select_unpredictable` | `core::intrinsics` | open |  |
-| `core::intrinsics::assert_inhabited` | `core::intrinsics` | open |  |
-| `core::intrinsics::assert_zero_valid` | `core::intrinsics` | open |  |
-| `core::intrinsics::assert_mem_uninitialized_valid` | `core::intrinsics` | open |  |
+| `core::intrinsics::select_unpredictable` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::assert_inhabited` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::assert_zero_valid` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::assert_mem_uninitialized_valid` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
 | `core::intrinsics::caller_location` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
-| `core::intrinsics::forget` | `core::intrinsics` | open |  |
-| `core::intrinsics::transmute` | `core::intrinsics` | open |  |
-| `core::intrinsics::transmute_unchecked` | `core::intrinsics` | open |  |
-| `core::intrinsics::needs_drop` | `core::intrinsics` | open |  |
-| `core::intrinsics::offset` | `core::intrinsics` | open |  |
-| `core::intrinsics::arith_offset` | `core::intrinsics` | open |  |
-| `core::intrinsics::slice_get_unchecked` | `core::intrinsics` | open |  |
-| `core::intrinsics::ptr_mask` | `core::intrinsics` | open |  |
-| `core::intrinsics::volatile_copy_nonoverlapping_memory` | `core::intrinsics` | open |  |
-| `core::intrinsics::volatile_copy_memory` | `core::intrinsics` | open |  |
-| `core::intrinsics::volatile_set_memory` | `core::intrinsics` | open |  |
-| `core::intrinsics::volatile_load` | `core::intrinsics` | open |  |
-| `core::intrinsics::volatile_store` | `core::intrinsics` | open |  |
-| `core::intrinsics::unaligned_volatile_load` | `core::intrinsics` | open |  |
-| `core::intrinsics::unaligned_volatile_store` | `core::intrinsics` | open |  |
-| `core::intrinsics::sqrtf16` | `core::intrinsics` | open |  |
-| `core::intrinsics::sqrtf32` | `core::intrinsics` | open |  |
-| `core::intrinsics::sqrtf64` | `core::intrinsics` | open |  |
-| `core::intrinsics::sqrtf128` | `core::intrinsics` | open |  |
-| `core::intrinsics::powif16` | `core::intrinsics` | open |  |
-| `core::intrinsics::powif32` | `core::intrinsics` | open |  |
-| `core::intrinsics::powif64` | `core::intrinsics` | open |  |
-| `core::intrinsics::powif128` | `core::intrinsics` | open |  |
-| `core::intrinsics::sinf16` | `core::intrinsics` | open |  |
-| `core::intrinsics::sinf32` | `core::intrinsics` | open |  |
-| `core::intrinsics::sinf64` | `core::intrinsics` | open |  |
-| `core::intrinsics::sinf128` | `core::intrinsics` | open |  |
-| `core::intrinsics::cosf16` | `core::intrinsics` | open |  |
-| `core::intrinsics::cosf32` | `core::intrinsics` | open |  |
-| `core::intrinsics::cosf64` | `core::intrinsics` | open |  |
-| `core::intrinsics::cosf128` | `core::intrinsics` | open |  |
-| `core::intrinsics::powf16` | `core::intrinsics` | open |  |
-| `core::intrinsics::powf32` | `core::intrinsics` | open |  |
-| `core::intrinsics::powf64` | `core::intrinsics` | open |  |
-| `core::intrinsics::powf128` | `core::intrinsics` | open |  |
-| `core::intrinsics::expf16` | `core::intrinsics` | open |  |
-| `core::intrinsics::expf32` | `core::intrinsics` | open |  |
-| `core::intrinsics::expf64` | `core::intrinsics` | open |  |
-| `core::intrinsics::expf128` | `core::intrinsics` | open |  |
-| `core::intrinsics::exp2f16` | `core::intrinsics` | open |  |
-| `core::intrinsics::exp2f32` | `core::intrinsics` | open |  |
-| `core::intrinsics::exp2f64` | `core::intrinsics` | open |  |
-| `core::intrinsics::exp2f128` | `core::intrinsics` | open |  |
-| `core::intrinsics::logf16` | `core::intrinsics` | open |  |
-| `core::intrinsics::logf32` | `core::intrinsics` | open |  |
-| `core::intrinsics::logf64` | `core::intrinsics` | open |  |
-| `core::intrinsics::logf128` | `core::intrinsics` | open |  |
-| `core::intrinsics::log10f16` | `core::intrinsics` | open |  |
-| `core::intrinsics::log10f32` | `core::intrinsics` | open |  |
-| `core::intrinsics::log10f64` | `core::intrinsics` | open |  |
-| `core::intrinsics::log10f128` | `core::intrinsics` | open |  |
-| `core::intrinsics::log2f16` | `core::intrinsics` | open |  |
-| `core::intrinsics::log2f32` | `core::intrinsics` | open |  |
-| `core::intrinsics::log2f64` | `core::intrinsics` | open |  |
-| `core::intrinsics::log2f128` | `core::intrinsics` | open |  |
-| `core::intrinsics::fmaf16` | `core::intrinsics` | open |  |
-| `core::intrinsics::fmaf32` | `core::intrinsics` | open |  |
-| `core::intrinsics::fmaf64` | `core::intrinsics` | open |  |
-| `core::intrinsics::fmaf128` | `core::intrinsics` | open |  |
-| `core::intrinsics::fmuladdf16` | `core::intrinsics` | open |  |
-| `core::intrinsics::fmuladdf32` | `core::intrinsics` | open |  |
-| `core::intrinsics::fmuladdf64` | `core::intrinsics` | open |  |
-| `core::intrinsics::fmuladdf128` | `core::intrinsics` | open |  |
-| `core::intrinsics::floorf16` | `core::intrinsics` | open |  |
-| `core::intrinsics::floorf32` | `core::intrinsics` | open |  |
-| `core::intrinsics::floorf64` | `core::intrinsics` | open |  |
-| `core::intrinsics::floorf128` | `core::intrinsics` | open |  |
-| `core::intrinsics::ceilf16` | `core::intrinsics` | open |  |
-| `core::intrinsics::ceilf32` | `core::intrinsics` | open |  |
-| `core::intrinsics::ceilf64` | `core::intrinsics` | open |  |
-| `core::intrinsics::ceilf128` | `core::intrinsics` | open |  |
-| `core::intrinsics::truncf16` | `core::intrinsics` | open |  |
-| `core::intrinsics::truncf32` | `core::intrinsics` | open |  |
-| `core::intrinsics::truncf64` | `core::intrinsics` | open |  |
-| `core::intrinsics::truncf128` | `core::intrinsics` | open |  |
-| `core::intrinsics::round_ties_even_f16` | `core::intrinsics` | open |  |
-| `core::intrinsics::round_ties_even_f32` | `core::intrinsics` | open |  |
-| `core::intrinsics::round_ties_even_f64` | `core::intrinsics` | open |  |
-| `core::intrinsics::round_ties_even_f128` | `core::intrinsics` | open |  |
-| `core::intrinsics::roundf16` | `core::intrinsics` | open |  |
-| `core::intrinsics::roundf32` | `core::intrinsics` | open |  |
-| `core::intrinsics::roundf64` | `core::intrinsics` | open |  |
-| `core::intrinsics::roundf128` | `core::intrinsics` | open |  |
-| `core::intrinsics::fadd_fast` | `core::intrinsics` | open |  |
-| `core::intrinsics::fsub_fast` | `core::intrinsics` | open |  |
-| `core::intrinsics::fmul_fast` | `core::intrinsics` | open |  |
-| `core::intrinsics::fdiv_fast` | `core::intrinsics` | open |  |
-| `core::intrinsics::frem_fast` | `core::intrinsics` | open |  |
-| `core::intrinsics::float_to_int_unchecked` | `core::intrinsics` | open |  |
-| `core::intrinsics::fadd_algebraic` | `core::intrinsics` | open |  |
-| `core::intrinsics::fsub_algebraic` | `core::intrinsics` | open |  |
-| `core::intrinsics::fmul_algebraic` | `core::intrinsics` | open |  |
-| `core::intrinsics::fdiv_algebraic` | `core::intrinsics` | open |  |
-| `core::intrinsics::frem_algebraic` | `core::intrinsics` | open |  |
-| `core::intrinsics::ctpop` | `core::intrinsics` | open |  |
-| `core::intrinsics::ctlz` | `core::intrinsics` | open |  |
-| `core::intrinsics::ctlz_nonzero` | `core::intrinsics` | open |  |
-| `core::intrinsics::cttz` | `core::intrinsics` | open |  |
-| `core::intrinsics::cttz_nonzero` | `core::intrinsics` | open |  |
-| `core::intrinsics::bswap` | `core::intrinsics` | open |  |
-| `core::intrinsics::bitreverse` | `core::intrinsics` | open |  |
-| `core::intrinsics::three_way_compare` | `core::intrinsics` | open |  |
-| `core::intrinsics::disjoint_bitor` | `core::intrinsics` | open |  |
-| `core::intrinsics::add_with_overflow` | `core::intrinsics` | open |  |
-| `core::intrinsics::sub_with_overflow` | `core::intrinsics` | open |  |
-| `core::intrinsics::mul_with_overflow` | `core::intrinsics` | open |  |
-| `core::intrinsics::carrying_mul_add` | `core::intrinsics` | open |  |
-| `core::intrinsics::exact_div` | `core::intrinsics` | open |  |
-| `core::intrinsics::unchecked_div` | `core::intrinsics` | open |  |
-| `core::intrinsics::unchecked_rem` | `core::intrinsics` | open |  |
-| `core::intrinsics::unchecked_shl` | `core::intrinsics` | open |  |
-| `core::intrinsics::unchecked_shr` | `core::intrinsics` | open |  |
-| `core::intrinsics::unchecked_add` | `core::intrinsics` | open |  |
-| `core::intrinsics::unchecked_sub` | `core::intrinsics` | open |  |
-| `core::intrinsics::unchecked_mul` | `core::intrinsics` | open |  |
-| `core::intrinsics::rotate_left` | `core::intrinsics` | open |  |
-| `core::intrinsics::rotate_right` | `core::intrinsics` | open |  |
-| `core::intrinsics::wrapping_add` | `core::intrinsics` | open |  |
-| `core::intrinsics::wrapping_sub` | `core::intrinsics` | open |  |
-| `core::intrinsics::wrapping_mul` | `core::intrinsics` | open |  |
-| `core::intrinsics::saturating_add` | `core::intrinsics` | open |  |
-| `core::intrinsics::saturating_sub` | `core::intrinsics` | open |  |
-| `core::intrinsics::unchecked_funnel_shl` | `core::intrinsics` | open |  |
-| `core::intrinsics::unchecked_funnel_shr` | `core::intrinsics` | open |  |
-| `core::intrinsics::carryless_mul` | `core::intrinsics` | open |  |
-| `core::intrinsics::read_via_copy` | `core::intrinsics` | open |  |
-| `core::intrinsics::write_via_move` | `core::intrinsics` | open |  |
-| `core::intrinsics::discriminant_value` | `core::intrinsics` | open |  |
-| `core::intrinsics::catch_unwind` | `core::intrinsics` | open |  |
-| `core::intrinsics::nontemporal_store` | `core::intrinsics` | open |  |
-| `core::intrinsics::ptr_offset_from` | `core::intrinsics` | open |  |
-| `core::intrinsics::ptr_offset_from_unsigned` | `core::intrinsics` | open |  |
-| `core::intrinsics::ptr_guaranteed_cmp` | `core::intrinsics` | open |  |
-| `core::intrinsics::raw_eq` | `core::intrinsics` | open |  |
-| `core::intrinsics::compare_bytes` | `core::intrinsics` | open |  |
-| `core::intrinsics::black_box` | `core::intrinsics` | open |  |
-| `core::intrinsics::const_eval_select` | `core::intrinsics` | open |  |
-| `core::intrinsics::is_val_statically_known` | `core::intrinsics` | open |  |
-| `core::intrinsics::typed_swap_nonoverlapping` | `core::intrinsics` | open |  |
-| `core::intrinsics::ub_checks` | `core::intrinsics` | open |  |
-| `core::intrinsics::overflow_checks` | `core::intrinsics` | open |  |
-| `core::intrinsics::const_allocate` | `core::intrinsics` | open |  |
-| `core::intrinsics::const_deallocate` | `core::intrinsics` | open |  |
-| `core::intrinsics::const_make_global` | `core::intrinsics` | open |  |
-| `core::intrinsics::contract_check_requires` | `core::intrinsics` | open |  |
-| `core::intrinsics::contract_check_ensures` | `core::intrinsics` | open |  |
-| `core::intrinsics::vtable_size` | `core::intrinsics` | open |  |
-| `core::intrinsics::vtable_align` | `core::intrinsics` | open |  |
-| `core::intrinsics::size_of` | `core::intrinsics` | open |  |
-| `core::intrinsics::align_of` | `core::intrinsics` | open |  |
-| `core::intrinsics::offset_of` | `core::intrinsics` | open |  |
-| `core::intrinsics::field_offset` | `core::intrinsics` | open |  |
-| `core::intrinsics::variant_count` | `core::intrinsics` | open |  |
-| `core::intrinsics::size_of_val` | `core::intrinsics` | open |  |
-| `core::intrinsics::align_of_val` | `core::intrinsics` | open |  |
-| `core::intrinsics::type_id_vtable` | `core::intrinsics` | open |  |
-| `core::intrinsics::type_of` | `core::intrinsics` | open |  |
-| `core::intrinsics::type_name` | `core::intrinsics` | open |  |
-| `core::intrinsics::type_id` | `core::intrinsics` | open |  |
-| `core::intrinsics::type_id_eq` | `core::intrinsics` | open |  |
-| `core::intrinsics::size_of_type_id` | `core::intrinsics` | open |  |
-| `core::intrinsics::aggregate_raw_ptr` | `core::intrinsics` | open |  |
-| `core::intrinsics::ptr_metadata` | `core::intrinsics` | open |  |
-| `core::intrinsics::copy_nonoverlapping` | `core::intrinsics` | open |  |
-| `core::intrinsics::copy` | `core::intrinsics` | open |  |
-| `core::intrinsics::write_bytes` | `core::intrinsics` | open |  |
-| `core::intrinsics::minimum_number_nsz_f16` | `core::intrinsics` | open |  |
-| `core::intrinsics::minimum_number_nsz_f32` | `core::intrinsics` | open |  |
-| `core::intrinsics::minimum_number_nsz_f64` | `core::intrinsics` | open |  |
-| `core::intrinsics::minimum_number_nsz_f128` | `core::intrinsics` | open |  |
-| `core::intrinsics::minimumf16` | `core::intrinsics` | open |  |
-| `core::intrinsics::minimumf32` | `core::intrinsics` | open |  |
-| `core::intrinsics::minimumf64` | `core::intrinsics` | open |  |
-| `core::intrinsics::minimumf128` | `core::intrinsics` | open |  |
-| `core::intrinsics::maximum_number_nsz_f16` | `core::intrinsics` | open |  |
-| `core::intrinsics::maximum_number_nsz_f32` | `core::intrinsics` | open |  |
-| `core::intrinsics::maximum_number_nsz_f64` | `core::intrinsics` | open |  |
-| `core::intrinsics::maximum_number_nsz_f128` | `core::intrinsics` | open |  |
-| `core::intrinsics::maximumf16` | `core::intrinsics` | open |  |
-| `core::intrinsics::maximumf32` | `core::intrinsics` | open |  |
-| `core::intrinsics::maximumf64` | `core::intrinsics` | open |  |
-| `core::intrinsics::maximumf128` | `core::intrinsics` | open |  |
-| `core::intrinsics::fabs` | `core::intrinsics` | open |  |
-| `core::intrinsics::copysignf16` | `core::intrinsics` | open |  |
-| `core::intrinsics::copysignf32` | `core::intrinsics` | open |  |
-| `core::intrinsics::copysignf64` | `core::intrinsics` | open |  |
-| `core::intrinsics::copysignf128` | `core::intrinsics` | open |  |
-| `core::intrinsics::autodiff` | `core::intrinsics` | open |  |
-| `core::intrinsics::offload` | `core::intrinsics` | open |  |
-| `core::intrinsics::va_arg` | `core::intrinsics` | open |  |
-| `core::intrinsics::va_copy` | `core::intrinsics` | open |  |
-| `core::intrinsics::va_end` | `core::intrinsics` | open |  |
-| `core::intrinsics::return_address` | `core::intrinsics` | open |  |
-| `core::intrinsics::gpu::gpu_launch_sized_workgroup_mem` | `core::intrinsics::gpu` | open |  |
-| `core::intrinsics::gpu::amdgpu_dispatch_ptr` | `core::intrinsics::gpu` | open |  |
-| `core::intrinsics::simd::simd_insert` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_extract` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_insert_dyn` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_extract_dyn` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_splat` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_add` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_sub` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_mul` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_div` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_rem` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_shl` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_shr` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_funnel_shl` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_funnel_shr` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_carryless_mul` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_and` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_or` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_xor` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_cast` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_as` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_neg` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_fabs` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_minimum_number_nsz` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_maximum_number_nsz` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_eq` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_ne` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_lt` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_le` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_gt` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_ge` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_shuffle` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_gather` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_scatter` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_masked_load` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_masked_store` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_saturating_add` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_saturating_sub` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_reduce_add_ordered` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_reduce_add_unordered` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_reduce_mul_ordered` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_reduce_mul_unordered` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_reduce_all` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_reduce_any` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_reduce_max` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_reduce_min` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_reduce_and` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_reduce_or` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_reduce_xor` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_bitmask` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_select` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_select_bitmask` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_arith_offset` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_cast_ptr` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_expose_provenance` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_with_exposed_provenance` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_bswap` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_bitreverse` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_ctlz` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_ctpop` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_cttz` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_ceil` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_floor` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_round` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_round_ties_even` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_trunc` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_fsqrt` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_fma` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_relaxed_fma` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_fsin` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_fcos` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_fexp` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_fexp2` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_flog10` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_flog2` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::simd_flog` | `core::intrinsics::simd` | open |  |
-| `core::intrinsics::simd::scalable::sve_tuple_create2` | `core::intrinsics::simd::scalable` | open |  |
-| `core::intrinsics::simd::scalable::sve_tuple_create3` | `core::intrinsics::simd::scalable` | open |  |
-| `core::intrinsics::simd::scalable::sve_tuple_create4` | `core::intrinsics::simd::scalable` | open |  |
-| `core::intrinsics::simd::scalable::sve_tuple_get` | `core::intrinsics::simd::scalable` | open |  |
-| `core::intrinsics::simd::scalable::sve_tuple_set` | `core::intrinsics::simd::scalable` | open |  |
+| `core::intrinsics::forget` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::transmute` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::transmute_unchecked` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::needs_drop` | `core::intrinsics` | not applicable | core::intrinsics: "this can only be called at compile-time as backends do not have an implementation for it" (offset_of, field_offset: "should only appear in constants or inline const blocks"); its stable caller wraps it in a const block, and rustc_codegen_ssa::mir::intrinsic rejects a runtime call of a nullary one ("Nullary intrinsic {name} must be called in a const block"); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::offset` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::arith_offset` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::slice_get_unchecked` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::ptr_mask` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::volatile_copy_nonoverlapping_memory` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::volatile_copy_memory` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::volatile_set_memory` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::volatile_load` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::volatile_store` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::unaligned_volatile_load` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::unaligned_volatile_store` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::sqrtf16` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::sqrtf32` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::sqrtf64` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::sqrtf128` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::powif16` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::powif32` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::powif64` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::powif128` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::sinf16` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::sinf32` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::sinf64` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::sinf128` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::cosf16` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::cosf32` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::cosf64` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::cosf128` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::powf16` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::powf32` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::powf64` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::powf128` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::expf16` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::expf32` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::expf64` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::expf128` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::exp2f16` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::exp2f32` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::exp2f64` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::exp2f128` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::logf16` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::logf32` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::logf64` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::logf128` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::log10f16` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::log10f32` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::log10f64` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::log10f128` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::log2f16` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::log2f32` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::log2f64` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::log2f128` | `core::intrinsics` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::fmaf16` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::fmaf32` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::fmaf64` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::fmaf128` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::fmuladdf16` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::fmuladdf32` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::fmuladdf64` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::fmuladdf128` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::floorf16` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::floorf32` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::floorf64` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::floorf128` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::ceilf16` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::ceilf32` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::ceilf64` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::ceilf128` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::truncf16` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::truncf32` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::truncf64` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::truncf128` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::round_ties_even_f16` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::round_ties_even_f32` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::round_ties_even_f64` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::round_ties_even_f128` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::roundf16` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::roundf32` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::roundf64` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::roundf128` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::fadd_fast` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::fsub_fast` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::fmul_fast` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::fdiv_fast` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::frem_fast` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::float_to_int_unchecked` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::fadd_algebraic` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::fsub_algebraic` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::fmul_algebraic` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::fdiv_algebraic` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::frem_algebraic` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::ctpop` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::ctlz` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::ctlz_nonzero` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::cttz` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::cttz_nonzero` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::bswap` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::bitreverse` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::three_way_compare` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::disjoint_bitor` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::add_with_overflow` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::sub_with_overflow` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::mul_with_overflow` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::carrying_mul_add` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::exact_div` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::unchecked_div` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::unchecked_rem` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::unchecked_shl` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::unchecked_shr` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::unchecked_add` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::unchecked_sub` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::unchecked_mul` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::rotate_left` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::rotate_right` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::wrapping_add` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::wrapping_sub` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::wrapping_mul` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::saturating_add` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::saturating_sub` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::unchecked_funnel_shl` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::unchecked_funnel_shr` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::carryless_mul` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::read_via_copy` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::write_via_move` | `core::intrinsics` | not applicable | rustc_mir_build::builder::expr::into: "`write_via_move(ptr, val)` becomes `*ptr = val` but without any dropping" as the MIR is built, so no MIR calls it |
+| `core::intrinsics::discriminant_value` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::catch_unwind` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::nontemporal_store` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::ptr_offset_from` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::ptr_offset_from_unsigned` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::ptr_guaranteed_cmp` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::raw_eq` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::compare_bytes` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::black_box` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::const_eval_select` | `core::intrinsics` | not applicable | rustc_mir_transform::inner_optimized_mir runs remap_mir_for_const_eval_select(.., Constness::NotConst), which turns every call of it into a call of its runtime function; uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::is_val_statically_known` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::typed_swap_nonoverlapping` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::ub_checks` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::overflow_checks` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::const_allocate` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::const_deallocate` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::const_make_global` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::contract_check_requires` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::contract_check_ensures` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::vtable_size` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::vtable_align` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::size_of` | `core::intrinsics` | not applicable | core::intrinsics: "this can only be called at compile-time as backends do not have an implementation for it" (offset_of, field_offset: "should only appear in constants or inline const blocks"); its stable caller wraps it in a const block, and rustc_codegen_ssa::mir::intrinsic rejects a runtime call of a nullary one ("Nullary intrinsic {name} must be called in a const block"); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::align_of` | `core::intrinsics` | not applicable | core::intrinsics: "this can only be called at compile-time as backends do not have an implementation for it" (offset_of, field_offset: "should only appear in constants or inline const blocks"); its stable caller wraps it in a const block, and rustc_codegen_ssa::mir::intrinsic rejects a runtime call of a nullary one ("Nullary intrinsic {name} must be called in a const block"); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::offset_of` | `core::intrinsics` | not applicable | core::intrinsics: "this can only be called at compile-time as backends do not have an implementation for it" (offset_of, field_offset: "should only appear in constants or inline const blocks"); its stable caller wraps it in a const block, and rustc_codegen_ssa::mir::intrinsic rejects a runtime call of a nullary one ("Nullary intrinsic {name} must be called in a const block"); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::field_offset` | `core::intrinsics` | not applicable | core::intrinsics: "this can only be called at compile-time as backends do not have an implementation for it" (offset_of, field_offset: "should only appear in constants or inline const blocks"); its stable caller wraps it in a const block, and rustc_codegen_ssa::mir::intrinsic rejects a runtime call of a nullary one ("Nullary intrinsic {name} must be called in a const block"); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::variant_count` | `core::intrinsics` | not applicable | core::intrinsics: "this can only be called at compile-time as backends do not have an implementation for it" (offset_of, field_offset: "should only appear in constants or inline const blocks"); its stable caller wraps it in a const block, and rustc_codegen_ssa::mir::intrinsic rejects a runtime call of a nullary one ("Nullary intrinsic {name} must be called in a const block"); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::size_of_val` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::align_of_val` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::type_id_vtable` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::type_of` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::type_name` | `core::intrinsics` | not applicable | core::intrinsics: "this can only be called at compile-time as backends do not have an implementation for it" (offset_of, field_offset: "should only appear in constants or inline const blocks"); its stable caller wraps it in a const block, and rustc_codegen_ssa::mir::intrinsic rejects a runtime call of a nullary one ("Nullary intrinsic {name} must be called in a const block"); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::type_id` | `core::intrinsics` | not applicable | core::intrinsics: "this can only be called at compile-time as backends do not have an implementation for it" (offset_of, field_offset: "should only appear in constants or inline const blocks"); its stable caller wraps it in a const block, and rustc_codegen_ssa::mir::intrinsic rejects a runtime call of a nullary one ("Nullary intrinsic {name} must be called in a const block"); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::type_id_eq` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::size_of_type_id` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::aggregate_raw_ptr` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::ptr_metadata` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::copy_nonoverlapping` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
+| `core::intrinsics::copy` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::write_bytes` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::minimum_number_nsz_f16` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::minimum_number_nsz_f32` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::minimum_number_nsz_f64` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::minimum_number_nsz_f128` | `core::intrinsics` | open | lowered by calling its fallback body, as for f16, f32 and f64 (checked at width 1 by rust/intake/tests/intrinsics), but no test can reach it: LLVM's wasm32 backend, the intake's target (wasm32-wasip1), crashes selecting llvm.minimumnum.f128 and llvm.maximumnum.f128, so a crate calling it does not build there |
+| `core::intrinsics::minimumf16` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::minimumf32` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::minimumf64` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::minimumf128` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::maximum_number_nsz_f16` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::maximum_number_nsz_f32` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::maximum_number_nsz_f64` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::maximum_number_nsz_f128` | `core::intrinsics` | open | lowered by calling its fallback body, as for f16, f32 and f64 (checked at width 1 by rust/intake/tests/intrinsics), but no test can reach it: LLVM's wasm32 backend, the intake's target (wasm32-wasip1), crashes selecting llvm.minimumnum.f128 and llvm.maximumnum.f128, so a crate calling it does not build there |
+| `core::intrinsics::maximumf16` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::maximumf32` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::maximumf64` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::maximumf128` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::fabs` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::copysignf16` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::copysignf32` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::copysignf64` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::copysignf128` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::autodiff` | `core::intrinsics` | open | rustc_codegen_llvm replaces it with the derivative Enzyme computes from the function's LLVM IR (-Zautodiff, a toolchain built with Enzyme); the derivative is made from LLVM IR, not MIR, and the pinned toolchain has no Enzyme, so there is no MIR to lower and no cargo test outcome |
+| `core::intrinsics::offload` | `core::intrinsics` | open | rustc_codegen_llvm's gpu_offload maps the function's arguments to a device and launches it there (-Zoffload); it needs a lane construct for a kernel launch on another device, which the lane machine does not have |
+| `core::intrinsics::va_arg` | `core::intrinsics` | open | reached only from a C-variadic function (`...`), whose VaList is laid out by the target's C ABI (a register save area and an overflow area); the lane calling convention (one register per argument) has no counterpart, so it needs a lane construct for a variadic argument list |
+| `core::intrinsics::va_copy` | `core::intrinsics` | open | reached only from a C-variadic function (`...`), whose VaList is laid out by the target's C ABI (a register save area and an overflow area); the lane calling convention (one register per argument) has no counterpart, so it needs a lane construct for a variadic argument list |
+| `core::intrinsics::va_end` | `core::intrinsics` | open | reached only from a C-variadic function (`...`), whose VaList is laid out by the target's C ABI (a register save area and an overflow area); the lane calling convention (one register per argument) has no counterpart, so it needs a lane construct for a variadic argument list |
+| `core::intrinsics::return_address` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
+| `core::intrinsics::gpu::gpu_launch_sized_workgroup_mem` | `core::intrinsics::gpu` | open | a GPU kernel's (amdgpu, nvptx) memory or dispatch packet: it needs a lane construct for memory shared by the lanes of one workgroup (sized at launch) and for the dispatch's parameters; the lane machine has neither |
+| `core::intrinsics::gpu::amdgpu_dispatch_ptr` | `core::intrinsics::gpu` | open | a GPU kernel's (amdgpu, nvptx) memory or dispatch packet: it needs a lane construct for memory shared by the lanes of one workgroup (sized at launch) and for the dispatch's parameters; the lane machine has neither |
+| `core::intrinsics::simd::simd_insert` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_extract` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_insert_dyn` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_extract_dyn` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_splat` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_add` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_sub` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_mul` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_div` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_rem` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_shl` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_shr` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_funnel_shl` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_funnel_shr` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_carryless_mul` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_and` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_or` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_xor` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_cast` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_as` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_neg` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_fabs` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_minimum_number_nsz` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_maximum_number_nsz` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_eq` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_ne` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_lt` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_le` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_gt` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_ge` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_shuffle` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_gather` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_scatter` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_masked_load` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_masked_store` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_saturating_add` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_saturating_sub` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_reduce_add_ordered` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_reduce_add_unordered` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_reduce_mul_ordered` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_reduce_mul_unordered` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_reduce_all` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_reduce_any` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_reduce_max` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_reduce_min` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_reduce_and` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_reduce_or` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_reduce_xor` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_bitmask` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_select` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_select_bitmask` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_arith_offset` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_cast_ptr` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_expose_provenance` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_with_exposed_provenance` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_bswap` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_bitreverse` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_ctlz` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_ctpop` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_cttz` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_ceil` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_floor` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_round` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_round_ties_even` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_trunc` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_fsqrt` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_fma` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_relaxed_fma` | `core::intrinsics::simd` | lowered | uorx_intake::lower::body::intrinsic |
+| `core::intrinsics::simd::simd_fsin` | `core::intrinsics::simd` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::simd::simd_fcos` | `core::intrinsics::simd` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::simd::simd_fexp` | `core::intrinsics::simd` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::simd::simd_fexp2` | `core::intrinsics::simd` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::simd::simd_flog10` | `core::intrinsics::simd` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::simd::simd_flog2` | `core::intrinsics::simd` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::simd::simd_flog` | `core::intrinsics::simd` | open | the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified |
+| `core::intrinsics::simd::scalable::sve_tuple_create2` | `core::intrinsics::simd::scalable` | open | a scalable vector (#[rustc_scalable_vector], SVE) has a size that is a run-time multiple of the hardware's vscale; every lane type has a size fixed by its layout, so it needs a lane construct for a value whose size the host gives at run time |
+| `core::intrinsics::simd::scalable::sve_tuple_create3` | `core::intrinsics::simd::scalable` | open | a scalable vector (#[rustc_scalable_vector], SVE) has a size that is a run-time multiple of the hardware's vscale; every lane type has a size fixed by its layout, so it needs a lane construct for a value whose size the host gives at run time |
+| `core::intrinsics::simd::scalable::sve_tuple_create4` | `core::intrinsics::simd::scalable` | open | a scalable vector (#[rustc_scalable_vector], SVE) has a size that is a run-time multiple of the hardware's vscale; every lane type has a size fixed by its layout, so it needs a lane construct for a value whose size the host gives at run time |
+| `core::intrinsics::simd::scalable::sve_tuple_get` | `core::intrinsics::simd::scalable` | open | a scalable vector (#[rustc_scalable_vector], SVE) has a size that is a run-time multiple of the hardware's vscale; every lane type has a size fixed by its layout, so it needs a lane construct for a value whose size the host gives at run time |
+| `core::intrinsics::simd::scalable::sve_tuple_set` | `core::intrinsics::simd::scalable` | open | a scalable vector (#[rustc_scalable_vector], SVE) has a size that is a run-time multiple of the hardware's vscale; every lane type has a size fixed by its layout, so it needs a lane construct for a value whose size the host gives at run time |
 | `LangItem::Sized` | `rustc_hir::LangItem` | open |  |
 | `LangItem::MetaSized` | `rustc_hir::LangItem` | open |  |
 | `LangItem::PointeeSized` | `rustc_hir::LangItem` | open |  |

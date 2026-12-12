@@ -27,7 +27,7 @@ function check(ok, what) {
 
 // The committed plans, from the repository root.
 const PLANS = new URL("../../../rust/intake/tests/plans/", import.meta.url);
-const SCHEMA = "uor-x/columns/1";
+const SCHEMA = "uor-x/columns/2";
 // How many values of each type the test lays out: several, so that a column's elements of different values are
 // told apart.
 const VALUES = 5;

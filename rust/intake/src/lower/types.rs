@@ -17,6 +17,16 @@ pub fn ieee_format(bits: u64) -> Option<Ty> {
     Some(Ty::Float { exponent, fraction })
 }
 
+/// The bytes an element of type `ty` takes in memory (`Ops::bytesFor (Ops::bitsOf ty)`).
+pub fn element_bytes(ty: Ty) -> u64 {
+    match ty {
+        Ty::Integer { bits, .. } => bits.div_ceil(BYTE_BITS),
+        Ty::Float { exponent, fraction } => (exponent + fraction + 1).div_ceil(BYTE_BITS),
+        Ty::Boolean => 1,
+        Ty::Address { bytes } => bytes,
+    }
+}
+
 /// Bits in a byte, as the lane model counts them (`Ops::byteBits`): the radix of a `Rule::Byte.plain`.
 pub const BYTE_BITS: u64 = u8::BITS as u64;
 
@@ -67,7 +77,7 @@ impl<'a> Types<'a> {
             ix::TypeKind::Char => Some(Ty::Integer { bits: self.size(t) * BYTE_BITS, signed: false }),
             ix::TypeKind::Int { signed, bits } => Some(Ty::Integer { bits: *bits, signed: *signed }),
             ix::TypeKind::Float { bits } => ieee_format(*bits),
-            ix::TypeKind::Pointer { .. } | ix::TypeKind::FnPtr => match self.layout(t).abi {
+            ix::TypeKind::Pointer { .. } | ix::TypeKind::FnPtr { .. } => match self.layout(t).abi {
                 ix::ValueAbi::Scalar(_) => Some(self.address()),
                 _ => None,
             },
@@ -96,20 +106,11 @@ impl<'a> Types<'a> {
         }
     }
 
-    /// A wide pointer's two parts (`ValueAbi::ScalarPair`): each part's offset and element type.
+    /// A value of two scalars (`ValueAbi::ScalarPair`: a wide pointer, `Box<dyn T>`, a two-scalar enum): each part's
+    /// offset (rustc's) and element type.
     pub fn pair(&self, t: TypeId) -> Option<[(u64, Ty); 2]> {
-        let layout = self.layout(t);
-        let ix::ValueAbi::ScalarPair(a, b) = &layout.abi else { return None };
-        let offsets = match &layout.fields {
-            ix::Fields::Arbitrary { offsets } if offsets.len() == 2 => [offsets[0], offsets[1]],
-            // A pair's second part follows its first, aligned to its own size (rustc's `ScalarPair` layout).
-            _ => {
-                let first = self.primitive_size(a.primitive);
-                let second = self.primitive_size(b.primitive);
-                [0, first.div_ceil(second) * second]
-            }
-        };
-        Some([(offsets[0], self.primitive(a.primitive)), (offsets[1], self.primitive(b.primitive))])
+        let ix::ValueAbi::ScalarPair { first, second, offset } = &self.layout(t).abi else { return None };
+        Some([(0, self.primitive(first.primitive)), (*offset, self.primitive(second.primitive))])
     }
 
     pub fn primitive_size(&self, p: ix::Primitive) -> u64 {
@@ -137,8 +138,20 @@ impl<'a> Types<'a> {
     pub fn field_ty(&self, t: TypeId, variant: Option<usize>, index: usize) -> Option<TypeId> {
         match &self.get(t).kind {
             ix::TypeKind::Adt { variants, .. } => variants.get(variant.unwrap_or(0))?.fields.get(index).copied(),
-            ix::TypeKind::Tuple(fields) | ix::TypeKind::Closure(fields) => fields.get(index).copied(),
+            ix::TypeKind::Tuple(fields)
+            | ix::TypeKind::Closure(fields)
+            | ix::TypeKind::Coroutine { captures: fields, .. } => fields.get(index).copied(),
             ix::TypeKind::Array { elem, .. } => Some(*elem),
+            _ => None,
+        }
+    }
+
+    /// The discriminant of variant `v` of `t`: an enum's declared one, a coroutine state's index
+    /// (`CoroutineArgs::discriminant_for_variant`); `None` for a type without variants to tell apart.
+    pub fn discriminant_of(&self, t: TypeId, v: usize) -> Option<u128> {
+        match &self.get(t).kind {
+            ix::TypeKind::Adt { kind: ix::AdtKind::Enum, variants, .. } => Some(variants[v].discriminant),
+            ix::TypeKind::Coroutine { .. } => Some(v as u128),
             _ => None,
         }
     }
@@ -162,5 +175,16 @@ impl<'a> Types<'a> {
     /// The size of the value a place of type `t` holds; `None` when unsized (its size is in its metadata).
     pub fn sized(&self, t: TypeId) -> bool {
         self.intake.types[t].layout.as_ref().is_some_and(|l| l.sized)
+    }
+
+    /// Whether a call passes an argument of type `t`: one of no bytes it does not (rustc's `PassMode::Ignore`, so a
+    /// closure's empty environment is not passed when the closure is called through a `fn` pointer).
+    pub fn passed(&self, t: TypeId) -> bool {
+        !(self.sized(t) && self.size(t) == 0)
+    }
+
+    /// The ABI argument types a call passes, of `args` (see [`Types::passed`]).
+    pub fn passed_args(&self, args: &[TypeId]) -> Vec<TypeId> {
+        args.iter().copied().filter(|&t| self.passed(t)).collect()
     }
 }

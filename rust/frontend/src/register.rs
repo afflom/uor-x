@@ -31,8 +31,11 @@ use crate::mir::spec::{
 pub enum Status {
     /// Not lowered to lane rules yet.
     Open,
-    /// rustc's own documentation says the construct cannot occur in the MIR
-    /// uor-x reads; the reason cites it.
+    /// Not lowered to lane rules, for the reason given: what the lane language or the test harness lacks for it.
+    OpenBecause(&'static str),
+    /// rustc's own documentation or source says the construct cannot occur in
+    /// the MIR uor-x reads, or uor-x's plan (docs/plan.md) excludes it; the
+    /// reason cites which.
     NotApplicable(&'static str),
     /// Lowered by the named lowering function (C3).
     Lowered(&'static str),
@@ -45,7 +48,7 @@ impl Status {
     /// The status's name, one of [`Status::NAMES`].
     pub fn name(self) -> &'static str {
         match self {
-            Status::Open => Status::NAMES[0],
+            Status::Open | Status::OpenBecause(_) => Status::NAMES[0],
             Status::NotApplicable(_) => Status::NAMES[1],
             Status::Lowered(_) => Status::NAMES[2],
         }
@@ -55,7 +58,7 @@ impl Status {
     pub fn detail(self) -> Option<&'static str> {
         match self {
             Status::Open => None,
-            Status::NotApplicable(reason) => Some(reason),
+            Status::OpenBecause(reason) | Status::NotApplicable(reason) => Some(reason),
             Status::Lowered(function) => Some(function),
         }
     }
@@ -66,13 +69,14 @@ pub const MIR: &str = "rustc_middle::mir";
 /// The source of the lang items.
 pub const LANG_ITEMS: &str = "rustc_hir::LangItem";
 
-/// The MIR uor-x reads: `src/dump.rs` dumps each body before
+/// The MIR uor-x reads. The frontend's `src/dump.rs` dumps each body before
 /// `ElaborateBoxDerefs`, and rustc 1.97.1's
 /// `rustc_mir_transform::run_analysis_to_runtime_passes` runs
 /// `CleanupPostBorrowck` (entering `AnalysisPhase::PostCleanup`) and then
-/// `ElaborateDrops` before it. It does not run `StateTransform`, so
-/// coroutines are not lowered yet, and `RuntimePhase::Initial`'s
-/// restrictions do not apply.
+/// `ElaborateDrops` before it. The lowering (`uorx-intake`, the functions the
+/// lowered rows name) reads optimized MIR, later still (`optimized!`), so a
+/// row this phase rules out is ruled out for both; the rows that cite
+/// `optimized!()` are ruled out for the lowering's MIR.
 macro_rules! phase {
     () => {
         "uor-x reads MIR before ElaborateBoxDerefs (src/dump.rs), which rustc runs after \
@@ -116,6 +120,114 @@ const LOWER_PLACE: &str = "uorx_intake::lower::body::place";
 const LOWER_CALL: &str = "uorx_intake::lower::body::call";
 /// An intrinsic without one: its lane statements.
 const LOWER_INTRINSIC: &str = "uorx_intake::lower::body::intrinsic";
+
+/// The MIR the lowering reads (see `phase!`): `uorx-intake` takes each
+/// instance's body from rustc_public's `Instance::body`, which is
+/// `tcx.instance_mir`: optimized MIR
+/// (`MirPhase::Runtime(RuntimePhase::Optimized)`), after
+/// `rustc_mir_transform::run_runtime_lowering_passes` and
+/// `run_runtime_cleanup_passes`.
+macro_rules! optimized {
+    () => {
+        "uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; \
+         rust/intake/src/driver/collect.rs)"
+    };
+}
+
+/// An intrinsic `rustc_mir_transform::lower_intrinsics::LowerIntrinsics` replaces.
+const LOWER_INTRINSICS: &str = concat!(
+    "rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every \
+     call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); ",
+    optimized!()
+);
+
+/// `write_via_move`, which MIR building lowers.
+const WRITE_VIA_MOVE: &str = "rustc_mir_build::builder::expr::into: \"`write_via_move(ptr, val)` becomes `*ptr = val` \
+     but without any dropping\" as the MIR is built, so no MIR calls it";
+
+/// An intrinsic only const evaluation implements.
+const COMPILE_TIME: &str = concat!(
+    "core::intrinsics: \"this can only be called at compile-time as backends do not have an implementation for \
+     it\" (offset_of, field_offset: \"should only appear in constants or inline const blocks\"); its stable \
+     caller wraps it in a const block, and rustc_codegen_ssa::mir::intrinsic rejects a runtime call of a nullary \
+     one (\"Nullary intrinsic {name} must be called in a const block\"); ",
+    optimized!()
+);
+
+/// `const_eval_select`, which optimized MIR has resolved.
+const CONST_EVAL_SELECT: &str = concat!(
+    "rustc_mir_transform::inner_optimized_mir runs remap_mir_for_const_eval_select(.., Constness::NotConst), which \
+     turns every call of it into a call of its runtime function; ",
+    optimized!()
+);
+
+/// A transcendental float function: the lane language has none.
+const TRANSCENDENTAL: &str = "the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 \
+     (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose \
+     result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical \
+     NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified";
+
+/// The `f128` number-preferring minimum and maximum: lowered as the other formats' are, but not buildable on the
+/// intake's target.
+const NO_F128_NUMBER_BUILD: &str = "lowered by calling its fallback body, as for f16, f32 and f64 (checked at width \
+     1 by rust/intake/tests/intrinsics), but no test can reach it: LLVM's wasm32 backend, the intake's target \
+     (wasm32-wasip1), crashes selecting llvm.minimumnum.f128 and llvm.maximumnum.f128, so a crate calling it does not \
+     build there";
+
+/// A C-variadic function's argument list.
+const VARIADIC: &str = "reached only from a C-variadic function (`...`), whose VaList is laid out by the target's \
+     C ABI (a register save area and an overflow area); the lane calling convention (one register per argument) \
+     has no counterpart, so it needs a lane construct for a variadic argument list";
+
+/// The intrinsics that end the process.
+const ENDS_PROCESS: &str = "lowered (the lane ends as terminated, as the raiser does under Unwind::Terminate), but \
+     no test can check it against cargo test: it ends the test executable (SIGABRT, SIGTRAP), so libtest reports \
+     no outcome for it";
+
+/// A GPU target's intrinsic.
+const GPU: &str = "a GPU kernel's (amdgpu, nvptx) memory or dispatch packet: it needs a lane construct for memory \
+     shared by the lanes of one workgroup (sized at launch) and for the dispatch's parameters; the lane machine has \
+     neither";
+
+/// A scalable vector's intrinsic.
+const SCALABLE: &str = "a scalable vector (#[rustc_scalable_vector], SVE) has a size that is a run-time multiple \
+     of the hardware's vscale; every lane type has a size fixed by its layout, so it needs a lane construct for a \
+     value whose size the host gives at run time";
+
+/// Enzyme's automatic differentiation.
+const AUTODIFF: &str = "rustc_codegen_llvm replaces it with the derivative Enzyme computes from the function's LLVM \
+     IR (-Zautodiff, a toolchain built with Enzyme); the derivative is made from LLVM IR, not MIR, and the pinned \
+     toolchain has no Enzyme, so there is no MIR to lower and no cargo test outcome";
+
+/// GPU offload.
+const OFFLOAD: &str = "rustc_codegen_llvm's gpu_offload maps the function's arguments to a device and launches it \
+     there (-Zoffload); it needs a lane construct for a kernel launch on another device, which the lane machine \
+     does not have";
+
+/// `rustc_peek`.
+const PEEK: &str = "a marker for rustc_mir_dataflow's own tests (\"This intrinsic should not be used outside of the \
+     compiler\"): neither rustc_codegen_ssa nor rustc_codegen_llvm implements it, so a call fails to build and \
+     cargo test gives no outcome to check a lowering against";
+
+/// Inline assembly.
+const INLINE_ASM: &str = "docs/plan.md, Thesis: \"The rules do not name a lane width ... The same κ runs at the full \
+     width of whatever host opens it\" (wasm v128, x86, ARM, a GPU). An asm! block is one target's machine code, \
+     which no lane rule can carry and still run on every host";
+
+/// Coroutine states after `StateTransform`.
+const STATE_TRANSFORM: &str = concat!(
+    "rustc_middle::mir::RuntimePhase::Initial: \"beginning with this phase, the following variants are \
+     disallowed: TerminatorKind::Yield, TerminatorKind::CoroutineDrop\" (StateTransform has made each coroutine \
+     its state machine); ",
+    optimized!()
+);
+
+/// `BackwardIncompatibleDropHint`.
+const DROP_HINT: &str = concat!(
+    "rustc_mir_transform::cleanup_post_borrowck::CleanupPostBorrowck replaces it with Nop (\"semantically \
+     equivalent to Nop\"; \"the only use case of this statement is for linting\"); ",
+    optimized!()
+);
 
 /// A row of the register.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -247,7 +359,7 @@ pub fn json() -> String {
             let mut row = serde_json::json!({ "path": r.path, "source": r.source, "status": r.status.name() });
             match r.status {
                 Status::Open => {}
-                Status::NotApplicable(reason) => row["reason"] = reason.into(),
+                Status::OpenBecause(reason) | Status::NotApplicable(reason) => row["reason"] = reason.into(),
                 Status::Lowered(function) => row["lowering"] = function.into(),
             }
             row
@@ -277,8 +389,10 @@ pub fn markdown() -> String {
          (`rust/frontend/src/mir/intrinsics.rs`, every `#[rustc_intrinsic]` of `core::intrinsics` and its \
          modules) and rustc's lang items (`rust/frontend/src/mir/lang_items.rs`, from `language_item_table!`). \
          `rust/frontend/src/register.rs` matches every kind exhaustively, so the build fails on an \
-         unregistered construct. A construct is open until it lowers to lane rules; it is not applicable \
-         only where rustc's own documentation says it cannot occur in the MIR uor-x reads."
+         unregistered construct. A construct is open until it lowers to lane rules (an open row with a reason \
+         says what it waits on); it is not applicable only where rustc's own documentation or source says it \
+         cannot occur in the MIR uor-x reads, or docs/plan.md excludes it. A row is lowered once a test \
+         package (`rust/intake/tests/packages.rs`) reaches it and gives cargo test's outcome at width 1."
     );
     let _ = writeln!(out);
     let _ = writeln!(out, "## Totals");
@@ -343,7 +457,7 @@ fn statement(k: MirStatementKind) -> Status {
         K::Intrinsic => Status::Lowered(LOWER_STATEMENT),
         K::ConstEvalCounter => Status::Lowered(LOWER_STATEMENT),
         K::Nop => Status::Lowered(LOWER_STATEMENT),
-        K::BackwardIncompatibleDropHint => Status::Open,
+        K::BackwardIncompatibleDropHint => Status::NotApplicable(DROP_HINT),
     }
 }
 
@@ -366,13 +480,13 @@ fn terminator(k: MirTerminatorKind) -> Status {
         K::Unreachable => Status::Lowered(LOWER_TERMINATOR),
         K::Drop => Status::Lowered(LOWER_TERMINATOR),
         K::Call => Status::Lowered(LOWER_TERMINATOR),
-        K::TailCall => Status::Open,
+        K::TailCall => Status::Lowered(LOWER_TERMINATOR),
         K::Assert => Status::Lowered(LOWER_TERMINATOR),
-        K::Yield => Status::Open,
-        K::CoroutineDrop => Status::Open,
+        K::Yield => Status::NotApplicable(STATE_TRANSFORM),
+        K::CoroutineDrop => Status::NotApplicable(STATE_TRANSFORM),
         K::FalseEdge => na!("TerminatorKind::FalseEdge"),
         K::FalseUnwind => na!("TerminatorKind::FalseUnwind"),
-        K::InlineAsm => Status::Open,
+        K::InlineAsm => Status::NotApplicable(INLINE_ASM),
     }
 }
 
@@ -390,7 +504,7 @@ fn rvalue(k: MirRvalue) -> Status {
         K::Discriminant => Status::Lowered(LOWER_ASSIGN),
         K::Aggregate => Status::Lowered(LOWER_ASSIGN),
         K::CopyForDeref => Status::Lowered(LOWER_ASSIGN),
-        K::WrapUnsafeBinder => Status::Open,
+        K::WrapUnsafeBinder => Status::Lowered(LOWER_ASSIGN),
         K::Reborrow => Status::Lowered(LOWER_ASSIGN),
     }
 }
@@ -412,10 +526,10 @@ fn projection(k: MirProjectionElem) -> Status {
         K::Field => Status::Lowered(LOWER_PLACE),
         K::Index => Status::Lowered(LOWER_PLACE),
         K::ConstantIndex => Status::Lowered(LOWER_PLACE),
-        K::Subslice => Status::Open,
+        K::Subslice => Status::Lowered(LOWER_PLACE),
         K::Downcast => Status::Lowered(LOWER_PLACE),
         K::OpaqueCast => Status::Lowered(LOWER_PLACE),
-        K::UnwrapUnsafeBinder => Status::Open,
+        K::UnwrapUnsafeBinder => Status::Lowered(LOWER_PLACE),
     }
 }
 
@@ -452,8 +566,8 @@ fn aggregate(k: MirAggregateKind) -> Status {
         K::Tuple => Status::Lowered(LOWER_ASSIGN),
         K::Adt => Status::Lowered(LOWER_ASSIGN),
         K::Closure => Status::Lowered(LOWER_ASSIGN),
-        K::Coroutine => Status::Open,
-        K::CoroutineClosure => Status::Open,
+        K::Coroutine => Status::Lowered(LOWER_ASSIGN),
+        K::CoroutineClosure => Status::Lowered(LOWER_ASSIGN),
         K::RawPtr => Status::Lowered(LOWER_ASSIGN),
     }
 }
@@ -528,313 +642,313 @@ fn assert(k: MirAssertKind) -> Status {
 fn intrinsic(k: Intrinsic) -> Status {
     use Intrinsic as K;
     match k {
-        K::atomic_cxchg => Status::Open,
-        K::atomic_cxchgweak => Status::Open,
-        K::atomic_load => Status::Open,
-        K::atomic_store => Status::Open,
-        K::atomic_xchg => Status::Open,
-        K::atomic_xadd => Status::Open,
-        K::atomic_xsub => Status::Open,
-        K::atomic_and => Status::Open,
-        K::atomic_nand => Status::Open,
-        K::atomic_or => Status::Open,
-        K::atomic_xor => Status::Open,
-        K::atomic_max => Status::Open,
-        K::atomic_min => Status::Open,
-        K::atomic_umin => Status::Open,
-        K::atomic_umax => Status::Open,
-        K::atomic_fence => Status::Open,
-        K::atomic_singlethreadfence => Status::Open,
-        K::prefetch_read_data => Status::Open,
-        K::prefetch_write_data => Status::Open,
-        K::prefetch_read_instruction => Status::Open,
-        K::prefetch_write_instruction => Status::Open,
-        K::breakpoint => Status::Open,
-        K::rustc_peek => Status::Open,
-        K::abort => Status::Open,
-        K::unreachable => Status::Open,
-        K::assume => Status::Open,
+        K::atomic_cxchg => Status::Lowered(LOWER_INTRINSIC),
+        K::atomic_cxchgweak => Status::Lowered(LOWER_INTRINSIC),
+        K::atomic_load => Status::Lowered(LOWER_INTRINSIC),
+        K::atomic_store => Status::Lowered(LOWER_INTRINSIC),
+        K::atomic_xchg => Status::Lowered(LOWER_INTRINSIC),
+        K::atomic_xadd => Status::Lowered(LOWER_INTRINSIC),
+        K::atomic_xsub => Status::Lowered(LOWER_INTRINSIC),
+        K::atomic_and => Status::Lowered(LOWER_INTRINSIC),
+        K::atomic_nand => Status::Lowered(LOWER_INTRINSIC),
+        K::atomic_or => Status::Lowered(LOWER_INTRINSIC),
+        K::atomic_xor => Status::Lowered(LOWER_INTRINSIC),
+        K::atomic_max => Status::Lowered(LOWER_INTRINSIC),
+        K::atomic_min => Status::Lowered(LOWER_INTRINSIC),
+        K::atomic_umin => Status::Lowered(LOWER_INTRINSIC),
+        K::atomic_umax => Status::Lowered(LOWER_INTRINSIC),
+        K::atomic_fence => Status::Lowered(LOWER_INTRINSIC),
+        K::atomic_singlethreadfence => Status::Lowered(LOWER_INTRINSIC),
+        K::prefetch_read_data => Status::Lowered(LOWER_CALL),
+        K::prefetch_write_data => Status::Lowered(LOWER_CALL),
+        K::prefetch_read_instruction => Status::Lowered(LOWER_CALL),
+        K::prefetch_write_instruction => Status::Lowered(LOWER_CALL),
+        K::breakpoint => Status::OpenBecause(ENDS_PROCESS),
+        K::rustc_peek => Status::OpenBecause(PEEK),
+        K::abort => Status::OpenBecause(ENDS_PROCESS),
+        K::unreachable => Status::NotApplicable(LOWER_INTRINSICS),
+        K::assume => Status::NotApplicable(LOWER_INTRINSICS),
         K::cold_path => Status::Lowered(LOWER_CALL),
-        K::select_unpredictable => Status::Open,
-        K::assert_inhabited => Status::Open,
-        K::assert_zero_valid => Status::Open,
-        K::assert_mem_uninitialized_valid => Status::Open,
+        K::select_unpredictable => Status::Lowered(LOWER_CALL),
+        K::assert_inhabited => Status::Lowered(LOWER_INTRINSIC),
+        K::assert_zero_valid => Status::Lowered(LOWER_INTRINSIC),
+        K::assert_mem_uninitialized_valid => Status::Lowered(LOWER_INTRINSIC),
         K::caller_location => Status::Lowered(LOWER_INTRINSIC),
-        K::forget => Status::Open,
-        K::transmute => Status::Open,
-        K::transmute_unchecked => Status::Open,
-        K::needs_drop => Status::Open,
-        K::offset => Status::Open,
-        K::arith_offset => Status::Open,
-        K::slice_get_unchecked => Status::Open,
-        K::ptr_mask => Status::Open,
-        K::volatile_copy_nonoverlapping_memory => Status::Open,
-        K::volatile_copy_memory => Status::Open,
-        K::volatile_set_memory => Status::Open,
-        K::volatile_load => Status::Open,
-        K::volatile_store => Status::Open,
-        K::unaligned_volatile_load => Status::Open,
-        K::unaligned_volatile_store => Status::Open,
-        K::sqrtf16 => Status::Open,
-        K::sqrtf32 => Status::Open,
-        K::sqrtf64 => Status::Open,
-        K::sqrtf128 => Status::Open,
-        K::powif16 => Status::Open,
-        K::powif32 => Status::Open,
-        K::powif64 => Status::Open,
-        K::powif128 => Status::Open,
-        K::sinf16 => Status::Open,
-        K::sinf32 => Status::Open,
-        K::sinf64 => Status::Open,
-        K::sinf128 => Status::Open,
-        K::cosf16 => Status::Open,
-        K::cosf32 => Status::Open,
-        K::cosf64 => Status::Open,
-        K::cosf128 => Status::Open,
-        K::powf16 => Status::Open,
-        K::powf32 => Status::Open,
-        K::powf64 => Status::Open,
-        K::powf128 => Status::Open,
-        K::expf16 => Status::Open,
-        K::expf32 => Status::Open,
-        K::expf64 => Status::Open,
-        K::expf128 => Status::Open,
-        K::exp2f16 => Status::Open,
-        K::exp2f32 => Status::Open,
-        K::exp2f64 => Status::Open,
-        K::exp2f128 => Status::Open,
-        K::logf16 => Status::Open,
-        K::logf32 => Status::Open,
-        K::logf64 => Status::Open,
-        K::logf128 => Status::Open,
-        K::log10f16 => Status::Open,
-        K::log10f32 => Status::Open,
-        K::log10f64 => Status::Open,
-        K::log10f128 => Status::Open,
-        K::log2f16 => Status::Open,
-        K::log2f32 => Status::Open,
-        K::log2f64 => Status::Open,
-        K::log2f128 => Status::Open,
-        K::fmaf16 => Status::Open,
-        K::fmaf32 => Status::Open,
-        K::fmaf64 => Status::Open,
-        K::fmaf128 => Status::Open,
-        K::fmuladdf16 => Status::Open,
-        K::fmuladdf32 => Status::Open,
-        K::fmuladdf64 => Status::Open,
-        K::fmuladdf128 => Status::Open,
-        K::floorf16 => Status::Open,
-        K::floorf32 => Status::Open,
-        K::floorf64 => Status::Open,
-        K::floorf128 => Status::Open,
-        K::ceilf16 => Status::Open,
-        K::ceilf32 => Status::Open,
-        K::ceilf64 => Status::Open,
-        K::ceilf128 => Status::Open,
-        K::truncf16 => Status::Open,
-        K::truncf32 => Status::Open,
-        K::truncf64 => Status::Open,
-        K::truncf128 => Status::Open,
-        K::round_ties_even_f16 => Status::Open,
-        K::round_ties_even_f32 => Status::Open,
-        K::round_ties_even_f64 => Status::Open,
-        K::round_ties_even_f128 => Status::Open,
-        K::roundf16 => Status::Open,
-        K::roundf32 => Status::Open,
-        K::roundf64 => Status::Open,
-        K::roundf128 => Status::Open,
-        K::fadd_fast => Status::Open,
-        K::fsub_fast => Status::Open,
-        K::fmul_fast => Status::Open,
-        K::fdiv_fast => Status::Open,
-        K::frem_fast => Status::Open,
-        K::float_to_int_unchecked => Status::Open,
-        K::fadd_algebraic => Status::Open,
-        K::fsub_algebraic => Status::Open,
-        K::fmul_algebraic => Status::Open,
-        K::fdiv_algebraic => Status::Open,
-        K::frem_algebraic => Status::Open,
-        K::ctpop => Status::Open,
-        K::ctlz => Status::Open,
-        K::ctlz_nonzero => Status::Open,
-        K::cttz => Status::Open,
-        K::cttz_nonzero => Status::Open,
-        K::bswap => Status::Open,
-        K::bitreverse => Status::Open,
-        K::three_way_compare => Status::Open,
-        K::disjoint_bitor => Status::Open,
-        K::add_with_overflow => Status::Open,
-        K::sub_with_overflow => Status::Open,
-        K::mul_with_overflow => Status::Open,
-        K::carrying_mul_add => Status::Open,
-        K::exact_div => Status::Open,
-        K::unchecked_div => Status::Open,
-        K::unchecked_rem => Status::Open,
-        K::unchecked_shl => Status::Open,
-        K::unchecked_shr => Status::Open,
-        K::unchecked_add => Status::Open,
-        K::unchecked_sub => Status::Open,
-        K::unchecked_mul => Status::Open,
-        K::rotate_left => Status::Open,
-        K::rotate_right => Status::Open,
-        K::wrapping_add => Status::Open,
-        K::wrapping_sub => Status::Open,
-        K::wrapping_mul => Status::Open,
-        K::saturating_add => Status::Open,
-        K::saturating_sub => Status::Open,
-        K::unchecked_funnel_shl => Status::Open,
-        K::unchecked_funnel_shr => Status::Open,
-        K::carryless_mul => Status::Open,
-        K::read_via_copy => Status::Open,
-        K::write_via_move => Status::Open,
-        K::discriminant_value => Status::Open,
-        K::catch_unwind => Status::Open,
-        K::nontemporal_store => Status::Open,
-        K::ptr_offset_from => Status::Open,
-        K::ptr_offset_from_unsigned => Status::Open,
-        K::ptr_guaranteed_cmp => Status::Open,
-        K::raw_eq => Status::Open,
-        K::compare_bytes => Status::Open,
-        K::black_box => Status::Open,
-        K::const_eval_select => Status::Open,
-        K::is_val_statically_known => Status::Open,
-        K::typed_swap_nonoverlapping => Status::Open,
-        K::ub_checks => Status::Open,
-        K::overflow_checks => Status::Open,
-        K::const_allocate => Status::Open,
-        K::const_deallocate => Status::Open,
-        K::const_make_global => Status::Open,
-        K::contract_check_requires => Status::Open,
-        K::contract_check_ensures => Status::Open,
-        K::vtable_size => Status::Open,
-        K::vtable_align => Status::Open,
-        K::size_of => Status::Open,
-        K::align_of => Status::Open,
-        K::offset_of => Status::Open,
-        K::field_offset => Status::Open,
-        K::variant_count => Status::Open,
-        K::size_of_val => Status::Open,
-        K::align_of_val => Status::Open,
-        K::type_id_vtable => Status::Open,
-        K::type_of => Status::Open,
-        K::type_name => Status::Open,
-        K::type_id => Status::Open,
-        K::type_id_eq => Status::Open,
-        K::size_of_type_id => Status::Open,
-        K::aggregate_raw_ptr => Status::Open,
-        K::ptr_metadata => Status::Open,
-        K::copy_nonoverlapping => Status::Open,
-        K::copy => Status::Open,
-        K::write_bytes => Status::Open,
-        K::minimum_number_nsz_f16 => Status::Open,
-        K::minimum_number_nsz_f32 => Status::Open,
-        K::minimum_number_nsz_f64 => Status::Open,
-        K::minimum_number_nsz_f128 => Status::Open,
-        K::minimumf16 => Status::Open,
-        K::minimumf32 => Status::Open,
-        K::minimumf64 => Status::Open,
-        K::minimumf128 => Status::Open,
-        K::maximum_number_nsz_f16 => Status::Open,
-        K::maximum_number_nsz_f32 => Status::Open,
-        K::maximum_number_nsz_f64 => Status::Open,
-        K::maximum_number_nsz_f128 => Status::Open,
-        K::maximumf16 => Status::Open,
-        K::maximumf32 => Status::Open,
-        K::maximumf64 => Status::Open,
-        K::maximumf128 => Status::Open,
-        K::fabs => Status::Open,
-        K::copysignf16 => Status::Open,
-        K::copysignf32 => Status::Open,
-        K::copysignf64 => Status::Open,
-        K::copysignf128 => Status::Open,
-        K::autodiff => Status::Open,
-        K::offload => Status::Open,
-        K::va_arg => Status::Open,
-        K::va_copy => Status::Open,
-        K::va_end => Status::Open,
-        K::return_address => Status::Open,
-        K::gpu_launch_sized_workgroup_mem => Status::Open,
-        K::amdgpu_dispatch_ptr => Status::Open,
-        K::simd_insert => Status::Open,
-        K::simd_extract => Status::Open,
-        K::simd_insert_dyn => Status::Open,
-        K::simd_extract_dyn => Status::Open,
-        K::simd_splat => Status::Open,
-        K::simd_add => Status::Open,
-        K::simd_sub => Status::Open,
-        K::simd_mul => Status::Open,
-        K::simd_div => Status::Open,
-        K::simd_rem => Status::Open,
-        K::simd_shl => Status::Open,
-        K::simd_shr => Status::Open,
-        K::simd_funnel_shl => Status::Open,
-        K::simd_funnel_shr => Status::Open,
-        K::simd_carryless_mul => Status::Open,
-        K::simd_and => Status::Open,
-        K::simd_or => Status::Open,
-        K::simd_xor => Status::Open,
-        K::simd_cast => Status::Open,
-        K::simd_as => Status::Open,
-        K::simd_neg => Status::Open,
-        K::simd_fabs => Status::Open,
-        K::simd_minimum_number_nsz => Status::Open,
-        K::simd_maximum_number_nsz => Status::Open,
-        K::simd_eq => Status::Open,
-        K::simd_ne => Status::Open,
-        K::simd_lt => Status::Open,
-        K::simd_le => Status::Open,
-        K::simd_gt => Status::Open,
-        K::simd_ge => Status::Open,
-        K::simd_shuffle => Status::Open,
-        K::simd_gather => Status::Open,
-        K::simd_scatter => Status::Open,
-        K::simd_masked_load => Status::Open,
-        K::simd_masked_store => Status::Open,
-        K::simd_saturating_add => Status::Open,
-        K::simd_saturating_sub => Status::Open,
-        K::simd_reduce_add_ordered => Status::Open,
-        K::simd_reduce_add_unordered => Status::Open,
-        K::simd_reduce_mul_ordered => Status::Open,
-        K::simd_reduce_mul_unordered => Status::Open,
-        K::simd_reduce_all => Status::Open,
-        K::simd_reduce_any => Status::Open,
-        K::simd_reduce_max => Status::Open,
-        K::simd_reduce_min => Status::Open,
-        K::simd_reduce_and => Status::Open,
-        K::simd_reduce_or => Status::Open,
-        K::simd_reduce_xor => Status::Open,
-        K::simd_bitmask => Status::Open,
-        K::simd_select => Status::Open,
-        K::simd_select_bitmask => Status::Open,
-        K::simd_arith_offset => Status::Open,
-        K::simd_cast_ptr => Status::Open,
-        K::simd_expose_provenance => Status::Open,
-        K::simd_with_exposed_provenance => Status::Open,
-        K::simd_bswap => Status::Open,
-        K::simd_bitreverse => Status::Open,
-        K::simd_ctlz => Status::Open,
-        K::simd_ctpop => Status::Open,
-        K::simd_cttz => Status::Open,
-        K::simd_ceil => Status::Open,
-        K::simd_floor => Status::Open,
-        K::simd_round => Status::Open,
-        K::simd_round_ties_even => Status::Open,
-        K::simd_trunc => Status::Open,
-        K::simd_fsqrt => Status::Open,
-        K::simd_fma => Status::Open,
-        K::simd_relaxed_fma => Status::Open,
-        K::simd_fsin => Status::Open,
-        K::simd_fcos => Status::Open,
-        K::simd_fexp => Status::Open,
-        K::simd_fexp2 => Status::Open,
-        K::simd_flog10 => Status::Open,
-        K::simd_flog2 => Status::Open,
-        K::simd_flog => Status::Open,
-        K::sve_tuple_create2 => Status::Open,
-        K::sve_tuple_create3 => Status::Open,
-        K::sve_tuple_create4 => Status::Open,
-        K::sve_tuple_get => Status::Open,
-        K::sve_tuple_set => Status::Open,
+        K::forget => Status::NotApplicable(LOWER_INTRINSICS),
+        K::transmute => Status::NotApplicable(LOWER_INTRINSICS),
+        K::transmute_unchecked => Status::NotApplicable(LOWER_INTRINSICS),
+        K::needs_drop => Status::NotApplicable(COMPILE_TIME),
+        K::offset => Status::NotApplicable(LOWER_INTRINSICS),
+        K::arith_offset => Status::Lowered(LOWER_INTRINSIC),
+        K::slice_get_unchecked => Status::NotApplicable(LOWER_INTRINSICS),
+        K::ptr_mask => Status::Lowered(LOWER_INTRINSIC),
+        K::volatile_copy_nonoverlapping_memory => Status::Lowered(LOWER_INTRINSIC),
+        K::volatile_copy_memory => Status::Lowered(LOWER_INTRINSIC),
+        K::volatile_set_memory => Status::Lowered(LOWER_INTRINSIC),
+        K::volatile_load => Status::Lowered(LOWER_INTRINSIC),
+        K::volatile_store => Status::Lowered(LOWER_INTRINSIC),
+        K::unaligned_volatile_load => Status::Lowered(LOWER_INTRINSIC),
+        K::unaligned_volatile_store => Status::Lowered(LOWER_INTRINSIC),
+        K::sqrtf16 => Status::Lowered(LOWER_INTRINSIC),
+        K::sqrtf32 => Status::Lowered(LOWER_INTRINSIC),
+        K::sqrtf64 => Status::Lowered(LOWER_INTRINSIC),
+        K::sqrtf128 => Status::Lowered(LOWER_INTRINSIC),
+        K::powif16 => Status::OpenBecause(TRANSCENDENTAL),
+        K::powif32 => Status::OpenBecause(TRANSCENDENTAL),
+        K::powif64 => Status::OpenBecause(TRANSCENDENTAL),
+        K::powif128 => Status::OpenBecause(TRANSCENDENTAL),
+        K::sinf16 => Status::OpenBecause(TRANSCENDENTAL),
+        K::sinf32 => Status::OpenBecause(TRANSCENDENTAL),
+        K::sinf64 => Status::OpenBecause(TRANSCENDENTAL),
+        K::sinf128 => Status::OpenBecause(TRANSCENDENTAL),
+        K::cosf16 => Status::OpenBecause(TRANSCENDENTAL),
+        K::cosf32 => Status::OpenBecause(TRANSCENDENTAL),
+        K::cosf64 => Status::OpenBecause(TRANSCENDENTAL),
+        K::cosf128 => Status::OpenBecause(TRANSCENDENTAL),
+        K::powf16 => Status::OpenBecause(TRANSCENDENTAL),
+        K::powf32 => Status::OpenBecause(TRANSCENDENTAL),
+        K::powf64 => Status::OpenBecause(TRANSCENDENTAL),
+        K::powf128 => Status::OpenBecause(TRANSCENDENTAL),
+        K::expf16 => Status::OpenBecause(TRANSCENDENTAL),
+        K::expf32 => Status::OpenBecause(TRANSCENDENTAL),
+        K::expf64 => Status::OpenBecause(TRANSCENDENTAL),
+        K::expf128 => Status::OpenBecause(TRANSCENDENTAL),
+        K::exp2f16 => Status::OpenBecause(TRANSCENDENTAL),
+        K::exp2f32 => Status::OpenBecause(TRANSCENDENTAL),
+        K::exp2f64 => Status::OpenBecause(TRANSCENDENTAL),
+        K::exp2f128 => Status::OpenBecause(TRANSCENDENTAL),
+        K::logf16 => Status::OpenBecause(TRANSCENDENTAL),
+        K::logf32 => Status::OpenBecause(TRANSCENDENTAL),
+        K::logf64 => Status::OpenBecause(TRANSCENDENTAL),
+        K::logf128 => Status::OpenBecause(TRANSCENDENTAL),
+        K::log10f16 => Status::OpenBecause(TRANSCENDENTAL),
+        K::log10f32 => Status::OpenBecause(TRANSCENDENTAL),
+        K::log10f64 => Status::OpenBecause(TRANSCENDENTAL),
+        K::log10f128 => Status::OpenBecause(TRANSCENDENTAL),
+        K::log2f16 => Status::OpenBecause(TRANSCENDENTAL),
+        K::log2f32 => Status::OpenBecause(TRANSCENDENTAL),
+        K::log2f64 => Status::OpenBecause(TRANSCENDENTAL),
+        K::log2f128 => Status::OpenBecause(TRANSCENDENTAL),
+        K::fmaf16 => Status::Lowered(LOWER_INTRINSIC),
+        K::fmaf32 => Status::Lowered(LOWER_INTRINSIC),
+        K::fmaf64 => Status::Lowered(LOWER_INTRINSIC),
+        K::fmaf128 => Status::Lowered(LOWER_INTRINSIC),
+        K::fmuladdf16 => Status::Lowered(LOWER_INTRINSIC),
+        K::fmuladdf32 => Status::Lowered(LOWER_INTRINSIC),
+        K::fmuladdf64 => Status::Lowered(LOWER_INTRINSIC),
+        K::fmuladdf128 => Status::Lowered(LOWER_INTRINSIC),
+        K::floorf16 => Status::Lowered(LOWER_INTRINSIC),
+        K::floorf32 => Status::Lowered(LOWER_INTRINSIC),
+        K::floorf64 => Status::Lowered(LOWER_INTRINSIC),
+        K::floorf128 => Status::Lowered(LOWER_INTRINSIC),
+        K::ceilf16 => Status::Lowered(LOWER_INTRINSIC),
+        K::ceilf32 => Status::Lowered(LOWER_INTRINSIC),
+        K::ceilf64 => Status::Lowered(LOWER_INTRINSIC),
+        K::ceilf128 => Status::Lowered(LOWER_INTRINSIC),
+        K::truncf16 => Status::Lowered(LOWER_INTRINSIC),
+        K::truncf32 => Status::Lowered(LOWER_INTRINSIC),
+        K::truncf64 => Status::Lowered(LOWER_INTRINSIC),
+        K::truncf128 => Status::Lowered(LOWER_INTRINSIC),
+        K::round_ties_even_f16 => Status::Lowered(LOWER_INTRINSIC),
+        K::round_ties_even_f32 => Status::Lowered(LOWER_INTRINSIC),
+        K::round_ties_even_f64 => Status::Lowered(LOWER_INTRINSIC),
+        K::round_ties_even_f128 => Status::Lowered(LOWER_INTRINSIC),
+        K::roundf16 => Status::Lowered(LOWER_INTRINSIC),
+        K::roundf32 => Status::Lowered(LOWER_INTRINSIC),
+        K::roundf64 => Status::Lowered(LOWER_INTRINSIC),
+        K::roundf128 => Status::Lowered(LOWER_INTRINSIC),
+        K::fadd_fast => Status::Lowered(LOWER_INTRINSIC),
+        K::fsub_fast => Status::Lowered(LOWER_INTRINSIC),
+        K::fmul_fast => Status::Lowered(LOWER_INTRINSIC),
+        K::fdiv_fast => Status::Lowered(LOWER_INTRINSIC),
+        K::frem_fast => Status::Lowered(LOWER_INTRINSIC),
+        K::float_to_int_unchecked => Status::Lowered(LOWER_INTRINSIC),
+        K::fadd_algebraic => Status::Lowered(LOWER_INTRINSIC),
+        K::fsub_algebraic => Status::Lowered(LOWER_INTRINSIC),
+        K::fmul_algebraic => Status::Lowered(LOWER_INTRINSIC),
+        K::fdiv_algebraic => Status::Lowered(LOWER_INTRINSIC),
+        K::frem_algebraic => Status::Lowered(LOWER_INTRINSIC),
+        K::ctpop => Status::Lowered(LOWER_INTRINSIC),
+        K::ctlz => Status::Lowered(LOWER_INTRINSIC),
+        K::ctlz_nonzero => Status::Lowered(LOWER_INTRINSIC),
+        K::cttz => Status::Lowered(LOWER_INTRINSIC),
+        K::cttz_nonzero => Status::Lowered(LOWER_INTRINSIC),
+        K::bswap => Status::Lowered(LOWER_INTRINSIC),
+        K::bitreverse => Status::Lowered(LOWER_INTRINSIC),
+        K::three_way_compare => Status::NotApplicable(LOWER_INTRINSICS),
+        K::disjoint_bitor => Status::Lowered(LOWER_CALL),
+        K::add_with_overflow => Status::NotApplicable(LOWER_INTRINSICS),
+        K::sub_with_overflow => Status::NotApplicable(LOWER_INTRINSICS),
+        K::mul_with_overflow => Status::NotApplicable(LOWER_INTRINSICS),
+        K::carrying_mul_add => Status::Lowered(LOWER_CALL),
+        K::exact_div => Status::Lowered(LOWER_INTRINSIC),
+        K::unchecked_div => Status::NotApplicable(LOWER_INTRINSICS),
+        K::unchecked_rem => Status::NotApplicable(LOWER_INTRINSICS),
+        K::unchecked_shl => Status::NotApplicable(LOWER_INTRINSICS),
+        K::unchecked_shr => Status::NotApplicable(LOWER_INTRINSICS),
+        K::unchecked_add => Status::NotApplicable(LOWER_INTRINSICS),
+        K::unchecked_sub => Status::NotApplicable(LOWER_INTRINSICS),
+        K::unchecked_mul => Status::NotApplicable(LOWER_INTRINSICS),
+        K::rotate_left => Status::Lowered(LOWER_CALL),
+        K::rotate_right => Status::Lowered(LOWER_CALL),
+        K::wrapping_add => Status::NotApplicable(LOWER_INTRINSICS),
+        K::wrapping_sub => Status::NotApplicable(LOWER_INTRINSICS),
+        K::wrapping_mul => Status::NotApplicable(LOWER_INTRINSICS),
+        K::saturating_add => Status::Lowered(LOWER_INTRINSIC),
+        K::saturating_sub => Status::Lowered(LOWER_INTRINSIC),
+        K::unchecked_funnel_shl => Status::Lowered(LOWER_CALL),
+        K::unchecked_funnel_shr => Status::Lowered(LOWER_CALL),
+        K::carryless_mul => Status::Lowered(LOWER_CALL),
+        K::read_via_copy => Status::NotApplicable(LOWER_INTRINSICS),
+        K::write_via_move => Status::NotApplicable(WRITE_VIA_MOVE),
+        K::discriminant_value => Status::NotApplicable(LOWER_INTRINSICS),
+        K::catch_unwind => Status::Lowered(LOWER_INTRINSIC),
+        K::nontemporal_store => Status::Lowered(LOWER_INTRINSIC),
+        K::ptr_offset_from => Status::Lowered(LOWER_INTRINSIC),
+        K::ptr_offset_from_unsigned => Status::Lowered(LOWER_INTRINSIC),
+        K::ptr_guaranteed_cmp => Status::Lowered(LOWER_CALL),
+        K::raw_eq => Status::Lowered(LOWER_INTRINSIC),
+        K::compare_bytes => Status::Lowered(LOWER_INTRINSIC),
+        K::black_box => Status::Lowered(LOWER_INTRINSIC),
+        K::const_eval_select => Status::NotApplicable(CONST_EVAL_SELECT),
+        K::is_val_statically_known => Status::Lowered(LOWER_CALL),
+        K::typed_swap_nonoverlapping => Status::Lowered(LOWER_CALL),
+        K::ub_checks => Status::NotApplicable(LOWER_INTRINSICS),
+        K::overflow_checks => Status::NotApplicable(LOWER_INTRINSICS),
+        K::const_allocate => Status::Lowered(LOWER_CALL),
+        K::const_deallocate => Status::Lowered(LOWER_CALL),
+        K::const_make_global => Status::Lowered(LOWER_CALL),
+        K::contract_check_requires => Status::Lowered(LOWER_CALL),
+        K::contract_check_ensures => Status::Lowered(LOWER_CALL),
+        K::vtable_size => Status::Lowered(LOWER_INTRINSIC),
+        K::vtable_align => Status::Lowered(LOWER_INTRINSIC),
+        K::size_of => Status::NotApplicable(COMPILE_TIME),
+        K::align_of => Status::NotApplicable(COMPILE_TIME),
+        K::offset_of => Status::NotApplicable(COMPILE_TIME),
+        K::field_offset => Status::NotApplicable(COMPILE_TIME),
+        K::variant_count => Status::NotApplicable(COMPILE_TIME),
+        K::size_of_val => Status::Lowered(LOWER_INTRINSIC),
+        K::align_of_val => Status::Lowered(LOWER_INTRINSIC),
+        K::type_id_vtable => Status::Lowered(LOWER_CALL),
+        K::type_of => Status::Lowered(LOWER_CALL),
+        K::type_name => Status::NotApplicable(COMPILE_TIME),
+        K::type_id => Status::NotApplicable(COMPILE_TIME),
+        K::type_id_eq => Status::Lowered(LOWER_CALL),
+        K::size_of_type_id => Status::Lowered(LOWER_CALL),
+        K::aggregate_raw_ptr => Status::NotApplicable(LOWER_INTRINSICS),
+        K::ptr_metadata => Status::NotApplicable(LOWER_INTRINSICS),
+        K::copy_nonoverlapping => Status::NotApplicable(LOWER_INTRINSICS),
+        K::copy => Status::Lowered(LOWER_INTRINSIC),
+        K::write_bytes => Status::Lowered(LOWER_INTRINSIC),
+        K::minimum_number_nsz_f16 => Status::Lowered(LOWER_CALL),
+        K::minimum_number_nsz_f32 => Status::Lowered(LOWER_CALL),
+        K::minimum_number_nsz_f64 => Status::Lowered(LOWER_CALL),
+        K::minimum_number_nsz_f128 => Status::OpenBecause(NO_F128_NUMBER_BUILD),
+        K::minimumf16 => Status::Lowered(LOWER_CALL),
+        K::minimumf32 => Status::Lowered(LOWER_CALL),
+        K::minimumf64 => Status::Lowered(LOWER_CALL),
+        K::minimumf128 => Status::Lowered(LOWER_CALL),
+        K::maximum_number_nsz_f16 => Status::Lowered(LOWER_CALL),
+        K::maximum_number_nsz_f32 => Status::Lowered(LOWER_CALL),
+        K::maximum_number_nsz_f64 => Status::Lowered(LOWER_CALL),
+        K::maximum_number_nsz_f128 => Status::OpenBecause(NO_F128_NUMBER_BUILD),
+        K::maximumf16 => Status::Lowered(LOWER_CALL),
+        K::maximumf32 => Status::Lowered(LOWER_CALL),
+        K::maximumf64 => Status::Lowered(LOWER_CALL),
+        K::maximumf128 => Status::Lowered(LOWER_CALL),
+        K::fabs => Status::Lowered(LOWER_INTRINSIC),
+        K::copysignf16 => Status::Lowered(LOWER_INTRINSIC),
+        K::copysignf32 => Status::Lowered(LOWER_INTRINSIC),
+        K::copysignf64 => Status::Lowered(LOWER_INTRINSIC),
+        K::copysignf128 => Status::Lowered(LOWER_INTRINSIC),
+        K::autodiff => Status::OpenBecause(AUTODIFF),
+        K::offload => Status::OpenBecause(OFFLOAD),
+        K::va_arg => Status::OpenBecause(VARIADIC),
+        K::va_copy => Status::OpenBecause(VARIADIC),
+        K::va_end => Status::OpenBecause(VARIADIC),
+        K::return_address => Status::Lowered(LOWER_CALL),
+        K::gpu_launch_sized_workgroup_mem => Status::OpenBecause(GPU),
+        K::amdgpu_dispatch_ptr => Status::OpenBecause(GPU),
+        K::simd_insert => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_extract => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_insert_dyn => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_extract_dyn => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_splat => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_add => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_sub => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_mul => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_div => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_rem => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_shl => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_shr => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_funnel_shl => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_funnel_shr => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_carryless_mul => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_and => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_or => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_xor => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_cast => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_as => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_neg => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_fabs => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_minimum_number_nsz => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_maximum_number_nsz => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_eq => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_ne => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_lt => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_le => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_gt => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_ge => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_shuffle => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_gather => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_scatter => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_masked_load => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_masked_store => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_saturating_add => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_saturating_sub => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_reduce_add_ordered => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_reduce_add_unordered => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_reduce_mul_ordered => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_reduce_mul_unordered => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_reduce_all => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_reduce_any => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_reduce_max => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_reduce_min => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_reduce_and => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_reduce_or => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_reduce_xor => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_bitmask => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_select => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_select_bitmask => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_arith_offset => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_cast_ptr => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_expose_provenance => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_with_exposed_provenance => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_bswap => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_bitreverse => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_ctlz => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_ctpop => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_cttz => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_ceil => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_floor => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_round => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_round_ties_even => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_trunc => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_fsqrt => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_fma => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_relaxed_fma => Status::Lowered(LOWER_INTRINSIC),
+        K::simd_fsin => Status::OpenBecause(TRANSCENDENTAL),
+        K::simd_fcos => Status::OpenBecause(TRANSCENDENTAL),
+        K::simd_fexp => Status::OpenBecause(TRANSCENDENTAL),
+        K::simd_fexp2 => Status::OpenBecause(TRANSCENDENTAL),
+        K::simd_flog10 => Status::OpenBecause(TRANSCENDENTAL),
+        K::simd_flog2 => Status::OpenBecause(TRANSCENDENTAL),
+        K::simd_flog => Status::OpenBecause(TRANSCENDENTAL),
+        K::sve_tuple_create2 => Status::OpenBecause(SCALABLE),
+        K::sve_tuple_create3 => Status::OpenBecause(SCALABLE),
+        K::sve_tuple_create4 => Status::OpenBecause(SCALABLE),
+        K::sve_tuple_get => Status::OpenBecause(SCALABLE),
+        K::sve_tuple_set => Status::OpenBecause(SCALABLE),
     }
 }
 

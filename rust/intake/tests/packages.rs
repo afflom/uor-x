@@ -10,7 +10,8 @@
 //!   byte for byte, and the plan is the one committed in `tests/plans/<crate>.columns.json` (for the target it was
 //!   written for);
 //! * every register row a lowered construct reached must be lowered in the register (`rust/frontend/src/register.rs`)
-//!   by the function that lowered it, and every reached instance must have had MIR (the build fails otherwise);
+//!   by the function that lowered it, and every reached instance must have had MIR (the build fails otherwise); the
+//!   rows reached, and how, are written beside the package's build as `<crate>.coverage.json`;
 //! * the lowered package (`uorx-lower --functions`) is stored as a graph of κ objects and runs from its stored root at
 //!   width 1 on the lanes' reference runner (`tests/lanes.mjs`, over `app/host/lanes/kernel-store.mjs`,
 //!   `app/host/lanes/reference.mjs` and the host's imports `app/host/lanes/imports.mjs`, or the directory
@@ -42,9 +43,10 @@ fn rust_dir() -> PathBuf {
 /// path, never an x86 one. WASI preview 1 gives std its system calls as imports.
 const TARGET: &str = "wasm32-wasip1";
 
-/// The target's features and panic strategy: `+simd128` (the baseline's vectors), and panics that unwind
-/// (`+exception-handling`), as they do on the lanes and as libtest catches them.
-const RUSTFLAGS: &str = "-Zalways-encode-mir -Cpanic=unwind -Ctarget-feature=+simd128,+exception-handling";
+/// The target's features and panic strategy: `+simd128` (the baseline's vectors), panics that unwind
+/// (`+exception-handling`), as they do on the lanes and as libtest catches them, and `+tail-call`, which wasm needs
+/// for Rust's explicit tail calls (`become`) as the lanes have them.
+const RUSTFLAGS: &str = "-Zalways-encode-mir -Cpanic=unwind -Ctarget-feature=+simd128,+exception-handling,+tail-call";
 
 /// The local time zone cargo's runs are given (POSIX `TZ`: UTC, no offset), the one the width-1 run's request gives:
 /// the host's own runs (libtest's `should_panic` tests, which libtest does not run on wasm) read it.
@@ -310,6 +312,20 @@ fn run_lowered(p: &Package, built: &Built, request: &Json) -> Option<Vec<(Json, 
     let mut results = Vec::new();
     for (intake_path, intake) in &built.intakes {
         let lowered = lower::lower(intake);
+        let work = Path::new(env!("CARGO_TARGET_TMPDIR")).join(p.name);
+        let reached: BTreeMap<&str, String> = lowered
+            .coverage
+            .iter()
+            .map(|(path, reach)| {
+                let how = match reach {
+                    Reach::Lowered(f) => format!("lowered {f}"),
+                    Reach::Blocked(why) => format!("blocked {why}"),
+                };
+                (path.as_str(), how)
+            })
+            .collect();
+        let coverage = work.join(format!("{}.coverage.json", intake.krate));
+        std::fs::write(&coverage, serde_json::to_vec_pretty(&reached).expect("JSON")).expect("the coverage is written");
         let failures = coverage_failures(&lowered.coverage);
         assert!(failures.is_empty(), "{} ({}): constructs not lowered:\n{}", p.name, intake.krate, failures.join("\n"));
         // The kernel as uorx-lower writes it for a host to store (`--functions`): its functions, statics and root as
@@ -421,9 +437,42 @@ fn accept() {
     check(Package { name: "accept", dir: rust_dir().join("fixtures/inputs/accept"), package: None });
 }
 
+/// A test package of this crate's own (`tests/<name>`).
+fn own(name: &'static str) -> Package {
+    Package { name, dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join(name), package: None }
+}
+
 #[test]
 fn cases() {
-    check(Package { name: "cases", dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/cases"), package: None });
+    check(own("cases"));
+}
+
+#[test]
+fn intrinsics() {
+    check(own("intrinsics"));
+}
+
+#[test]
+fn atomics() {
+    check(own("atomics"));
+}
+
+#[test]
+fn forms() {
+    check(own("forms"));
+}
+
+/// core's and alloc's library code (iterators, core::fmt, Vec, String, BTreeMap, Box): its run at width 1 on the
+/// reference runner outlasts the suite (over two hours on four cores), so it runs when asked.
+#[test]
+#[ignore = "its width-1 run on the reference runner takes over two hours"]
+fn library() {
+    check(own("library"));
+}
+
+#[test]
+fn simd() {
+    check(own("simd"));
 }
 
 /// Boa (tests/js_engine), the ECMAScript engine whose semantics the JS lowering compiles rather than models

@@ -1,0 +1,14 @@
+# A no_std crate whose #[test]s call core's intrinsics, each directly (`core::intrinsics`) or through the stable API
+# over it: integer and float arithmetic, memory and pointers, unwinding, and the intrinsics with a fallback body.
+# tests/packages.rs runs it at width 1 and compares each outcome with cargo test's.
+[workspace]
+
+[package]
+name = "lanes-intrinsics"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+path = "src/lib.rs"

@@ -32,10 +32,13 @@ pub struct Intake {
     pub target: String,
     /// The target's pointer size in bytes (`MachineInfo::target_pointer_width`).
     pub pointer_bytes: u64,
-    /// Whether the target is little-endian (`MachineInfo::target_endianness`).
+    /// Whether the target is little-endian (`MachineInfo::endian`, from the target's data layout).
     pub little_endian: bool,
     /// The session's runtime checks (`Operand::RuntimeChecks`), as rustc's session answers them.
     pub checks: RuntimeChecks,
+    /// Where a vtable holds its type's size and alignment, in pointers from its start
+    /// (`rustc_middle::ty::COMMON_VTABLE_ENTRIES_SIZE`, `COMMON_VTABLE_ENTRIES_ALIGN`).
+    pub vtable: VtableEntries,
     /// The entry points: `main` and each `#[test]`.
     pub entries: Vec<Entry>,
     pub instances: Vec<Instance>,
@@ -94,6 +97,13 @@ pub enum ImportItem {
     },
 }
 
+/// The vtable entries of a type's size and alignment, by index.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct VtableEntries {
+    pub size: u64,
+    pub align: u64,
+}
+
 /// The values of MIR's `RuntimeChecks` operands in this session.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct RuntimeChecks {
@@ -124,7 +134,9 @@ pub enum EntryKind {
 pub struct Instance {
     /// rustc's name for it, with its generic arguments.
     pub name: String,
-    /// The symbol it links under (`Instance::mangled_name`); a foreign item's is its link name.
+    /// The symbol it links under (`Instance::mangled_name`); a foreign item's is the name a host import answers: its
+    /// link name, before rustc mangles a std-internal one (`#[rustc_std_internal_symbol]`, such as `panic_impl`'s
+    /// `rust_begin_unwind`, which `rustc_symbol_mangling::compute_symbol_name` mangles with the rustc version).
     pub symbol: String,
     pub kind: InstanceKind,
     /// Declared in an `extern` block: no body, a host import (C10).
@@ -141,8 +153,10 @@ pub struct Instance {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum InstanceKind {
     Item,
-    /// A compiler intrinsic, by its plain name (`Instance::intrinsic_name`); `body` is its fallback body, if any.
-    Intrinsic { name: String },
+    /// A compiler intrinsic, by its plain name (`Instance::intrinsic_name`) and its definition's path (rustc's
+    /// `def_path_str` without visible re-exports: `core::intrinsics::simd::simd_add`); `body` is its fallback body, if
+    /// any.
+    Intrinsic { name: String, path: String },
     /// A method called through a vtable, at `index` in the vtable.
     Virtual { index: u64 },
     /// A compiler-generated shim (drop glue, vtable and closure shims).
@@ -178,9 +192,13 @@ pub enum Projection {
     Field { index: usize, ty: TypeId },
     Index(Local),
     ConstantIndex { offset: u64, min_length: u64, from_end: bool },
-    Subslice { from: u64, to: u64, from_end: bool },
+    /// `ProjectionElem::Subslice`, and the type of the place it makes (an array of `to - from` elements for an
+    /// array's subslice, the slice for a slice's).
+    Subslice { from: u64, to: u64, from_end: bool, ty: TypeId },
     Downcast(usize),
     OpaqueCast(TypeId),
+    /// `ProjectionElem::UnwrapUnsafeBinder`: the place's type made the binder's inner type.
+    UnwrapUnsafeBinder(TypeId),
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -260,6 +278,8 @@ pub enum Rvalue {
     Aggregate(Aggregate, Vec<Operand>),
     CopyForDeref(Place),
     Reborrow(Place),
+    /// `Rvalue::WrapUnsafeBinder`: the operand as a value of the binder type (the same layout).
+    WrapUnsafeBinder(Operand, TypeId),
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -299,7 +319,11 @@ pub enum Metadata {
     Length(u64),
     /// `T` to `dyn Trait`: the vtable rustc lays out for the pair.
     VTable(GlobalId),
-    /// A coercion the intake does not resolve (`dyn A` to `dyn B` upcasting), by its source and target types.
+    /// `dyn A` to `dyn B` (trait upcasting), as rustc's codegen makes it (`rustc_codegen_ssa::base::unsized_info`):
+    /// the source's own vtable when `B` is `A` or has no principal or `TyCtxt::supertrait_vtable_slot` gives no slot,
+    /// else the vtable pointer held in the source vtable's entry `slot` (in pointers).
+    Upcast { slot: Option<u64> },
+    /// A coercion the intake does not resolve, by its source and target types.
     Unresolved(TypeId, TypeId),
 }
 
@@ -374,9 +398,46 @@ pub enum Terminator {
         /// `caller_location` intrinsic (whose value it is): as rustc's codegen computes it
         /// (`mir::Body::caller_location_span`).
         location: Option<CallerLocation>,
+        /// What rustc's codegen decides for an intrinsic call at compile time (`rustc_codegen_ssa`'s
+        /// `codegen_call_terminator`).
+        decided: Option<Decided>,
     },
-    Assert { cond: Operand, expected: bool, msg: AssertMessage, target: BlockId, unwind: Unwind },
+    /// `TerminatorKind::TailCall` (`become f(args)`): the callee replaces the caller's frame and returns to the
+    /// caller's caller. A caller and its tail callee have the same signature, and neither is an intrinsic, a closure
+    /// or a `#[track_caller]` caller (rustc_mir_build's `check_tail_calls`); `location` is the one a `#[track_caller]`
+    /// callee takes.
+    TailCall { callee: Callee, args: Vec<Operand>, rust_call: bool, location: Option<CallerLocation> },
+    Assert {
+        cond: Operand,
+        expected: bool,
+        msg: AssertMessage,
+        target: BlockId,
+        unwind: Unwind,
+        /// The panic a failure calls, as rustc's codegen calls it (`codegen_assert_terminator`); `None` when codegen
+        /// takes the assertion to hold: an optional overflow check (`AssertKind::is_optional_overflow_check`, from a
+        /// `#[rustc_inherit_overflow_checks]` body) in a session without overflow checks.
+        panic: Option<AssertPanic>,
+    },
     InlineAsm { target: Option<BlockId>, unwind: Unwind },
+}
+
+/// The call a failed assertion makes: the panic lang item of its `AssertKind` (`AssertKind::panic_function`, or
+/// `panic_bounds_check`, `panic_misaligned_pointer_dereference`, `panic_null_pointer_dereference`,
+/// `panic_invalid_enum_construction` with their operands), and the caller location it passes.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct AssertPanic {
+    pub function: InstanceId,
+    pub args: Vec<Operand>,
+    pub location: CallerLocation,
+}
+
+/// What rustc decides about an intrinsic call when it compiles it.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum Decided {
+    /// `assert_inhabited`, `assert_zero_valid`, `assert_mem_uninitialized_valid` whose type fails its validity
+    /// requirement (`TyCtxt::check_validity_requirement`): the call panics, without unwinding, through the
+    /// `panic_nounwind` lang item with rustc's message. A type that meets it makes the call do nothing (no `Decided`).
+    Panics { function: InstanceId, message: String },
 }
 
 /// A call's caller location (`&'static core::panic::Location`).
@@ -440,12 +501,18 @@ pub enum TypeKind {
     Float { bits: u64 },
     /// A reference or raw pointer.
     Pointer { pointee: TypeId },
-    FnPtr,
+    /// A function pointer, with the argument and return types of its ABI (`PolyFnSig::fn_ptr_abi`, as
+    /// [`Instance::abi_args`] and [`Instance::abi_ret`] are an instance's).
+    FnPtr { args: Vec<TypeId>, ret: TypeId },
     FnDef,
     Adt { kind: AdtKind, variants: Vec<Variant>, discriminant: Option<TypeId> },
     Tuple(Vec<TypeId>),
-    /// A closure (or coroutine) and the types of its captures.
+    /// A closure and the types of its captures.
     Closure(Vec<TypeId>),
+    /// A coroutine (the state machine rustc's `StateTransform` makes of a coroutine body, an `async` block or
+    /// function, or an async closure's body), the types of its captures (its layout's prefix fields), and its
+    /// variant count: its states, each variant's discriminant its index (`CoroutineArgs::discriminant_for_variant`).
+    Coroutine { captures: Vec<TypeId>, variants: usize },
     Array { elem: TypeId, len: u64 },
     Slice { elem: TypeId },
     Str,
@@ -512,7 +579,9 @@ pub enum TagEncoding {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum ValueAbi {
     Scalar(Scalar),
-    ScalarPair(Scalar, Scalar),
+    /// Two scalars, the second at `offset` (rustc's `LayoutData::scalar_pair`: the first's size rounded up to the
+    /// second's alignment in the target's data layout).
+    ScalarPair { first: Scalar, second: Scalar, offset: u64 },
     Vector { element: Scalar, count: u64 },
     Aggregate,
 }
@@ -542,7 +611,10 @@ pub enum Global {
     ThreadLocal { memory: Memory, what: String },
     /// A foreign static (C10): no initialiser in the package; its import says what it holds.
     Foreign { import: usize },
-    /// An allocation the intake does not give (`GlobalAlloc::TypeId`), by its debug form.
+    /// A type's identity (`GlobalAlloc::TypeId`): a `TypeId`'s pointers point into it, and rustc's codegen drops
+    /// their provenance, so each is its offset, which holds bits of the type's hash, as an address.
+    TypeId,
+    /// An allocation the intake does not give, by its debug form.
     Other(String),
 }
 

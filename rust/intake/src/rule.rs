@@ -4,6 +4,7 @@
 //! "a": [...]}` named as the lanes snapshot names it, a structure as `{"fields": {...}}`, a list as a JSON array.
 //! Only the parts the lowering writes are here: kernels and the rules that run them.
 
+use std::collections::HashMap;
 use std::io::{self, Write};
 
 use serde_json::{Value as Json, json};
@@ -167,6 +168,151 @@ pub struct Kernel {
     pub functions: Vec<Function>,
     pub entry: FunctionId,
     pub statics: Vec<Static>,
+}
+
+impl Term {
+    /// Every block of its function the terminator can continue at.
+    fn successors(&self) -> Vec<BlockId> {
+        let cleanup = |u: &Unwind| match u {
+            Unwind::Cleanup(b) => Some(*b),
+            _ => None,
+        };
+        match self {
+            Term::Goto(b) => vec![*b],
+            Term::Branch(_, y, n) => vec![*y, *n],
+            Term::Switch(_, arms, otherwise) => arms.iter().map(|(_, b)| *b).chain([*otherwise]).collect(),
+            Term::Call { next, unwind, .. } | Term::Dispatch { next, unwind, .. } => {
+                [*next].into_iter().chain(cleanup(unwind)).collect()
+            }
+            Term::Effect { next, .. } => vec![*next],
+            Term::Return(_) | Term::Raise(_) | Term::ResumeUnwind | Term::Unreachable => vec![],
+        }
+    }
+
+}
+
+impl Stmt {
+    /// The statement's operands.
+    fn operands(&self) -> Vec<Operand> {
+        match self {
+            Stmt::Unary(_, _, _, a) | Stmt::Free(a) | Stmt::Address(_, a) | Stmt::FromAddress(_, a) | Stmt::Load(_, _, a) => {
+                vec![*a]
+            }
+            Stmt::Binary(_, _, _, a, b)
+            | Stmt::Allocate(_, a, b)
+            | Stmt::Advance(_, a, _, b)
+            | Stmt::WithAddress(_, a, b)
+            | Stmt::Store(_, a, b) => vec![*a, *b],
+            Stmt::Ternary(_, _, _, a, b, c) | Stmt::Copy(a, b, c) | Stmt::Fill(a, b, c) | Stmt::Compare(_, _, a, b, c) => {
+                vec![*a, *b, *c]
+            }
+            Stmt::Caught(_) => vec![],
+        }
+    }
+}
+
+impl Term {
+    /// The terminator's operands.
+    fn operands(&self) -> Vec<Operand> {
+        match self {
+            Term::Branch(c, ..) | Term::Switch(c, ..) | Term::Return(c) | Term::Raise(c) => vec![*c],
+            Term::Call { args, .. } | Term::Effect { args, .. } => args.clone(),
+            Term::Dispatch { selector, args, .. } => [*selector].into_iter().chain(args.iter().copied()).collect(),
+            Term::Goto(_) | Term::ResumeUnwind | Term::Unreachable => vec![],
+        }
+    }
+}
+
+impl Kernel {
+    /// The functions entry point `index` can reach, in increasing order: a lane started with `index` calls no other.
+    /// A host checking one entry point at width 1 runs the kernel with every other function emptied (no blocks), the
+    /// same steps for that lane in a far smaller kernel, since each run of the reference carries the kernel; function
+    /// indices are unchanged, so nothing in the kept functions is rewritten.
+    ///
+    /// The entry function's switch on the lane's entry index (register 0) is taken only to `index`'s arm. A function
+    /// reaches the callees of the blocks its block 0 reaches, and a `dispatch` its candidates, though a candidate only
+    /// if the lane can hold the candidate's pointer, a pointer to its static (`functions` gives each address-taken
+    /// function's static, as `lower::Lowered::functions` does); a lane gets a pointer to a static only from a constant
+    /// in a function it reaches or from a pointer stored in a static it can reach.
+    pub fn reached(&self, index: u128, functions: &HashMap<FunctionId, u64>) -> Vec<FunctionId> {
+        let mut reached = vec![false; self.functions.len()];
+        reached[self.entry as usize] = true;
+        let mut order = vec![self.entry];
+        let mut live = vec![false; self.statics.len()];
+        let mut scanned = 0;
+        let mut pending_statics = Vec::new();
+        // Dispatches' candidates, waiting on their function's static becoming live: (static, function).
+        let mut waiting: Vec<(usize, FunctionId)> = Vec::new();
+        let static_of = |f: FunctionId| functions[&f] as usize;
+        let reach = |f: FunctionId, order: &mut Vec<FunctionId>, reached: &mut Vec<bool>| {
+            let new = !std::mem::replace(&mut reached[f as usize], true);
+            if new {
+                order.push(f);
+            }
+            new
+        };
+        loop {
+            while scanned < order.len() {
+                let at = order[scanned];
+                let f = &self.functions[at as usize];
+                scanned += 1;
+                // The blocks the function's block 0 reaches; in the entry function, through `index`'s arm alone.
+                let mut seen = vec![false; f.blocks.len()];
+                let mut stack = vec![0];
+                while let Some(b) = stack.pop() {
+                    if std::mem::replace(&mut seen[b as usize], true) {
+                        continue;
+                    }
+                    match &f.blocks[b as usize].terminator {
+                        Term::Switch(Operand::Register(0), arms, otherwise) if at == self.entry => {
+                            stack.extend(arms.iter().filter(|(k, _)| *k == index).map(|(_, t)| *t));
+                            stack.push(*otherwise);
+                        }
+                        other => stack.extend(other.successors()),
+                    }
+                }
+                for b in f.blocks.iter().zip(&seen).filter(|(_, s)| **s).map(|(b, _)| b) {
+                    let operands = b.statements.iter().flat_map(Stmt::operands).chain(b.terminator.operands());
+                    for op in operands {
+                        if let Operand::Constant(Value::Pointer { allocation, .. }) = op {
+                            pending_statics.push(allocation as usize);
+                        }
+                    }
+                    match &b.terminator {
+                        Term::Call { callee, .. } => {
+                            reach(*callee, &mut order, &mut reached);
+                        }
+                        Term::Dispatch { candidates, .. } => waiting.extend(candidates.iter().map(|&c| (static_of(c), c))),
+                        _ => {}
+                    }
+                }
+            }
+            while let Some(st) = pending_statics.pop() {
+                // An allocation past the statics is a lane's own (a mutable global, allocated by the entry function
+                // from an image that is a static), not a static.
+                if st >= live.len() || live[st] {
+                    continue;
+                }
+                live[st] = true;
+                for byte in &self.statics[st].bytes {
+                    if let Byte::Piece { allocation, .. } = byte {
+                        pending_statics.push(*allocation as usize);
+                    }
+                }
+            }
+            let mut grew = false;
+            for &(st, candidate) in &waiting {
+                if live[st] {
+                    grew |= reach(candidate, &mut order, &mut reached);
+                }
+            }
+            if !grew {
+                break;
+            }
+        }
+        order.sort_unstable();
+        order
+    }
 }
 
 /// The rule term (`Rule::Rule`), as far as the lowering builds it.

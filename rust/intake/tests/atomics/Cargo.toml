@@ -1,0 +1,15 @@
+# A no_std crate whose #[test]s use core::sync::atomic: loads, stores, swaps, compare-exchanges and every
+# read-modify-write, on integers of each width, booleans and pointers, and fences. A lane is one thread of one request,
+# so each atomic is the plain operation in the lane's order. tests/packages.rs runs it at width 1 and compares each
+# outcome with cargo test's.
+[workspace]
+
+[package]
+name = "lanes-atomics"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+path = "src/lib.rs"

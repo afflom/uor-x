@@ -7,15 +7,18 @@
 //! * function 0, the **entry** (the kernel's `entry`): its block 0 makes the package's per-lane allocations (mutable
 //!   statics and thread-locals, each initialised from a read-only image), then switches on register 0, the lane's
 //!   entry point, to that entry point's **wrapper**, blocks that call the entry instance and return its result;
-//! * function 1, the **raiser**, one block that raises its argument: an assertion that fails calls it, so the panic
-//!   unwinds through the asserting frame's own unwind action;
+//! * function 1, the **raiser**, one block that raises its argument: called with the unwind action `terminate`, it
+//!   ends the lane as `terminated` (`UnwindTerminate`, the `abort` intrinsic);
 //! * every instance's function: a prologue block (block 0, its entry), then its MIR blocks, then the blocks the
 //!   lowering adds.
 //!
 //! The kernel's statics (read-only, every lane points into them without a copy): one byte per address-taken
-//! function, so a function pointer is a real address and `Term.dispatch`'s selector is its distance from the first;
+//! function, so a function pointer is a real address, the functions grouped by [`Signature`] so that a
+//! `Term.dispatch` lists only those of its call's signature, its selector the pointer's distance from the group's
+//! first;
 //! every immutable global allocation (constants, string literals, vtables, immutable statics); the image of every
-//! mutable global; and each assertion's message. A mutable static is a per-lane allocation made by the entry
+//! mutable global; each panic message rustc's codegen writes itself (the `assert_*` intrinsics'); and each constant
+//! that is a value in memory. A mutable static is a per-lane allocation made by the entry
 //! function, so its allocation index is the static count plus its position.
 //!
 //! [`Lowered::coverage`] lists every register row (rust/REGISTER.md) a lowered construct reached, with the
@@ -23,6 +26,8 @@
 
 pub mod body;
 pub mod imports;
+mod intrinsic;
+mod simd;
 pub mod types;
 
 use std::collections::{BTreeMap, HashMap};
@@ -50,6 +55,66 @@ pub struct Lowered {
     pub environ: Option<Value>,
     /// Each foreign static's allocation, by its import symbol (an answer knows a clock by its static).
     pub foreign_statics: BTreeMap<String, u64>,
+    /// Each function of the function table's static, by its function (what [`Kernel::for_entry`] takes).
+    pub functions: HashMap<FunctionId, u64>,
+}
+
+/// How a value crosses a call (see [`body`]'s calling convention): in a register when it is a scalar, else in memory
+/// its argument points to. A caller and a callee through a function pointer agree on this, though not always on the
+/// types (core's `fmt::rt::Argument` calls `fn(&T, &mut Formatter)` as `fn(NonNull<()>, &mut Formatter)`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Pass {
+    scalar: bool,
+    size: u64,
+    align: u64,
+}
+
+/// The signature a call through a function pointer or a vtable entry has: its passed arguments' and result's
+/// [`Pass`] (arguments of no bytes are not passed), the first argument's left out, since a vtable entry's receiver is the data pointer of whichever type implements
+/// the method (`self`, `&self`, `*mut Self` of a `VTableShim`), while the virtual call's is the trait object.
+///
+/// Every function a call can reach has the call's signature, so a `Term.dispatch` lists only the address-taken
+/// functions of it: the functions whose address a constant or a cast takes (a vtable's entries among them) at that
+/// signature.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Signature {
+    arity: usize,
+    rest: Vec<Pass>,
+    ret: Pass,
+}
+
+impl Signature {
+    /// The signature of a function of ABI argument types `args` and result type `ret`.
+    pub fn of(types: &Types, args: &[ix::TypeId], ret: ix::TypeId) -> Signature {
+        let args = types.passed_args(args);
+        let pass = |t: ix::TypeId| match types.sized(t) {
+            true => Pass { scalar: types.scalar(t).is_some(), size: types.size(t), align: types.align(t) },
+            // An unsized value is passed by its address (`move *b` of a `Box<dyn FnOnce>`): a pointer's.
+            false => Pass { scalar: true, size: types.intake.pointer_bytes, align: types.intake.pointer_bytes },
+        };
+        Signature { arity: args.len(), rest: args.iter().skip(1).map(|&t| pass(t)).collect(), ret: pass(ret) }
+    }
+
+    /// An instance's signature.
+    pub fn of_instance(types: &Types, i: &ix::Instance) -> Signature {
+        Signature::of(types, &i.abi_args, i.abi_ret)
+    }
+
+    /// The signature of a function pointer's type.
+    pub fn of_pointer(types: &Types, t: ix::TypeId) -> Signature {
+        match &types.get(t).kind {
+            ix::TypeKind::FnPtr { args, ret } => Signature::of(types, args, *ret),
+            other => panic!("a called pointer has a function pointer's type, not {other:?}"),
+        }
+    }
+}
+
+/// An entry of the function table: an address-taken instance, or the function a present weak static names (an
+/// import, by its index).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Entry {
+    Instance(InstanceId),
+    Import(usize),
 }
 
 /// The lane model's first address (`Lane::firstAddress`, one past `Lane::nullAddress`): where statics start.
@@ -62,7 +127,10 @@ pub enum Home {
     Static(u64),
     /// A per-lane allocation the entry block makes, by its position among them.
     Lane(u64),
-    /// Not lowered (`GlobalAlloc::TypeId`).
+    /// No allocation: a pointer into it has its provenance dropped and is its offset as an address
+    /// (`GlobalAlloc::TypeId`, as rustc's codegen emits it: `scalar_to_backend`).
+    Address,
+    /// Not lowered.
     Missing,
 }
 
@@ -77,12 +145,15 @@ pub struct Package<'a> {
     pub statics: Vec<Static>,
     /// Each global allocation's home.
     pub globals: Vec<Home>,
-    /// The function table: address-taken instances, in the order of their statics (static index = position).
-    pub functions: Vec<InstanceId>,
+    /// The function table, in the order of its statics (static index = position), grouped by signature: the
+    /// address-taken instances and the functions present weak statics name.
+    pub functions: Vec<Entry>,
     pub function_index: HashMap<InstanceId, u64>,
+    /// Each signature's functions: their positions in [`Package::functions`].
+    pub signatures: HashMap<Signature, std::ops::Range<usize>>,
     /// Each instance's function.
     pub function_of: Vec<FunctionId>,
-    /// Each assertion message's static.
+    /// Each panic message's static (the messages rustc's codegen gives `panic_nounwind`).
     pub messages: HashMap<String, u64>,
     /// Each constant image's static.
     pub constants: HashMap<ix::Memory, u64>,
@@ -143,8 +214,15 @@ impl<'a> Package<'a> {
         match self.globals[g] {
             Home::Static(i) => Some(Value::Pointer { allocation: i, offset }),
             Home::Lane(k) => Some(Value::Pointer { allocation: self.static_count() + k, offset }),
+            Home::Address => Some(Value::Loose(offset.into())),
             Home::Missing => None,
         }
+    }
+
+    /// A number from its bytes in the target's byte order (the intake's `little_endian`).
+    pub fn number(&self, bytes: &[Option<u8>]) -> u128 {
+        let bytes = bytes.iter().map(|b| b.unwrap_or(0));
+        if self.intake.little_endian { little_endian(bytes) } else { little_endian(bytes.rev()) }
     }
 
     /// The address-taken function `i`'s pointer.
@@ -152,26 +230,30 @@ impl<'a> Package<'a> {
         Value::Pointer { allocation: self.function_index[&i], offset: 0 }
     }
 
-    /// The function of each entry in the function table, in its order: the address-taken instances, then the
-    /// functions imports give.
-    pub fn candidates(&self) -> Vec<FunctionId> {
-        let instances = self.functions.iter().map(|&i| self.function_of[i]);
-        instances.chain(self.import_functions.iter().map(|&(_, f)| f)).collect()
+    /// The function of an entry of the function table.
+    pub fn function_of_entry(&self, e: Entry) -> FunctionId {
+        match e {
+            Entry::Instance(i) => self.function_of[i],
+            Entry::Import(k) => {
+                let found = self.import_functions.iter().find(|&&(j, _)| j == k);
+                found.expect("a weak import in the function table has a function").1
+            }
+        }
     }
 
-    /// The bytes of a memory image: plain bytes, pointer pieces (each pointer's provenance and offset, read
-    /// little-endian from its bytes) and uninitialised bytes.
+    /// The bytes of a memory image: plain bytes, pointer pieces (each pointer's provenance and offset, read in the
+    /// target's byte order from its bytes) and uninitialised bytes. A pointer whose provenance codegen drops keeps its
+    /// bytes, as codegen emits them.
     pub fn image(&self, memory: &ix::Memory) -> Vec<Byte> {
         let mut bytes: Vec<Byte> =
             memory.bytes.iter().map(|b| b.map_or(Byte::Uninit, Byte::Plain)).collect();
         let size = self.intake.pointer_bytes;
         for &(at, g) in &memory.pointers {
-            let raw = &memory.bytes[at as usize..(at + size) as usize];
-            let offset = little_endian(raw.iter().map(|b| b.unwrap_or(0))) as u64;
+            let offset = self.number(&memory.bytes[at as usize..(at + size) as usize]) as u64;
             let allocation = match self.globals[g] {
                 Home::Static(i) => i,
                 Home::Lane(k) => self.static_count() + k,
-                Home::Missing => continue,
+                Home::Address | Home::Missing => continue,
             };
             for part in 0..size {
                 bytes[(at + part) as usize] = Byte::Piece { allocation, offset, part };
@@ -197,6 +279,7 @@ pub fn lower(intake: &Intake) -> Lowered {
         globals: Vec::new(),
         functions: Vec::new(),
         function_index: HashMap::new(),
+        signatures: HashMap::new(),
         function_of: Vec::new(),
         messages: HashMap::new(),
         constants: HashMap::new(),
@@ -255,6 +338,7 @@ pub fn lower(intake: &Intake) -> Lowered {
     p.set(nowhere, Block { statements: vec![], terminator: Term::Unreachable });
     p.set(entry, Block { statements, terminator: Term::Switch(Operand::Register(0), arms, nowhere) });
 
+    let functions = p.functions.iter().zip(0u64..).map(|(&e, k)| (p.function_of_entry(e), k)).collect();
     let code = p.code.into_iter().map(|blocks| rule::Function {
         blocks: blocks.into_iter().map(|b| b.expect("every reserved block is filled")).collect(),
     });
@@ -266,6 +350,7 @@ pub fn lower(intake: &Intake) -> Lowered {
         coverage: p.coverage,
         environ: p.environ,
         foreign_statics: p.foreign_statics,
+        functions,
     }
 }
 
@@ -327,25 +412,39 @@ fn lay_out_statics(p: &mut Package) {
     }
     // A binary's start passes `main` to `lang_start` as a function pointer.
     functions.extend(intake.start.iter().map(|s| s.main));
-    functions.sort_unstable();
-    functions.dedup();
-    // A function's static is the least memory that gives it an address of its own: one uninitialised byte.
-    for &f in &functions {
-        p.function_index.insert(f, p.statics.len() as u64);
-        p.statics.push(Static { align: 1, bytes: vec![Byte::Uninit] });
-    }
-    p.functions = functions;
-    // Then the functions present weak statics name (`weak!`'s `getrandom`): each an import's entry.
-    let mut import_statics = HashMap::new();
+    let types = p.types;
+    let mut table: Vec<(Signature, Entry)> = functions
+        .into_iter()
+        .map(|i| (Signature::of_instance(&types, &intake.instances[i]), Entry::Instance(i)))
+        .collect();
+    // And the functions present weak statics name (`weak!`'s `getrandom`): each an import's entry.
     for (k, im) in intake.imports.iter().enumerate() {
-        if let ix::ImportItem::Static { weak: true, function: Some(_), .. } = im.item {
+        if let ix::ImportItem::Static { weak: true, function: Some((inputs, output)), .. } = &im.item {
             if crate::imports::weak_present(&im.symbol, &im.name) {
-                import_statics.insert(k, p.statics.len() as u64);
-                p.statics.push(Static { align: 1, bytes: vec![Byte::Uninit] });
-                p.weak_imports.push(k);
+                table.push((Signature::of(&types, inputs, *output), Entry::Import(k)));
             }
         }
     }
+    // Grouped by signature, each group's functions contiguous.
+    table.sort_unstable();
+    table.dedup();
+    // A function's static is the least memory that gives it an address of its own: one uninitialised byte.
+    let mut import_statics = HashMap::new();
+    for (k, (signature, e)) in table.iter().enumerate() {
+        let at = p.statics.len() as u64;
+        match *e {
+            Entry::Instance(f) => {
+                p.function_index.insert(f, at);
+            }
+            Entry::Import(i) => {
+                import_statics.insert(i, at);
+                p.weak_imports.push(i);
+            }
+        }
+        p.statics.push(Static { align: 1, bytes: vec![Byte::Uninit] });
+        p.signatures.entry(signature.clone()).or_insert(k..k).end = k + 1;
+    }
+    p.functions = table.into_iter().map(|(_, e)| e).collect();
 
     // Homes first (images point at each other), then contents.
     let mut lane = 0u64;
@@ -362,6 +461,7 @@ fn lay_out_statics(p: &mut Package) {
                 Home::Lane(lane - 1)
             }
             ix::Global::Function(i) => Home::Static(p.function_index[i]),
+            ix::Global::TypeId => Home::Address,
             ix::Global::Other(_) => Home::Missing,
         };
         p.globals.push(home);
@@ -387,9 +487,9 @@ fn lay_out_statics(p: &mut Package) {
     let mut messages: Vec<String> = Vec::new();
     for inst in &intake.instances {
         for block in inst.body.iter().flat_map(|b| &b.blocks) {
-            if let ix::Terminator::Assert { msg, .. } = &block.terminator {
-                if !messages.contains(&msg.description) {
-                    messages.push(msg.description.clone());
+            if let ix::Terminator::Call { decided: Some(ix::Decided::Panics { message, .. }), .. } = &block.terminator {
+                if !messages.contains(message) {
+                    messages.push(message.clone());
                 }
             }
         }
