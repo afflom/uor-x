@@ -7,13 +7,14 @@
 // odd bit counts (1, 7, 12, 24, 65, 130) and machine ones, binary32, binary64 and narrow and wide soft formats, booleans,
 // reductions and scans (floats included, where the tree's shape shows), readAt, table, select, lane, conversions and
 // bitcasts.
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { columnBytes, columnValues, checkRule } from "./rule.mjs";
 import { openNative } from "./native.mjs";
 
 const native = await openNative();
 if (!native) throw new Error("the native backend could not be built here (no cargo?)");
+after(() => native.close());
 
 const WIDTHS = [1, 2, 3, 4, 7, 16, 64, 1000];
 const CYCLE = [3, 1, 4, 1, 5, 9, 2, 6];
@@ -417,4 +418,16 @@ test("an expression nested 200,000 deep runs", async () => {
     const out = await native.run(rule, operands, take === undefined ? {} : { take });
     assert.deepEqual(columnValues(t, out.get("out")), expected);
   }
+});
+
+// One process serves every run: a plan that fails answers its reason, and the runs queued behind it still run.
+test("a failed run does not stop the runs after it", async () => {
+  const t = int(8);
+  const rule = { inputs: [{ column: "a", type: t }], outputs: ["b"], body: [assign("b", t, "a", bin("add", t, read("a"), read("a")))] };
+  const operands = new Map([["a", columnBytes(t, [1n, 2n, 3n])]]);
+  const runs = [native.run(rule, operands), native.run(rule, operands, { take: [0] }), native.run(rule, operands)];
+  const [before, failed, later] = await Promise.allSettled(runs);
+  assert.equal(failed.status, "rejected");
+  assert.ok(failed.reason.message.startsWith("native: a take policy"), failed.reason.message);
+  for (const ok of [before, later]) assert.deepEqual(columnValues(t, ok.value.get("b")), [2n, 4n, 6n]);
 });

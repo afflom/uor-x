@@ -2,16 +2,18 @@
 //
 //   uorx-lanes width   prints {"vectorBytes": N, "source": "...", "l1dBytes": N|null, "words": [...]}, read from the
 //                      CPU at run time ("words": the bytes of each machine word an element may be held in).
-//   uorx-lanes run     reads a plan on stdin and writes the outputs on stdout.
+//   uorx-lanes serve   runs plans until stdin ends: each request is one frame holding a plan, each answer one frame
+//                      holding a frame of the error text (empty when the plan ran) and then the plan's output frames
+//                      (none when it failed). A failed plan answers its error and the next request runs as usual.
 //
-// Framing (both directions): a frame is its byte length as a little-endian u64, then that many bytes.
-//   stdin:  frame 1  the rule, as rule.mjs's ruleBytes (canonical JSON, BigInts as {"integer": "<decimal>"})
-//           frame 2  canonical JSON {"lengths": {column: element count}, "take": null | k | [k, ...]}
-//                    take null (or absent): the host's width; k or a list: strip sizes taken in turn, cycling (each
-//                    statement starts the cycle again); {"statements": [[k, ...], ...]}: every statement's strips
-//           frame 3… each input column's canonical bytes, in the rule's input order
-//   stdout: one frame per output column's canonical bytes, in the rule's output order
-// An error prints a line on stderr and exits with failure; nothing is written on stdout.
+// A frame is its byte length as a little-endian u64, then that many bytes. A plan is these frames:
+//   frame 1  the rule, as rule.mjs's ruleBytes (canonical JSON, BigInts as {"integer": "<decimal>"})
+//   frame 2  canonical JSON {"lengths": {column: element count}, "take": null | k | [k, ...]}
+//            take null (or absent): the host's width; k or a list: strip sizes taken in turn, cycling (each
+//            statement starts the cycle again); {"statements": [[k, ...], ...]}: every statement's strips
+//   frame 3… each input column's canonical bytes, in the rule's input order
+// and its outputs are one frame per output column's canonical bytes, in the rule's output order. A command that
+// fails prints a line on stderr and exits with failure.
 
 mod eval;
 mod json;
@@ -38,8 +40,8 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
         Some("width") => width_command(),
-        Some("run") => run_command(),
-        _ => Err("usage: uorx-lanes width | uorx-lanes run < plan".into()),
+        Some("serve") => serve_command(),
+        _ => Err("usage: uorx-lanes width | uorx-lanes serve < requests".into()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -84,10 +86,43 @@ fn text(bytes: &[u8], what: &str) -> Result<Json, String> {
     Json::parse(std::str::from_utf8(bytes).map_err(|e| format!("{what} is not UTF-8: {e}"))?)
 }
 
-fn run_command() -> Result<(), String> {
-    let mut input = Vec::new();
-    std::io::stdin().read_to_end(&mut input).map_err(|e| e.to_string())?;
-    let mut rest = input.as_slice();
+// The frame `bytes` makes, appended to `out`.
+fn push_frame(out: &mut Vec<u8>, bytes: &[u8]) {
+    out.extend_from_slice(&(bytes.len() as u64).to_le_bytes());
+    out.extend_from_slice(bytes);
+}
+
+fn serve_command() -> Result<(), String> {
+    let mut stdin = std::io::stdin().lock();
+    let mut stdout = std::io::stdout().lock();
+    loop {
+        // Stdin ending where a request would start is the end of the session.
+        let mut head = [0u8; LENGTH_BYTES];
+        match stdin.read_exact(&mut head) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(()),
+            Err(e) => return Err(e.to_string()),
+        }
+        let length = usize::try_from(u64::from_le_bytes(head)).map_err(|_| "a request is longer than this machine can hold".to_string())?;
+        let mut plan = vec![0u8; length];
+        stdin.read_exact(&mut plan).map_err(|e| format!("a request is cut off: {e}"))?;
+        let mut answer = Vec::new();
+        match run_plan(&plan) {
+            Ok(outputs) => {
+                push_frame(&mut answer, &[]);
+                answer.extend_from_slice(&outputs);
+            }
+            Err(message) => push_frame(&mut answer, message.as_bytes()),
+        }
+        let mut framed = Vec::with_capacity(LENGTH_BYTES + answer.len());
+        push_frame(&mut framed, &answer);
+        stdout.write_all(&framed).and_then(|()| stdout.flush()).map_err(|e| e.to_string())?;
+    }
+}
+
+// Run one plan; gives the output frames.
+fn run_plan(input: &[u8]) -> Result<Vec<u8>, String> {
+    let mut rest = input;
     let rule = Rule::decode(&text(frame(&mut rest, "the rule")?, "the rule")?)?;
     let header = text(frame(&mut rest, "the header")?, "the header")?;
     let take = match header.get("take") {
@@ -119,11 +154,9 @@ fn run_command() -> Result<(), String> {
     let outputs = Run::new(&rule, width::width(), inputs).run(&take)?;
     let mut out = Vec::new();
     for column in &rule.outputs {
-        let bytes = outputs[column].to_canonical(rule.columns[column]);
-        out.extend_from_slice(&(bytes.len() as u64).to_le_bytes());
-        out.extend_from_slice(&bytes);
+        push_frame(&mut out, &outputs[column].to_canonical(rule.columns[column]));
     }
-    std::io::stdout().write_all(&out).map_err(|e| e.to_string())
+    Ok(out)
 }
 
 #[cfg(test)]

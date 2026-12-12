@@ -7,16 +7,20 @@
 // cache makes a second build a no-op. A host without cargo and without a built binary lacks this backend: openNative
 // resolves to null.
 //
-// The wire format (both directions are frames: a little-endian u64 byte length, then that many bytes):
+// The wire format. A frame is a little-endian u64 byte length, then that many bytes.
 //   `uorx-lanes width`  prints {"vectorBytes", "source", "l1dBytes", "words"} as JSON on stdout.
-//   `uorx-lanes run`    stdin:  frame 1   the rule as ruleBytes(rule) (canonical JSON; BigInts as {"integer": "<decimal>"})
-//                               frame 2   canonical JSON {"lengths": {column: elements}, "take": T}
-//                               frames 3… each input column's canonical bytes, in rule.inputs order
-//                       stdout: one frame per output column's canonical bytes, in rule.outputs order
+//   `uorx-lanes serve`  runs plans until its stdin ends. Each request is one frame holding a plan:
+//                         frame 1   the rule as ruleBytes(rule) (canonical JSON; BigInts as {"integer": "<decimal>"})
+//                         frame 2   canonical JSON {"lengths": {column: elements}, "take": T}
+//                         frames 3… each input column's canonical bytes, in rule.inputs order
+//                       Each answer is one frame holding a frame of the error text (empty when the plan ran), then
+//                       one frame per output column's canonical bytes, in rule.outputs order.
 //   T is null (the host's own width), a strip size k, a list of sizes taken in turn (cycling, restarted per
 //   statement), or {"statements": [[sizes…], …]}: every statement's strips in full. A take function given to run()
 //   is asked ahead of time for every statement's strips and sent in that last form.
-// A failed run exits non-zero with its reason on stderr; run() rejects with that reason.
+// The backend keeps one `serve` child for its lifetime and sends it one request at a time, in the order run() was
+// called. A failed plan answers its reason and run() rejects with it; the child carries on. A child that dies fails
+// the request it was running, and the next request starts a new one. close() ends the child.
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -68,19 +72,96 @@ const frame = (bytes) => {
   return [head, bytes];
 };
 
-function unframe(bytes, count) {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+// The frames `bytes` holds, all of it.
+function unframe(bytes) {
   const frames = [];
-  let at = 0;
-  for (let i = 0; i < count; i++) {
-    if (at + LENGTH_BYTES > bytes.length) throw new Error("native: the output ends early");
-    const length = Number(view.getBigUint64(at, true));
-    at += LENGTH_BYTES;
-    frames.push(bytes.subarray(at, at + length));
-    at += length;
+  let rest = bytes;
+  while (rest.length) {
+    const cut = cutFrame(rest);
+    if (!cut) throw new Error("native: an answer ends inside a frame");
+    frames.push(cut.body);
+    rest = cut.rest;
   }
-  if (at !== bytes.length) throw new Error("native: the output has bytes after its last column");
   return frames;
+}
+
+// The first whole frame of `bytes` and what follows it, or null while it is not all there.
+function cutFrame(bytes) {
+  if (bytes.length < LENGTH_BYTES) return null;
+  const length = Number(new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getBigUint64(0, true));
+  if (bytes.length < LENGTH_BYTES + length) return null;
+  return { body: bytes.subarray(LENGTH_BYTES, LENGTH_BYTES + length), rest: bytes.subarray(LENGTH_BYTES + length) };
+}
+
+// A `uorx-lanes serve` child, started again when it has died: ask(request) sends one request and resolves to its
+// answer's bytes. Requests go one at a time, in order. The child holds the event loop open only while it is asked.
+function server(binary) {
+  let current = null;
+  let queue = Promise.resolve();
+  let closed = false;
+
+  const start = () => {
+    const child = spawn(binary, ["serve"], { stdio: ["pipe", "pipe", "pipe"] });
+    const state = { child, buffered: new Uint8Array(), stderr: [], waiting: null };
+    state.hold = (held) => {
+      for (const target of [child, child.stdin, child.stdout, child.stderr]) held ? target.ref() : target.unref();
+    };
+    child.stdout.on("data", (chunk) => {
+      state.buffered = state.buffered.length ? Buffer.concat([state.buffered, chunk]) : chunk;
+      const cut = cutFrame(state.buffered);
+      if (!cut || !state.waiting) return;
+      state.buffered = cut.rest;
+      const { resolve } = state.waiting;
+      state.waiting = null;
+      resolve(cut.body);
+    });
+    child.stderr.on("data", (chunk) => state.stderr.push(chunk));
+    child.stdin.on("error", () => {}); // a child that dies closes its stdin; its exit says why
+    state.exited = new Promise((resolve) => {
+      const end = (reason) => {
+        if (current === state) current = null;
+        state.waiting?.reject(new Error(`native: the backend process stopped: ${reason}`));
+        state.waiting = null;
+        resolve();
+      };
+      child.on("error", (error) => end(error.message));
+      child.on("close", (code, signal) => end(Buffer.concat(state.stderr).toString("utf8").trim() || `exit ${code ?? signal}`));
+    });
+    state.hold(false);
+    return state;
+  };
+
+  const send = (request) => {
+    current ??= start();
+    const state = current;
+    return new Promise((resolve, reject) => {
+      state.waiting = { resolve, reject };
+      state.hold(true);
+      state.child.stdin.write(Buffer.concat(frame(request)));
+    }).finally(() => state.hold(false));
+  };
+
+  return {
+    start() {
+      current ??= start();
+    },
+    ask(request) {
+      if (closed) return Promise.reject(new Error("native: the backend is closed"));
+      const answer = queue.then(() => send(request));
+      queue = answer.catch(() => {});
+      return answer;
+    },
+    async close() {
+      closed = true;
+      await queue;
+      const state = current;
+      current = null;
+      if (!state) return;
+      state.hold(true);
+      state.child.stdin.end();
+      await state.exited;
+    },
+  };
 }
 
 // The element count of every column, as the statements define them: an assign or scan has its `length.of`
@@ -107,7 +188,7 @@ function wireTake(take, rule, types, operands) {
 }
 
 /**
- * Open the native backend: { name, vectorBytes, source, take(n, type), run(rule, operands, { take }) }, or null
+ * Open the native backend: { name, vectorBytes, source, take(n, type), run(rule, operands, { take }), close() }, or null
  * when this host can neither build nor find the binary.
  */
 export async function openNative() {
@@ -116,6 +197,8 @@ export async function openNative() {
   const { code, stdout, stderr } = await execute(binary, ["width"]);
   if (code !== 0) throw new Error(`native: width query failed: ${stderr.trim()}`);
   const width = JSON.parse(new TextDecoder().decode(stdout));
+  const serving = server(binary);
+  serving.start();
   const { vectorBytes, source, words } = width;
 
   // An element is held in the smallest machine word its bytes fit, or in whole widest words above that.
@@ -149,15 +232,13 @@ export async function openNative() {
         lengths[column] = bytes.length / elementBytes(type);
       }
       const header = new TextEncoder().encode(canonicalJson({ lengths, take: wireTake(take, rule, types, operands) }));
-      const input = Buffer.concat([...frame(ruleBytes(rule)), ...frame(header), ...rule.inputs.flatMap(({ column }) => frame(operands.get(column)))]);
-      const result = await execute(binary, ["run"], input);
-      if (result.code !== 0) {
-        const reason = result.stderr.trim();
-        const prefix = "uorx-lanes: ";
-        throw new Error(`native: ${reason.startsWith(prefix) ? reason.slice(prefix.length) : reason}`);
-      }
-      const frames = unframe(result.stdout, rule.outputs.length);
-      return new Map(rule.outputs.map((column, i) => [column, frames[i]]));
+      const plan = Buffer.concat([...frame(ruleBytes(rule)), ...frame(header), ...rule.inputs.flatMap(({ column }) => frame(operands.get(column)))]);
+      const [error, ...outputs] = unframe(await serving.ask(plan));
+      if (error.length) throw new Error(`native: ${new TextDecoder().decode(error)}`);
+      if (outputs.length !== rule.outputs.length) throw new Error(`native: ${outputs.length} outputs answered for ${rule.outputs.length} columns`);
+      return new Map(rule.outputs.map((column, i) => [column, outputs[i]]));
     },
+    /** End the backend's process; a run after this rejects. */
+    close: () => serving.close(),
   };
 }
