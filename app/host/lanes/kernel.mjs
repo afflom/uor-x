@@ -9,7 +9,12 @@
 //   * cell algebra in a program: read, gather, select, pad, and the tree's combine (Run::combineCells);
 //   * `compileSweep`, one masked sweep of a kernel (Run::sweepAll with finishAll) as straight-line selects.
 // Nothing here runs anything: execute.mjs owns channels on the host and drives the backends.
-import { BITS_PER_BYTE, elementBits, elementBytes, OP1, OP2, TRUTHS } from "./rule.mjs";
+import { BYTE, Memory, placeStatics, wordFromBytes } from "./memory.mjs";
+import { BITS_PER_BYTE, elementBits, elementBytes } from "./rule.mjs";
+import {
+  BOOLEAN_TYPE, ONE, ZERO, add, and, binaryWord, bitcastWord, choose, convertWord, eq, fmaWord, isConstant, le, lt, minus, ne, not, num, or,
+  quotient, remainder, saturating, select, signedOf, times, unaryWord, unsigned, widthFor, widthOf, wrap,
+} from "./words.mjs";
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The model's constructors, in the order lanes/src/Rule.lex.tex declares them. A constructor's position is the number a
@@ -54,15 +59,23 @@ export class NotLowered extends Error {
 //   outcome, fault, v.*  the outcome of an outcome cell, or of a lane whose status is done
 //   index, block, top    the lane's fields of the same names
 //   status               STATUSES
-//   extra                the lane's stack and memory, an index into the channel's table of them (0: both empty)
+//   extra                the lane's memory, an index into the channel's table of memories (0: none)
 //   count, r<i>.*        how many registers the lane has, and register i (zero beyond count, so setAt's padding with
 //                        `word 0` is already in place)
 //   raising, x.*         whether the lane is unwinding, and the value it unwinds with
+//   depth, f<L>.*        how many frames the lane's stack holds, and frame L counted from the bottom: its registers
+//                        (f<L>.count, f<L>.r<i>.*), result, next, unwind (UNWINDS) and cleanup (the target of a
+//                        cleanup); the fields of a level at or past depth hold anything
 //   operation, reply, next, argCount, a<j>.*   a waiting lane's effect: the operation (an index into the channel's
 //                        table of operation names), the register its answer goes to, the block it resumes at, its
 //                        arguments
 
 export const SLOT_FIELDS = Object.freeze(["kind", "word", "allocation", "offset"]);
+// A frame's unwind (Rule::Unwind), in the model's order: a frame that continues the unwind is zero.
+export const UNWINDS = Object.freeze(["continue", "cleanup", "terminate", "unreachable"]);
+export const UNWIND = Object.fromEntries(UNWINDS.map((n) => [n, position(UNWINDS, n)]));
+/** Field `name` of the frame at `level` of a lane's stack (level 0 the bottom, depth - 1 the top). */
+export const frameField = (level, name) => `f${level}.${name}`;
 export const slotField = (slot, field) => `${slot}.${field}`;
 export const VALUE_SLOT = "v";
 export const RAISING_SLOT = "x";
@@ -70,87 +83,10 @@ export const registerSlot = (i) => `r${i}`;
 export const argumentSlot = (j) => `a${j}`;
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Terms: an IR expression with its type, and its value when the host already knows it. Every column a program makes is
-// an unsigned integer as wide as the widest value it can hold, so a word keeps its bits whatever op made it.
+// Terms (words.mjs): an IR expression with its type, and its value when the host already knows it.
 
-export const unsigned = (bits) => ({ integer: { bits, signed: false } });
-const BOOLEAN_TYPE = { boolean: {} };
-export const bitLength = (v) => {
-  let bits = 0;
-  for (let x = BigInt(v); x > 0n; x >>= 1n) bits += 1;
-  return bits;
-};
-/** The bits a column needs to hold every value up to `v` (at least one). */
-export const widthFor = (v) => Math.max(1, bitLength(v));
-export const widthOf = (term) => elementBits(term.type);
-
-export const num = (v) => {
-  const value = BigInt(v);
-  const type = unsigned(widthFor(value));
-  return { type, expr: { constant: { type, value } }, value };
-};
-export const ZERO = num(0);
-export const ONE = num(1);
-export const isConstant = (t) => t.value !== undefined;
-const sameTerm = (a, b) => (isConstant(a) && isConstant(b) ? a.value === b.value : Boolean(a.column) && a.column === b.column && Boolean(a.direct) && Boolean(b.direct));
+export * from "./words.mjs";
 const wider = (...terms) => unsigned(Math.max(...terms.map(widthOf)));
-const truth = (holds) => (holds ? ONE : ZERO);
-
-// Comparisons of unsigned words, as wide as the wider operand. Each gives a flag: 0 or 1.
-const compare = (op, decide) => (a, b) => {
-  if (isConstant(a) && isConstant(b)) return truth(decide(a.value, b.value));
-  const type = wider(a, b);
-  return { type: unsigned(1), expr: { binary: { op, type, left: a.expr, right: b.expr } } };
-};
-export const eq = compare("eq", (x, y) => x === y);
-export const ne = compare("ne", (x, y) => x !== y);
-export const lt = compare("lt", (x, y) => x < y);
-export const le = compare("le", (x, y) => x <= y);
-
-// Flags.
-export const and = (...flags) =>
-  flags.reduce((a, b) => {
-    if (isConstant(a)) return a.value === 0n ? ZERO : b;
-    if (isConstant(b)) return b.value === 0n ? ZERO : a;
-    return { type: unsigned(1), expr: { binary: { op: "and", type: unsigned(1), left: a.expr, right: b.expr } } };
-  });
-export const or = (...flags) =>
-  flags.reduce((a, b) => {
-    if (isConstant(a)) return a.value === 0n ? b : ONE;
-    if (isConstant(b)) return b.value === 0n ? a : ONE;
-    return { type: unsigned(1), expr: { binary: { op: "or", type: unsigned(1), left: a.expr, right: b.expr } } };
-  });
-export const not = (flag) => eq(flag, ZERO);
-
-/** `a` where `condition` is not zero, else `b`. */
-export const select = (condition, a, b) => {
-  if (isConstant(condition)) return condition.value !== 0n ? a : b;
-  if (sameTerm(a, b)) return a;
-  const type = wider(a, b);
-  return { type, expr: { ternary: { op: "select", type, a: condition.expr, b: a.expr, c: b.expr } } };
-};
-/** The first value whose condition holds, else `otherwise`: [[condition, value], ...]. */
-export const choose = (cases, otherwise) => cases.reduceRight((rest, [condition, value]) => select(condition, value, rest), otherwise);
-
-// Unsigned arithmetic wide enough never to wrap.
-export const add = (a, b) => {
-  if (isConstant(a) && isConstant(b)) return num(a.value + b.value);
-  if (isConstant(b) && b.value === 0n) return a;
-  const type = unsigned(Math.max(widthOf(a), widthOf(b)) + 1);
-  return { type, expr: { binary: { op: "add", type, left: a.expr, right: b.expr } } };
-};
-export const shiftRight = (a, by) => {
-  if (by === 0) return a;
-  if (isConstant(a)) return num(a.value >> BigInt(by));
-  const type = a.type;
-  return { type, expr: { binary: { op: "shr", type, left: a.expr, right: num(by).expr } } };
-};
-
-/** The element index of a program over `length` elements. */
-export const laneIndex = (length) => {
-  const type = unsigned(widthFor(Math.max(length - 1, 0)));
-  return { type, expr: { lane: { type } } };
-};
 
 // The rule language's types as the IR names them; `address` has no IR type (an op on it has no word result).
 export function irType(ty) {
@@ -165,27 +101,6 @@ export function irType(ty) {
       return null;
   }
   throw new Error(`not a Rule::Ty: ${ty.c}`);
-}
-
-/** An Op2 of the rule language on `ty`, as the IR runs it (Ops::wordBinary). Both words must fit `ty`. */
-export function op2(op, ty, a, b) {
-  if (!OP2.includes(op)) throw new Error(`no Op2 ${op}`);
-  const result = TRUTHS.includes(op) ? BOOLEAN_TYPE : ty;
-  return { type: unsigned(elementBits(result)), expr: { binary: { op, type: ty, left: a.expr, right: b.expr } } };
-}
-/** An Op1 on `ty` (Ops::wordUnary, Ops::convertWord); `target` for convert. */
-export function op1(op, ty, a, target) {
-  if (!OP1.includes(op)) throw new Error(`no Op1 ${op}`);
-  const result = target ?? ty;
-  return { type: unsigned(elementBits(result)), expr: { unary: target ? { op, type: ty, arg: a.expr, target } : { op, type: ty, arg: a.expr } } };
-}
-export function fma(ty, a, b, c) {
-  return { type: unsigned(elementBits(ty)), expr: { ternary: { op: "fma", type: ty, a: a.expr, b: b.expr, c: c.expr } } };
-}
-/** Refuse a word wider than the type an op reads it as: the model reads the whole number, a backend only its bits. */
-export function fitting(word, ty, what) {
-  if (widthOf(word) > elementBits(ty)) throw new NotLowered(`${what} reads a word of ${widthOf(word)} bits as a ${elementBits(ty)}-bit type`);
-  return word;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -250,7 +165,7 @@ export class Program {
     if (length === 0) return ZERO;
     // Without the backend's gather: a table with one candidate per element, selected by the index modulo the length.
     const reach = (1n << BigInt(widthOf(index))) - 1n;
-    const selector = reach < BigInt(length) ? index : op2("rem", index.type, index, num(length));
+    const selector = reach < BigInt(length) ? index : remainder(index, num(length));
     const candidates = Array.from({ length }, (_, j) => this.affine(term, 0, j).expr);
     return { type: term.type, expr: { table: { selector: selector.expr, candidates } } };
   }
@@ -367,7 +282,7 @@ export function combine(a, b, op, ty) {
   const word = (cell) => field(cell, slotField(VALUE_SLOT, "word"));
   const notWord = (cell) => ne(field(cell, slotField(VALUE_SLOT, "kind")), num(VALUE.word));
   const type = irType(ty);
-  const value = type ? outcomeCell(OUTCOME.ok, { value: wordSlot(op2(op, type, fitting(word(a), type, `a tree of ${op}`), fitting(word(b), type, `a tree of ${op}`))) }) : faultCell("notAWord");
+  const value = type ? outcomeCell(OUTCOME.ok, { value: wordSlot(binaryWord(op, type, word(a), word(b))) }) : faultCell("notAWord");
   const both = type ? selectCell(or(notWord(a), notWord(b)), faultCell("notAWord"), value) : value;
   return selectCell(aFails, a, selectCell(bFails, b, both));
 }
@@ -396,11 +311,6 @@ const operandOf = (o) => {
   }
   throw new Error(`not a Rule::Operand: ${o.c}`);
 };
-const byteCount = (bytes) => BigInt(listItems(bytes).length);
-const alignUp = (at, align) => (align === 0n ? at : ((at + align - 1n) / align) * align);
-// Lane::nullAddress and Lane::firstAddress.
-const NULL_ADDRESS = 0n;
-const FIRST_ADDRESS = NULL_ADDRESS + 1n;
 
 // Run::linkTerm: a terminator of a function whose blocks start at `base`, with its block targets made global and its
 // callees (function indices) replaced by their entry blocks (Run::offsetOf: past the last function gives `total`).
@@ -446,18 +356,18 @@ export function readKernel(kernel) {
     })),
   );
   const entry = kernel.fields.entry < BigInt(starts.length) ? starts[Number(kernel.fields.entry)] : total;
-  const statics = listItems(kernel.fields.statics ?? { c: "List.nil", a: [] });
-  let top = FIRST_ADDRESS;
-  for (const s of statics) top = alignUp(top, s.fields.align) + byteCount(s.fields.bytes);
-  return { blocks, entry, statics: statics.length, top, value: kernel };
+  // Lane::placeStatics from the first address; a new lane's top is past them.
+  const statics = placeStatics(listItems(kernel.fields.statics ?? { c: "List.nil", a: [] }));
+  return { blocks, entry, statics, top: statics.top, value: kernel };
 }
 
 // Statements and terminators lowered here; every other one refuses (NotLowered) when a kernel holds it.
-const LOWERED_STATEMENTS = ["unary", "binary", "ternary", "pick", "lookup", "caught"];
-const LOWERED_TERMINATORS = ["goto", "branch", "switch", "effect", "return", "raise", "resumeUnwind", "unreachable"];
-// The terminators whose meaning reads the lane's stack (Lane::leave, Lane::unwindFrames).
-const STACK_TERMINATORS = ["return", "raise", "resumeUnwind"];
-// Every lowered statement names the register it writes first.
+const LOWERED_STATEMENTS = ["unary", "binary", "ternary", "pick", "lookup", "caught", "allocate", "free", "advance", "address", "withAddress", "fromAddress", "load", "store", "copy", "fill", "compare"];
+// The statements on lane memory, and those of them that write no register.
+const MEMORY_STATEMENTS = ["allocate", "free", "advance", "address", "withAddress", "fromAddress", "load", "store", "copy", "fill", "compare"];
+const NO_DESTINATION = ["free", "store", "copy", "fill"];
+const LOWERED_TERMINATORS = ["goto", "branch", "switch", "call", "dispatch", "effect", "return", "raise", "resumeUnwind", "unreachable"];
+// Every other statement names the register it writes first.
 const DESTINATION = 0;
 
 /** Check that every construct of the kernel is lowered; gives the facts a sweep needs. */
@@ -465,25 +375,152 @@ export function kernelFacts(k) {
   let registers = 0;
   let args = 0;
   let replies = 0;
+  let calls = false;
+  let memory = false;
   const operations = [];
-  let stack = false;
   for (const block of k.blocks) {
     for (const s of block.statements) {
-      if (!LOWERED_STATEMENTS.includes(s.kind)) throw new NotLowered(`the statement ${s.kind} (memory)`);
-      const destination = Number(s.a[DESTINATION]);
-      registers = Math.max(registers, destination + 1);
+      if (!LOWERED_STATEMENTS.includes(s.kind)) throw new NotLowered(`the statement ${s.kind}`);
+      if (MEMORY_STATEMENTS.includes(s.kind)) memory = true;
+      if (!NO_DESTINATION.includes(s.kind)) registers = Math.max(registers, Number(s.a[DESTINATION]) + 1);
     }
     const t = block.terminator;
-    if (!LOWERED_TERMINATORS.includes(t.kind)) throw new NotLowered(`the terminator ${t.kind} (calls and frames)`);
-    if (STACK_TERMINATORS.includes(t.kind)) stack = true;
+    if (!LOWERED_TERMINATORS.includes(t.kind)) throw new NotLowered(`the terminator ${t.kind}`);
     if (t.kind === "effect") {
       const [operation, list, result] = t.a;
       if (!operations.includes(operation)) operations.push(operation);
       args = Math.max(args, listItems(list).length);
       replies = Math.max(replies, Number(result) + 1);
     }
+    if (t.kind === "call" || t.kind === "dispatch") {
+      // A call's arguments become the callee's registers, and its result a register of the caller.
+      const { list, result } = callParts(t);
+      calls = true;
+      registers = Math.max(registers, listItems(list).length, Number(result) + 1);
+    }
   }
-  return { registers, args, replies, operations, stack };
+  return { registers, args, replies, operations, calls, memory };
+}
+/** The parts of a call or dispatch terminator. */
+function callParts(t) {
+  if (t.kind === "call") {
+    const [entry, list, result, next, unwind] = t.a;
+    return { entry, list, result, next, unwind };
+  }
+  const [selector, candidates, list, result, next, unwind] = t.a;
+  return { selector, candidates, list, result, next, unwind };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Editing lanes in a program.
+
+/**
+ * The lane updates Lane and Run make, on the cell `lanes` (a Map field -> term, changed in place) in program `p` over
+ * `length` elements, each under a flag: `registers` registers and `frames` levels of stack are laid out.
+ */
+export function laneEditor(p, lanes, { length, registers, frames }) {
+  const get = (name) => field(lanes, name);
+  const put = (name, term) => {
+    const made = p.let(term, length);
+    if (isConstant(made) && made.value === 0n) lanes.delete(name);
+    else lanes.set(name, made);
+  };
+  const putSlot = (when, slot, value) => {
+    for (const f of SLOT_FIELDS) put(slotField(slot, f), select(when, field(value, f), get(slotField(slot, f))));
+  };
+  const never = (when) => isConstant(when) && when.value === 0n;
+  // A depth is at most `frames`, so it is kept as wide as that and never grows a column.
+  const depthAfter = (term) => wrap(term, widthFor(frames));
+
+  const faultIf = (when, code) => {
+    if (never(when)) return;
+    put("fault", select(when, code, get("fault")));
+    put("outcome", select(when, num(OUTCOME.faulted), get("outcome")));
+    put("status", select(when, num(STATUS.done), get("status")));
+  };
+  const finishIf = (when, outcome, slot) => {
+    if (never(when)) return;
+    putSlot(when, VALUE_SLOT, slot);
+    put("outcome", select(when, num(outcome), get("outcome")));
+    put("status", select(when, num(STATUS.done), get("status")));
+  };
+  // Lane::assign: setAt pads with words 0, which the zero registers past count already are.
+  const writeIf = (when, register, slot) => {
+    if (never(when)) return;
+    putSlot(when, registerSlot(register), slot);
+    const at = num(register);
+    put("count", select(and(when, le(get("count"), at)), add(at, ONE), get("count")));
+  };
+  /** The registers (count and slots, a Map like a cell's) of the frame at `level`, a term. */
+  const frameAt = (level, name) => choose(Array.from({ length: frames }, (_, L) => [eq(level, num(L)), get(frameField(L, name))]), ZERO);
+  const registerNames = ["count", ...Array.from({ length: registers }, (_, i) => SLOT_FIELDS.map((f) => slotField(registerSlot(i), f))).flat()];
+  /** Every register of the lane from the frame at `level` (all terms read before any is written). */
+  const restoreIf = (when, level) => {
+    const saved = registerNames.map((name) => [name, frameAt(level, name)]);
+    for (const [name, term] of saved) put(name, select(when, term, get(name)));
+  };
+
+  // Lane::enter: push the caller's registers, result, next and unwind; the callee's registers are the arguments.
+  // `call`: terms { entry, values (a slot per register, PAD past the arguments), count, result, next, unwind, cleanup }.
+  const enterIf = (when, call) => {
+    if (never(when)) return;
+    const depth = get("depth");
+    const pushed = [...registerNames.map((name) => [name, get(name)]), ...["result", "next", "unwind", "cleanup"].map((name) => [name, call[name]])];
+    for (let L = 0; L < frames; L += 1) {
+      const here = and(when, eq(depth, num(L)));
+      for (const [name, term] of pushed) put(frameField(L, name), select(here, term, get(frameField(L, name))));
+    }
+    for (let i = 0; i < registers; i += 1) putSlot(when, registerSlot(i), call.values[i] ?? PAD);
+    put("count", select(when, call.count, get("count")));
+    put("block", select(when, call.entry, get("block")));
+    put("depth", select(when, depthAfter(add(depth, ONE)), depth));
+  };
+  // Lane::leave: done with the value when the stack is empty; else pop the top frame and set its result register.
+  const leaveIf = (when, slot) => {
+    if (never(when)) return;
+    const depth = get("depth");
+    const empty = eq(depth, ZERO);
+    finishIf(and(when, empty), OUTCOME.ok, slot);
+    const pop = and(when, not(empty));
+    if (never(pop)) return;
+    const top = minus(depth, ONE);
+    const result = frameAt(top, "result");
+    const next = frameAt(top, "next");
+    restoreIf(pop, top);
+    for (let i = 0; i < registers; i += 1) putSlot(and(pop, eq(result, num(i))), registerSlot(i), slot);
+    put("count", select(and(pop, le(get("count"), result)), add(result, ONE), get("count")));
+    put("block", select(pop, next, get("block")));
+    put("depth", select(pop, top, depth));
+  };
+  // Lane::unwindFrames from the top of the stack: frames that continue are passed; the first other one decides.
+  const unwindIf = (when, slot) => {
+    if (never(when)) return;
+    const depth = get("depth");
+    let found = ZERO;
+    let level = ZERO;
+    for (let L = 0; L < frames; L += 1) {
+      const stops = and(lt(num(L), depth), ne(get(frameField(L, "unwind")), num(UNWIND.continue)));
+      level = select(stops, num(L), level);
+      found = or(found, stops);
+    }
+    const kind = frameAt(level, "unwind");
+    const target = frameAt(level, "cleanup");
+    const none = and(when, not(found));
+    const cleanup = and(when, found, eq(kind, num(UNWIND.cleanup)));
+    const ends = (name) => and(when, found, eq(kind, num(UNWIND[name])));
+    // No frame stops it: the lane ends raised, its stack empty, no longer unwinding.
+    finishIf(none, OUTCOME.raised, slot);
+    // A cleanup frame: back to that frame's registers at its target, the frames above it gone, unwinding with the value.
+    restoreIf(cleanup, level);
+    put("block", select(cleanup, target, get("block")));
+    putSlot(cleanup, RAISING_SLOT, slot);
+    put("depth", select(none, ZERO, select(cleanup, level, depth)));
+    put("raising", select(cleanup, ONE, select(when, ZERO, get("raising"))));
+    // terminate and unreachable fault the lane where it is.
+    faultIf(ends("terminate"), num(FAULT.terminated));
+    faultIf(ends("unreachable"), num(FAULT.unreachable));
+  };
+  return { get, put, putSlot, faultIf, finishIf, writeIf, enterIf, leaveIf, unwindIf };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -495,42 +532,22 @@ export function kernelFacts(k) {
  * terminator apply, under that mask, to the lanes that were at b, in block order, each update a select. A lane whose
  * block is past the last faults noBlock. Gives the new cell and the flag "this lane is still running".
  *
- * `context`: { length, channels (the rule's host channels, for pick), registers, operationIndex(name),
- * memoryFree (no statics and no lane memory: a pointer's address is then the fault noAllocation), stackFree (no lane
- * has a frame) }.
+ * `context`: { length, channels (the rule's host channels, for pick), registers, frames (the stack levels laid out:
+ * more than any lane's depth can reach in the sweep), operationIndex(name), memoryFree (no statics and no lane memory:
+ * a pointer's address is then the fault noAllocation) }.
  */
 export function compileSweep(p, k, cell, active, context) {
   const { length } = context;
   const lanes = new Map(cell);
-  const get = (name) => field(lanes, name);
-  const put = (name, term) => {
-    const made = p.let(term, length);
-    if (isConstant(made) && made.value === 0n) lanes.delete(name);
-    else lanes.set(name, made);
-  };
+  const { get, put, faultIf, finishIf, writeIf, enterIf, leaveIf, unwindIf } = laneEditor(p, lanes, context);
+  // A lane runs one block a sweep, so at most one of its terminators calls, returns or unwinds: each block adds its
+  // request here, and the stack is changed once for all of them after the last block.
+  const calls = [];
+  const leaves = [];
+  const unwinds = [];
   const running = () => eq(get("status"), num(STATUS.running));
   const on = p.let(and(active, isLane(lanes), running()), length);
   const at = get("block");
-
-  // Updates, each under a flag.
-  const faultIf = (when, code) => {
-    if (isConstant(when) && when.value === 0n) return;
-    put("fault", select(when, code, get("fault")));
-    put("outcome", select(when, num(OUTCOME.faulted), get("outcome")));
-    put("status", select(when, num(STATUS.done), get("status")));
-  };
-  const finishIf = (when, outcome, slot) => {
-    if (isConstant(when) && when.value === 0n) return;
-    for (const f of SLOT_FIELDS) put(slotField(VALUE_SLOT, f), select(when, field(slot, f), get(slotField(VALUE_SLOT, f))));
-    put("outcome", select(when, num(outcome), get("outcome")));
-    put("status", select(when, num(STATUS.done), get("status")));
-  };
-  const writeIf = (when, register, slot) => {
-    if (isConstant(when) && when.value === 0n) return;
-    for (const f of SLOT_FIELDS) put(slotField(registerSlot(register), f), select(when, field(slot, f), get(slotField(registerSlot(register), f))));
-    const at = num(register);
-    put("count", select(and(when, le(get("count"), at)), add(at, ONE), get("count")));
-  };
 
   // Operands (Lane::operand): { missing, slot }.
   const operand = (o) => {
@@ -557,12 +574,18 @@ export function compileSweep(p, k, cell, active, context) {
     const { missing, slot } = operand(o);
     return { failed: or(missing, not(kindIs(slot, "word"))), code: select(missing, num(FAULT.noRegister), num(FAULT.notAWord)), word: field(slot, "word"), slot, missing };
   };
-  // Lane::addressOf for a value that is not a word: a loose value's address; a pointer's needs memory.
-  const pointerAddress = (slot, what) => {
+  // The lanes' memory, when a lane can have any (memory.mjs); else every allocation index is absent.
+  const memory = context.memory ? new Memory(p, { n: length, ...context.memory, get }) : null;
+  const entry = (allocation) => (memory ? memory.entry(allocation) : { present: ZERO, isStatic: ZERO });
+  // Lane::addressOf for a value that is not a word: a loose value's address, a pointer's allocation base plus offset.
+  const pointerAddress = (slot) => {
     const pointer = kindIs(slot, "pointer");
-    if (!(isConstant(pointer) && pointer.value === 0n) && !context.memoryFree) throw new NotLowered(`${what}: the address of a pointer into memory`);
-    return { failed: pointer, code: num(FAULT.noAllocation), address: field(slot, "word") };
+    if (isConstant(pointer) && pointer.value === 0n) return { failed: ZERO, code: ZERO, address: field(slot, "word") };
+    const e = entry(field(slot, "allocation"));
+    return { failed: and(pointer, not(e.present)), code: num(FAULT.noAllocation), address: select(pointer, add(e.base ?? ZERO, field(slot, "offset")), field(slot, "word")) };
   };
+  // Lane::resolve: an address as a pointer into the allocation holding it, else as a loose address.
+  const resolve = (address) => (memory ? memory.resolve(address, VALUE) : new Map([["kind", num(VALUE.loose)], ["word", address]]));
 
   const lowerStatement = (s, live) => {
     const [destination] = s.a;
@@ -579,25 +602,19 @@ export function compileSweep(p, k, cell, active, context) {
         let word;
         let wordFault = null;
         if (toAddress) {
-          // Lane::resolve: with no statics and no memory, every address is loose.
-          if (!context.memoryFree && !(isConstant(isWord) && isWord.value === 0n)) throw new NotLowered("resolving an address into memory");
-          word = new Map([["kind", num(VALUE.loose)], ["word", field(slot, "word")]]);
+          word = isConstant(isWord) && isWord.value === 0n ? PAD : resolve(field(slot, "word"));
         } else {
           const ty = irType(tyValue);
           const x = field(slot, "word");
           if (op === "bitcast") {
             // Ops::unaryWord: bitcast keeps the bits that fit the target; the source type is not read.
-            const bits = elementBits(irType(target));
-            word = wordSlot(widthOf(x) <= bits ? x : op1("convert", unsigned(widthOf(x)), x, unsigned(bits)));
+            word = wordSlot(bitcastWord(irType(target), x));
           } else if (!ty || (op === "convert" && !irType(target))) {
             wordFault = num(FAULT.notAWord);
             word = PAD;
           } else {
-            if (op === "swapBytes" && elementBits(ty) % BITS_PER_BYTE !== 0) {
-              throw new NotLowered("swapBytes on a type that is not whole bytes");
-            }
-            const fitted = isConstant(isWord) && isWord.value === 0n ? x : fitting(x, ty, `the unary ${op}`);
-            word = wordSlot(op === "convert" ? op1(op, ty, fitted, irType(target)) : op1(op, ty, fitted));
+            const never = isConstant(isWord) && isWord.value === 0n;
+            word = never ? PAD : wordSlot(op === "convert" ? convertWord(ty, irType(target), x) : unaryWord(op, ty, x));
           }
         }
         // A pointer or a loose address (Lane::pointerUnary).
@@ -610,9 +627,8 @@ export function compileSweep(p, k, cell, active, context) {
             pointerValue = slot;
             pointerFails = ZERO;
           } else if (kind === "integer") {
-            const { failed, code, address } = pointerAddress(slot, `${op} of a pointer`);
-            const bits = Number(target.a[0]);
-            pointerValue = wordSlot(widthOf(address) <= bits ? address : op1("convert", unsigned(widthOf(address)), address, unsigned(bits)));
+            const { failed, code, address } = pointerAddress(slot);
+            pointerValue = wordSlot(wrap(address, Number(target.a[0])));
             pointerFails = failed;
             pointerFault = code;
           }
@@ -634,14 +650,14 @@ export function compileSweep(p, k, cell, active, context) {
         const wordCase = {
           fails: or(B.failed, ty ? ZERO : ONE),
           code: select(B.failed, B.code, num(FAULT.notAWord)),
-          value: ty && !(isConstant(aWord) && aWord.value === 0n) && !(isConstant(B.failed) && B.failed.value !== 0n) ? wordSlot(op2(op, ty, fitting(A.word, ty, `the binary ${op}`), fitting(B.word, ty, `the binary ${op}`))) : PAD,
+          value: ty && !(isConstant(aWord) && aWord.value === 0n) && !(isConstant(B.failed) && B.failed.value !== 0n) ? wordSlot(binaryWord(op, ty, A.word, B.word)) : PAD,
         };
         // The first operand is not a word: only eq and ne compare addresses (Lane::sameAddress).
         let otherCase = { fails: ONE, code: select(A.missing, num(FAULT.noRegister), select(B.missing, num(FAULT.noRegister), num(FAULT.notAWord))), value: PAD };
         if ((op === "eq" || op === "ne") && !(isConstant(aWord) && aWord.value !== 0n)) {
-          const left = pointerAddress(A.slot, `${op} of pointers`);
+          const left = pointerAddress(A.slot);
           const rightIsWord = kindIs(B.slot, "word");
-          const right = isConstant(rightIsWord) && rightIsWord.value !== 0n ? { failed: ZERO, code: ZERO, address: ZERO } : pointerAddress(B.slot, `${op} of pointers`);
+          const right = isConstant(rightIsWord) && rightIsWord.value !== 0n ? { failed: ZERO, code: ZERO, address: ZERO } : pointerAddress(B.slot);
           const same = eq(left.address, right.address);
           otherCase = {
             fails: or(A.missing, B.missing, left.failed, rightIsWord, right.failed),
@@ -673,7 +689,7 @@ export function compileSweep(p, k, cell, active, context) {
         const fails = or(A.failed, B.failed, C.failed, ty ? ZERO : ONE);
         const code = choose([[A.failed, A.code], [B.failed, B.code], [C.failed, C.code]], num(FAULT.notAWord));
         faultIf(and(live, fails), code);
-        if (ty) writeIf(and(live, not(fails)), dst, wordSlot(fma(ty, ...[A, B, C].map((x) => fitting(x.word, ty, "fma")))));
+        if (ty) writeIf(and(live, not(fails)), dst, wordSlot(fmaWord(ty, A.word, B.word, C.word)));
         return;
       }
       case "pick": {
@@ -709,6 +725,19 @@ export function compileSweep(p, k, cell, active, context) {
         writeIf(and(live, not(I.failed)), dst, slot);
         return;
       }
+      case "allocate":
+      case "free":
+      case "advance":
+      case "address":
+      case "withAddress":
+      case "fromAddress":
+      case "load":
+      case "store":
+      case "copy":
+      case "fill":
+      case "compare":
+        lowerMemory(s, live, dst);
+        return;
       case "caught": {
         // Lane::caughtStep.
         const unwinding = ne(get("raising"), ZERO);
@@ -720,6 +749,232 @@ export function compileSweep(p, k, cell, active, context) {
       }
     }
     throw new NotLowered(`the statement ${s.kind}`);
+  };
+
+  // Memory statements (Lane's allocateStep ... compareStep). Each check in the model's order: a fault is the first
+  // check that fails, so each later one is under "every earlier one held".
+  const checks = (live, list) => {
+    let ok = live;
+    for (const [failed, code] of list) {
+      faultIf(and(ok, failed), code);
+      ok = and(ok, not(failed));
+    }
+    return ok;
+  };
+  // Lane::pointerOperand: { failed, code, allocation, offset }.
+  const pointerOperand = (o) => {
+    const { missing, slot } = operand(operandOf(o));
+    const kind = field(slot, "kind");
+    return {
+      failed: or(missing, ne(kind, num(VALUE.pointer))),
+      code: choose([[missing, num(FAULT.noRegister)], [eq(kind, num(VALUE.word)), num(FAULT.notAPointer)]], num(FAULT.noAllocation)),
+      allocation: field(slot, "allocation"),
+      offset: field(slot, "offset"),
+    };
+  };
+  const pointerSlot = (allocation, offset) => new Map([["kind", num(VALUE.pointer)], ["allocation", allocation], ["offset", offset]]);
+  const looseSlot = (address) => new Map([["kind", num(VALUE.loose)], ["word", address]]);
+  const MEMORY_FAULTS = { freed: num(FAULT.freed), noAllocation: num(FAULT.noAllocation), readOnly: num(FAULT.readOnly) };
+  // Lane::readAt's checks: the allocation is reachable and holds `count` bytes from `offset`.
+  const readable = (e, offset, count) => {
+    const r = memory.reachable(e, MEMORY_FAULTS);
+    return [[r.failed, r.code], [memory.outside(e, offset, count), num(FAULT.outOfBounds)]];
+  };
+  // Lane::writeAt's checks.
+  const writable = (e, offset, count) => {
+    const w = memory.writable(e, MEMORY_FAULTS);
+    return [[w.failed, w.code], [memory.outside(e, offset, count), num(FAULT.outOfBounds)]];
+  };
+  // The fault a byte that is not plain gives when read as part of a word (Lane::wordOf, orderBytes).
+  const notPlainCode = (byte) => select(eq(byte.kind, num(BYTE.uninit)), num(FAULT.uninitialized), num(FAULT.exposedAddress));
+  const isPlain = (byte) => eq(byte.kind, num(BYTE.plain));
+  // Ops::bitsOf.
+  const bitsOf = (tyValue) => (ctorName(tyValue.c) === "address" ? Number(tyValue.a[0]) * BITS_PER_BYTE : elementBits(irType(tyValue)));
+  const bytesFor = (bits) => Math.ceil(bits / BITS_PER_BYTE);
+
+  const lowerMemory = (s, live, dst) => {
+    switch (s.kind) {
+      case "allocate": {
+        // Lane::allocateStep: a new allocation of uninitialized bytes at the top, aligned up.
+        const [, size, align] = s.a;
+        const S = wordOperand(operandOf(size));
+        const A = wordOperand(operandOf(align));
+        const go = checks(live, [[S.failed, S.code], [A.failed, A.code]]);
+        const [top, used, allocs] = ["top", "used", "allocs"].map(get);
+        const base = select(eq(A.word, ZERO), top, times(quotient(add(top, saturating(A.word, ONE)), A.word), A.word));
+        memory.setSlot(go, allocs, { base, size: S.word, live: ONE, start: used });
+        writeIf(go, dst, pointerSlot(add(num(memory.statics.count), allocs), ZERO));
+        put("top", select(go, add(base, S.word), top));
+        put("used", select(go, add(used, S.word), used));
+        put("allocs", select(go, add(allocs, ONE), allocs));
+        return;
+      }
+      case "free": {
+        // Lane::freeStep: only at offset 0, and not a static; the allocation keeps its base and loses its bytes.
+        const P = pointerOperand(s.a[0]);
+        const e = entry(P.allocation);
+        const w = memory.writable(e, MEMORY_FAULTS);
+        const go = checks(live, [[P.failed, P.code], [ne(P.offset, ZERO), num(FAULT.outOfBounds)], [w.failed, w.code]]);
+        memory.setSlot(go, e.slot, { live: ZERO, size: ZERO });
+        return;
+      }
+      case "advance": {
+        // Lane::advanceStep: a pointer or loose address moved by a signed step.
+        const [, base, tyValue, delta] = s.a;
+        const { missing, slot } = operand(operandOf(base));
+        const D = wordOperand(operandOf(delta));
+        const integer = ctorName(tyValue.c) === "integer";
+        const kind = field(slot, "kind");
+        const step = integer ? signedOf(Number(tyValue.a[0]), tyValue.a[1], D.word) : { negative: ZERO, magnitude: ZERO };
+        const pointer = eq(kind, num(VALUE.pointer));
+        const offset = field(slot, "offset");
+        const address = field(slot, "word");
+        const go = checks(live, [
+          [missing, num(FAULT.noRegister)],
+          [D.failed, D.code],
+          [integer ? ZERO : ONE, num(FAULT.notAWord)],
+          [eq(kind, num(VALUE.word)), num(FAULT.notAPointer)],
+          [and(pointer, step.negative, lt(offset, step.magnitude)), num(FAULT.outOfBounds)],
+        ]);
+        const moved = (from) => select(step.negative, saturating(from, step.magnitude), add(from, step.magnitude));
+        writeIf(go, dst, selectSlot(pointer, pointerSlot(field(slot, "allocation"), moved(offset)), looseSlot(moved(address))));
+        return;
+      }
+      case "address": {
+        // Lane::addressStep.
+        const { missing, slot } = operand(operandOf(s.a[1]));
+        const A = pointerAddress(slot);
+        const go = checks(live, [[missing, num(FAULT.noRegister)], [kindIs(slot, "word"), num(FAULT.notAPointer)], [A.failed, A.code]]);
+        writeIf(go, dst, wordSlot(A.address));
+        return;
+      }
+      case "withAddress": {
+        // Lane::withAddressStep: the same allocation at another address when it is not below the allocation's base.
+        const [, given, address] = s.a;
+        const { missing, slot } = operand(operandOf(given));
+        const T = wordOperand(operandOf(address));
+        const A = pointerAddress(slot);
+        const go = checks(live, [[missing, num(FAULT.noRegister)], [T.failed, T.code], [kindIs(slot, "word"), num(FAULT.notAPointer)], [A.failed, A.code]]);
+        const base = saturating(A.address, field(slot, "offset"));
+        const inside = and(kindIs(slot, "pointer"), le(base, T.word));
+        writeIf(go, dst, selectSlot(inside, pointerSlot(field(slot, "allocation"), saturating(T.word, base)), looseSlot(T.word)));
+        return;
+      }
+      case "fromAddress": {
+        const T = wordOperand(operandOf(s.a[1]));
+        const go = checks(live, [[T.failed, T.code]]);
+        writeIf(go, dst, resolve(T.word));
+        return;
+      }
+      case "load": {
+        // Lane::loadStep: read bytesFor(bitsOf ty) bytes, then decode them (Lane::decodeValue).
+        const [, tyValue, address] = s.a;
+        const P = pointerOperand(address);
+        const e = entry(P.allocation);
+        const count = bytesFor(bitsOf(tyValue));
+        const bytes = Array.from({ length: count }, (_, j) => memory.byteAt(e, P.offset, num(j)));
+        const word = wordFromBytes(bytes);
+        const firstNotPlain = choose(bytes.map((b) => [not(isPlain(b)), notPlainCode(b)]), ZERO);
+        const anyNotPlain = or(ZERO, ...bytes.map((b) => not(isPlain(b))));
+        let decoded;
+        let decodeChecks;
+        if (ctorName(tyValue.c) !== "address") {
+          decoded = wordSlot(word);
+          decodeChecks = [[anyNotPlain, firstNotPlain]];
+        } else if (count === 0) {
+          decoded = PAD;
+          decodeChecks = [[ONE, num(FAULT.notAPointer)]];
+        } else {
+          // A plain first byte reads a loose address; a piece reads the pointer every byte is a piece of, in order.
+          const [opening] = bytes;
+          const pieces = and(...bytes.map((b, j) => and(eq(b.kind, num(BYTE.piece)), eq(b.allocation, opening.allocation), eq(b.offset, opening.offset), eq(b.value, num(j)))));
+          const piece = eq(opening.kind, num(BYTE.piece));
+          decoded = selectSlot(piece, pointerSlot(opening.allocation, opening.offset), looseSlot(word));
+          decodeChecks = [
+            [eq(opening.kind, num(BYTE.uninit)), num(FAULT.uninitialized)],
+            [and(piece, not(pieces)), num(FAULT.notAPointer)],
+            [and(not(piece), anyNotPlain), firstNotPlain],
+          ];
+        }
+        const go = checks(live, [[P.failed, P.code], ...readable(e, P.offset, num(count)), ...decodeChecks]);
+        writeIf(go, dst, decoded);
+        return;
+      }
+      case "store": {
+        // Lane::storeStep: encode the value (Lane::encodeValue), then write it.
+        const [tyValue, address, given] = s.a;
+        const P = pointerOperand(address);
+        const { missing, slot } = operand(operandOf(given));
+        const kind = field(slot, "kind");
+        const toAddress = ctorName(tyValue.c) === "address";
+        const count = toAddress ? Number(tyValue.a[0]) : bytesFor(bitsOf(tyValue));
+        // A word encodes as a word's bytes; an address type takes a loose address's bytes or a pointer's pieces.
+        const encodes = toAddress ? ne(kind, num(VALUE.word)) : eq(kind, num(VALUE.word));
+        const e = entry(P.allocation);
+        const go = checks(live, [[P.failed, P.code], [missing, num(FAULT.noRegister)], [not(encodes), num(FAULT.notAWord)], ...writable(e, P.offset, num(count))]);
+        const pointer = eq(kind, num(VALUE.pointer));
+        memory.write(go, e, P.offset, num(count), (j, fromLane) => {
+          const plain = Memory.plainByte(fromLane(field(slot, "word")), j);
+          if (!toAddress) return plain;
+          const isPiece = fromLane(pointer);
+          return {
+            kind: select(isPiece, num(BYTE.piece), num(BYTE.plain)),
+            value: select(isPiece, j, plain.value),
+            allocation: select(isPiece, fromLane(field(slot, "allocation")), ZERO),
+            offset: select(isPiece, fromLane(field(slot, "offset")), ZERO),
+          };
+        });
+        return;
+      }
+      case "copy": {
+        // Lane::copyStep: read `count` bytes from the source, then write them at the target.
+        const [target, source, countOperand] = s.a;
+        const T = pointerOperand(target);
+        const S = pointerOperand(source);
+        const N = wordOperand(operandOf(countOperand));
+        const from = entry(S.allocation);
+        const into = entry(T.allocation);
+        const go = checks(live, [[T.failed, T.code], [S.failed, S.code], [N.failed, N.code], ...readable(from, S.offset, N.word), ...writable(into, T.offset, N.word)]);
+        memory.write(go, into, T.offset, N.word, (j, fromLane) => memory.byteOnGrid(from, S.offset, j, fromLane));
+        return;
+      }
+      case "fill": {
+        // Lane::fillStep: `count` copies of the byte's low eight bits.
+        const [target, byte, countOperand] = s.a;
+        const T = pointerOperand(target);
+        const B = wordOperand(operandOf(byte));
+        const N = wordOperand(operandOf(countOperand));
+        const into = entry(T.allocation);
+        const go = checks(live, [[T.failed, T.code], [B.failed, B.code], [N.failed, N.code], ...writable(into, T.offset, N.word)]);
+        memory.write(go, into, T.offset, N.word, (j, fromLane) => ({ kind: num(BYTE.plain), value: wrap(fromLane(B.word), BITS_PER_BYTE) }));
+        return;
+      }
+      case "compare": {
+        // Lane::compareStep: the first of `count` byte pairs that are not equal plain bytes decides (orderBytes).
+        const [, tyValue, a, b, countOperand] = s.a;
+        const L = pointerOperand(a);
+        const R = pointerOperand(b);
+        const N = wordOperand(operandOf(countOperand));
+        const left = entry(L.allocation);
+        const right = entry(R.allocation);
+        const first = memory.firstDifference(left, L.offset, right, R.offset, N.word);
+        const differs = lt(first, N.word);
+        const x = memory.byteAt(left, L.offset, first);
+        const y = memory.byteAt(right, R.offset, first);
+        const go = checks(live, [
+          [L.failed, L.code],
+          [R.failed, R.code],
+          [N.failed, N.code],
+          ...readable(left, L.offset, N.word),
+          ...readable(right, R.offset, N.word),
+          [and(differs, not(isPlain(x))), notPlainCode(x)],
+          [and(differs, not(isPlain(y))), notPlainCode(y)],
+        ]);
+        const order = select(differs, select(lt(x.value, y.value), num((1n << BigInt(bitsOf(tyValue))) - 1n), ONE), ZERO);
+        writeIf(go, dst, wordSlot(order));
+        return;
+      }
+    }
   };
 
   const lowerTerminator = (t, live) => {
@@ -762,24 +1017,49 @@ export function compileSweep(p, k, cell, active, context) {
         });
         return;
       }
+      case "call":
+      case "dispatch": {
+        const { selector, candidates, list, result, next, unwind } = callParts(t);
+        const values = listItems(list).map((o) => operand(operandOf(o)));
+        let go = live;
+        let entry;
+        if (t.kind === "call") entry = num(t.a[0]);
+        else {
+          // The selector names a candidate entry block (Lane's candidateAt): past the last is noCandidate.
+          const S = wordOperand(operandOf(selector));
+          const entries = candidates;
+          const inRange = lt(S.word, num(entries.length));
+          faultIf(and(live, S.failed), S.code);
+          faultIf(and(live, not(S.failed), not(inRange)), num(FAULT.noCandidate));
+          entry = choose(entries.map((target, j) => [eq(S.word, num(j)), num(target)]), ZERO);
+          go = and(live, not(S.failed), inRange);
+        }
+        const missing = or(ZERO, ...values.map((v) => v.missing));
+        faultIf(and(go, missing), num(FAULT.noRegister));
+        const kind = ctorName(unwind.c);
+        calls.push([and(go, not(missing)), {
+          entry,
+          values: values.map((v) => v.slot),
+          count: num(values.length),
+          result: num(result),
+          next: num(next),
+          unwind: num(UNWIND[kind]),
+          cleanup: kind === "cleanup" ? num(unwind.a[0]) : ZERO,
+        }]);
+        return;
+      }
       case "return":
       case "raise": {
-        if (!context.stackFree) throw new NotLowered(`${t.kind} from a lane with frames`);
         const { missing, slot } = operand(operandOf(t.a[0]));
         faultIf(and(live, missing), num(FAULT.noRegister));
         const when = and(live, not(missing));
-        finishIf(when, t.kind === "return" ? OUTCOME.ok : OUTCOME.raised, slot);
-        // Lane::unwindFrames with no frames: the lane is no longer unwinding.
-        if (t.kind === "raise") put("raising", select(when, ZERO, get("raising")));
+        (t.kind === "return" ? leaves : unwinds).push([when, slot]);
         return;
       }
       case "resumeUnwind": {
-        if (!context.stackFree) throw new NotLowered("resumeUnwind from a lane with frames");
         const unwinding = ne(get("raising"), ZERO);
         faultIf(and(live, not(unwinding)), num(FAULT.notUnwinding));
-        const when = and(live, unwinding);
-        finishIf(when, OUTCOME.raised, slotOf(lanes, RAISING_SLOT));
-        put("raising", select(when, ZERO, get("raising")));
+        unwinds.push([and(live, unwinding), slotOf(lanes, RAISING_SLOT)]);
         return;
       }
       case "unreachable":
@@ -795,9 +1075,20 @@ export function compileSweep(p, k, cell, active, context) {
     for (const s of block.statements) lowerStatement(s, p.let(and(here, running()), length));
     lowerTerminator(block.terminator, p.let(and(here, running()), length));
   });
+  // The requests, each lane's own chosen by the flag it holds.
+  const anyOf = (requests) => or(ZERO, ...requests.map(([when]) => when));
+  const slotFrom = (requests) => new Map(SLOT_FIELDS.map((f) => [f, choose(requests.map(([when, slot]) => [when, field(slot, f)]), ZERO)]));
+  const termFrom = (pick) => choose(calls.map(([when, call]) => [when, pick(call)]), ZERO);
+  if (calls.length > 0) {
+    const values = Array.from({ length: context.registers }, (_, i) => slotFrom(calls.map(([when, call]) => [when, call.values[i] ?? PAD])));
+    const call = { values, ...Object.fromEntries(["entry", "count", "result", "next", "unwind", "cleanup"].map((name) => [name, termFrom((c) => c[name])])) };
+    enterIf(p.let(anyOf(calls), length), call);
+  }
+  if (leaves.length > 0) leaveIf(p.let(anyOf(leaves), length), slotFrom(leaves));
+  if (unwinds.length > 0) unwindIf(p.let(anyOf(unwinds), length), slotFrom(unwinds));
   // Run::finishOne: a running lane whose block is past the last faults noBlock.
   faultIf(and(on, le(num(k.blocks.length), at)), num(FAULT.noBlock));
-  return { cell: lanes, running: and(active, isLane(lanes), running()) };
+  return { cell: lanes, running: and(active, isLane(lanes), running()), memory };
 }
 
 /** A value slot chosen field by field. */

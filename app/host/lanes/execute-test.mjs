@@ -1,15 +1,18 @@
 #!/usr/bin/env node
 // Tests for the host executor (execute.mjs): hand-built rules covering every constructor of the rule language, and
-// kernels with branches, switches, raises, faults and effects (waiting lanes answered by resume). Each rule runs on
-// every backend this host has (wasm simd128, native) at takes 1, 2, 3, 7 and the backend's default; every run must
-// give the same value, and that value must be the reference's, `Run::run 0` on the model (reference.mjs), when the
-// reference can be opened. A rule that needs what is not lowered yet must refuse with NotLowered.
+// kernels with branches, switches, calls through frames, raises and unwinding, faults, effects (waiting lanes answered
+// by resume), lane memory with every memory fault, and every word op on words wider than their type. Each rule runs on
+// every backend this host has (native, wasm simd128, webgpu) at takes 1, 2, 3, 7 and the backend's default; every run
+// must give the same value, and that value must be the reference's, `Run::run 0` on the model (reference.mjs), when
+// the reference can be opened.
 //
-//   LEXLEAN=... node app/host/lanes/execute-test.mjs      (the reference needs the LexLean binary; see reference.mjs)
+//   LEXLEAN=... node app/host/lanes/execute-test.mjs [part]   (the reference needs the LexLean binary; see
+//   reference.mjs; `part` runs only the cases whose name holds it; BACKENDS=native,webgpu picks backends)
 import { canonicalJson } from "prism-code";
-import { execute, NotLowered } from "./execute.mjs";
+import { execute } from "./execute.mjs";
 import { openReference } from "./reference.mjs";
 import { ctor, items, list, nat, record, toJson } from "./value.mjs";
+import { CONVERSIONS, OP1, OP2 } from "./rule.mjs";
 import { closeBackends, openBackends } from "./width.mjs";
 
 // Values, constructors named as the lanes snapshot names them.
@@ -51,10 +54,24 @@ const pick = (to, channel, index) => ctor("Rule::Stmt.pick", nat(to), nat(channe
 const lookup = (to, table, index) => ctor("Rule::Stmt.lookup", nat(to), list(table), index);
 const caught = (to) => ctor("Rule::Stmt.caught", nat(to));
 const allocate = (to, size, align) => ctor("Rule::Stmt.allocate", nat(to), size, align);
+const free = (at) => ctor("Rule::Stmt.free", at);
+const advance = (to, base, ty, delta) => ctor("Rule::Stmt.advance", nat(to), base, ty, delta);
+const addressOf = (to, given) => ctor("Rule::Stmt.address", nat(to), given);
+const withAddress = (to, given, at) => ctor("Rule::Stmt.withAddress", nat(to), given, at);
+const fromAddress = (to, at) => ctor("Rule::Stmt.fromAddress", nat(to), at);
+const load = (to, ty, at) => ctor("Rule::Stmt.load", nat(to), ty, at);
+const store = (ty, at, given) => ctor("Rule::Stmt.store", ty, at, given);
+const copy = (target, source, count) => ctor("Rule::Stmt.copy", target, source, count);
+const fill = (target, byte, count) => ctor("Rule::Stmt.fill", target, byte, count);
+const compare = (to, ty, a, b, count) => ctor("Rule::Stmt.compare", nat(to), ty, a, b, count);
+const plainByte = (v) => ctor("Rule::Byte.plain", nat(v));
+const pieceByte = (a, o, part) => ctor("Rule::Byte.piece", nat(a), nat(o), nat(part));
+const UNINIT = ctor("Rule::Byte.uninit");
+const staticOf = (align, bytes) => record({ align: nat(align), bytes: list(bytes) });
 const block = (statements, terminator) => record({ statements: list(statements), terminator });
 // A kernel of functions (each a list of blocks, block 0 its entry), entered at function `entry`; `kernel` is one function.
-const kernelOf = (functions, entry = 0) => record({ functions: list(functions.map((blocks) => record({ blocks: list(blocks) }))), entry: nat(entry), statics: list([]) });
-const kernel = (blocks) => kernelOf([blocks]);
+const kernelOf = (functions, entry = 0, statics = []) => record({ functions: list(functions.map((blocks) => record({ blocks: list(blocks) }))), entry: nat(entry), statics: list(statics) });
+const kernel = (blocks, statics = []) => kernelOf([blocks], 0, statics);
 const goto = (target) => ctor("Rule::Term.goto", nat(target));
 const branch = (condition, yes, no) => ctor("Rule::Term.branch", condition, nat(yes), nat(no));
 const arm = (value, target) => record({ value: nat(value), target: nat(target) });
@@ -64,12 +81,18 @@ const ret = (given) => ctor("Rule::Term.return", given);
 const raise = (given) => ctor("Rule::Term.raise", given);
 const resumeUnwind = ctor("Rule::Term.resumeUnwind");
 const unreachable = ctor("Rule::Term.unreachable");
-const call = (callee, args, result, next) => ctor("Rule::Term.call", nat(callee), list(args), nat(result), nat(next), ctor("Rule::Unwind.continue"));
+const CONTINUE = ctor("Rule::Unwind.continue");
+const cleanup = (target) => ctor("Rule::Unwind.cleanup", nat(target));
+const TERMINATE = ctor("Rule::Unwind.terminate");
+const UNREACHABLE = ctor("Rule::Unwind.unreachable");
+const call = (callee, args, result, next, unwind = CONTINUE) => ctor("Rule::Term.call", nat(callee), list(args), nat(result), nat(next), unwind);
+const dispatch = (selector, callees, args, result, next, unwind = CONTINUE) => ctor("Rule::Term.dispatch", selector, nats(callees), list(args), nat(result), nat(next), unwind);
+const frame = (registers, result, next, unwind = CONTINUE) => record({ registers: list(registers), result: nat(result), next: nat(next), unwind });
 const affine = (scale, shift) => ctor("Rule::IndexMap.affine", nat(scale), nat(shift));
 const gather = (from) => ctor("Rule::IndexMap.gather", nat(from));
 // Lane states, for channels that hold lanes already.
-const state = ({ index = 0, block: at = 0, registers = [], top = 1, raising = null, status = ctor("Rule::Status.running") }) =>
-  ctor("Rule::Cell.lane", record({ index: nat(index), block: nat(at), registers: list(registers), stack: list([]), memory: list([]), top: nat(top), raising: raising ? ctor("Option.some", raising) : ctor("Option.none"), status }));
+const state = ({ index = 0, block: at = 0, registers = [], stack = [], top = 1, raising = null, status = ctor("Rule::Status.running") }) =>
+  ctor("Rule::Cell.lane", record({ index: nat(index), block: nat(at), registers: list(registers), stack: list(stack), memory: list([]), top: nat(top), raising: raising ? ctor("Option.some", raising) : ctor("Option.none"), status }));
 const waiting = (operation, args, result, next) => ctor("Rule::Status.waiting", operation, list(args), nat(result), nat(next));
 const done = (outcome) => ctor("Rule::Status.done", outcome);
 
@@ -126,7 +149,166 @@ const mixed = list([ok(3), raised(9), ok(5), faulted("noChannel"), ok(250), okVa
 const withLaneFirst = list([state({ registers: [word(1)] }), ok(2), ok(3), raised(4), ok(5)]);
 const tagged = list([ok(0), ok(1), raised(2), ok(0), okValue(loose(3)), ok(4), ok(0), faulted("unreachable")]);
 
+// Every word op on one type, on words in range and past it: a register holds a whole number, so an op can read a word
+// wider than its type, and the model computes on the whole number. Lane i runs statement i mod the statement count
+// (channel 0 names its block), on a = values[i / count] and b = values[i / count + i], so every op meets every a.
+const BINARY64 = { exponent: 11, fraction: 52 };
+const float64 = ctor("Rule::Ty.float", nat(BINARY64.exponent), nat(BINARY64.fraction));
+const TARGETS = [unsigned(8), signed(8), unsigned(12), signed(32), unsigned(64), float32, float64, ctor("Rule::Ty.boolean"), address(8)];
+function wordCase(name, ty, values) {
+  const statements = [
+    ...OP2.map((op) => binary(3, op, ty, register(1), register(2))),
+    ...OP1.filter((op) => !CONVERSIONS.includes(op)).map((op) => unary(3, ctor(`Rule::Op1.${op}`), ty, register(1))),
+    ternary(3, "fma", ty, register(1), register(2), register(1)),
+    ...TARGETS.flatMap((target) => CONVERSIONS.map((op) => unary(3, ctor(`Rule::Op1.${op}`, target), ty, register(1)))),
+  ];
+  return wordKernelCase(name, statements, values);
+}
+function wordKernelCase(name, statements, values) {
+  const count = statements.length;
+  const k = kernel([block([], switchOn(register(0), statements.map((_, s) => arm(s, s + 1)), 0)), ...statements.map((s) => block([s], ret(register(3))))]);
+  const lanes = Array.from({ length: count * values.length }, (_, i) => i);
+  const a = lanes.map((i) => values[Math.floor(i / count)]);
+  const b = lanes.map((i) => values[(Math.floor(i / count) + i) % values.length]);
+  return [`word ops on ${name}, words past the type`, runKernel(k, [0, 1, 2], LONGEST_PATH), channels(words(lanes.map((i) => i % count)), words(a), words(b))];
+}
+const above = (bits, low) => (1n << BigInt(bits)) + BigInt(low);
+const WIDE = 40;
+const narrowValues = [0, 1, 5, 127, 128, 200, 255, 256, 300, 4095, 4096, 65535, above(WIDE, 3), above(WIDE, 255)];
+const f32Values = [0, bits32(1.5), bits32(-2.25), bits32(1e30), bits32(Infinity), bits32(-Infinity), bits32(NaN), bits32(-0), 1, above(32, 0), above(32, bits32(1.5)), above(33, bits32(-3)), above(WIDE, bits32(Infinity)), above(WIDE, bits32(7.5))];
+const WORD_CASES = [
+  wordCase("u8", u8, narrowValues),
+  wordCase("i8", signed(8), narrowValues),
+  wordCase("u12", unsigned(12), narrowValues),
+  wordCase("i12", signed(12), narrowValues),
+  wordCase("i32", signed(32), [...narrowValues, above(31, 7), above(32, 9), above(33, 0)]),
+  wordCase("binary32", float32, f32Values),
+];
+
+// Calls: a recursive sum 0 + 1 + ... + n, each lane as deep as its n.
+const DEEPEST = 6;
+const summing = kernel([
+  block([binary(1, "eq", u32, register(0), constant(0))], branch(register(1), 1, 2)),
+  block([], ret(constant(0))),
+  block([binary(2, "sub", u32, register(0), constant(1))], call(0, [register(2)], 3, 3)),
+  block([binary(4, "add", u32, register(3), register(0))], ret(register(4))),
+]);
+// Unwinding through frames of every kind, and dispatch; register 0 picks the path. Function 1 raises its argument,
+// function 2 calls it under a cleanup that resumes the unwind, function 3 doubles its argument.
+const CLEANED = 100;
+const [RAISES, RESUMES, DOUBLES] = [1, 2, 3];
+const unwinds = kernelOf([
+  [
+    block([], switchOn(register(0), [arm(0, 1), arm(1, 2), arm(2, 3), arm(3, 4), arm(4, 5)], 6)),
+    block([], call(RAISES, [register(0)], 1, 7, cleanup(8))), // 1: raise into a cleanup
+    block([], call(RAISES, [register(0)], 1, 7, TERMINATE)), // 2: terminated
+    block([], call(RAISES, [register(0)], 1, 7, UNREACHABLE)), // 3: unreachable
+    block([], call(RESUMES, [register(0)], 1, 7, cleanup(8))), // 4: a cleanup that resumes the unwind into the next
+    block([], call(RAISES, [register(0), laneOperand], 1, 7)), // 5: no frame stops it: raised
+    block([binary(2, "sub", u32, register(0), constant(5))], dispatch(register(2), [DOUBLES, RAISES], [register(0), register(2)], 6, 9, cleanup(8))), // 6: dispatch
+    block([], ret(register(1))), // 7
+    block([caught(2), binary(3, "add", u32, register(2), constant(CLEANED))], ret(register(3))), // 8: a cleanup
+    block([], ret(register(6))), // 9
+  ],
+  [block([], raise(register(0)))],
+  [block([], call(RAISES, [register(0)], 1, 1, cleanup(2))), block([], ret(register(1))), block([caught(2)], resumeUnwind)],
+  [block([binary(1, "mul", u32, register(0), constant(2))], ret(register(1)))],
+]);
+// Lanes waiting inside calls, answered raised: the reply unwinds their frames.
+const askingFrames = (i, stack) => state({ index: i, block: 2, registers: [word(i)], stack, status: waiting(DOUBLE, [word(i)], 4, 3) });
+const framedLanes = channels(
+  list([
+    askingFrames(0, [frame([word(5), word(6)], 1, 0, cleanup(1))]),
+    askingFrames(1, [frame([word(7)], 1, 0), frame([word(8)], 2, 0, TERMINATE)]),
+    askingFrames(2, [frame([word(9)], 0, 0, UNREACHABLE)]),
+    askingFrames(3, [frame([], 3, 0), frame([word(1)], 0, 0, cleanup(1))]),
+    askingFrames(4, [frame([word(2)], 3, 0)]),
+    askingFrames(5, [frame([word(3)], 3, 3)]),
+  ]),
+  list([raised(41), raised(42), raised(43), raised(44), raised(45), ok(46)]),
+);
+const resumeThenSweep = (k) => rule("compose", rule("resume", nat(0), nat(1)), rule("foldN", nat(2), k, nat(0)));
+
+// Lane memory: each lane allocates two blocks (8 bytes aligned to 4, holding its index; 4 bytes holding 0x1234),
+// then register 0 picks a path through loads, stores, frees, copies, fills, compares and address arithmetic, most of
+// them ending in a fault of their own. Two statics come first: 1 2 3 4 at address 4, and 9, uninit, a piece at 8.
+const u16 = unsigned(16);
+const u64 = unsigned(64);
+const i8 = signed(8);
+const i32 = signed(32);
+const MARK = 0x1234;
+const STATIC_ADDRESS = 9;
+// More bytes than a lane's region starts with, so the arena grows.
+const LARGE = 300;
+const atStatic = (allocation, offset) => constantValue(pointer(allocation, offset));
+const memoryStatics = [staticOf(4, [1, 2, 3, 4].map(plainByte)), staticOf(8, [plainByte(9), UNINIT, pieceByte(0, 1, 0)])];
+const PATHS = [
+  [[load(3, u32, register(1))], 3],
+  [[load(3, u64, register(1))], 3], // uninitialized
+  [[load(3, u64, register(2))], 3], // outOfBounds
+  [[free(register(2)), load(3, u16, register(2))], 3], // freed
+  [[free(register(2)), free(register(2))], 1], // freed
+  [[advance(3, register(1), i32, constant(0xffffffff))], 3], // outOfBounds
+  [[advance(3, register(1), i32, constant(2)), load(4, u16, register(3))], 4],
+  [[store(address(8), register(1), register(2)), load(3, address(8), register(1)), load(4, u16, register(3))], 4],
+  [[store(address(8), register(1), register(2)), load(3, u32, register(1))], 3], // exposedAddress
+  [[store(address(8), register(1), register(2)), advance(3, register(1), u32, constant(1)), load(4, address(4), register(3))], 4], // notAPointer
+  [[addressOf(3, register(1)), fromAddress(4, register(3)), binary(5, "eq", u64, register(4), register(1))], 5],
+  [[addressOf(3, register(2)), binary(4, "add", u64, register(3), constant(4)), fromAddress(5, register(4))], 5], // the end of an allocation
+  [[store(u8, atStatic(0, 0), constant(1))], 1], // readOnly
+  [[load(3, u32, atStatic(0, 0))], 3],
+  [[load(3, u8, atStatic(1, 1))], 3], // uninitialized
+  [[load(3, u32, atStatic(5, 0))], 3], // noAllocation
+  [[load(3, u32, constantValue(loose(5)))], 3], // noAllocation
+  [[load(3, u32, constant(7))], 3], // notAPointer
+  [[fill(register(1), constant(0x1ab), constant(8)), load(3, u64, register(1))], 3],
+  [[fill(register(1), constant(7), constant(9))], 1], // outOfBounds
+  [[copy(register(2), atStatic(0, 0), constant(4)), load(3, u32, register(2))], 3],
+  [[fill(register(1), constant(5), constant(8)), advance(3, register(1), u32, constant(2)), store(u16, register(1), constant(0x0102)), copy(register(3), register(1), constant(4)), load(4, u64, register(1))], 4], // overlapping
+  [[compare(3, u8, register(1), register(2), constant(2))], 3],
+  [[store(u16, register(1), constant(MARK)), compare(3, u16, register(1), register(2), constant(4))], 3], // uninitialized
+  [[compare(3, u32, atStatic(0, 0), atStatic(0, 0), constant(4))], 3],
+  [[withAddress(3, register(1), constant(0))], 3],
+  [[addressOf(3, register(1)), binary(4, "add", u64, register(3), constant(3)), withAddress(5, register(1), register(4))], 5],
+  [[unary(3, ctor("Rule::Op1.convert", address(8)), u64, constant(STATIC_ADDRESS))], 3],
+  [[unary(3, ctor("Rule::Op1.convert", u16), address(8), register(1))], 3],
+  [[binary(3, "ne", u32, register(1), register(2))], 3],
+  [[advance(3, constantValue(loose(50)), i8, constant(0xfe))], 3],
+  [[unary(3, ctor("Rule::Op1.bitcast", float32), address(8), register(1))], 3], // notAWord
+  [[store(address(8), register(1), constant(5))], 1], // notAWord
+  [[free(atStatic(0, 0))], 1], // readOnly
+  [[advance(3, register(1), u32, constant(1)), free(register(3))], 1], // outOfBounds
+  [[load(3, address(0), register(1))], 3], // notAPointer
+  [[compare(3, u32, register(1), register(2), constant(9))], 3], // outOfBounds
+  [[copy(register(1), register(2), constant(5))], 1], // outOfBounds
+  [[allocate(3, constant(LARGE), constant(16)), fill(register(3), laneOperand, constant(LARGE)), compare(4, u8, register(3), register(1), constant(1))], 4], // the arena grows
+  [[allocate(3, register(9), constant(1))], 3], // noRegister
+];
+const PREFIX = [allocate(1, constant(8), constant(4)), allocate(2, constant(4), constant(0)), store(u32, register(1), laneOperand), store(u16, register(2), constant(MARK))];
+// The paths `from` to `to`, a lane each, every lane path i (register 0 is i - from).
+function memoryKernel(from, to) {
+  const paths = PATHS.slice(from, to);
+  const blocks = [block(PREFIX, switchOn(register(0), paths.map((_, i) => arm(i, i + 1)), 0)), ...paths.map(([statements, result]) => block(statements, ret(register(result))))];
+  return [kernel(blocks, memoryStatics), channels(words(paths.map((_, i) => i)))];
+}
+const PATHS_PER_KERNEL = 8;
+const MEMORY_CASES = Array.from({ length: Math.ceil(PATHS.length / PATHS_PER_KERNEL) }, (_, part) => {
+  const [k, given] = memoryKernel(part * PATHS_PER_KERNEL, (part + 1) * PATHS_PER_KERNEL);
+  return [`memory: paths ${part * PATHS_PER_KERNEL} on`, runKernel(k, [0], LONGEST_PATH), given];
+});
+// Memory kept in the lanes between rules: one sweep, then the rest; and lanes left holding their memory.
+const [persisting, persistingInput] = memoryKernel(PATHS_PER_KERNEL, 2 * PATHS_PER_KERNEL);
+MEMORY_CASES.push(
+  ["memory: kept between foldN rules", rule("compose", rule("start", persisting, nats([0])), rule("compose", rule("foldN", nat(1), persisting, nat(0)), rule("foldN", nat(LONGEST_PATH), persisting, nat(0)))), persistingInput],
+  ["memory: lanes left holding memory", rule("compose", rule("start", persisting, nats([0])), rule("foldN", nat(1), persisting, nat(0))), persistingInput],
+);
+
 const CASES = [
+  ["calls: a recursive sum", runKernel(summing, [0], (DEEPEST + 1) * LONGEST_PATH), channels(words([0, 1, 2, 3, 4, DEEPEST]))],
+  ["calls: part way, stacks left in the lanes", rule("compose", rule("start", summing, nats([0])), rule("foldN", nat(DEEPEST), summing, nat(0))), channels(words([0, 1, 2, 3, 4, DEEPEST]))],
+  ["calls: unwinding, dispatch", runKernel(unwinds, [0], 3 * LONGEST_PATH), channels(words([0, 1, 2, 3, 4, 5, 6, 7, 8]))],
+  ["calls: raised replies unwind frames", resumeThenSweep(effectful), framedLanes],
+  ["calls: raise and resumeUnwind on given stacks", rule("foldN", nat(3), unwinding, nat(0)), channels(list([state({ registers: [word(1)], raising: word(41), stack: [frame([word(3)], 0, 0, cleanup(0))] }), state({ index: 1, registers: [word(2)], raising: word(5), stack: [frame([], 0, 0, cleanup(0)), frame([word(4)], 1, 0)] })]))],
   ["kernel: switch, branch, goto, unreachable", runKernel(elementWise, [0], LONGEST_PATH), channels(words([0, 3, 5, 9, 7]))],
   ["kernel: one sweep at a time (count 1, then 1000)", rule("compose", rule("start", elementWise, nats([0])), rule("compose", rule("foldN", nat(1), elementWise, nat(0)), rule("foldN", nat(1000), elementWise, nat(0)))), channels(words([0, 3, 5, 9, 7, 1, 2]))],
   ["kernel: faults and odd operands", runKernel(faults, [0, 1], 3), faultInputs],
@@ -160,11 +342,8 @@ const CASES = [
   ["compose, parallel, product", rule("compose", rule("product", rule("permute", nat(0), affine(1, 1)), rule("columns", nats([1]))), rule("parallel", nat(1), rule("scan", op2("add"), u8, nat(0)), rule("columns", nats([0, 1])))), channels(words([1, 2, 3, 4]), words([5, 6]))],
   ["parallel with sides of other lengths", rule("parallel", nat(1), rule("settle", nat(0)), rule("start", elementWise, nats([0]))), channels(words([1, 2, 3]), words([4, 5]))],
   ["no channels", rule("start", elementWise, nats([0])), channels()],
-];
-// Rules this executor must refuse.
-const REFUSED = [
-  ["allocate (lane memory)", runKernel(kernel([block([allocate(1, constant(4), constant(1))], ret(register(1)))]), [0], 1), channels(words([1]))],
-  ["call (frames)", runKernel(kernelOf([[block([], call(1, [], 0, 1)), block([], ret(register(0)))], [block([], ret(register(0)))]]), [0], 1), channels(words([1]))],
+  ...MEMORY_CASES,
+  ...WORD_CASES,
 ];
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -182,7 +361,7 @@ try {
 } catch (error) {
   console.log(`the reference is not available (${error.message.split("\n")[0]}); runs are compared with each other only`);
 }
-const { backends, missing } = await openBackends(["native", "wasm-simd128"]);
+const { backends, missing } = await openBackends((process.env.BACKENDS ?? "native,wasm-simd128,webgpu").split(","));
 for (const { name, reason } of missing) console.log(`backend ${name} is absent: ${reason}`);
 if (backends.length === 0) {
   console.log("FAIL no backend to run on");
@@ -191,7 +370,9 @@ if (backends.length === 0) {
 const TAKES = [1, 2, 3, 7];
 const takes = [...TAKES.map((t) => [`take ${t}`, (n) => Math.min(n, t)]), ["default", undefined]];
 
-for (const [name, r, given] of CASES) {
+// `node execute-test.mjs <part>` runs only the cases whose name holds <part>.
+const only = process.argv[2] ?? "";
+for (const [name, r, given] of CASES.filter(([name]) => name.includes(only))) {
   const expected = reference ? shown(await reference.run(r, given)) : null;
   let first = expected;
   for (const backend of backends) {
@@ -208,17 +389,6 @@ for (const [name, r, given] of CASES) {
     }
   }
   console.log(`ok ${name}${reference ? "" : " (no reference)"}`);
-}
-for (const [name, r, given] of REFUSED) {
-  for (const backend of backends) {
-    try {
-      await execute(backend, r, given);
-      fail(`${name} on ${backend.name} ran; it should refuse`);
-    } catch (error) {
-      if (error instanceof NotLowered) console.log(`ok ${name} refuses on ${backend.name}: ${error.message}`);
-      else fail(`${name} on ${backend.name}: ${error.message}`);
-    }
-  }
 }
 
 // The host's drive on the executor: start, sweep, answer the waiting lanes, until settle leaves no lane.
