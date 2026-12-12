@@ -82,18 +82,17 @@ if (isMainThread) {
   const cell = (index) => ctor("Rule::Cell.outcome", ctor("Rule::Outcome.ok", ctor("Rule::Value.word", BigInt(index))));
 
   /** The stored kernel as entry `entry` runs it: the functions it cannot reach emptied, read from the store. */
-  const kernelFor = (entry) => {
+  const kernelFor = async (entry) => {
     const kept = new Set(entry.functions);
-    return record({
-      entry: nat(lowered.root.entry),
-      functions: list(lowered.root.functions.map((_, i) => (kept.has(i) ? lowered.function(i) : EMPTY))),
-      statics: list(lowered.root.statics.map((_, i) => lowered.static(i))),
-    });
+    const indices = (n) => Array.from({ length: n }, (_, i) => i);
+    const functions = await Promise.all(indices(lowered.counts.functions).map((i) => (kept.has(i) ? lowered.function(i) : EMPTY)));
+    const statics = await Promise.all(indices(lowered.counts.statics).map((i) => lowered.static(i)));
+    return record({ entry: nat(lowered.root.entry), functions: list(functions), statics: list(statics) });
   };
 
   /** Entry `entry` run as the one lane of a run, with a host of its own. */
   const runEntry = async (entry) => {
-    const kernel = kernelFor(entry);
+    const kernel = await kernelFor(entry);
     const host = openImports(lowered.host, kernel, request());
     const settled = await drive(kernel, list([list([cell(entry.index)])]), { count: SWEEPS, answer: host.answer, reference });
     const outcome = items(items(settled)[0])[0].a[0];
