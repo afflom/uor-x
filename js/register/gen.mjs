@@ -15,7 +15,8 @@
 // Rows:
 //   production alternatives  every alternative of every <emu-grammar type="definition"> production;
 //                            the kind names the grammar by its colon token (§5.1): ":" syntactic,
-//                            "::" lexical (also the RegExp grammar, §22.2.1), ":::" numeric string
+//                            "::" lexical (also the RegExp grammar, §22.2.1), ":::" numeric string;
+//                            each row carries its nonterminal (the production's name, without parameters)
 //   operations               every clause with a type attribute (kind = that type: abstract operation,
 //                            sdo, internal method, ...) and every clause with an aoid attribute
 //   built-ins                in the built-in scope (below), every clause whose heading ecmarkup parses as
@@ -301,7 +302,7 @@ async function productionRows(document, source, parents, byNode) {
       if (!defined.has(nonterminal)) defined.set(nonterminal, []);
       defined.get(nonterminal).push(clause);
       alternatives.forEach((alternative, index) => {
-        rows.push({ id: `${clause.id}:${nonterminal}:${index + 1}`, kind, clause: clause.id, section: clause.section, name, alternative });
+        rows.push({ id: `${clause.id}:${nonterminal}:${index + 1}`, kind, clause: clause.id, section: clause.section, name, nonterminal, alternative });
       });
     }
   }

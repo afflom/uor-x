@@ -41,6 +41,7 @@
 //               indices); resolved: { name, file, extension, external } or
 //               null
 //   Node      = { kind, production?, flags?, <scalars>, <children> }
+//               a literal's text that is not well formed UTF-16 is { codeUnits: [u16] } (LITERAL_TEXT)
 //   Refusal   = { module, kind, at, line, column, reason }
 //               line and column (1-based) are in the module's emitted text
 //
@@ -115,11 +116,18 @@ const flagNames = (node) => [declarationKeyword(node), node.flags & ts.NodeFlags
 // SyntaxKind is written as its name. Identifier text is unescaped (ts.idText).
 const KIND_FIELD = { write: kindName, read: (name) => K[name] };
 const PLAIN = { write: (v) => v, read: (v) => v };
+// A literal's text is a String value, any sequence of UTF-16 code units (§6.1.4), but JSON text is Unicode, where a
+// lone surrogate has no meaning (RFC 8259 §8.2). A text that is not well formed is written as its code units:
+// { codeUnits: [u16] }.
+const LITERAL_TEXT = {
+  write: (v) => (v.isWellFormed() ? v : { codeUnits: Array.from({ length: v.length }, (_, i) => v.charCodeAt(i)) }),
+  read: (v) => (typeof v === "string" ? v : String.fromCharCode(...v.codeUnits)),
+};
 const ANY_KIND = () => true;
 const isLiteralText = (kind) => ts.isLiteralKind(kind) || ts.isTemplateLiteralKind(kind);
 const SCALARS = {
-  text: { ...PLAIN, of: isLiteralText }, // literals and template parts (cooked; a SourceFile's text is not carried)
-  rawText: { ...PLAIN, of: isLiteralText }, // template parts as written
+  text: { ...LITERAL_TEXT, of: isLiteralText }, // literals and template parts (cooked; a SourceFile's text is not carried)
+  rawText: { ...LITERAL_TEXT, of: isLiteralText }, // template parts as written
   operator: { ...KIND_FIELD, of: ANY_KIND }, // prefix and postfix unary expressions
   token: { ...KIND_FIELD, of: ANY_KIND }, // a heritage clause's keyword, an import attributes' keyword
   keywordToken: { ...KIND_FIELD, of: ANY_KIND }, // new.target, import.meta

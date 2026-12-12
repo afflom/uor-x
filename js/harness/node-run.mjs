@@ -34,9 +34,12 @@ export const NUMBER_BITS = `function __numberBits(x) {
 // the extensions of TypeScript sources, whose types are erased before a run
 const TYPED = [".ts", ".tsx"];
 
+/** The script a corpus program runs as: strict, the program, then the observer, whose completion is `__result`. */
+export const observedScript = (program) => '"use strict";\n' + program + "\n" + NUMBER_BITS + OBSERVER_FUNCTIONS + OBSERVER + "\n__result;\n";
+
 export function runInNode(source, fileName) {
   const js = TYPED.includes(path.extname(fileName)) ? eraseTypes(source, fileName) : source;
-  const code = '"use strict";\n' + js + "\n" + NUMBER_BITS + OBSERVER_FUNCTIONS + OBSERVER + "\n__result;\n";
+  const code = observedScript(js);
   try {
     // microtasks run when the script ends (afterEvaluate), as a host's would;
     // a promise result has settled by the time __result is read

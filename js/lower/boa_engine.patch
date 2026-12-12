@@ -1,0 +1,116 @@
+diff --git a/a/src/context/mod.rs b/b/src/context/mod.rs
+index 78453d2..3a210bf 100644
+--- a/a/src/context/mod.rs
++++ b/b/src/context/mod.rs
+@@ -654,7 +654,11 @@ impl Context {
+     }
+ 
+     /// Increment and get the parser identifier.
+-    pub(crate) fn next_parser_identifier(&mut self) -> u32 {
++    ///
++    /// Each parse of a script, module or function body takes one, and a front end that builds a [`boa_ast`] tree
++    /// itself takes one per tree: a tagged template's site identifier is this number with the template's index in
++    /// the tree (as the parser's cursor numbers them), so that no two sites of a realm share a template object.
++    pub fn next_parser_identifier(&mut self) -> u32 {
+         self.parser_identifier += 1;
+         self.parser_identifier
+     }
+diff --git a/a/src/module/mod.rs b/b/src/module/mod.rs
+index af74f3c..43e3c1f 100644
+--- a/a/src/module/mod.rs
++++ b/b/src/module/mod.rs
+@@ -296,6 +296,39 @@ impl Module {
+         })
+     }
+ 
++    /// Abstract operation [`ParseModule ( sourceText, realm, hostDefined )`][spec] for a module whose
++    /// [`boa_ast::Module`] was built by another front end: the steps of [`Module::parse`] after the parser, which
++    /// are Boa's scope analysis of the module in `realm` (the current realm when `None`). The module has no source
++    /// text, and `path` is the path its specifiers resolve against.
++    ///
++    /// # Errors
++    ///
++    /// A `SyntaxError` when the scope analysis rejects the module.
++    ///
++    /// [spec]: https://tc39.es/ecma262/#sec-parsemodule
++    pub fn from_ast(
++        mut module: boa_ast::Module,
++        path: Option<PathBuf>,
++        realm: Option<Realm>,
++        context: &mut Context,
++    ) -> JsResult<Self> {
++        let realm = realm.unwrap_or_else(|| context.realm().clone());
++        module
++            .analyze_scope(realm.scope(), context.interner())
++            .map_err(|reason| JsNativeError::syntax().with_message(reason))?;
++        let src = SourceTextModule::new(module, context.interner(), SourceText::default(), path.clone());
++
++        Ok(Self {
++            inner: Gc::new(ModuleRepr {
++                realm,
++                namespace: GcRefCell::default(),
++                kind: ModuleKind::SourceText(Box::new(src)),
++                host_defined: HostDefined::default(),
++                path,
++            }),
++        })
++    }
++
+     /// Abstract operation [`CreateSyntheticModule ( exportNames, evaluationSteps, realm )`][spec].
+     ///
+     /// Creates a new Synthetic Module from its list of exported names, its evaluation steps and
+diff --git a/a/src/script.rs b/b/src/script.rs
+index ceba9c2..fc67c54 100644
+--- a/a/src/script.rs
++++ b/b/src/script.rs
+@@ -16,7 +16,7 @@ use boa_gc::{Finalize, Gc, GcRefCell, Trace};
+ use boa_parser::{Parser, Source, source::ReadChar};
+ 
+ use crate::{
+-    Context, HostDefined, JsResult, JsString, JsValue, Module, SpannedSourceText,
++    Context, HostDefined, JsNativeError, JsResult, JsString, JsValue, Module, SpannedSourceText,
+     bytecompiler::{ByteCompiler, global_declaration_instantiation_context},
+     environments::EnvironmentStack,
+     js_string,
+@@ -115,6 +115,41 @@ impl Script {
+         })
+     }
+ 
++    /// Abstract operation [`ParseScript ( sourceText, realm, hostDefined )`][spec] for a script whose
++    /// [`boa_ast::Script`] was built by another front end: the steps of [`Script::parse`] after the parser, which
++    /// are Boa's scope analysis of the script in `realm` (the current realm when `None`) and the context's
++    /// optimizer. The script has no source text, so `Function.prototype.toString` of its functions gives the
++    /// implementation-defined `NativeFunction` form (ECMA-262 §20.2.3.5 step 4).
++    ///
++    /// # Errors
++    ///
++    /// A `SyntaxError` when the scope analysis rejects the script.
++    ///
++    /// [spec]: https://tc39.es/ecma262/#sec-parse-script
++    pub fn from_ast(
++        mut code: boa_ast::Script,
++        realm: Option<Realm>,
++        context: &mut Context,
++    ) -> JsResult<Self> {
++        let realm = realm.unwrap_or_else(|| context.realm().clone());
++        code.analyze_scope(realm.scope(), context.interner())
++            .map_err(|reason| JsNativeError::syntax().with_message(reason))?;
++        if !context.optimizer_options().is_empty() {
++            context.optimize_statement_list(code.statements_mut());
++        }
++
++        Ok(Self {
++            inner: Gc::new(Inner {
++                realm,
++                phase: GcRefCell::new(ScriptPhase::Ast(code)),
++                source_text: SourceText::default(),
++                loaded_modules: GcRefCell::default(),
++                host_defined: HostDefined::default(),
++                path: None,
++            }),
++        })
++    }
++
+     /// Compiles the codeblock of this script.
+     ///
+     /// This is a no-op if this has been called previously.

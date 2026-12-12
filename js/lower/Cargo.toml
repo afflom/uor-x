@@ -1,0 +1,33 @@
+# The JS lowering's runtime (docs/js-lowering.md, docs/completeness.md C7): the C6 intake of a program
+# (js/frontend/intake.mjs) built into Boa's own AST, one builder per ECMA-262 production, and evaluated by Boa
+# (`boa_engine`), whose semantics uor-x compiles rather than models. Boa's parser never runs. The package is a Rust
+# package like any other, so the Rust intake (rust/intake, C3/C4) compiles it and its tests run at width 1.
+#
+# boa_engine is patched (boa_engine.patch, applied to crates.io's 0.22.0 by boa_engine.sh, which writes
+# ./boa_engine): Script::from_ast and Module::from_ast build a Script or Module record from a built AST, and
+# Context::next_parser_identifier is public. The patch is offered upstream.
+#
+# Boa's features are those of rust/intake/tests/js_engine: `float16` and `annex-b` on; `temporal` (not ES2025),
+# `xsum` (ES2026) and `intl` (ECMA-402) off.
+[workspace]
+
+[package]
+name = "uorx-js-lower"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+build = "build.rs"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+boa_engine = { version = "=0.22.0", default-features = false, features = ["float16", "annex-b"] }
+serde_json = "1"
+
+[build-dependencies]
+serde_json = "1"
+
+[patch.crates-io]
+boa_engine = { path = "boa_engine" }

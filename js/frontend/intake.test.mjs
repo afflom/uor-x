@@ -41,8 +41,13 @@ function checkRefusals(intake, label) {
   }
 }
 
+/** Every string in `value` is well formed, so that a JSON reader that wants Unicode text reads it. */
+const wellFormed = (value) => (typeof value === "string" ? value.isWellFormed()
+  : value !== null && typeof value === "object" ? Object.values(value).every(wellFormed) : true);
+
 function checkPlain(intake, label) {
   if (!isDeepStrictEqual(JSON.parse(JSON.stringify(intake)), intake)) fail(label, "the intake is not plain JSON data");
+  if (!wellFormed(intake)) fail(label, "the intake holds a string that is not well formed UTF-16");
 }
 
 /** `module` printed, having checked that the printed text parses back to its AST. */
