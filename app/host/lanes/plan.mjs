@@ -49,11 +49,14 @@ export function readChannels(store, named) {
   return list(named.map(({ kappa: label, cells }) => list(unshred(laneTypes().cell, getChannels(store, label), cells))));
 }
 
+/** Store a rule (a model-eval Rule::Rule) in the one content form; give its κ. */
+export const storeRule = (store, rule) => putChannels(store, shred(laneTypes().rule, [rule]));
+
+/** Store the plan of a rule already stored as `ruleKappa` on channels already stored as `named` ([{ kappa, cells }]). */
+export const putPlan = (store, ruleKappa, named) => store.put(json({ schema: PLAN_SCHEMA, rule: ruleKappa, channels: named }));
+
 /** Store a rule and its channels; give the plan's κ. */
-export function storePlan(store, rule, channels) {
-  const plan = { schema: PLAN_SCHEMA, rule: putChannels(store, shred(laneTypes().rule, [rule])), channels: storeChannels(store, channels) };
-  return store.put(json(plan));
-}
+export const storePlan = (store, rule, channels) => putPlan(store, storeRule(store, rule), storeChannels(store, channels));
 
 /** Read the plan `label` back: its rule and its channels, every column checked against its κ. */
 export function openPlan(store, label) {
