@@ -17,17 +17,13 @@ import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import { kappa } from "prism-code";
 import { storeModel } from "../kappa.mjs";
-import { snapshot, WORKSPACE } from "../model.mjs";
-import { journey } from "../prism.mjs";
+import { WORKSPACE } from "../model.mjs";
 import { folderStore, openKappa } from "../verdant.mjs";
+import { referenceProgram } from "./reference-eval.mjs";
+import { lanesSnapshot } from "./types.mjs";
 import { ctor, items, list, nat } from "./value.mjs";
 import { canonicalText } from "./walk.mjs";
 
-const { modelProgram } = await journey("model-eval.mjs");
-
-// The reference application's scope of the lanes member (tools/project.py --scope lanes reference).
-const MEMBER = "lanes";
-const SCOPE = "reference.lexlean.toml";
 // The name its κ-root records.
 const ROOT_NAME = "uor-x-lanes-reference";
 // The store a Verdant run keeps its objects and answers in, unless given another: the workspace's (gitignored), as
@@ -58,13 +54,42 @@ const declaredOf = (t) => {
 // A value as an error shows it (written with its own stack, so a deep value shows too).
 const describe = (v) => (typeof v === "bigint" ? `${v}n` : canonicalText(v, (x) => (typeof x === "bigint" ? `${x}n` : x)));
 
+// Each sum type's constructors, read from the layout once: in position order, each { name, at, fields } (`name` as a
+// value names it, `Rule::Term.goto`; `fields` its fields' types), and `named`, each by its name.
+const constructorTables = new Map();
+function constructorsOf(t) {
+  const type = typeName(t);
+  if (!constructorTables.has(type)) {
+    const ordered = declaredOf(t).constructors.map(([c, fields], at) => ({ name: `${type}.${c}`, at, fields }));
+    constructorTables.set(type, { ordered, named: new Map(ordered.map((c) => [c.name, c])) });
+  }
+  return constructorTables.get(type);
+}
+const OPTIONS = layout.option.map((c) => `${OPTION}.${c}`);
+
+// The kernel is the part of a request that every round of a drive repeats whole, so its packed bytes are kept by its
+// value's identity (a value is never changed) and copied, not packed again.
+const KERNEL = { kind: "named", member: { module: "Rule", name: "Kernel" }, arguments: [] };
+const KERNEL_NAME = typeName(KERNEL);
+const packedKernels = new WeakMap();
+function packedKernel(kernel) {
+  if (!packedKernels.has(kernel)) packedKernels.set(kernel, packValue(kernel, KERNEL, { keep: false }));
+  return packedKernels.get(kernel);
+}
+
 /**
  * The packed bytes of the model-eval value `value` of the layout's type `type`. A value nests as deep as the rule or
  * channel it is, so the walk keeps its own stack: each value is written when it is taken off it, its parts put back
- * on it last first.
+ * on it last first. A kernel inside `value` is packed once and its bytes kept (unless `keep` is false).
  */
-export function packValue(value, type) {
-  const out = [];
+export function packValue(value, type, { keep = true } = {}) {
+  // The bytes written so far: pieces (a kept kernel's bytes, and the bytes between), then the bytes after the last.
+  const pieces = [];
+  let out = [];
+  const piece = (bytes) => {
+    pieces.push(Uint8Array.from(out), bytes);
+    out = [];
+  };
   const nat = (n) => {
     if (typeof n !== "bigint" || n < 0n) throw new TypeError(`not a natural number: ${describe(n)}`);
     for (; n >= DIGIT_BASE; n /= DIGIT_BASE) out.push(Number((n % DIGIT_BASE) + DIGIT_BASE));
@@ -103,9 +128,13 @@ export function packValue(value, type) {
         return all.map((item) => [item, t.element]);
       }
       case "option":
-        position(layout.option.map((c) => `${OPTION}.${c}`), v?.c, v);
+        position(OPTIONS, v?.c, v);
         return v.a.map((a) => [a, t.value]);
       case "named": {
+        if (keep && typeName(t) === KERNEL_NAME && v !== null && typeof v === "object") {
+          piece(packedKernel(v));
+          return [];
+        }
         const declared = declaredOf(t);
         if (declared.fields) {
           if (!v?.fields) throw new TypeError(`not a ${typeName(t)} record: ${describe(v)}`);
@@ -114,11 +143,12 @@ export function packValue(value, type) {
             return [v.fields[field], fieldType];
           });
         }
-        const names = declared.constructors.map(([c]) => `${typeName(t)}.${c}`);
-        position(names, v?.c, v);
-        const [, fields] = declared.constructors[names.indexOf(v.c)];
-        if (fields.length !== v.a.length) throw new TypeError(`${v.c} takes ${fields.length} fields, given ${v.a.length}`);
-        return fields.map((f, i) => [v.a[i], f]);
+        const { named } = constructorsOf(t);
+        const given = named.get(v?.c);
+        if (!given) throw new TypeError(`${describe(v)} is not one of ${[...named.keys()].join(", ")}`);
+        nat(BigInt(given.at));
+        if (given.fields.length !== v.a.length) throw new TypeError(`${v.c} takes ${given.fields.length} fields, given ${v.a.length}`);
+        return given.fields.map((f, i) => [v.a[i], f]);
       }
     }
     throw new TypeError(`no packing of the type ${JSON.stringify(t)}`);
@@ -128,7 +158,13 @@ export function packValue(value, type) {
     const parts = write(...stack.pop());
     for (let i = parts.length - 1; i >= 0; i--) stack.push(parts[i]);
   }
-  return Uint8Array.from(out);
+  pieces.push(Uint8Array.from(out));
+  const packed = new Uint8Array(pieces.reduce((total, p) => total + p.length, 0));
+  pieces.reduce((at, p) => {
+    packed.set(p, at);
+    return at + p.length;
+  }, 0);
+  return packed;
 }
 
 /**
@@ -153,10 +189,10 @@ export function unpackValue(bytes, type) {
     at += count;
     return part;
   };
-  const choose = (names) => {
+  const choose = (choices) => {
     const index = nat();
-    if (index >= BigInt(names.length)) throw new RangeError(`constructor position ${index} of ${names.length}`);
-    return names[Number(index)];
+    if (index >= BigInt(choices.length)) throw new RangeError(`constructor position ${index} of ${choices.length}`);
+    return choices[Number(index)];
   };
   // Begin reading a value of type `t`: gives `{ value }`, or `{ count, part, make }`: `count` parts (a BigInt), the
   // type of part i, and the value made from the parts once they are read.
@@ -178,9 +214,8 @@ export function unpackValue(bytes, type) {
           const { fields } = declared;
           return { count: BigInt(fields.length), part: (i) => fields[i][1], make: (a) => ({ fields: Object.fromEntries(fields.map(([field], i) => [field, a[i]])) }) };
         }
-        const c = choose(declared.constructors.map(([name]) => name));
-        const [, fields] = declared.constructors.find(([name]) => name === c);
-        return { count: BigInt(fields.length), part: (i) => fields[i], make: (a) => ctor(`${typeName(t)}.${c}`, ...a) };
+        const { name, fields } = choose(constructorsOf(t).ordered);
+        return { count: BigInt(fields.length), part: (i) => fields[i], make: (a) => ctor(name, ...a) };
       }
     }
     throw new TypeError(`no unpacking of the type ${JSON.stringify(t)}`);
@@ -223,9 +258,10 @@ const sameBytes = (a, b) => a.length === b.length && a.every((x, i) => x === b[i
  * the scope's κ-root, kept in `store` (a folder), and refuses when the two answer different bytes.
  */
 export async function openReference({ verdant = true, store = STORE } = {}) {
-  const model = snapshot(MEMBER, SCOPE);
+  // The reference application's scope of the lanes member, which the rule language's types are read from too.
+  const model = lanesSnapshot();
   // A comparison runs to the end: the evaluator's default step limit is a number of its own (host/reference.mjs).
-  const evaluator = modelProgram(model, { stepLimit: Infinity });
+  const evaluator = referenceProgram(model, { stepLimit: Infinity });
   let guest = null;
   if (verdant) {
     const kept = folderStore(store);
@@ -259,11 +295,13 @@ const IGNORED = okCell(ctor("Rule::Value.word", 0n));
 let shared = null;
 /**
  * The host's drive (lanes/INTERFACE.md, "Hosts and effects"), run by the reference: start a lane per element of
- * `argChannels` (a list of channels, each lane's registers read from them in order), then repeatedly apply `count`
- * sweeps of `kernel` (Rule::Rule.foldN), answer each waiting lane through Rule::Rule.resume, until Rule::Rule.settle
- * leaves no lane unfinished. Gives the settled channels (one channel of outcomes). `count` is the host's slice and
- * changes no bit of the result. `reference` is an opened runner (openReference), by default one opened once for every
- * drive.
+ * `argChannels` (a list of channels, each lane's registers read from them in order), then repeatedly apply sweeps of
+ * `kernel` (Rule::Rule.foldN), answer each waiting lane through Rule::Rule.resume, until Rule::Rule.settle leaves no
+ * lane unfinished. Gives the settled channels (one channel of outcomes). `count` is the host's slice, the most sweeps
+ * a round applies, and changes no bit of the result: the first round sweeps once and each round after twice as many
+ * as the one before, up to `count`, so a lane that finishes in a few sweeps is not swept on to `count` (a sweep of a
+ * finished lane changes nothing, but costs a sweep), and a long run reaches rounds of `count` in as many rounds as
+ * `count` has bits. `reference` is an opened runner (openReference), by default one opened once for every drive.
  *
  * `answer(operation, args, lane, index)` is given the operation, its arguments (an array of Rule::Value), the waiting
  * lane's state (a Rule::State, whose memory an answer may read) and the lane's index, and gives a Rule::Value (the
@@ -277,8 +315,10 @@ export async function drive(kernel, argChannels, { count, answer, reference = nu
   let lanes = lanesOf(await reference.run(RULE("start", kernel, list(sources)), argChannels));
   const SOURCE = nat(0);
   const REPLIES = nat(1);
-  for (;;) {
-    lanes = lanesOf(await reference.run(RULE("foldN", nat(count), kernel, SOURCE), list([lanes])));
+  const slice = nat(count);
+  let sweeps = slice < 1n ? slice : 1n;
+  for (;; sweeps = sweeps + sweeps < slice ? sweeps + sweeps : slice) {
+    lanes = lanesOf(await reference.run(RULE("foldN", sweeps, kernel, SOURCE), list([lanes])));
     const cells = items(lanes);
     const waiting = cells.map((cell) => cell.c === LANE && cell.a[0].fields.status.c === WAITING);
     if (waiting.some(Boolean)) {

@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { getEnvironmentData, setEnvironmentData } from "node:worker_threads";
 import { data } from "./term.mjs";
 
 export const WORKSPACE = fileURLToPath(new URL("../..", import.meta.url));
@@ -22,10 +23,21 @@ function lexlean(member, scope, args) {
 export const PROJECT = "lexlean.toml";
 
 const snapshots = new Map();
-/** The semantic snapshot of every module of `member`'s project `scope` (`lexlean snapshot --all`), read once. */
+/**
+ * The semantic snapshot of every module of `member`'s project `scope` (`lexlean snapshot --all`), read once in a
+ * process: a thread that reads one with LexLean leaves its text as worker_threads environment data, which every worker
+ * it starts after is given, so a worker parses it instead of running LexLean again.
+ */
 export function snapshot(member, scope = PROJECT) {
-  const key = `${member}/${scope}`;
-  if (!snapshots.has(key)) snapshots.set(key, JSON.parse(lexlean(member, scope, ["snapshot", "--all"])));
+  const key = `uor-x snapshot ${member}/${scope}`;
+  if (!snapshots.has(key)) {
+    let text = getEnvironmentData(key);
+    if (text === undefined) {
+      text = lexlean(member, scope, ["snapshot", "--all"]).toString("utf8");
+      setEnvironmentData(key, text);
+    }
+    snapshots.set(key, JSON.parse(text));
+  }
   return snapshots.get(key);
 }
 
