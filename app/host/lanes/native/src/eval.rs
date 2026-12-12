@@ -40,14 +40,21 @@ impl<'a> Run<'a> {
         Run { rule, width, columns: inputs }
     }
 
+    // Run the statements in order. A column goes as soon as nothing after it reads it, so a run holds only the
+    // columns still to be read and the outputs.
     pub fn run(mut self, take: &Take) -> Result<HashMap<String, Lanes>, String> {
         for (index, statement) in self.rule.body.iter().enumerate() {
             let column = self.statement(index, statement, take)?;
             self.columns.insert(statement.column.clone(), column);
+            for done in &self.rule.done_after[index] {
+                self.columns.remove(done);
+            }
         }
         let mut out = HashMap::new();
         for name in &self.rule.outputs {
-            out.insert(name.clone(), self.columns[name].clone());
+            if !out.contains_key(name) {
+                out.insert(name.clone(), self.columns.remove(name).ok_or_else(|| format!("output {name} is never defined"))?);
+            }
         }
         Ok(out)
     }

@@ -12,7 +12,7 @@
 use crate::json::{Integer, Json};
 use crate::lanes::Ty;
 use crate::nat::Nat;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Op {
@@ -123,6 +123,47 @@ pub struct Rule {
     pub body: Vec<Statement>,
     // Every column's type: the inputs', then each statement's.
     pub columns: HashMap<String, Ty>,
+    // For each statement, the columns nothing after it reads and no output names: a run lets them go once that
+    // statement has run, so it holds only the columns still to be read.
+    pub done_after: Vec<Vec<String>>,
+}
+
+impl Statement {
+    // The columns this statement reads: its length's, and every column its expression reads or gathers by.
+    fn reads(&self) -> impl Iterator<Item = &str> {
+        let expression = self.expression.nodes.iter().flat_map(|node| match &node.kind {
+            Kind::Read(column) | Kind::ReadAt(column, IndexMap::Affine { .. } | IndexMap::Rotate { .. }) => vec![column.as_str()],
+            Kind::ReadAt(column, IndexMap::Gather { indices }) => vec![column.as_str(), indices.as_str()],
+            _ => Vec::new(),
+        });
+        std::iter::once(self.length_of.as_str()).chain(expression)
+    }
+}
+
+// Each statement's done columns (Rule::done_after): a column is done after the last statement that reads it, or
+// after the statement that makes it when none does. An input nothing reads is done after the first statement.
+fn done_after(inputs: &[(String, Ty)], body: &[Statement], outputs: &[String]) -> Vec<Vec<String>> {
+    let mut last: HashMap<&str, usize> = HashMap::new();
+    let first = 0;
+    for (column, _) in inputs {
+        last.insert(column, first);
+    }
+    for (index, statement) in body.iter().enumerate() {
+        last.insert(&statement.column, index);
+        for column in statement.reads() {
+            last.insert(column, index);
+        }
+    }
+    let kept: HashSet<&str> = outputs.iter().map(String::as_str).collect();
+    let mut done = vec![Vec::new(); body.len()];
+    for (column, index) in last {
+        if !kept.contains(column)
+            && let Some(list) = done.get_mut(index)
+        {
+            list.push(column.to_string());
+        }
+    }
+    done
 }
 
 pub fn decode_type(json: &Json) -> Result<Ty, String> {
@@ -194,7 +235,8 @@ impl Rule {
                 return Err(format!("output {out} is never defined"));
             }
         }
-        Ok(Rule { inputs, outputs, body, columns })
+        let done_after = done_after(&inputs, &body, &outputs);
+        Ok(Rule { inputs, outputs, body, columns, done_after })
     }
 }
 

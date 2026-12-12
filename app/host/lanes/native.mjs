@@ -110,7 +110,8 @@ function server(binary) {
       state.buffered = state.buffered.length ? Buffer.concat([state.buffered, chunk]) : chunk;
       const cut = cutFrame(state.buffered);
       if (!cut || !state.waiting) return;
-      state.buffered = cut.rest;
+      // An empty rest still holds the answer's buffer; let it go with the answer.
+      state.buffered = cut.rest.length ? cut.rest : new Uint8Array();
       const { resolve } = state.waiting;
       state.waiting = null;
       resolve(cut.body);
