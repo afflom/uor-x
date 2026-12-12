@@ -1,15 +1,17 @@
 #!/usr/bin/env node
-// Run a lowered package (uorx-lower's output) at width 1 on the lane rule language's reference runner, and give
-// each entry point's outcome and what it wrote.
+// Run a lowered package at width 1 on the lane rule language's reference runner, and give each entry point's outcome
+// and what it wrote.
 //
-//   node rust/intake/tests/lanes.mjs LOWERED.json [LANES_HOST_DIR] [REQUEST.json]
+//   node rust/intake/tests/lanes.mjs LOWERED.ndjson STORE_DIR [LANES_HOST_DIR] [REQUEST.json]
 //
-// LANES_HOST_DIR is the directory of app/host/lanes (reference.mjs, imports.mjs, value.mjs); by default this
-// checkout's. One lane runs per entry point: its channel-0 cell is the entry's index, which the kernel's entry block
-// switches on. The host drive is lanes/INTERFACE.md's (reference.mjs `drive`), and a waiting lane is answered by the
-// host's imports (imports.mjs, C10) from REQUEST: `args` and `env` (strings), `stdin` (a string), `clock`
-// ({ realtime, monotonic }, nanoseconds as decimal strings), `utc_offset` (the local time zone, seconds east of UTC)
-// and `seed` (a string).
+// LOWERED is uorx-lower's `--functions` lines. The kernel is stored in the κ store at STORE_DIR as a graph of κ
+// objects (kernel-store.mjs storeKernel), opened from its root's κ (openKernel), and run from that: what runs is the
+// stored form. LANES_HOST_DIR is the directory of app/host/lanes (reference.mjs, imports.mjs, value.mjs,
+// kernel-store.mjs; its parent's verdant.mjs gives the folder store); by default this checkout's. One lane runs per
+// entry point: its channel-0 cell is the entry's index, which the kernel's entry block switches on. The host drive
+// is lanes/INTERFACE.md's (reference.mjs `drive`), and a waiting lane is answered by the host's imports (imports.mjs,
+// C10) from REQUEST: `args` and `env` (strings), `stdin` (a string), `clock` ({ realtime, monotonic }, nanoseconds as
+// decimal strings), `utc_offset` (the local time zone, seconds east of UTC) and `seed` (a string).
 //
 // Prints one JSON object: { entries: [{ name, should_panic, outcome: "ok" | "raised" | "faulted", detail, stdout,
 // stderr (byte arrays), ended (how the host ended the lane, or null) }] }.
@@ -17,14 +19,19 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const [loweredPath, hostDir, requestPath] = process.argv.slice(2);
+const [loweredPath, storeDir, hostDir, requestPath] = process.argv.slice(2);
 const lanes = resolve(hostDir || new URL("../../../app/host/lanes", import.meta.url).pathname);
 const { drive, openReference } = await import(pathToFileURL(`${lanes}/reference.mjs`).href);
 const { openImports } = await import(pathToFileURL(`${lanes}/imports.mjs`).href);
-const { ctor, fromJson, items, list } = await import(pathToFileURL(`${lanes}/value.mjs`).href);
+const { ctor, items, list } = await import(pathToFileURL(`${lanes}/value.mjs`).href);
+const { openKernel, storeKernel } = await import(pathToFileURL(`${lanes}/kernel-store.mjs`).href);
+const { folderStore } = await import(pathToFileURL(resolve(lanes, "../verdant.mjs")).href);
 
-const lowered = JSON.parse(readFileSync(loweredPath, "utf8"));
-const kernel = fromJson(lowered.kernel);
+const store = folderStore(storeDir);
+const lowered = openKernel(store, await storeKernel(store, loweredPath));
+// The reference runner takes the kernel as one value, so it is materialized from its stored objects; a package too
+// large for that runs on an executor that reads lowered.function(i) as it reaches it.
+const kernel = lowered.materialize();
 const given = requestPath ? JSON.parse(readFileSync(requestPath, "utf8")) : {};
 const text = new TextEncoder();
 const request = {

@@ -18,9 +18,9 @@
 // needs, the host answers them and asks again with the answers appended, so a stock Verdant guest needs no new import.
 import { canonicalJson, kappa } from "prism-code";
 import { getChannels, putChannels } from "../blocks/content.mjs";
-import { shred, typeOf, unshred } from "../blocks/shred.mjs";
-import { snapshot } from "../model.mjs";
+import { shred, unshred } from "../blocks/shred.mjs";
 import { execute } from "./execute.mjs";
+import { laneTypes } from "./types.mjs";
 import { items, list } from "./value.mjs";
 
 export const PLAN_SCHEMA = "uor-x/lanes-plan/2";
@@ -29,16 +29,6 @@ export const ANSWER_SCHEMA = "uor-x/lanes-answer/2";
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const json = (value) => encoder.encode(canonicalJson(value));
-
-let types = null;
-/** The rule language's types as the content form reads them, from the lanes snapshot (read once). */
-function laneTypes() {
-  if (!types) {
-    const lanes = snapshot("lanes");
-    types = { rule: typeOf(lanes, "Rule::Rule"), cell: typeOf(lanes, "Rule::Cell") };
-  }
-  return types;
-}
 
 const read = (store, label, what) => {
   const bytes = store.get(label);

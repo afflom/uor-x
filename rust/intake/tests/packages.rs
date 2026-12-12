@@ -11,7 +11,8 @@
 //!   written for);
 //! * every register row a lowered construct reached must be lowered in the register (`rust/frontend/src/register.rs`)
 //!   by the function that lowered it, and every reached instance must have had MIR (the build fails otherwise);
-//! * the lowered package runs at width 1 on the lanes' reference runner (`tests/lanes.mjs`, over
+//! * the lowered package (`uorx-lower --functions`) is stored as a graph of κ objects and runs from its stored root at
+//!   width 1 on the lanes' reference runner (`tests/lanes.mjs`, over `app/host/lanes/kernel-store.mjs`,
 //!   `app/host/lanes/reference.mjs` and the host's imports `app/host/lanes/imports.mjs`, or the directory
 //!   `UORX_LANES_HOST` names), and each entry point's outcome must be the one cargo gives, and its stdout the bytes
 //!   cargo's run writes. When no runner is present the run is skipped and says so.
@@ -27,7 +28,7 @@ use std::process::Command;
 use serde_json::Value as Json;
 use uorx_intake::columns::{ColumnType, Decimal, Form, Leaf, Plans, TagEncoding};
 use uorx_intake::imports::{self, Reached};
-use uorx_intake::intake::{EntryKind, Intake};
+use uorx_intake::intake::Intake;
 use uorx_intake::lower::{self, Reach};
 use uorx_mir::register::{self, Status};
 
@@ -307,35 +308,27 @@ fn run_lowered(p: &Package, built: &Built, request: &Json) -> Option<Vec<(Json, 
         return None;
     };
     let mut results = Vec::new();
-    for (_, intake) in &built.intakes {
+    for (intake_path, intake) in &built.intakes {
         let lowered = lower::lower(intake);
         let failures = coverage_failures(&lowered.coverage);
         assert!(failures.is_empty(), "{} ({}): constructs not lowered:\n{}", p.name, intake.krate, failures.join("\n"));
-        let path = built.work.join(format!("{}.lowered.json", intake.krate));
-        let entries: Vec<Json> = lowered
-            .entries
-            .iter()
-            .enumerate()
-            .map(|(index, e)| {
-                let should_panic = matches!(e.kind, EntryKind::Test { should_panic: true });
-                serde_json::json!({ "name": e.name, "index": index, "should_panic": should_panic })
-            })
-            .collect();
-        // `{"entries": ..., "host": ..., "kernel": ...}`, the kernel streamed (Kernel::write_json) rather than built as
-        // one tree.
-        let mut doc = br#"{"entries":"#.to_vec();
-        serde_json::to_writer(&mut doc, &entries).expect("JSON");
-        doc.extend_from_slice(br#","host":"#);
-        serde_json::to_writer(&mut doc, &lower::imports::describe(intake, &lowered)).expect("JSON");
-        doc.extend_from_slice(br#","kernel":"#);
-        lowered.kernel.write_json(&mut doc).expect("JSON");
-        doc.push(b'}');
-        std::fs::write(&path, doc).expect("the lowered package is written");
+        // The kernel as uorx-lower writes it for a host to store (`--functions`): its functions, statics and root as
+        // lines, which tests/lanes.mjs stores as a graph of κ objects and runs from the stored root.
+        let path = built.work.join(format!("{}.lowered.ndjson", intake.krate));
+        let lowering = Command::new(env!("CARGO_BIN_EXE_uorx-lower"))
+            .arg(intake_path)
+            .arg("--functions")
+            .arg(&path)
+            .output()
+            .expect("uorx-lower runs");
+        assert!(lowering.status.success(), "{}: uorx-lower: {}", p.name, String::from_utf8_lossy(&lowering.stderr));
+        let store = built.work.join(format!("{}.store", intake.krate));
         let request_path = built.work.join(format!("{}.request.json", intake.krate));
         std::fs::write(&request_path, serde_json::to_vec(request).expect("JSON")).expect("the request is written");
         let run = Command::new("node")
             .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/lanes.mjs"))
             .arg(&path)
+            .arg(&store)
             .arg(&host)
             .arg(&request_path)
             .output()
