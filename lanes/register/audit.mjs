@@ -60,11 +60,16 @@ export const MEANING = {
   "Lane::Order": { branches: ["Lane::compareStep"] },
   "Run::Combine": { branches: ["Run::combineCells"] },
   "Run::Work": { branches: ["Run::applyBlock", "Run::finishOne"] },
+  "Index::Index": { branches: ["Index::lookup"] },
 };
 
 // The theorem that every width computes what width 1 computes, by induction over the rule, and its corollary.
 export const WIDTH_FREE = "Run::widthFree";
 export const RUN_WIDTH_FREE = "Run::runWidthFree";
+// The width-1 reference: Run::reference runs each lane's own block, found through an Index, and is proved equal to
+// Run::eval at width 1. A construct only it reaches (the Index it looks blocks up in) is width-free through that theorem.
+export const REFERENCE = "Run::reference";
+export const REFERENCE_IS_EVAL = "Run::referenceIsEval";
 const RULE = "Rule::Rule";
 
 // Prism's seven operators (docs/uor-answers.md section 2, from uor-framework ADR-026) and the rule constructor that
@@ -284,6 +289,15 @@ export function generate(snap) {
     return statementReach.get(theorem);
   };
 
+  // What the width-1 reference reaches, held to its theorem: the statement names it and Run::eval.
+  let referenceReach = new Set();
+  if (need(REFERENCE, "definition") && need(REFERENCE_IS_EVAL, "theorem")) {
+    const { module, ir } = m.declarations.get(REFERENCE_IS_EVAL);
+    const named = m.callsIn(ir.statement, module);
+    for (const d of [REFERENCE, ...(MEANING[RULE]?.branches ?? [])]) if (!named.has(d)) findings.push(`${REFERENCE_IS_EVAL}: its statement does not name ${d}`);
+    referenceReach = reach(m, [REFERENCE]);
+  }
+
   const rows = [];
   const types = [];
   const order = Object.keys(MEANING);
@@ -308,10 +322,12 @@ export function generate(snap) {
       let branchesOf;
       if (t === RULE) branchesOf = widthBranches.has(c.key) ? [c.key] : [];
       else branchesOf = ruleCtors.filter((r) => meaningDefs.some((d) => evalReach.get(r).has(d)));
-      if (!branchesOf.length) findings.push(`${c.key}: reached by no branch of ${WIDTH_FREE}`);
+      const byReference = !branchesOf.length && meaningDefs.some((d) => referenceReach.has(d));
+      if (!branchesOf.length && !byReference) findings.push(`${c.key}: reached by no branch of ${WIDTH_FREE}`);
       const lemmas = new Set();
       for (const r of branchesOf) for (const th of closure(widthBranches.get(r) ?? [])) if (t === RULE || meaningDefs.some((d) => reachOf(th).has(d))) lemmas.add(th);
-      const direct = sorted(new Set(branchesOf.flatMap((r) => widthBranches.get(r) ?? []).filter((th) => lemmas.has(th))));
+      if (byReference) for (const th of closure([REFERENCE_IS_EVAL])) lemmas.add(th);
+      const direct = byReference ? [REFERENCE_IS_EVAL] : sorted(new Set(branchesOf.flatMap((r) => widthBranches.get(r) ?? []).filter((th) => lemmas.has(th))));
 
       rows.push({
         id: c.key, type: t, constructor: c.name, fields: c.fields,
@@ -319,7 +335,7 @@ export function generate(snap) {
         primitives: PRIMITIVES.filter((p) => p.construct === c.key).map((p) => p.op),
         semantics, made: meaning.made ? builders : [],
         alsoBranchedBy: readers.filter((r) => !semantics.some((s) => s.definition === r)),
-        width: { theorem: WIDTH_FREE, branches: branchesOf.map((r) => r.slice(`${RULE}.`.length)), lemmas: direct, through: sorted(lemmas) },
+        width: { theorem: byReference ? REFERENCE_IS_EVAL : WIDTH_FREE, branches: branchesOf.map((r) => r.slice(`${RULE}.`.length)), lemmas: direct, through: sorted(lemmas) },
       });
     }
   }
@@ -386,7 +402,7 @@ export function markdown(r) {
       const semantics = row.semantics.length
         ? row.semantics.map((s) => `${code(s.definition)}${s.calls.length ? ` → ${list(s.calls)}` : ""}`).join("; ")
         : `built by ${list(row.made)}`;
-      const width = `${code(row.width.theorem)} (${row.width.branches.join(", ")})${row.width.lemmas.length ? ` by ${list(row.width.lemmas)}` : ""}`;
+      const width = row.width.branches.length ? `${code(row.width.theorem)} (${row.width.branches.join(", ")})${row.width.lemmas.length ? ` by ${list(row.width.lemmas)}` : ""}` : `${code(row.width.theorem)} (the width-1 reference, equal to \`Run::eval\` at width 1)`;
       out.push(`| ${code(row.constructor)} | ${row.fields.length ? row.fields.map(code).join(" ") : ""} | ${realises.length ? list(realises) : ""} | ${semantics} | ${list(row.alsoBranchedBy)} | ${width} |`);
     }
   }

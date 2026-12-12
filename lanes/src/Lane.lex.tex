@@ -4,6 +4,7 @@
 \importmodule{UorXBase.Bits}
 \importmodule{Rule}
 \importmodule{Ops}
+\importmodule{Index}
 \title{-}
 \begin{semanticmodule}
 inductive{
@@ -216,23 +217,37 @@ definition{
   recursive_argument: memory
 }
 
+structure{
+  name: Statics,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: placed, type: (List Rule::Allocation)}, {name: table, type: (Index::Index Rule::Allocation)}, {name: count, type: Nat}]
+}
+
+definition{
+  name: staticsOf,
+  parameters: [placed : (List Rule::Allocation)],
+  result: Statics,
+  body: (record Statics {placed := placed, table := (Index::build [Rule::Allocation] placed), count := (allocationCount placed)})
+}
+
 definition{
   name: allocationAt,
-  parameters: [statics : (List Rule::Allocation), lane : Rule::State, at : Nat],
+  parameters: [statics : Statics, lane : Rule::State, at : Nat],
   result: (Result Rule::Allocation Rule::Fault),
-  body: (let count : Nat := (allocationCount statics); (match (allocationIn (if (at <? count) then statics else (project lane memory)) (if (at <? count) then at else (prim subtract at count : Nat)))
+  body: (let count : Nat := (project statics count); (match (if (at <? count) then (Index::lookup [Rule::Allocation] (project statics table) at) else (allocationIn (project lane memory) (prim subtract at count : Nat)))
     | Option.none => (ctor Result.error [Rule::Allocation, Rule::Fault] (ctor Rule::Fault.noAllocation))
     | Option.some found => (if (project found live) then (ctor Result.ok [Rule::Allocation, Rule::Fault] found) else (ctor Result.error [Rule::Allocation, Rule::Fault] (ctor Rule::Fault.freed)))))
 }
 
 definition{
   name: addressOf,
-  parameters: [statics : (List Rule::Allocation), lane : Rule::State, value : Rule::Value],
+  parameters: [statics : Statics, lane : Rule::State, value : Rule::Value],
   result: (Result Nat Rule::Fault),
   body: (match value
     | Rule::Value.word word => (ctor Result.error [Nat, Rule::Fault] (ctor Rule::Fault.notAPointer))
     | Rule::Value.loose address => (ctor Result.ok [Nat, Rule::Fault] address)
-    | Rule::Value.pointer allocation offset => (let count : Nat := (allocationCount statics); (match (allocationIn (if (allocation <? count) then statics else (project lane memory)) (if (allocation <? count) then allocation else (prim subtract allocation count : Nat)))
+    | Rule::Value.pointer allocation offset => (let count : Nat := (project statics count); (match (if (allocation <? count) then (Index::lookup [Rule::Allocation] (project statics table) allocation) else (allocationIn (project lane memory) (prim subtract allocation count : Nat)))
       | Option.none => (ctor Result.error [Nat, Rule::Fault] (ctor Rule::Fault.noAllocation))
       | Option.some found => (ctor Result.ok [Nat, Rule::Fault] ((project found base) + offset)))))
 }
@@ -249,18 +264,18 @@ definition{
 
 definition{
   name: resolve,
-  parameters: [statics : (List Rule::Allocation), lane : Rule::State, address : Nat],
+  parameters: [statics : Statics, lane : Rule::State, address : Nat],
   result: Rule::Value,
-  body: (match (containing statics 0 address true)
+  body: (match (containing (project statics placed) 0 address true)
     | Rule::Value.pointer allocation offset => (ctor Rule::Value.pointer allocation offset)
     | Rule::Value.word word => (ctor Rule::Value.loose address)
-    | Rule::Value.loose other => (match (containing (project lane memory) (allocationCount statics) address true)
+    | Rule::Value.loose other => (match (containing (project lane memory) (project statics count) address true)
       | Rule::Value.pointer allocation offset => (ctor Rule::Value.pointer allocation offset)
       | Rule::Value.word word => (ctor Rule::Value.loose address)
-      | Rule::Value.loose inner => (match (containing statics 0 address false)
+      | Rule::Value.loose inner => (match (containing (project statics placed) 0 address false)
         | Rule::Value.pointer allocation offset => (ctor Rule::Value.pointer allocation offset)
         | Rule::Value.word word => (ctor Rule::Value.loose address)
-        | Rule::Value.loose end => (containing (project lane memory) (allocationCount statics) address false))))
+        | Rule::Value.loose end => (containing (project lane memory) (project statics count) address false))))
 }
 
 definition{
@@ -274,7 +289,7 @@ definition{
 
 definition{
   name: pointerTo,
-  parameters: [statics : (List Rule::Allocation), lane : Rule::State, at : Nat, target : Rule::Ty, value : Rule::Value],
+  parameters: [statics : Statics, lane : Rule::State, at : Nat, target : Rule::Ty, value : Rule::Value],
   result: Rule::State,
   body: (match target
     | Rule::Ty.address size => (assign lane at value)
@@ -287,7 +302,7 @@ definition{
 
 definition{
   name: pointerUnary,
-  parameters: [statics : (List Rule::Allocation), lane : Rule::State, at : Nat, op : Rule::Op1, value : Rule::Value],
+  parameters: [statics : Statics, lane : Rule::State, at : Nat, op : Rule::Op1, value : Rule::Value],
   result: Rule::State,
   body: (match op
     | Rule::Op1.convert target => (pointerTo statics lane at target value)
@@ -311,7 +326,7 @@ definition{
 
 definition{
   name: unaryStep,
-  parameters: [statics : (List Rule::Allocation), lane : Rule::State, at : Nat, op : Rule::Op1, ty : Rule::Ty, a : Rule::Operand],
+  parameters: [statics : Statics, lane : Rule::State, at : Nat, op : Rule::Op1, ty : Rule::Ty, a : Rule::Operand],
   result: Rule::State,
   body: (match (valueOperand lane a)
     | Result.error reason => (fault lane reason)
@@ -348,7 +363,7 @@ definition{
 
 definition{
   name: sameAddress,
-  parameters: [statics : (List Rule::Allocation), lane : Rule::State, a : Rule::Value, b : Rule::Value],
+  parameters: [statics : Statics, lane : Rule::State, a : Rule::Value, b : Rule::Value],
   result: (Result Bool Rule::Fault),
   body: (match (addressOf statics lane a)
     | Result.error reason => (ctor Result.error [Bool, Rule::Fault] reason)
@@ -359,7 +374,7 @@ definition{
 
 definition{
   name: binaryStep,
-  parameters: [statics : (List Rule::Allocation), lane : Rule::State, at : Nat, op : Rule::Op2, ty : Rule::Ty, a : Rule::Operand, b : Rule::Operand],
+  parameters: [statics : Statics, lane : Rule::State, at : Nat, op : Rule::Op2, ty : Rule::Ty, a : Rule::Operand, b : Rule::Operand],
   result: Rule::State,
   body: (match (wordOperand lane a)
     | Result.ok x => (match (wordOperand lane b)
@@ -513,13 +528,13 @@ definition{
 
 definition{
   name: allocateStep,
-  parameters: [statics : (List Rule::Allocation), lane : Rule::State, at : Nat, size : Rule::Operand, align : Rule::Operand],
+  parameters: [statics : Statics, lane : Rule::State, at : Nat, size : Rule::Operand, align : Rule::Operand],
   result: Rule::State,
   body: (match (wordOperand lane size)
     | Result.error reason => (fault lane reason)
     | Result.ok count => (match (wordOperand lane align)
       | Result.error reason => (fault lane reason)
-      | Result.ok alignment => (let base : Nat := (alignUp (project lane top) alignment); (assign (withMemory lane (appendAllocation (project lane memory) (record Rule::Allocation {base := base, bytes := (uninitBytes count), live := true})) (base + count)) at (ctor Rule::Value.pointer ((allocationCount statics) + (allocationCount (project lane memory))) 0)))))
+      | Result.ok alignment => (let base : Nat := (alignUp (project lane top) alignment); (assign (withMemory lane (appendAllocation (project lane memory) (record Rule::Allocation {base := base, bytes := (uninitBytes count), live := true})) (base + count)) at (ctor Rule::Value.pointer ((project statics count) + (allocationCount (project lane memory))) 0)))))
 }
 
 definition{
@@ -548,16 +563,16 @@ definition{
 
 definition{
   name: writable,
-  parameters: [statics : (List Rule::Allocation), lane : Rule::State, allocation : Nat],
+  parameters: [statics : Statics, lane : Rule::State, allocation : Nat],
   result: (Result Nat Rule::Fault),
-  body: (if (allocation <? (allocationCount statics)) then (ctor Result.error [Nat, Rule::Fault] (ctor Rule::Fault.readOnly)) else (match (allocationAt statics lane allocation)
+  body: (if (allocation <? (project statics count)) then (ctor Result.error [Nat, Rule::Fault] (ctor Rule::Fault.readOnly)) else (match (allocationAt statics lane allocation)
     | Result.error reason => (ctor Result.error [Nat, Rule::Fault] reason)
-    | Result.ok found => (ctor Result.ok [Nat, Rule::Fault] (prim subtract allocation (allocationCount statics) : Nat))))
+    | Result.ok found => (ctor Result.ok [Nat, Rule::Fault] (prim subtract allocation (project statics count) : Nat))))
 }
 
 definition{
   name: freeStep,
-  parameters: [statics : (List Rule::Allocation), lane : Rule::State, address : Rule::Operand],
+  parameters: [statics : Statics, lane : Rule::State, address : Rule::Operand],
   result: Rule::State,
   body: (match (pointerOperand lane address)
     | Result.error reason => (fault lane reason)
@@ -588,7 +603,7 @@ definition{
 
 definition{
   name: addressStep,
-  parameters: [statics : (List Rule::Allocation), lane : Rule::State, at : Nat, given : Rule::Operand],
+  parameters: [statics : Statics, lane : Rule::State, at : Nat, given : Rule::Operand],
   result: Rule::State,
   body: (match (valueOperand lane given)
     | Result.error reason => (fault lane reason)
@@ -599,7 +614,7 @@ definition{
 
 definition{
   name: withAddressStep,
-  parameters: [statics : (List Rule::Allocation), lane : Rule::State, at : Nat, given : Rule::Operand, address : Rule::Operand],
+  parameters: [statics : Statics, lane : Rule::State, at : Nat, given : Rule::Operand, address : Rule::Operand],
   result: Rule::State,
   body: (match (valueOperand lane given)
     | Result.error reason => (fault lane reason)
@@ -615,7 +630,7 @@ definition{
 
 definition{
   name: fromAddressStep,
-  parameters: [statics : (List Rule::Allocation), lane : Rule::State, at : Nat, address : Rule::Operand],
+  parameters: [statics : Statics, lane : Rule::State, at : Nat, address : Rule::Operand],
   result: Rule::State,
   body: (match (wordOperand lane address)
     | Result.error reason => (fault lane reason)
@@ -767,7 +782,7 @@ definition{
 
 definition{
   name: readAt,
-  parameters: [statics : (List Rule::Allocation), lane : Rule::State, place : (Nat * Nat), count : Nat],
+  parameters: [statics : Statics, lane : Rule::State, place : (Nat * Nat), count : Nat],
   result: (Result (List Rule::Byte) Rule::Fault),
   body: (match (allocationAt statics lane (first place))
     | Result.error reason => (ctor Result.error [(List Rule::Byte), Rule::Fault] reason)
@@ -778,7 +793,7 @@ definition{
 
 definition{
   name: writeAt,
-  parameters: [statics : (List Rule::Allocation), lane : Rule::State, place : (Nat * Nat), written : (List Rule::Byte)],
+  parameters: [statics : Statics, lane : Rule::State, place : (Nat * Nat), written : (List Rule::Byte)],
   result: Rule::State,
   body: (match (writable statics lane (first place))
     | Result.error reason => (fault lane reason)
@@ -791,7 +806,7 @@ definition{
 
 definition{
   name: loadStep,
-  parameters: [statics : (List Rule::Allocation), lane : Rule::State, at : Nat, ty : Rule::Ty, address : Rule::Operand],
+  parameters: [statics : Statics, lane : Rule::State, at : Nat, ty : Rule::Ty, address : Rule::Operand],
   result: Rule::State,
   body: (match (pointerOperand lane address)
     | Result.error reason => (fault lane reason)
@@ -804,7 +819,7 @@ definition{
 
 definition{
   name: storeStep,
-  parameters: [statics : (List Rule::Allocation), lane : Rule::State, ty : Rule::Ty, address : Rule::Operand, given : Rule::Operand],
+  parameters: [statics : Statics, lane : Rule::State, ty : Rule::Ty, address : Rule::Operand, given : Rule::Operand],
   result: Rule::State,
   body: (match (pointerOperand lane address)
     | Result.error reason => (fault lane reason)
@@ -817,7 +832,7 @@ definition{
 
 definition{
   name: copyStep,
-  parameters: [statics : (List Rule::Allocation), lane : Rule::State, target : Rule::Operand, source : Rule::Operand, count : Rule::Operand],
+  parameters: [statics : Statics, lane : Rule::State, target : Rule::Operand, source : Rule::Operand, count : Rule::Operand],
   result: Rule::State,
   body: (match (pointerOperand lane target)
     | Result.error reason => (fault lane reason)
@@ -842,7 +857,7 @@ definition{
 
 definition{
   name: fillStep,
-  parameters: [statics : (List Rule::Allocation), lane : Rule::State, target : Rule::Operand, byte : Rule::Operand, count : Rule::Operand],
+  parameters: [statics : Statics, lane : Rule::State, target : Rule::Operand, byte : Rule::Operand, count : Rule::Operand],
   result: Rule::State,
   body: (match (pointerOperand lane target)
     | Result.error reason => (fault lane reason)
@@ -873,7 +888,7 @@ definition{
 
 definition{
   name: compareStep,
-  parameters: [statics : (List Rule::Allocation), lane : Rule::State, at : Nat, ty : Rule::Ty, a : Rule::Operand, b : Rule::Operand, count : Rule::Operand],
+  parameters: [statics : Statics, lane : Rule::State, at : Nat, ty : Rule::Ty, a : Rule::Operand, b : Rule::Operand, count : Rule::Operand],
   result: Rule::State,
   body: (match (pointerOperand lane a)
     | Result.error reason => (fault lane reason)
@@ -904,7 +919,7 @@ definition{
 
 definition{
   name: statement,
-  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), lane : Rule::State, stmt : Rule::Stmt],
+  parameters: [channels : (List (List Rule::Cell)), statics : Statics, lane : Rule::State, stmt : Rule::Stmt],
   result: Rule::State,
   body: (match stmt
     | Rule::Stmt.unary at op ty a => (unaryStep statics lane at op ty a)
@@ -928,7 +943,7 @@ definition{
 
 definition{
   name: statements,
-  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), stmts : (List Rule::Stmt), lane : Rule::State],
+  parameters: [channels : (List (List Rule::Cell)), statics : Statics, stmts : (List Rule::Stmt), lane : Rule::State],
   result: Rule::State,
   body: (match stmts
     | List.nil => lane
@@ -1025,7 +1040,7 @@ definition{
 
 definition{
   name: runBlock,
-  parameters: [channels : (List (List Rule::Cell)), statics : (List Rule::Allocation), block : Rule::Block, lane : Rule::State],
+  parameters: [channels : (List (List Rule::Cell)), statics : Statics, block : Rule::Block, lane : Rule::State],
   result: Rule::State,
   body: (let after : Rule::State := (statements channels statics (project block statements) lane); (if (isRunning after) then (terminate after (project block terminator)) else after))
 }

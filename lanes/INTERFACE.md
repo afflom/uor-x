@@ -11,6 +11,7 @@ computes, and that is proved once for the whole language (`Run::widthFree`, veri
 | `Rule` | The data: element types, values, faults, outcomes, per-lane programs (kernels), lane state, cells, and the rule term. |
 | `Ops` | Element semantics of every operation, on bit patterns, reusing `UorXBase.Bits` and `UorXBase.Float`. |
 | `Lane` | One lane: operands, statements, memory, calls, dispatch, effects, one block. |
+| `Index` | A left-balanced tree (BLAKE3's shape) over a list for lookup by position in O(log n): `build`, `lookup`, `size`; `lookupBuilt` proves lookup is the list walk `nth`. |
 | `Run` | Every width: work items, the masked sweep, strip-mining, left-balanced trees, the rule's semantics `eval extra rule mask channels` at width `extra + 1`, and the proofs. |
 
 ## Data (`Rule`)
@@ -104,6 +105,13 @@ from the right).
   (for two or more cells that split is `UorXBlocks.Tree::leftSize n`, each side at depth `height n - 1`) and
   `treePads` (a deeper tree over fewer cells is the same tree), so the shape is BLAKE3's at every node; and
   `scanIsPrefixTrees` (scan element i is `tree combine (height (i+1))` over the first i+1 cells, per lane `laneIs`).
+* Width-1 reference: `Run::reference rule mask channels` (and `runReference`, what the reference app answers)
+  steps each lane straight to its own block, found in `blockIndex kernel` (an `Index` over `linked kernel`), so a
+  sweep costs the lane's block, not the kernel's size. Kernel-verified equal to `eval 0` (`referenceIsEval`,
+  `runReferenceIsRun`), through `sweepFinds` (a block-major sweep runs exactly the lane's block),
+  `directIsPerform` and `foldDirectIsSweeps`. Kernel statics are a `Lane::Statics {placed, table, count}`: an
+  allocation index below `count` is looked up in the table in O(log statics), any other in the lane's memory
+  after them, so lane memory access does not walk the statics.
 * Theorems: `interchange` (block-major sweep = lane-major), `chunkIsPerform`, `stripIsPerform` (any chunk size
   with masked tails = one work item at a time), `stripAtWidthFree`, the per-leaf lemmas, `widthFree` and
   `runWidthFree`: `eval extra rule mask channels = eval 0 rule mask channels` for every rule.

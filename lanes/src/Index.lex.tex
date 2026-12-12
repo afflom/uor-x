@@ -1,0 +1,633 @@
+\begin{lexlean}{Index}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{UorXBlocks.Tree}
+\title{-}
+\begin{semanticmodule}
+inductive{
+  name: Index,
+  type_parameters: [Item],
+  parameters: [],
+  constructors: [{name: empty, fields: []}, {name: leaf, fields: ['Item]}, {name: node, fields: [Nat, (Index 'Item), (Index 'Item)]}]
+}
+
+definition{
+  name: count,
+  type_parameters: [Item],
+  parameters: [items : (List 'Item)],
+  result: Nat,
+  body: (match items
+    | List.nil => 0
+    | List.cons head rest => ((count ['Item] rest) + 1)),
+  recursive_argument: items
+}
+
+definition{
+  name: nth,
+  type_parameters: [Item],
+  parameters: [items : (List 'Item), i : Nat],
+  result: (Option 'Item),
+  body: (match items
+    | List.nil => (ctor Option.none ['Item])
+    | List.cons head rest => (match i
+      | Nat.zero => (ctor Option.some ['Item] head)
+      | Nat.succ before => (nth ['Item] rest before))),
+  recursive_argument: items
+}
+
+definition{
+  name: takeItems,
+  type_parameters: [Item],
+  parameters: [k : Nat, items : (List 'Item)],
+  result: (List 'Item),
+  body: (match k
+    | Nat.zero => (nil 'Item)
+    | Nat.succ fewer => (match items
+      | List.nil => (nil 'Item)
+      | List.cons head rest => (cons head (takeItems ['Item] fewer rest)))),
+  recursive_argument: k
+}
+
+definition{
+  name: dropItems,
+  type_parameters: [Item],
+  parameters: [k : Nat, items : (List 'Item)],
+  result: (List 'Item),
+  body: (match k
+    | Nat.zero => items
+    | Nat.succ fewer => (match items
+      | List.nil => (nil 'Item)
+      | List.cons head rest => (dropItems ['Item] fewer rest))),
+  recursive_argument: k
+}
+
+definition{
+  name: isNil,
+  type_parameters: [Item],
+  parameters: [items : (List 'Item)],
+  result: Bool,
+  body: (match items
+    | List.nil => true
+    | List.cons head rest => false)
+}
+
+definition{
+  name: pick,
+  type_parameters: [Item],
+  parameters: [choice : Bool, a : 'Item, b : 'Item],
+  result: 'Item,
+  body: (if choice then a else b)
+}
+
+definition{
+  name: capacity,
+  parameters: [depth : Nat],
+  result: Nat,
+  body: (match depth
+    | Nat.zero => 1
+    | Nat.succ fewer => ((capacity fewer) + (capacity fewer))),
+  recursive_argument: depth
+}
+
+definition{
+  name: depthOf,
+  parameters: [n : Nat],
+  result: Nat,
+  body: (match n
+    | Nat.zero => 0
+    | Nat.succ fewer => (let lower : Nat := (depthOf fewer); (pick [Nat] ((capacity lower) <? (fewer + 1)) (lower + 1) lower))),
+  recursive_argument: n
+}
+
+definition{
+  name: reach,
+  parameters: [n : Nat],
+  result: Nat,
+  body: (match n
+    | Nat.zero => 1
+    | Nat.succ fewer => (let below : Nat := (reach fewer); (pick [Nat] (below <? (fewer + 1)) (below + below) below))),
+  recursive_argument: n
+}
+
+definition{
+  name: slack,
+  parameters: [n : Nat],
+  result: Nat,
+  body: (prim subtract (reach n) n : Nat)
+}
+
+definition{
+  name: size,
+  type_parameters: [Item],
+  parameters: [index : (Index 'Item)],
+  result: Nat,
+  body: (match index
+    | Index.empty => 0
+    | Index.leaf item => 1
+    | Index.node total left right => total)
+}
+
+definition{
+  name: lookup,
+  type_parameters: [Item],
+  parameters: [index : (Index 'Item), i : Nat],
+  result: (Option 'Item),
+  body: (match index
+    | Index.empty => (ctor Option.none ['Item])
+    | Index.leaf item => (match i
+      | Nat.zero => (ctor Option.some ['Item] item)
+      | Nat.succ before => (ctor Option.none ['Item]))
+    | Index.node total left right => (if (i <? (size ['Item] left)) then (lookup ['Item] left i) else (lookup ['Item] right (prim subtract i (size ['Item] left) : Nat)))),
+  recursive_argument: index
+}
+
+theorem{
+  name: lookupNode,
+  type_parameters: [Item],
+  parameters: [total : Nat, left : (Index 'Item), right : (Index 'Item), i : Nat],
+  statement: ((lookup ['Item] (ctor Index.node ['Item] total left right) i) = (pick [(Option 'Item)] (i <? (size ['Item] left)) (lookup ['Item] left i) (lookup ['Item] right (prim subtract i (size ['Item] left) : Nat)))),
+  proof: simplify{definitions: [lookup, pick]},
+  axioms: [propext]
+}
+
+definition{
+  name: joinIf,
+  type_parameters: [Item],
+  parameters: [rest : (List 'Item), left : (Index 'Item), right : (Index 'Item)],
+  result: (Index 'Item),
+  body: (match rest
+    | List.nil => left
+    | List.cons head more => (ctor Index.node ['Item] ((size ['Item] left) + (size ['Item] right)) left right))
+}
+
+definition{
+  name: buildAt,
+  type_parameters: [Item],
+  parameters: [depth : Nat, items : (List 'Item)],
+  result: (Index 'Item),
+  body: (match depth
+    | Nat.zero => (match items
+      | List.nil => (ctor Index.empty ['Item])
+      | List.cons head rest => (ctor Index.leaf ['Item] head))
+    | Nat.succ fewer => (joinIf ['Item] (dropItems ['Item] (capacity fewer) items) (buildAt ['Item] fewer (takeItems ['Item] (capacity fewer) items)) (buildAt ['Item] fewer (dropItems ['Item] (capacity fewer) items)))),
+  recursive_argument: depth
+}
+
+definition{
+  name: build,
+  type_parameters: [Item],
+  parameters: [items : (List 'Item)],
+  result: (Index 'Item),
+  body: (buildAt ['Item] (depthOf (count ['Item] items)) items)
+}
+
+theorem{
+  name: pickTrue,
+  type_parameters: [Item],
+  parameters: [a : 'Item, b : 'Item],
+  statement: ((pick ['Item] true a b) = a),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: pickFalse,
+  type_parameters: [Item],
+  parameters: [a : 'Item, b : 'Item],
+  statement: ((pick ['Item] false a b) = b),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: pickSame,
+  type_parameters: [Item],
+  parameters: [choice : Bool, a : 'Item],
+  statement: ((pick ['Item] choice a a) = a),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: pickAddOne,
+  parameters: [choice : Bool, a : Nat, b : Nat],
+  statement: ((pick [Nat] choice (a + 1) (b + 1)) = ((pick [Nat] choice a b) + 1)),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: capacityPick,
+  parameters: [choice : Bool, a : Nat, b : Nat],
+  statement: ((capacity (pick [Nat] choice a b)) = (pick [Nat] choice (capacity a) (capacity b))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: ltZero,
+  parameters: [i : Nat],
+  statement: ((i <? 0) = false),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: zeroLtSucc,
+  parameters: [n : Nat],
+  statement: ((0 <? (n + 1)) = true),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: succLtSucc,
+  parameters: [i : Nat, n : Nat],
+  statement: (((i + 1) <? (n + 1)) = (i <? n)),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: subZero,
+  parameters: [i : Nat],
+  statement: ((prim subtract i 0 : Nat) = i),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: succSubSucc,
+  parameters: [i : Nat, n : Nat],
+  statement: ((prim subtract (i + 1) (n + 1) : Nat) = (prim subtract i n : Nat)),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: zeroAdd,
+  parameters: [n : Nat],
+  statement: ((0 + n) = n),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: succAdd,
+  parameters: [k : Nat, m : Nat],
+  statement: (((k + 1) + m) = ((k + m) + 1)),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: addSub,
+  parameters: [a : Nat, b : Nat],
+  statement: ((a <= b) -> ((a + (prim subtract b a : Nat)) = b)),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: takeNil,
+  type_parameters: [Item],
+  parameters: [k : Nat],
+  statement: ((takeItems ['Item] k (nil 'Item)) = (nil 'Item)),
+  proof: cases{
+    branches: [
+      {proof: simplify{definitions: [takeItems]}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [takeItems]}, binders: [fewer], constructor: succ}
+    ],
+    scrutinee: k
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: takeTwice,
+  type_parameters: [Item],
+  parameters: [k : Nat, items : (List 'Item)],
+  statement: ((takeItems ['Item] k (takeItems ['Item] k items)) = (takeItems ['Item] k items)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [takeItems]}, binders: [], constructor: zero},
+      {proof: cases{
+        branches: [
+          {proof: simplify{definitions: [takeItems]}, binders: [], constructor: nil},
+          {proof: simplify{definitions: [hypothesis, takeItems]}, binders: [head, rest], constructor: cons}
+        ],
+        scrutinee: items
+      }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [items],
+    scrutinee: k
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: takeCount,
+  type_parameters: [Item],
+  parameters: [items : (List 'Item), m : Nat],
+  statement: ((takeItems ['Item] ((count ['Item] items) + m) items) = items),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [count, takeNil, zeroAdd]}, binders: [], constructor: nil},
+      {proof: simplify{definitions: [count, hypothesis, succAdd, takeItems]}, binders: [head, rest, hypothesis], constructor: cons}
+    ],
+    scrutinee: items
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: nodeNth,
+  type_parameters: [Item],
+  parameters: [k : Nat, m : Nat, items : (List 'Item), i : Nat],
+  statement: ((pick [(Option 'Item)] (i <? (count ['Item] (takeItems ['Item] k items))) (nth ['Item] (takeItems ['Item] k items) i) (nth ['Item] (takeItems ['Item] m (dropItems ['Item] k items)) (prim subtract i (count ['Item] (takeItems ['Item] k items)) : Nat))) = (nth ['Item] (takeItems ['Item] (k + m) items) i)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [count, dropItems, ltZero, pickFalse, subZero, takeItems, zeroAdd]}, binders: [], constructor: zero},
+      {proof: cases{
+        branches: [
+          {proof: simplify{definitions: [count, dropItems, nth, pickSame, takeItems, takeNil]}, binders: [], constructor: nil},
+          {proof: cases{
+            branches: [
+              {proof: simplify{definitions: [count, nth, pickTrue, succAdd, takeItems, zeroLtSucc]}, binders: [], constructor: zero},
+              {proof: simplify{definitions: [count, dropItems, hypothesis, nth, succAdd, succLtSucc, succSubSucc, takeItems]}, binders: [before], constructor: succ}
+            ],
+            scrutinee: i
+          }, binders: [head, rest], constructor: cons}
+        ],
+        scrutinee: items
+      }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [i, items],
+    scrutinee: k
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: collapseNth,
+  type_parameters: [Item],
+  parameters: [k : Nat, m : Nat, items : (List 'Item), i : Nat],
+  statement: ((pick [(Option 'Item)] (isNil ['Item] (dropItems ['Item] k items)) (nth ['Item] (takeItems ['Item] k items) i) (nth ['Item] (takeItems ['Item] (k + m) items) i)) = (nth ['Item] (takeItems ['Item] (k + m) items) i)),
+  proof: induction{
+    branches: [
+      {proof: cases{
+        branches: [
+          {proof: simplify{definitions: [dropItems, isNil, nth, pickSame, takeItems, takeNil]}, binders: [], constructor: nil},
+          {proof: simplify{definitions: [dropItems, isNil, pickFalse]}, binders: [head, rest], constructor: cons}
+        ],
+        scrutinee: items
+      }, binders: [], constructor: zero},
+      {proof: cases{
+        branches: [
+          {proof: simplify{definitions: [dropItems, isNil, nth, pickSame, takeItems, takeNil]}, binders: [], constructor: nil},
+          {proof: cases{
+            branches: [
+              {proof: simplify{definitions: [dropItems, nth, pickSame, succAdd, takeItems]}, binders: [], constructor: zero},
+              {proof: simplify{definitions: [dropItems, hypothesis, nth, succAdd, takeItems]}, binders: [before], constructor: succ}
+            ],
+            scrutinee: i
+          }, binders: [head, rest], constructor: cons}
+        ],
+        scrutinee: items
+      }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [i, items],
+    scrutinee: k
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: countSplit,
+  type_parameters: [Item],
+  parameters: [k : Nat, m : Nat, items : (List 'Item)],
+  statement: (((count ['Item] (takeItems ['Item] k items)) + (count ['Item] (takeItems ['Item] m (dropItems ['Item] k items)))) = (count ['Item] (takeItems ['Item] (k + m) items))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [count, dropItems, takeItems, zeroAdd]}, binders: [], constructor: zero},
+      {proof: cases{
+        branches: [
+          {proof: simplify{definitions: [count, dropItems, takeItems, takeNil]}, binders: [], constructor: nil},
+          {proof: simplify{definitions: [count, dropItems, hypothesis, succAdd, takeItems]}, binders: [head, rest], constructor: cons}
+        ],
+        scrutinee: items
+      }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [items],
+    scrutinee: k
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: collapseCount,
+  type_parameters: [Item],
+  parameters: [k : Nat, m : Nat, items : (List 'Item)],
+  statement: ((pick [Nat] (isNil ['Item] (dropItems ['Item] k items)) (count ['Item] (takeItems ['Item] k items)) (count ['Item] (takeItems ['Item] (k + m) items))) = (count ['Item] (takeItems ['Item] (k + m) items))),
+  proof: induction{
+    branches: [
+      {proof: cases{
+        branches: [
+          {proof: simplify{definitions: [dropItems, isNil, pickSame, takeItems, takeNil]}, binders: [], constructor: nil},
+          {proof: simplify{definitions: [dropItems, isNil, pickFalse]}, binders: [head, rest], constructor: cons}
+        ],
+        scrutinee: items
+      }, binders: [], constructor: zero},
+      {proof: cases{
+        branches: [
+          {proof: simplify{definitions: [dropItems, isNil, pickSame, takeItems, takeNil]}, binders: [], constructor: nil},
+          {proof: simplify{definitions: [count, dropItems, hypothesis, pickAddOne, succAdd, takeItems]}, binders: [head, rest], constructor: cons}
+        ],
+        scrutinee: items
+      }, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [items],
+    scrutinee: k
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: sizeNode,
+  type_parameters: [Item],
+  parameters: [total : Nat, left : (Index 'Item), right : (Index 'Item)],
+  statement: ((size ['Item] (ctor Index.node ['Item] total left right)) = total),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: joinIfPick,
+  type_parameters: [Item],
+  parameters: [rest : (List 'Item), left : (Index 'Item), right : (Index 'Item)],
+  statement: ((joinIf ['Item] rest left right) = (pick [(Index 'Item)] (isNil ['Item] rest) left (ctor Index.node ['Item] ((size ['Item] left) + (size ['Item] right)) left right))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: nil},
+      {proof: reflexivity{}, binders: [head, more], constructor: cons}
+    ],
+    scrutinee: rest
+  }
+}
+
+theorem{
+  name: lookupPick,
+  type_parameters: [Item],
+  parameters: [choice : Bool, a : (Index 'Item), b : (Index 'Item), i : Nat],
+  statement: ((lookup ['Item] (pick [(Index 'Item)] choice a b) i) = (pick [(Option 'Item)] choice (lookup ['Item] a i) (lookup ['Item] b i))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: sizePick,
+  type_parameters: [Item],
+  parameters: [choice : Bool, a : (Index 'Item), b : (Index 'Item)],
+  statement: ((size ['Item] (pick [(Index 'Item)] choice a b)) = (pick [Nat] choice (size ['Item] a) (size ['Item] b))),
+  proof: cases{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: "false"},
+      {proof: reflexivity{}, binders: [], constructor: "true"}
+    ],
+    scrutinee: choice
+  }
+}
+
+theorem{
+  name: sizeAt,
+  type_parameters: [Item],
+  parameters: [depth : Nat, items : (List 'Item)],
+  statement: ((size ['Item] (buildAt ['Item] depth items)) = (count ['Item] (takeItems ['Item] (capacity depth) items))),
+  proof: induction{
+    branches: [
+      {proof: cases{
+        branches: [
+          {proof: simplify{definitions: [buildAt, capacity, count, size, takeItems]}, binders: [], constructor: nil},
+          {proof: simplify{definitions: [buildAt, capacity, count, size, takeItems]}, binders: [head, rest], constructor: cons}
+        ],
+        scrutinee: items
+      }, binders: [], constructor: zero},
+      {proof: simplify{definitions: [buildAt, capacity, collapseCount, countSplit, hypothesis, joinIfPick, sizeNode, sizePick, takeTwice]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [items],
+    scrutinee: depth
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: lookupAt,
+  type_parameters: [Item],
+  parameters: [depth : Nat, items : (List 'Item), i : Nat],
+  statement: ((lookup ['Item] (buildAt ['Item] depth items) i) = (nth ['Item] (takeItems ['Item] (capacity depth) items) i)),
+  proof: induction{
+    branches: [
+      {proof: cases{
+        branches: [
+          {proof: simplify{definitions: [buildAt, capacity, lookup, nth, takeItems]}, binders: [], constructor: nil},
+          {proof: cases{
+            branches: [
+              {proof: reflexivity{}, binders: [], constructor: zero},
+              {proof: reflexivity{}, binders: [before], constructor: succ}
+            ],
+            scrutinee: i
+          }, binders: [head, rest], constructor: cons}
+        ],
+        scrutinee: items
+      }, binders: [], constructor: zero},
+      {proof: simplify{definitions: [buildAt, capacity, collapseNth, hypothesis, joinIfPick, lookupNode, lookupPick, nodeNth, sizeAt, takeTwice]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    generalizing: [i, items],
+    scrutinee: depth
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: reachBounds,
+  parameters: [n : Nat],
+  statement: ((n <= (reach n)) /\ (1 <= (reach n))),
+  proof: induction{
+    branches: [
+      {proof: decide{}, binders: [], constructor: zero},
+      {proof: linear_arithmetic{definitions: [pick, reach]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    scrutinee: n
+  },
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: capacityIsReach,
+  parameters: [n : Nat],
+  statement: ((capacity (depthOf n)) = (reach n)),
+  proof: induction{
+    branches: [
+      {proof: reflexivity{}, binders: [], constructor: zero},
+      {proof: simplify{definitions: [capacity, capacityPick, depthOf, hypothesis, reach]}, binders: [fewer, hypothesis], constructor: succ}
+    ],
+    scrutinee: n
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: capacityIsSum,
+  parameters: [n : Nat],
+  statement: ((capacity (depthOf n)) = (n + (slack n))),
+  proof: simplify{definitions: [addSub, capacityIsReach, reachBounds, slack]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: sizeBuilt,
+  type_parameters: [Item],
+  parameters: [items : (List 'Item)],
+  statement: ((size ['Item] (build ['Item] items)) = (count ['Item] items)),
+  proof: simplify{definitions: [build, capacityIsSum, sizeAt, takeCount]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: lookupBuilt,
+  type_parameters: [Item],
+  parameters: [items : (List 'Item), i : Nat],
+  statement: ((lookup ['Item] (build ['Item] items) i) = (nth ['Item] items i)),
+  proof: simplify{definitions: [build, capacityIsSum, lookupAt, takeCount]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+theorem{
+  name: buildFiveShape,
+  type_parameters: [Item],
+  parameters: [a : 'Item, b : 'Item, c : 'Item, d : 'Item, e : 'Item],
+  statement: ((build ['Item] (cons a (cons b (cons c (cons d (cons e (nil 'Item))))))) = (ctor Index.node ['Item] 5 (ctor Index.node ['Item] (UorXBlocks.Tree::leftSize 5) (ctor Index.node ['Item] (UorXBlocks.Tree::leftSize 4) (ctor Index.leaf ['Item] a) (ctor Index.leaf ['Item] b)) (ctor Index.node ['Item] (UorXBlocks.Tree::rightSize 4) (ctor Index.leaf ['Item] c) (ctor Index.leaf ['Item] d))) (ctor Index.leaf ['Item] e))),
+  proof: reflexivity{}
+}
+
+theorem{
+  name: buildThreeShape,
+  type_parameters: [Item],
+  parameters: [a : 'Item, b : 'Item, c : 'Item],
+  statement: ((build ['Item] (cons a (cons b (cons c (nil 'Item))))) = (ctor Index.node ['Item] 3 (ctor Index.node ['Item] (UorXBlocks.Tree::leftSize 3) (ctor Index.leaf ['Item] a) (ctor Index.leaf ['Item] b)) (ctor Index.leaf ['Item] c))),
+  proof: reflexivity{}
+}
+\end{semanticmodule}
+\end{lexlean}

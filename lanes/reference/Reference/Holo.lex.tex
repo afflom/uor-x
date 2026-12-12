@@ -11,7 +11,7 @@ definition{
   name: answer,
   parameters: [request : Reference.Request::Request],
   result: Reference.Request::Answer,
-  body: (record Reference.Request::Answer {channels := (Run::run 0 (project request rule) (project request channels))})
+  body: (record Reference.Request::Answer {channels := (Run::runReference (project request rule) (project request channels))})
 }
 
 definition{

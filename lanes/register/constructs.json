@@ -2,9 +2,14 @@
  "generator": "lanes/register/audit.mjs",
  "sources": [
   {
+   "module": "Index",
+   "path": "lanes/src/Index.lex.tex",
+   "sha256": "3097a10d8a3e22d5c085f2d68d68d260540067bd1f04f525591f05662c03c83b"
+  },
+  {
    "module": "Lane",
    "path": "lanes/src/Lane.lex.tex",
-   "sha256": "0fefcd1b22ca52ecaebeeb8a64edb1d27c5d954c47abc16eb73bc1280a4ac38e"
+   "sha256": "4963e9a3a45a63aabf48682e942b2ce87310a7ba9ccbf1ee3506a735b5eca8ef"
   },
   {
    "module": "Ops",
@@ -19,7 +24,7 @@
   {
    "module": "Run",
    "path": "lanes/src/Run.lex.tex",
-   "sha256": "00a04902e5e88eaccea4e39406ede4352c002780b9d97d84acfd0d7b30f93b63"
+   "sha256": "76a1220bf10208173dd5e026cce9e1b657fb0e058d08bfd5abb7d2fd8419811b"
   }
  ],
  "primitiveSource": {
@@ -391,6 +396,14 @@
     "Run::finishOne"
    ],
    "constructors": 6
+  },
+  {
+   "type": "Index::Index",
+   "meaning": "branches",
+   "definitions": [
+    "Index::lookup"
+   ],
+   "constructors": 3
   }
  ],
  "rows": [
@@ -412,7 +425,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::reference"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -445,7 +460,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::reference"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -478,7 +495,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::reference"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -530,7 +549,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::reference"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -560,7 +581,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::reference"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -593,7 +616,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::reference"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -646,7 +671,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::reference"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -703,7 +730,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::reference"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -760,7 +789,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::reference"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -814,7 +845,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::reference"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -848,7 +881,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::reference"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -880,7 +915,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::reference"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -913,7 +950,9 @@
     }
    ],
    "made": [],
-   "alsoBranchedBy": [],
+   "alsoBranchedBy": [
+    "Run::reference"
+   ],
    "width": {
     "theorem": "Run::widthFree",
     "branches": [
@@ -8578,8 +8617,7 @@
     {
      "definition": "Run::applyBlock",
      "calls": [
-      "Lane::isRunning",
-      "Lane::runBlock"
+      "Run::runAt"
      ]
     },
     {
@@ -8594,6 +8632,7 @@
    "alsoBranchedBy": [
     "Run::activeMask",
     "Run::cellOf",
+    "Run::directOne",
     "Run::keep"
    ],
    "width": {
@@ -8663,6 +8702,7 @@
    "alsoBranchedBy": [
     "Run::activeMask",
     "Run::cellOf",
+    "Run::directOne",
     "Run::keep"
    ],
    "width": {
@@ -8731,6 +8771,7 @@
    "alsoBranchedBy": [
     "Run::activeMask",
     "Run::cellOf",
+    "Run::directOne",
     "Run::keep"
    ],
    "width": {
@@ -8799,6 +8840,7 @@
    "alsoBranchedBy": [
     "Run::activeMask",
     "Run::cellOf",
+    "Run::directOne",
     "Run::keep"
    ],
    "width": {
@@ -8864,6 +8906,7 @@
    "alsoBranchedBy": [
     "Run::activeMask",
     "Run::cellOf",
+    "Run::directOne",
     "Run::keep"
    ],
    "width": {
@@ -8927,7 +8970,188 @@
    "alsoBranchedBy": [
     "Run::activeMask",
     "Run::cellOf",
+    "Run::directOne",
     "Run::keep"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Index::Index.empty",
+   "type": "Index::Index",
+   "constructor": "empty",
+   "fields": [],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Index::lookup",
+     "calls": []
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Index::size"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Index::Index.leaf",
+   "type": "Index::Index",
+   "constructor": "leaf",
+   "fields": [
+    "'Item"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Index::lookup",
+     "calls": []
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Index::size"
+   ],
+   "width": {
+    "theorem": "Run::widthFree",
+    "branches": [
+     "foldN",
+     "permute",
+     "scan",
+     "treeFold",
+     "firstAdmit"
+    ],
+    "lemmas": [
+     "Run::foldSweepsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtWidthFree",
+     "Run::treeColumnWidthFree"
+    ],
+    "through": [
+     "Run::chunkIsPerform",
+     "Run::finishSweep",
+     "Run::foldSweepsWidthFree",
+     "Run::interchange",
+     "Run::levelWidthFree",
+     "Run::levelsUpWidthFree",
+     "Run::performAllCons",
+     "Run::performAllJoin",
+     "Run::performAllNil",
+     "Run::performAllPad",
+     "Run::performEachJoin",
+     "Run::performIdles",
+     "Run::reduceLevelsWidthFree",
+     "Run::scanColumnWidthFree",
+     "Run::stripAtIsPerform",
+     "Run::stripAtWidthFree",
+     "Run::stripIsPerform",
+     "Run::sweepEachApply",
+     "Run::sweepEachNil",
+     "Run::sweepOneIdle",
+     "Run::treeColumnWidthFree"
+    ]
+   }
+  },
+  {
+   "id": "Index::Index.node",
+   "type": "Index::Index",
+   "constructor": "node",
+   "fields": [
+    "Nat",
+    "(Index 'Item)",
+    "(Index 'Item)"
+   ],
+   "operator": null,
+   "primitives": [],
+   "semantics": [
+    {
+     "definition": "Index::lookup",
+     "calls": [
+      "Index::lookup",
+      "Index::size"
+     ]
+    }
+   ],
+   "made": [],
+   "alsoBranchedBy": [
+    "Index::size"
    ],
    "width": {
     "theorem": "Run::widthFree",

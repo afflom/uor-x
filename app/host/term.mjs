@@ -35,6 +35,7 @@ export function type(t) {
     case "list": return `(List ${type(t.element)})`;
     case "option": return `(Option ${type(t.value)})`;
     case "product": return `(${type(t.first)} * ${type(t.second)})`;
+    case "parameter": return `'${t.name}`;
   }
   return SIMPLE[t.kind] ?? refuse("type", t);
 }

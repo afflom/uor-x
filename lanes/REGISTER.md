@@ -6,13 +6,14 @@ Every constructor of every inductive type of lanes is a row. Its semantics is th
 
 | Source | SHA-256 |
 |---|---|
-| `lanes/src/Lane.lex.tex` | `0fefcd1b22ca52ecaebeeb8a64edb1d27c5d954c47abc16eb73bc1280a4ac38e` |
+| `lanes/src/Index.lex.tex` | `3097a10d8a3e22d5c085f2d68d68d260540067bd1f04f525591f05662c03c83b` |
+| `lanes/src/Lane.lex.tex` | `4963e9a3a45a63aabf48682e942b2ce87310a7ba9ccbf1ee3506a735b5eca8ef` |
 | `lanes/src/Ops.lex.tex` | `3ab1802030958c69f4213e4c024b40b93580bd6da21ca9d2c5a570eef32861d4` |
 | `lanes/src/Rule.lex.tex` | `2d6031c8cc0496302a568cb74c52b8bbacba00f87f424f87903f60f682fbd2e4` |
-| `lanes/src/Run.lex.tex` | `00a04902e5e88eaccea4e39406ede4352c002780b9d97d84acfd0d7b30f93b63` |
+| `lanes/src/Run.lex.tex` | `76a1220bf10208173dd5e026cce9e1b657fb0e058d08bfd5abb7d2fd8419811b` |
 | uor-foundation 0.5.2, `src/enums.rs (enum PrimitiveOp)` | `729dfd0af92185cd4140e09232accd62860f1e5d163a72c34aba9ee7af9cf423` |
 
-138 rows from 19 types. Prism's seven operators are all realised; of uor-foundation's 18 PrimitiveOps, all are realised.
+141 rows from 20 types. Prism's seven operators are all realised; of uor-foundation's 18 PrimitiveOps, all are realised.
 
 ## Prism's seven operators
 
@@ -74,19 +75,19 @@ The lemmas below rest on `Run::activesIdles`, `Run::activesJoin`, `Run::chunkIsP
 
 | Constructor | Fields | Realises | Semantics | Also branched on by | Width-free by |
 |---|---|---|---|---|---|
-| `columns` | `(List Nat)` |  | `Run::eval` → `Run::picked` | none | `Run::widthFree` (columns) |
-| `start` | `Kernel` `(List Nat)` |  | `Run::eval` → `Lane::firstAddress`, `Lane::topOf`, `Run::entryBlock`, `Run::placed`, `Run::startLanes` | none | `Run::widthFree` (start) |
-| `foldN` | `Nat` `Kernel` `Nat` | `fold_n` | `Run::eval` → `Run::column`, `Run::foldSweeps`, `Run::linked`, `Run::placed` | none | `Run::widthFree` (foldN) by `Run::foldSweepsWidthFree` |
-| `settle` | `Nat` |  | `Run::eval` → `Run::column`, `Run::settleColumn` | none | `Run::widthFree` (settle) |
-| `resume` | `Nat` `Nat` |  | `Run::eval` → `Run::column`, `Run::resumeColumn` | none | `Run::widthFree` (resume) |
-| `permute` | `Nat` `IndexMap` |  | `Run::eval` → `Run::cellsOf`, `Run::noBlocks`, `Run::noStatics`, `Run::pickWorks`, `Run::stripAt` | none | `Run::widthFree` (permute) by `Run::stripAtWidthFree` |
-| `scan` | `Op2` `Ty` `Nat` |  | `Run::eval` → `Run::column`, `Run::scanColumn` | none | `Run::widthFree` (scan) by `Run::scanColumnWidthFree` |
-| `treeFold` | `Op2` `Ty` `Nat` | `tree_fold` | `Run::eval` → `Run::activeCells`, `Run::column`, `Run::treeColumn` | none | `Run::widthFree` (treeFold) by `Run::treeColumnWidthFree` |
-| `firstAdmit` | `Rule` | `first_admit` | `Run::eval` → `Run::admits`, `Run::column`, `Run::eval`, `Run::firstOf`, `Run::maskCount`, `Run::treeColumn` | none | `Run::widthFree` (firstAdmit) by `Run::treeColumnWidthFree` |
-| `compose` | `Rule` `Rule` | `compose` | `Run::eval` → `Run::eval`, `Run::maskFor` | none | `Run::widthFree` (compose) |
-| `parallel` | `Nat` `Rule` `Rule` | `parallel_compose` | `Run::eval` → `Run::eval`, `Run::joinChannels`, `Run::leading`, `Run::maskFor`, `Run::trailing` | none | `Run::widthFree` (parallel) |
-| `product` | `Rule` `Rule` | `partition_product`, `concat` | `Run::eval` → `Run::eval`, `Run::joinChannels` | none | `Run::widthFree` (product) |
-| `coproduct` | `Nat` `Rule` `Rule` | `partition_coproduct` | `Run::eval` → `Run::chooseChannels`, `Run::column`, `Run::eval`, `Run::tagged` | none | `Run::widthFree` (coproduct) |
+| `columns` | `(List Nat)` |  | `Run::eval` → `Run::picked` | `Run::reference` | `Run::widthFree` (columns) |
+| `start` | `Kernel` `(List Nat)` |  | `Run::eval` → `Lane::firstAddress`, `Lane::topOf`, `Run::entryBlock`, `Run::placed`, `Run::startLanes` | `Run::reference` | `Run::widthFree` (start) |
+| `foldN` | `Nat` `Kernel` `Nat` | `fold_n` | `Run::eval` → `Run::column`, `Run::foldSweeps`, `Run::linked`, `Run::placed` | `Run::reference` | `Run::widthFree` (foldN) by `Run::foldSweepsWidthFree` |
+| `settle` | `Nat` |  | `Run::eval` → `Run::column`, `Run::settleColumn` | `Run::reference` | `Run::widthFree` (settle) |
+| `resume` | `Nat` `Nat` |  | `Run::eval` → `Run::column`, `Run::resumeColumn` | `Run::reference` | `Run::widthFree` (resume) |
+| `permute` | `Nat` `IndexMap` |  | `Run::eval` → `Run::cellsOf`, `Run::noBlocks`, `Run::noStatics`, `Run::pickWorks`, `Run::stripAt` | `Run::reference` | `Run::widthFree` (permute) by `Run::stripAtWidthFree` |
+| `scan` | `Op2` `Ty` `Nat` |  | `Run::eval` → `Run::column`, `Run::scanColumn` | `Run::reference` | `Run::widthFree` (scan) by `Run::scanColumnWidthFree` |
+| `treeFold` | `Op2` `Ty` `Nat` | `tree_fold` | `Run::eval` → `Run::activeCells`, `Run::column`, `Run::treeColumn` | `Run::reference` | `Run::widthFree` (treeFold) by `Run::treeColumnWidthFree` |
+| `firstAdmit` | `Rule` | `first_admit` | `Run::eval` → `Run::admits`, `Run::column`, `Run::eval`, `Run::firstOf`, `Run::maskCount`, `Run::treeColumn` | `Run::reference` | `Run::widthFree` (firstAdmit) by `Run::treeColumnWidthFree` |
+| `compose` | `Rule` `Rule` | `compose` | `Run::eval` → `Run::eval`, `Run::maskFor` | `Run::reference` | `Run::widthFree` (compose) |
+| `parallel` | `Nat` `Rule` `Rule` | `parallel_compose` | `Run::eval` → `Run::eval`, `Run::joinChannels`, `Run::leading`, `Run::maskFor`, `Run::trailing` | `Run::reference` | `Run::widthFree` (parallel) |
+| `product` | `Rule` `Rule` | `partition_product`, `concat` | `Run::eval` → `Run::eval`, `Run::joinChannels` | `Run::reference` | `Run::widthFree` (product) |
+| `coproduct` | `Nat` `Rule` `Rule` | `partition_coproduct` | `Run::eval` → `Run::chooseChannels`, `Run::column`, `Run::eval`, `Run::tagged` | `Run::reference` | `Run::widthFree` (coproduct) |
 
 ## `Rule::Stmt`
 
@@ -350,9 +351,20 @@ The lemmas below rest on `Run::chunkIsPerform`, `Run::finishSweep`, `Run::interc
 
 | Constructor | Fields | Realises | Semantics | Also branched on by | Width-free by |
 |---|---|---|---|---|---|
-| `lane` | `Nat` `Rule::State` |  | `Run::applyBlock` → `Lane::isRunning`, `Lane::runBlock`; `Run::finishOne` → `Lane::fault`, `Lane::isRunning` | `Run::activeMask`, `Run::cellOf`, `Run::keep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
-| `pair` | `Combine` `Rule::Cell` `Rule::Cell` |  | `Run::applyBlock`; `Run::finishOne` → `Run::combineCells` | `Run::activeMask`, `Run::cellOf`, `Run::keep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
-| `fold` | `Combine` `(List Rule::Cell)` |  | `Run::applyBlock`; `Run::finishOne` → `Run::foldRight` | `Run::activeMask`, `Run::cellOf`, `Run::keep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
-| `pick` | `Nat` `Nat` |  | `Run::applyBlock`; `Run::finishOne` → `Lane::readCell` | `Run::activeMask`, `Run::cellOf`, `Run::keep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
-| `cell` | `Rule::Cell` |  | `Run::applyBlock`; `Run::finishOne` | `Run::activeMask`, `Run::cellOf`, `Run::keep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
-| `idle` |  |  | `Run::applyBlock`; `Run::finishOne` | `Run::activeMask`, `Run::cellOf`, `Run::keep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
+| `lane` | `Nat` `Rule::State` |  | `Run::applyBlock` → `Run::runAt`; `Run::finishOne` → `Lane::fault`, `Lane::isRunning` | `Run::activeMask`, `Run::cellOf`, `Run::directOne`, `Run::keep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
+| `pair` | `Combine` `Rule::Cell` `Rule::Cell` |  | `Run::applyBlock`; `Run::finishOne` → `Run::combineCells` | `Run::activeMask`, `Run::cellOf`, `Run::directOne`, `Run::keep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
+| `fold` | `Combine` `(List Rule::Cell)` |  | `Run::applyBlock`; `Run::finishOne` → `Run::foldRight` | `Run::activeMask`, `Run::cellOf`, `Run::directOne`, `Run::keep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
+| `pick` | `Nat` `Nat` |  | `Run::applyBlock`; `Run::finishOne` → `Lane::readCell` | `Run::activeMask`, `Run::cellOf`, `Run::directOne`, `Run::keep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
+| `cell` | `Rule::Cell` |  | `Run::applyBlock`; `Run::finishOne` | `Run::activeMask`, `Run::cellOf`, `Run::directOne`, `Run::keep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
+| `idle` |  |  | `Run::applyBlock`; `Run::finishOne` | `Run::activeMask`, `Run::cellOf`, `Run::directOne`, `Run::keep` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
+
+## `Index::Index`
+
+Meaning: `Index::lookup`.
+The lemmas below rest on `Run::chunkIsPerform`, `Run::finishSweep`, `Run::interchange`, `Run::levelWidthFree`, `Run::levelsUpWidthFree`, `Run::performAllCons`, `Run::performAllJoin`, `Run::performAllNil`, `Run::performAllPad`, `Run::performEachJoin`, `Run::performIdles`, `Run::reduceLevelsWidthFree`, `Run::stripAtIsPerform`, `Run::stripIsPerform`, `Run::sweepEachApply`, `Run::sweepEachNil`, `Run::sweepOneIdle`: the theorems they cite, directly or through each other, whose statements reach this type's semantics.
+
+| Constructor | Fields | Realises | Semantics | Also branched on by | Width-free by |
+|---|---|---|---|---|---|
+| `empty` |  |  | `Index::lookup` | `Index::size` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
+| `leaf` | `'Item` |  | `Index::lookup` | `Index::size` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
+| `node` | `Nat` `(Index 'Item)` `(Index 'Item)` |  | `Index::lookup` → `Index::lookup`, `Index::size` | `Index::size` | `Run::widthFree` (foldN, permute, scan, treeFold, firstAdmit) by `Run::foldSweepsWidthFree`, `Run::scanColumnWidthFree`, `Run::stripAtWidthFree`, `Run::treeColumnWidthFree` |
