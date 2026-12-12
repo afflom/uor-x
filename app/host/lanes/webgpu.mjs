@@ -15,14 +15,16 @@
 // Where it runs. In a page with `navigator.gpu` the backend uses it directly. In Node, which has no WebGPU, it starts
 // Playwright's Chromium (the full browser, whose WebGPU falls back to SwiftShader on a machine without a GPU), serves
 // this directory to it on localhost (WebGPU needs a secure context) and runs the same code in the page.
-import { checkRule, elementBits, elementBytes, strips, ruleBytes, ruleFromBytes, BITS_PER_BYTE, typeKey } from "./rule.mjs";
+import { checkRule, elementBits, elementBytes, expressionNodes, strips, ruleChunks, BITS_PER_BYTE, typeKey } from "./rule.mjs";
 import { WORD_BITS, wordsOf, expressionPlan, printExpressionKernels, printedSize, printLevelKernel, printScanKernel, SUBGROUP_PROBE } from "./wgsl.mjs";
 import { compare, kernelAddress, kernelShape, planAdmitted, readbackAdmitted, readbackFacts } from "prism-code/webgpu";
 
 const WORD_BYTES = WORD_BITS / BITS_PER_BYTE;
 const STATEMENTS = ["assign", "reduce", "scan"];
-// Every kernel's params begin with the strip: its first element and its element count.
+// A kernel's strip (wgsl.mjs: binding 0, its first element and its element count) and its phase's params (binding 1).
 const STRIP_WORDS = 2;
+const STRIP_BINDING = 0;
+const PARAMS_BINDING = 1;
 // The column the budget probe's kernels read.
 const PROBE_COLUMN = "probe";
 
@@ -165,7 +167,7 @@ async function openOnDevice(gpu) {
   const held = (promise) => (promise.catch(() => {}), promise);
   // A kernel, by its κ (kernelAddress): its text, shape, module and bind group layout; `checked`, the promise of its
   // module's compilation messages and of the validation of its creation (its own error scope); and a pipeline for each
-  // dispatched size (the strip's own count is in params, so a take that changes only counts within a workgroup reuses
+  // dispatched size (the strip's own count is in its strip binding, so a take that changes only counts within a workgroup reuses
   // one), compiled by createComputePipelineAsync. Nothing here waits: a run records its dispatches with these promises
   // and waits for them all at once (execute), so every compile a run starts runs together.
   function kernelOf(wgsl) {
@@ -187,7 +189,12 @@ async function openOnDevice(gpu) {
       }),
     );
     const layout = device.createBindGroupLayout({
-      entries: shape.bindings.map((b) => ({ binding: b.binding, visibility: globalThis.GPUShaderStage.COMPUTE, buffer: { type: b.access === "read_write" ? "storage" : "read-only-storage" } })),
+      // The strip at a dynamic offset: the dispatches of a run share one strip buffer and a bind group a phase.
+      entries: shape.bindings.map((b) => ({
+        binding: b.binding,
+        visibility: globalThis.GPUShaderStage.COMPUTE,
+        buffer: { type: b.access === "read_write" ? "storage" : "read-only-storage", hasDynamicOffset: b.binding === STRIP_BINDING },
+      })),
     });
     k = { wgsl, kernel, shape, module, checked, layout, pipelineLayout: device.createPipelineLayout({ bindGroupLayouts: [layout] }), pipelines: new Map() };
     kernels.set(kernel, k);
@@ -270,54 +277,68 @@ async function openOnDevice(gpu) {
     return out;
   };
 
-  // The probe and every later run go through dispatches recorded, then encoded with a params buffer per group: a group
-  // holds as many dispatches as the device's buffer limits allow one params buffer, so a run at a small take (a
-  // dispatch per strip) never asks for a buffer past them. Copies keep their place before the dispatch they precede.
+  // A run's dispatches, each `{ phase, start, count, workgroups, pipeline }` with its phase's `{ k, params, buffers,
+  // pipelines }` shared, recorded and then encoded in groups that share a strip buffer (as many as the device's buffer
+  // limits allow one), each dispatch's strip at its own aligned offset: in one compute pass from one copy to the next,
+  // a pipeline set when it changes and a bind group a phase, so a run at a small take (a dispatch per strip) costs a
+  // dispatch per strip and little more. Copies keep their place before the dispatch they precede.
   async function execute(dispatches, copies = []) {
+    const phases = [...new Set(dispatches.map((d) => d.phase))];
     // Every kernel checked, then every pipeline, all compiled together: a kernel's own error first, a pipeline's after.
-    await Promise.all([...new Set(dispatches.map((d) => d.k))].map((k) => k.checked));
-    const pipelines = await Promise.all(
-      dispatches.map((d) =>
-        d.pipeline.catch((error) => {
-          throw new Error(`webgpu: WebGPU could not make a pipeline of kernel ${d.k.kernel}: ${error.message}`);
-        }),
+    await Promise.all([...new Set(phases.map((p) => p.k))].map((k) => k.checked));
+    const pipelines = new Map(
+      await Promise.all(
+        [...new Set(dispatches.map((d) => d.pipeline))].map((promise) =>
+          promise.then(
+            (pipeline) => [promise, pipeline],
+            (error) => {
+              throw new Error(`webgpu: WebGPU could not make a pipeline of kernel ${phases.find((p) => p.pipelines.has(promise)).k.kernel}: ${error.message}`);
+            },
+          ),
+        ),
       ),
     );
-    // A fold, not a spread: a run at a small take records a dispatch per strip, past any call's argument count.
-    const stride = dispatches.reduce((most, d) => Math.max(most, d.params.length * WORD_BYTES), WORD_BYTES);
+    const stride = STRIP_WORDS * WORD_BYTES;
     const aligned = Math.ceil(stride / limits.minStorageBufferOffsetAlignment) * limits.minStorageBufferOffsetAlignment;
     const perGroup = Math.max(1, Math.floor(Math.min(limits.maxBufferSize, limits.maxStorageBufferBindingSize) / aligned));
     device.pushErrorScope("out-of-memory");
     device.pushErrorScope("validation");
     let copied = 0;
-    const used = [];
     for (let first = 0; first < dispatches.length || copied < copies.length; first += perGroup) {
       const group = dispatches.slice(first, first + perGroup);
-      const params = new Uint32Array(Math.max(1, (group.length * aligned) / WORD_BYTES));
-      group.forEach((d, n) => params.set(d.params, (n * aligned) / WORD_BYTES));
-      const paramBuffer = bufferOf(params);
-      used.push(paramBuffer);
+      const strip = new Uint32Array(Math.max(1, (group.length * aligned) / WORD_BYTES));
+      group.forEach((d, n) => strip.set([d.start, d.count], (n * aligned) / WORD_BYTES));
+      const stripBuffer = bufferOf(strip);
       const encoder = device.createCommandEncoder();
+      const bindGroups = new Map();
+      let pass = null;
+      let pipeline = null;
+      const end = () => (pass?.end(), (pass = null));
       group.forEach((d, n) => {
+        if (copied < copies.length && copies[copied].after === first + n) end();
         for (; copied < copies.length && copies[copied].after === first + n; copied++) encoder.copyBufferToBuffer(...copies[copied].args);
-        const pass = encoder.beginComputePass();
-        pass.setPipeline(pipelines[first + n]);
-        pass.setBindGroup(
-          0,
-          device.createBindGroup({
-            layout: d.k.layout,
-            entries: [{ binding: 0, resource: { buffer: paramBuffer, offset: n * aligned, size: d.params.length * WORD_BYTES } }, ...d.buffers.map((buffer, b) => ({ binding: b + 1, resource: { buffer } }))],
-          }),
-        );
+        if (!pass) (pass = encoder.beginComputePass()), (pipeline = null);
+        if (pipelines.get(d.pipeline) !== pipeline) pass.setPipeline((pipeline = pipelines.get(d.pipeline)));
+        const { phase } = d;
+        if (!bindGroups.has(phase)) {
+          const entries = [
+            { binding: STRIP_BINDING, resource: { buffer: stripBuffer, size: stride } },
+            { binding: PARAMS_BINDING, resource: { buffer: phase.params } },
+            ...phase.buffers.map((buffer, b) => ({ binding: PARAMS_BINDING + 1 + b, resource: { buffer } })),
+          ];
+          bindGroups.set(phase, device.createBindGroup({ layout: phase.k.layout, entries }));
+        }
+        pass.setBindGroup(0, bindGroups.get(phase), [n * aligned]);
         pass.dispatchWorkgroups(d.workgroups);
-        pass.end();
       });
+      end();
       if (first + perGroup >= dispatches.length) for (; copied < copies.length; copied++) encoder.copyBufferToBuffer(...copies[copied].args);
       device.queue.submit([encoder.finish()]);
+      // Released once submitted (WebGPU frees it when the queue is done with it), so one group's strips are held at a time.
+      stripBuffer.destroy();
     }
     const invalid = await device.popErrorScope();
     const memory = await device.popErrorScope();
-    for (const b of used) b.destroy();
     if (invalid) throw new Error(`webgpu: WebGPU refused a dispatch: ${invalid.message}`);
     if (memory) throw new Error(`webgpu: WebGPU ran out of memory: ${memory.message}`);
   }
@@ -338,6 +359,8 @@ async function openOnDevice(gpu) {
   }
 
   const width = await readWidth(adapter, device, dispatchOne);
+  // Rules on their way from Node (receive), by run.
+  const received = new Map();
   const deviceTake = (n) => Math.min(n, width.lanes);
 
   async function run(rule, operands, { take = deviceTake, storage } = {}) {
@@ -356,20 +379,26 @@ async function openOnDevice(gpu) {
     const dispatches = [];
     const copies = [];
     const sizeOf = (buffer) => buffer.size;
-    // One phase: `count` elements, strip by strip, each strip one admitted dispatch. A kernel holding values in scratch
+    // One phase: `count` elements, strip by strip, each strip one admitted dispatch, `params` the kernel's words for the
+    // phase, in a buffer of its own. A kernel holding values in scratch
     // (wgsl.mjs Module) is bound a scratch buffer after `buffers`, `frame` words an invocation: a strip whose frames
     // pass the device's largest binding is dispatched in pieces that fit, one after another over the same buffer.
-    const phase = ({ wgsl, frame, scratch }, count, buffers, paramsFor) => {
+    const phase = ({ wgsl, frame, scratch }, count, buffers, params) => {
       const k = kernelOf(wgsl);
       const fits = Math.floor(Math.min(limits.maxStorageBufferBindingSize, limits.maxBufferSize) / (Math.max(1, frame) * WORD_BYTES));
       if (scratch && fits < 1) throw new RangeError(`webgpu: an invocation's scratch frame of ${frame} words is past this device's largest binding`);
       const pieces = [...strips(count, take)].flatMap(({ start, count: c }) => [...strips(c, (r) => (scratch ? Math.min(r, fits) : r))].map((p) => ({ start: start + p.start, count: p.count })));
       const frames = scratch ? borrow(pieces.reduce((most, p) => Math.max(most, p.count * frame), 0)) : null;
       const bound = frames ? [...buffers, frames] : buffers;
+      const p = { k, params: keep(bufferOf(Uint32Array.from(params.length ? params : [0]))), buffers: bound, pipelines: new Set() };
+      // The plan is admitted once for each strip size.
+      const admitted = new Map();
       for (const { start, count: c } of pieces) {
-        const params = Uint32Array.from([start, c, ...paramsFor(start)]);
-        const workgroups = admit(k, c, [params.byteLength, ...bound.map(sizeOf)]);
-        dispatches.push({ k, pipeline: pipelineOf(k, workgroups * k.shape.workgroupSize), params, buffers: bound, workgroups });
+        if (!admitted.has(c)) admitted.set(c, admit(k, c, [STRIP_WORDS * WORD_BYTES, p.params.size, ...bound.map(sizeOf)]));
+        const workgroups = admitted.get(c);
+        const pipeline = pipelineOf(k, workgroups * k.shape.workgroupSize);
+        p.pipelines.add(pipeline);
+        dispatches.push({ phase: p, start, count: c, workgroups, pipeline });
       }
       if (frames) giveBack(frames);
     };
@@ -414,13 +443,13 @@ async function openOnDevice(gpu) {
           const { buffer, offset = 0, words: size } = columns.get(c);
           copies.push({ after: dispatches.length, args: [buffer, offset * WORD_BYTES, bundle, bases.get(c) * WORD_BYTES, size * WORD_BYTES] });
         }
-        const fixed = kernel.params.slice(STRIP_WORDS).map((p) => {
+        const fixed = kernel.params.map((p) => {
           if (p.length !== undefined) return columns.get(p.length).length;
           if (p.base !== undefined) return bases.get(p.base);
           if (p.store !== undefined) return columns.get(p.store).offset;
           return reduce(p.readAt.scale ?? p.readAt.offset, columns.get(p.readAt.column).length);
         });
-        phase(kernel, n, [bundle, target], () => fixed);
+        phase(kernel, n, [bundle, target], fixed);
         giveBack(bundle);
         for (const c of kernel.columns) {
           if (typeof c === "string" || lastReader.get(c) !== j) continue;
@@ -449,7 +478,7 @@ async function openOnDevice(gpu) {
       const pyramid = fresh(offsets.at(-1) * w + sizes.at(-1) * w);
       await expressionPhase(s, n, pyramid);
       const level = printLevelKernel({ op: s.op, type: s.type, workgroupSize: width.workgroupSize, budget: await budgetOf(), storage });
-      for (let k = 0; k + 1 < sizes.length; k++) phase(level, sizes[k + 1], [pyramid], () => [offsets[k], sizes[k], offsets[k + 1]]);
+      for (let k = 0; k + 1 < sizes.length; k++) phase(level, sizes[k + 1], [pyramid], [offsets[k], sizes[k], offsets[k + 1]]);
       if (kind === "reduce") {
         const out = fresh(w);
         copies.push({ after: dispatches.length, args: [pyramid, offsets.at(-1) * w * WORD_BYTES, out, 0, w * WORD_BYTES] });
@@ -457,7 +486,7 @@ async function openOnDevice(gpu) {
       } else {
         const out = fresh(n * w);
         const scan = printScanKernel({ op: s.op, type: s.type, workgroupSize: width.workgroupSize, budget: await budgetOf(), storage });
-        phase(scan, n, [pyramid, out], () => [sizes.length, ...offsets]);
+        phase(scan, n, [pyramid, out], [sizes.length, ...offsets]);
         columns.set(s.column, { type: s.type, length: n, buffer: out, words: Math.max(1, n * w) });
       }
     }
@@ -480,9 +509,16 @@ async function openOnDevice(gpu) {
     source: width.source,
     take: deviceTake,
     run,
-    // The page side of the Node bridge: the rule as its canonical bytes, operands and outputs as base64, take as the
-    // answers Node's take gave for every count this run asks about, and the run's `storage`.
-    async runEncoded(ruleB64, operandsB64, answers, storage) {
+    // The page side of the Node bridge. A rule arrives as batches of its form (ruleForm), kept by the run's id until
+    // the run: then built as a rule, run on operands and outputs as base64, take as the answers Node's take gave for
+    // every count this run asks about, and the run's `storage`.
+    receive(id, batch) {
+      if (!received.has(id)) received.set(id, []);
+      received.get(id).push(batch);
+    },
+    async runReceived(id, operandsB64, answers, storage) {
+      const batches = received.get(id) ?? [];
+      received.delete(id);
       const table = answers && new Map(answers);
       const take = table
         ? (n) => {
@@ -490,11 +526,61 @@ async function openOnDevice(gpu) {
             return table.get(n);
           }
         : deviceTake;
-      const outputs = await run(ruleFromBytes(fromBase64(ruleB64)), new Map(operandsB64.map(([c, b]) => [c, fromBase64(b)])), { take, storage });
+      const outputs = await run(ruleOfForm(batches), new Map(operandsB64.map(([c, b]) => [c, fromBase64(b)])), { take, storage });
       return [...outputs].map(([c, bytes]) => [c, toBase64(bytes)]);
     },
     close: async () => device.destroy(),
   };
+}
+
+// ---- A rule as items, for the Node bridge: no rule is ever one string or one message. ----
+
+// The fields of an expression of each kind that hold its operands, in expressionNodes' order (rule.mjs OPERANDS), and
+// the expression rebuilt from its other fields and its operands.
+const OPERAND_FIELDS = { table: ["selector", "candidates"], unary: ["arg"], binary: ["left", "right"], ternary: ["a", "b", "c"] };
+const withOperands = (kind, fields, operands) => {
+  if (kind === "table") return { ...fields, selector: operands[0], candidates: operands.slice(1) };
+  return { ...fields, ...Object.fromEntries((OPERAND_FIELDS[kind] ?? []).map((f, k) => [f, operands[k]])) };
+};
+/**
+ * A rule as items: ["rule", its fields but the body], then for each statement ["statement", kind, its fields but the
+ * expression] and its expression's nodes (rule.mjs expressionNodes: operands first, a shared subexpression once), each
+ * ["node", kind, its fields but its operands, its operands' node indices]. Each item is a small structured value,
+ * however deep or wide the rule; they go in as many batches as the rule's canonical bytes take chunks
+ * (rule.mjs ruleChunks), so a batch holds about a chunk's worth.
+ */
+function* ruleForm(rule) {
+  const items = [["rule", Object.fromEntries(Object.entries(rule).filter(([k]) => k !== "body"))]];
+  for (const statement of rule.body) {
+    const [kind] = Object.keys(statement);
+    const { expression, ...fields } = statement[kind];
+    items.push(["statement", kind, fields]);
+    for (const node of expressionNodes(expression)) {
+      const own = Object.fromEntries(Object.entries(node.e).filter(([f]) => !(OPERAND_FIELDS[node.kind] ?? []).includes(f)));
+      items.push(["node", node.kind, own, node.operands]);
+    }
+  }
+  const chunks = ruleChunks(rule).reduce((count) => count + 1, 0);
+  const per = Math.ceil(items.length / Math.max(1, chunks));
+  for (let at = 0; at < items.length; at += per) yield items.slice(at, at + per);
+}
+/** The rule ruleForm's batches describe, built item by item: a shared subexpression is one object again. */
+function ruleOfForm(batches) {
+  let rule = null;
+  let statement = null;
+  let built = [];
+  const finish = () => statement && rule.body.push({ [statement.kind]: { ...statement.fields, expression: built.at(-1) } });
+  for (const batch of batches)
+    for (const [tag, ...item] of batch) {
+      if (tag === "rule") rule = { ...item[0], body: [] };
+      else if (tag === "statement") finish(), (statement = { kind: item[0], fields: item[1] }), (built = []);
+      else {
+        const [kind, fields, operands] = item;
+        built.push({ [kind]: withOperands(kind, fields, operands.map((k) => built[k])) });
+      }
+    }
+  finish();
+  return rule;
 }
 
 const toBase64 = (bytes) => {
@@ -581,6 +667,8 @@ async function openThroughChromium() {
     if (opened?.error) throw new Error(`webgpu: the page could not open the backend: ${opened.error}`);
     if (!opened) return await shut(), null;
     const deviceTake = (n) => Math.min(n, opened.lanes);
+    // Runs sent to the page, each naming its rule's batches there.
+    let runs = 0;
     return {
       ...opened,
       take: deviceTake,
@@ -595,7 +683,9 @@ async function openThroughChromium() {
           answers = [...table];
         }
         try {
-          const out = await page.evaluate(([r, o, t, h]) => window.lanes.runEncoded(r, o, t, h), [toBase64(ruleBytes(rule)), [...operands].map(([c, b]) => [c, toBase64(b)]), answers, storage ?? null]);
+          const id = (runs += 1);
+          for (const batch of ruleForm(rule)) await page.evaluate(([i, b]) => window.lanes.receive(i, b), [id, batch]);
+          const out = await page.evaluate(([i, o, t, h]) => window.lanes.runReceived(i, o, t, h), [id, [...operands].map(([c, b]) => [c, toBase64(b)]), answers, storage ?? null]);
           return new Map(out.map(([c, b]) => [c, fromBase64(b)]));
         } catch (error) {
           // The page's error, without Playwright's prefix.

@@ -20,10 +20,10 @@
 // keeps subnormals and gives the canonical NaN: the semantics of lanes/src/Ops.lex.tex and core/src/Float.lex.tex,
 // which are the authority.
 //
-// Kernels. The host binds `params` (read), the columns an expression reads (read) and one output (read_write), in that
-// order, as `@group(0) @binding(i) var<storage, ...>`, then `scratch` (read_write) when a kernel holds values there,
-// sets `override invocations` to the invocations it dispatched and puts the strip's first element index and element
-// count in params. The shape is prism-code's WebGPU bridge (src/webgpu.mjs), so its rules admit every plan printed
+// Kernels. The host binds `strip` (read: the strip's first element index and element count), `params` (read: the
+// kernel's words for its phase), the columns an expression reads (read) and one output (read_write), in that order, as
+// `@group(0) @binding(i) var<storage, ...>`, then `scratch` (read_write) when a kernel holds values there, and sets
+// `override invocations` to the invocations it dispatched. The shape is prism-code's WebGPU bridge (src/webgpu.mjs), so its rules admit every plan printed
 // here.
 import { BITS_PER_BYTE, BOOLEAN, CONVERSIONS, OP1, OP2, elementBits, expressionNodes, typeKey, typeOf } from "./rule.mjs";
 
@@ -1260,18 +1260,23 @@ const header = (bindings) =>
   `${bindings.map((b, n) => `@group(0) @binding(${n}) var<storage, ${b.access}> ${b.name}: array<u32>;`).join("\n")}
 override invocations: u32;
 `;
-// params[0] is the strip's first element and params[1] its element count; `invocations` is what the host dispatched.
+// strip[0] is the strip's first element and strip[1] its element count; `invocations` is what the host dispatched.
 // An invocation's frame is the `frame` words of scratch from gid.x * frame.
 const entry = (workgroupSize, frame, body) => `@compute @workgroup_size(${workgroupSize})
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
-  if (gid.x >= invocations || gid.x >= params[1u]) { return; }
+  if (gid.x >= invocations || gid.x >= strip[1u]) { return; }
 ${frame ? `  let sp = gid.x * ${u(frame)};\n` : ""}${body}
 }`;
-// A kernel's text from its module and entry point `main` (Module.main): `scratch` bound after `bindings` when a value
-// is held there, and the words of it each invocation takes, `frame`.
+// A kernel's text from its module and entry point `main` (Module.main): `strip` (its first element and count, the one
+// binding that differs from one strip's dispatch to the next) and `params` (the kernel's words for its phase) bound
+// first, then `bindings`, then `scratch` when a value is held there; and the words of it each invocation takes, `frame`.
+const STRIP_BINDINGS = [
+  { name: "strip", access: "read" },
+  { name: "params", access: "read" },
+];
 const kernelOf = (m, main, bindings, workgroupSize, body) => {
   const frame = m.frameOf("main");
-  const all = m.scratchy ? [...bindings, { name: "scratch", access: "read_write" }] : bindings;
+  const all = [...STRIP_BINDINGS, ...bindings, ...(m.scratchy ? [{ name: "scratch", access: "read_write" }] : [])];
   const slots = main.sp ? `const slots_main: u32 = ${u(main.slots)};\n` : "";
   return { m, wgsl: `${PRELUDE}${header(all)}${m.text()}\n${slots}${entry(workgroupSize, frame, body)}\n`, frame, scratch: m.scratchy };
 };
@@ -1343,7 +1348,7 @@ export function expressionPlan(expression, types) {
  * its nodes, and the leaves (constants, lanes and reads) they read, as its own `let`. An expression that is a leaf is
  * one kernel. A node a later kernel reads is a spill: its kernel stores it as a column of the node's type, at its base
  * word (a params word) of its output buffer, and the later kernel reads it as it reads a column. The last kernel
- * stores the expression's value at element `params[0] + gid.x` of its output buffer, as a word of `type`.
+ * stores the expression's value at element `strip[0] + gid.x` of its output buffer, as a word of `type`.
  *
  * `budget` is the host's: a WGSL compiler's time on a kernel can grow faster than the kernel's size, and no device
  * reports a size, so the host measures one (webgpu.mjs budgetOf). Kernels of like nodes print the same text and
@@ -1351,9 +1356,8 @@ export function expressionPlan(expression, types) {
  * otherwise: the same arithmetic, printed the other way.
  *
  * Each kernel is `{ wgsl, columns, params, spills, weights, frame, scratch }`: the columns the host copies into its
- * bundle, in order (a rule's column by name, a spill by its `{ node, type }`); what each params word holds ({start},
- * {count}, {length: column}, {base: column}, {readAt: {column, scale | offset}} or {store: spill}), for the host to
- * fill; the spills it stores, none for the last; each member's printed size; and, when `scratch`, the words of the
+ * bundle, in order (a rule's column by name, a spill by its `{ node, type }`); what each params word holds
+ * ({length: column}, {base: column}, {readAt: {column, scale | offset}} or {store: spill}), for the host to fill; the spills it stores, none for the last; each member's printed size; and, when `scratch`, the words of the
  * scratch buffer (bound after the output) each invocation takes.
  */
 export function printExpressionKernels({ plan, types, type, workgroupSize, budget, storage }) {
@@ -1399,7 +1403,7 @@ function printRun({ plan, types, type, workgroupSize, budget, scratch, members, 
   const m = new Module({ budget, scratch });
   const main = m.main();
   const c = (key, ...args) => m.call(key, ...args);
-  const params = [{ start: true }, { count: true }];
+  const params = [];
   const columns = [];
   const slot = (word) => {
     params.push(word);
@@ -1534,14 +1538,14 @@ fn mulmod(a: u32, b: u32, n: u32) -> u32 {
   }
   if (!stores.length) lines.push(`  ${c(storer(m, "out", wordsOf(type)), "i", operand(members.at(-1), type))};`);
   stores.forEach((spill, n) => lines.push(`  ${c(storer(m, "out", wordsOf(spill.type), `s${n}`, slot({ store: spill })), "i", valueOf(spill.node))};`));
-  const bindings = [{ name: "params", access: "read" }, { name: "cols", access: "read" }, { name: "out", access: "read_write" }];
-  return { ...kernelOf(m, main, bindings, workgroupSize, `  let i = params[0u] + gid.x;\n${lines.join("\n")}`), columns, params, spills: stores, weights };
+  const bindings = [{ name: "cols", access: "read" }, { name: "out", access: "read_write" }];
+  return { ...kernelOf(m, main, bindings, workgroupSize, `  let i = strip[0u] + gid.x;\n${lines.join("\n")}`), columns, params, spills: stores, weights };
 }
 
 /**
  * One level of the canonical reduction tree, in place in the pyramid buffer: element j of the next level is
- * level[2j] op level[2j+1], or level[2j] carried when it is the odd last. params: [start, count, from, from's count,
- * to], in elements. The kernel is `{ wgsl, frame, scratch }`, as printExpressionKernels' are.
+ * level[2j] op level[2j+1], or level[2j] carried when it is the odd last. params: [from, from's count, to], in
+ * elements. The kernel is `{ wgsl, frame, scratch }`, as printExpressionKernels' are.
  */
 export function printLevelKernel({ op, type, workgroupSize, budget, storage }) {
   return fitted(storage, (scratch) => {
@@ -1550,17 +1554,17 @@ export function printLevelKernel({ op, type, workgroupSize, budget, storage }) {
     const c = (key, ...args) => m.call(key, ...args);
     const w = wordsOf(type);
     const [combine, load, store] = [combiner(m, op, type), loader(m, "pyramid", w, null), storer(m, "pyramid", w)];
-    const body = `  let j = params[0u] + gid.x; let src = params[2u]; let count = params[3u]; let to = params[4u];
+    const body = `  let j = strip[0u] + gid.x; let src = params[0u]; let count = params[1u]; let to = params[2u];
   let a = ${c(load, "src + j * 2u")};
   if (j * 2u + 1u < count) { ${c(store, "to + j", c(combine, "a", c(load, "src + j * 2u + 1u")))}; } else { ${c(store, "to + j", "a")}; }`;
-    return kernelOf(m, main, [{ name: "params", access: "read" }, { name: "pyramid", access: "read_write" }], workgroupSize, body);
+    return kernelOf(m, main, [{ name: "pyramid", access: "read_write" }], workgroupSize, body);
   });
 }
 
 /**
  * A scan from the pyramid: element i is the reduction of elements 0..i, the complete aligned runs given by the binary
- * digits of i+1 (rule.mjs prefixRuns), each a node of the pyramid, folded from the right. params: [start, count,
- * levels, offset of level 0, offset of level 1, ...] in elements.
+ * digits of i+1 (rule.mjs prefixRuns), each a node of the pyramid, folded from the right. params: [levels,
+ * offset of level 0, offset of level 1, ...] in elements.
  */
 export function printScanKernel({ op, type, workgroupSize, budget, storage }) {
   return fitted(storage, (scratch) => {
@@ -1569,16 +1573,16 @@ export function printScanKernel({ op, type, workgroupSize, budget, storage }) {
     const c = (key, ...args) => m.call(key, ...args);
     const w = wordsOf(type);
     const [combine, load, store] = [combiner(m, op, type), loader(m, "pyramid", w, null), storer(m, "out", w)];
-    const body = `  let i = params[0u] + gid.x; let count = i + 1u;
+    const body = `  let i = strip[0u] + gid.x; let count = i + 1u;
   ${main.local("acc", w)} ${main.scalar("first", "true")}
-  for (${main.scalar("k", "0u")} k < params[2u]; k++) {
+  for (${main.scalar("k", "0u")} k < params[0u]; k++) {
     if (((count >> k) & 1u) == 1u) {
-      let node = ${c(load, "params[3u + k] + ((count & ~((2u << k) - 1u)) >> k)")};
+      let node = ${c(load, "params[1u + k] + ((count & ~((2u << k) - 1u)) >> k)")};
       if (first) { ${main.set("acc", w, "node")} first = false; } else { ${main.set("acc", w, c(combine, "node", "acc"))} }
     }
   }
   ${c(store, "i", "acc")};`;
-    return kernelOf(m, main, [{ name: "params", access: "read" }, { name: "pyramid", access: "read" }, { name: "out", access: "read_write" }], workgroupSize, body);
+    return kernelOf(m, main, [{ name: "pyramid", access: "read" }, { name: "out", access: "read_write" }], workgroupSize, body);
   });
 }
 
