@@ -9,12 +9,12 @@ Every construct a Rust package's MIR can contain at toolchain 1.97.1, each with 
 | Source | open | not applicable | lowered | total |
 |---|---:|---:|---:|---:|
 | `rustc_middle::mir` | 0 | 9 | 109 | 118 |
-| `core::intrinsics` | 46 | 38 | 141 | 225 |
+| `core::intrinsics` | 45 | 38 | 142 | 225 |
 | `core::intrinsics::gpu` | 2 | 0 | 0 | 2 |
 | `core::intrinsics::simd` | 7 | 0 | 68 | 75 |
 | `core::intrinsics::simd::scalable` | 5 | 0 | 0 | 5 |
 | `rustc_hir::LangItem` | 214 | 0 | 0 | 214 |
-| **total** | **274** | **47** | **318** | **639** |
+| **total** | **273** | **47** | **319** | **639** |
 
 ## Constructs
 
@@ -161,7 +161,7 @@ Every construct a Rust package's MIR can contain at toolchain 1.97.1, each with 
 | `core::intrinsics::prefetch_write_instruction` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |
 | `core::intrinsics::breakpoint` | `core::intrinsics` | open | lowered (the lane ends as terminated, as the raiser does under Unwind::Terminate), but no test can check it against cargo test: it ends the test executable (SIGABRT, SIGTRAP), so libtest reports no outcome for it |
 | `core::intrinsics::rustc_peek` | `core::intrinsics` | open | a marker for rustc_mir_dataflow's own tests ("This intrinsic should not be used outside of the compiler"): neither rustc_codegen_ssa nor rustc_codegen_llvm implements it, so a call fails to build and cargo test gives no outcome to check a lowering against |
-| `core::intrinsics::abort` | `core::intrinsics` | open | lowered (the lane ends as terminated, as the raiser does under Unwind::Terminate), but no test can check it against cargo test: it ends the test executable (SIGABRT, SIGTRAP), so libtest reports no outcome for it |
+| `core::intrinsics::abort` | `core::intrinsics` | lowered | uorx_intake::lower::body::intrinsic |
 | `core::intrinsics::unreachable` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
 | `core::intrinsics::assume` | `core::intrinsics` | not applicable | rustc_mir_transform::lower_intrinsics::LowerIntrinsics, a pass of run_runtime_cleanup_passes, replaces every call of it with MIR statements (an assignment, an Assume, a CopyNonOverlapping, a Goto or Unreachable); uorx-intake reads each instance's optimized MIR (rustc_public's Instance::body, tcx.instance_mir; rust/intake/src/driver/collect.rs) |
 | `core::intrinsics::cold_path` | `core::intrinsics` | lowered | uorx_intake::lower::body::call |

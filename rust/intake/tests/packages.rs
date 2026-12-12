@@ -462,10 +462,9 @@ fn forms() {
     check(own("forms"));
 }
 
-/// core's and alloc's library code (iterators, core::fmt, Vec, String, BTreeMap, Box): its run at width 1 on the
-/// reference runner outlasts the suite (over two hours on four cores), so it runs when asked.
+/// core's and alloc's library code (iterators, core::fmt, Vec, String, BTreeMap, Box), run when asked.
 #[test]
-#[ignore = "its width-1 run on the reference runner takes over two hours"]
+#[ignore = "it lowers and its plan checks, but its width-1 run outlasts the suite: about 50 ms a sweep on the reference runner, over ten minutes an entry"]
 fn library() {
     check(own("library"));
 }
@@ -495,13 +494,13 @@ fn effects() {
 /// Registry crates (C5): a package whose tests use `itoa`, `smallvec`, `hashbrown` and `regex` from crates.io, their
 /// MIR coming through the crates' metadata.
 #[test]
-#[ignore = "blocked until the lowering covers the intrinsics, wide-pointer equality and column plans the registry crates reach"]
+#[ignore = "it lowers and its plan checks, but its width-1 run outlasts the suite on the reference runner (over half an hour)"]
 fn registry() {
     check(Package { name: "registry", dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/registry"), package: None });
 }
 
 #[test]
-#[ignore = "blocked until the lowering covers the intrinsics std's formatting and HashMap reach"]
+#[ignore = "it lowers and its plan checks, but its width-1 run outlasts the suite on the reference runner (over ten minutes)"]
 fn std_program() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/std");
     check_binary(Package { name: "lanes-std", dir, package: None }, &["alpha", "beta"]);

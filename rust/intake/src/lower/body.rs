@@ -549,7 +549,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
 
     pub(super) fn read_scalar(&mut self, place: &ix::Place) -> (Operand, Ty) {
         let (ty, _) = self.place_ty(place);
-        let s = self.p.types.scalar(ty).expect("a register value");
+        let Some(s) = self.p.types.scalar(ty) else { panic!("a register value, not a {}", self.p.types.get(ty).name) };
         if let Some(r) = self.register_place(place) {
             return (Operand::Register(r), s);
         }
@@ -1110,6 +1110,10 @@ impl<'p, 'a> Lowering<'p, 'a> {
             B::Offset => "BinOp::Offset",
         };
         self.reach(path, lowered!(assign));
+        if let Some(halves) = self.wide_pointer(a) {
+            self.wide_pointer_binary(op, halves, a, b, dst, dty);
+            return;
+        }
         let (va, ta) = self.scalar(a);
         let (vb, tb) = self.scalar(b);
         let rule_op = match op {
@@ -1150,6 +1154,73 @@ impl<'p, 'a> Lowering<'p, 'a> {
             }
             _ => self.compare(rule_op, ta, va, vb, dst, dty),
         }
+    }
+
+    /// The halves (offset and element type) of a wide raw pointer operand (`*const [T]`, `*const dyn Trait`,
+    /// `*const str` and their wrappers: data pointer and metadata), or `None` for any other operand.
+    fn wide_pointer(&self, op: &ix::Operand) -> Option<[(u64, Ty); 2]> {
+        let ty = self.operand_ty(op)?;
+        self.p.types.pointee(ty)?;
+        self.p.types.pair(ty)
+    }
+
+    /// A comparison of two wide raw pointers (MIR compares them as (address, metadata) pairs): equality on both
+    /// halves, and order by the data pointers' addresses, then by the metadata.
+    fn wide_pointer_binary(&mut self, op: ix::BinOp, halves: [(u64, Ty); 2], a: &ix::Operand, b: &ix::Operand, dst: Reg, dty: Ty) {
+        use ix::BinOp as B;
+        let (pa, pb) = (self.memory(a), self.memory(b));
+        let half = |s: &mut Self, (offset, ty): (u64, Ty)| {
+            let (x, y) = (s.advance(pa, offset), s.advance(pb, offset));
+            (s.load(ty, x), s.load(ty, y), ty)
+        };
+        let [first, second] = halves.map(|h| half(self, h));
+        let joined = match op {
+            B::Eq => Some((Op2::Eq, Op2::And)),
+            B::Ne => Some((Op2::Ne, Op2::Or)),
+            _ => None,
+        };
+        if let Some((each, join)) = joined {
+            let x = self.binary(each, first.2, first.0, first.1);
+            let y = self.binary(each, second.2, second.0, second.1);
+            self.emit(Stmt::Binary(dst, join, Ty::Boolean, x, y));
+            return;
+        }
+        // Each half's order as −1/0/1 in an i8 (addresses by their address), then the first's unless it is 0.
+        let order_ty = Ty::Integer { bits: BYTE_BITS, signed: true };
+        let order = |s: &mut Self, (x, y, ty): (Operand, Operand, Ty)| {
+            let (x, y, ty) = match ty {
+                Ty::Address { .. } => {
+                    let usize = s.usize();
+                    let (cx, cy) = (s.fresh(), s.fresh());
+                    s.emit(Stmt::Unary(cx, Op1::Convert(usize), ty, x));
+                    s.emit(Stmt::Unary(cy, Op1::Convert(usize), ty, y));
+                    (Operand::Register(cx), Operand::Register(cy), usize)
+                }
+                _ => (x, y, ty),
+            };
+            let c = s.binary(Op2::Cmp, ty, x, y);
+            let t = s.fresh();
+            s.emit(Stmt::Unary(t, Op1::Convert(order_ty), ty, c));
+            Operand::Register(t)
+        };
+        let (o0, o1) = (order(self, first), order(self, second));
+        let tied = self.binary(Op2::Eq, order_ty, o0, word(0u8));
+        let tie = self.fresh();
+        self.emit(Stmt::Unary(tie, Op1::Convert(order_ty), Ty::Boolean, tied));
+        let then = self.binary(Op2::Mul, order_ty, Operand::Register(tie), o1);
+        let whole = self.binary(Op2::Add, order_ty, o0, then);
+        let rule_op = match op {
+            B::Lt => Op2::Lt,
+            B::Le => Op2::Le,
+            B::Gt => Op2::Gt,
+            B::Ge => Op2::Ge,
+            B::Cmp => {
+                self.emit(Stmt::Unary(dst, Op1::Convert(dty), order_ty, whole));
+                return;
+            }
+            other => panic!("{other:?} on wide pointers"),
+        };
+        self.emit(Stmt::Binary(dst, rule_op, order_ty, whole, word(0u8)));
     }
 
     /// `a op b` in `ty` into `dst`; `cmp` gives −1/0/1 in `ty`, converted to the destination's type.

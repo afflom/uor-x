@@ -665,7 +665,7 @@ fn intrinsic(k: Intrinsic) -> Status {
         K::prefetch_write_instruction => Status::Lowered(LOWER_CALL),
         K::breakpoint => Status::OpenBecause(ENDS_PROCESS),
         K::rustc_peek => Status::OpenBecause(PEEK),
-        K::abort => Status::OpenBecause(ENDS_PROCESS),
+        K::abort => Status::Lowered(LOWER_INTRINSIC),
         K::unreachable => Status::NotApplicable(LOWER_INTRINSICS),
         K::assume => Status::NotApplicable(LOWER_INTRINSICS),
         K::cold_path => Status::Lowered(LOWER_CALL),

@@ -751,33 +751,36 @@ fn element_offsets(offset: u64, repeat: &[Repeat]) -> Vec<u64> {
     at
 }
 
-/// Every variant selection of a plan: one variant of each tag that the selection so far makes active, tags taken
-/// outermost first.
+/// The variant selections a plan is checked under: every variant of every tag, each with the enclosing tags' variants
+/// that make it active and every other active tag at its first variant, and the selection of every tag's first.
+///
+/// Not every combination: a value's enums that do not enclose one another hold their data in disjoint bytes (each
+/// in its own field), so the bytes a selection's pieces cover are the union of what each tag's own choice covers, and
+/// a tag's variants are checked whatever the others hold. Every combination grows as the product of the tags'
+/// variant counts (a record of twenty `Option`s has a million), which a registry crate's types reach.
 fn selections(plan: &Plan) -> Vec<Selection> {
     let mut tags: Vec<(&String, &Column)> =
         plan.columns.iter().filter(|(_, c)| matches!(c.from.leaf, Leaf::Tag { .. })).collect();
     tags.sort_by_key(|(_, c)| c.from.when.len());
-    let mut out = vec![Selection::new()];
-    for (name, c) in tags {
+    // A partial selection completed: each tag it makes active and leaves open at its first variant, outermost first.
+    let complete = |mut s: Selection| {
+        for (name, c) in &tags {
+            if !s.contains_key(*name) && holds(&c.from.when, &s) {
+                s.insert((*name).clone(), 0);
+            }
+        }
+        s
+    };
+    let mut out = BTreeSet::from([complete(Selection::new())]);
+    for (name, c) in &tags {
         let Leaf::Tag { variants, .. } = c.from.leaf else { continue };
-        out = out
-            .into_iter()
-            .flat_map(|s| {
-                if holds(&c.from.when, &s) {
-                    (0..variants)
-                        .map(|v| {
-                            let mut s = s.clone();
-                            s.insert(name.clone(), v);
-                            s
-                        })
-                        .collect()
-                } else {
-                    vec![s]
-                }
-            })
-            .collect();
+        for v in 0..variants {
+            let mut s: Selection = c.from.when.iter().map(|w| (w.tag.clone(), w.variant)).collect();
+            s.insert((*name).clone(), v);
+            out.insert(complete(s));
+        }
     }
-    out
+    out.into_iter().collect()
 }
 
 impl Plans<'_> {
