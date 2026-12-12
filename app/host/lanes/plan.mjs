@@ -1,29 +1,44 @@
-// Plans: a guest names a rule by κ, and the host runs it at its own width.
+// Plans: a guest names a rule by κ, and the host runs it at its own width (docs/completeness.md W3).
 //
-// A guest never runs a wide rule itself. It answers a plan, the κ of a rule and the κ of each operand column, and the
-// host runs the plan on its widest backend and gives back the κ of each output column. This is prism-code's WebGPU
-// bridge (src/webgpu.mjs, "a guest never calls the GPU; it answers a plan") made general: any backend, any width.
+// A guest never runs a wide rule itself. It answers a plan: the κ of a rule (a value of UorXLanes Rule::Rule) and the
+// κ of each channel it runs on (a list of Rule::Cell). The host runs the plan with the executor (lanes/execute.mjs) on
+// its widest backend and gives back the κ of each output channel. This is prism-code's WebGPU bridge (src/webgpu.mjs,
+// "a guest never calls the GPU; it answers a plan") made general: any backend, any width.
 //
-// An answer is a function of the rule and its operands only, never of the backend or the width, so it is kept in the
-// κ store under the plan's κ and a second host that opens the same plan reads it there. A backend is an implementation
-// of the rule held to its meaning the way a jet is held to its definition: until a lowering family is proved, every
-// run is compared byte for byte with a reference (`reference`), and a difference refuses the answer. The reference is
-// the rule language's model run at width 1 on Verdant; until that is wired, another backend (a second, independent
-// lowering) stands in, and the answer says which one checked it.
+// Rules and channels are stored in the one content form (host/blocks/shred.mjs: a value as columns, its κ the channel
+// manifest's), so a plan's operands are channels a host lays into its arenas without decoding, and nothing about a
+// width enters any κ. An answer is a function of the rule and its channels only, never of the backend or the width,
+// so it is kept under the plan's κ and a second host that opens the same plan reads it there.
 //
-// The round protocol (`withPlans`) is the one library loads already use: the guest's answer carries the plans it needs,
-// the host answers them and asks again with the answers appended, so a stock Verdant guest needs no new import.
+// A backend is an implementation of the rule held to its meaning the way a jet is held to its definition: until a
+// lowering family is proved, every run is compared with `reference` (the rule language's own model at width 1,
+// lanes/reference.mjs, on Verdant), and a difference refuses the answer.
+//
+// The round protocol (`withPlans`) is the one library loads already use: the guest's answer carries the plans it
+// needs, the host answers them and asks again with the answers appended, so a stock Verdant guest needs no new import.
 import { canonicalJson, kappa } from "prism-code";
-import { columnValues, elementBytes, ruleFromBytes, ruleKappa, ruleBytes, checkRule } from "./rule.mjs";
+import { getChannels, putChannels } from "../blocks/content.mjs";
+import { shred, typeOf, unshred } from "../blocks/shred.mjs";
+import { snapshot } from "../model.mjs";
+import { execute } from "./execute.mjs";
+import { items, list } from "./value.mjs";
 
-export const PLAN_SCHEMA = "uor-x/lanes-plan/1";
-export const ANSWER_SCHEMA = "uor-x/lanes-answer/1";
-export const VERDICTS = Object.freeze(["agree", "differ", "not-run"]);
+export const PLAN_SCHEMA = "uor-x/lanes-plan/2";
+export const ANSWER_SCHEMA = "uor-x/lanes-answer/2";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const json = (value) => encoder.encode(canonicalJson(value));
-const parse = (bytes) => JSON.parse(decoder.decode(bytes));
+
+let types = null;
+/** The rule language's types as the content form reads them, from the lanes snapshot (read once). */
+function laneTypes() {
+  if (!types) {
+    const lanes = snapshot("lanes");
+    types = { rule: typeOf(lanes, "Rule::Rule"), cell: typeOf(lanes, "Rule::Cell") };
+  }
+  return types;
+}
 
 const read = (store, label, what) => {
   const bytes = store.get(label);
@@ -31,68 +46,63 @@ const read = (store, label, what) => {
   return bytes;
 };
 
-/** Store a rule and its operand columns (Map column -> canonical bytes); give the plan's bytes and κ. */
-export function storePlan(store, rule, operands) {
-  const plan = { schema: PLAN_SCHEMA, rule: store.put(ruleBytes(rule)), operands: Object.fromEntries([...operands].map(([column, bytes]) => [column, store.put(bytes)])) };
-  const bytes = json(plan);
-  return { bytes, label: store.put(bytes) };
+/** Store channels (a model-eval List (List Cell)); give [{ kappa, cells }], one per channel. */
+export function storeChannels(store, channels) {
+  return items(channels).map((cells) => {
+    const values = items(cells);
+    return { kappa: putChannels(store, shred(laneTypes().cell, values)), cells: values.length };
+  });
 }
 
-/** Read the plan `label` back: its rule (checked) and its operands, each read from the store and checked against κ. */
+/** The channels `named` ([{ kappa, cells }]) read back from the store as a model-eval List (List Cell). */
+export function readChannels(store, named) {
+  return list(named.map(({ kappa: label, cells }) => list(unshred(laneTypes().cell, getChannels(store, label), cells))));
+}
+
+/** Store a rule and its channels; give the plan's κ. */
+export function storePlan(store, rule, channels) {
+  const plan = { schema: PLAN_SCHEMA, rule: putChannels(store, shred(laneTypes().rule, [rule])), channels: storeChannels(store, channels) };
+  return store.put(json(plan));
+}
+
+/** Read the plan `label` back: its rule and its channels, every column checked against its κ. */
 export function openPlan(store, label) {
-  const plan = parse(read(store, label, "the plan"));
+  const plan = JSON.parse(decoder.decode(read(store, label, "the plan")));
   if (plan.schema !== PLAN_SCHEMA) throw new Error(`${label} is not a ${PLAN_SCHEMA}`);
-  const rule = ruleFromBytes(read(store, plan.rule, "the rule"));
-  if (ruleKappa(rule) !== plan.rule) throw new Error(`the rule ${plan.rule} does not read back as itself`);
-  const types = checkRule(rule);
-  const operands = new Map();
-  for (const { column } of rule.inputs) {
-    if (!(column in plan.operands)) throw new Error(`the plan gives no operand for ${column}`);
-    const bytes = read(store, plan.operands[column], `the operand ${column}`);
-    if (bytes.length % elementBytes(types.get(column)) !== 0) throw new Error(`the operand ${column} is not whole elements`);
-    operands.set(column, bytes);
-  }
-  return { label, plan, rule, types, operands };
+  const [rule] = unshred(laneTypes().rule, getChannels(store, plan.rule), 1);
+  return { plan, rule, channels: readChannels(store, plan.channels) };
 }
 
-/** Compare two runs' outputs: the verdict and the first differing column, if any. */
-export function compareOutputs(rule, ours, theirs) {
-  if (!theirs) return { verdict: "not-run" };
-  for (const column of rule.outputs) {
-    const a = ours.get(column);
-    const b = theirs.get(column);
-    if (!a || !b || a.length !== b.length || a.some((byte, i) => byte !== b[i])) return { verdict: "differ", column };
-  }
-  return { verdict: "agree" };
-}
+/** Whether two answers' channels are the same content, channel by channel. */
+const sameChannels = (a, b) => a.length === b.length && a.every((c, i) => c.kappa === b[i].kappa && c.cells === b[i].cells);
 
 /**
- * Answer the plan `label`: run it on the first backend of `backends` that takes it, at that backend's own width, and
- * check the result against `reference` ({ name, run(rule, operands) }) unless the rule's lowering is in `proved`.
- * Gives { answer: { schema, plan, outputs: {column: κ} }, label, backend, checkedBy, verdict }, and keeps the answer
- * under the plan's κ, so the same plan is never run twice in one store. A differing run throws: nothing is kept.
+ * Answer the plan `label`: execute it on the first backend of `backends` that lowers it, at that backend's own width,
+ * and hold it to `reference` ({ name, run(rule, channels) }) unless `proved(rule)`. Gives { answer, label, backend,
+ * checkedBy, verdict } and keeps the answer under the plan's κ, so one store never runs a plan twice. A difference
+ * throws, and nothing is kept.
  */
 export async function answerPlan(store, label, { backends, reference = null, proved = () => false } = {}) {
   const key = kappa(json({ of: ANSWER_SCHEMA, plan: label }));
   const kept = store.bound?.(key);
-  if (kept) {
-    const answer = parse(read(store, kept, "the answer"));
-    return { answer, label: kept, backend: null, checkedBy: null, verdict: "kept" };
-  }
-  const { rule, operands } = openPlan(store, label);
+  if (kept) return { answer: JSON.parse(decoder.decode(read(store, kept, "the answer"))), label: kept, backend: null, checkedBy: null, verdict: "kept" };
+  const { rule, channels } = openPlan(store, label);
   const refusals = [];
   for (const backend of backends) {
     let outputs;
     try {
-      outputs = await backend.run(rule, operands);
+      outputs = storeChannels(store, await execute(backend, rule, channels));
     } catch (error) {
       refusals.push(`${backend.name}: ${error.message}`);
       continue;
     }
-    const guard = proved(rule) ? null : reference && reference.name !== backend.name ? reference : null;
-    const { verdict, column } = guard ? compareOutputs(rule, outputs, await guard.run(rule, operands)) : { verdict: "not-run" };
-    if (verdict === "differ") throw new Error(`${backend.name} and ${guard.name} differ on ${column} for plan ${label}; nothing is kept`);
-    const answer = { schema: ANSWER_SCHEMA, plan: label, outputs: Object.fromEntries(rule.outputs.map((column) => [column, store.put(outputs.get(column))])) };
+    const guard = proved(rule) ? null : reference;
+    let verdict = "not-run";
+    if (guard) {
+      verdict = sameChannels(outputs, storeChannels(store, await guard.run(rule, channels))) ? "agree" : "differ";
+      if (verdict === "differ") throw new Error(`${backend.name} and ${guard.name} differ on plan ${label}; nothing is kept`);
+    }
+    const answer = { schema: ANSWER_SCHEMA, plan: label, channels: outputs };
     const answerLabel = store.put(json(answer));
     store.bind?.(key, answerLabel);
     return { answer, label: answerLabel, backend: backend.name, checkedBy: guard?.name ?? null, verdict };
@@ -100,18 +110,12 @@ export async function answerPlan(store, label, { backends, reference = null, pro
   throw new Error(`no backend ran plan ${label}: ${refusals.join("; ")}`);
 }
 
-/** The values of an answer's output column, read from the store (for tools and tests). */
-export function answerValues(store, answer, rule, column) {
-  const types = checkRule(rule);
-  return columnValues(types.get(column), read(store, answer.outputs[column], `the output ${column}`));
-}
-
 /**
  * Drive a guest that asks for plans. `ask(request, answers)` runs the guest on `request` with the answers so far
- * (canonical answer records, in the order they came) and gives { plans: [plan κ], result }; while it names plans this
- * host has not answered, they are answered here (`answerPlan`) and the guest is asked again. Gives the guest's last
- * result and the rounds it took. A round that names no plan left unanswered is the last, so a guest cannot loop on
- * plans it was already answered.
+ * (answer records, in the order they came) and gives { plans: [plan κ], result }; while it names plans this host has
+ * not answered, they are answered here (`answerPlan`) and the guest is asked again. Gives the guest's last result and
+ * the rounds it took. A round that names no plan left unanswered is the last, so a guest cannot loop on plans it was
+ * already answered.
  */
 export async function withPlans(store, ask, request, options) {
   const answers = new Map();

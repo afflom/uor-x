@@ -7,9 +7,18 @@
 //   node lanes/identity.mjs [backend...]     (all backends by default; exits 1 on any difference)
 import { blake3 } from "prism-code";
 import { BITS_PER_BYTE, columnBytes, elementBits, elementBytes, checkRule } from "./rule.mjs";
-import { compareOutputs } from "./plan.mjs";
 import { CORPUS } from "./corpus.mjs";
 import { closeBackends, openBackends } from "./width.mjs";
+
+/** Compare two runs' outputs: the verdict and the first differing column, if any. */
+export function compareOutputs(rule, ours, theirs) {
+  for (const column of rule.outputs) {
+    const a = ours.get(column);
+    const b = theirs.get(column);
+    if (!a || !b || a.length !== b.length || a.some((byte, i) => byte !== b[i])) return { verdict: "differ", column };
+  }
+  return { verdict: "agree" };
+}
 
 /** The strip sizes tried for n elements: 1, each power of two up to n with its neighbours, and n. */
 export function widthsFor(n) {
