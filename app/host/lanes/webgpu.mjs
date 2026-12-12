@@ -23,6 +23,8 @@ const WORD_BYTES = WORD_BITS / BITS_PER_BYTE;
 const STATEMENTS = ["assign", "reduce", "scan"];
 // Every kernel's params begin with the strip: its first element and its element count.
 const STRIP_WORDS = 2;
+// The column the fusion probe's kernels read.
+const PROBE_COLUMN = "probe";
 
 // ---- Columns as words. ----
 
@@ -184,6 +186,28 @@ async function openOnDevice(gpu) {
     if (!p) k.pipelines.set(invocations, (p = device.createComputePipeline({ layout: k.pipelineLayout, compute: { module: k.module, entryPoint: "main", constants: { invocations } } })));
     return p;
   };
+  // How many nodes a kernel fuses (wgsl.mjs printExpressionKernels), measured on first need and kept for the device:
+  // kernels of a chain of one-word additions, the number of nodes doubling while the compile time per node falls
+  // (a kernel's fixed cost spread wider); the last length before it rose. As rate.mjs finds a frame, nothing is chosen.
+  let fusion = null;
+  async function fusionOf() {
+    if (fusion) return fusion;
+    const word = { integer: { bits: WORD_BITS, signed: false } };
+    const types = new Map([[PROBE_COLUMN, word]]);
+    let expression = { read: { column: PROBE_COLUMN } };
+    let adds = 0;
+    let best = Infinity;
+    for (let size = 1; ; size *= 2) {
+      for (; adds < size; adds++) expression = { binary: { op: "add", type: word, left: expression, right: { constant: { type: word, value: 1n } } } };
+      const [kernel] = printExpressionKernels({ plan: expressionPlan(expression, types), types, type: word, workgroupSize: width.workgroupSize, fusion: size });
+      const start = performance.now();
+      const module = device.createShaderModule({ code: kernel.wgsl });
+      await device.createComputePipelineAsync({ layout: "auto", compute: { module, entryPoint: "main", constants: { invocations: 1 } } });
+      const perNode = (performance.now() - start) / size;
+      if (perNode >= best) return (fusion = size / 2);
+      best = perNode;
+    }
+  }
   // The bridge's facts for one dispatch, decided by its rules before anything runs.
   const admit = (k, invocations, sizes) => {
     const workgroups = Math.ceil(invocations / k.shape.workgroupSize);
@@ -329,34 +353,49 @@ async function openOnDevice(gpu) {
       if (!spare.has(words)) spare.set(words, []);
       spare.get(words).push(buffer);
     };
-    // A statement's expression, as its kernels (wgsl.mjs printExpressionKernels): each but the last stores its node's
-    // value into a spill buffer that later kernels read as a column; the last stores the expression's into `out`.
+    // A statement's expression, as its kernels (wgsl.mjs printExpressionKernels): each but the last stores its spills
+    // into one buffer, read by later kernels as columns; the last stores the expression's value into `out`. A spill
+    // buffer goes back once every spill in it has been read for the last time.
     const expressionPhase = async (s, n, out) => {
-      const kernels = printExpressionKernels({ plan: expressionPlan(s.expression, types), types, type: s.type, workgroupSize: width.workgroupSize });
+      const kernels = printExpressionKernels({ plan: expressionPlan(s.expression, types), types, type: s.type, workgroupSize: width.workgroupSize, fusion: await fusionOf() });
       const lastReader = new Map();
       kernels.forEach((kernel, j) => kernel.columns.forEach((c) => lastReader.set(c, j)));
+      const live = new Map();
       for (const [j, kernel] of kernels.entries()) {
         let target = out;
-        if (kernel.spill) {
-          const words = Math.max(1, n * wordsOf(kernel.spill.type));
-          target = borrow(words);
-          columns.set(kernel.spill, { type: kernel.spill.type, length: n, buffer: target, words });
+        if (kernel.spills.length) {
+          const sizes = kernel.spills.map((spill) => Math.max(1, n * wordsOf(spill.type)));
+          target = borrow(sizes.reduce((a, b) => a + b, 0));
+          live.set(target, kernel.spills.length);
+          let offset = 0;
+          kernel.spills.forEach((spill, k) => {
+            columns.set(spill, { type: spill.type, length: n, buffer: target, offset, words: sizes[k] });
+            offset += sizes[k];
+          });
         }
         // The columns it reads, copied one after another into a bundle before its first dispatch.
         const bases = new Map();
         let words = 0;
         for (const c of kernel.columns) bases.set(c, words), (words += columns.get(c).words);
         const bundle = borrow(words);
-        for (const c of kernel.columns) copies.push({ after: dispatches.length, args: [columns.get(c).buffer, 0, bundle, bases.get(c) * WORD_BYTES, columns.get(c).words * WORD_BYTES] });
-        const fixed = kernel.params
-          .slice(STRIP_WORDS)
-          .map((p) => (p.length !== undefined ? columns.get(p.length).length : p.base !== undefined ? bases.get(p.base) : reduce(p.readAt.scale ?? p.readAt.offset, columns.get(p.readAt.column).length)));
+        for (const c of kernel.columns) {
+          const { buffer, offset = 0, words: size } = columns.get(c);
+          copies.push({ after: dispatches.length, args: [buffer, offset * WORD_BYTES, bundle, bases.get(c) * WORD_BYTES, size * WORD_BYTES] });
+        }
+        const fixed = kernel.params.slice(STRIP_WORDS).map((p) => {
+          if (p.length !== undefined) return columns.get(p.length).length;
+          if (p.base !== undefined) return bases.get(p.base);
+          if (p.store !== undefined) return columns.get(p.store).offset;
+          return reduce(p.readAt.scale ?? p.readAt.offset, columns.get(p.readAt.column).length);
+        });
         await phase(kernel.wgsl, n, [bundle, target], () => fixed);
         giveBack(bundle);
         for (const c of kernel.columns) {
           if (typeof c === "string" || lastReader.get(c) !== j) continue;
-          giveBack(columns.get(c).buffer);
+          const { buffer } = columns.get(c);
           columns.delete(c);
+          live.set(buffer, live.get(buffer) - 1);
+          if (live.get(buffer) === 0) giveBack(buffer), live.delete(buffer);
         }
       }
     };

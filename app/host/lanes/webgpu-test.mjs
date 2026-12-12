@@ -586,6 +586,22 @@ for (const [t, ops] of [
   add(`${DEPTH} nested adds`, ruleOf([["a", U32]], [assign("b", U32, expression)]), { a }, { takes: [3, null], expect: { b: a.map((x) => wrapBits(32n, x + N(DEPTH))) } });
 }
 
+// A table past WGSL's cap on a switch's case selectors (1023, its default among them): candidates enough for three
+// switches, constants with a read and a sum among them, selected on and around each switch's edges and past the end.
+{
+  const COUNT = 2500;
+  const SUM_AT = 2044;
+  const READ_AT = 1022;
+  const constantAt = (k) => N(k) * 7n + 3n;
+  const candidates = Array.from({ length: COUNT }, (_, k) => ({ constant: { type: U32, value: constantAt(k) } }));
+  candidates[READ_AT] = read("a");
+  candidates[SUM_AT] = bin("add", U32, read("a"), read("s"));
+  const s = [0n, 1n, 1021n, N(READ_AT), 1023n, 2043n, N(SUM_AT), 2045n, N(COUNT - 1), N(COUNT), allOnes(32n)];
+  const a = valuesOf(U32, s.length, 6);
+  const want = s.map((k, i) => (k === N(READ_AT) ? a[i] : k === N(SUM_AT) ? wrapBits(32n, a[i] + k) : k < N(COUNT) ? constantAt(Number(k)) : 0n));
+  add(`a table of ${COUNT} candidates`, ruleOf([["a", U32], ["s", U32]], [assign("t", U32, { table: { selector: read("s"), candidates } })]), { a, s }, { takes: [1, 3, null], expect: { t: want } });
+}
+
 // Hand-checked corner values.
 {
   const f32b = (x) => (view.setFloat32(0, x), N(view.getUint32(0)));

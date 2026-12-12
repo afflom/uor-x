@@ -31,6 +31,8 @@ const ROOT_STEP = 2;
 const OPERANDS = 2;
 const MIN_EXPONENT_BITS = 2;
 const ROUND_CARRY = 1;
+// The case selectors a WGSL switch may hold, its default among them (the WGSL spec's Limits).
+const SWITCH_SELECTORS = 1023;
 /** The u32 words an element of `type` takes in a buffer and in a kernel. */
 export const wordsOf = (type) => Math.ceil(elementBits(type) / WORD_BITS);
 const wordsForBits = (bits) => Math.max(1, Math.ceil(bits / WORD_BITS));
@@ -54,6 +56,14 @@ const words = (value, w) => {
   return `${arr(w)}(${out.join(", ")})`;
 };
 const name = (type) => typeKey(type).split(".").join("_");
+// The text of f(k) for each k from `from` up to `to`, or down from `to` - 1: limb loops are printed unrolled, as a WGSL
+// compiler's time on a kernel grows faster than its length when it unrolls the loops of functions it has inlined.
+const each = (from, to, f, between = " ") => Array.from({ length: Math.max(0, to - from) }, (_, n) => f(from + n)).join(between);
+const eachDown = (from, to, f) => each(from, to, (k) => f(from + to - 1 - k));
+// The word holding byte k of a value, and the shift to that byte within it.
+const BYTES_PER_WORD = WORD_BITS / BITS_PER_BYTE;
+const byteWord = (k) => Math.floor(k / BYTES_PER_WORD);
+const byteShift = (k) => (k % BYTES_PER_WORD) * BITS_PER_BYTE;
 
 /** A module under construction: functions by name, each printed once, in the order first asked for. */
 class Module {
@@ -103,7 +113,7 @@ const limb = (m, w) => {
         `add_w${w}`,
         () => `fn add_w${w}(a: ${A}, b: ${A}) -> ${A} {
   var r: ${A}; var c = 0u;
-  for (var k = 0u; k < ${u(w)}; k++) { let s = a[k] + b[k]; let t = s + c; c = select(0u, 1u, s < a[k]) | select(0u, 1u, t < s); r[k] = t; }
+  ${each(0, w, (k) => `{ let s = a[${u(k)}] + b[${u(k)}]; let t = s + c; c = select(0u, 1u, s < a[${u(k)}]) | select(0u, 1u, t < s); r[${u(k)}] = t; }`)}
   return r;
 }`,
       ),
@@ -112,7 +122,7 @@ const limb = (m, w) => {
         `sub_w${w}`,
         () => `fn sub_w${w}(a: ${A}, b: ${A}) -> ${A} {
   var r: ${A}; var c = 0u;
-  for (var k = 0u; k < ${u(w)}; k++) { let s = a[k] - b[k]; r[k] = s - c; c = select(0u, 1u, a[k] < b[k]) | select(0u, 1u, s < c); }
+  ${each(0, w, (k) => `{ let s = a[${u(k)}] - b[${u(k)}]; r[${u(k)}] = s - c; c = select(0u, 1u, a[${u(k)}] < b[${u(k)}]) | select(0u, 1u, s < c); }`)}
   return r;
 }`,
       ),
@@ -120,43 +130,33 @@ const limb = (m, w) => {
       m.fn(`mul_w${w}`, () => {
         L.mul32();
         return `fn mul_w${w}(a: ${A}, b: ${A}) -> ${A} {
-  var r: ${A};
-  for (var j = 0u; j < ${u(w)}; j++) {
-    var c = 0u;
-    for (var k = 0u; j + k < ${u(w)}; k++) {
-      let p = mul32(a[j], b[k]);
-      let s = r[j + k] + p.x; let t = s + c;
-      c = p.y + select(0u, 1u, s < p.x) + select(0u, 1u, t < s);
-      r[j + k] = t;
-    }
-  }
+  var r: ${A}; var c = 0u;
+  ${each(0, w, (j) => `c = 0u; ${each(0, w - j, (k) => `{ let p = mul32(a[${u(j)}], b[${u(k)}]); let s = r[${u(j + k)}] + p.x; let t = s + c; c = p.y + select(0u, 1u, s < p.x) + select(0u, 1u, t < s); r[${u(j + k)}] = t; }`)}`)}
   return r;
 }`;
       }),
-    bitwise: (op, sym) => m.fn(`${op}_w${w}`, () => `fn ${op}_w${w}(a: ${A}, b: ${A}) -> ${A} { var r: ${A}; for (var k = 0u; k < ${u(w)}; k++) { r[k] = a[k] ${sym} b[k]; } return r; }`),
+    bitwise: (op, sym) => m.fn(`${op}_w${w}`, () => `fn ${op}_w${w}(a: ${A}, b: ${A}) -> ${A} { var r: ${A}; ${each(0, w, (k) => `r[${u(k)}] = a[${u(k)}] ${sym} b[${u(k)}];`)} return r; }`),
     and: () => L.bitwise("and", "&"),
     or: () => L.bitwise("or", "|"),
     xor: () => L.bitwise("xor", "^"),
-    not: () => m.fn(`not_w${w}`, () => `fn not_w${w}(a: ${A}) -> ${A} { var r: ${A}; for (var k = 0u; k < ${u(w)}; k++) { r[k] = ~a[k]; } return r; }`),
+    not: () => m.fn(`not_w${w}`, () => `fn not_w${w}(a: ${A}) -> ${A} { var r: ${A}; ${each(0, w, (k) => `r[${u(k)}] = ~a[${u(k)}];`)} return r; }`),
     lt: () =>
       m.fn(
         `lt_w${w}`,
         () => `fn lt_w${w}(a: ${A}, b: ${A}) -> bool {
-  for (var k = ${u(w)}; k > 0u; k--) { if (a[k - 1u] != b[k - 1u]) { return a[k - 1u] < b[k - 1u]; } }
+  ${eachDown(0, w, (k) => `if (a[${u(k)}] != b[${u(k)}]) { return a[${u(k)}] < b[${u(k)}]; }`)}
   return false;
 }`,
       ),
-    eq: () => m.fn(`eq_w${w}`, () => `fn eq_w${w}(a: ${A}, b: ${A}) -> bool { for (var k = 0u; k < ${u(w)}; k++) { if (a[k] != b[k]) { return false; } } return true; }`),
-    isZero: () => m.fn(`iszero_w${w}`, () => `fn iszero_w${w}(a: ${A}) -> bool { for (var k = 0u; k < ${u(w)}; k++) { if (a[k] != 0u) { return false; } } return true; }`),
+    eq: () => m.fn(`eq_w${w}`, () => `fn eq_w${w}(a: ${A}, b: ${A}) -> bool { ${each(0, w, (k) => `if (a[${u(k)}] != b[${u(k)}]) { return false; }`)} return true; }`),
+    isZero: () => m.fn(`iszero_w${w}`, () => `fn iszero_w${w}(a: ${A}) -> bool { ${each(0, w, (k) => `if (a[${u(k)}] != 0u) { return false; }`)} return true; }`),
     // Shifts by any amount: past the last limb gives zero.
     shl: () =>
       m.fn(
         `shl_w${w}`,
         () => `fn shl_w${w}(a: ${A}, n: u32) -> ${A} {
   var r: ${A}; let q = n / WORD_BITS; let s = n % WORD_BITS;
-  for (var k = 0u; k < ${u(w)}; k++) {
-    if (k >= q) { var v = a[k - q] << s; if (s != 0u && k > q) { v = v | (a[k - q - 1u] >> (WORD_BITS - s)); } r[k] = v; }
-  }
+  ${each(0, w, (k) => `if (${u(k)} >= q) { var v = a[${u(k)} - q] << s; if (s != 0u && ${u(k)} > q) { v = v | (a[${u(k)} - q - 1u] >> (WORD_BITS - s)); } r[${u(k)}] = v; }`)}
   return r;
 }`,
       ),
@@ -165,9 +165,7 @@ const limb = (m, w) => {
         `shr_w${w}`,
         () => `fn shr_w${w}(a: ${A}, n: u32) -> ${A} {
   var r: ${A}; let q = n / WORD_BITS; let s = n % WORD_BITS;
-  for (var k = 0u; k < ${u(w)}; k++) {
-    if (q < ${u(w)} - k) { var v = a[k + q] >> s; if (s != 0u && q < ${u(w)} - k - 1u) { v = v | (a[k + q + 1u] << (WORD_BITS - s)); } r[k] = v; }
-  }
+  ${each(0, w, (k) => `if (q < ${u(w - k)}) { var v = a[${u(k)} + q] >> s; if (s != 0u && q + 1u < ${u(w - k)}) { v = v | (a[${u(k)} + q + 1u] << (WORD_BITS - s)); } r[${u(k)}] = v; }`)}
   return r;
 }`,
       ),
@@ -178,11 +176,7 @@ const limb = (m, w) => {
       m.fn(
         `sticky_w${w}`,
         () => `fn sticky_w${w}(a: ${A}, n: u32) -> bool {
-  for (var k = 0u; k < ${u(w)}; k++) {
-    let lo = k * WORD_BITS; if (lo >= n) { break; }
-    var v = a[k]; if (n - lo < WORD_BITS) { v = v & ((1u << (n - lo)) - 1u); }
-    if (v != 0u) { return true; }
-  }
+  ${each(0, w, (k) => `if (${u(k * WORD_BITS)} < n) { var v = a[${u(k)}]; if (n - ${u(k * WORD_BITS)} < WORD_BITS) { v = v & ((1u << (n - ${u(k * WORD_BITS)})) - 1u); } if (v != 0u) { return true; } }`)}
   return false;
 }`,
       ),
@@ -192,7 +186,7 @@ const limb = (m, w) => {
         `lowmask_w${w}`,
         () => `fn lowmask_w${w}(n: u32) -> ${A} {
   var r: ${A};
-  for (var k = 0u; k < ${u(w)}; k++) { let lo = k * WORD_BITS; if (n >= lo + WORD_BITS) { r[k] = ALL_ONES; } else if (n > lo) { r[k] = (1u << (n - lo)) - 1u; } }
+  ${each(0, w, (k) => `if (n >= ${u((k + 1) * WORD_BITS)}) { r[${u(k)}] = ALL_ONES; } else if (n > ${u(k * WORD_BITS)}) { r[${u(k)}] = (1u << (n - ${u(k * WORD_BITS)})) - 1u; }`)}
   return r;
 }`,
       ),
@@ -212,7 +206,7 @@ const limb = (m, w) => {
       m.fn(
         `msb_w${w}`,
         () => `fn msb_w${w}(a: ${A}) -> i32 {
-  for (var k = ${u(w)}; k > 0u; k--) { if (a[k - 1u] != 0u) { return i32((k - 1u) * WORD_BITS + firstLeadingBit(a[k - 1u])); } }
+  ${eachDown(0, w, (k) => `if (a[${u(k)}] != 0u) { return i32(${u(k * WORD_BITS)} + firstLeadingBit(a[${u(k)}])); }`)}
   return -1i;
 }`,
       ),
@@ -220,11 +214,11 @@ const limb = (m, w) => {
       m.fn(
         `lsb_w${w}`,
         () => `fn lsb_w${w}(a: ${A}) -> i32 {
-  for (var k = 0u; k < ${u(w)}; k++) { if (a[k] != 0u) { return i32(k * WORD_BITS + countTrailingZeros(a[k])); } }
+  ${each(0, w, (k) => `if (a[${u(k)}] != 0u) { return i32(${u(k * WORD_BITS)} + countTrailingZeros(a[${u(k)}])); }`)}
   return -1i;
 }`,
       ),
-    popcount: () => m.fn(`popcount_w${w}`, () => `fn popcount_w${w}(a: ${A}) -> u32 { var c = 0u; for (var k = 0u; k < ${u(w)}; k++) { c = c + countOneBits(a[k]); } return c; }`),
+    popcount: () => m.fn(`popcount_w${w}`, () => `fn popcount_w${w}(a: ${A}) -> u32 { var c = 0u; ${each(0, w, (k) => `c = c + countOneBits(a[${u(k)}]);`)} return c; }`),
     // Shift right, ORing every bit shifted out into the lowest bit.
     shrJam: () =>
       m.fn(`shrjam_w${w}`, () => {
@@ -281,7 +275,7 @@ fn isqrt_w${w}(a: ${A}) -> Sqrt_w${w} {
   return L;
 };
 const resize = (m, from, to) =>
-  m.fn(`resize_w${from}_w${to}`, () => `fn resize_w${from}_w${to}(a: ${arr(from)}) -> ${arr(to)} { var r: ${arr(to)}; for (var k = 0u; k < ${u(Math.min(from, to))}; k++) { r[k] = a[k]; } return r; }`);
+  m.fn(`resize_w${from}_w${to}`, () => `fn resize_w${from}_w${to}(a: ${arr(from)}) -> ${arr(to)} { var r: ${arr(to)}; ${each(0, Math.min(from, to), (k) => `r[${u(k)}] = a[${u(k)}];`)} return r; }`);
 // A truth as a boolean word.
 const truthOf = (cond) => `${arr(1)}(select(0u, 1u, ${cond}))`;
 
@@ -321,7 +315,7 @@ function intType(m, type) {
     amount: () => m.fn(`amount_${k}`, () => (w === 1 ? `fn amount_${k}(b: ${A}) -> u32 { return b[0] % ${u(bits)}; }` : (L.modSmall(), `fn amount_${k}(b: ${A}) -> u32 { return modsmall_w${w}(b, ${u(bits)}); }`))),
     // The magnitude of a two's complement value, as its unsigned bits (MIN gives 2^(bits-1)).
     mag: () => m.fn(`mag_${k}`, () => (T.isNeg(), T.neg(), `fn mag_${k}(a: ${A}) -> ${A} { if (isneg_${k}(a)) { return ineg_${k}(a); } return a; }`)),
-    allOnes: () => m.fn(`ones_${k}`, () => (T.canon(), `fn ones_${k}() -> ${A} { var r: ${A}; for (var k = 0u; k < ${u(w)}; k++) { r[k] = ALL_ONES; } return canon_${k}(r); }`)),
+    allOnes: () => m.fn(`ones_${k}`, () => (T.canon(), `fn ones_${k}() -> ${A} { var r: ${A}; ${each(0, w, (n) => `r[${u(n)}] = ALL_ONES;`)} return canon_${k}(r); }`)),
     count: (expr) => `${m.fn(`count_${k}`, () => `fn count_${k}(n: u32) -> ${A} { var r: ${A}; r[0] = n; return r; }`)}(${expr})`,
   };
   return T;
@@ -440,12 +434,11 @@ function intUnary(m, op, type) {
     // type's bits (Ops::wordUnary's reverseBytes (bytesFor bits) x 0).
     swapBytes: () =>
       `var r: ${A};
-  for (var k = 0u; k < ${u(bytes)}; k++) {
-    let byte = (a[k / WORD_BYTES] >> ((k % WORD_BYTES) * BYTE_BITS)) & BYTE_MASK; let j = ${u(bytes - 1)} - k;
-    r[j / WORD_BYTES] = r[j / WORD_BYTES] | (byte << ((j % WORD_BYTES) * BYTE_BITS));
-  }
+  ${each(0, bytes, (k) => `r[${u(byteWord(bytes - 1 - k))}] = r[${u(byteWord(bytes - 1 - k))}] | (((a[${u(byteWord(k))}] >> ${u(byteShift(k))}) & BYTE_MASK) << ${u(byteShift(bytes - 1 - k))});`, "\n  ")}
   return r;`,
-    reverseBits: () => (L.bit(), L.setBit(), `var r: ${A}; for (var k = 0u; k < ${u(bits)}; k++) { if (bit_w${w}(a, k) == 1u) { r = setbit_w${w}(r, ${u(bits - 1)} - k); } } return r;`),
+    // Every word reversed, in reverse order, is the whole width reversed; the zero bits above the type end up at the
+    // bottom and shift out.
+    reverseBits: () => (L.shr(), `var r: ${A}; ${each(0, w, (k) => `r[${u(k)}] = reverseBits(a[${u(w - 1 - k)}]);`)} return shr_w${w}(r, ${u(w * WORD_BITS - bits)});`),
     // On an integer these are the value itself.
     sqrt: () => "return a;",
     ceil: () => "return a;",
@@ -506,11 +499,11 @@ function exponents(m, bound) {
     eq: (a, b) => (X.eq(), `eq_w${x}(${a}, ${b})`),
     max: (a, b) => (X.sel(), `sel_w${x}(${Ex.lt(a, b)}, ${b}, ${a})`),
     // Saturating: an amount past a u32 shifts out every bit, as ALL_ONES does.
-    amt: (a) => `${m.fn(`xamt_w${x}`, () => `fn xamt_w${x}(a: ${T}) -> u32 { for (var k = 1u; k < ${u(x)}; k++) { if (a[k] != 0u) { return ALL_ONES; } } return a[0]; }`)}(${a})`,
+    amt: (a) => `${m.fn(`xamt_w${x}`, () => `fn xamt_w${x}(a: ${T}) -> u32 { ${each(1, x, (k) => `if (a[${u(k)}] != 0u) { return ALL_ONES; }`)} return a[0]; }`)}(${a})`,
     odd: (a) => `((${a}[0] & 1u) == 1u)`,
     half: (a) => `${m.fn(`xhalf_w${x}`, () => (X.shr(), `fn xhalf_w${x}(a: ${T}) -> ${T} { var r = shr_w${x}(a, 1u); r[${u(x - 1)}] = r[${u(x - 1)}] | (a[${u(x - 1)}] & ${SIGN_BIT}); return r; }`))}(${a})`,
     // An i32, sign-extended.
-    of: (a) => `${m.fn(`xof_w${x}`, () => `fn xof_w${x}(v: i32) -> ${T} { var r: ${T}; r[0] = u32(v); if (v < 0i) { for (var k = 1u; k < ${u(x)}; k++) { r[k] = ALL_ONES; } } return r; }`)}(${a})`,
+    of: (a) => `${m.fn(`xof_w${x}`, () => `fn xof_w${x}(v: i32) -> ${T} { var r: ${T}; r[0] = u32(v); if (v < 0i) { ${each(1, x, (k) => `r[${u(k)}] = ALL_ONES;`)} } return r; }`)}(${a})`,
     bits: x * WORD_BITS,
     bit: (a, n) => (X.bit(), `bit_w${x}(${a}, ${n})`),
     field: (r, a, w, F) => (limb(m, w).or(), limb(m, w).shl(), `or_w${w}(${r}, shl_w${w}(${resize(m, x, w)}(${a}), ${u(F)}))`),
@@ -527,7 +520,7 @@ function exponentTo(m, S, T, a) {
   return `${m.fn(f, () => {
     const narrow = T.key === "i32" ? `i32(c[0])` : `${resize(m, S.x, T.x)}(c)`;
     if (T.key !== "i32" && T.x > S.x) {
-      return `fn ${f}(a: ${S.T}) -> ${T.T} { var r = ${resize(m, S.x, T.x)}(a); if ((a[${u(S.x - 1)}] & ${SIGN_BIT}) != 0u) { for (var k = ${u(S.x)}; k < ${u(T.x)}; k++) { r[k] = ALL_ONES; } } return r; }`;
+      return `fn ${f}(a: ${S.T}) -> ${T.T} { var r = ${resize(m, S.x, T.x)}(a); if ((a[${u(S.x - 1)}] & ${SIGN_BIT}) != 0u) { ${each(S.x, T.x, (k) => `r[${u(k)}] = ALL_ONES;`)} } return r; }`;
     }
     return `fn ${f}(a: ${S.T}) -> ${T.T} { var c = a; if (${S.lt("a", S.lit(-T.cap))}) { c = ${S.lit(-T.cap)}; } if (${S.lt(S.lit(T.cap), "a")}) { c = ${S.lit(T.cap)}; } return ${narrow}; }`;
   })}(${a})`;
@@ -972,10 +965,13 @@ ${body}
 const loader = (m, buffer, w, length, name = buffer, base = "0u") =>
   m.fn(
     `load_${name}`,
-    () => `fn load_${name}(at: u32) -> ${arr(w)} { var r: ${arr(w)}; ${length ? `if (${length} == 0u) { return r; } let n = at % ${length};` : "let n = at;"} for (var k = 0u; k < ${u(w)}; k++) { r[k] = ${buffer}[${base} + n * ${u(w)} + k]; } return r; }`,
+    () => `fn load_${name}(at: u32) -> ${arr(w)} { var r: ${arr(w)}; ${length ? `if (${length} == 0u) { return r; } let n = at % ${length};` : "let n = at;"} ${each(0, w, (k) => `r[${u(k)}] = ${buffer}[${base} + n * ${u(w)} + ${u(k)}];`)} return r; }`,
   );
-const storer = (m, buffer, w) =>
-  m.fn(`store_${buffer}`, () => `fn store_${buffer}(n: u32, v: ${arr(w)}) { if ((n + 1u) * ${u(w)} > arrayLength(&${buffer})) { return; } for (var k = 0u; k < ${u(w)}; k++) { ${buffer}[n * ${u(w)} + k] = v[k]; } }`);
+// An element stored at an index, past `base` words when given; past the buffer's end it is not stored.
+const storer = (m, buffer, w, name = buffer, base = null) => {
+  const from = base ? `${base} + ` : "";
+  return m.fn(`store_${name}`, () => `fn store_${name}(n: u32, v: ${arr(w)}) { if (${from}(n + 1u) * ${u(w)} > arrayLength(&${buffer})) { return; } ${each(0, w, (k) => `${buffer}[${from}n * ${u(w)} + ${u(k)}] = v[${u(k)}];`)} }`);
+};
 // A word of type `from` read as the (no narrower) type `to`: its bits zero-extended.
 const widen = (m, value, from, to) => (wordsOf(from) === wordsOf(to) ? value : `${resize(m, wordsOf(from), wordsOf(to))}(${value})`);
 // The combining function of a tree: Op2 `op` read on `type`, its result as a word of `type`.
@@ -1009,40 +1005,47 @@ export function expressionPlan(expression, types) {
 }
 
 /**
- * The kernels computing one statement's expression at every element of a strip, in the order they run: one kernel for
- * each node that has operands, printing the leaves (constants, lanes and reads) it reads and then the node, each as
- * its own `let`; an expression that is a leaf is one kernel. A kernel's value is a spill that later kernels read as
- * they read a column, stored at element `params[0] + gid.x` of its output buffer as a word of its node's type; the
- * last kernel's is the expression's, stored as a word of `type`.
+ * The kernels computing one statement's expression at every element of a strip, in the order they run. The nodes with
+ * operands are cut, in order, into runs of `fusion`; each run is one kernel, printing each of its nodes, and the leaves
+ * (constants, lanes and reads) they read, as its own `let`. An expression that is a leaf is one kernel. A node a later
+ * kernel reads is a spill: its kernel stores it as a column of the node's type, at its base word (a params word) of
+ * its output buffer, and the later kernel reads it as it reads a column. The last kernel stores the expression's value
+ * at element `params[0] + gid.x` of its output buffer, as a word of `type`.
  *
- * A kernel holds one node, so its text is the node's and never grows with the expression: a WGSL compiler's time and
- * memory grow faster than a function's length, and no device reports the length it takes, so no expression is
- * printed as one function. Kernels of like nodes print the same text and compile once.
+ * `fusion` is the host's: a WGSL compiler's time on a kernel can grow faster than the kernel's length, and no device
+ * reports a length, so the host measures one (webgpu.mjs fusionOf). Kernels of like nodes print the same text and
+ * compile once.
  *
- * Each kernel is `{ wgsl, columns, params, spill }`: the columns the host copies into its bundle, in order (a rule's
- * column by name, a spill by its `spill`); what each params word holds ({start}, {count}, {length: column}, {base:
- * column} or {readAt: {column, scale | offset}}), for the host to fill; and the spill it stores, `{ node, type }`, or
- * null for the last.
+ * Each kernel is `{ wgsl, columns, params, spills }`: the columns the host copies into its bundle, in order (a rule's
+ * column by name, a spill by its `{ node, type }`); what each params word holds ({start}, {count}, {length: column},
+ * {base: column}, {readAt: {column, scale | offset}} or {store: spill}), for the host to fill; and the spills it
+ * stores, none for the last.
  */
-export function printExpressionKernels({ plan, types, type, workgroupSize }) {
+export function printExpressionKernels({ plan, types, type, workgroupSize, fusion }) {
   const { nodes } = plan;
   const isLeaf = (k) => nodes[k].operands.length === 0;
   const root = nodes.length - 1;
-  const spills = new Map();
-  const kernels = [];
-  nodes.forEach(({ operands }, k) => {
+  const runs = [];
+  let run = [];
+  nodes.forEach((_, k) => {
     if (isLeaf(k) && k !== root) return;
-    const members = [...new Set(operands.filter(isLeaf)), k];
-    const spill = k === root ? null : { node: k, type: plan.types[k] };
-    kernels.push(printNode({ plan, types, type, workgroupSize, members, spills, spill }));
-    if (spill) spills.set(k, spill);
+    run.push(k);
+    if (run.length === fusion || k === root) runs.push(run), (run = []);
   });
-  return kernels;
+  const runOf = new Map(runs.flatMap((r, n) => r.map((k) => [k, n])));
+  const spills = new Map();
+  nodes.forEach(({ operands }, k) => {
+    for (const o of operands) if (!isLeaf(o) && runOf.get(o) !== runOf.get(k) && !spills.has(o)) spills.set(o, { node: o, type: plan.types[o] });
+  });
+  return runs.map((r) => {
+    const members = [...new Set(r.flatMap((k) => [...nodes[k].operands.filter(isLeaf), k]))];
+    return printRun({ plan, types, type, workgroupSize, members, spills, stores: r.filter((k) => spills.has(k)).map((k) => spills.get(k)) });
+  });
 }
 
-// The kernel printing `members` of `plan` (leaves, then the node whose value it stores as `spill`, or as a word of
-// `type`); every other node it reads is read from its spill.
-function printNode({ plan, types, type, workgroupSize, members, spills, spill }) {
+// The kernel printing `members` of `plan` (nodes in order, each after the leaves it reads) and storing `stores`, or,
+// with none, the root as a word of `type`; every other node it reads is read from its spill.
+function printRun({ plan, types, type, workgroupSize, members, spills, stores }) {
   const { nodes, types: nodeTypes } = plan;
   const m = new Module();
   const params = [{ start: true }, { count: true }];
@@ -1156,20 +1159,25 @@ fn mulmod(a: u32, b: u32, n: u32) -> u32 {
         const ws = wordsOf(nodeTypes[selector]);
         const high = ws > 1 ? `${limb(m, ws).isZero()}(${limb(m, ws).shr()}(${s}, WORD_BITS))` : "true";
         lines.push(`  var ${v}: ${arr(W)};`);
-        lines.push(`  if (${high}) { switch (${s}[0]) { ${candidates.map((c, n) => `case ${u(n)}: { ${v} = ${c}; }`).join(" ")} default: {} } }`);
+        // WGSL caps a switch's selectors, so the candidates go to one switch after another, each taking as many as
+        // the cap leaves beside its default; at most one matches.
+        const perSwitch = SWITCH_SELECTORS - 1;
+        const switches = each(0, Math.ceil(candidates.length / perSwitch), (n) => {
+          const cases = candidates.slice(n * perSwitch, (n + 1) * perSwitch).map((c, k) => `case ${u(n * perSwitch + k)}: { ${v} = ${c}; }`);
+          return `switch (${s}[0]) { ${cases.join(" ")} default: {} }`;
+        });
+        lines.push(`  if (${high}) { ${switches} }`);
         break;
       }
       default:
         throw new TypeError(`unknown expression ${kind}`);
     }
   }
-  const k = members.at(-1);
-  const as = spill ? spill.type : type;
-  storer(m, "out", wordsOf(as));
-  lines.push(`  store_out(i, ${operand(k, as)});`);
+  if (!stores.length) lines.push(`  ${storer(m, "out", wordsOf(type))}(i, ${operand(members.at(-1), type)});`);
+  stores.forEach((spill, n) => lines.push(`  ${storer(m, "out", wordsOf(spill.type), `s${n}`, slot({ store: spill }))}(i, ${valueOf(spill.node)});`));
   const bindings = [{ name: "params", access: "read" }, { name: "cols", access: "read" }, { name: "out", access: "read_write" }];
   const wgsl = `${PRELUDE}${header(bindings)}${m.text()}\n${entry(workgroupSize, `  let i = params[0u] + gid.x;\n${lines.join("\n")}`)}\n`;
-  return { wgsl, columns, params, spill };
+  return { wgsl, columns, params, spills: stores };
 }
 
 /**
