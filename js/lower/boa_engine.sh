@@ -8,6 +8,11 @@
 #   Context::next_parser_identifier made public: the per-tree number a tagged template's site identifier carries.
 #   CodeBlock::instruction_plan, handler_plan and functions: a code block's instructions, exception handlers and
 #   nested code blocks, read-only, for a compiler of the bytecode to other code (docs/js-lowering.md step 3).
+#   vm::threaded: Context::run's hook for threaded code (code blocks compiled ahead of time, keyed by bytecode, each
+#   instruction its opcode's handler, vm::threaded::handlers::<Opcode>), the interpreter running what has none
+#   (code eval, Function or JSON.parse makes at run time).
+#   Cargo.toml: the library alone, not also a cdylib (whose output name has no hash, so a build script's build of
+#   Boa beside the code's would collide; js/lower/threaded has both). Not for upstream.
 #
 # Run before cargo builds the package (tests/corpus.rs's harness and rust/intake/tests/packages.rs run it); it does
 # nothing when ./boa_engine already holds this patch.

@@ -69,8 +69,23 @@ pub fn script(intake: &Intake, context: &mut Context) -> Result<Script, Failure>
 ///
 /// The intake's refusal, or what the script threw outside the observer.
 pub fn observe(intake_json: &str, request: host::Request) -> Result<Vec<u16>, Failure> {
+    observe_threaded(intake_json, request, None)
+}
+
+/// [`observe`] with `threaded`'s code blocks run in place of the interpreter's dispatch where it has them
+/// (docs/js-lowering.md step 3); `None` is [`observe`].
+///
+/// # Errors
+///
+/// The intake's refusal, or what the script threw outside the observer.
+pub fn observe_threaded(
+    intake_json: &str,
+    request: host::Request,
+    threaded: Option<std::rc::Rc<boa_engine::vm::threaded::Threaded>>,
+) -> Result<Vec<u16>, Failure> {
     let intake = Intake::parse(intake_json)?;
     let mut context = host::context(request).map_err(|e| Failure::Threw(e.to_string()))?;
+    context.set_threaded(threaded);
     let script = script(&intake, &mut context)?;
     observed(&script, &mut context)
 }

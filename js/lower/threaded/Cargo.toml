@@ -1,0 +1,20 @@
+# Threaded code for the JS corpus (docs/js-lowering.md step 3): build.rs compiles each corpus program's built tree
+# with Boa's ByteCompiler (uorx_js_lower::compile, natively) and writes Rust for its code blocks, one function per
+# code block whose arms call each instruction's opcode handler; rustc compiles it and the Rust intake lowers it like
+# any Rust. The tests run each program with the blocks (Boa's Context::run hook) and without, and require the same
+# outcome: the agreement guard.
+[package]
+name = "uorx-js-threaded"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+build = "build.rs"
+
+[dependencies]
+boa_engine = { version = "=0.22.0", default-features = false, features = ["float16", "annex-b"] }
+uorx-js-lower = { path = ".." }
+
+[build-dependencies]
+serde_json = "1"
+uorx-js-lower = { path = ".." }

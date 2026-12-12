@@ -1225,6 +1225,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "uorx-js-threaded"
+version = "0.1.0"
+dependencies = [
+ "boa_engine",
+ "serde_json",
+ "uorx-js-lower",
+]
+
+[[package]]
 name = "url"
 version = "2.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"

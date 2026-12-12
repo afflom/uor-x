@@ -17,6 +17,8 @@ use crate::{Failure, host, script, shown};
 pub struct BlockPlan {
     /// The function's name (empty for the script and anonymous functions).
     pub name: String,
+    /// The bytecode: the key threaded code finds the block's compiled function by.
+    pub bytecode: Vec<u8>,
     pub instructions: Vec<InstructionPlan>,
     pub handlers: Vec<HandlerPlan>,
     /// The plans (indices into the program's list) of the functions this block creates, in constant order.
@@ -43,6 +45,7 @@ fn add(block: &CodeBlock, plans: &mut Vec<BlockPlan>) -> usize {
     let at = plans.len();
     plans.push(BlockPlan {
         name: block.name().to_std_string_escaped(),
+        bytecode: block.bytecode_bytes().to_vec(),
         instructions: block.instruction_plan(),
         handlers: block.handler_plan(),
         functions: Vec::new(),

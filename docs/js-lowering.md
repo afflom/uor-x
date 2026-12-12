@@ -253,3 +253,32 @@ So threaded code makes a program's control flow the kernel's own: per-instructio
 and the kernel takes fewer steps. It does not by itself shrink the reachable kernel. Shrinking it needs a realm that
 installs only the intrinsics a program can reach, or call sites whose dispatch candidates are narrowed to the
 functions the program can actually hold. Both are whole-program analyses over the intake, separate from step 3.
+
+**Steps 3–4, threaded code and the `Context::run` hook.** The boa_engine patch adds `vm::threaded`:
+
+* `vm::threaded::handlers::<Opcode>(context, pc)` is, for each opcode, the interpreter's own handler named
+  statically. It decodes the operands from the frame's bytecode, sets `pc` past the instruction and runs the
+  opcode's `operation`.
+* A `Threaded` table maps a code block's bytecode to a compiled `Block`.
+* `Context::set_threaded` installs a table.
+
+With a table installed, `Context::run` runs the current frame's block while it has one. A frame with no block falls
+back to the interpreter, one instruction at a time; that covers code made at run time by `eval`, `Function` and
+`JSON.parse`.
+
+js/lower/threaded (uorx-js-threaded) produces the blocks. Its build.rs compiles every corpus program natively
+(`uorx_js_lower::compile::plan`) and writes Rust for it. Each code block becomes one function: a loop over a `match`
+on the frame's `pc`, with one arm per instruction that calls that opcode's handler with the instruction's address as
+a constant. A block returns to `Context::run` when the frame changes (a call, a return or a throw) or when the run
+ends. rustc compiles the blocks like any Rust, so the Rust intake lowers them with no change to the lowering.
+
+Operands are still decoded from the bytecode at run time. Making them constants needs Boa's operand types public, a
+later patch.
+
+The agreement guard is tests/agreement.rs, which runs each of the 181 programs with the blocks and with the
+interpreter alone and requires the same outcome (natively now; at width 1 once the lazy runner lands). It also
+requires that every instruction ran in a block, except in json/06-parse-reviver, whose `JSON.parse` compiles code at
+run time (51 instructions interpreted).
+
+Across the corpus the blocks ran 913,984 instructions natively: median 1,200 per program, at most 432,842
+(functions/14-recursion-deep). Executed-function counts per program wait on the width-1 runs.

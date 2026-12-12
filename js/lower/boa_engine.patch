@@ -1,3 +1,19 @@
+diff --git a/a/Cargo.toml b/b/Cargo.toml
+index ce0ab20..dc69d85 100644
+--- a/a/Cargo.toml
++++ b/b/Cargo.toml
+@@ -117,10 +117,7 @@ xsum = ["dep:xsum"]
+ 
+ [lib]
+ name = "boa_engine"
+-crate-type = [
+-    "cdylib",
+-    "lib",
+-]
++crate-type = ["lib"]
+ path = "src/lib.rs"
+ bench = false
+ 
 diff --git a/a/src/context/mod.rs b/b/src/context/mod.rs
 index 78453d2..3a210bf 100644
 --- a/a/src/context/mod.rs
@@ -115,10 +131,10 @@ index ceba9c2..fc67c54 100644
      ///
      /// This is a no-op if this has been called previously.
 diff --git a/a/src/vm/code_block.rs b/b/src/vm/code_block.rs
-index 8d98737..925c8e5 100644
+index 8d98737..64f8cb7 100644
 --- a/a/src/vm/code_block.rs
 +++ b/b/src/vm/code_block.rs
-@@ -369,6 +369,77 @@ impl CodeBlock {
+@@ -369,6 +369,83 @@ impl CodeBlock {
      }
  }
  
@@ -166,6 +182,12 @@ index 8d98737..925c8e5 100644
 +        plan
 +    }
 +
++    /// The code block's bytecode: the key [`super::threaded::Threaded`] finds its compiled block by.
++    #[must_use]
++    pub fn bytecode_bytes(&self) -> &[u8] {
++        &self.bytecode.bytes
++    }
++
 +    /// The code block's exception handlers, innermost first (as `find_handler` searches them).
 +    #[must_use]
 +    pub fn handler_plan(&self) -> Vec<HandlerPlan> {
@@ -197,7 +219,7 @@ index 8d98737..925c8e5 100644
  impl CodeBlock {
      /// Get the operands after the `Opcode` pointed to by `pc` as a `String`.
 diff --git a/a/src/vm/mod.rs b/b/src/vm/mod.rs
-index 5f6170b..82c41fe 100644
+index 5f6170b..60eb102 100644
 --- a/a/src/vm/mod.rs
 +++ b/b/src/vm/mod.rs
 @@ -37,7 +37,7 @@ pub(crate) use {
@@ -209,3 +231,211 @@ index 5f6170b..82c41fe 100644
      source_info::{NativeSourceInfo, SourcePath},
  };
  
+@@ -48,6 +48,7 @@ mod code_block;
+ mod completion_record;
+ mod inline_cache;
+ mod runtime_limits;
++pub mod threaded;
+ 
+ pub(crate) mod opcode;
+ pub(crate) mod shadow_stack;
+@@ -96,6 +97,11 @@ pub struct Vm {
+ 
+     pub(crate) shadow_stack: ShadowStack,
+ 
++    /// Code blocks compiled ahead of time ([`threaded`]), which [`Context::run`] runs in place of the interpreter.
++    pub(crate) threaded: Option<std::rc::Rc<threaded::Threaded>>,
++    /// The completion a block's last handler ended the run with, for [`Context::run`] to return.
++    pub(crate) threaded_completion: Option<CompletionRecord>,
++
+     #[cfg(feature = "trace")]
+     pub(crate) trace: bool,
+     #[cfg(feature = "trace")]
+@@ -421,6 +427,8 @@ impl Vm {
+             native_active_function: None,
+             host_call_depth: 0,
+             shadow_stack: ShadowStack::default(),
++            threaded: None,
++            threaded_completion: None,
+             #[cfg(feature = "trace")]
+             trace: false,
+             #[cfg(feature = "trace")]
+@@ -986,6 +994,9 @@ impl Context {
+     }
+ 
+     pub(crate) fn run(&mut self) -> CompletionRecord {
++        if let Some(threaded) = self.vm.threaded.clone() {
++            return self.run_threaded(&threaded);
++        }
+         while let Some(byte) = self
+             .vm
+             .frame()
+diff --git a/a/src/vm/opcode/mod.rs b/b/src/vm/opcode/mod.rs
+index 3c6771f..552748a 100644
+--- a/a/src/vm/opcode/mod.rs
++++ b/b/src/vm/opcode/mod.rs
+@@ -417,6 +417,22 @@ macro_rules! generate_opcodes {
+             ]
+         };
+ 
++        /// Each opcode's handler for threaded code ([`crate::vm::threaded`]): the interpreter's handler of the
++        /// opcode, run at `pc`.
++        pub mod threaded_handlers {
++            use super::*;
++            $(
++                pastey::paste! {
++                    #[doc = concat!("Runs `", stringify!($Variant), "` at `pc`.")]
++                    #[inline(always)]
++                    #[allow(non_snake_case)]
++                    pub fn $Variant(context: &mut Context, pc: u32) -> crate::vm::threaded::Next {
++                        crate::vm::threaded::step(context, pc, [<handle_ $Variant:snake>])
++                    }
++                }
++            )*
++        }
++
+         type OpcodeHandlerBudget = fn(&mut Context, usize, &mut u32) -> ControlFlow<CompletionRecord>;
+ 
+         pub(crate) const OPCODE_HANDLERS_BUDGET: [OpcodeHandlerBudget; 256] = {
+diff --git a/b/src/vm/threaded.rs b/b/src/vm/threaded.rs
+new file mode 100644
+index 0000000..7ea92ca
+--- /dev/null
++++ b/b/src/vm/threaded.rs
+@@ -0,0 +1,136 @@
++//! Threaded code: code blocks compiled ahead of time to native functions, run by [`Context::run`] in place of the
++//! interpreter's dispatch loop.
++//!
++//! A [`Block`] runs the instructions of every code block whose bytecode is its key: a loop over a `match` on the
++//! frame's program counter, one arm per instruction, each calling that opcode's handler (this module's functions,
++//! one per opcode: the handler the interpreter's dispatch table holds, named statically) with the instruction's
++//! address as a constant. A handler decodes its operands from the frame's bytecode, sets the program counter past
++//! the instruction and runs the opcode's `operation`, as the interpreter does; jumps, exception handlers and calls
++//! move the program counter or the frame, and the block returns when the frame changes, when the run ends, or when
++//! the program counter is not an instruction of its block.
++//!
++//! [`Context::run`] runs the current frame's block when [`Threaded`] has one for its bytecode, and otherwise
++//! interprets one instruction (code `eval` or `Function` creates at run time has no block). The two agree by
++//! construction (the same handlers, in the same order); a host checks it by running a program both ways.
++
++use std::cell::Cell;
++use std::collections::HashMap;
++use std::ops::ControlFlow;
++
++use crate::Context;
++
++use super::CompletionRecord;
++
++/// Each opcode's handler, as a block's arms call it: `handlers::<Opcode>(context, pc)`, by the opcode's name.
++pub use super::opcode::threaded_handlers as handlers;
++
++/// What a handler leaves the block to do: run on in this frame, or return to [`Context::run`] (the frame changed, or
++/// the run ended and its completion is the context's to return).
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum Next {
++    /// The frame is the one the block runs: continue at its program counter.
++    Stay,
++    /// Return to [`Context::run`].
++    Leave,
++}
++
++/// A code block compiled ahead of time.
++pub type Block = fn(&mut Context);
++
++/// The compiled code blocks of a program, keyed by their bytecode.
++#[derive(Debug, Default)]
++pub struct Threaded {
++    blocks: HashMap<Box<[u8]>, Block>,
++    /// Instructions run by a block.
++    threaded: Cell<u64>,
++    /// Instructions the interpreter ran, for frames whose bytecode has no block.
++    interpreted: Cell<u64>,
++}
++
++impl Threaded {
++    /// No blocks.
++    #[must_use]
++    pub fn new() -> Self {
++        Self::default()
++    }
++
++    /// Adds `block` as the code of every code block whose bytecode is `bytecode`.
++    pub fn insert(&mut self, bytecode: &[u8], block: Block) {
++        self.blocks.insert(bytecode.into(), block);
++    }
++
++    /// The instructions run so far: (by blocks, by the interpreter).
++    #[must_use]
++    pub fn counts(&self) -> (u64, u64) {
++        (self.threaded.get(), self.interpreted.get())
++    }
++
++    /// Counts one instruction run by a block (each arm of a block calls it).
++    pub fn count(context: &Context) {
++        if let Some(threaded) = &context.vm.threaded {
++            threaded.threaded.set(threaded.threaded.get() + 1);
++        }
++    }
++}
++
++/// The current frame's program counter.
++#[must_use]
++pub fn pc(context: &Context) -> u32 {
++    context.vm.frame().pc
++}
++
++/// Runs a handler at `pc` (the interpreter's `handle_<opcode>`), and tells the block what to do next.
++#[inline(always)]
++pub(crate) fn step(
++    context: &mut Context,
++    pc: u32,
++    handler: fn(&mut Context, usize) -> ControlFlow<CompletionRecord>,
++) -> Next {
++    let frames = context.vm.frames.len();
++    match handler(context, pc as usize) {
++        ControlFlow::Break(completion) => {
++            context.vm.threaded_completion = Some(completion);
++            Next::Leave
++        }
++        ControlFlow::Continue(()) if context.vm.frames.len() == frames => Next::Stay,
++        ControlFlow::Continue(()) => Next::Leave,
++    }
++}
++
++impl Context {
++    /// Runs code blocks with `threaded`'s blocks where it has them (none: the interpreter alone).
++    pub fn set_threaded(&mut self, threaded: Option<std::rc::Rc<Threaded>>) {
++        self.vm.threaded = threaded;
++    }
++
++    /// The blocks [`Context::run`] uses, if any.
++    #[must_use]
++    pub fn threaded(&self) -> Option<std::rc::Rc<Threaded>> {
++        self.vm.threaded.clone()
++    }
++
++    /// [`Context::run`] with blocks: the current frame's block runs while it has one, else the interpreter runs one
++    /// instruction.
++    pub(crate) fn run_threaded(&mut self, threaded: &Threaded) -> CompletionRecord {
++        loop {
++            if let Some(completion) = self.vm.threaded_completion.take() {
++                return completion;
++            }
++            let frame = self.vm.frame();
++            let bytes = &frame.code_block.bytecode.bytes;
++            let Some(byte) = bytes.get(frame.pc as usize) else {
++                return CompletionRecord::Throw(crate::JsError::from_native(crate::JsNativeError::error()));
++            };
++            if let Some(block) = threaded.blocks.get(&bytes[..]) {
++                block(self);
++                continue;
++            }
++            threaded.interpreted.set(threaded.interpreted.get() + 1);
++            let opcode = super::Opcode::decode(*byte);
++            let pc = self.vm.frame().pc as usize;
++            if let ControlFlow::Break(completion) = super::opcode::OPCODE_HANDLERS[opcode as usize](self, pc) {
++                return completion;
++            }
++        }
++    }
++}
