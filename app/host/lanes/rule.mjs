@@ -40,7 +40,8 @@
 // No width, size or limit appears in a rule. Every number a backend needs comes from the rule's types, its operands'
 // lengths or the host (width.mjs).
 import { readFileSync } from "node:fs";
-import { canonicalJson, kappa } from "prism-code";
+import { kappa } from "prism-code";
+import { canonicalText, fold } from "./walk.mjs";
 
 export const BITS_PER_BYTE = 8;
 
@@ -142,66 +143,122 @@ export function columnValues(type, bytes) {
 // JSON, with integers written as decimal text and marked so they read back as integers. Its κ is BLAKE3 over them. The
 // width never enters either.
 const INTEGER = "integer";
-const plain = (value) =>
-  typeof value === "bigint" ? { [INTEGER]: value.toString() } : Array.isArray(value) ? value.map(plain) : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, plain(v)])) : value;
-const revive = (value) =>
-  Array.isArray(value)
-    ? value.map(revive)
-    : value && typeof value === "object"
-      ? Object.keys(value).length === 1 && typeof value[INTEGER] === "string"
-        ? BigInt(value[INTEGER])
-        : Object.fromEntries(Object.entries(value).map(([k, v]) => [k, revive(v)]))
-      : value;
-export const ruleBytes = (rule) => new TextEncoder().encode(canonicalJson(plain(rule)));
+const integerForm = (value) => (typeof value === "bigint" ? { [INTEGER]: value.toString() } : value);
+// The parsed JSON with each marked integer read back, in place.
+const revive = (root) => {
+  const holder = { root };
+  const stack = [[holder, "root"]];
+  while (stack.length) {
+    const [owner, key] = stack.pop();
+    const value = owner[key];
+    if (Array.isArray(value)) value.forEach((_, i) => stack.push([value, i]));
+    else if (value && typeof value === "object") {
+      const keys = Object.keys(value);
+      if (keys.length === 1 && typeof value[INTEGER] === "string") owner[key] = BigInt(value[INTEGER]);
+      else for (const k of keys) stack.push([value, k]);
+    }
+  }
+  return holder.root;
+};
+const shown = (value) => canonicalText(value, integerForm);
+export const ruleBytes = (rule) => new TextEncoder().encode(shown(rule));
 export const ruleFromBytes = (bytes) => revive(JSON.parse(new TextDecoder().decode(bytes)));
 export const ruleKappa = (rule) => kappa(ruleBytes(rule));
 
-// The type every expression has, checking the rule as it goes. `columns` maps a column name to its type.
-export function typeOf(expression, columns) {
-  const [kind] = Object.keys(expression);
-  const e = expression[kind];
-  const need = (cond, what) => {
-    if (!cond) throw new TypeError(`${what}: ${JSON.stringify(plain(expression))}`);
-  };
-  const reads = (operand, type, what) => need(fits(typeOf(operand, columns), type), `${what} is wider than ${typeKey(type)}`);
-  switch (kind) {
-    case "constant":
-    case "lane":
-      return e.type;
-    case "read":
-    case "readAt":
-      need(columns.has(e.column), `unknown column ${e.column}`);
-      if (e.map?.gather) need(columns.has(e.map.gather.column), `unknown index column ${e.map.gather.column}`);
-      return columns.get(e.column);
-    case "table": {
-      typeOf(e.selector, columns);
-      const types = e.candidates.map((c) => typeOf(c, columns));
-      need(types.length >= 1, "a table has candidates");
-      return types.reduce((wide, t) => (elementBits(t) > elementBits(wide) ? t : wide));
+// The operands of an expression, in the order its type check reads them.
+const OPERANDS = {
+  constant: () => [],
+  lane: () => [],
+  read: () => [],
+  readAt: () => [],
+  table: (e) => [e.selector, ...e.candidates],
+  unary: (e) => [e.arg],
+  binary: (e) => [e.left, e.right],
+  ternary: (e) => [e.a, e.b, e.c],
+};
+
+/**
+ * An expression as a list of nodes in evaluation order (operands before the node that reads them), each
+ * `{ kind, e, operands }` with `operands` the indices of its operand nodes in OPERANDS' order. A subexpression held
+ * twice (the same object) is one node. Backends print and run this list, so no backend recurses on an expression.
+ */
+export function expressionNodes(root) {
+  const nodes = [];
+  const seen = new Map();
+  fold(root, (expression) => {
+    if (seen.has(expression)) return { value: seen.get(expression) };
+    const [kind] = Object.keys(expression);
+    if (!OPERANDS[kind]) throw new TypeError(`unknown expression ${kind}`);
+    const e = expression[kind];
+    return {
+      parts: OPERANDS[kind](e),
+      make: (operands) => {
+        if (!seen.has(expression)) seen.set(expression, nodes.push({ kind, e, operands }) - 1);
+        return seen.get(expression);
+      },
+    };
+  });
+  return nodes;
+}
+
+// The type every expression has, checking the rule as it goes. `columns` maps a column name to its type. The walk
+// keeps its own stack, so an expression may nest to any depth.
+export function typeOf(root, columns) {
+  return fold(root, (expression) => {
+    const [kind] = Object.keys(expression);
+    const e = expression[kind];
+    const need = (cond, what) => {
+      if (!cond) throw new TypeError(`${what}: ${shown(expression)}`);
+    };
+    if (!OPERANDS[kind]) throw new TypeError(`unknown expression ${kind}`);
+    const reads = (given, wanted, what) => need(fits(given, wanted), `${what} is wider than ${typeKey(wanted)}`);
+    switch (kind) {
+      case "constant":
+      case "lane":
+        return { value: e.type };
+      case "read":
+      case "readAt":
+        need(columns.has(e.column), `unknown column ${e.column}`);
+        if (e.map?.gather) need(columns.has(e.map.gather.column), `unknown index column ${e.map.gather.column}`);
+        return { value: columns.get(e.column) };
+      case "table":
+        need(e.candidates.length >= 1, "a table has candidates");
+        return { parts: OPERANDS.table(e), make: ([, ...types]) => types.reduce((wide, t) => (elementBits(t) > elementBits(wide) ? t : wide)) };
+      case "unary":
+        need(OP1.includes(e.op), `no Op1 ${e.op}`);
+        return {
+          parts: OPERANDS.unary(e),
+          make: ([arg]) => {
+            reads(arg, e.type, "the operand");
+            if (!CONVERSIONS.includes(e.op)) return e.type;
+            need(e.target, "a conversion names its target type");
+            if (e.op === "bitcast") need(sameBits(e.type, e.target), "bitcast keeps the width");
+            return e.target;
+          },
+        };
+      case "binary":
+        need(OP2.includes(e.op), `no Op2 ${e.op}`);
+        return {
+          parts: OPERANDS.binary(e),
+          make: ([left, right]) => {
+            reads(left, e.type, "the left operand");
+            reads(right, e.type, "the right operand");
+            return TRUTHS.includes(e.op) ? BOOLEAN : e.type;
+          },
+        };
+      case "ternary":
+        need(OP3.includes(e.op), `no Op3 ${e.op}`);
+        return {
+          parts: OPERANDS.ternary(e),
+          make: ([a, b, c]) => {
+            if (e.op === "fma") reads(a, e.type, "the first operand");
+            reads(b, e.type, "the second operand");
+            reads(c, e.type, "the third operand");
+            return e.type;
+          },
+        };
     }
-    case "unary":
-      need(OP1.includes(e.op), `no Op1 ${e.op}`);
-      reads(e.arg, e.type, "the operand");
-      if (CONVERSIONS.includes(e.op)) {
-        need(e.target, "a conversion names its target type");
-        if (e.op === "bitcast") need(sameBits(e.type, e.target), "bitcast keeps the width");
-        return e.target;
-      }
-      return e.type;
-    case "binary":
-      need(OP2.includes(e.op), `no Op2 ${e.op}`);
-      reads(e.left, e.type, "the left operand");
-      reads(e.right, e.type, "the right operand");
-      return TRUTHS.includes(e.op) ? BOOLEAN : e.type;
-    case "ternary":
-      need(OP3.includes(e.op), `no Op3 ${e.op}`);
-      if (e.op === "fma") reads(e.a, e.type, "the first operand");
-      else typeOf(e.a, columns);
-      reads(e.b, e.type, "the second operand");
-      reads(e.c, e.type, "the third operand");
-      return e.type;
-  }
-  throw new TypeError(`unknown expression ${kind}`);
+  });
 }
 
 // Check a rule and return its column types, in the order statements define them.
