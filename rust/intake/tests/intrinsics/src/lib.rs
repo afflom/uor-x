@@ -154,6 +154,48 @@ mod floats {
     number_tests!(f32_numbers, f32, minimum_number_nsz_f32, maximum_number_nsz_f32);
     number_tests!(f64_numbers, f64, minimum_number_nsz_f64, maximum_number_nsz_f64);
 
+    /// The transcendental intrinsics of `f32` and `f64`, which lower to calls of the `libm` functions the target
+    /// calls for them (`sin`, `sinf`, ...): exact values where the function has one, identities to a tolerance
+    /// elsewhere. Any bits libm gives are the lanes' too, since the lanes run the same libm.
+    macro_rules! transcendental_tests {
+        ($name:ident, $t:ty, $sin:ident, $cos:ident, $exp:ident, $exp2:ident, $log:ident, $log10:ident, $log2:ident,
+         $pow:ident, $close:expr) => {
+            #[test]
+            fn $name() {
+                let zero: $t = black_box(0.0);
+                let x: $t = black_box(0.7);
+                check(i::$sin(zero) == 0.0 && i::$cos(zero) == 1.0 && i::$exp(zero) == 1.0);
+                check(i::$exp2(black_box(10.0 as $t)) == 1024.0 && i::$log2(black_box(8.0 as $t)) == 3.0);
+                check(i::$log(black_box(1.0 as $t)) == 0.0 && i::$log10(black_box(1000.0 as $t)) == 3.0);
+                check(i::$pow(black_box(2.0 as $t), 10.0) == 1024.0);
+                let s = i::$sin(x);
+                let c = i::$cos(x);
+                check((s * s + c * c - 1.0).abs() < $close);
+                check((i::$log(i::$exp(x)) - x).abs() < $close);
+            }
+        };
+    }
+
+    transcendental_tests!(f32_transcendentals, f32, sinf32, cosf32, expf32, exp2f32, logf32, log10f32, log2f32, powf32, 1e-6);
+    transcendental_tests!(f64_transcendentals, f64, sinf64, cosf64, expf64, exp2f64, logf64, log10f64, log2f64, powf64, 1e-15);
+
+    /// Integer powers, by compiler-rt's square-and-multiply, in every format.
+    macro_rules! powi_tests {
+        ($name:ident, $t:ty, $powi:ident) => {
+            #[test]
+            fn $name() {
+                let x: $t = black_box(1.5);
+                check(i::$powi(x, 0) == 1.0 && i::$powi(x, 1) == 1.5 && i::$powi(x, 3) == 3.375);
+                check(i::$powi(black_box(2.0 as $t), -2) == 0.25 && i::$powi(black_box(-2.0 as $t), 5) == -32.0);
+            }
+        };
+    }
+
+    powi_tests!(f16_powi, f16, powif16);
+    powi_tests!(f32_powi, f32, powif32);
+    powi_tests!(f64_powi, f64, powif64);
+    powi_tests!(f128_powi, f128, powif128);
+
     #[test]
     fn fused() {
         // One rounding: 0.1 * 10 - 1 is exactly the rounding error of 0.1 * 10, not 0.

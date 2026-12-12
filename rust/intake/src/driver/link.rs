@@ -12,11 +12,13 @@ use std::collections::HashMap;
 
 use rustc_hir::def::DefKind;
 use rustc_hir::def_id::{DefId, DefIndex};
-use rustc_middle::ty::TyCtxt;
+use rustc_middle::ty::{FloatTy, TyCtxt};
 
 /// The module of `compiler_builtins` that holds the `libm` crate's sources.
 const LIBM_MODULE: &str = "libm_math";
 const COMPILER_BUILTINS: &str = "compiler_builtins";
+/// C's suffix of a `float` math function (`sinf`), whose `double` one has none (`sin`).
+const C_FLOAT_SUFFIX: &str = "f";
 /// The separator of a wasm import's module and field in its symbol (a `:` is in no C identifier).
 const MODULE_FIELD: &str = "::";
 
@@ -53,6 +55,27 @@ impl Libm {
             }
         }
         Libm { by_name }
+    }
+
+    /// The `libm` function the target's code generation calls for the float intrinsic `intrinsic` (one without a
+    /// fallback body), as LLVM lowers `llvm.sin.f64` to a call of C's `sin`: the intrinsic's name less its float
+    /// format (`sinf64`, `powf32`), with C's suffix for the format (none for `f64`, `f` for `f32`, the format's own
+    /// name for the others, as C23's `sinf16` and `sinf128`), when `libm` has a function of that name and the
+    /// intrinsic's signature.
+    pub fn for_intrinsic(&self, tcx: TyCtxt<'_>, intrinsic: DefId) -> Option<DefId> {
+        let sig = tcx.fn_sig(intrinsic).instantiate_identity().skip_binder();
+        let &rustc_middle::ty::Float(format) = sig.output().kind() else { return None };
+        let name = tcx.item_name(intrinsic);
+        let base = name.as_str().strip_suffix(format.name_str())?;
+        let suffix = match format {
+            FloatTy::F64 => "",
+            FloatTy::F32 => C_FLOAT_SUFFIX,
+            FloatTy::F16 | FloatTy::F128 => format.name_str(),
+        };
+        self.by_name.get(&format!("{base}{suffix}"))?.iter().copied().find(|&def| {
+            let found = tcx.fn_sig(def).instantiate_identity().skip_binder();
+            found.inputs() == sig.inputs() && found.output() == sig.output()
+        })
     }
 
     /// The `libm` function the foreign function `foreign` resolves to: one of its name whose signature is the

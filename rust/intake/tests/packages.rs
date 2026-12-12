@@ -7,8 +7,8 @@
 //! binary's run); the intake is lowered, and
 //!
 //! * every type the intake lays out has a column plan (`uorx_intake::columns`, C11) that covers rustc's layout of it
-//!   byte for byte, and the plan is the one committed in `tests/plans/<crate>.columns.json` (for the target it was
-//!   written for);
+//!   byte for byte, written beside the package's build as `<crate>.columns.json`, and its κ is the one committed in
+//!   `tests/plans/<crate>.columns.kappa`;
 //! * every register row a lowered construct reached must be lowered in the register (`rust/frontend/src/register.rs`)
 //!   by the function that lowered it, and every reached instance must have had MIR (the build fails otherwise); the
 //!   rows reached, and how, are written beside the package's build as `<crate>.coverage.json`;
@@ -263,29 +263,29 @@ fn runner() -> Option<PathBuf> {
 }
 
 /// Every type of each intake has a column plan that covers rustc's layout of it exactly once under every variant
-/// selection, and the plan is the committed one, where the committed one was written for this target.
+/// selection; the plan is written beside the build, and its κ is the committed one (the plan names its target, so a
+/// plan for another target has another κ).
 fn plans(p: &Package, built: &Built) {
     for (path, intake) in &built.intakes {
         let plans = Plans::new(intake);
         let tally =
             plans.check().unwrap_or_else(|e| panic!("{} ({}): column plans:\n{}", p.name, intake.krate, e.join("\n")));
         eprintln!("{} ({}): columns: {tally}", p.name, intake.krate);
+        let written = built.work.join(format!("{}.columns.json", intake.krate));
+        std::fs::write(&written, plans.json() + "\n").expect("the plan is written");
         let committed =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/plans").join(format!("{}.columns.json", intake.krate));
-        let write = format!("uorx-columns {} {}", path.display(), committed.display());
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/plans").join(format!("{}.columns.kappa", intake.krate));
+        let write = format!("uorx-columns {} --kappa {}", path.display(), committed.display());
         let kept = std::fs::read_to_string(&committed)
-            .unwrap_or_else(|e| panic!("{}: {e}; write it with {write}", committed.display()));
-        let doc: Json = serde_json::from_str(&kept).expect("a committed plan parses");
-        if doc["target"].as_str() != Some(intake.target.as_str()) {
-            eprintln!(
-                "{}: written for {}, not this target ({}); not compared",
-                committed.display(),
-                doc["target"],
-                intake.target
-            );
-            continue;
-        }
-        assert!(kept.trim_end() == plans.json(), "{} is stale; write it with {write}", committed.display());
+            .unwrap_or_else(|e| panic!("{}: {e}; the plan is {}; write its κ with {write}", committed.display(), written.display()));
+        let kappa = plans.kappa();
+        assert!(
+            kept.trim_end() == kappa,
+            "{} holds {}, but the plan ({}) is {kappa}; write its κ with {write}",
+            committed.display(),
+            kept.trim_end(),
+            written.display()
+        );
     }
 }
 

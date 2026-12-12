@@ -155,8 +155,14 @@ pub enum InstanceKind {
     Item,
     /// A compiler intrinsic, by its plain name (`Instance::intrinsic_name`) and its definition's path (rustc's
     /// `def_path_str` without visible re-exports: `core::intrinsics::simd::simd_add`); `body` is its fallback body, if
-    /// any.
-    Intrinsic { name: String, path: String },
+    /// any. `libm` is, for a float intrinsic without one, the `libm` function the target's code generation calls for
+    /// it (`sinf64` is C's `sin`), when the package has it with MIR (`driver::link::Libm::for_intrinsic`).
+    Intrinsic {
+        name: String,
+        path: String,
+        #[serde(default)]
+        libm: Option<InstanceId>,
+    },
     /// A method called through a vtable, at `index` in the vtable.
     Virtual { index: u64 },
     /// A compiler-generated shim (drop glue, vtable and closure shims).

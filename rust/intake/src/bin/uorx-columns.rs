@@ -1,7 +1,9 @@
-//! `uorx-columns INTAKE.json [OUT.json]`: the column plan of every type an intake (written by `uorx-intake`) lays
-//! out (docs/completeness.md C11, `uorx_intake::columns`), checked against rustc's layouts.
+//! `uorx-columns INTAKE.json [OUT.json]` or `uorx-columns INTAKE.json --kappa OUT.kappa`: the column plan of every
+//! type an intake (written by `uorx-intake`) lays out (docs/completeness.md C11, `uorx_intake::columns`), checked
+//! against rustc's layouts.
 //!
-//! The plan is written to OUT, or printed; its JSON is `{schema: "uor-x/columns/2", krate, target, endian, types:
+//! With `--kappa`, OUT is the plan's κ (`Plans::kappa`) and a newline, the form the test packages commit
+//! (rust/intake/tests/plans). Otherwise the plan is written to OUT, or printed; its JSON is `{schema: "uor-x/columns/2", krate, target, endian, types:
 //! {type: {size, align, form, columns: {name: {type, count, from}}}}}`. The check (every data byte of every type
 //! covered exactly once under every variant selection) is reported on stderr, and a failure exits 1 with no plan
 //! written.
@@ -11,13 +13,17 @@ use std::process::exit;
 use uorx_intake::columns::Plans;
 use uorx_intake::intake::Intake;
 
+/// The flag that asks for the plan's κ.
+const KAPPA: &str = "--kappa";
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let (input, output) = match args.as_slice() {
-        [input] => (input, None),
-        [input, output] => (input, Some(output)),
+    let (input, output, kappa) = match args.as_slice() {
+        [input] => (input, None, false),
+        [input, output] => (input, Some(output), false),
+        [input, flag, output] if flag == KAPPA => (input, Some(output), true),
         _ => {
-            eprintln!("usage: uorx-columns INTAKE.json [OUT.json]");
+            eprintln!("usage: uorx-columns INTAKE.json [OUT.json] | uorx-columns INTAKE.json {KAPPA} OUT.kappa");
             exit(2);
         }
     };
@@ -41,7 +47,7 @@ fn main() {
             exit(1);
         }
     }
-    let json = plans.json() + "\n";
+    let json = if kappa { plans.kappa() } else { plans.json() } + "\n";
     match output {
         Some(out) => {
             if let Err(e) = std::fs::write(out, json) {

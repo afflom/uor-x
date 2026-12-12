@@ -23,13 +23,15 @@ pub(super) enum Done {
     Blocked(String),
 }
 
-/// Why a transcendental float intrinsic is open: the lane language has no operation for it (lanes/src/Ops.lex.tex)
+/// Why a transcendental float intrinsic is open in a format `libm` has no function for (`f16`, `f128`; the `f32` and
+/// `f64` ones call libm's, as the target does): the lane language has no operation for it (lanes/src/Ops.lex.tex)
 /// and Rust leaves its precision unspecified (`core::intrinsics`: "the precision of this function is
 /// non-deterministic"), so the operation the lane language needs must fix one result per operand.
-pub(super) const TRANSCENDENTAL: &str = "the lane language has no operation for it: it needs an Op1 (sin, cos, exp, \
-     exp2, ln, log10, log2) or Op2 (pow, powi with an i32 exponent) on every float format whose result is the \
-     correctly rounded (round to nearest, ties to even) value of the real function, NaN canonical, so the bits are a \
-     function of the operands at every width";
+pub(super) const TRANSCENDENTAL: &str = "libm (compiler_builtins' libm_math, which the f32 and f64 forms call) has no \
+     function for this format, and the lane language has no operation for it: it needs an Op1 (sin, cos, exp, exp2, \
+     ln, log10, log2) or Op2 (pow) on every float format whose result is the correctly rounded (round to nearest, \
+     ties to even) value of the real function, NaN canonical, so the bits are a function of the operands at every \
+     width";
 
 /// Why a C-variadic intrinsic is open.
 pub(super) const VARIADIC: &str = "a C-variadic function's arguments are laid out by the target's C ABI (`VaList`'s \
@@ -39,7 +41,7 @@ pub(super) const VARIADIC: &str = "a C-variadic function's arguments are laid ou
 impl<'p, 'a> Lowering<'p, 'a> {
     /// The call `call` of intrinsic instance `id` (which has no fallback body), lowered.
     pub(super) fn intrinsic(&mut self, id: InstanceId, call: &Call, location: Option<&ix::CallerLocation>) {
-        let ix::InstanceKind::Intrinsic { name, path } = &self.p.intake.instances[id].kind else {
+        let ix::InstanceKind::Intrinsic { name, path, libm } = &self.p.intake.instances[id].kind else {
             unreachable!("an intrinsic instance")
         };
         let done = if name.starts_with(super::simd::PREFIX) {
@@ -48,6 +50,12 @@ impl<'p, 'a> Lowering<'p, 'a> {
             self.scalar_intrinsic(name, call, location)
         };
         match done {
+            // No lane operation, but the libm function the target calls for it: called, as codegen does.
+            Done::Blocked(_) if let Some(libm) = libm => {
+                self.reach(path, Reach::Lowered(LOWER_CALL));
+                let callee = ix::Callee::Instance(*libm);
+                self.call(&Call { callee: &callee, ..*call }, None, None);
+            }
             Done::Blocked(why) => {
                 self.reach(path, Reach::Blocked(why));
                 self.finish(Term::Unreachable);
@@ -302,7 +310,12 @@ impl<'p, 'a> Lowering<'p, 'a> {
                 let (v, t) = self.scalar(&args[0]);
                 Done::Value(self.convert_to_destination(v, t, call))
             }
-            "powif16" | "powif32" | "powif64" | "powif128" | "sinf16" | "sinf32" | "sinf64" | "sinf128" | "cosf16"
+            "powif16" | "powif32" | "powif64" | "powif128" => {
+                let (a, t) = self.scalar(&args[0]);
+                let (b, bt) = self.scalar(&args[1]);
+                Done::Value(self.powi(a, t, b, bt))
+            }
+            "sinf16" | "sinf32" | "sinf64" | "sinf128" | "cosf16"
             | "cosf32" | "cosf64" | "cosf128" | "powf16" | "powf32" | "powf64" | "powf128" | "expf16" | "expf32"
             | "expf64" | "expf128" | "exp2f16" | "exp2f32" | "exp2f64" | "exp2f128" | "logf16" | "logf32" | "logf64"
             | "logf128" | "log10f16" | "log10f32" | "log10f64" | "log10f128" | "log2f16" | "log2f32" | "log2f64"
@@ -520,6 +533,44 @@ impl<'p, 'a> Lowering<'p, 'a> {
         Operand::Register(r)
     }
 
+    /// `a` (of float type `t`) to the integer power `b` (of type `bt`), as compiler-rt's `__powidf2` and its kin
+    /// compute it, the function LLVM calls for `llvm.powi`: multiply in `a` for each set bit of `b`, squaring `a`
+    /// between bits, `b` halved toward zero each step, then the reciprocal when `b` is negative. The same
+    /// multiplications in the same order, so the same bits.
+    fn powi(&mut self, a: Operand, t: Ty, b: Operand, bt: Ty) -> Operand {
+        let Ty::Float { exponent, fraction } = t else { panic!("powi on a float") };
+        let one = word(float_constant(exponent, fraction, FloatConstant::One));
+        let (r, x, n) = (self.fresh(), self.fresh(), self.fresh());
+        self.mov(r, one);
+        self.mov(x, a);
+        self.mov(n, b);
+        let (head, multiply, halve, square, exit, reciprocal, done) =
+            (self.p.reserve(), self.p.reserve(), self.p.reserve(), self.p.reserve(), self.p.reserve(), self.p.reserve(), self.p.reserve());
+        self.finish(Term::Goto(head));
+        self.start(head);
+        let low = self.binary(Op2::And, bt, Operand::Register(n), word(1u8));
+        let odd = self.binary(Op2::Ne, bt, low, word(0u8));
+        self.finish(Term::Branch(odd, multiply, halve));
+        self.start(multiply);
+        self.emit(Stmt::Binary(r, Op2::Mul, t, Operand::Register(r), Operand::Register(x)));
+        self.finish(Term::Goto(halve));
+        self.start(halve);
+        self.emit(Stmt::Binary(n, Op2::Div, bt, Operand::Register(n), word(2u8)));
+        let finished = self.binary(Op2::Eq, bt, Operand::Register(n), word(0u8));
+        self.finish(Term::Branch(finished, exit, square));
+        self.start(square);
+        self.emit(Stmt::Binary(x, Op2::Mul, t, Operand::Register(x), Operand::Register(x)));
+        self.finish(Term::Goto(head));
+        self.start(exit);
+        let negative = self.binary(Op2::Lt, bt, b, word(0u8));
+        self.finish(Term::Branch(negative, reciprocal, done));
+        self.start(reciprocal);
+        self.emit(Stmt::Binary(r, Op2::Div, t, one, Operand::Register(r)));
+        self.finish(Term::Goto(done));
+        self.start(done);
+        Operand::Register(r)
+    }
+
     // ---- sizes ----
 
     /// The size and alignment of a value of type `ty` whose pointer carries `meta` (rustc's `size_and_align_of_dst`):
@@ -622,6 +673,9 @@ impl<'p, 'a> Lowering<'p, 'a> {
 
 /// The lowering function of the intrinsics lowered here (the register's `LOWER_INTRINSIC`).
 pub(super) const LOWER_INTRINSIC: &str = "uorx_intake::lower::body::intrinsic";
+/// The lowering function of a call (the register's `LOWER_CALL`): an intrinsic lowered as a call of its `libm`
+/// function.
+const LOWER_CALL: &str = "uorx_intake::lower::body::call";
 
 /// Float constants the lowering needs, by their value.
 #[derive(Clone, Copy)]

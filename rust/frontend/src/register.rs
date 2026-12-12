@@ -161,11 +161,13 @@ const CONST_EVAL_SELECT: &str = concat!(
     optimized!()
 );
 
-/// A transcendental float function: the lane language has none.
-const TRANSCENDENTAL: &str = "the lane language has no operation for it (lanes/src/Ops.lex.tex): it needs an Op1 \
-     (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow; powi with an i32 exponent) on every float format whose \
-     result is the correctly rounded (round to nearest, ties to even) value of the real function, with a canonical \
-     NaN, so its bits are a function of its operands at every width; core leaves the precision unspecified";
+/// A transcendental float function in a format libm has no function for (f16, f128): the lane language has none.
+const TRANSCENDENTAL: &str = "libm (compiler_builtins' libm_math, whose functions the f32 and f64 forms call, as \
+     the target does) has no function for this format, and the lane language has no operation for it \
+     (lanes/src/Ops.lex.tex): it needs an Op1 (sin, cos, exp, exp2, ln, log10, log2) or Op2 (pow) on every float \
+     format whose result is the correctly rounded (round to nearest, ties to even) value of the real function, with a \
+     canonical NaN, so its bits are a function of its operands at every width; core leaves the precision \
+     unspecified";
 
 /// The `f128` number-preferring minimum and maximum: lowered as the other formats' are, but not buildable on the
 /// intake's target.
@@ -693,41 +695,41 @@ fn intrinsic(k: Intrinsic) -> Status {
         K::sqrtf32 => Status::Lowered(LOWER_INTRINSIC),
         K::sqrtf64 => Status::Lowered(LOWER_INTRINSIC),
         K::sqrtf128 => Status::Lowered(LOWER_INTRINSIC),
-        K::powif16 => Status::OpenBecause(TRANSCENDENTAL),
-        K::powif32 => Status::OpenBecause(TRANSCENDENTAL),
-        K::powif64 => Status::OpenBecause(TRANSCENDENTAL),
-        K::powif128 => Status::OpenBecause(TRANSCENDENTAL),
+        K::powif16 => Status::Lowered(LOWER_INTRINSIC),
+        K::powif32 => Status::Lowered(LOWER_INTRINSIC),
+        K::powif64 => Status::Lowered(LOWER_INTRINSIC),
+        K::powif128 => Status::Lowered(LOWER_INTRINSIC),
         K::sinf16 => Status::OpenBecause(TRANSCENDENTAL),
-        K::sinf32 => Status::OpenBecause(TRANSCENDENTAL),
-        K::sinf64 => Status::OpenBecause(TRANSCENDENTAL),
+        K::sinf32 => Status::Lowered(LOWER_CALL),
+        K::sinf64 => Status::Lowered(LOWER_CALL),
         K::sinf128 => Status::OpenBecause(TRANSCENDENTAL),
         K::cosf16 => Status::OpenBecause(TRANSCENDENTAL),
-        K::cosf32 => Status::OpenBecause(TRANSCENDENTAL),
-        K::cosf64 => Status::OpenBecause(TRANSCENDENTAL),
+        K::cosf32 => Status::Lowered(LOWER_CALL),
+        K::cosf64 => Status::Lowered(LOWER_CALL),
         K::cosf128 => Status::OpenBecause(TRANSCENDENTAL),
         K::powf16 => Status::OpenBecause(TRANSCENDENTAL),
-        K::powf32 => Status::OpenBecause(TRANSCENDENTAL),
-        K::powf64 => Status::OpenBecause(TRANSCENDENTAL),
+        K::powf32 => Status::Lowered(LOWER_CALL),
+        K::powf64 => Status::Lowered(LOWER_CALL),
         K::powf128 => Status::OpenBecause(TRANSCENDENTAL),
         K::expf16 => Status::OpenBecause(TRANSCENDENTAL),
-        K::expf32 => Status::OpenBecause(TRANSCENDENTAL),
-        K::expf64 => Status::OpenBecause(TRANSCENDENTAL),
+        K::expf32 => Status::Lowered(LOWER_CALL),
+        K::expf64 => Status::Lowered(LOWER_CALL),
         K::expf128 => Status::OpenBecause(TRANSCENDENTAL),
         K::exp2f16 => Status::OpenBecause(TRANSCENDENTAL),
-        K::exp2f32 => Status::OpenBecause(TRANSCENDENTAL),
-        K::exp2f64 => Status::OpenBecause(TRANSCENDENTAL),
+        K::exp2f32 => Status::Lowered(LOWER_CALL),
+        K::exp2f64 => Status::Lowered(LOWER_CALL),
         K::exp2f128 => Status::OpenBecause(TRANSCENDENTAL),
         K::logf16 => Status::OpenBecause(TRANSCENDENTAL),
-        K::logf32 => Status::OpenBecause(TRANSCENDENTAL),
-        K::logf64 => Status::OpenBecause(TRANSCENDENTAL),
+        K::logf32 => Status::Lowered(LOWER_CALL),
+        K::logf64 => Status::Lowered(LOWER_CALL),
         K::logf128 => Status::OpenBecause(TRANSCENDENTAL),
         K::log10f16 => Status::OpenBecause(TRANSCENDENTAL),
-        K::log10f32 => Status::OpenBecause(TRANSCENDENTAL),
-        K::log10f64 => Status::OpenBecause(TRANSCENDENTAL),
+        K::log10f32 => Status::Lowered(LOWER_CALL),
+        K::log10f64 => Status::Lowered(LOWER_CALL),
         K::log10f128 => Status::OpenBecause(TRANSCENDENTAL),
         K::log2f16 => Status::OpenBecause(TRANSCENDENTAL),
-        K::log2f32 => Status::OpenBecause(TRANSCENDENTAL),
-        K::log2f64 => Status::OpenBecause(TRANSCENDENTAL),
+        K::log2f32 => Status::Lowered(LOWER_CALL),
+        K::log2f64 => Status::Lowered(LOWER_CALL),
         K::log2f128 => Status::OpenBecause(TRANSCENDENTAL),
         K::fmaf16 => Status::Lowered(LOWER_INTRINSIC),
         K::fmaf32 => Status::Lowered(LOWER_INTRINSIC),

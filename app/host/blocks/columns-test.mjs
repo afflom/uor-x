@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 // The compiler's column plans (rust/intake `uorx-columns`, docs/completeness.md C11) checked as memory channels
-// (host/blocks/channel.mjs, B3). Every type of every committed plan (rust/intake/tests/plans, one per test package's
-// intake): its columns, as the plan gives them ({type, count} per value), go straight into layoutChannels for a run of
-// values, and sample values round-trip through encodeColumn/decodeColumn, laid out at several units with the same κ.
-// Every type whose columns are all integers, floats and tags is also taken through rustc's own layout and back: valid
-// column values are written into an array of rustc-laid-out values at the offsets the plan gives (array of structs),
-// tags encoded as the plan says rustc stores them (direct discriminants or a niche), read back into columns (struct of
-// arrays), and written again, byte for byte.
+// (host/blocks/channel.mjs, B3). Every type of every plan the test packages wrote (rust/intake/tests/packages.rs writes
+// each intake's plan beside its build, rust/intake/target/tmp/<package>/<crate>.columns.json, and commits only its
+// κ), or of the plan files given as arguments: its columns, as the plan gives them ({type, count} per value), go
+// straight into layoutChannels for a run of values, and sample values round-trip through encodeColumn/decodeColumn,
+// laid out at several units with the same κ. Every type whose columns are all integers, floats and tags is also taken
+// through rustc's own layout and back: valid column values are written into an array of rustc-laid-out values at the
+// offsets the plan gives (array of structs), tags encoded as the plan says rustc stores them (direct discriminants or
+// a niche), read back into columns (struct of arrays), and written again, byte for byte.
 //
-//   node app/host/blocks/columns-test.mjs
+//   node app/host/blocks/columns-test.mjs [PLAN.columns.json ...]
 //
-// Exits 1 when any check fails.
-import { readdirSync, readFileSync } from "node:fs";
+// Exits 1 when any check fails, or when there is no plan (run `cargo test --test packages` in rust/intake first).
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { column, decodeColumn, encodeColumn, manifestOf } from "./content.mjs";
 import { Arena, layoutChannels } from "./channel.mjs";
 import { hostUnits } from "./host.mjs";
@@ -25,8 +26,9 @@ function check(ok, what) {
   }
 }
 
-// The committed plans, from the repository root.
-const PLANS = new URL("../../../rust/intake/tests/plans/", import.meta.url);
+// The directory the test packages build in (rust/intake's CARGO_TARGET_TMPDIR), one directory per package.
+const BUILDS = new URL("../../../rust/intake/target/tmp/", import.meta.url);
+const PLAN_SUFFIX = ".columns.json";
 const SCHEMA = "uor-x/columns/2";
 // How many values of each type the test lays out: several, so that a column's elements of different values are
 // told apart.
@@ -185,10 +187,21 @@ function asRustc(ty, p) {
 
 let types = 0;
 let laidAsRustc = 0;
-const files = readdirSync(PLANS).filter((f) => f.endsWith(".columns.json"));
-check(files.length > 0, "the committed plans are found");
+/** The plans the test packages wrote: each package directory's `*.columns.json`. */
+function writtenPlans() {
+  if (!existsSync(BUILDS)) return [];
+  return readdirSync(BUILDS, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .flatMap((d) => {
+      const dir = new URL(`${d.name}/`, BUILDS);
+      return readdirSync(dir).filter((f) => f.endsWith(PLAN_SUFFIX)).map((f) => new URL(f, dir));
+    });
+}
+const given = process.argv.slice(2);
+const files = given.length > 0 ? given : writtenPlans();
+check(files.length > 0, "plans are found (run cargo test --test packages in rust/intake first)");
 for (const file of files) {
-  const plan = JSON.parse(readFileSync(new URL(file, PLANS), "utf8"));
+  const plan = JSON.parse(readFileSync(file, "utf8"));
   check(plan.schema === SCHEMA, `${file}: the plan's schema`);
   for (const [ty, p] of Object.entries(plan.types)) {
     types++;

@@ -136,6 +136,18 @@ impl<'tcx> Collector<'tcx> {
         id
     }
 
+    /// For an intrinsic without a fallback body, the `libm` function the target's code generation calls for it, if
+    /// the package has it with MIR (`super::link::Libm::for_intrinsic`), collected as an instance of its own.
+    fn intrinsic_libm(&mut self, instance: Instance) -> Option<ix::InstanceId> {
+        if instance.has_body() {
+            return None;
+        }
+        let tcx = self.tcx;
+        let def = rustc_internal::internal(tcx, instance).def_id();
+        let libm = self.libm.for_intrinsic(tcx, def)?;
+        Some(self.instance(rustc_internal::stable(rustc_middle::ty::Instance::mono(tcx, libm))))
+    }
+
     /// A foreign math function as it links: the `libm` function it resolves to (`super::link`), else itself.
     fn linked(&self, instance: Instance) -> Instance {
         if !instance.is_foreign_item() {
@@ -155,6 +167,7 @@ impl<'tcx> Collector<'tcx> {
             InstanceKind::Intrinsic => ix::InstanceKind::Intrinsic {
                 name: instance.intrinsic_name().map(|s| s.to_string()).unwrap_or_default(),
                 path: self.def_path(instance),
+                libm: self.intrinsic_libm(instance),
             },
             InstanceKind::Virtual { idx } => ix::InstanceKind::Virtual { index: idx as u64 },
             InstanceKind::Shim => ix::InstanceKind::Shim,

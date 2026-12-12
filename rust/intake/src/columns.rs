@@ -698,7 +698,19 @@ impl<'a> Plans<'a> {
         };
         serde_json::to_string_pretty(&doc).expect("a plan serialises")
     }
+
+    /// The plan's κ: `blake3:` and the BLAKE3 digest, in hex, of its canonical JSON (keys sorted, no whitespace, as
+    /// app/host's `canonicalJson` writes a value of strings, integers, booleans, arrays and objects), the label the
+    /// κ store would give it. A test compares a plan by its κ rather than by its text.
+    pub fn kappa(&self) -> String {
+        let doc: serde_json::Value = serde_json::from_str(&self.json()).expect("a plan's own JSON parses");
+        let canonical = serde_json::to_string(&doc).expect("a plan serialises");
+        format!("{KAPPA_HASH}:{}", blake3::hash(canonical.as_bytes()).to_hex())
+    }
 }
+
+/// The hash a κ names, and its prefix in the label.
+const KAPPA_HASH: &str = "blake3";
 
 /// What a check of the plans found.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
