@@ -161,29 +161,41 @@ async function openOnDevice(gpu) {
   const limits = device.limits;
   const kernels = new Map();
 
-  // A kernel: its text, address, shape, module and bind group layout; a pipeline for each dispatched size (the strip's
-  // own count is in params, so a take that changes only counts within a workgroup reuses one pipeline).
-  async function kernelOf(wgsl) {
-    let k = kernels.get(wgsl);
+  // A promise awaited later, when a run needs it: until then a rejection is held, not reported as unhandled.
+  const held = (promise) => (promise.catch(() => {}), promise);
+  // A kernel, by its κ (kernelAddress): its text, shape, module and bind group layout; `checked`, the promise of its
+  // module's compilation messages and of the validation of its creation (its own error scope); and a pipeline for each
+  // dispatched size (the strip's own count is in params, so a take that changes only counts within a workgroup reuses
+  // one), compiled by createComputePipelineAsync. Nothing here waits: a run records its dispatches with these promises
+  // and waits for them all at once (execute), so every compile a run starts runs together.
+  function kernelOf(wgsl) {
+    const kernel = kernelAddress(wgsl);
+    let k = kernels.get(kernel);
     if (k) return k;
     const shape = kernelShape(wgsl);
     if (!shape.bindings || !shape.overridesInvocations) throw new Error("webgpu: a printed kernel lacks the bridge's shape");
     if (shape.bindings.length > limits.maxStorageBuffersPerShaderStage)
       throw new RangeError(`webgpu: a kernel binds ${shape.bindings.length} storage buffers; this device allows ${limits.maxStorageBuffersPerShaderStage} (read fewer columns in one expression)`);
+    device.pushErrorScope("validation");
     const module = device.createShaderModule({ code: wgsl });
-    const info = await module.getCompilationInfo();
-    const errors = info.messages.filter((x) => x.type === "error");
-    if (errors.length) throw new Error(`webgpu: the printed WGSL does not compile: ${errors.map((x) => `${x.lineNum}:${x.linePos} ${x.message}`).join("; ")}`);
+    const created = device.popErrorScope();
+    const checked = held(
+      Promise.all([module.getCompilationInfo(), created]).then(([info, refused]) => {
+        const errors = info.messages.filter((x) => x.type === "error");
+        if (errors.length) throw new Error(`webgpu: the printed WGSL does not compile: ${errors.map((x) => `${x.lineNum}:${x.linePos} ${x.message}`).join("; ")}`);
+        if (refused) throw new Error(`webgpu: WebGPU refused kernel ${kernel}: ${refused.message}`);
+      }),
+    );
     const layout = device.createBindGroupLayout({
       entries: shape.bindings.map((b) => ({ binding: b.binding, visibility: globalThis.GPUShaderStage.COMPUTE, buffer: { type: b.access === "read_write" ? "storage" : "read-only-storage" } })),
     });
-    k = { wgsl, kernel: kernelAddress(wgsl), shape, module, layout, pipelineLayout: device.createPipelineLayout({ bindGroupLayouts: [layout] }), pipelines: new Map() };
-    kernels.set(wgsl, k);
+    k = { wgsl, kernel, shape, module, checked, layout, pipelineLayout: device.createPipelineLayout({ bindGroupLayouts: [layout] }), pipelines: new Map() };
+    kernels.set(kernel, k);
     return k;
   }
   const pipelineOf = (k, invocations) => {
     let p = k.pipelines.get(invocations);
-    if (!p) k.pipelines.set(invocations, (p = device.createComputePipeline({ layout: k.pipelineLayout, compute: { module: k.module, entryPoint: "main", constants: { invocations } } })));
+    if (!p) k.pipelines.set(invocations, (p = held(device.createComputePipelineAsync({ layout: k.pipelineLayout, compute: { module: k.module, entryPoint: "main", constants: { invocations } } }))));
     return p;
   };
   // The printed size a kernel may reach (wgsl.mjs printExpressionKernels, printedSize), measured on first need and kept
@@ -262,6 +274,15 @@ async function openOnDevice(gpu) {
   // holds as many dispatches as the device's buffer limits allow one params buffer, so a run at a small take (a
   // dispatch per strip) never asks for a buffer past them. Copies keep their place before the dispatch they precede.
   async function execute(dispatches, copies = []) {
+    // Every kernel checked, then every pipeline, all compiled together: a kernel's own error first, a pipeline's after.
+    await Promise.all([...new Set(dispatches.map((d) => d.k))].map((k) => k.checked));
+    const pipelines = await Promise.all(
+      dispatches.map((d) =>
+        d.pipeline.catch((error) => {
+          throw new Error(`webgpu: WebGPU could not make a pipeline of kernel ${d.k.kernel}: ${error.message}`);
+        }),
+      ),
+    );
     // A fold, not a spread: a run at a small take records a dispatch per strip, past any call's argument count.
     const stride = dispatches.reduce((most, d) => Math.max(most, d.params.length * WORD_BYTES), WORD_BYTES);
     const aligned = Math.ceil(stride / limits.minStorageBufferOffsetAlignment) * limits.minStorageBufferOffsetAlignment;
@@ -280,7 +301,7 @@ async function openOnDevice(gpu) {
       group.forEach((d, n) => {
         for (; copied < copies.length && copies[copied].after === first + n; copied++) encoder.copyBufferToBuffer(...copies[copied].args);
         const pass = encoder.beginComputePass();
-        pass.setPipeline(d.pipeline);
+        pass.setPipeline(pipelines[first + n]);
         pass.setBindGroup(
           0,
           device.createBindGroup({
@@ -303,7 +324,7 @@ async function openOnDevice(gpu) {
   // The subgroup probe: one invocation writing one word, outside the rule kernels' shape.
   async function dispatchOne(wgsl) {
     const out = bufferOf(new Uint32Array(1));
-    const pipeline = device.createComputePipeline({ layout: "auto", compute: { module: device.createShaderModule({ code: wgsl }), entryPoint: "main" } });
+    const pipeline = await device.createComputePipelineAsync({ layout: "auto", compute: { module: device.createShaderModule({ code: wgsl }), entryPoint: "main" } });
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginComputePass();
     pass.setPipeline(pipeline);
@@ -338,8 +359,8 @@ async function openOnDevice(gpu) {
     // One phase: `count` elements, strip by strip, each strip one admitted dispatch. A kernel holding values in scratch
     // (wgsl.mjs Module) is bound a scratch buffer after `buffers`, `frame` words an invocation: a strip whose frames
     // pass the device's largest binding is dispatched in pieces that fit, one after another over the same buffer.
-    const phase = async ({ wgsl, frame, scratch }, count, buffers, paramsFor) => {
-      const k = await kernelOf(wgsl);
+    const phase = ({ wgsl, frame, scratch }, count, buffers, paramsFor) => {
+      const k = kernelOf(wgsl);
       const fits = Math.floor(Math.min(limits.maxStorageBufferBindingSize, limits.maxBufferSize) / (Math.max(1, frame) * WORD_BYTES));
       if (scratch && fits < 1) throw new RangeError(`webgpu: an invocation's scratch frame of ${frame} words is past this device's largest binding`);
       const pieces = [...strips(count, take)].flatMap(({ start, count: c }) => [...strips(c, (r) => (scratch ? Math.min(r, fits) : r))].map((p) => ({ start: start + p.start, count: p.count })));
@@ -399,7 +420,7 @@ async function openOnDevice(gpu) {
           if (p.store !== undefined) return columns.get(p.store).offset;
           return reduce(p.readAt.scale ?? p.readAt.offset, columns.get(p.readAt.column).length);
         });
-        await phase(kernel, n, [bundle, target], () => fixed);
+        phase(kernel, n, [bundle, target], () => fixed);
         giveBack(bundle);
         for (const c of kernel.columns) {
           if (typeof c === "string" || lastReader.get(c) !== j) continue;
@@ -428,7 +449,7 @@ async function openOnDevice(gpu) {
       const pyramid = fresh(offsets.at(-1) * w + sizes.at(-1) * w);
       await expressionPhase(s, n, pyramid);
       const level = printLevelKernel({ op: s.op, type: s.type, workgroupSize: width.workgroupSize, budget: await budgetOf(), storage });
-      for (let k = 0; k + 1 < sizes.length; k++) await phase(level, sizes[k + 1], [pyramid], () => [offsets[k], sizes[k], offsets[k + 1]]);
+      for (let k = 0; k + 1 < sizes.length; k++) phase(level, sizes[k + 1], [pyramid], () => [offsets[k], sizes[k], offsets[k + 1]]);
       if (kind === "reduce") {
         const out = fresh(w);
         copies.push({ after: dispatches.length, args: [pyramid, offsets.at(-1) * w * WORD_BYTES, out, 0, w * WORD_BYTES] });
@@ -436,7 +457,7 @@ async function openOnDevice(gpu) {
       } else {
         const out = fresh(n * w);
         const scan = printScanKernel({ op: s.op, type: s.type, workgroupSize: width.workgroupSize, budget: await budgetOf(), storage });
-        await phase(scan, n, [pyramid, out], () => [sizes.length, ...offsets]);
+        phase(scan, n, [pyramid, out], () => [sizes.length, ...offsets]);
         columns.set(s.column, { type: s.type, length: n, buffer: out, words: Math.max(1, n * w) });
       }
     }
