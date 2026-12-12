@@ -27,3 +27,7 @@ path = "src/bin/uorx-lower.rs"
 [[bin]]
 name = "uorx-columns"
 path = "src/bin/uorx-columns.rs"
+
+[[bin]]
+name = "uorx-imports"
+path = "src/bin/uorx-imports.rs"

@@ -41,6 +41,57 @@ pub struct Intake {
     pub instances: Vec<Instance>,
     pub types: Vec<Type>,
     pub globals: Vec<Global>,
+    /// The package's declared imports: every foreign item (an `extern` block's function or static, in any crate of
+    /// the graph) a body reaches, with its signature and ABI as rustc_public gives them (C10).
+    pub imports: Vec<Import>,
+    /// How a binary starts, when the target is one: the `start` lang item rustc's generated `main` calls.
+    pub start: Option<Start>,
+    /// The `libc` constants the import register's answers read ([`crate::imports::CONSTANTS`]), as the target's
+    /// `libc` defines them.
+    pub constants: std::collections::BTreeMap<String, i128>,
+}
+
+/// A binary's start, as rustc's codegen makes the C `main` (`rustc_codegen_ssa::base::maybe_create_entry_wrapper`):
+/// `lang_start::<T>(main as fn() -> T, argc, argv, sigpipe)`, whose result is the process's exit status.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Start {
+    /// `std::rt::lang_start::<T>` for the `main`'s return type `T`.
+    pub lang_start: InstanceId,
+    /// The `main` function `lang_start` is given, as a function pointer (`Instance::resolve_for_fn_ptr`).
+    pub main: InstanceId,
+    /// The `sigpipe` argument rustc passes (`rustc_session::config::sigpipe`, from `-Zon-broken-pipe`).
+    pub sigpipe: u128,
+    /// `lang_start`'s argument types: the function pointer, `argc`, `argv` and `sigpipe` (its ABI's).
+    pub arg_types: Vec<TypeId>,
+}
+
+/// A foreign item a body reaches (C10): the host import it links to.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Import {
+    /// The symbol it links to (its `link_name`, else its name).
+    pub symbol: String,
+    /// The item's own name.
+    pub name: String,
+    /// rustc's path of the item.
+    pub path: String,
+    /// The `extern` block's ABI, as rustc_public's `Abi` prints it (`C { unwind: false }`).
+    pub abi: String,
+    pub item: ImportItem,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum ImportItem {
+    /// A foreign function, by its instance, with its declared signature (`FnSig`).
+    Function { instance: InstanceId, inputs: Vec<TypeId>, output: TypeId, c_variadic: bool },
+    /// A foreign static, by its global, its type and whether it links weakly (`#[linkage = "extern_weak"]`: its
+    /// value says whether the symbol is present).
+    Static {
+        global: GlobalId,
+        ty: TypeId,
+        weak: bool,
+        /// The signature of the function a weak `Option<extern fn>` static names, when it is one.
+        function: Option<(Vec<TypeId>, TypeId)>,
+    },
 }
 
 /// The values of MIR's `RuntimeChecks` operands in this session.
@@ -489,6 +540,8 @@ pub enum Global {
     Function(InstanceId),
     /// A thread-local static: one per run.
     ThreadLocal { memory: Memory, what: String },
-    /// An allocation the intake does not give (`GlobalAlloc::TypeId`, a foreign static), by its debug form.
+    /// A foreign static (C10): no initialiser in the package; its import says what it holds.
+    Foreign { import: usize },
+    /// An allocation the intake does not give (`GlobalAlloc::TypeId`), by its debug form.
     Other(String),
 }

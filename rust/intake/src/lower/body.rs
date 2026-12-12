@@ -104,20 +104,13 @@ pub fn lower_instance(p: &mut Package, id: InstanceId) {
     // The instance's function is the one being lowered; its block 0, reserved first, is its entry (the prologue).
     let entry: BlockId = 0;
     let Some(body) = &inst.body else {
+        if inst.foreign {
+            // A foreign function reached as a function (a pointer to it): its import's lowering (C10).
+            let k = super::imports::import_of(intake, id).expect("a foreign instance is an import");
+            super::imports::shim(p, k, entry, inst.abi_args.len());
+            return;
+        }
         let terminator = match &inst.kind {
-            _ if inst.foreign => {
-                // A foreign function is a host import (C10): the lane waits on it, named by its link name.
-                let count = inst.abi_args.len() as Reg;
-                let result = count + 1;
-                let done = p.reserve();
-                p.set(done, Block { statements: vec![], terminator: Term::Return(Operand::Register(result)) });
-                Term::Effect {
-                    operation: inst.symbol.clone(),
-                    args: (1..=count).map(Operand::Register).collect(),
-                    result,
-                    next: done,
-                }
-            }
             // Calls of these are lowered at the call (vtable dispatch, intrinsics); their entry is never reached.
             ix::InstanceKind::Virtual { .. } | ix::InstanceKind::Intrinsic { .. } => Term::Unreachable,
             _ => {
@@ -1358,6 +1351,26 @@ impl<'p, 'a> Lowering<'p, 'a> {
             (Some(_), Some(r)) => r,
             _ => self.fresh(),
         };
+        let import = match callee {
+            ix::Callee::Instance(i) if intake.instances[*i].foreign => super::imports::import_of(intake, *i),
+            _ => None,
+        };
+        if let Some(k) = import {
+            // A call of a foreign function: its import's lowering, with every argument the call passes (C10).
+            let mut b = super::imports::Builder {
+                p: &mut *self.p,
+                next: self.next,
+                current: self.current,
+                statements: std::mem::take(&mut self.statements),
+            };
+            super::imports::call(&mut b, k, &passed, result);
+            let (next, current, statements) = (b.next, b.current, b.statements);
+            self.next = next;
+            self.current = current;
+            self.statements = statements;
+            self.after_call(destination, dest_scalar, result, temps, target);
+            return;
+        }
         let unwind = self.unwind(unwind);
         let next = self.p.reserve();
         let term = match callee {
@@ -1403,6 +1416,12 @@ impl<'p, 'a> Lowering<'p, 'a> {
         };
         self.finish(term);
         self.start(next);
+        self.after_call(destination, dest_scalar, result, temps, target);
+    }
+
+    /// After a call returns: its value stored when the destination is in memory, the copied arguments freed, then
+    /// the call's target.
+    fn after_call(&mut self, destination: &ix::Place, dest_scalar: Option<Ty>, result: Reg, temps: Vec<Reg>, target: Option<ix::BlockId>) {
         if let (Some(s), None) = (dest_scalar, self.register_place(destination)) {
             let at = self.place(destination);
             self.emit(Stmt::Store(s, at.ptr, Operand::Register(result)));
@@ -1421,7 +1440,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
         let a = self.fresh();
         self.emit(Stmt::Address(a, f));
         let selector = self.binary(Op2::Sub, usize, Operand::Register(a), word(FIRST_ADDRESS));
-        let candidates = self.p.functions.iter().map(|&i| self.p.function_of[i]).collect();
+        let candidates = self.p.candidates();
         let mut args = vec![ret];
         args.extend(passed);
         Term::Dispatch { selector, candidates, args, result, next, unwind }

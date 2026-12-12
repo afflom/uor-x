@@ -1,0 +1,20 @@
+# A package whose #[test]s use crates from crates.io (docs/completeness.md C5): their MIR comes through the same
+# intake as the package's own (the driver reads every crate of the cargo graph from its metadata, built with
+# -Zalways-encode-mir). tests/packages.rs runs it at width 1 and compares each outcome with cargo test's.
+[workspace]
+
+[package]
+name = "lanes-registry"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+itoa = "1"
+smallvec = "1"
+hashbrown = "0.15"
+regex = "1"

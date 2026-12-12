@@ -228,10 +228,14 @@ let shared = null;
 /**
  * The host's drive (lanes/INTERFACE.md, "Hosts and effects"), run by the reference: start a lane per element of
  * `argChannels` (a list of channels, each lane's registers read from them in order), then repeatedly apply `count`
- * sweeps of `kernel` (Rule::Rule.foldN), answer each waiting lane with `answer(operation, args)` (a Rule::Value, `args`
- * an array of Rule::Value) through Rule::Rule.resume, until Rule::Rule.settle leaves no lane unfinished. Gives the
- * settled channels (one channel of outcomes). `count` is the host's slice and changes no bit of the result.
- * `reference` is an opened runner (openReference), by default one opened once for every drive.
+ * sweeps of `kernel` (Rule::Rule.foldN), answer each waiting lane through Rule::Rule.resume, until Rule::Rule.settle
+ * leaves no lane unfinished. Gives the settled channels (one channel of outcomes). `count` is the host's slice and
+ * changes no bit of the result. `reference` is an opened runner (openReference), by default one opened once for every
+ * drive.
+ *
+ * `answer(operation, args, lane, index)` is given the operation, its arguments (an array of Rule::Value), the waiting
+ * lane's state (a Rule::State, whose memory an answer may read) and the lane's index, and gives a Rule::Value (the
+ * effect's result) or `{ outcome }`, a Rule::Outcome the lane resumes with (`raised` unwinds, `faulted` ends it).
  */
 export async function drive(kernel, argChannels, { count, answer, reference = null } = {}) {
   if (typeof count !== "bigint" && !Number.isInteger(count)) throw new TypeError("a drive needs its slice: count, the sweeps per round");
@@ -249,7 +253,8 @@ export async function drive(kernel, argChannels, { count, answer, reference = nu
       const replies = cells.map((cell, i) => {
         if (!waiting[i]) return IGNORED;
         const [operation, args] = cell.a[0].fields.status.a;
-        return okCell(answer(operation, items(args)));
+        const reply = answer(operation, items(args), cell.a[0], i);
+        return reply?.outcome ? ctor("Rule::Cell.outcome", reply.outcome) : okCell(reply);
       });
       lanes = lanesOf(await reference.run(RULE("resume", SOURCE, REPLIES), list([lanes, list(replies)])));
       continue;

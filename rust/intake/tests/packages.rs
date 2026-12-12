@@ -1,9 +1,9 @@
-//! The intake and its lowering on the committed test packages (docs/completeness.md C3, C1).
+//! The intake and its lowering on the committed test packages (docs/completeness.md C3, C1, C10).
 //!
-//! For each package: cargo builds its tests with `uorx-intake` as the workspace wrapper, the standard library built
-//! with them (`-Zbuild-std` for the host's target) and every crate with `-Zalways-encode-mir`, so every library
-//! function a test reaches has MIR (C4); and runs them with libtest's JSON output for the outcome cargo gives; the intake is
-//! lowered, and
+//! For each package: cargo builds its tests (or its binary) with `uorx-intake` as the workspace wrapper, the
+//! standard library built with them (`-Zbuild-std` for the host's target) and every crate with `-Zalways-encode-mir`,
+//! so every library function a test reaches has MIR (C4); and runs them for the outcome cargo gives and what they
+//! write to stdout (libtest's JSON events, or the binary's run); the intake is lowered, and
 //!
 //! * every type the intake lays out has a column plan (`uorx_intake::columns`, C11) that covers rustc's layout of it
 //!   byte for byte, and the plan is the one committed in `tests/plans/<crate>.columns.json` (for the target it was
@@ -11,8 +11,12 @@
 //! * every register row a lowered construct reached must be lowered in the register (`rust/frontend/src/register.rs`)
 //!   by the function that lowered it, and every reached instance must have had MIR (the build fails otherwise);
 //! * the lowered package runs at width 1 on the lanes' reference runner (`tests/lanes.mjs`, over
-//!   `app/host/lanes/reference.mjs`, or the directory `UORX_LANES_HOST` names), and each entry point's outcome must
-//!   be the one `cargo test` gives. When no runner is present the run is skipped and says so.
+//!   `app/host/lanes/reference.mjs` and the host's imports `app/host/lanes/imports.mjs`, or the directory
+//!   `UORX_LANES_HOST` names), and each entry point's outcome must be the one cargo gives, and its stdout the bytes
+//!   cargo's run writes. When no runner is present the run is skipped and says so.
+//!
+//! `imports_register` checks the import register (`rust/intake/IMPORTS.md`) against what the toolchain's `std`
+//! reaches on the host's target (C10).
 
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
@@ -21,6 +25,7 @@ use std::process::Command;
 
 use serde_json::Value as Json;
 use uorx_intake::columns::{ColumnType, Decimal, Form, Leaf, Plans, TagEncoding};
+use uorx_intake::imports::{self, Reached};
 use uorx_intake::intake::{EntryKind, Intake};
 use uorx_intake::lower::{self, Reach};
 use uorx_mir::register::{self, Status};
@@ -37,12 +42,20 @@ struct Package {
     package: Option<&'static str>,
 }
 
-/// What cargo gives for one package: the intakes its test targets wrote (each with its file), and libtest's outcome
-/// per test.
+/// What cargo's run of an entry point gave: libtest's event (`ok`, `failed`) or the binary's exit status, and the
+/// bytes it wrote to stdout.
+#[derive(Default)]
+struct Run {
+    outcome: String,
+    stdout: Vec<u8>,
+}
+
+/// What cargo gives for one package: the intakes its targets wrote (each with its file), and the run of each entry point (by
+/// `<crate>::<test path>`, or `<crate>::main`).
 struct Built {
     intakes: Vec<(PathBuf, Intake)>,
-    /// `<crate>::<test path>` to libtest's event (`ok`, `failed`).
-    outcomes: BTreeMap<String, String>,
+    runs: BTreeMap<String, Run>,
+    work: PathBuf,
 }
 
 /// The host's target tuple, as rustc prints it: `-Zbuild-std` needs an explicit target.
@@ -53,14 +66,28 @@ fn host_tuple() -> String {
     String::from_utf8(out.stdout).expect("a UTF-8 tuple").trim().to_string()
 }
 
-fn build(p: &Package) -> Built {
+/// What a test or a binary is built as.
+enum Target<'a> {
+    /// The package's tests, each run by libtest.
+    Tests,
+    /// The package's binary, run with these arguments.
+    Binary(&'a [&'a str]),
+}
+
+/// Build the package's targets through the intake (with `UORX_STD_IMPORTS` set when `std_imports`), and run them.
+fn build(p: &Package, target: &Target, std_imports: bool) -> Built {
     let work = Path::new(env!("CARGO_TARGET_TMPDIR")).join(p.name);
     let _ = std::fs::remove_dir_all(&work);
     let intakes_dir = work.join("intake");
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     let mut cmd = Command::new(&cargo);
+    let verb: &[&str] = match target {
+        Target::Tests => &["test", "--no-run"],
+        Target::Binary(_) => &["build"],
+    };
     cmd.current_dir(&p.dir)
-        .args(["test", "--no-run", "--message-format", "json", "-Zbuild-std", "--target"])
+        .args(verb)
+        .args(["--message-format", "json", "-Zbuild-std", "--target"])
         .arg(host_tuple())
         .arg("--target-dir")
         .arg(work.join("target"))
@@ -68,44 +95,76 @@ fn build(p: &Package) -> Built {
         .env("RUSTC_BOOTSTRAP", "1")
         .env("UORX_INTAKE_DIR", &intakes_dir)
         .env("RUSTC_WORKSPACE_WRAPPER", env!("CARGO_BIN_EXE_uorx-intake"));
+    if std_imports {
+        cmd.env("UORX_STD_IMPORTS", "1");
+    }
     if let Some(pkg) = p.package {
         cmd.args(["-p", pkg]);
     }
     let out = cmd.output().expect("cargo runs");
-    assert!(out.status.success(), "cargo test --no-run of {}: {}", p.name, String::from_utf8_lossy(&out.stderr));
+    assert!(out.status.success(), "cargo {} of {}: {}", verb.join(" "), p.name, String::from_utf8_lossy(&out.stderr));
 
-    // The test executables, from cargo's own JSON messages.
-    let mut outcomes = BTreeMap::new();
+    // The executables, from cargo's own JSON messages.
+    let mut runs = BTreeMap::new();
     for line in out.stdout.split(|b| *b == b'\n').filter(|l| !l.is_empty()) {
         let message: Json = serde_json::from_slice(line).expect("cargo's JSON messages");
-        let (Some(exe), Some(true)) = (message["executable"].as_str(), message["profile"]["test"].as_bool()) else {
-            continue;
-        };
+        let Some(exe) = message["executable"].as_str() else { continue };
         let krate = message["target"]["name"].as_str().expect("a target name").replace('-', "_");
-        let run = Command::new(exe)
-            .args(["--format", "json", "-Z", "unstable-options", "--test-threads", "1"])
-            .env("RUSTC_BOOTSTRAP", "1")
-            .output()
-            .expect("the test executable runs");
-        for event in run.stdout.split(|b| *b == b'\n').filter(|l| !l.is_empty()) {
-            let event: Json = serde_json::from_slice(event).expect("libtest's JSON events");
-            if event["type"] == "test" && (event["event"] == "ok" || event["event"] == "failed") {
-                let name = event["name"].as_str().expect("a test name");
-                outcomes.insert(format!("{krate}::{name}"), event["event"].as_str().unwrap_or_default().to_string());
+        match (target, message["profile"]["test"].as_bool()) {
+            (Target::Tests, Some(true)) => runs.extend(run_tests(exe, &krate)),
+            (Target::Binary(args), Some(false)) => {
+                let run = Command::new(exe).args(*args).output().expect("the binary runs");
+                let status = run.status.code().map_or_else(|| "signalled".into(), |c| c.to_string());
+                runs.insert(format!("{krate}::main"), Run { outcome: status, stdout: run.stdout });
             }
+            _ => {}
         }
     }
 
     let mut intakes = Vec::new();
     for entry in std::fs::read_dir(&intakes_dir).expect("the intake directory") {
         let path = entry.expect("an intake").path();
+        if !path.to_string_lossy().ends_with(".intake.json") {
+            continue;
+        }
         let bytes = std::fs::read(&path).expect("an intake file");
         let intake: Intake = serde_json::from_slice(&bytes).expect("an intake parses");
         if !intake.entries.is_empty() {
             intakes.push((path, intake));
         }
     }
-    Built { intakes, outcomes }
+    Built { intakes, runs, work }
+}
+
+/// Run a test executable one test at a time with libtest's JSON events: each test's event, and the bytes it wrote
+/// to stdout itself (a line that is not an event is the running test's output).
+fn run_tests(exe: &str, krate: &str) -> BTreeMap<String, Run> {
+    let run = Command::new(exe)
+        .args(["--format", "json", "-Z", "unstable-options", "--test-threads", "1"])
+        .env("RUSTC_BOOTSTRAP", "1")
+        .output()
+        .expect("the test executable runs");
+    let mut runs: BTreeMap<String, Run> = BTreeMap::new();
+    let mut current: Option<String> = None;
+    for line in run.stdout.split_inclusive(|b| *b == b'\n') {
+        let event: Option<Json> = serde_json::from_slice(line).ok().filter(|e: &Json| e["type"] == "test");
+        let Some(event) = event else {
+            if let Some(name) = &current {
+                runs.entry(name.clone()).or_default().stdout.extend_from_slice(line);
+            }
+            continue;
+        };
+        let name = format!("{krate}::{}", event["name"].as_str().expect("a test name"));
+        match event["event"].as_str() {
+            Some("started") => current = Some(name),
+            Some(outcome @ ("ok" | "failed")) => {
+                runs.entry(name).or_default().outcome = outcome.to_string();
+                current = None;
+            }
+            _ => {}
+        }
+    }
+    runs
 }
 
 /// Every reached register row is lowered in the register by the function that lowered it; every reached
@@ -161,24 +220,29 @@ fn plans(p: &Package, built: &Built) {
     }
 }
 
-fn check(p: Package) {
-    let built = build(&p);
-    assert!(!built.intakes.is_empty(), "{}: no test target wrote an intake", p.name);
-    plans(&p, &built);
+/// The request every width-1 run is given (C10): the program's arguments, a clock and a seed. A test's output must
+/// not depend on them, so any fixed request is as good as another.
+fn request(args: &[&str]) -> Json {
+    serde_json::json!({
+        "args": args,
+        "env": [],
+        "clock": { "realtime": "0", "monotonic": "0" },
+        "seed": "",
+    })
+}
+
+/// Lower each intake and run it at width 1 with `request`; each entry point's result from `tests/lanes.mjs`.
+fn run_lowered(p: &Package, built: &Built, request: &Json) -> Option<Vec<(Json, usize)>> {
+    let Some(host) = runner() else {
+        eprintln!("{}: no lanes reference runner (app/host/lanes/reference.mjs); the width-1 run is skipped", p.name);
+        return None;
+    };
+    let mut results = Vec::new();
     for (_, intake) in &built.intakes {
         let lowered = lower::lower(intake);
         let failures = coverage_failures(&lowered.coverage);
         assert!(failures.is_empty(), "{} ({}): constructs not lowered:\n{}", p.name, intake.krate, failures.join("\n"));
-
-        let Some(host) = runner() else {
-            eprintln!(
-                "{}: no lanes reference runner (app/host/lanes/reference.mjs); the width-1 run is skipped",
-                p.name
-            );
-            continue;
-        };
-        let work = Path::new(env!("CARGO_TARGET_TMPDIR")).join(p.name);
-        let path = work.join(format!("{}.lowered.json", intake.krate));
+        let path = built.work.join(format!("{}.lowered.json", intake.krate));
         let entries: Vec<Json> = lowered
             .entries
             .iter()
@@ -188,39 +252,101 @@ fn check(p: Package) {
                 serde_json::json!({ "name": e.name, "index": index, "should_panic": should_panic })
             })
             .collect();
-        // `{"entries": ..., "kernel": ...}`, the kernel streamed (Kernel::write_json) rather than built as one tree.
+        // `{"entries": ..., "host": ..., "kernel": ...}`, the kernel streamed (Kernel::write_json) rather than built as
+        // one tree.
         let mut doc = br#"{"entries":"#.to_vec();
         serde_json::to_writer(&mut doc, &entries).expect("JSON");
+        doc.extend_from_slice(br#","host":"#);
+        serde_json::to_writer(&mut doc, &lower::imports::describe(intake, &lowered)).expect("JSON");
         doc.extend_from_slice(br#","kernel":"#);
         lowered.kernel.write_json(&mut doc).expect("JSON");
         doc.push(b'}');
         std::fs::write(&path, doc).expect("the lowered package is written");
+        let request_path = built.work.join(format!("{}.request.json", intake.krate));
+        std::fs::write(&request_path, serde_json::to_vec(request).expect("JSON")).expect("the request is written");
         let run = Command::new("node")
             .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/lanes.mjs"))
             .arg(&path)
             .arg(&host)
+            .arg(&request_path)
             .output()
             .expect("node runs");
         assert!(run.status.success(), "{}: the width-1 run failed: {}", p.name, String::from_utf8_lossy(&run.stderr));
         let result: Json = serde_json::from_slice(&run.stdout).expect("the runner's JSON");
-        let mut mismatches = Vec::new();
+        let count = lowered.entries.len();
         for e in result["entries"].as_array().expect("entries") {
-            let name = e["name"].as_str().expect("a name");
-            let outcome = e["outcome"].as_str().expect("an outcome");
-            let should_panic = e["should_panic"].as_bool().expect("should_panic");
-            let passes = outcome != "faulted" && (outcome == "raised") == should_panic;
-            let cargo = built.outcomes.get(name).map(String::as_str);
-            let cargo_passes = cargo == Some("ok");
-            if passes != cargo_passes {
-                mismatches.push(format!(
-                    "{name}: lanes {outcome} {} (should_panic {should_panic}), cargo {cargo:?}",
-                    e["detail"]
-                ));
-            }
+            results.push((e.clone(), count));
         }
-        assert!(mismatches.is_empty(), "{}: outcomes differ from cargo test:\n{}", p.name, mismatches.join("\n"));
-        eprintln!("{}: {} entry points give cargo test's outcome at width 1", p.name, lowered.entries.len());
     }
+    Some(results)
+}
+
+/// The bytes an entry point wrote to stdout in the width-1 run.
+fn stdout_of(e: &Json) -> Vec<u8> {
+    serde_json::from_value(e["stdout"].clone()).expect("stdout bytes")
+}
+
+fn check(p: Package) {
+    let built = build(&p, &Target::Tests, false);
+    assert!(!built.intakes.is_empty(), "{}: no test target wrote an intake", p.name);
+    plans(&p, &built);
+    let Some(results) = run_lowered(&p, &built, &request(&[])) else { return };
+    let mut mismatches = Vec::new();
+    for (e, _) in &results {
+        let name = e["name"].as_str().expect("a name");
+        let outcome = e["outcome"].as_str().expect("an outcome");
+        let should_panic = e["should_panic"].as_bool().expect("should_panic");
+        let passes = outcome != "faulted" && (outcome == "raised") == should_panic;
+        let cargo = built.runs.get(name);
+        let cargo_passes = cargo.is_some_and(|r| r.outcome == "ok");
+        if passes != cargo_passes {
+            let detail = (&e["detail"], &e["ended"]);
+            mismatches.push(format!("{name}: lanes {outcome} {detail:?} (should_panic {should_panic}), cargo {:?}", cargo.map(|r| &r.outcome)));
+        }
+        let written = stdout_of(e);
+        let expected = cargo.map(|r| r.stdout.as_slice()).unwrap_or_default();
+        if written != expected {
+            mismatches.push(format!(
+                "{name}: lanes wrote {:?} to stdout, cargo {:?}",
+                String::from_utf8_lossy(&written),
+                String::from_utf8_lossy(expected)
+            ));
+        }
+    }
+    assert!(mismatches.is_empty(), "{}: the width-1 run differs from cargo test:\n{}", p.name, mismatches.join("\n"));
+    eprintln!("{}: {} entry points give cargo test's outcome and stdout at width 1", p.name, results.len());
+}
+
+/// A binary run at width 1 with `args`: its exit status and stdout must be `cargo run`'s.
+fn check_binary(p: Package, args: &[&str]) {
+    let built = build(&p, &Target::Binary(args), false);
+    assert!(!built.intakes.is_empty(), "{}: the binary wrote no intake", p.name);
+    plans(&p, &built);
+    let mut argv = vec![p.name];
+    argv.extend_from_slice(args);
+    let Some(results) = run_lowered(&p, &built, &request(&argv)) else { return };
+    for (e, _) in &results {
+        let name = e["name"].as_str().expect("a name");
+        let cargo = built.runs.get(name).unwrap_or_else(|| panic!("{name}: cargo ran no such binary"));
+        // The exit status: `lang_start`'s result (the C `main`'s), or the status the program exited with; a
+        // process's status is its low byte (POSIX `exit`: `status & 0377`).
+        let word = |text: &str| text.parse::<i128>().ok().map(|w| (w as u8).to_string());
+        let status = match (e["outcome"].as_str(), e["ended"].get("exit")) {
+            (_, Some(code)) => code.as_str().and_then(word),
+            (Some("ok"), None) => serde_json::from_str::<Json>(e["detail"].as_str().expect("a value"))
+                .ok()
+                .and_then(|v| v["a"][0].as_str().and_then(word)),
+            _ => None,
+        };
+        let written = stdout_of(e);
+        assert_eq!(
+            String::from_utf8_lossy(&written),
+            String::from_utf8_lossy(&cargo.stdout),
+            "{name}: stdout at width 1 differs from cargo run's"
+        );
+        assert_eq!(status.as_deref(), Some(cargo.outcome.as_str()), "{name}: exit status at width 1 ({e}) differs from cargo run's");
+    }
+    eprintln!("{}: the binary gives cargo run's exit status and stdout at width 1", p.name);
 }
 
 #[test]
@@ -250,15 +376,51 @@ fn js_engine() {
     });
 }
 
+#[test]
+fn effects() {
+    check(Package { name: "effects", dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/effects"), package: None });
+}
+
+/// Registry crates (C5): a package whose tests use `itoa`, `smallvec`, `hashbrown` and `regex` from crates.io, their
+/// MIR coming through the crates' metadata.
+#[test]
+fn registry() {
+    check(Package { name: "registry", dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/registry"), package: None });
+}
+
+#[test]
+fn std_program() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/std");
+    check_binary(Package { name: "lanes-std", dir, package: None }, &["alpha", "beta"]);
+}
+
+/// The committed import register is what the toolchain's `std` reaches on the host's target (C10): regenerate it
+/// with `uorx-imports` (see IMPORTS.md's first line) when this fails.
+#[test]
+fn imports_register() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/std");
+    let p = Package { name: "imports", dir, package: None };
+    let built = build(&p, &Target::Binary(&[]), true);
+    let bytes = std::fs::read(built.work.join("intake/std.imports.json")).expect("the driver wrote std.imports.json");
+    let rows: Vec<Reached> = serde_json::from_slice(&bytes).expect("the rows parse");
+    let generated = imports::markdown(&host_tuple(), &rows);
+    let committed = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("IMPORTS.md")).expect("IMPORTS.md");
+    assert!(
+        generated == committed,
+        "rust/intake/IMPORTS.md is not what std reaches on {}: regenerate it with uorx-imports",
+        host_tuple()
+    );
+}
+
 /// The column plan's own package: one type of each shape the plan derives (tests/columns). Its types are only
 /// planned; the lowering's packages are the ones above.
 #[test]
 fn columns() {
     let p =
         Package { name: "columns", dir: Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/columns"), package: None };
-    let built = build(&p);
+    let built = build(&p, &Target::Tests, false);
     assert!(!built.intakes.is_empty(), "{}: no test target wrote an intake", p.name);
-    let failed: Vec<&String> = built.outcomes.iter().filter(|(_, o)| *o != "ok").map(|(n, _)| n).collect();
+    let failed: Vec<&String> = built.runs.iter().filter(|(_, r)| r.outcome != "ok").map(|(n, _)| n).collect();
     assert!(failed.is_empty(), "{}: cargo test fails {failed:?}", p.name);
     plans(&p, &built);
     for (_, intake) in &built.intakes {

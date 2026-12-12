@@ -35,7 +35,15 @@ pub struct Collector<'tcx> {
     globals: Vec<Option<ix::Global>>,
     global_ids: HashMap<AllocId, ix::GlobalId>,
     statics: HashMap<StaticDef, ix::GlobalId>,
+    imports: Vec<ix::Import>,
     machine: MachineInfo,
+}
+
+/// A binary's start as rustc's codegen makes it: `lang_start::<T>`, the `main` it is given, and `sigpipe`.
+pub struct StartFn {
+    pub lang_start: Instance,
+    pub main: Instance,
+    pub sigpipe: u8,
 }
 
 impl<'tcx> Collector<'tcx> {
@@ -50,6 +58,7 @@ impl<'tcx> Collector<'tcx> {
             globals: Vec::new(),
             global_ids: HashMap::new(),
             statics: HashMap::new(),
+            imports: Vec::new(),
             machine: MachineInfo::target(),
         }
     }
@@ -60,13 +69,23 @@ impl<'tcx> Collector<'tcx> {
         krate: String,
         entries: Vec<(Instance, String, ix::EntryKind)>,
         checks: ix::RuntimeChecks,
+        start: Option<StartFn>,
     ) -> ix::Intake {
         let entries = entries
             .into_iter()
             .map(|(instance, name, kind)| ix::Entry { name, instance: self.instance(instance), kind })
             .collect();
+        let start = start.map(|s| {
+            let fn_abi = s.lang_start.fn_abi().expect("lang_start has an ABI");
+            ix::Start {
+                lang_start: self.instance(s.lang_start),
+                main: self.instance(s.main),
+                sigpipe: s.sigpipe.into(),
+                arg_types: fn_abi.args.iter().map(|a| self.ty(a.ty)).collect(),
+            }
+        });
         while let Some((id, instance)) = self.queue.pop_front() {
-            let filled = self.fill_instance(instance);
+            let filled = self.fill_instance(id, instance);
             self.instances[id] = Some(filled);
         }
         ix::Intake {
@@ -79,6 +98,9 @@ impl<'tcx> Collector<'tcx> {
             instances: self.instances.into_iter().map(|i| i.expect("every queued instance is filled")).collect(),
             types: self.types.into_iter().map(|t| t.expect("every reserved type is filled")).collect(),
             globals: self.globals.into_iter().map(|g| g.expect("every reserved global is filled")).collect(),
+            imports: self.imports,
+            start,
+            constants: constants(self.tcx),
         }
     }
 
@@ -96,7 +118,7 @@ impl<'tcx> Collector<'tcx> {
         id
     }
 
-    fn fill_instance(&mut self, instance: Instance) -> ix::Instance {
+    fn fill_instance(&mut self, id: ix::InstanceId, instance: Instance) -> ix::Instance {
         let kind = match instance.kind {
             InstanceKind::Item => ix::InstanceKind::Item,
             InstanceKind::Intrinsic => ix::InstanceKind::Intrinsic {
@@ -119,6 +141,9 @@ impl<'tcx> Collector<'tcx> {
             _ => instance.body().or_else(|| self.constructor_body(instance)).map(|b| self.body(&b, instance)),
         };
         let caller_location = rustc_internal::internal(self.tcx, instance).def.requires_caller_location(self.tcx);
+        if foreign {
+            self.function_import(instance, id);
+        }
         ix::Instance {
             name: instance.name(),
             symbol: instance.mangled_name(),
@@ -469,6 +494,32 @@ impl<'tcx> Collector<'tcx> {
         }
     }
 
+    // ---- imports ----
+
+    /// The foreign function `instance` (instance `id`) as an import, with its declared signature (`FnSig`).
+    fn function_import(&mut self, instance: Instance, id: ix::InstanceId) {
+        let sig = instance.ty().kind().fn_sig().expect("a foreign function has a signature").value;
+        let inputs = sig.inputs().iter().map(|t| self.ty(*t)).collect();
+        let output = self.ty(sig.output());
+        let def = rustc_internal::internal(self.tcx, instance).def_id();
+        let item = ix::ImportItem::Function { instance: id, inputs, output, c_variadic: sig.c_variadic };
+        self.import(def, instance.name(), instance.mangled_name(), item);
+    }
+
+    /// Record a foreign item: its symbol, name, rustc's path and its `extern` block's ABI (`ForeignModule::abi`).
+    fn import(&mut self, def: rustc_hir::def_id::DefId, path: String, symbol: String, item: ix::ImportItem) -> usize {
+        let tcx = self.tcx;
+        let name = tcx.item_name(def).to_string();
+        let abi = tcx
+            .foreign_modules(def.krate)
+            .values()
+            .find(|m| m.foreign_items.contains(&def))
+            .map(|m| m.abi.as_str().to_string())
+            .expect("a foreign item is in a foreign module");
+        self.imports.push(ix::Import { symbol, name, path, abi, item });
+        self.imports.len() - 1
+    }
+
     // ---- globals ----
 
     /// The global an allocation id names, reserved before its contents are read (statics may point at
@@ -516,13 +567,24 @@ impl<'tcx> Collector<'tcx> {
         }
         let g = self.reserve_global();
         self.statics.insert(def, g);
-        // A foreign static (an `extern` block's, such as std's weak symbols) has no initialiser: the linker gives it.
-        if self.tcx.is_foreign_item(rustc_internal::internal(self.tcx, def.def_id())) {
-            self.globals[g] = Some(ix::Global::Other(format!("foreign static {}", def.name())));
-            return g;
-        }
-        let alloc = def.eval_initializer().expect("a static's initialiser evaluates");
-        let filled = ix::Global::Memory { memory: self.memory(&alloc), what: def.name() };
+        let tcx = self.tcx;
+        let internal = rustc_internal::internal(tcx, def);
+        let filled = if tcx.is_foreign_item(internal) {
+            // A foreign static: an import (C10), whose value the import register gives.
+            let ty = self.ty(def.ty());
+            let weak = tcx.codegen_fn_attrs(internal).import_linkage.is_some();
+            let symbol = Instance::from(def).mangled_name();
+            let function = weak_function(def.ty()).map(|sig| {
+                let inputs = sig.inputs().iter().map(|t| self.ty(*t)).collect();
+                (inputs, self.ty(sig.output()))
+            });
+            let item = ix::ImportItem::Static { global: g, ty, weak, function };
+            let import = self.import(internal, def.name(), symbol, item);
+            ix::Global::Foreign { import }
+        } else {
+            let alloc = def.eval_initializer().expect("a static's initialiser evaluates");
+            ix::Global::Memory { memory: self.memory(&alloc), what: def.name() }
+        };
         self.globals[g] = Some(filled);
         g
     }
@@ -805,7 +867,67 @@ fn assert_kind(msg: &AssertMessage) -> &'static str {
     }
 }
 
+/// The signature of the function a weak static's `Option<extern fn>` type names (`weak!`'s statics).
+fn weak_function(ty: Ty) -> Option<rustc_public::ty::FnSig> {
+    let TyKind::RigidTy(RigidTy::Adt(_, args)) = ty.kind() else { return None };
+    args.0.iter().find_map(|a| match a {
+        GenericArgKind::Type(t) => match t.kind() {
+            TyKind::RigidTy(RigidTy::FnPtr(sig)) => Some(sig.value),
+            _ => None,
+        },
+        _ => None,
+    })
+}
+
+/// The `libc` constants the import register names ([`uorx_intake::imports::CONSTANTS`]), evaluated as the target's
+/// `libc` defines them (`const_eval_poly`), from the `libc` crate the standard library links.
+fn constants(tcx: TyCtxt<'_>) -> std::collections::BTreeMap<String, i128> {
+    use rustc_hir::def::DefKind;
+    use rustc_hir::def_id::{DefId, DefIndex};
+    use rustc_middle::mir::interpret::Scalar;
+    let wanted: std::collections::HashSet<&str> = uorx_intake::imports::CONSTANTS.iter().copied().collect();
+    let mut out = std::collections::BTreeMap::new();
+    let libc = tcx.crates(()).iter().copied().filter(|&c| tcx.crate_name(c).as_str() == "libc");
+    for krate in libc {
+        for index in 0..tcx.num_extern_def_ids(krate) {
+            let def = DefId { krate, index: DefIndex::from_usize(index) };
+            if !matches!(tcx.def_kind(def), DefKind::Const { .. }) {
+                continue;
+            }
+            let name = tcx.item_name(def);
+            if !wanted.contains(name.as_str()) || out.contains_key(name.as_str()) {
+                continue;
+            }
+            let Ok(rustc_middle::mir::ConstValue::Scalar(Scalar::Int(int))) = tcx.const_eval_poly(def) else { continue };
+            let ty = tcx.type_of(def).instantiate_identity().skip_norm_wip();
+            let value = if ty.is_signed() { int.to_int(int.size()) } else { int.to_uint(int.size()) as i128 };
+            out.insert(name.to_string(), value);
+        }
+    }
+    out
+}
+
 // ---- entry points ----
+
+/// A binary's start (`rustc_codegen_ssa::base::maybe_create_entry_wrapper`): the `start` lang item instantiated at
+/// `main`'s return type, `main` itself, and the `sigpipe` argument of the session's entry function type.
+pub fn start(tcx: TyCtxt<'_>) -> Option<StartFn> {
+    use rustc_middle::ty::{self as mty, TypingEnv};
+    let (main_def, rustc_session::config::EntryFnType::Main { sigpipe }) = tcx.entry_fn(())?;
+    let output = tcx.fn_sig(main_def).no_bound_vars()?.output();
+    let output = tcx.instantiate_bound_regions_with_erased(output);
+    let start_def = tcx.lang_items().start_fn()?;
+    let env = TypingEnv::fully_monomorphized();
+    let lang_start = mty::Instance::expect_resolve(
+        tcx,
+        env,
+        start_def,
+        tcx.mk_args(&[output.into()]),
+        rustc_span::DUMMY_SP,
+    );
+    let main = mty::Instance::mono(tcx, main_def);
+    Some(StartFn { lang_start: rustc_internal::stable(lang_start), main: rustc_internal::stable(main), sigpipe })
+}
 
 /// The target's entry points: each `#[test]` libtest's harness registered (a constant of libtest's
 /// `TestDescAndFn` beside the function of the same path, `should_panic` and `ignore` read from the descriptor's

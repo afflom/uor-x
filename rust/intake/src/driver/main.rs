@@ -13,6 +13,8 @@
 
 extern crate rustc_driver;
 extern crate rustc_hir;
+extern crate rustc_session;
+extern crate rustc_span;
 extern crate rustc_interface;
 extern crate rustc_middle;
 extern crate rustc_public_bridge;
@@ -20,6 +22,7 @@ extern crate rustc_public_bridge;
 extern crate rustc_public;
 
 mod collect;
+mod reach;
 
 use std::ops::ControlFlow;
 use std::path::PathBuf;
@@ -30,6 +33,8 @@ use uorx_intake::intake as ix;
 
 /// The environment variable naming the directory intakes are written to.
 const OUT_DIR: &str = "UORX_INTAKE_DIR";
+/// Set, the driver also writes `std.imports.json`: every foreign item the standard library reaches (C10).
+const STD_IMPORTS: &str = "UORX_STD_IMPORTS";
 
 fn main() {
     // argv: this driver, the real rustc, rustc's arguments.
@@ -67,7 +72,20 @@ fn intake(tcx: TyCtxt<'_>, out: &std::path::Path, test: bool) -> ControlFlow<Str
         overflow_checks: tcx.sess.overflow_checks(),
     };
     let entries = collect::entries(test);
-    let intake = collect::Collector::new(tcx).collect(krate.clone(), entries, checks);
+    let start = if test { None } else { collect::start(tcx) };
+    let intake = collect::Collector::new(tcx).collect(krate.clone(), entries, checks, start);
+    // The import register's rows: what this target's standard library reaches of the platform (C10).
+    if std::env::var_os(STD_IMPORTS).is_some() {
+        let rows = reach::std_imports(tcx);
+        let path = out.join("std.imports.json");
+        let written = std::fs::create_dir_all(out)
+            .map_err(|e| e.to_string())
+            .and_then(|()| serde_json::to_vec_pretty(&rows).map_err(|e| e.to_string()))
+            .and_then(|bytes| std::fs::write(&path, bytes).map_err(|e| e.to_string()));
+        if let Err(e) = written {
+            return ControlFlow::Break(format!("writing {}: {e}", path.display()));
+        }
+    }
     let kind = if test { "test" } else { "bin" };
     let path = out.join(format!("{krate}.{kind}.intake.json"));
     let written = std::fs::create_dir_all(out)

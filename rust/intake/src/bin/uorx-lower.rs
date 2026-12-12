@@ -6,6 +6,7 @@
 //! * `kernel`: the `Rule::Kernel`; `rule`: `Rule::Rule.start kernel [0]`;
 //! * `entries`: per entry point its `name`, `index` (the word a lane's channel-0 cell holds to run it) and
 //!   `should_panic` (`null` for `main`);
+//! * `host`: what a host needs to answer the package's imports (C10, `lower::imports::describe`);
 //! * `coverage`: every register row (rust/REGISTER.md) the lowering reached, `{"lowered": function}` or
 //!   `{"blocked": reason}`.
 
@@ -60,6 +61,8 @@ fn main() {
         serde_json::to_writer(&mut w, &coverage)?;
         w.write_all(br#","entries":"#)?;
         serde_json::to_writer(&mut w, &entries)?;
+        w.write_all(br#","host":"#)?;
+        serde_json::to_writer(&mut w, &lower::imports::describe(&intake, &lowered))?;
         w.write_all(br#","kernel":"#)?;
         lowered.kernel.write_json(&mut w)?;
         w.write_all(br#","rule":"#)?;

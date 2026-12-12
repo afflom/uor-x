@@ -7,8 +7,11 @@
 //! * [`rule`]: the lane rule language's data (`UorXLanes.Rule`, lanes/INTERFACE.md) and its canonical JSON.
 //! * [`lower`]: an intake to one `Rule::Kernel` for the package and the `Rule::Rule` that starts it, with the
 //!   register rows each lowered construct reached (rust/REGISTER.md).
+//! * [`imports`]: the import register (rust/intake/IMPORTS.md, C10): every foreign item the target's `std` reaches,
+//!   each met by the lane's own statements, a host answer, an end, or a typed refusal.
 
 pub mod columns;
+pub mod imports;
 pub mod intake;
 pub mod lower;
 pub mod rule;

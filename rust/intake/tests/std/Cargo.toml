@@ -1,0 +1,15 @@
+# A std program for the host imports (docs/completeness.md C10): stdout through `println!`, `String` formatting, a
+# `HashMap` with `RandomState` (getrandom), `Instant` (clock_gettime) and `std::env::args`. tests/packages.rs runs its
+# `main` at width 1 with the host's answerers and compares the bytes it writes to stdout with `cargo run`'s.
+[workspace]
+
+[package]
+name = "lanes-std"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[[bin]]
+name = "lanes-std"
+path = "src/main.rs"

@@ -1,0 +1,15 @@
+# A package whose #[test]s call the platform directly through `extern "C"` (docs/completeness.md C10): stdout,
+# libc's allocator, the clock, randomness, errno, strlen and memcpy, and Rust's allocator through `alloc`. Each test
+# checks what it gets with `check`, which divides by zero on a wrong answer. tests/packages.rs runs it at width 1 with
+# the host's answerers and compares each test's outcome and the bytes it writes to stdout with cargo test's.
+[workspace]
+
+[package]
+name = "lanes-effects"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+path = "src/lib.rs"

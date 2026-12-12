@@ -22,6 +22,7 @@
 //! function that lowered it, or the reason it could not be.
 
 pub mod body;
+pub mod imports;
 pub mod types;
 
 use std::collections::{BTreeMap, HashMap};
@@ -45,6 +46,8 @@ pub struct Lowered {
     pub entries: Vec<ix::Entry>,
     /// Every register row reached, with how it was lowered.
     pub coverage: BTreeMap<String, Reach>,
+    /// The `environ` static's allocation, when the package reaches it (an answer to `getenv` reads it).
+    pub environ: Option<Value>,
 }
 
 /// The lane model's first address (`Lane::firstAddress`, one past `Lane::nullAddress`): where statics start.
@@ -85,6 +88,14 @@ pub struct Package<'a> {
     pub lane_globals: Vec<(GlobalId, u64, u64, u64)>,
     pub raiser: FunctionId,
     pub coverage: BTreeMap<String, Reach>,
+    /// The imports whose function only a present weak static gives, after the instances in the function table.
+    pub weak_imports: Vec<usize>,
+    /// Each of those imports with its function.
+    pub import_functions: Vec<(usize, FunctionId)>,
+    /// The lane's `errno` cell (`__errno_location`), when an import reads it: a pointer to its allocation.
+    pub errno: Option<Value>,
+    /// The `environ` static's allocation, when the package reaches it: a binary's start fills it.
+    pub environ: Option<Value>,
 }
 
 impl<'a> Package<'a> {
@@ -137,6 +148,13 @@ impl<'a> Package<'a> {
         Value::Pointer { allocation: self.function_index[&i], offset: 0 }
     }
 
+    /// The function of each entry in the function table, in its order: the address-taken instances, then the
+    /// functions imports give.
+    pub fn candidates(&self) -> Vec<FunctionId> {
+        let instances = self.functions.iter().map(|&i| self.function_of[i]);
+        instances.chain(self.import_functions.iter().map(|&(_, f)| f)).collect()
+    }
+
     /// The bytes of a memory image: plain bytes, pointer pieces (each pointer's provenance and offset, read
     /// little-endian from its bytes) and uninitialised bytes.
     pub fn image(&self, memory: &ix::Memory) -> Vec<Byte> {
@@ -181,6 +199,10 @@ pub fn lower(intake: &Intake) -> Lowered {
         lane_globals: Vec::new(),
         raiser: 0,
         coverage: BTreeMap::new(),
+        weak_imports: Vec::new(),
+        import_functions: Vec::new(),
+        errno: None,
+        environ: None,
     };
     lay_out_statics(&mut p);
 
@@ -189,12 +211,28 @@ pub fn lower(intake: &Intake) -> Lowered {
     p.raiser = p.begin();
     p.set(0, Block { statements: vec![], terminator: Term::Raise(Operand::Register(1)) });
     p.function_of = intake.instances.iter().map(|_| p.begin()).collect();
+    // The functions only an import gives, after the instances' (their indices are dispatch candidates).
+    p.import_functions = p.weak_imports.clone().into_iter().map(|k| (k, p.begin())).collect();
     for i in 0..intake.instances.len() {
         p.current = p.function_of[i];
         body::lower_instance(&mut p, i);
     }
+    for (k, f) in p.import_functions.clone() {
+        let ix::ImportItem::Static { function: Some((inputs, _)), .. } = &intake.imports[k].item else {
+            unreachable!("an import function is a weak static's function")
+        };
+        p.current = f;
+        imports::shim(&mut p, k, 0, inputs.len());
+    }
     p.current = entry_function;
-    let wrappers: Vec<BlockId> = intake.entries.iter().map(|e| wrapper(&mut p, e.instance)).collect();
+    let wrappers: Vec<BlockId> = intake
+        .entries
+        .iter()
+        .map(|e| match (&e.kind, &intake.start) {
+            (ix::EntryKind::Main, Some(start)) => imports::start(&mut p, start),
+            _ => wrapper(&mut p, e.instance),
+        })
+        .collect();
 
     // The entry block: per-lane allocations, then the lane's entry point.
     let mut statements = Vec::new();
@@ -216,7 +254,13 @@ pub fn lower(intake: &Intake) -> Lowered {
         blocks: blocks.into_iter().map(|b| b.expect("every reserved block is filled")).collect(),
     });
     let kernel = Kernel { functions: code.collect(), entry: entry_function, statics: p.statics };
-    Lowered { rule: Rule::Start(kernel.clone(), vec![0]), kernel, entries: intake.entries.clone(), coverage: p.coverage }
+    Lowered {
+        rule: Rule::Start(kernel.clone(), vec![0]),
+        kernel,
+        entries: intake.entries.clone(),
+        coverage: p.coverage,
+        environ: p.environ,
+    }
 }
 
 /// A constant word operand.
@@ -275,6 +319,8 @@ fn lay_out_statics(p: &mut Package) {
             }
         }
     }
+    // A binary's start passes `main` to `lang_start` as a function pointer.
+    functions.extend(intake.start.iter().map(|s| s.main));
     functions.sort_unstable();
     functions.dedup();
     // A function's static is the least memory that gives it an address of its own: one uninitialised byte.
@@ -283,17 +329,29 @@ fn lay_out_statics(p: &mut Package) {
         p.statics.push(Static { align: 1, bytes: vec![Byte::Uninit] });
     }
     p.functions = functions;
+    // Then the functions present weak statics name (`weak!`'s `getrandom`): each an import's entry.
+    let mut import_statics = HashMap::new();
+    for (k, im) in intake.imports.iter().enumerate() {
+        if let ix::ImportItem::Static { weak: true, function: Some(_), .. } = im.item {
+            if crate::imports::weak_present(&im.symbol, &im.name) {
+                import_statics.insert(k, p.statics.len() as u64);
+                p.statics.push(Static { align: 1, bytes: vec![Byte::Uninit] });
+                p.weak_imports.push(k);
+            }
+        }
+    }
 
     // Homes first (images point at each other), then contents.
     let mut lane = 0u64;
-    let mut statics = p.statics.len() as u64;
+    let functions_end = p.statics.len() as u64;
+    let mut statics = functions_end;
     for g in &intake.globals {
         let home = match g {
             ix::Global::Memory { memory, .. } if !memory.mutable => {
                 statics += 1;
                 Home::Static(statics - 1)
             }
-            ix::Global::Memory { .. } | ix::Global::ThreadLocal { .. } => {
+            ix::Global::Memory { .. } | ix::Global::ThreadLocal { .. } | ix::Global::Foreign { .. } => {
                 lane += 1;
                 Home::Lane(lane - 1)
             }
@@ -301,6 +359,16 @@ fn lay_out_statics(p: &mut Package) {
             ix::Global::Other(_) => Home::Missing,
         };
         p.globals.push(home);
+    }
+    // The lane's errno cell, when an import reads it: one more per-lane allocation, after the globals.
+    let errno = intake.imports.iter().find_map(|im| match (imports::effect_of(im), &im.item) {
+        (crate::imports::Effect::Lane(crate::imports::Lane::Errno), ix::ImportItem::Function { output, .. }) => {
+            p.types.pointee(*output)
+        }
+        _ => None,
+    });
+    if errno.is_some() {
+        lane += 1;
     }
     // Images of the mutable globals follow the immutable ones.
     let images_from = statics;
@@ -332,28 +400,49 @@ fn lay_out_statics(p: &mut Package) {
     let constants_from = images_from + lane_count + messages.len() as u64;
     let total = constants_from + constants.len() as u64;
     // Contents, now that the static count (where per-lane allocations start) is fixed.
+    let placeholder = Static { align: 1, bytes: vec![] };
+    p.statics.resize(total as usize, placeholder);
     let mut images = Vec::new();
     let mut fixed = Vec::new();
     for (g, global) in intake.globals.iter().enumerate() {
         match (global, p.globals[g]) {
             (ix::Global::Memory { memory, .. }, Home::Static(_)) => fixed.push(memory.clone()),
             (ix::Global::Memory { memory, .. } | ix::Global::ThreadLocal { memory, .. }, Home::Lane(k)) => {
-                images.push((g, k, memory.clone()))
+                images.push((g, k, p.image(memory), memory.align))
+            }
+            (ix::Global::Foreign { import }, Home::Lane(k)) => {
+                // A foreign static's value: a present weak function's address, else zeros (an absent weak symbol is
+                // null; `environ` is empty until a binary's start fills it).
+                let im = &intake.imports[*import];
+                let ix::ImportItem::Static { ty, .. } = im.item else { unreachable!("a foreign global is a static") };
+                let size = p.types.size(ty);
+                let bytes = match import_statics.get(import) {
+                    Some(&allocation) => (0..size).map(|part| Byte::Piece { allocation, offset: 0, part }).collect(),
+                    None => vec![Byte::Plain(0); size as usize],
+                };
+                if im.symbol == crate::imports::ENVIRON {
+                    p.environ = Some(Value::Pointer { allocation: total + k, offset: 0 });
+                }
+                images.push((g, k, bytes, p.types.align(ty)));
             }
             _ => {}
         }
     }
-    let placeholder = Static { align: 1, bytes: vec![] };
-    p.statics.resize(total as usize, placeholder);
-    let mut at = p.function_index.len() as u64;
+    if let Some(cell) = errno {
+        let k = lane_count - 1;
+        p.errno = Some(Value::Pointer { allocation: total + k, offset: 0 });
+        images.push((usize::MAX, k, vec![Byte::Plain(0); p.types.size(cell) as usize], p.types.align(cell)));
+    }
+    let mut at = functions_end;
     for m in &fixed {
         p.statics[at as usize] = Static { align: m.align, bytes: p.image(m) };
         at += 1;
     }
-    for (g, k, m) in &images {
+    for (g, k, bytes, align) in images {
         let index = images_from + k;
-        p.statics[index as usize] = Static { align: m.align, bytes: p.image(m) };
-        p.lane_globals.push((*g, index, m.bytes.len() as u64, m.align));
+        let size = bytes.len() as u64;
+        p.statics[index as usize] = Static { align, bytes };
+        p.lane_globals.push((g, index, size, align));
     }
     for (i, text) in messages.into_iter().enumerate() {
         let index = images_from + lane_count + i as u64;
