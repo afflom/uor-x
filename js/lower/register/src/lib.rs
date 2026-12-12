@@ -91,33 +91,28 @@ fn clause_id(target: &str) -> Option<String> {
     Some(percent_encoding::percent_decode_str(fragment).decode_utf8().ok()?.into_owned())
 }
 
-/// Item paths: rustdoc's `paths` for items a module holds, and `Type::item` for the items of an impl block.
+/// Item paths: rustdoc's `paths` for the items it lists, `Type::item` for an impl block's items (and the type for the
+/// block itself), and the owner's path and the name for a trait's or module's other items.
 struct Names<'a> {
     doc: &'a Value,
-    /// For an item of an impl block, the impl's id.
-    impl_of: HashMap<String, String>,
-    /// For an item of a module, the module's id (for items `paths` does not list).
-    module_of: HashMap<String, String>,
+    /// For an item of an impl block, trait or module, that owner's id.
+    owner: HashMap<String, String>,
 }
+
+/// The kinds of item that hold other items: an impl block, a trait, a module.
+const OWNERS: [&str; 3] = ["impl", "trait", "module"];
 
 impl<'a> Names<'a> {
     fn new(doc: &'a Value) -> Self {
-        let mut impl_of = HashMap::new();
-        let mut module_of = HashMap::new();
+        let mut owner = HashMap::new();
         for (id, item) in doc["index"].as_object().expect("an index") {
-            let inner = &item["inner"];
-            let (children, map) = if let Some(block) = inner.get("impl") {
-                (&block["items"], &mut impl_of)
-            } else if let Some(module) = inner.get("module") {
-                (&module["items"], &mut module_of)
-            } else {
-                continue;
-            };
-            for child in children.as_array().into_iter().flatten() {
-                map.insert(child.to_string(), id.clone());
+            for kind in OWNERS {
+                for child in item["inner"][kind]["items"].as_array().into_iter().flatten() {
+                    owner.insert(child.to_string(), id.clone());
+                }
             }
         }
-        Names { doc, impl_of, module_of }
+        Names { doc, owner }
     }
 
     fn of(&self, id: &str) -> String {
@@ -125,22 +120,31 @@ impl<'a> Names<'a> {
             return path.iter().map(|segment| segment.as_str().expect("a path segment")).collect::<Vec<_>>().join("::");
         }
         let item = &self.doc["index"][id];
+        if item["inner"].get("impl").is_some() {
+            return self.self_type(id);
+        }
         let name = item["name"].as_str().unwrap_or_default();
-        if let Some(block) = self.impl_of.get(id) {
-            return format!("{}::{name}", self.self_type(block));
+        match self.owner.get(id) {
+            Some(block) if self.doc["index"][block]["inner"].get("impl").is_some() => {
+                format!("{}::{name}", self.self_type(block))
+            }
+            Some(owner) => format!("{}::{name}", self.of(owner)),
+            None => name.to_owned(),
         }
-        if let Some(module) = self.module_of.get(id) {
-            return format!("{}::{name}", self.of(module));
-        }
-        name.to_owned()
     }
 
-    /// The type an impl block is for, by its path where rustdoc resolves one.
+    /// The type an impl block is for, by its path where rustdoc resolves one; for a blanket impl of a trait
+    /// (`impl<T: Bound> Trait for T`), `<T as Trait>`.
     fn self_type(&self, block: &str) -> String {
-        let path = &self.doc["index"][block]["inner"]["impl"]["for"]["resolved_path"];
-        match path["id"].as_u64() {
+        let inner = &self.doc["index"][block]["inner"]["impl"];
+        let resolved = |path: &Value| match path["id"].as_u64() {
             Some(id) if self.doc["paths"].get(id.to_string()).is_some() => self.of(&id.to_string()),
             _ => path["path"].as_str().unwrap_or_default().to_owned(),
+        };
+        match (inner["for"].get("resolved_path"), inner["for"]["generic"].as_str()) {
+            (Some(path), _) => resolved(path),
+            (None, Some(generic)) => format!("<{generic} as {}>", resolved(&inner["trait"])),
+            (None, None) => String::new(),
         }
     }
 }
