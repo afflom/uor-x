@@ -21,6 +21,7 @@ import { snapshot, WORKSPACE } from "../model.mjs";
 import { journey } from "../prism.mjs";
 import { folderStore, openKappa } from "../verdant.mjs";
 import { ctor, items, list, nat } from "./value.mjs";
+import { canonicalText } from "./walk.mjs";
 
 const { modelProgram } = await journey("model-eval.mjs");
 
@@ -54,9 +55,14 @@ const declaredOf = (t) => {
   if (!declared) throw new Error(`the packed layout has no type ${typeName(t)}`);
   return declared;
 };
-const describe = (v) => (typeof v === "bigint" ? `${v}n` : JSON.stringify(v, (k, x) => (typeof x === "bigint" ? `${x}n` : x)));
+// A value as an error shows it (written with its own stack, so a deep value shows too).
+const describe = (v) => (typeof v === "bigint" ? `${v}n` : canonicalText(v, (x) => (typeof x === "bigint" ? `${x}n` : x)));
 
-/** The packed bytes of the model-eval value `value` of the layout's type `type`. */
+/**
+ * The packed bytes of the model-eval value `value` of the layout's type `type`. A value nests as deep as the rule or
+ * channel it is, so the walk keeps its own stack: each value is written when it is taken off it, its parts put back
+ * on it last first.
+ */
 export function packValue(value, type) {
   const out = [];
   const nat = (n) => {
@@ -73,53 +79,62 @@ export function packValue(value, type) {
     if (at < 0) throw new TypeError(`${describe(v)} is not one of ${names.join(", ")}`);
     nat(BigInt(at));
   };
+  // Write `v` of type `t`; gives its parts still to write, each [value, type], in order.
   const write = (v, t) => {
     switch (t.kind) {
-      case "nat": return nat(v);
+      case "nat":
+        nat(v);
+        return [];
       case "bool":
         if (typeof v !== "boolean") throw new TypeError(`not a truth value: ${describe(v)}`);
-        return position(layout.bool, String(v), v);
+        position(layout.bool, String(v), v);
+        return [];
       case "string":
         if (typeof v !== "string") throw new TypeError(`not a string: ${describe(v)}`);
-        return bytes(new TextEncoder().encode(v));
+        bytes(new TextEncoder().encode(v));
+        return [];
       case "bytes":
         if (!(v instanceof Uint8Array)) throw new TypeError(`not bytes: ${describe(v)}`);
-        return bytes(v);
+        bytes(v);
+        return [];
       case "list": {
         const all = items(v);
         nat(BigInt(all.length));
-        for (const item of all) write(item, t.element);
-        return;
+        return all.map((item) => [item, t.element]);
       }
       case "option":
         position(layout.option.map((c) => `${OPTION}.${c}`), v?.c, v);
-        for (const a of v.a) write(a, t.value);
-        return;
+        return v.a.map((a) => [a, t.value]);
       case "named": {
         const declared = declaredOf(t);
         if (declared.fields) {
           if (!v?.fields) throw new TypeError(`not a ${typeName(t)} record: ${describe(v)}`);
-          for (const [field, fieldType] of declared.fields) {
+          return declared.fields.map(([field, fieldType]) => {
             if (!(field in v.fields)) throw new TypeError(`a ${typeName(t)} record without ${field}`);
-            write(v.fields[field], fieldType);
-          }
-          return;
+            return [v.fields[field], fieldType];
+          });
         }
         const names = declared.constructors.map(([c]) => `${typeName(t)}.${c}`);
         position(names, v?.c, v);
         const [, fields] = declared.constructors[names.indexOf(v.c)];
         if (fields.length !== v.a.length) throw new TypeError(`${v.c} takes ${fields.length} fields, given ${v.a.length}`);
-        fields.forEach((f, i) => write(v.a[i], f));
-        return;
+        return fields.map((f, i) => [v.a[i], f]);
       }
     }
     throw new TypeError(`no packing of the type ${JSON.stringify(t)}`);
   };
-  write(value, type);
+  const stack = [[value, type]];
+  while (stack.length) {
+    const parts = write(...stack.pop());
+    for (let i = parts.length - 1; i >= 0; i--) stack.push(parts[i]);
+  }
   return Uint8Array.from(out);
 }
 
-/** The model-eval value of the layout's type `type` packed in all of `bytes`. */
+/**
+ * The model-eval value of the layout's type `type` packed in all of `bytes`. The bytes are read in order on a stack of
+ * the values still being read, so a value may nest to any depth.
+ */
 export function unpackValue(bytes, type) {
   let at = 0;
   const nat = () => {
@@ -143,35 +158,52 @@ export function unpackValue(bytes, type) {
     if (index >= BigInt(names.length)) throw new RangeError(`constructor position ${index} of ${names.length}`);
     return names[Number(index)];
   };
-  const read = (t) => {
+  // Begin reading a value of type `t`: gives `{ value }`, or `{ count, part, make }`: `count` parts (a BigInt), the
+  // type of part i, and the value made from the parts once they are read.
+  const begin = (t) => {
     switch (t.kind) {
-      case "nat": return nat();
-      case "bool": return choose(layout.bool) === "true";
-      case "string": return new TextDecoder("utf-8", { fatal: true }).decode(raw());
-      case "bytes": return raw();
-      case "list": {
-        const count = nat();
-        const out = [];
-        for (let i = 0n; i < count; i += 1n) out.push(read(t.element));
-        return list(out);
-      }
+      case "nat": return { value: nat() };
+      case "bool": return { value: choose(layout.bool) === "true" };
+      case "string": return { value: new TextDecoder("utf-8", { fatal: true }).decode(raw()) };
+      case "bytes": return { value: raw() };
+      case "list": return { count: nat(), part: () => t.element, make: list };
       case "option": {
         const c = choose(layout.option);
-        return ctor(`${OPTION}.${c}`, ...(c === layout.option[0] ? [] : [read(t.value)]));
+        const some = c !== layout.option[0];
+        return { count: some ? 1n : 0n, part: () => t.value, make: (a) => ctor(`${OPTION}.${c}`, ...a) };
       }
       case "named": {
         const declared = declaredOf(t);
-        if (declared.fields) return { fields: Object.fromEntries(declared.fields.map(([field, fieldType]) => [field, read(fieldType)])) };
+        if (declared.fields) {
+          const { fields } = declared;
+          return { count: BigInt(fields.length), part: (i) => fields[i][1], make: (a) => ({ fields: Object.fromEntries(fields.map(([field], i) => [field, a[i]])) }) };
+        }
         const c = choose(declared.constructors.map(([name]) => name));
         const [, fields] = declared.constructors.find(([name]) => name === c);
-        return ctor(`${typeName(t)}.${c}`, ...fields.map(read));
+        return { count: BigInt(fields.length), part: (i) => fields[i], make: (a) => ctor(`${typeName(t)}.${c}`, ...a) };
       }
     }
     throw new TypeError(`no unpacking of the type ${JSON.stringify(t)}`);
   };
-  const value = read(type);
-  if (at !== bytes.length) throw new RangeError(`${bytes.length - at} bytes follow the packed value`);
-  return value;
+  // The values being read, innermost last; the outermost reads the one value of `type`.
+  const reading = [{ count: 1n, part: () => type, make: ([v]) => v, parts: [] }];
+  for (;;) {
+    const top = reading[reading.length - 1];
+    if (BigInt(top.parts.length) < top.count) {
+      const started = begin(top.part(top.parts.length));
+      if ("value" in started) top.parts.push(started.value);
+      else reading.push({ ...started, parts: [] });
+      continue;
+    }
+    reading.pop();
+    const value = top.make(top.parts);
+    if (reading.length > 0) {
+      reading[reading.length - 1].parts.push(value);
+      continue;
+    }
+    if (at !== bytes.length) throw new RangeError(`${bytes.length - at} bytes follow the packed value`);
+    return value;
+  }
 }
 
 /** The packed request to run `rule` on `channels` (model-eval values: a Rule::Rule, a list of lists of Rule::Cell). */

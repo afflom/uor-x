@@ -418,6 +418,29 @@ for (const backend of backends)
     }
 console.log("ok the drive with an effect");
 
+// A rule nested deeper than any host stack: a compose chain DEEP rules long, nested to the left and to the right, of
+// `columns [0]` (the identity on one channel, which runs no block program, so the chain costs host steps only) around
+// one settle over a channel of lanes, some done. The chain gives what that one settle gives; the reference runs the
+// one settle (its model walks a rule on the host's stack, so it is not asked for the chain itself).
+const DEEP = 100000;
+const settleOnce = rule("settle", nat(0));
+const identity = rule("columns", nats([0]));
+const chains = [
+  ["to the left", (inner) => rule("compose", inner, identity)],
+  ["to the right", (inner) => rule("compose", identity, inner)],
+];
+const lanesToSettle = channels(list([state({ status: done(ctor("Rule::Outcome.raised", word(3))) }), state({ index: 1 }), ok(4), state({ index: 3, status: done(ctor("Rule::Outcome.ok", word(5))) })]));
+const settledOnce = reference ? shown(await reference.run(settleOnce, lanesToSettle)) : shown(await execute(backends[0], settleOnce, lanesToSettle));
+for (const [side, link] of chains) {
+  let chain = settleOnce;
+  for (let i = 1; i < DEEP; i += 1) chain = link(chain);
+  for (const backend of backends) {
+    const got = shown(await execute(backend, chain, lanesToSettle));
+    if (got !== settledOnce) fail(`a settle in ${DEEP} rules composed ${side} on ${backend.name}\n  got:      ${got}\n  expected: ${settledOnce}`);
+  }
+  console.log(`ok a settle in ${DEEP} rules composed ${side}`);
+}
+
 await closeBackends(backends);
 console.log(failures ? `${failures} failures` : `every run agrees${reference ? " with the reference" : ""} on ${backends.map((b) => b.name).join(", ")}`);
 process.exitCode = failures ? 1 : 0;

@@ -120,8 +120,28 @@ const merged = (channels, extra = {}) => ({
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The rule's constructors (Run::eval), each on host channels.
+//
+// A rule nests as deep as the program it came from, so its evaluation keeps its own stack: each constructor is an
+// async generator that yields the rule parts it needs evaluated ([rule, mask, channels]) and is resumed with their
+// channels, and `evaluate` drives the generators in one loop.
 
 async function evaluate(context, rule, mask, channels) {
+  const stack = [steps(context, rule, mask, channels)];
+  let given;
+  for (;;) {
+    const { value, done } = await stack[stack.length - 1].next(given);
+    if (!done) {
+      stack.push(steps(context, ...value));
+      given = undefined;
+      continue;
+    }
+    stack.pop();
+    if (stack.length === 0) return value;
+    given = value;
+  }
+}
+
+async function* steps(context, rule, mask, channels) {
   const a = rule.a;
   switch (ctorName(rule.c)) {
     case "columns":
@@ -140,24 +160,31 @@ async function evaluate(context, rule, mask, channels) {
       return [await scan(context, ctorName(a[0].c), a[1], column(channels, a[2]), mask)];
     case "treeFold":
       return [await treeFold(context, ctorName(a[0].c), a[1], column(channels, a[2]), mask)];
-    case "firstAdmit":
-      return [await firstAdmit(context, await evaluate(context, a[0], mask, channels), mask)];
+    case "firstAdmit": {
+      const verdicts = yield [a[0], mask, channels];
+      return [await firstAdmit(context, verdicts, mask)];
+    }
     case "compose": {
-      const middle = await evaluate(context, a[0], mask, channels);
+      const middle = yield [a[0], mask, channels];
       const count = laneCount(middle);
-      return evaluate(context, a[1], count === mask.length ? mask : allActive(count), middle);
+      return yield [a[1], count === mask.length ? mask : allActive(count), middle];
     }
     case "parallel": {
       const split = Number(a[0]);
       // Each side runs under the mask Run::maskFor gives its own channels.
       const sides = [channels.slice(0, split), channels.slice(split)];
       const masks = sides.map((side) => (laneCount(side) === mask.length ? mask : allActive(laneCount(side))));
-      return [...(await evaluate(context, a[1], masks[0], sides[0])), ...(await evaluate(context, a[2], masks[1], sides[1]))];
+      const left = yield [a[1], masks[0], sides[0]];
+      const right = yield [a[2], masks[1], sides[1]];
+      return [...left, ...right];
     }
-    case "product":
-      return [...(await evaluate(context, a[0], mask, channels)), ...(await evaluate(context, a[1], mask, channels))];
+    case "product": {
+      const left = yield [a[0], mask, channels];
+      const right = yield [a[1], mask, channels];
+      return [...left, ...right];
+    }
     case "coproduct":
-      return coproduct(context, column(channels, a[0]), a[1], a[2], mask, channels);
+      return yield* coproduct(context, column(channels, a[0]), a[1], a[2], mask, channels);
   }
   throw new Error(`not a Rule::Rule: ${rule.c}`);
 }
@@ -525,8 +552,9 @@ async function firstAdmit(context, verdicts, mask) {
   return { ...padChannel(1), columns, plain: false };
 }
 
-// Run::eval's coproduct: each arm masked by the tag, the outputs chosen lane by lane (Run::chooseChannels).
-async function coproduct(context, tags, leftRule, rightRule, mask, channels) {
+// Run::eval's coproduct: each arm masked by the tag, the outputs chosen lane by lane (Run::chooseChannels). The arms
+// are yielded to `evaluate`, as `steps` yields a rule's parts.
+async function* coproduct(context, tags, leftRule, rightRule, mask, channels) {
   const m = mask.length;
   const t = tags.length;
   let masks = [allActive(0), allActive(0)].map(() => ({ length: m, column: { type: FLAG, bytes: new Uint8Array(m) } }));
@@ -539,8 +567,8 @@ async function coproduct(context, tags, leftRule, rightRule, mask, channels) {
     const read = await p.run(context.backend, context.take);
     masks = kept.map((k, i) => ({ length: m, column: read(k) ?? masks[i].column }));
   }
-  const left = await evaluate(context, leftRule, masks[0], channels);
-  const right = await evaluate(context, rightRule, masks[1], channels);
+  const left = yield [leftRule, masks[0], channels];
+  const right = yield [rightRule, masks[1], channels];
   const out = [];
   for (let i = 0; i < Math.max(left.length, right.length); i += 1) {
     const l = resize(left[i] ?? padChannel(0), t);
