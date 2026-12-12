@@ -35,6 +35,9 @@ fn rust_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("rust/intake is in rust/").to_path_buf()
 }
 
+/// The local time zone cargo's runs are given (POSIX `TZ`: UTC, no offset), the one the width-1 run's request gives.
+const LOCAL_ZONE: &str = "UTC0";
+
 /// A test package: its workspace directory and the cargo package to test.
 struct Package {
     name: &'static str,
@@ -113,7 +116,7 @@ fn build(p: &Package, target: &Target, std_imports: bool) -> Built {
         match (target, message["profile"]["test"].as_bool()) {
             (Target::Tests, Some(true)) => runs.extend(run_tests(exe, &krate)),
             (Target::Binary(args), Some(false)) => {
-                let run = Command::new(exe).args(*args).output().expect("the binary runs");
+                let run = Command::new(exe).args(*args).env("TZ", LOCAL_ZONE).output().expect("the binary runs");
                 let status = run.status.code().map_or_else(|| "signalled".into(), |c| c.to_string());
                 runs.insert(format!("{krate}::main"), Run { outcome: status, stdout: run.stdout });
             }
@@ -142,6 +145,7 @@ fn run_tests(exe: &str, krate: &str) -> BTreeMap<String, Run> {
     let run = Command::new(exe)
         .args(["--format", "json", "-Z", "unstable-options", "--test-threads", "1"])
         .env("RUSTC_BOOTSTRAP", "1")
+        .env("TZ", LOCAL_ZONE)
         .output()
         .expect("the test executable runs");
     let mut runs: BTreeMap<String, Run> = BTreeMap::new();
@@ -220,13 +224,15 @@ fn plans(p: &Package, built: &Built) {
     }
 }
 
-/// The request every width-1 run is given (C10): the program's arguments, a clock and a seed. A test's output must
-/// not depend on them, so any fixed request is as good as another.
+/// The request every width-1 run is given (C10): the program's arguments, a clock, the local time zone and a seed. A
+/// test's output must not depend on the clock or the seed, so any fixed values are as good as others; the time zone
+/// is UTC, as cargo's runs are given it ([`LOCAL_ZONE`]).
 fn request(args: &[&str]) -> Json {
     serde_json::json!({
         "args": args,
         "env": [],
         "clock": { "realtime": "0", "monotonic": "0" },
+        "utc_offset": 0,
         "seed": "",
     })
 }

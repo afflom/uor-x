@@ -8,7 +8,8 @@
 // checkout's. One lane runs per entry point: its channel-0 cell is the entry's index, which the kernel's entry block
 // switches on. The host drive is lanes/INTERFACE.md's (reference.mjs `drive`), and a waiting lane is answered by the
 // host's imports (imports.mjs, C10) from REQUEST: `args` and `env` (strings), `stdin` (a string), `clock`
-// ({ realtime, monotonic }, nanoseconds as decimal strings) and `seed` (a string).
+// ({ realtime, monotonic }, nanoseconds as decimal strings), `utc_offset` (the local time zone, seconds east of UTC)
+// and `seed` (a string).
 //
 // Prints one JSON object: { entries: [{ name, should_panic, outcome: "ok" | "raised" | "faulted", detail, stdout,
 // stderr (byte arrays), ended (how the host ended the lane, or null) }] }.
@@ -32,6 +33,7 @@ const request = {
   stdin: text.encode(given.stdin ?? ""),
   clock: Object.fromEntries(Object.entries(given.clock ?? {}).map(([k, v]) => [k, BigInt(v)])),
   seed: text.encode(given.seed ?? ""),
+  utcOffset: given.utc_offset ?? 0,
 };
 const host = openImports(lowered.host, kernel, request);
 const reference = await openReference({ verdant: false });

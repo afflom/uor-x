@@ -10,7 +10,8 @@
 // the operations), `kernel` its kernel (as a model-eval value, for the statics an argument may point into).
 //
 // The request: `args` (the program's arguments, its name first), `env` (`NAME=value` strings), `stdin` (bytes),
-// `clock` ({ realtime, monotonic }: nanoseconds each clock reads), `seed` (bytes: the randomness `getrandom` answers is
+// `clock` ({ realtime, monotonic }: nanoseconds each clock reads), `utcOffset` (the local time zone: seconds east of
+// UTC, 0 by default), `seed` (bytes: the randomness `getrandom` answers is
 // BLAKE3's extended output of the seed, read in order). Every answer is a function of the request and of the lane's own
 // state, so every width gets the same answers.
 //
@@ -40,6 +41,62 @@ function bytesOf(n, count) {
   return out;
 }
 
+// ---- the civil calendar (proleptic Gregorian), for local time ----
+
+const SECONDS_PER_MINUTE = 60n;
+const MINUTES_PER_HOUR = 60n;
+const SECONDS_PER_HOUR = SECONDS_PER_MINUTE * MINUTES_PER_HOUR;
+const HOURS_PER_DAY = 24n;
+const SECONDS_PER_DAY = SECONDS_PER_HOUR * HOURS_PER_DAY;
+const DAYS_PER_WEEK = 7n;
+/** The weekday of 1 January 1970 (Sunday is 0): a Thursday. */
+const EPOCH_WEEKDAY = 4n;
+/** `struct tm`'s years count from 1900 (C's `tm_year`). */
+const TM_YEAR_BASE = 1900n;
+/** A Gregorian era: 400 years, 146097 days, after which the calendar repeats. */
+const YEARS_PER_ERA = 400n;
+const DAYS_PER_ERA = 146097n;
+/** Days in a common year, and in the four-, hundred- and four-hundred-year cycles less one day (the leap rules). */
+const DAYS_PER_YEAR = 365n;
+const LEAP_EVERY = 4n;
+const CENTURY = 100n;
+/** The calendar counted from 1 March (so a leap day ends a year): days from 0000-03-01 to 1970-01-01. */
+const MARCH_EPOCH_DAYS = 719468n;
+/** Days from 1 March to 1 January, and from 1 January to 1 March in a common year. */
+const MARCH_TO_JANUARY = 306n;
+const JANUARY_TO_MARCH = 59n;
+/** Months from March: their lengths (31, 30, 31, 30, 31 repeating) give a month as (5 * day + 2) / 153. */
+const MONTH_SPAN_DAYS = 153n;
+const MONTH_SPAN_MONTHS = 5n;
+/** The rounding that places each month's first day in that formula. */
+const MONTH_ROUNDING = 2n;
+const MONTHS_FROM_MARCH = 10n;
+const MONTHS_PER_YEAR = 12n;
+const MARCH = 3n;
+
+const floorDiv = (a, b) => (a >= 0n ? a / b : -((-a + b - 1n) / b));
+const leap = (y) => (y % LEAP_EVERY === 0n && y % CENTURY !== 0n) || y % (CENTURY * LEAP_EVERY) === 0n;
+
+/** The civil date and time of `seconds` after the epoch (H. Hinnant's days-from-civil, inverted). */
+function civil(seconds) {
+  const days = floorDiv(seconds, SECONDS_PER_DAY);
+  const second = seconds - days * SECONDS_PER_DAY;
+  const z = days + MARCH_EPOCH_DAYS;
+  const era = floorDiv(z, DAYS_PER_ERA);
+  const dayOfEra = z - era * DAYS_PER_ERA;
+  const fourYears = DAYS_PER_YEAR * LEAP_EVERY;
+  const centuryDays = DAYS_PER_YEAR * CENTURY + CENTURY / LEAP_EVERY - 1n;
+  const yearOfEra = (dayOfEra - dayOfEra / fourYears + dayOfEra / centuryDays - dayOfEra / (DAYS_PER_ERA - 1n)) / DAYS_PER_YEAR;
+  const dayOfYear = dayOfEra - (DAYS_PER_YEAR * yearOfEra + yearOfEra / LEAP_EVERY - yearOfEra / CENTURY);
+  const monthFromMarch = (MONTH_SPAN_MONTHS * dayOfYear + MONTH_ROUNDING) / MONTH_SPAN_DAYS;
+  const day = dayOfYear - (MONTH_SPAN_DAYS * monthFromMarch + MONTH_ROUNDING) / MONTH_SPAN_MONTHS + 1n;
+  const month = monthFromMarch < MONTHS_FROM_MARCH ? monthFromMarch + MARCH : monthFromMarch + MARCH - MONTHS_PER_YEAR;
+  const year = yearOfEra + era * YEARS_PER_ERA + (month < MARCH ? 1n : 0n);
+  const yearDay = month < MARCH ? dayOfYear - MARCH_TO_JANUARY : dayOfYear + JANUARY_TO_MARCH + (leap(year) ? 1n : 0n);
+  const weekday = ((days + EPOCH_WEEKDAY) % DAYS_PER_WEEK + DAYS_PER_WEEK) % DAYS_PER_WEEK;
+  return { year, month, day, weekday, yearDay, second };
+}
+
 /** The answerers over a lowered package's `host` description, `kernel` and a request. */
 export function openImports(host, kernel, request = {}) {
   const { imports, types, operations } = host;
@@ -55,6 +112,7 @@ export function openImports(host, kernel, request = {}) {
   const stdin = request.stdin ?? new Uint8Array();
   const clock = { realtime: 0n, monotonic: 0n, ...(request.clock ?? {}) };
   const seed = request.seed ?? new Uint8Array();
+  const utcOffset = BigInt(request.utcOffset ?? 0);
   const lanes = new Map();
   const state = (index) => {
     if (!lanes.has(index)) {
@@ -212,6 +270,36 @@ export function openImports(host, kernel, request = {}) {
       const bytes = random(s, Number(length.a[0]));
       return writes(s, [bytes], result("getrandom", bytes.length));
     },
+    // A system call by number: `getrandom` (its arguments after the number are getrandom's), and `futex`, which a
+    // lane, one thread, never waits on (a wait returns at once, a wake wakes nobody).
+    syscall(s, lane, [number, , length]) {
+      const n = integer("syscall", 0, number);
+      if (n === constant("SYS_getrandom")) {
+        const bytes = random(s, Number(length.a[0]));
+        return writes(s, [bytes], result("syscall", bytes.length));
+      }
+      if (n === constant("SYS_futex")) return writes(s, [], result("syscall", 0n));
+      return refuse(s, "syscall", `system call ${n}: the host has no answer for it`);
+    },
+    localtime_r(s, lane, [time, out]) {
+      const t = type(pointee("localtime_r", 0));
+      const seconds = BigInt.asIntN(Number(t.size) * Number(BYTE_BITS), littleEndian(read(lane, time, t.size))) + utcOffset;
+      const { year, month, day, weekday, yearDay, second } = civil(seconds);
+      const tm = structure(pointee("localtime_r", 1), {
+        tm_sec: second % SECONDS_PER_MINUTE,
+        tm_min: (second / SECONDS_PER_MINUTE) % MINUTES_PER_HOUR,
+        tm_hour: second / SECONDS_PER_HOUR,
+        tm_mday: day,
+        tm_mon: month - 1n,
+        tm_year: year - TM_YEAR_BASE,
+        tm_wday: weekday,
+        tm_yday: yearDay,
+        tm_isdst: 0n,
+        tm_gmtoff: utcOffset,
+      });
+      // `tm_zone` is left null: the request names the zone by its offset alone.
+      return writes(s, [tm], out);
+    },
     poll(s, lane, [fds, count]) {
       // Every descriptor the request gives is open and has no event pending: each `revents` is zero.
       const pollfd = pointee("poll", 0);
@@ -223,8 +311,8 @@ export function openImports(host, kernel, request = {}) {
     },
     // A lane receives no signals: every disposition is the default, and no alternate stack is set.
     signal: () => result("signal", constant("SIG_DFL")),
-    sigaction: () => ({ regions: [structure(pointee("sigaction", 2), {})], value: result("sigaction", 0n) }),
-    sigaltstack: () => ({ regions: [structure(pointee("sigaltstack", 1), { ss_flags: constant("SS_DISABLE") })], value: result("sigaltstack", 0n) }),
+    sigaction: (s) => writes(s, [structure(pointee("sigaction", 2), {})], result("sigaction", 0n)),
+    sigaltstack: (s) => writes(s, [structure(pointee("sigaltstack", 1), { ss_flags: constant("SS_DISABLE") })], result("sigaltstack", 0n)),
     sysconf(s, lane, [name]) {
       const n = integer("sysconf", 0, name);
       // A lane is one processor; its page is the lane machine's (rust/intake/src/imports.rs PAGE). Any other limit is
@@ -277,9 +365,8 @@ export function openImports(host, kernel, request = {}) {
     if (effect?.End === "Abort") return end(s, { abort: operation });
     const answerer = effect?.Host && answers[operation];
     if (!answerer) return refuse(s, operation, "the host has no answerer for it");
-    const reply = answerer(s, lane, values, index);
-    if (reply?.regions) return writes(s, reply.regions, reply.value);
-    return reply;
+    s.pending = [];
+    return answerer(s, lane, values, index);
   }
 
   function report(index) {

@@ -396,8 +396,8 @@ pub fn call(b: &mut Builder, k: usize, args: &[Operand], result: Reg) {
             let answer = b.effect(&import.symbol, args.to_vec());
             b.set(result, answer);
             for (index, Region { pointer, count }) in writes.into_iter().enumerate() {
-                let elem = pointee(b.p, inputs[pointer]);
-                let size = b.p.types.size(elem);
+                // A region behind a variadic argument (`syscall`'s) is counted in bytes.
+                let size = inputs.get(pointer).map_or(1, |&t| b.p.types.size(pointee(b.p, t)));
                 let (total, chunk) = match count {
                     Count::One => (word(size), size),
                     Count::Argument(n) => (b.binary(Op2::Mul, usize, arg(n), word(size)), b.word_bytes()),
@@ -418,8 +418,7 @@ pub fn call(b: &mut Builder, k: usize, args: &[Operand], result: Reg) {
         }
         Effect::End(_) | Effect::Refused => {
             // The host never resumes the lane: it waits on the import for good, and the host reads the outcome.
-            let r = b.effect(&import.symbol, args.to_vec());
-            let _ = r;
+            b.effect(&import.symbol, args.to_vec());
             b.finish(Term::Unreachable);
             let dead = b.p.reserve();
             b.start(dead);

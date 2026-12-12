@@ -168,6 +168,10 @@ pub fn effect(symbol: &str, name: &str, rust_abi: bool) -> Effect {
         "read" => Effect::Host { writes: vec![Region { pointer: 1, count: Count::Returned }] },
         "clock_gettime" => Effect::Host { writes: vec![ONE_AT(1)] },
         "getrandom" => Effect::Host { writes: vec![Region { pointer: 0, count: Count::Returned }] },
+        // A system call by number: `getrandom`'s fills the buffer at its first argument; `futex`'s writes nothing.
+        "syscall" => Effect::Host { writes: vec![Region { pointer: 1, count: Count::Returned }] },
+        // The local time zone is the request's.
+        "localtime_r" => Effect::Host { writes: vec![ONE_AT(1)] },
         // What `std`'s start (`lang_start`'s `init`) asks of the platform, and its cleanup.
         "poll" => Effect::Host { writes: vec![Region { pointer: 0, count: Count::Argument(1) }] },
         "signal" | "sysconf" | "getauxval" | "mprotect" | "pthread_self" | "pthread_getattr_np" | "gettid"
@@ -206,6 +210,8 @@ pub const CONSTANTS: &[&str] = &[
     "CLOCK_REALTIME",
     "CLOCK_MONOTONIC",
     "ENOSYS",
+    "SYS_getrandom",
+    "SYS_futex",
     "STDIN_FILENO",
     "STDOUT_FILENO",
     "STDERR_FILENO",

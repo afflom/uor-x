@@ -9,9 +9,9 @@ Every foreign item the standard library reaches on `x86_64-unknown-linux-gnu`, e
 | How | Items |
 |---|---:|
 | ends | 4 |
-| host | 18 |
+| host | 19 |
 | lane | 18 |
-| refused | 186 |
+| refused | 185 |
 | static | 11 |
 | **total** | **237** |
 
@@ -237,7 +237,7 @@ Every foreign item the standard library reaches on `x86_64-unknown-linux-gnu`, e
 | `strlen` | fn `std::ffi::CString::from_raw::strlen` | C | `unsafe extern "C" fn(*const i8) -> usize` | alloc::ffi, core::ffi | lane: StringLength |
 | `strnlen` | fn `libc::unix::strnlen` | C | `unsafe extern "C" fn(*const i8, usize) -> usize` | std::sys::net | refused |
 | `symlink` | fn `libc::unix::symlink` | C | `unsafe extern "C" fn(*const i8, *const i8) -> i32` | std::sys::fs | refused |
-| `syscall` | fn `libc::unix::linux_like::linux::syscall` | C | `unsafe extern "C" fn(i64, ...) -> i64` | std::sys::fs, std::sys::io, std::sys::pal, std::sys::process, std::sys::random, std::sys::thread | refused |
+| `syscall` | fn `libc::unix::linux_like::linux::syscall` | C | `unsafe extern "C" fn(i64, ...) -> i64` | std::sys::fs, std::sys::io, std::sys::pal, std::sys::process, std::sys::random, std::sys::thread | host, writes arg1[..returned] |
 | `sysconf` | fn `libc::unix::sysconf` | C | `unsafe extern "C" fn(i32) -> i64` | std::sys::net, std::sys::pal, std::sys::paths, std::sys::thread | host |
 | `tan` | fn `std::sys::cmath::tan` | C | `extern "C" fn(f64) -> f64` | std::f64, std::sys::cmath | refused |
 | `tanf` | fn `std::sys::cmath::tanf` | C | `extern "C" fn(f32) -> f32` | std::f16, std::f32, std::sys::cmath | refused |

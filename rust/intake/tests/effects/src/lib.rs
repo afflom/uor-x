@@ -5,13 +5,29 @@
 extern crate alloc;
 
 use core::alloc::Layout;
-use core::ffi::{c_char, c_int, c_void};
+use core::ffi::{c_char, c_int, c_long, c_void};
 
 /// libc's `struct timespec` on the target (seconds and nanoseconds).
 #[repr(C)]
 pub struct Timespec {
     pub tv_sec: i64,
     pub tv_nsec: i64,
+}
+
+/// libc's `struct tm` on the target: a broken-down time.
+#[repr(C)]
+pub struct Tm {
+    pub tm_sec: c_int,
+    pub tm_min: c_int,
+    pub tm_hour: c_int,
+    pub tm_mday: c_int,
+    pub tm_mon: c_int,
+    pub tm_year: c_int,
+    pub tm_wday: c_int,
+    pub tm_yday: c_int,
+    pub tm_isdst: c_int,
+    pub tm_gmtoff: c_long,
+    pub tm_zone: *const c_char,
 }
 
 extern "C" {
@@ -26,12 +42,17 @@ extern "C" {
     fn strlen(s: *const c_char) -> usize;
     fn memcpy(dst: *mut c_void, src: *const c_void, count: usize) -> *mut c_void;
     fn __errno_location() -> *mut c_int;
+    fn localtime_r(time: *const i64, out: *mut Tm) -> *mut Tm;
+    fn syscall(number: c_long, ...) -> c_long;
 }
 
 /// libc's file descriptor for standard output.
 pub const STDOUT: c_int = 1;
 /// libc's monotonic clock (`CLOCK_MONOTONIC`).
 pub const MONOTONIC: c_int = 1;
+
+/// The system call number of `getrandom` (x86_64 Linux's `SYS_getrandom`).
+pub const SYS_GETRANDOM: c_long = 318;
 
 /// Panics (an `Assert` on division by zero) unless `ok`.
 pub fn check(ok: bool) {
@@ -85,6 +106,36 @@ pub fn monotonic() -> bool {
 pub fn random() -> bool {
     let mut bytes = [0u8; 20];
     unsafe { getrandom(bytes.as_mut_ptr().cast(), bytes.len(), 0) == bytes.len() as isize }
+}
+
+/// `getrandom` through `syscall`, by its number, fills a whole buffer.
+pub fn random_by_number() -> bool {
+    let mut bytes = [0u8; 12];
+    unsafe { syscall(SYS_GETRANDOM, bytes.as_mut_ptr(), bytes.len(), 0) == bytes.len() as c_long }
+}
+
+/// 1,700,000,000 seconds after the epoch in the local time zone, which the run gives as UTC (cargo's run under
+/// `TZ=UTC0`, the lanes' from the request's offset of zero): 22:13:20 on Tuesday 14 November 2023.
+pub fn local_time() -> bool {
+    let time: i64 = 1_700_000_000;
+    let mut tm = Tm {
+        tm_sec: -1,
+        tm_min: -1,
+        tm_hour: -1,
+        tm_mday: -1,
+        tm_mon: -1,
+        tm_year: -1,
+        tm_wday: -1,
+        tm_yday: -1,
+        tm_isdst: -1,
+        tm_gmtoff: -1,
+        tm_zone: core::ptr::null(),
+    };
+    let back = unsafe { localtime_r(&time, &mut tm) };
+    let clock = tm.tm_hour == 22 && tm.tm_min == 13 && tm.tm_sec == 20;
+    let date = tm.tm_year == 2023 - 1900 && tm.tm_mon == 10 && tm.tm_mday == 14;
+    let week = tm.tm_wday == 2 && tm.tm_yday == 317;
+    back == &mut tm as *mut Tm && clock && date && week && tm.tm_isdst == 0 && tm.tm_gmtoff == 0
 }
 
 /// `strlen`, `memcpy` and the errno cell.
@@ -152,6 +203,16 @@ mod tests {
     #[test]
     fn randomness_fills() {
         check(random());
+    }
+
+    #[test]
+    fn randomness_by_number() {
+        check(random_by_number());
+    }
+
+    #[test]
+    fn local_time_is_the_requests() {
+        check(local_time());
     }
 
     #[test]
