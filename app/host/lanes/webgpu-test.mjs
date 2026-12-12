@@ -7,12 +7,10 @@
 // The oracle below transcribes the authority, lanes/src/Ops.lex.tex with core/src/Bits.lex.tex and
 // core/src/Float.lex.tex, definition by definition into BigInt arithmetic on natural numbers (subtraction stops at 0,
 // as Nat's does). It shares no code with wgsl.mjs. For binary32 and binary64 its float functions are themselves checked
-// against the platform's IEEE arithmetic (Math.fround and doubles) before anything runs. One deliberate difference
-// from the model, which the backend shares: swapBytes on a width that is not whole bytes is cut back to the type's
-// bits (the model leaves the reversed bytes' high bits in the word).
+// against the platform's IEEE arithmetic (Math.fround and doubles) before anything runs.
 import assert from "node:assert/strict";
 import { guard, openWebGpu } from "./webgpu.mjs";
-import { checkRule, columnBytes, columnValues, elementBits, leftSplit, typeOf, OP1, OP2, TRUTHS } from "./rule.mjs";
+import { BITS_PER_BYTE, checkRule, columnBytes, columnValues, elementBits, elementBytes, leftSplit, typeOf, OP1, OP2, TRUTHS } from "./rule.mjs";
 
 const TAKES = [1, 2, 3, 7, 64, 1000, null];
 
@@ -79,7 +77,7 @@ function intUnary(op, bits, s, x) {
     case "leadingZeros": return countLeading(bits, x);
     case "trailingZeros": return countTrailing(bits, x);
     // The one difference from the model: cut back to the type's bits.
-    case "swapBytes": return wrapBits(bits, reverseBytes(bytesFor(bits), x));
+    case "swapBytes": return reverseBytes(bytesFor(bits), x);
     case "reverseBits": return reverseLow(bits, x);
     default: return x;
   }
@@ -380,7 +378,7 @@ const oracle = {
       };
       columns.set(s.column, kind === "reduce" ? [n === 0 ? 0n : tree(0, n)] : values.map((_, i) => tree(0, i + 1)));
     }
-    return new Map(rule.outputs.map((c) => [c, columnBytes(types.get(c), columns.get(c))]));
+    return new Map(rule.outputs.map((c) => [c, elementBytesOf(types.get(c), columns.get(c))]));
   },
 };
 
@@ -450,6 +448,19 @@ function ruleOf(inputs, body) {
   const rule = { inputs: inputs.map(([column, type]) => ({ column, type })), outputs: body.map((s) => Object.values(s)[0].column), body };
   checkRule(rule);
   return rule;
+}
+// A column's values as its elements' bytes, every byte kept: a swapBytes word passes its type's bits when the width is
+// not whole bytes (columnBytes would cut it back).
+function elementBytesOf(type, values) {
+  const size = elementBytes(type);
+  const out = new Uint8Array(values.length * size);
+  const byte = BigInt(BITS_PER_BYTE);
+  const byteMask = (1n << byte) - 1n;
+  values.forEach((value, i) => {
+    let v = BigInt(value);
+    for (let b = 0; b < size; b++, v >>= byte) out[i * size + b] = Number(v & byteMask);
+  });
+  return out;
 }
 const operandsOf = (rule, values) => new Map(rule.inputs.map(({ column, type }) => [column, columnBytes(type, values[column])]));
 // Every op of the language read on type t: each Op1 but the conversions, each Op2, fma and select.
@@ -634,7 +645,7 @@ for (const [t, ops] of [
     { p: 8n, q: 8n, mulOv: 1n, icmp: 0n, addOv: 0n, ipow: 0n },
     { p: 3n, q: 5n, ipow: w7(243n) },
   ];
-  const twelve = [{ g: 0xabcn, swap: 0xc0an, rev: 0x3d5n }, { g: 1n, swap: 0x100n, rev: 0x800n }];
+  const twelve = [{ g: 0xabcn, swap: 0xbc0an, rev: 0x3d5n }, { g: 1n, swap: 0x100n, rev: 0x800n }];
   const d = (x) => f64.toBits(x);
   const doubles = [
     { d: d(0.1), e: d(0.2), c: 0n, dsum: 0x3fd3333333333334n },
@@ -686,7 +697,7 @@ try {
         const types = checkRule(c.rule);
         for (const [column, want] of Object.entries(c.expect)) {
           const got = columnValues(types.get(column), first.get(column));
-          want.forEach((w, k) => w !== undefined && assert.equal(got[k], w & allOnes(N(elementBits(types.get(column)))), `${column}[${k}] is 0x${got[k].toString(16)}, not 0x${w.toString(16)}`));
+          want.forEach((w, k) => w !== undefined && assert.equal(got[k], w & allOnes(N(elementBytes(types.get(column)) * BITS_PER_BYTE)), `${column}[${k}] is 0x${got[k].toString(16)}, not 0x${w.toString(16)}`));
         }
       }
       console.log(`ok   ${c.label}: ${c.rule.outputs.length} columns, takes ${c.takes.map((t) => t ?? "device").join(" ")} agree with the oracle and each other (${Date.now() - t0} ms)`);

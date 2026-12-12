@@ -435,15 +435,15 @@ function intUnary(m, op, type) {
     popcount: () => (L.popcount(), `return ${T.count(`popcount_w${w}(a)`)};`),
     leadingZeros: () => (L.msb(), `return ${T.count(`u32(${i(bits - 1)} - msb_w${w}(a))`)};`),
     trailingZeros: () => (L.lsb(), `let n = lsb_w${w}(a); if (n < 0i) { return ${T.count(u(bits))}; } return ${T.count("u32(n)")};`),
-    // The ceil(bits/8) bytes in reverse order, cut back to the type's bits.
+    // The ceil(bits/8) bytes in reverse order, every one kept: on a width that is not whole bytes the result passes the
+    // type's bits (Ops::wordUnary's reverseBytes (bytesFor bits) x 0).
     swapBytes: () =>
-      (T.canon(),
       `var r: ${A};
   for (var k = 0u; k < ${u(bytes)}; k++) {
     let byte = (a[k / WORD_BYTES] >> ((k % WORD_BYTES) * BYTE_BITS)) & BYTE_MASK; let j = ${u(bytes - 1)} - k;
     r[j / WORD_BYTES] = r[j / WORD_BYTES] | (byte << ((j % WORD_BYTES) * BYTE_BITS));
   }
-  return canon_${k}(r);`),
+  return r;`,
     reverseBits: () => (L.bit(), L.setBit(), `var r: ${A}; for (var k = 0u; k < ${u(bits)}; k++) { if (bit_w${w}(a, k) == 1u) { r = setbit_w${w}(r, ${u(bits - 1)} - k); } } return r;`),
     // On an integer these are the value itself.
     sqrt: () => "return a;",
