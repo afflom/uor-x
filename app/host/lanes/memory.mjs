@@ -180,11 +180,35 @@ export class Memory {
     this.slots = layout.slots;
     this.capacity = layout.capacity;
     this.lane = laneIndex(n);
-    this.table = new Map(TABLE_FIELDS.map((f) => [f, layout.table.get(f) ? p.input(layout.table.get(f), n * this.slots) : ZERO]));
-    this.arena = new Map(BYTE_FIELDS.map((f) => [f, layout.arena.get(f) ? p.input(layout.arena.get(f), n * this.capacity) : ZERO]));
+    // The tables and arenas are a program's inputs once read (a program that never reads the memory has none of them).
     const input = (columns, f, length) => (columns.get(f) && length > 0 ? p.input(columns.get(f), length) : ZERO);
-    this.staticTable = new Map(["base", "size", "start"].map((f) => [f, input(statics.table, f, statics.length.table)]));
-    this.staticArena = new Map(BYTE_FIELDS.map((f) => [f, input(statics.arena, f, statics.length.arena)]));
+    this.made = {};
+    this.parts = {
+      table: () => new Map(TABLE_FIELDS.map((f) => [f, layout.table.get(f) ? p.input(layout.table.get(f), n * this.slots) : ZERO])),
+      arena: () => new Map(BYTE_FIELDS.map((f) => [f, layout.arena.get(f) ? p.input(layout.arena.get(f), n * this.capacity) : ZERO])),
+      staticTable: () => new Map(["base", "size", "start"].map((f) => [f, input(statics.table, f, statics.length.table)])),
+      staticArena: () => new Map(BYTE_FIELDS.map((f) => [f, input(statics.arena, f, statics.length.arena)])),
+    };
+  }
+  part(name) {
+    this.made[name] ??= this.parts[name]();
+    return this.made[name];
+  }
+  get table() {
+    return this.part("table");
+  }
+  get arena() {
+    return this.part("arena");
+  }
+  get staticTable() {
+    return this.part("staticTable");
+  }
+  get staticArena() {
+    return this.part("staticArena");
+  }
+  /** Whether the program reads (or writes) the lanes' tables or arenas. */
+  get used() {
+    return this.made.table !== undefined || this.made.arena !== undefined;
   }
   get staticCount() {
     return num(this.statics.count);

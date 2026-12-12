@@ -1,4 +1,4 @@
-// Block programs from lane rules: the cells of a channel as columns, and a kernel's sweep as one block program.
+// Block programs from lane rules: the cells of a channel as columns, and a kernel's sweep as programs per function.
 //
 // The rule language (lanes/src, UorXLanes) works on channels of cells; the backends run block programs (rule.mjs) over
 // columns of words. This file is the bridge execute.mjs builds on:
@@ -7,7 +7,8 @@
 //     whose condition is known before it runs;
 //   * `Program`, a builder of one block program with its operand columns, its lengths and its outputs;
 //   * cell algebra in a program: read, gather, select, pad, and the tree's combine (Run::combineCells);
-//   * `compileSweep`, one masked sweep of a kernel (Run::sweepAll with finishAll) as straight-line selects.
+//   * `compileBlocks` and `compileStack`, a masked sweep of a kernel (Run::sweepAll with finishAll) as straight-line
+//     selects: a program for each function's blocks, then one for the stacks.
 // Nothing here runs anything: execute.mjs owns channels on the host and drives the backends.
 import { BYTE, Memory, placeStatics, wordFromBytes } from "./memory.mjs";
 import { BITS_PER_BYTE, elementBits, elementBytes } from "./rule.mjs";
@@ -360,11 +361,11 @@ const linkBlocks = (blocks, base, entryOf) =>
  * does (each function's blocks after the ones before it); `entry` is Run::entryBlock and `top` is Lane::topOf the placed
  * statics (a new lane's top). Switch arms and dispatch callees come out as arrays.
  *
- * `blocks` is indexed by global block number; `total` is Run::linkedCount, `loaded` the ranges [first, end) of blocks
- * present, and `complete` says every block is. A kernel given as an opened stored kernel (kernel-store.mjs openKernel)
- * is read lazily (openStored below); a model-eval kernel is read whole. The reading is kept with the kernel (one per
- * kernel value or opened stored kernel), and the executor keeps there what shape its sweeps have used (`sweeps`), so
- * later runs of the kernel start from it.
+ * `blocks` is indexed by global block number; `total` is Run::linkedCount, `loaded` the ranges [first, end) of the
+ * functions present (each one's blocks), and `complete` says every block is. A kernel given as an opened stored kernel
+ * (kernel-store.mjs openKernel) is read lazily (openStored below); a model-eval kernel is read whole. The reading is
+ * kept with the kernel (one per kernel value or opened stored kernel), and the executor keeps there what shape its
+ * sweeps have used (`sweeps`), so later runs of the kernel start from it.
  */
 export async function readKernel(kernel) {
   if (typeof kernel.function === "function") return storedKernel(kernel);
@@ -385,7 +386,8 @@ function linkKernel(kernel) {
   const blocks = functions.flatMap((list, f) => linkBlocks(list, starts[f], entryOf));
   // Lane::placeStatics from the first address; a new lane's top is past them.
   const statics = placeStatics(listItems(kernel.fields.statics ?? { c: "List.nil", a: [] }));
-  return { blocks, entry: entryOf(kernel.fields.entry), statics, top: statics.top, total, loaded: [[0n, total]], complete: true };
+  const loaded = functions.map((list, f) => [starts[f], starts[f] + BigInt(list.length)]).filter(([first, end]) => end > first);
+  return { blocks, entry: entryOf(kernel.fields.entry), statics, top: statics.top, total, loaded, complete: true };
 }
 
 // The lazy reading of each opened stored kernel (a promise of it), kept for as long as the opened kernel is, so a
@@ -752,35 +754,61 @@ export function laneEditor(p, lanes, { length, registers, frames }) {
 // ---------------------------------------------------------------------------------------------------------------------
 // A kernel's sweep.
 
+// Run::sweepAll applies block b's statements and terminator to the lanes that were at b when the sweep began, in block
+// order, then Run::finishAll changes the stacks once (a lane calls, returns or unwinds at most once a sweep) and faults a
+// lane at no block. Each lane's updates read and write only that lane, so the blocks of one function make a program of
+// their own (compileBlocks) over the lanes that began the sweep in that function, run in any order with the others; its
+// calls, returns and unwinds are left in the lane as requests, and the stack program (compileStack) applies them, and
+// the noBlock fault, after the last of them. A sweep runs the programs of the functions some lane is in, and the stack
+// program when a lane made a request or stands at no block.
+
+// A request's fields: a call's terms, the callee's registers as its arguments, a return's value, an unwind's value.
+export const CALL_FIELDS = Object.freeze(["entry", "count", "result", "next", "unwind", "cleanup"]);
+export const callField = (name) => `call.${name}`;
+export const CALL_ON = callField("on");
+export const LEAVE = "leave";
+export const UNWINDING = "unwinding";
+export const requestOn = (request) => `${request}.on`;
+export const requestSlot = (request) => `${request}.${request === LEAVE ? VALUE_SLOT : RAISING_SLOT}`;
+
+/** A cell whose fields read `columns` (each a host column of `length` elements) as a program input once a field is read. */
+export class InputCell extends Map {
+  constructor(p, columns, length) {
+    super();
+    Object.assign(this, { p, columns, length });
+  }
+  get(name) {
+    if (!super.has(name) && this.columns.has(name)) super.set(name, this.p.input(this.columns.get(name), this.length));
+    return super.get(name);
+  }
+  has(name) {
+    return super.has(name) || this.columns.has(name);
+  }
+}
+
 /**
- * One sweep of the kernel over the lanes of `cell` (Run::sweepAll then Run::finishAll at any width): every lane that
- * is active (`active`), is a lane and is running is at block `at` when the sweep begins; block b's statements and
- * terminator apply, under that mask, to the lanes that were at b, in block order, each update a select. A lane whose
- * block is past the last faults noBlock. Gives the new cell, the flag "this lane is still running" and `unloaded`, a
- * lane's block plus one where it stands at a block of a stored kernel not loaded yet (else 0).
+ * The blocks [first, end) of one function over the lanes of `cell` (an InputCell: only the fields its blocks read are
+ * the program's inputs, and only those they write its outputs): every lane that is active (`active`), is a lane, is
+ * running and began the sweep (`at`, its block then) in the function runs its block; a call, return or unwind is left as
+ * a request (CALL_FIELDS, LEAVE, UNWINDING) for compileStack. Gives the new cell and the memory's tables if a block reads
+ * or writes lane memory.
  *
- * `context`: { length, channels (the rule's host channels, for pick), registers, frames (the stack levels laid out:
- * more than any lane's depth can reach in the sweep), operationIndex(name), memoryFree (no statics and no lane memory:
- * a pointer's address is then the fault noAllocation) }.
+ * `context`: { length, range: [first, end), at (a term), channels (the rule's host channels, for pick), registers,
+ * operationIndex(name), memory ({ layout, statics }, when the lanes have memory) }.
  */
-export function compileSweep(p, k, cell, active, context) {
-  const { length } = context;
-  const lanes = new Map(cell);
-  const { get, put, faultIf, finishIf, writeIf, enterIf, leaveIf, unwindIf } = laneEditor(p, lanes, context);
+export function compileBlocks(p, k, cell, active, context) {
+  const { length, at } = context;
+  const [first, end] = context.range;
+  const lanes = cell;
+  const { get, put, faultIf, finishIf, writeIf } = laneEditor(p, lanes, context);
   // A lane runs one block a sweep, so at most one of its terminators calls, returns or unwinds: each block adds its
-  // request here, and the stack is changed once for all of them after the last block.
+  // request here, and they are left in the lane once for all of them after the last block.
   const calls = [];
   const leaves = [];
   const unwinds = [];
   const running = () => eq(get("status"), num(STATUS.running));
-  const on = p.let(and(active, isLane(lanes), running()), length);
-  const at = get("block");
-  // A running lane at a block of a stored kernel not loaded yet (below the total): its block plus one, else 0. The executor loads that block's function and runs the sweep again (readKernel's `reach`).
-  const unloadedLane = () => {
-    const loaded = or(ZERO, ...k.loaded.map(([first, end]) => and(le(num(first), at), lt(at, num(end)))));
-    return and(on, not(loaded), lt(at, num(k.total)));
-  };
-  const unloaded = k.complete ? ZERO : p.let(select(unloadedLane(), add(at, ONE), ZERO), length);
+  const on = p.let(and(active, isLane(lanes), running(), le(num(first), at), lt(at, num(end))), length);
+  const blocks = Array.from({ length: Number(end - first) }, (_, i) => [first + BigInt(i), k.blocks[Number(first) + i]]);
 
   // Operands (Lane::operand): { missing, slot }.
   const operand = (o) => {
@@ -1304,27 +1332,67 @@ export function compileSweep(p, k, cell, active, context) {
     throw new NotLowered(`the terminator ${t.kind}`);
   };
 
-  k.blocks.forEach((block, b) => {
+  for (const [b, block] of blocks) {
     const here = p.let(and(on, eq(at, num(b))), length);
-    if (isConstant(here) && here.value === 0n) return;
+    if (isConstant(here) && here.value === 0n) continue;
     for (const s of block.statements) lowerStatement(s, p.let(and(here, running()), length));
     lowerTerminator(block.terminator, p.let(and(here, running()), length));
-  });
-  // The requests, each lane's own chosen by the flag it holds.
-  const anyOf = (requests) => or(ZERO, ...requests.map(([when]) => when));
-  const slotFrom = (requests) => new Map(SLOT_FIELDS.map((f) => [f, choose(requests.map(([when, slot]) => [when, field(slot, f)]), ZERO)]));
-  const termFrom = (pick) => choose(calls.map(([when, call]) => [when, pick(call)]), ZERO);
-  if (calls.length > 0) {
-    const values = Array.from({ length: context.registers }, (_, i) => slotFrom(calls.map(([when, call]) => [when, call.values[i] ?? PAD])));
-    const call = { values, ...Object.fromEntries(["entry", "count", "result", "next", "unwind", "cleanup"].map((name) => [name, termFrom((c) => c[name])])) };
-    enterIf(p.let(anyOf(calls), length), call);
   }
-  if (leaves.length > 0) leaveIf(p.let(anyOf(leaves), length), slotFrom(leaves));
-  if (unwinds.length > 0) unwindIf(p.let(anyOf(unwinds), length), slotFrom(unwinds));
-  // Run::finishOne: a running lane whose block is past the last faults noBlock.
-  faultIf(and(on, le(num(k.total), at)), num(FAULT.noBlock));
-  return { cell: lanes, running: and(active, isLane(lanes), running()), memory, unloaded };
+  // The requests, each lane's own chosen by the flag it holds, left in the lane's request fields (every other lane's
+  // kept: the lanes of the functions run before this one in the sweep hold theirs).
+  const anyOf = (requests) => or(ZERO, ...requests.map(([when]) => when));
+  const leaveRequest = (name, when, term) => put(name, select(when, term, get(name)));
+  const slotFrom = (requests) => new Map(SLOT_FIELDS.map((f) => [f, choose(requests.map(([when, slot]) => [when, field(slot, f)]), ZERO)]));
+  if (calls.length > 0) {
+    const when = p.let(anyOf(calls), length);
+    leaveRequest(CALL_ON, when, ONE);
+    for (const name of CALL_FIELDS) leaveRequest(callField(name), when, choose(calls.map(([w, call]) => [w, call[name]]), ZERO));
+    const arity = Math.max(...calls.map(([, call]) => call.values.length));
+    for (let i = 0; i < arity; i += 1) {
+      const slot = slotFrom(calls.map(([w, call]) => [w, call.values[i] ?? PAD]));
+      for (const f of SLOT_FIELDS) leaveRequest(slotField(callField(registerSlot(i)), f), when, field(slot, f));
+    }
+  }
+  for (const [request, list] of [[LEAVE, leaves], [UNWINDING, unwinds]]) {
+    if (list.length === 0) continue;
+    const when = p.let(anyOf(list), length);
+    leaveRequest(requestOn(request), when, ONE);
+    const slot = slotFrom(list);
+    for (const f of SLOT_FIELDS) leaveRequest(slotField(requestSlot(request), f), when, field(slot, f));
+  }
+  return { cell: lanes, memory: memory?.used ? memory : null };
 }
+
+/**
+ * Run::finishAll over the lanes of `cell` after the sweep's function programs: a running lane that began the sweep
+ * (`at`, its block then) past the last block faults noBlock; the calls, returns and unwinds the blocks left as requests
+ * change the stacks (Lane::enter, leave, unwindFrames), and the requests are cleared.
+ *
+ * `context`: { length, at (a term), registers, frames (the stack levels laid out: more than any lane's depth can reach
+ * in the sweep) }.
+ */
+export function compileStack(p, k, cell, active, context) {
+  const { length, at } = context;
+  const lanes = cell;
+  const { get, faultIf, enterIf, leaveIf, unwindIf } = laneEditor(p, lanes, context);
+  const isSet = (name) => p.let(ne(get(name), ZERO), length);
+  const call = Object.fromEntries(CALL_FIELDS.map((name) => [name, get(callField(name))]));
+  call.values = Array.from({ length: context.registers }, (_, i) => slotOf(lanes, callField(registerSlot(i))));
+  const calling = isSet(CALL_ON);
+  const leaving = isSet(requestOn(LEAVE));
+  const unwinding = isSet(requestOn(UNWINDING));
+  const leaveSlot = slotOf(lanes, requestSlot(LEAVE));
+  const unwindSlot = slotOf(lanes, requestSlot(UNWINDING));
+  // Run::finishOne: a running lane whose block is past the last faults noBlock (no function program ran it).
+  faultIf(and(active, isLane(lanes), eq(get("status"), num(STATUS.running)), le(num(k.total), at)), num(FAULT.noBlock));
+  enterIf(calling, call);
+  leaveIf(leaving, leaveSlot);
+  unwindIf(unwinding, unwindSlot);
+  for (const name of [...lanes.keys()]) if (isRequestField(name)) lanes.set(name, ZERO);
+  return { cell: lanes };
+}
+/** Whether a lane field is a request's (compileBlocks leaves it for compileStack). */
+export const isRequestField = (name) => [callField(""), `${LEAVE}.`, `${UNWINDING}.`].some((prefix) => name.startsWith(prefix));
 
 /** A value slot chosen field by field. */
 function selectSlot(condition, a, b) {

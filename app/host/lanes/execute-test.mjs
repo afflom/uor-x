@@ -220,6 +220,27 @@ const unwindFunctions = (shift = 0) => {
   ];
 };
 const unwinds = kernelOf(unwindFunctions());
+// Lanes in several functions in one sweep, which a sweep runs as a program per function: register 0 picks a path in
+// function 0, which calls function 1 (which calls function 2), calls function 2, jumps past its own blocks into
+// function 1's first block (no call) in the sweep the lanes that called function 1 are in it, calls a function past
+// the last (its entry is past every block) or jumps past every block.
+const PAST = 100;
+const crossing = kernelOf([
+  [
+    block([], switchOn(register(0), [arm(0, 1), arm(1, 2), arm(2, 3), arm(3, 4)], 5)),
+    block([], call(1, [register(0)], 1, 6)),
+    block([], call(2, [laneOperand], 1, 6)),
+    block([binary(0, "add", u32, register(0), constant(1))], goto(7)),
+    block([], call(PAST, [], 1, 6)),
+    block([], goto(PAST)),
+    block([], ret(register(1))),
+    // A sweep later, while the lanes that called function 1 are in it.
+    block([], goto(8)),
+  ],
+  [block([binary(1, "add", u32, register(0), constant(10))], call(2, [register(1)], 2, 1)), block([], ret(register(2)))],
+  [block([binary(1, "mul", u32, register(0), constant(3))], goto(1)), block([], ret(register(1)))],
+]);
+const crossingInputs = channels(words([0, 1, 2, 3, 4, 5, 0, 2, 3, 1]));
 // Lanes waiting inside calls, answered raised: the reply unwinds their frames.
 const askingFrames = (i, stack) => state({ index: i, block: 2, registers: [word(i)], stack, status: waiting(DOUBLE, [word(i)], 4, 3) });
 const framedLanes = channels(
@@ -310,10 +331,17 @@ const storedThenLoaded = kernel([
   block([allocate(1, constant(8), constant(8)), advance(2, register(1), u64, register(0)), store(address(8), register(2), register(1))], goto(1)),
   block([store(u32, register(1), constant(SWEPT_WORD)), load(3, u32, register(1))], ret(register(3))),
 ]);
+// A function with no memory statements of its own reads lane memory: the address of a pointer its caller allocated, and
+// a comparison of two pointers (each its allocation's base plus its offset).
+const pointerElsewhere = kernelOf([
+  [block([allocate(1, constant(8), constant(4)), allocate(2, constant(4), constant(0))], call(1, [register(1), register(2)], 3, 1)), block([], ret(register(3)))],
+  [block([unary(2, ctor("Rule::Op1.convert", u64), address(8), register(0)), binary(3, "ne", u64, register(0), register(1)), binary(4, "add", u64, register(2), register(3))], ret(register(4)))],
+]);
 // Memory kept in the lanes between rules: one sweep, then the rest; and lanes left holding their memory.
 const [persisting, persistingInput] = memoryKernel(PATHS_PER_KERNEL, 2 * PATHS_PER_KERNEL);
 MEMORY_CASES.push(
   ["memory: kept between foldN rules", rule("compose", rule("start", persisting, nats([0])), rule("compose", rule("foldN", nat(1), persisting, nat(0)), rule("foldN", nat(LONGEST_PATH), persisting, nat(0)))), persistingInput],
+  ["memory: a callee with no memory statements reads its caller's allocations", runKernel(pointerElsewhere, [0], LONGEST_PATH), channels(words([0, 1, 2]))],
   ["memory: a word loaded a sweep after a pointer was stored", runKernel(storedThenLoaded, [0], LONGEST_PATH), channels(words([0, above(WIDE, 0), 0]))],
   ["memory: lanes left holding memory", rule("compose", rule("start", persisting, nats([0])), rule("foldN", nat(1), persisting, nat(0))), persistingInput],
 );
@@ -322,6 +350,8 @@ const CASES = [
   ["calls: a recursive sum", runKernel(summing, [0], (DEEPEST + 1) * LONGEST_PATH), channels(words([0, 1, 2, 3, 4, DEEPEST]))],
   ["calls: part way, stacks left in the lanes", rule("compose", rule("start", summing, nats([0])), rule("foldN", nat(DEEPEST), summing, nat(0))), channels(words([0, 1, 2, 3, 4, DEEPEST]))],
   ["calls: unwinding, dispatch", runKernel(unwinds, [0], 3 * LONGEST_PATH), channels(words([0, 1, 2, 3, 4, 5, 6, 7, 8]))],
+  ["calls: lanes in several functions a sweep", runKernel(crossing, [0], 3 * LONGEST_PATH), crossingInputs],
+  ["calls: lanes in several functions, a sweep at a time", rule("compose", rule("start", crossing, nats([0])), rule("compose", rule("foldN", nat(1), crossing, nat(0)), rule("compose", rule("foldN", nat(1), crossing, nat(0)), rule("foldN", nat(1), crossing, nat(0))))), crossingInputs],
   ["calls: raised replies unwind frames", resumeThenSweep(effectful), framedLanes],
   ["calls: raise and resumeUnwind on given stacks", rule("foldN", nat(3), unwinding, nat(0)), channels(list([state({ registers: [word(1)], raising: word(41), stack: [frame([word(3)], 0, 0, cleanup(0))] }), state({ index: 1, registers: [word(2)], raising: word(5), stack: [frame([], 0, 0, cleanup(0)), frame([word(4)], 1, 0)] })]))],
   ["kernel: switch, branch, goto, unreachable", runKernel(elementWise, [0], LONGEST_PATH), channels(words([0, 3, 5, 9, 7]))],
