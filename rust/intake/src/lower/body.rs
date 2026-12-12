@@ -97,11 +97,12 @@ struct Lowering<'p, 'a> {
     location: Option<Reg>,
 }
 
-/// Lower instance `id` into its reserved entry block and the blocks it adds.
+/// Lower instance `id` into its function: its reserved entry block (block 0) and the blocks it adds.
 pub fn lower_instance(p: &mut Package, id: InstanceId) {
     let intake = p.intake;
     let inst = &intake.instances[id];
-    let entry = p.entries[id];
+    // The instance's function is the one being lowered; its block 0, reserved first, is its entry (the prologue).
+    let entry: BlockId = 0;
     let Some(body) = &inst.body else {
         let terminator = match &inst.kind {
             _ if inst.foreign => {
@@ -1193,7 +1194,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
                 let r = self.fresh();
                 let raiser = self.p.raiser;
                 self.finish_into(|next| Term::Call {
-                    entry: raiser,
+                    callee: raiser,
                     args: vec![word(0u8), word(0u8)],
                     result: r,
                     next,
@@ -1237,10 +1238,10 @@ impl<'p, 'a> Lowering<'p, 'a> {
                     }
                 };
                 let r = self.fresh();
-                let entry = self.p.entries[*glue];
+                let callee = self.p.function_of[*glue];
                 let next = self.blocks[*target];
                 let unwind = self.unwind(*unwind);
-                self.finish(Term::Call { entry, args: vec![word(0u8), arg], result: r, next, unwind });
+                self.finish(Term::Call { callee, args: vec![word(0u8), arg], result: r, next, unwind });
             }
             ix::Terminator::Call { callee, args, rust_call, destination, target, unwind, location } => {
                 self.reach("TerminatorKind::Call", lowered!(terminator));
@@ -1261,7 +1262,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
                 let raiser = self.p.raiser;
                 let unwind = self.unwind(*unwind);
                 self.finish_into(|next| Term::Call {
-                    entry: raiser,
+                    callee: raiser,
                     args: vec![word(0u8), Operand::Constant(message)],
                     result: r,
                     next,
@@ -1392,7 +1393,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
                 _ => {
                     let mut all = vec![ret];
                     all.extend(passed);
-                    Term::Call { entry: self.p.entries[*i], args: all, result, next, unwind }
+                    Term::Call { callee: self.p.function_of[*i], args: all, result, next, unwind }
                 }
             },
             ix::Callee::Pointer(op) => {
@@ -1420,7 +1421,7 @@ impl<'p, 'a> Lowering<'p, 'a> {
         let a = self.fresh();
         self.emit(Stmt::Address(a, f));
         let selector = self.binary(Op2::Sub, usize, Operand::Register(a), word(FIRST_ADDRESS));
-        let candidates = self.p.functions.iter().map(|&i| self.p.entries[i]).collect();
+        let candidates = self.p.functions.iter().map(|&i| self.p.function_of[i]).collect();
         let mut args = vec![ret];
         args.extend(passed);
         Term::Dispatch { selector, candidates, args, result, next, unwind }

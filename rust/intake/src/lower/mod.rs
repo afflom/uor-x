@@ -1,21 +1,22 @@
 //! An intake to lane rules (docs/completeness.md C3): one `Rule::Kernel` per package and the `Rule::Rule` that
 //! starts it.
 //!
-//! The kernel holds every instance's MIR blocks, each lowered to `Rule::Block`s ([`body`]); `Term.call` targets
-//! the callee's entry block. Its layout:
+//! The kernel holds one `Rule::Function` per instance, its MIR blocks each lowered to `Rule::Block`s ([`body`]);
+//! `Term.call` and `Term.dispatch` name callees by function index. Its functions:
 //!
-//! * block 0, the **entry**: makes the package's per-lane allocations (mutable statics and thread-locals, each
-//!   initialised from a read-only image), then switches on register 0, the lane's entry point, to that entry
-//!   point's **wrapper**, which calls the entry instance and returns its result;
-//! * the **raiser**, one block that raises its argument: an assertion that fails calls it, so the panic unwinds
-//!   through the asserting frame's own unwind action;
-//! * every instance's blocks: a prologue block (its entry), then its MIR blocks, then the blocks the lowering adds.
+//! * function 0, the **entry** (the kernel's `entry`): its block 0 makes the package's per-lane allocations (mutable
+//!   statics and thread-locals, each initialised from a read-only image), then switches on register 0, the lane's
+//!   entry point, to that entry point's **wrapper**, blocks that call the entry instance and return its result;
+//! * function 1, the **raiser**, one block that raises its argument: an assertion that fails calls it, so the panic
+//!   unwinds through the asserting frame's own unwind action;
+//! * every instance's function: a prologue block (block 0, its entry), then its MIR blocks, then the blocks the
+//!   lowering adds.
 //!
 //! The kernel's statics (read-only, every lane points into them without a copy): one byte per address-taken
 //! function, so a function pointer is a real address and `Term.dispatch`'s selector is its distance from the first;
 //! every immutable global allocation (constants, string literals, vtables, immutable statics); the image of every
 //! mutable global; and each assertion's message. A mutable static is a per-lane allocation made by the entry
-//! block, so its allocation index is the static count plus its position.
+//! function, so its allocation index is the static count plus its position.
 //!
 //! [`Lowered::coverage`] lists every register row (rust/REGISTER.md) a lowered construct reached, with the
 //! function that lowered it, or the reason it could not be.
@@ -26,7 +27,7 @@ pub mod types;
 use std::collections::{BTreeMap, HashMap};
 
 use crate::intake::{self as ix, GlobalId, Intake, InstanceId};
-use crate::rule::{self, Block, BlockId, Byte, Kernel, Operand, Reg, Rule, Static, Stmt, Term, Value};
+use crate::rule::{self, Block, BlockId, Byte, FunctionId, Kernel, Operand, Reg, Rule, Static, Stmt, Term, Value};
 use types::{BYTE_BITS, Types};
 
 /// What a lowered construct is, by its register path: lowered by a function, or not lowered and why.
@@ -64,34 +65,46 @@ pub enum Home {
 pub struct Package<'a> {
     pub types: Types<'a>,
     pub intake: &'a Intake,
-    blocks: Vec<Option<Block>>,
+    /// The kernel's functions' blocks, each reserved, then filled.
+    code: Vec<Vec<Option<Block>>>,
+    /// The function being lowered: [`Package::reserve`] adds blocks to it.
+    current: FunctionId,
     pub statics: Vec<Static>,
     /// Each global allocation's home.
     pub globals: Vec<Home>,
     /// The function table: address-taken instances, in the order of their statics (static index = position).
     pub functions: Vec<InstanceId>,
     pub function_index: HashMap<InstanceId, u64>,
-    /// Each instance's entry block (its prologue).
-    pub entries: Vec<BlockId>,
+    /// Each instance's function.
+    pub function_of: Vec<FunctionId>,
     /// Each assertion message's static.
     pub messages: HashMap<String, u64>,
     /// Each constant image's static.
     pub constants: HashMap<ix::Memory, u64>,
     /// Per-lane allocations: (global, image static, size, align).
     pub lane_globals: Vec<(GlobalId, u64, u64, u64)>,
-    pub raiser: BlockId,
+    pub raiser: FunctionId,
     pub coverage: BTreeMap<String, Reach>,
 }
 
 impl<'a> Package<'a> {
-    /// Reserve a block, to be filled with [`Package::set`].
-    pub fn reserve(&mut self) -> BlockId {
-        self.blocks.push(None);
-        (self.blocks.len() - 1) as BlockId
+    /// Begin a function, its entry block reserved as its block 0, and make it the one being lowered.
+    fn begin(&mut self) -> FunctionId {
+        self.code.push(vec![None]);
+        self.current = (self.code.len() - 1) as FunctionId;
+        self.current
     }
 
+    /// Reserve a block of the function being lowered, to be filled with [`Package::set`].
+    pub fn reserve(&mut self) -> BlockId {
+        let blocks = &mut self.code[self.current as usize];
+        blocks.push(None);
+        (blocks.len() - 1) as BlockId
+    }
+
+    /// Fill a block of the function being lowered.
     pub fn set(&mut self, id: BlockId, block: Block) {
-        self.blocks[id as usize] = Some(block);
+        self.code[self.current as usize][id as usize] = Some(block);
     }
 
     /// Record a register row reached by a construct and how it lowered: the first lowering is kept, and a
@@ -156,12 +169,13 @@ pub fn lower(intake: &Intake) -> Lowered {
     let mut p = Package {
         types: Types { intake },
         intake,
-        blocks: Vec::new(),
+        code: Vec::new(),
+        current: 0,
         statics: Vec::new(),
         globals: Vec::new(),
         functions: Vec::new(),
         function_index: HashMap::new(),
-        entries: Vec::new(),
+        function_of: Vec::new(),
         messages: HashMap::new(),
         constants: HashMap::new(),
         lane_globals: Vec::new(),
@@ -170,16 +184,16 @@ pub fn lower(intake: &Intake) -> Lowered {
     };
     lay_out_statics(&mut p);
 
-    let entry = p.reserve();
-    p.raiser = p.reserve();
-    p.set(p.raiser, Block { statements: vec![], terminator: Term::Raise(Operand::Register(1)) });
-    p.entries = intake.instances.iter().map(|_| 0).collect();
+    let entry_function = p.begin();
+    let entry: BlockId = 0;
+    p.raiser = p.begin();
+    p.set(0, Block { statements: vec![], terminator: Term::Raise(Operand::Register(1)) });
+    p.function_of = intake.instances.iter().map(|_| p.begin()).collect();
     for i in 0..intake.instances.len() {
-        p.entries[i] = p.reserve();
-    }
-    for i in 0..intake.instances.len() {
+        p.current = p.function_of[i];
         body::lower_instance(&mut p, i);
     }
+    p.current = entry_function;
     let wrappers: Vec<BlockId> = intake.entries.iter().map(|e| wrapper(&mut p, e.instance)).collect();
 
     // The entry block: per-lane allocations, then the lane's entry point.
@@ -198,8 +212,10 @@ pub fn lower(intake: &Intake) -> Lowered {
     p.set(nowhere, Block { statements: vec![], terminator: Term::Unreachable });
     p.set(entry, Block { statements, terminator: Term::Switch(Operand::Register(0), arms, nowhere) });
 
-    let blocks = p.blocks.into_iter().map(|b| b.expect("every reserved block is filled")).collect();
-    let kernel = Kernel { blocks, entry, statics: p.statics };
+    let code = p.code.into_iter().map(|blocks| rule::Function {
+        blocks: blocks.into_iter().map(|b| b.expect("every reserved block is filled")).collect(),
+    });
+    let kernel = Kernel { functions: code.collect(), entry: entry_function, statics: p.statics };
     Lowered { rule: Rule::Start(kernel.clone(), vec![0]), kernel, entries: intake.entries.clone(), coverage: p.coverage }
 }
 
@@ -227,7 +243,7 @@ fn wrapper(p: &mut Package, instance: InstanceId) -> BlockId {
         Block {
             statements,
             terminator: Term::Call {
-                entry: p.entries[instance],
+                callee: p.function_of[instance],
                 args: vec![ret],
                 result,
                 next: done,

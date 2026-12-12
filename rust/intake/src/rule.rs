@@ -81,8 +81,10 @@ pub enum Op3 {
 
 /// A register number in the lane's current frame.
 pub type Reg = u64;
-/// A block's index in the kernel.
+/// A block's index in its function (block 0 is the function's entry).
 pub type BlockId = u64;
+/// A function's index in the kernel.
+pub type FunctionId = u64;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Operand {
@@ -123,8 +125,8 @@ pub enum Term {
     Goto(BlockId),
     Branch(Operand, BlockId, BlockId),
     Switch(Operand, Vec<(u128, BlockId)>, BlockId),
-    Call { entry: BlockId, args: Vec<Operand>, result: Reg, next: BlockId, unwind: Unwind },
-    Dispatch { selector: Operand, candidates: Vec<BlockId>, args: Vec<Operand>, result: Reg, next: BlockId, unwind: Unwind },
+    Call { callee: FunctionId, args: Vec<Operand>, result: Reg, next: BlockId, unwind: Unwind },
+    Dispatch { selector: Operand, candidates: Vec<FunctionId>, args: Vec<Operand>, result: Reg, next: BlockId, unwind: Unwind },
     Effect { operation: String, args: Vec<Operand>, result: Reg, next: BlockId },
     Return(Operand),
     Raise(Operand),
@@ -153,10 +155,17 @@ pub struct Static {
     pub bytes: Vec<Byte>,
 }
 
+/// A function (`Rule::Function`): its blocks, block 0 its entry, every block target an index into them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Function {
+    pub blocks: Vec<Block>,
+}
+
+/// A kernel (`Rule::Kernel`): its functions, the one a lane starts in, and its statics.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Kernel {
-    pub blocks: Vec<Block>,
-    pub entry: BlockId,
+    pub functions: Vec<Function>,
+    pub entry: FunctionId,
     pub statics: Vec<Static>,
 }
 
@@ -339,8 +348,8 @@ impl ToJson for Term {
                     nat(*otherwise),
                 ],
             ),
-            Term::Call { entry, args, result, next, unwind } => {
-                t("call", vec![nat(*entry), ops(args), nat(*result), nat(*next), unwind.to_json()])
+            Term::Call { callee, args, result, next, unwind } => {
+                t("call", vec![nat(*callee), ops(args), nat(*result), nat(*next), unwind.to_json()])
             }
             Term::Dispatch { selector, candidates, args, result, next, unwind } => t(
                 "dispatch",
@@ -379,11 +388,13 @@ impl ToJson for Byte {
 impl ToJson for Kernel {
     fn to_json(&self) -> Json {
         json!({ "fields": {
-            "blocks": list(&self.blocks, |b| json!({ "fields": {
-                "statements": list(&b.statements, ToJson::to_json),
-                "terminator": b.terminator.to_json(),
-            }})),
             "entry": nat(self.entry),
+            "functions": list(&self.functions, |f| json!({ "fields": {
+                "blocks": list(&f.blocks, |b| json!({ "fields": {
+                    "statements": list(&b.statements, ToJson::to_json),
+                    "terminator": b.terminator.to_json(),
+                }})),
+            }})),
             "statics": list(&self.statics, |s| json!({ "fields": {
                 "align": nat(s.align),
                 "bytes": list(&s.bytes, ToJson::to_json),
@@ -396,25 +407,32 @@ impl Kernel {
     /// The kernel's canonical JSON (the bytes `serde_json::to_writer(w, &self.to_json())` writes), written block by
     /// block and static by static, so a package's kernel is never held as one JSON tree.
     pub fn write_json(&self, w: &mut impl Write) -> io::Result<()> {
-        w.write_all(br#"{"fields":{"blocks":["#)?;
-        for (i, b) in self.blocks.iter().enumerate() {
-            if i > 0 {
+        w.write_all(br#"{"fields":{"entry":"#)?;
+        serde_json::to_writer(&mut *w, &nat(self.entry))?;
+        w.write_all(br#","functions":["#)?;
+        for (k, f) in self.functions.iter().enumerate() {
+            if k > 0 {
                 w.write_all(b",")?;
             }
-            w.write_all(br#"{"fields":{"statements":["#)?;
-            for (j, s) in b.statements.iter().enumerate() {
-                if j > 0 {
+            w.write_all(br#"{"fields":{"blocks":["#)?;
+            for (i, b) in f.blocks.iter().enumerate() {
+                if i > 0 {
                     w.write_all(b",")?;
                 }
-                serde_json::to_writer(&mut *w, &s.to_json())?;
+                w.write_all(br#"{"fields":{"statements":["#)?;
+                for (j, s) in b.statements.iter().enumerate() {
+                    if j > 0 {
+                        w.write_all(b",")?;
+                    }
+                    serde_json::to_writer(&mut *w, &s.to_json())?;
+                }
+                w.write_all(br#"],"terminator":"#)?;
+                serde_json::to_writer(&mut *w, &b.terminator.to_json())?;
+                w.write_all(b"}}")?;
             }
-            w.write_all(br#"],"terminator":"#)?;
-            serde_json::to_writer(&mut *w, &b.terminator.to_json())?;
-            w.write_all(b"}}")?;
+            w.write_all(b"]}}")?;
         }
-        w.write_all(br#"],"entry":"#)?;
-        serde_json::to_writer(&mut *w, &nat(self.entry))?;
-        w.write_all(br#","statics":["#)?;
+        w.write_all(br#"],"statics":["#)?;
         for (i, s) in self.statics.iter().enumerate() {
             if i > 0 {
                 w.write_all(b",")?;
