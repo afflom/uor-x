@@ -1008,6 +1008,7 @@ for (const statement of [{ loop: {} }, { import: { operation: "x", inputs: [], o
   let expression = read("a");
   for (let d = 0; d < DEPTH; d++) expression = bin("add", u32, expression, k(u32, 1));
   const rule = ruleOf([{ column: "a", type: u32 }], [assign("r", u32, "a", expression)]);
+  const size = backend.inspect(rule).bytes.length;
   const values = [...cornersOf(u32), allOnes(32) - BigInt(DEPTH), allOnes(32) - BigInt(DEPTH) + 1n];
   const want = values.map((v) => wrapBits(32, v + BigInt(DEPTH)));
   for (const take of [null, 1]) {
@@ -1015,7 +1016,7 @@ for (const statement of [{ loop: {} }, { import: { operation: "x", inputs: [], o
     const bad = want.findIndex((v, i) => got[i] !== v);
     if (bad >= 0) fail(`${DEPTH} nested adds (take ${take ?? "default"}): element ${bad} is ${hex(got[bad])}, want ${hex(want[bad])}`);
   }
-  console.log(`${DEPTH} nested adds: compiled in ${backend.inspect(rule).bytes.length} bytes, every element right (${seconds()})`);
+  console.log(`${DEPTH} nested adds: compiled in ${size} bytes, every element right (${seconds()})`);
 }
 
 // Every rule above with each statement, and each step of its expressions, in a function of its own: the values live

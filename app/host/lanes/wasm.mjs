@@ -2564,28 +2564,46 @@ async function probe() {
  */
 export async function openWasm(options = {}) {
   const { simd, vectorBytes, pageBytes, source } = await probe();
-  const cache = new Map();
   const ctx = { simd, vectorBytes, options };
-  // One compiled module and one instance per rule κ; its memory grows as operands need and is kept.
+  // One compiled module per rule, held only while the rule object is alive (`byRule`, a WeakMap), and the warm
+  // program: the last one run, whose instance and memory are kept for its next run, found by κ for another object of
+  // the same rule. Running another program releases them, so memory is held for one program at a time. (No WeakRef:
+  // its target is kept alive until the job that made or read it ends, so a loop of runs that never yields would keep
+  // every program.)
+  const byRule = new WeakMap();
+  let warm = null;
   const compiled = (rule) => {
+    if (byRule.has(rule)) return byRule.get(rule);
     const key = ruleKappa(rule);
-    if (!cache.has(key)) {
-      const c = compileRule(rule, ctx);
-      const module = new WebAssembly.Module(c.bytes);
-      const memory = new WebAssembly.Memory({ initial: 0 });
-      const entry = { ...c, key, module, memory, pick: null };
-      const host = {
-        memory,
-        take: (remaining, phase) => {
-          const count = entry.pick(remaining, c.phases[phase]);
-          if (!(Number.isInteger(count) && count >= 1 && count <= remaining)) throw new RangeError(`take(${remaining}) answered ${count}`);
-          return count;
-        },
-      };
-      entry.instance = new WebAssembly.Instance(module, { host });
-      cache.set(key, entry);
+    let entry = warm?.key === key ? warm : null;
+    if (!entry) {
+      const { bytes, counts, ...c } = compileRule(rule, ctx);
+      entry = { ...c, key, module: new WebAssembly.Module(bytes), instance: null, memory: null, pick: null, report: { bytes, counts } };
     }
-    return cache.get(key);
+    byRule.set(rule, entry);
+    return entry;
+  };
+  // The entry's instance on a memory of its own, made for this run unless it is the warm program's.
+  const instantiate = (entry) => {
+    if (warm !== entry) {
+      if (warm) {
+        warm.instance = null;
+        warm.memory = null;
+      }
+      warm = entry;
+    }
+    if (entry.instance) return;
+    const memory = new WebAssembly.Memory({ initial: 0 });
+    const host = {
+      memory,
+      take: (remaining, phase) => {
+        const count = entry.pick(remaining, entry.phases[phase]);
+        if (!(Number.isInteger(count) && count >= 1 && count <= remaining)) throw new RangeError(`take(${remaining}) answered ${count}`);
+        return count;
+      },
+    };
+    entry.memory = memory;
+    entry.instance = new WebAssembly.Instance(entry.module, { host });
   };
   // Lanes of one v128 for a type's container, times the vectors a step of the module holds.
   const lanesFor = (type) => (simd ? Math.max(1, Math.floor(vectorBytes / containerBytes(type))) : 1);
@@ -2594,6 +2612,9 @@ export async function openWasm(options = {}) {
 
   function run(rule, operands, { take: chosen } = {}) {
     const c = compiled(rule);
+    // The module's bytes and counts are for inspect only; a run does not keep them.
+    c.report = null;
+    instantiate(c);
     registersPerStep = c.registersPerStep;
     const types = c.columns;
     // Lengths: inputs from their bytes, statements from the column they run over.
@@ -2661,13 +2682,17 @@ export async function openWasm(options = {}) {
       const size = elementBytes(type);
       if (size === stride) heap.set(bytes, offset);
       else {
-        // Container bytes above the element's are zero: the memory is reused between runs.
+        // Container bytes above the element's are zero: the memory may be the warm program's, reused.
         heap.fill(0, offset, offset + count * stride);
         for (let i = 0; i < count; i++) heap.set(bytes.subarray(i * size, (i + 1) * size), offset + i * stride);
       }
     }
     c.pick = chosen ?? take;
-    c.instance.exports.run();
+    try {
+      c.instance.exports.run();
+    } finally {
+      c.pick = null;
+    }
     const outputs = new Map();
     for (const column of rule.outputs) {
       const { offset, count, type, stride } = regions.get(column);
@@ -2683,8 +2708,24 @@ export async function openWasm(options = {}) {
    * its statements were grouped into functions, and the bytes of its spill area. */
   function inspect(rule) {
     const c = compiled(rule);
-    const vector = [...c.counts].filter(([op]) => isVectorOp(op));
-    return { kappa: c.key, bytes: c.bytes, counts: c.counts, vectorOps: new Map(vector), registersPerStep: c.registersPerStep, grouped: c.grouped, spillBytes: c.spillBytes };
+    // The bytes and counts kept from compiling, or compiled again (a run lets them go).
+    let report = c.report;
+    const read = () => (report ??= compileRule(rule, ctx));
+    return {
+      kappa: c.key,
+      registersPerStep: c.registersPerStep,
+      grouped: c.grouped,
+      spillBytes: c.spillBytes,
+      get bytes() {
+        return read().bytes;
+      },
+      get counts() {
+        return read().counts;
+      },
+      get vectorOps() {
+        return new Map([...read().counts].filter(([op]) => isVectorOp(op)));
+      },
+    };
   }
 
   return { name: "wasm-simd128", vectorBytes, source, take, run, inspect, pageBytes, gather: true };
