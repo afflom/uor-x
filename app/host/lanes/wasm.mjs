@@ -27,16 +27,18 @@
 //     one correct rounding (Figueroa, "When is double rounding innocuous?", 1995).
 //
 // Locals do not grow with the rule, and an op's code is emitted once: every scalar op is a helper function of the
-// module, one per op and type, called with its operands' limbs. The main function evaluates each expression node in a scope of
-// locals, children the neediest first (Sethi-Ullman), and gives back every local but the node's result when it is
-// done, so a statement holds only the values still to be read and each statement starts from the same locals.
+// module, one per op and type, called with its operands' limbs. The main function evaluates an expression from its list of
+// nodes (rule.mjs expressionNodes) in a loop, never recursing, so it may nest to any depth: operands the neediest first
+// (Sethi-Ullman), each node in a scope of locals whose locals but the result's are free when it is done, and each
+// result given back after its last read, so a statement holds only the values still to be read and each statement
+// starts from the same locals.
 //
 // Reads (rule.mjs): `read` is the column at the element index modulo the column's length (a one-element column
 // broadcasts) and an empty column reads zero; readAt maps are reduced modulo the column's length by the host before a
 // run, so any scale and offset is taken. `lane` of an integer type is the index wrapped, of a boolean its low bit, of
 // a float the index rounded to the format. A table's selector is read as an unsigned word.
-import { encodeModule, FunctionBody, isVectorOp, TYPE_BITS } from "./wasm-encode.mjs";
-import { BITS_PER_BYTE, checkRule, CONVERSIONS, elementBits, elementBytes, ruleKappa, TRUTHS, typeKey } from "./rule.mjs";
+import { encodeModule, FunctionBody, isVectorOp, LIMITS, TYPE_BITS } from "./wasm-encode.mjs";
+import { BITS_PER_BYTE, checkRule, CONVERSIONS, elementBits, elementBytes, expressionNodes, ruleKappa, TRUTHS, typeKey } from "./rule.mjs";
 
 // Sizes from the wasm spec's value types.
 const LIMB_BITS = TYPE_BITS.i64;
@@ -1602,8 +1604,9 @@ class VecGen {
 // A rule's module.
 
 class ModuleBuilder {
-  constructor(options) {
+  constructor(options, outline) {
     this.options = options;
+    this.outline = outline;
     this.helpers = [];
     this.helperIndex = new Map();
     this.opHelpers = new Map();
@@ -1619,12 +1622,16 @@ class ModuleBuilder {
     if (!this.formats.has(key)) this.formats.set(key, floatFormat(t, this.options));
     return this.formats.get(key);
   }
+  // A function of the module after the main one: its index, counting the imports and the main function first.
+  add(f) {
+    this.helpers.push(f);
+    return this.importedFunctions + this.helpers.length;
+  }
   // A helper whose results are those of the handle `build` gives (i64 limbs), built once per key: { index, results }.
   opHelper(key, params, build) {
     if (this.opHelpers.has(key)) return this.opHelpers.get(key);
-    const index = this.importedFunctions + 1 + this.helpers.length;
     const f = new FunctionBody(params, []);
-    this.helpers.push(f);
+    const index = this.add(f);
     const entry = { index, results: null };
     this.opHelpers.set(key, entry);
     const g = new Gen(f, this);
@@ -1634,41 +1641,88 @@ class ModuleBuilder {
     entry.results = h.s.length;
     return entry;
   }
-  // A helper function, built once per key; its index counts the imports and the main function first.
+  // A helper function, built once per key.
   helper(key, build, params, results) {
     if (this.helperIndex.has(key)) return this.helperIndex.get(key);
-    const index = this.importedFunctions + 1 + this.helpers.length;
-    this.helperIndex.set(key, index);
     const f = new FunctionBody(params, results);
-    this.helpers.push(f);
+    const index = this.add(f);
+    this.helperIndex.set(key, index);
     build(new Gen(f, this));
     return index;
   }
 }
 
 const TAKE = 0; // the imported take function's index: the first import
+const SLOT_BYTES = 2 * INDEX_BYTES; // a slot is two words: a column's offset and length, or a map's scale and offset
+const slotWord = (g, at) => g.oi("i32.load", [{ offset: at }], g.i32(0));
 
-const childrenOf = (e) => [e.arg, e.left, e.right, e.a, e.b, e.c, e.selector, ...(e.candidates ?? [])].filter(Boolean);
-function typesIn(expression, columns, out = []) {
-  const [kind] = Object.keys(expression);
-  const e = expression[kind];
-  if (kind === "constant" || kind === "lane") out.push(e.type);
-  if (kind === "read" || kind === "readAt") out.push(columns.get(e.column));
-  if (e.type && kind !== "constant" && kind !== "lane") out.push(e.type);
-  if (e.target) out.push(e.target);
-  for (const child of childrenOf(e)) typesIn(child, columns, out);
-  return out;
-}
-function walk(expression, visit) {
-  const [kind] = Object.keys(expression);
-  visit(kind, expression[kind]);
-  for (const child of childrenOf(expression[kind])) walk(child, visit);
+// A statement's expression as the list of nodes rule.mjs expressionNodes gives (operands first, a shared subexpression
+// once), with what code generation reads of it: each node's type, and the steps that evaluate it, in order. Nothing
+// here or in the code generation recurses on an expression, so it may nest to any depth.
+//
+// The steps take each node's operands the neediest first (Sethi-Ullman numbering: how many values a node holds at
+// once while it is evaluated), so the live values of any node stay within its need; a table takes its selector, then
+// each candidate it can select in turn into one accumulator. Every step names the nodes it reads (`reads`), and
+// `uses` counts the reads of each node (the root's one being the statement's), so a value is given back after its
+// last read.
+function planOf(expression, columns) {
+  const nodes = expressionNodes(expression);
+  const types = [];
+  const needs = [];
+  for (const { kind, e, operands } of nodes) {
+    types.push(nodeType(kind, e, operands.map((j) => types[j]), columns));
+    if (kind === "table") {
+      // A table holds its selector and its accumulator while each candidate is evaluated.
+      const [selector, ...candidates] = operands;
+      needs.push(candidates.reduce((n, j) => Math.max(n, needs[j] + 2), needs[selector]));
+    } else
+      needs.push(
+        operands
+          .map((j) => needs[j])
+          .sort((x, y) => y - x)
+          .reduce((n, x, at) => Math.max(n, x + at), 1),
+      );
+  }
+  const itemsOf = (node) => {
+    const { kind, operands } = nodes[node];
+    if (kind !== "table") {
+      const order = operands.map((_, at) => at).sort((a, b) => needs[operands[b]] - needs[operands[a]]);
+      return [...order.map((at) => ({ visit: operands[at] })), { step: { node, part: "value", reads: operands } }];
+    }
+    const [selector, ...candidates] = operands;
+    const most = mask(elementBits(types[selector]));
+    const items = [{ visit: selector }, { step: { node, part: "start", reads: [] } }];
+    for (let k = 0; k < candidates.length && BigInt(k) <= most; k++) items.push({ visit: candidates[k] }, { step: { node, part: "take", k, candidate: candidates[k], reads: [candidates[k]] } });
+    items.push({ step: { node, part: "end", reads: [selector] } });
+    return items;
+  };
+  const root = nodes.length - 1;
+  const steps = [];
+  const uses = nodes.map(() => 0);
+  uses[root] = 1;
+  const visited = new Set([root]);
+  const stack = [{ items: itemsOf(root), at: 0 }];
+  while (stack.length) {
+    const frame = stack.at(-1);
+    if (frame.at === frame.items.length) {
+      stack.pop();
+      continue;
+    }
+    const item = frame.items[frame.at++];
+    if (item.step) {
+      steps.push(item.step);
+      for (const j of item.step.reads) uses[j] += 1;
+    } else if (!visited.has(item.visit)) {
+      visited.add(item.visit);
+      stack.push({ items: itemsOf(item.visit), at: 0 });
+    }
+  }
+  return { nodes, types, steps, uses, root };
 }
 
-// The type of an expression (checkRule has already checked the rule; this reads it without checking again).
-function typeOfQuick(expression, columns) {
-  const [kind] = Object.keys(expression);
-  const e = expression[kind];
+// The type of a node from its operands' types (checkRule has already checked the rule; this reads it without checking
+// again).
+function nodeType(kind, e, operandTypes, columns) {
   switch (kind) {
     case "constant":
     case "lane":
@@ -1677,7 +1731,7 @@ function typeOfQuick(expression, columns) {
     case "readAt":
       return columns.get(e.column);
     case "table":
-      return widest(e.candidates.map((c) => typeOfQuick(c, columns)));
+      return widest(operandTypes.slice(1));
     case "unary":
       return CONVERSIONS.includes(e.op) ? e.target : e.type;
     case "binary":
@@ -1688,13 +1742,27 @@ function typeOfQuick(expression, columns) {
   throw new Error(`unknown expression ${kind}`);
 }
 
-function compileRule(rule, ctx) {
+// Every type a plan's nodes name: the values they read and make, and the types their ops are read on.
+function typesNamed(plan, columns) {
+  const out = [];
+  for (const { kind, e } of plan.nodes) {
+    if (kind === "constant" || kind === "lane") out.push(e.type);
+    if (kind === "read" || kind === "readAt") out.push(columns.get(e.column));
+    if (e.type && kind !== "constant" && kind !== "lane") out.push(e.type);
+    if (e.target) out.push(e.target);
+  }
+  return out;
+}
+
+// A rule's module. Its expressions are evaluated in the main function; when that makes a function larger than the
+// engine takes (LIMITS), the module is built again with every expression outlined into functions that fit.
+function compileRule(rule, ctx, outline = false) {
   for (const statement of rule.body) {
     const [kind] = Object.keys(statement);
     if (!["assign", "reduce", "scan"].includes(kind)) throw new Error(`wasm-simd128 refuses statement ${kind}: not lowered by this backend`);
   }
   const columns = checkRule(rule);
-  const m = new ModuleBuilder(ctx.options);
+  const m = new ModuleBuilder(ctx.options, outline);
   const main = new FunctionBody([], []);
   const g = new Gen(main, m);
   const VB = ctx.vectorBytes;
@@ -1706,8 +1774,10 @@ function compileRule(rule, ctx) {
   const phases = [];
   const maps = [];
   let vectorSteps = 0;
-  const firstWord = (key) => g.oi("i32.load", [{ offset: slot(key) * 2 * INDEX_BYTES }], g.i32(0));
-  const secondWord = (key) => g.oi("i32.load", [{ offset: slot(key) * 2 * INDEX_BYTES + INDEX_BYTES }], g.i32(0));
+  // A slot's two words are at its byte offset in the slot table; they are read where they are used.
+  const slotAt = (key) => slot(key) * SLOT_BYTES;
+  const firstWord = (key) => slotWord(g, slotAt(key));
+  const secondWord = (key) => slotWord(g, slotAt(key) + INDEX_BYTES);
   const scratch = [];
 
   // The strip loop: take(remaining) elements at a time; `body(start, end)` runs one strip.
@@ -1765,28 +1835,30 @@ function compileRule(rule, ctx) {
     const cols = new Map();
     const direct = new Set();
     const mapSlots = new Map();
-    walk(s.expression, (k, e) => {
+    const plan = planOf(s.expression, columns);
+    for (const { kind: k, e } of plan.nodes) {
       if (k === "read" || k === "readAt") {
-        if (!cols.has(e.column)) cols.set(e.column, { base: firstWord(e.column), len: secondWord(e.column), type: columns.get(e.column) });
+        if (!cols.has(e.column)) cols.set(e.column, { at: slotAt(e.column), type: columns.get(e.column) });
         if (k === "read") direct.add(e.column);
       }
       const indices = k === "readAt" ? e.map.gather?.column : undefined;
-      if (indices !== undefined && !cols.has(indices)) cols.set(indices, { base: firstWord(indices), len: secondWord(indices), type: columns.get(indices) });
+      if (indices !== undefined && !cols.has(indices)) cols.set(indices, { at: slotAt(indices), type: columns.get(indices) });
       if (k === "readAt" && indices === undefined && !mapSlots.has(e)) {
         const key = `\u0000map ${maps.length}`;
         maps.push({ key, column: e.column, map: e.map });
-        mapSlots.set(e, { scale: firstWord(key), offset: secondWord(key) });
+        mapSlots.set(e, slotAt(key));
       }
-    });
-    const lane = widest([t, ...typesIn(s.expression, columns)].map((x) => ({ x, c: containerBytes(x) })).map(({ x }) => x));
-    const laneType = [t, ...typesIn(s.expression, columns)].reduce((a, b) => (containerBytes(b) > containerBytes(a) ? b : a), lane);
+    }
+    const named = [t, ...typesNamed(plan, columns)];
+    const lane = widest(named);
+    const laneType = named.reduce((a, b) => (containerBytes(b) > containerBytes(a) ? b : a), lane);
     const W = containerBytes(laneType);
     const vectorOk = ctx.simd && W <= LIMB_BYTES && W <= VB;
     // A whole vector may read a column directly only when the column holds every index of the statement.
     let ok = g.i32(1);
-    for (const column of direct) ok = g.o("i32.and", ok, g.o("i32.ge_u", g.get(cols.get(column).len), g.get(n)));
+    for (const column of direct) ok = g.o("i32.and", ok, g.o("i32.ge_u", secondWord(column), g.get(n)));
     const okLocal = g.tmp("i32", ok);
-    const ex = new Expr(g, m, columns, cols, mapSlots, vectorOk ? new VecGen(g, VB, W) : null);
+    const ex = new Expr(g, m, cols, mapSlots, vectorOk ? new VecGen(g, VB, W) : null);
     // Evaluate the expression over [0, n) into (base, stride of t).
     const evaluate = (base) =>
       strips(n, laneType, (start, end) =>
@@ -1795,8 +1867,8 @@ function compileRule(rule, ctx) {
           end,
           VB / W,
           g.get(okLocal),
-          vectorOk ? (i) => g.scoped(() => void ex.vec.store(base, g.get(i), c, ex.vector(s.expression, i))) : null,
-          (i) => g.scoped(() => void storeScalar(t, base, g.get(i), ex.scalar(s.expression, i))),
+          vectorOk ? (i) => g.scoped(() => void ex.vec.store(base, g.get(i), c, ex.value(plan, i, true))) : null,
+          (i) => g.scoped(() => void storeScalar(t, base, g.get(i), ex.value(plan, i, false))),
         ),
       );
     if (kind === "assign") return evaluate(out);
@@ -1818,7 +1890,7 @@ function compileRule(rule, ctx) {
                 const a = levelVec.tmp(levelVec.load(src, g.o("i32.shl", g.get(k), g.i32(1)), c));
                 const b = levelVec.tmp(levelVec.load(src, g.o("i32.add", g.o("i32.shl", g.get(k), g.i32(1)), g.i32(levelVec.L)), c));
                 const [even, odd] = levelVec.pairs(a, b);
-                levelVec.store(dst, g.get(k), c, new Expr(g, m, columns, cols, mapSlots, levelVec).binaryVector(s.op, t, even, odd));
+                levelVec.store(dst, g.get(k), c, new Expr(g, m, cols, mapSlots, levelVec).binaryVector(s.op, t, even, odd));
               }
             : null,
           (k) => {
@@ -1889,6 +1961,7 @@ function compileRule(rule, ctx) {
   for (const statement of rule.body) g.scoped(() => void statementOf(statement));
 
   const functions = [main, ...m.helpers];
+  if (!outline && !functions.every((f) => f.fits())) return compileRule(rule, ctx, true);
   const bytes = encodeModule({ imports: m.imports, functions, exports: [{ name: "run", func: m.importedFunctions }] });
   const counts = new Map();
   for (const f of functions) for (const [op, count] of f.counts) counts.set(op, (counts.get(op) ?? 0) + count);
@@ -1898,17 +1971,86 @@ function compileRule(rule, ctx) {
 // ---------------------------------------------------------------------------------------------------------------------
 // Expressions, scalar (one element at index i) and vector (L elements from index i).
 
+// One evaluation of a plan: each node's value while a step is still to read it (`left` counts those reads), the
+// accumulators of the tables begun, and how many live values hold each local (a value may share locals with its
+// operand's), so a local is given back only when no value still to be read holds it.
+class Evaluation {
+  constructor(plan, vector) {
+    this.plan = plan;
+    this.vector = vector;
+    this.values = [];
+    this.live = new Set();
+    this.accumulators = new Map();
+    this.left = [...plan.uses];
+    this.holders = new Map();
+  }
+  localsOf(h) {
+    return new Set(this.vector ? [h.v] : h.s);
+  }
+  hold(h) {
+    for (const l of this.localsOf(h)) this.holders.set(l, (this.holders.get(l) ?? 0) + 1);
+  }
+  // A step's code by `ex`, in a scope of its own: its result, or nothing for a candidate taken into an accumulator.
+  emit(ex, step, idx) {
+    const f = ex.g.f;
+    f.openScope();
+    const h = this.vector ? ex.vectorStep(this, step, idx) : ex.scalarStep(this, step, idx);
+    f.closeScope(h === undefined ? [] : [...this.localsOf(h)]);
+    return h;
+  }
+  // A step done in `f`: its result kept, and the values it read for the last time given back.
+  record(step, h, f) {
+    if (step.part === "start") this.accumulators.set(step.node, h);
+    if (step.part === "end") this.accumulators.delete(step.node);
+    if (step.part === "value" || step.part === "end") {
+      this.values[step.node] = h;
+      this.live.add(step.node);
+      this.hold(h);
+    }
+    for (const j of step.reads) {
+      this.left[j] -= 1;
+      if (this.left[j]) continue;
+      const free = [];
+      for (const l of this.localsOf(this.values[j])) {
+        const n = this.holders.get(l) - 1;
+        if (n) this.holders.set(l, n);
+        else {
+          this.holders.delete(l);
+          free.push(l);
+        }
+      }
+      this.values[j] = undefined;
+      this.live.delete(j);
+      f.release(free);
+    }
+  }
+  // The distinct locals of the live values and the accumulators, and of `also` (a result about to be kept).
+  locals(also) {
+    const out = new Set(this.holders.keys());
+    for (const h of this.accumulators.values()) for (const l of this.localsOf(h)) out.add(l);
+    if (also) for (const l of this.localsOf(also)) out.add(l);
+    return [...out];
+  }
+  // The live values and accumulators moved to other locals (into a function, or back from one): `map` names each
+  // local's new one.
+  remap(map) {
+    const to = (h) => (this.vector ? { v: map.get(h.v) } : { s: h.s.map((l) => map.get(l)) });
+    for (const [node, h] of this.accumulators) this.accumulators.set(node, to(h));
+    this.holders = new Map();
+    for (const j of this.live) {
+      this.values[j] = to(this.values[j]);
+      this.hold(this.values[j]);
+    }
+  }
+}
+
 class Expr {
-  constructor(g, m, columns, cols, mapSlots, vec) {
+  constructor(g, m, cols, mapSlots, vec) {
     this.g = g;
     this.m = m;
-    this.columns = columns;
     this.cols = cols;
     this.mapSlots = mapSlots;
     this.vec = vec;
-  }
-  type(expression) {
-    return typeOfQuick(expression, this.columns);
   }
   // An op's scalar code is a helper function of the module, one per op and type, called with the operands' limbs:
   // the code of an op is emitted once however often the rule uses it, and the caller holds only the results.
@@ -1943,34 +2085,15 @@ class Expr {
     if (op === "select") return g.selectH(g.as(b, t), g.as(c, t), g.o("i32.eqz", g.mlIsZero(a)));
     return this.callOp(`ternary ${op} ${typeKey(t)}`, [g.as(a, t), g.as(b, t), g.as(c, t)], (h, [A, B, C]) => h.fma(t, A, B, C));
   }
-  // Sethi-Ullman numbering: how many values an expression holds at once while it is evaluated, its children taken
-  // the neediest first. Evaluating in that order keeps the live values of any expression to its need.
-  need(expression) {
-    if (!this.needs) this.needs = new WeakMap();
-    if (this.needs.has(expression)) return this.needs.get(expression);
-    const [kind] = Object.keys(expression);
-    const e = expression[kind];
-    let n = 1;
-    // A table holds its selector and its accumulator while each candidate is evaluated.
-    if (kind === "table") n = Math.max(this.need(e.selector), ...e.candidates.map((c) => this.need(c) + 2));
-    else {
-      const needs = childrenOf(e).map((c) => this.need(c)).sort((x, y) => y - x);
-      needs.forEach((x, i) => (n = Math.max(n, x + i)));
-    }
-    this.needs.set(expression, n);
-    return n;
-  }
-  // Each child's value, evaluated the neediest first, by `scalar` or `vector`; given back in the children's order.
-  operands(children, idx, vector) {
-    const order = children.map((_, i) => i).sort((i, j) => this.need(children[j]) - this.need(children[i]));
-    const out = [];
-    for (const i of order) out[i] = vector ? this.vector(children[i], idx) : this.scalar(children[i], idx);
-    return out;
+  // A column's base and length (read from its slot where they are used) and its type.
+  column(name) {
+    const { at, type } = this.cols.get(name);
+    return { base: slotWord(this.g, at), len: slotWord(this.g, at + INDEX_BYTES), type };
   }
   // The element at index `idx` (an i32 local) of a column, the index taken modulo its length; zero when empty.
   readScalar(column, idx) {
     const g = this.g;
-    const { base, len, type } = this.cols.get(column);
+    const { base, len, type } = this.column(column);
     const safe = g.sel(g.get(len), g.i32(1), g.get(len));
     const at = g.tmp("i32", g.sel(g.get(idx), g.o("i32.rem_u", g.get(idx), safe), g.o("i32.lt_u", g.get(idx), g.get(len))));
     return this.orZero(type, len, this.load(type, base, at));
@@ -1990,9 +2113,10 @@ class Expr {
   // the sum fits 64 bits for any 32-bit index).
   readAtScalar(e, idx) {
     const g = this.g;
-    const { base, len, type } = this.cols.get(e.column);
+    const { base, len, type } = this.column(e.column);
     if (e.map.gather) return this.gatherScalar(e, idx);
-    const { scale, offset } = this.mapSlots.get(e);
+    const scale = slotWord(g, this.mapSlots.get(e));
+    const offset = slotWord(g, this.mapSlots.get(e) + INDEX_BYTES);
     const n = g.tmp("i64", g.sel(g.o("i64.extend_i32_u", g.get(len)), g.i64(1), g.get(len)));
     const u = (l) => g.o("i64.extend_i32_u", g.get(l));
     const at = g.tmp("i32", g.o("i32.wrap_i64", g.o("i64.rem_u", g.o("i64.add", g.o("i64.mul", u(scale), u(idx)), u(offset)), g.get(n))));
@@ -2003,7 +2127,7 @@ class Expr {
   // value stays below 2^33, n being an i32 length.
   gatherScalar(e, idx) {
     const g = this.g;
-    const { base, len, type } = this.cols.get(e.column);
+    const { base, len, type } = this.column(e.column);
     const word = this.readScalar(e.map.gather.column, idx);
     const n = g.tmp("i64", g.sel(g.o("i64.extend_i32_u", g.get(len)), g.i64(1), g.get(len)));
     const radix = g.tmp("i64", g.o("i64.rem_u", g.o("i64.sub", g.i64(0), g.get(n)), g.get(n)));
@@ -2020,20 +2144,88 @@ class Expr {
     if (t.boolean) return g.one(g.o("i64.and", g.v(index), g.i64(1)));
     return this.unaryScalar("convert", indexType, index, t);
   }
-  // An expression's value at index `idx` (an i32 local), in a scope of its own: once it is computed only its result's
-  // locals stay taken.
-  // (Scopes are opened inline here, not through Gen.scoped: an expression is as deep as a rule makes it, and every
-  // stack frame per level counts.)
-  scalar(expression, idx) {
-    this.g.f.openScope();
-    const h = this.scalarNode(expression, idx);
-    this.g.f.closeScope(h.s);
+  // A plan's value at index `idx` (an i32 local), one element (`vector` false) or L elements from it: its steps in order,
+  // each in a scope of its own, each node's result given back after the last step that reads it. Only the root's
+  // locals stay taken. In a module built to outline (an expression too large for one function), the steps run in
+  // functions of their own, as many steps to each as the engine's limits take.
+  value(plan, idx, vector) {
+    const f = this.g.f;
+    const run = new Evaluation(plan, vector);
+    f.openScope();
+    if (this.m.outline) this.outlined(run, idx);
+    else for (const step of plan.steps) run.record(step, run.emit(this, step, idx), f);
+    const h = run.values[plan.root];
+    f.closeScope([...run.localsOf(h)]);
     return h;
   }
-  scalarNode(expression, idx) {
+  // The steps of `run` in functions called from this one: each takes the index and the live values' locals and gives
+  // back those live after its steps. A step's code is taken aside as it is emitted and kept only if the function,
+  // given back what is then live, stays within LIMITS; otherwise it starts the next function.
+  outlined(run, idx) {
+    const caller = this.g.f;
+    const steps = run.plan.steps;
+    const getBytes = (l) => new FunctionBody().op("local.get", l).code.length;
+    let at = 0;
+    while (at < steps.length) {
+      const inputs = run.locals();
+      const callee = new FunctionBody([caller.typeOf(idx), ...inputs.map((l) => caller.typeOf(l))], []);
+      const index = this.m.add(callee);
+      const g = new Gen(callee, this.m);
+      const ex = new Expr(g, this.m, this.cols, this.mapSlots, this.vec && new VecGen(g, this.vec.VB, this.vec.W));
+      const IDX = 0; // the callee's first parameter
+      run.remap(new Map(inputs.map((l, i) => [l, IDX + 1 + i])));
+      callee.openScope();
+      const first = at;
+      while (at < steps.length) {
+        const step = steps[at];
+        const { code, counts } = callee;
+        callee.code = [];
+        callee.counts = new Map();
+        const h = run.emit(ex, step, IDX);
+        const taken = { code: callee.code, counts: callee.counts };
+        callee.code = code;
+        callee.counts = counts;
+        const out = run.locals(h);
+        const epilogue = out.reduce((n, l) => n + getBytes(l), 0);
+        const fits =
+          callee.size(taken.code.length + epilogue) <= LIMITS.bodyBytes &&
+          callee.params.length + callee.locals.length <= LIMITS.locals &&
+          out.length <= LIMITS.results &&
+          IDX + 1 + out.length <= LIMITS.params;
+        if (!fits && at === first) throw new RangeError("wasm-simd128: one step of an expression does not fit a function (JS API limits)");
+        if (!fits) break;
+        for (const byte of taken.code) callee.code.push(byte);
+        for (const [op, n] of taken.counts) callee.counts.set(op, (callee.counts.get(op) ?? 0) + n);
+        run.record(step, h, callee);
+        at += 1;
+      }
+      const outputs = run.locals();
+      for (const l of outputs) callee.op("local.get", l);
+      callee.results = outputs.map((l) => callee.typeOf(l));
+      caller.op("local.get", idx);
+      for (const l of inputs) caller.op("local.get", l);
+      caller.op("call", index);
+      caller.release(inputs);
+      const fresh = outputs.map((l) => caller.local(callee.typeOf(l)));
+      for (let i = fresh.length - 1; i >= 0; i--) caller.op("local.set", fresh[i]);
+      run.remap(new Map(outputs.map((l, i) => [l, fresh[i]])));
+    }
+  }
+  // One step of a plan, lane by lane: a node's value from its operands' (or a table's accumulator begun, a candidate
+  // taken into it, or the table's value).
+  scalarStep(run, step, idx) {
     const g = this.g;
-    const [kind] = Object.keys(expression);
-    const e = expression[kind];
+    const { values, plan } = run;
+    const { kind, e, operands } = plan.nodes[step.node];
+    if (kind === "table") {
+      const t = plan.types[step.node];
+      const acc = run.accumulators.get(step.node);
+      const selector = values[operands[0]];
+      if (step.part === "start") return g.zeros(limbs(t));
+      if (step.part === "take") g.copyInto(acc, g.selectH(g.as(values[step.candidate], t), acc, g.mlEq(selector, g.constBits(selector.s.length, step.k))));
+      return step.part === "end" ? acc : undefined;
+    }
+    const [a, b, c] = operands.map((j) => values[j]);
     switch (kind) {
       case "constant":
         return g.constant(e.type, e.value);
@@ -2044,27 +2236,11 @@ class Expr {
       case "readAt":
         return this.readAtScalar(e, idx);
       case "unary":
-        return this.unaryScalar(e.op, e.type, this.scalar(e.arg, idx), e.target);
-      case "binary": {
-        const [left, right] = this.operands([e.left, e.right], idx, false);
-        return this.binaryScalar(e.op, e.type, left, right);
-      }
-      case "ternary": {
-        const [a, b, c] = this.operands([e.a, e.b, e.c], idx, false);
+        return this.unaryScalar(e.op, e.type, a, e.target);
+      case "binary":
+        return this.binaryScalar(e.op, e.type, a, b);
+      case "ternary":
         return this.ternaryScalar(e.op, e.type, a, b, c);
-      }
-      case "table": {
-        // One accumulator, each candidate taken into it in its own scope.
-        const t = this.type(expression);
-        const selector = this.scalar(e.selector, idx);
-        const bits = elementBits(this.type(e.selector));
-        const acc = g.zeros(limbs(t));
-        e.candidates.forEach((cand, k) => {
-          if (BigInt(k) > mask(bits)) return;
-          g.scoped(() => void g.copyInto(acc, g.selectH(g.as(this.scalar(cand, idx), t), acc, g.mlEq(selector, g.constBits(selector.s.length, k)))));
-        });
-        return acc;
-      }
     }
     throw new Error(`wasm-simd128 has no expression ${kind}`);
   }
@@ -2078,18 +2254,19 @@ class Expr {
       return scalar(sargs, at);
     });
   }
-  // L elements of an expression from index `idx`, in a scope of its own (as `scalar`).
-  vector(expression, idx) {
-    this.g.f.openScope();
-    const h = this.vectorNode(expression, idx);
-    this.g.f.closeScope([h.v]);
-    return h;
-  }
-  vectorNode(expression, idx) {
+  // One step of a plan, L lanes at once (as scalarStep).
+  vectorStep(run, step, idx) {
     const g = this.g;
     const V = this.vec;
-    const [kind] = Object.keys(expression);
-    const e = expression[kind];
+    const { values, plan } = run;
+    const { kind, e, operands } = plan.nodes[step.node];
+    if (kind === "table") {
+      const acc = run.accumulators.get(step.node);
+      if (step.part === "start") return V.tmp(V.splat(0));
+      if (step.part === "take") g.set(acc.v, g.o("v128.bitselect", V.get(values[step.candidate]), V.get(acc), g.o(`${V.shape}.eq`, V.get(values[operands[0]]), V.splat(step.k))));
+      return step.part === "end" ? acc : undefined;
+    }
+    const [a, b, c] = operands.map((j) => values[j]);
     switch (kind) {
       case "constant":
         return V.tmp(V.splat(BigInt(e.value) & mask(elementBits(e.type))));
@@ -2100,34 +2277,19 @@ class Expr {
         return V.tmp(V.wrap(elementBits(e.type), g.o(`${V.shape}.add`, splat, iota)));
       }
       case "read": {
-        const { base, type } = this.cols.get(e.column);
+        const { base, type } = this.column(e.column);
         return V.tmp(V.load(base, g.get(idx), containerBytes(type)));
       }
       case "readAt":
         return this.perLane(idx, [], (_, at) => this.readAtScalar(e, at));
       case "unary":
-        return this.unaryVector(e.op, e.type, this.vector(e.arg, idx), e.target);
-      case "binary": {
-        const right = e.right.constant ? BigInt(e.right.constant.value) : null;
-        const [l, r] = this.operands([e.left, e.right], idx, true);
-        return this.binaryVector(e.op, e.type, l, r, right);
-      }
-      case "ternary": {
-        const [a, b, c] = this.operands([e.a, e.b, e.c], idx, true);
+        return this.unaryVector(e.op, e.type, a, e.target);
+      case "binary":
+        return this.binaryVector(e.op, e.type, a, b, e.right.constant ? BigInt(e.right.constant.value) : null);
+      case "ternary":
         if (e.op === "select") return V.tmp(g.o("v128.bitselect", V.get(c), V.get(b), V.isZero(V.get(a))));
         if (isIntLike(e.type) && V.W > 1) return V.tmp(V.wrap(elementBits(e.type), g.o(`${V.shape}.add`, g.o(`${V.shape}.mul`, V.get(a), V.get(b)), V.get(c))));
         return V.laneWise([a, b, c], ([x, y, z]) => this.ternaryScalar(e.op, e.type, x, y, z));
-      }
-      case "table": {
-        const sel = this.vector(e.selector, idx);
-        const bits = elementBits(this.type(e.selector));
-        const acc = V.tmp(V.splat(0));
-        e.candidates.forEach((cand, k) => {
-          if (BigInt(k) > mask(bits)) return;
-          g.scoped(() => void g.set(acc.v, g.o("v128.bitselect", V.get(this.vector(cand, idx)), V.get(acc), g.o(`${V.shape}.eq`, V.get(sel), V.splat(k)))));
-        });
-        return acc;
-      }
     }
     throw new Error(`wasm-simd128 has no expression ${kind}`);
   }
@@ -2375,7 +2537,7 @@ export async function openWasm(options = {}) {
     // Layout: the slot table, then each column aligned to the vector size, then one element's slack for reads of
     // empty columns.
     const align = (x) => Math.ceil(x / vectorBytes) * vectorBytes;
-    let cursor = align(c.slots.size * 2 * INDEX_BYTES);
+    let cursor = align(c.slots.size * SLOT_BYTES);
     let slack = 0;
     for (const r of regions.values()) {
       r.offset = cursor;
@@ -2391,7 +2553,7 @@ export async function openWasm(options = {}) {
     const LITTLE = true; // wasm memory is little-endian (spec: "Memory Instructions")
     for (const [key, r] of regions) words.set(key, [r.offset, r.count]);
     for (const [key, [first, second]] of words) {
-      const at = c.slots.get(key) * 2 * INDEX_BYTES;
+      const at = c.slots.get(key) * SLOT_BYTES;
       view.setUint32(at, first, LITTLE);
       view.setUint32(at + INDEX_BYTES, second, LITTLE);
     }

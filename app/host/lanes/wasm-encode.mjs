@@ -17,6 +17,10 @@ const LIMITS_MIN = 0x00; // limits with a minimum only
 const MAGIC = [0x00, 0x61, 0x73, 0x6d]; // "\0asm"
 const VERSION = [0x01, 0x00, 0x00, 0x00];
 const PREFIX = Object.freeze({ fc: 0xfc, simd: 0xfd }); // the prefixed instruction spaces
+// What a JS embedding accepts of a module (JS API, "Limits", https://webassembly.github.io/spec/js-api/#limits): a
+// function body's bytes (its locals declarations included), its locals (its parameters included), its parameters
+// and its results.
+export const LIMITS = Object.freeze({ bodyBytes: 7654321, locals: 50000, params: 1000, results: 1000 });
 
 // LEB128 (binary/values.html, "Integers"). Seven payload bits per byte; the top bit says more bytes follow.
 const LEB_PAYLOAD = 7n;
@@ -51,6 +55,17 @@ const name = (text) => {
   return [...uleb(bytes.length), ...bytes];
 };
 const vector = (items) => [...uleb(items.length), ...items.flat()];
+// Byte sequences (arrays or typed arrays) one after another, copied once into one array.
+const concat = (parts) => {
+  const out = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+};
+const END = () => [OPS.get("end")[1]]; // the end instruction that closes a body
 
 // The instruction table: name -> [space, opcode, immediate kind]. Spaces: "" (one-byte opcodes), "fc", "simd" (a prefix
 // byte then the opcode as a u32 LEB128). Immediate kinds: none, local, block, label, func, i32, i64, mem (memarg),
@@ -161,12 +176,16 @@ export class FunctionBody {
       this.locals.push(type);
       index = this.params.length + this.locals.length - 1;
     }
-    this.scopes.at(-1)?.push(index);
+    this.scopes.at(-1)?.add(index);
     return index;
+  }
+  /** A local's value type (a parameter's or a declared local's). */
+  typeOf(index) {
+    return index < this.params.length ? this.params[index] : this.locals[index - this.params.length];
   }
   /** Open a scope of locals. */
   openScope() {
-    this.scopes.push([]);
+    this.scopes.push(new Set());
   }
   /** Close the innermost scope: its locals not in `keep` are free again; those kept pass to the enclosing scope. */
   closeScope(keep = []) {
@@ -174,10 +193,20 @@ export class FunctionBody {
     const kept = new Set(keep);
     for (const index of taken) {
       if (kept.has(index)) {
-        this.scopes.at(-1)?.push(index);
+        this.scopes.at(-1)?.add(index);
         continue;
       }
-      const type = this.locals[index - this.params.length];
+      const type = this.typeOf(index);
+      if (!this.free.has(type)) this.free.set(type, []);
+      this.free.get(type).push(index);
+    }
+  }
+  /** Give back locals of the innermost scope before it closes, once nothing reads them: each is free again at once. */
+  release(indices) {
+    const scope = this.scopes.at(-1);
+    for (const index of indices) {
+      if (!scope?.delete(index)) continue;
+      const type = this.typeOf(index);
       if (!this.free.has(type)) this.free.set(type, []);
       this.free.get(type).push(index);
     }
@@ -247,20 +276,32 @@ export class FunctionBody {
   else() {
     this.op("else");
   }
-  /** The body's bytes: its locals, run-length grouped, then its code and the closing end. */
-  encode() {
+  /** The locals declarations: the locals, run-length grouped. */
+  declarations() {
     const groups = [];
     for (const type of this.locals) {
       const last = groups[groups.length - 1];
       if (last && last.type === type) last.count += 1;
       else groups.push({ type, count: 1 });
     }
-    const body = [...vector(groups.map((g) => [...uleb(g.count), TYPE[g.type]])), ...this.code, OPS.get("end")[1]];
-    return [...uleb(body.length), ...body];
+    return vector(groups.map((g) => [...uleb(g.count), TYPE[g.type]]));
+  }
+  /** The body's size in bytes (what LIMITS.bodyBytes counts) were `more` bytes of code added. */
+  size(more = 0) {
+    return this.declarations().length + this.code.length + more + END().length;
+  }
+  /** Whether the body as it stands is within LIMITS. */
+  fits() {
+    return this.size() <= LIMITS.bodyBytes && this.params.length + this.locals.length <= LIMITS.locals && this.params.length <= LIMITS.params && this.results.length <= LIMITS.results;
+  }
+  /** The body's bytes: its locals declarations, then its code and the closing end. */
+  encode() {
+    const body = concat([this.declarations(), this.code, END()]);
+    return concat([uleb(body.length), body]);
   }
 }
 
-const section = (id, content) => (content.length ? [id, ...uleb(content.length), ...content] : []);
+const section = (id, content) => (content.length ? concat([[id], uleb(content.length), content]) : []);
 const funcType = ({ params, results }) => [FUNC_TYPE, ...vector(params.map((t) => [TYPE[t]])), ...vector(results.map((t) => [TYPE[t]]))];
 
 /**
@@ -282,13 +323,13 @@ export function encodeModule({ imports = [], functions = [], exports = [] }) {
   ]);
   const funcBytes = functions.map((f) => uleb(typeIndex({ params: f.params, results: f.results })));
   const exportBytes = exports.map((ex) => [...name(ex.name), EXTERN.func, ...uleb(ex.func)]);
-  return new Uint8Array([
-    ...MAGIC,
-    ...VERSION,
-    ...section(SECTION.type, vector(types.map((t) => t.bytes))),
-    ...section(SECTION.import, vector(importBytes)),
-    ...section(SECTION.function, vector(funcBytes)),
-    ...section(SECTION.export, vector(exportBytes)),
-    ...section(SECTION.code, vector(functions.map((f) => f.encode()))),
+  return concat([
+    MAGIC,
+    VERSION,
+    section(SECTION.type, vector(types.map((t) => t.bytes))),
+    section(SECTION.import, vector(importBytes)),
+    section(SECTION.function, vector(funcBytes)),
+    section(SECTION.export, vector(exportBytes)),
+    section(SECTION.code, concat([uleb(functions.length), ...functions.map((f) => f.encode())])),
   ]);
 }

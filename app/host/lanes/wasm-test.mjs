@@ -998,6 +998,25 @@ for (const statement of [{ loop: {} }, { import: { operation: "x", inputs: [], o
   console.log(`exponent fields past a limb: ${wide.map(typeKey).join(", ")} agree with the oracle (${seconds()})`);
 }
 
+// An expression nested far deeper than any stack: a chain of DEPTH adds of 1 to a read column. Nothing recurses on it,
+// and its code, larger than one function may be, is split across functions the engine takes. Every element is its
+// read plus DEPTH, wrapped.
+{
+  const DEPTH = 200000;
+  const u32 = int(32);
+  let expression = read("a");
+  for (let d = 0; d < DEPTH; d++) expression = bin("add", u32, expression, k(u32, 1));
+  const rule = ruleOf([{ column: "a", type: u32 }], [assign("r", u32, "a", expression)]);
+  const values = [...cornersOf(u32), allOnes(32) - BigInt(DEPTH), allOnes(32) - BigInt(DEPTH) + 1n];
+  const want = values.map((v) => wrapBits(32, v + BigInt(DEPTH)));
+  for (const take of [null, 1]) {
+    const got = columnValues(u32, backend.run(rule, new Map([["a", columnBytes(u32, values)]]), take ? { take: (r) => Math.min(take, r) } : {}).get("r"));
+    const bad = want.findIndex((v, i) => got[i] !== v);
+    if (bad >= 0) fail(`${DEPTH} nested adds (take ${take ?? "default"}): element ${bad} is ${hex(got[bad])}, want ${hex(want[bad])}`);
+  }
+  console.log(`${DEPTH} nested adds: compiled in ${backend.inspect(rule).bytes.length} bytes, every element right (${seconds()})`);
+}
+
 // The v128 instructions in the emitted modules.
 const summary = new Map();
 for (const rule of rules) {

@@ -163,7 +163,12 @@ const revive = (root) => {
 const shown = (value) => canonicalText(value, integerForm);
 export const ruleBytes = (rule) => new TextEncoder().encode(shown(rule));
 export const ruleFromBytes = (bytes) => revive(JSON.parse(new TextDecoder().decode(bytes)));
-export const ruleKappa = (rule) => kappa(ruleBytes(rule));
+// A rule is a value: its κ is worked out once per rule object and kept while the object lives.
+const KAPPAS = new WeakMap();
+export const ruleKappa = (rule) => {
+  if (!KAPPAS.has(rule)) KAPPAS.set(rule, kappa(ruleBytes(rule)));
+  return KAPPAS.get(rule);
+};
 
 // The operands of an expression, in the order its type check reads them.
 const OPERANDS = {
