@@ -87,12 +87,24 @@ export function putKernel(store, kernel, fields) {
   return putRoot(store, tables, { ...fields, entry: entry.toString() });
 }
 
+// The column that holds one entry per block of a stored function: its blocks' terminator tags (a tag has bits, so the
+// column is left out only when the function has no block).
+let terminatorTags = null;
+function terminatorTagColumn() {
+  if (!terminatorTags) {
+    const part = (node, name) => node.fields.find((f) => f.field === name).node;
+    terminatorTags = part(part(laneTypes().function.shape.tree, "blocks").element, "terminator").tag.name;
+  }
+  return terminatorTags;
+}
+
 /**
  * Open the kernel whose root `store` holds as `rootKappa`. Gives { root, entry, entries, host, coverage, counts,
- * function(i), static(i), materialize() }: `function(i)` and `static(i)` read the object at index i of its table by κ
- * the first time it is asked for (each column and manifest checked against its κ, and the columns held to the
- * canonical form by unshred); `materialize()` is the whole kernel as a model-eval `Rule::Kernel`, for the reference
- * runner on small kernels.
+ * function(i), static(i), blockCount(i), materialize() }: `function(i)` and `static(i)` read the object at index i of
+ * its table by κ the first time it is asked for (each column and manifest checked against its κ, and the columns held
+ * to the canonical form by unshred); `blockCount(i)` is how many blocks function i has, read from its manifest alone
+ * (checked against its κ), so a reader can number every function's blocks without reading their columns;
+ * `materialize()` is the whole kernel as a model-eval `Rule::Kernel`, for the reference runner on small kernels.
  */
 export function openKernel(store, rootKappa) {
   const bytes = store.get(rootKappa);
@@ -110,6 +122,17 @@ export function openKernel(store, rootKappa) {
     return loaded.get(key);
   };
   const [functionAt, staticAt] = KINDS.map(reader);
+  const blockCounts = new Map();
+  const blockCount = (index) => {
+    const label = root.functions[index];
+    if (label === undefined) throw new Error(`the kernel ${rootKappa} has no function ${index} (it has ${root.functions.length})`);
+    if (!blockCounts.has(label)) {
+      const manifest = store.get(label);
+      if (!manifest || kappa(manifest) !== label) throw new Error(`the κ store lacks the function manifest ${label}`);
+      blockCounts.set(label, JSON.parse(decoder.decode(manifest)).columns[terminatorTagColumn()]?.count ?? 0);
+    }
+    return blockCounts.get(label);
+  };
   return {
     root,
     entry: BigInt(root.entry),
@@ -119,6 +142,7 @@ export function openKernel(store, rootKappa) {
     counts: Object.fromEntries(KINDS.map(({ table }) => [table, root[table].length])),
     function: functionAt,
     static: staticAt,
+    blockCount,
     materialize: () => record({
       entry: nat(root.entry),
       functions: list(root.functions.map((_, i) => functionAt(i))),

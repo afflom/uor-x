@@ -313,10 +313,10 @@ const operandOf = (o) => {
 };
 
 // Run::linkTerm: a terminator of a function whose blocks start at `base`, with its block targets made global and its
-// callees (function indices) replaced by their entry blocks (Run::offsetOf: past the last function gives `total`).
+// callees (function indices) replaced by their entry blocks by `entryOf` (Run::offsetOf: past the last function gives
+// `total`).
 const shiftUnwind = (base, u) => (ctorName(u.c) === "cleanup" ? { ...u, a: [u.a[0] + base] } : u);
-const linkTerm = (starts, total, base, t) => {
-  const entryOf = (callee) => (callee < BigInt(starts.length) ? starts[Number(callee)] : total);
+const linkTerm = (entryOf, base, t) => {
   const a = t.a;
   switch (ctorName(t.c)) {
     case "goto":
@@ -335,13 +335,24 @@ const linkTerm = (starts, total, base, t) => {
       return a;
   }
 };
+/** Run::linkBlocks: a function's blocks (a model list) as plain objects, its first block numbered `base`. */
+const linkBlocks = (blocks, base, entryOf) =>
+  blocks.map((block) => ({
+    statements: listItems(block.fields.statements).map((s) => ({ kind: ctorName(s.c), a: s.a })),
+    terminator: { kind: ctorName(block.fields.terminator.c), a: linkTerm(entryOf, base, block.fields.terminator) },
+  }));
 
 /**
  * The kernel `{functions, entry, statics}` as plain objects, its functions linked into one list of blocks as Run::linked
  * does (each function's blocks after the ones before it); `entry` is Run::entryBlock and `top` is Lane::topOf the placed
  * statics (a new lane's top). Switch arms and dispatch callees come out as arrays.
+ *
+ * `blocks` is indexed by global block number; `total` is Run::linkedCount (null while not known), `loaded` the ranges
+ * [first, end) of blocks present, and `complete` says every block is. A kernel given as an opened stored kernel
+ * (kernel-store.mjs openKernel) is read lazily (storedKernel below); a model-eval kernel is read whole.
  */
 export function readKernel(kernel) {
+  if (typeof kernel.function === "function") return storedKernel(kernel);
   const functions = listItems(kernel.fields.functions).map((f) => listItems(f.fields.blocks));
   const starts = [];
   let total = 0n;
@@ -349,16 +360,62 @@ export function readKernel(kernel) {
     starts.push(total);
     total += BigInt(blocks.length);
   }
-  const blocks = functions.flatMap((list, f) =>
-    list.map((block) => ({
-      statements: listItems(block.fields.statements).map((s) => ({ kind: ctorName(s.c), a: s.a })),
-      terminator: { kind: ctorName(block.fields.terminator.c), a: linkTerm(starts, total, starts[f], block.fields.terminator) },
-    })),
-  );
-  const entry = kernel.fields.entry < BigInt(starts.length) ? starts[Number(kernel.fields.entry)] : total;
+  const entryOf = (callee) => (callee < BigInt(starts.length) ? starts[Number(callee)] : total);
+  const blocks = functions.flatMap((list, f) => linkBlocks(list, starts[f], entryOf));
   // Lane::placeStatics from the first address; a new lane's top is past them.
   const statics = placeStatics(listItems(kernel.fields.statics ?? { c: "List.nil", a: [] }));
-  return { blocks, entry, statics, top: statics.top, value: kernel };
+  return { blocks, entry: entryOf(kernel.fields.entry), statics, top: statics.top, total, loaded: [[0n, total]], complete: true };
+}
+
+// The lazy reading of each opened stored kernel, kept for as long as the opened kernel is, so a function is loaded once
+// for every rule and every run that names it.
+const storedKernels = new WeakMap();
+
+/**
+ * An opened stored kernel read lazily, numbered as readKernel numbers the whole kernel: a function's first block is the
+ * sum of the block counts before it, read from the functions' manifests (`blockCount`) without loading them. Only the
+ * statics (a new lane's top is past all of them) are read up front; a function is loaded by `reach(block)`, which
+ * the executor calls when a running lane stands at a block not yet loaded. `reach` past the last block learns `total`
+ * (so the lane faults noBlock), as reading every block count does.
+ */
+function storedKernel(opened) {
+  if (storedKernels.has(opened)) return storedKernels.get(opened);
+  const count = opened.counts.functions;
+  // starts[f]: function f's first block, for the functions counted so far; starts[count] is the total.
+  const starts = [0n];
+  const startOf = (f) => {
+    for (let i = starts.length - 1; i < f; i += 1) starts.push(starts[i] + BigInt(opened.blockCount(i)));
+    return starts[f];
+  };
+  const entryOf = (callee) => startOf(callee < BigInt(count) ? Number(callee) : count);
+  const statics = placeStatics(Array.from({ length: opened.counts.statics }, (_, i) => opened.static(i)));
+  const loadedFunctions = new Set();
+  const k = { blocks: [], entry: entryOf(opened.entry), statics, top: statics.top, total: null, loaded: [], complete: count === 0 };
+  const learnTotal = () => {
+    k.total = startOf(count);
+  };
+  if (k.complete) learnTotal();
+  k.reach = (block) => {
+    // The function holding `block`: count functions until one ends past it, or every function is counted.
+    let f = 0;
+    while (f < count && startOf(f + 1) <= block) f += 1;
+    if (f === count) return learnTotal();
+    if (loadedFunctions.has(f)) throw new Error(`block ${block} of function ${f} is loaded already`);
+    const base = startOf(f);
+    const blocks = listItems(opened.function(f).fields.blocks);
+    if (BigInt(blocks.length) !== startOf(f + 1) - base) throw new Error(`function ${f} has ${blocks.length} blocks, its manifest ${startOf(f + 1) - base}`);
+    linkBlocks(blocks, base, entryOf).forEach((linked, i) => {
+      k.blocks[Number(base) + i] = linked;
+    });
+    loadedFunctions.add(f);
+    k.loaded.push([base, base + BigInt(blocks.length)]);
+    if (loadedFunctions.size === count) {
+      k.complete = true;
+      learnTotal();
+    }
+  };
+  storedKernels.set(opened, k);
+  return k;
 }
 
 // Statements and terminators lowered here; every other one refuses (NotLowered) when a kernel holds it.
@@ -378,7 +435,7 @@ export function kernelFacts(k) {
   let calls = false;
   let memory = false;
   const operations = [];
-  for (const block of k.blocks) {
+  k.blocks.forEach((block) => {
     for (const s of block.statements) {
       if (!LOWERED_STATEMENTS.includes(s.kind)) throw new NotLowered(`the statement ${s.kind}`);
       if (MEMORY_STATEMENTS.includes(s.kind)) memory = true;
@@ -398,7 +455,7 @@ export function kernelFacts(k) {
       calls = true;
       registers = Math.max(registers, listItems(list).length, Number(result) + 1);
     }
-  }
+  });
   return { registers, args, replies, operations, calls, memory };
 }
 /** The parts of a call or dispatch terminator. */
@@ -530,7 +587,8 @@ export function laneEditor(p, lanes, { length, registers, frames }) {
  * One sweep of the kernel over the lanes of `cell` (Run::sweepAll then Run::finishAll at any width): every lane that
  * is active (`active`), is a lane and is running is at block `at` when the sweep begins; block b's statements and
  * terminator apply, under that mask, to the lanes that were at b, in block order, each update a select. A lane whose
- * block is past the last faults noBlock. Gives the new cell and the flag "this lane is still running".
+ * block is past the last faults noBlock. Gives the new cell, the flag "this lane is still running" and `unloaded`, a
+ * lane's block plus one where it stands at a block of a stored kernel not loaded yet (else 0).
  *
  * `context`: { length, channels (the rule's host channels, for pick), registers, frames (the stack levels laid out:
  * more than any lane's depth can reach in the sweep), operationIndex(name), memoryFree (no statics and no lane memory:
@@ -548,6 +606,14 @@ export function compileSweep(p, k, cell, active, context) {
   const running = () => eq(get("status"), num(STATUS.running));
   const on = p.let(and(active, isLane(lanes), running()), length);
   const at = get("block");
+  // A running lane at a block of a stored kernel not loaded yet (below the total, when that is known): its block plus
+  // one, else 0. The executor loads that block's function and runs the sweep again (readKernel's `reach`).
+  const unloadedLane = () => {
+    const loaded = or(ZERO, ...k.loaded.map(([first, end]) => and(le(num(first), at), lt(at, num(end)))));
+    const below = k.total === null ? ONE : lt(at, num(k.total));
+    return and(on, not(loaded), below);
+  };
+  const unloaded = k.complete ? ZERO : p.let(select(unloadedLane(), add(at, ONE), ZERO), length);
 
   // Operands (Lane::operand): { missing, slot }.
   const operand = (o) => {
@@ -1087,8 +1153,8 @@ export function compileSweep(p, k, cell, active, context) {
   if (leaves.length > 0) leaveIf(p.let(anyOf(leaves), length), slotFrom(leaves));
   if (unwinds.length > 0) unwindIf(p.let(anyOf(unwinds), length), slotFrom(unwinds));
   // Run::finishOne: a running lane whose block is past the last faults noBlock.
-  faultIf(and(on, le(num(k.blocks.length), at)), num(FAULT.noBlock));
-  return { cell: lanes, running: and(active, isLane(lanes), running()), memory };
+  if (k.total !== null) faultIf(and(on, le(num(k.total), at)), num(FAULT.noBlock));
+  return { cell: lanes, running: and(active, isLane(lanes), running()), memory, unloaded };
 }
 
 /** A value slot chosen field by field. */

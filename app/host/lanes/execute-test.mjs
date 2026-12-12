@@ -8,8 +8,9 @@
 //
 //   LEXLEAN=... node app/host/lanes/execute-test.mjs [part]   (the reference needs the LexLean binary; see
 //   reference.mjs; `part` runs only the cases whose name holds it; BACKENDS=native,webgpu picks backends)
-import { canonicalJson } from "prism-code";
+import { canonicalJson, kappa } from "prism-code";
 import { execute } from "./execute.mjs";
+import { openKernel, putKernel } from "./kernel-store.mjs";
 import { openReference } from "./reference.mjs";
 import { ctor, items, list, nat, record, toJson } from "./value.mjs";
 import { CONVERSIONS, OP1, OP2 } from "./rule.mjs";
@@ -194,26 +195,31 @@ const summing = kernel([
   block([binary(4, "add", u32, register(3), register(0))], ret(register(4))),
 ]);
 // Unwinding through frames of every kind, and dispatch; register 0 picks the path. Function 1 raises its argument,
-// function 2 calls it under a cleanup that resumes the unwind, function 3 doubles its argument.
+// function 2 calls it under a cleanup that resumes the unwind, function 3 doubles its argument. `unwindFunctions(shift)`
+// gives the four with every callee index moved by `shift`, for a kernel that holds other functions before them.
 const CLEANED = 100;
 const [RAISES, RESUMES, DOUBLES] = [1, 2, 3];
-const unwinds = kernelOf([
-  [
-    block([], switchOn(register(0), [arm(0, 1), arm(1, 2), arm(2, 3), arm(3, 4), arm(4, 5)], 6)),
-    block([], call(RAISES, [register(0)], 1, 7, cleanup(8))), // 1: raise into a cleanup
-    block([], call(RAISES, [register(0)], 1, 7, TERMINATE)), // 2: terminated
-    block([], call(RAISES, [register(0)], 1, 7, UNREACHABLE)), // 3: unreachable
-    block([], call(RESUMES, [register(0)], 1, 7, cleanup(8))), // 4: a cleanup that resumes the unwind into the next
-    block([], call(RAISES, [register(0), laneOperand], 1, 7)), // 5: no frame stops it: raised
-    block([binary(2, "sub", u32, register(0), constant(5))], dispatch(register(2), [DOUBLES, RAISES], [register(0), register(2)], 6, 9, cleanup(8))), // 6: dispatch
-    block([], ret(register(1))), // 7
-    block([caught(2), binary(3, "add", u32, register(2), constant(CLEANED))], ret(register(3))), // 8: a cleanup
-    block([], ret(register(6))), // 9
-  ],
-  [block([], raise(register(0)))],
-  [block([], call(RAISES, [register(0)], 1, 1, cleanup(2))), block([], ret(register(1))), block([caught(2)], resumeUnwind)],
-  [block([binary(1, "mul", u32, register(0), constant(2))], ret(register(1)))],
-]);
+const unwindFunctions = (shift = 0) => {
+  const [raises, resumes, doubles] = [RAISES, RESUMES, DOUBLES].map((f) => f + shift);
+  return [
+    [
+      block([], switchOn(register(0), [arm(0, 1), arm(1, 2), arm(2, 3), arm(3, 4), arm(4, 5)], 6)),
+      block([], call(raises, [register(0)], 1, 7, cleanup(8))), // 1: raise into a cleanup
+      block([], call(raises, [register(0)], 1, 7, TERMINATE)), // 2: terminated
+      block([], call(raises, [register(0)], 1, 7, UNREACHABLE)), // 3: unreachable
+      block([], call(resumes, [register(0)], 1, 7, cleanup(8))), // 4: a cleanup that resumes the unwind into the next
+      block([], call(raises, [register(0), laneOperand], 1, 7)), // 5: no frame stops it: raised
+      block([binary(2, "sub", u32, register(0), constant(5))], dispatch(register(2), [doubles, raises], [register(0), register(2)], 6, 9, cleanup(8))), // 6: dispatch
+      block([], ret(register(1))), // 7
+      block([caught(2), binary(3, "add", u32, register(2), constant(CLEANED))], ret(register(3))), // 8: a cleanup
+      block([], ret(register(6))), // 9
+    ],
+    [block([], raise(register(0)))],
+    [block([], call(raises, [register(0)], 1, 1, cleanup(2))), block([], ret(register(1))), block([caught(2)], resumeUnwind)],
+    [block([binary(1, "mul", u32, register(0), constant(2))], ret(register(1)))],
+  ];
+};
+const unwinds = kernelOf(unwindFunctions());
 // Lanes waiting inside calls, answered raised: the reply unwinds their frames.
 const askingFrames = (i, stack) => state({ index: i, block: 2, registers: [word(i)], stack, status: waiting(DOUBLE, [word(i)], 4, 3) });
 const framedLanes = channels(
@@ -417,6 +423,59 @@ for (const backend of backends)
       if (got !== driven) fail(`the drive on ${backend.name} at ${label}, ${count} sweeps a round: ${got}`);
     }
 console.log("ok the drive with an effect");
+
+// A stored kernel (kernel-store.mjs), run as opened: the unwinding kernel's functions between two functions no lane
+// reaches, entered at function 1. A function is loaded when a lane first stands in it, so the unreached ones never
+// are, and none twice, even over two runs; every run must give what the same rule on the whole kernel gives, block
+// numbers included (the part-way runs leave lanes at callees' entries and in frames).
+const UNREACHED = [[block([], goto(1)), block([], ret(constant(0)))], [block([], unreachable)]];
+const storedFunctions = [UNREACHED[0], ...unwindFunctions(1), UNREACHED[1]];
+const ENTERED = 1;
+const reachedFunctions = Array.from({ length: unwindFunctions().length }, (_, f) => f + ENTERED);
+const objects = new Map();
+const kernelStore = { get: (label) => objects.get(label) ?? null, put: (bytes) => (objects.set(kappa(bytes), bytes), kappa(bytes)) };
+const storedKernel = kernelOf(storedFunctions, ENTERED);
+const storedRoot = putKernel(kernelStore, storedKernel, { entries: [], host: {}, coverage: {} });
+const startStored = (k) => rule("start", k, nats([0]));
+const STORED_CASES = [
+  ["to the end", (k) => runKernel(k, [0], 3 * LONGEST_PATH), reachedFunctions],
+  ["one sweep", (k) => rule("compose", startStored(k), rule("foldN", nat(1), k, nat(0))), [ENTERED]],
+  ["two sweeps, lanes at callees' entries", (k) => rule("compose", startStored(k), rule("foldN", nat(2), k, nat(0))), [ENTERED]],
+  ["three sweeps, lanes in frames", (k) => rule("compose", startStored(k), rule("foldN", nat(3), k, nat(0))), reachedFunctions],
+  ["started only", startStored, []],
+];
+const storedInput = channels(words([0, 1, 2, 3, 4, 5, 6, 7, 8]));
+for (const [name, ruleOf, expectedLoads] of STORED_CASES) {
+  const whole = ruleOf(storedKernel);
+  const expected = reference ? shown(await reference.run(whole, storedInput)) : shown(await execute(backends[0], whole, storedInput));
+  for (const backend of backends)
+    for (const [label, take] of takes) {
+      const opened = openKernel(kernelStore, storedRoot);
+      const loads = [];
+      const counted = {
+        ...opened,
+        function: (i) => {
+          loads.push(i);
+          return opened.function(i);
+        },
+      };
+      const what = `the stored kernel, ${name}, on ${backend.name} at ${label}`;
+      // Run twice on the one opened kernel: the second run loads nothing more.
+      let got;
+      try {
+        for (let run = 0; run < 2; run += 1) {
+          got = shown(await execute(backend, ruleOf(counted), storedInput, { take }));
+          if (got !== expected) fail(`${what}, run ${run}\n  got:      ${got}\n  expected: ${expected}`);
+        }
+      } catch (error) {
+        fail(`${what}: ${error.stack}`);
+        continue;
+      }
+      const sorted = [...loads].sort((a, b) => a - b);
+      if (sorted.join() !== expectedLoads.join()) fail(`${what}: loaded functions ${sorted.join(", ")}, not ${expectedLoads.join(", ")}`);
+    }
+  console.log(`ok the stored kernel, ${name}`);
+}
 
 // A rule nested deeper than any host stack: a compose chain DEEP rules long, nested to the left and to the right, of
 // `columns [0]` (the identity on one channel, which runs no block program, so the chain costs host steps only) around

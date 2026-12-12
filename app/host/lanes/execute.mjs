@@ -218,34 +218,38 @@ async function start(context, kernelValue, args, mask, channels) {
   return { length: m, columns, registers: args.length, args: 0, replies: 0, frames: 0, ...emptyTables(), plain: false };
 }
 
-// Run::foldSweeps: `count` masked sweeps; once no lane runs, the rest change nothing (Run::settledStays).
+// Run::foldSweeps: `count` masked sweeps; once no lane runs, the rest change nothing (Run::settledStays). A stored
+// kernel is read as the lanes reach it: a sweep that finds a running lane at a block not loaded yet loads that block's
+// function and runs again from the same lanes, as a sweep whose arena overflowed does.
 async function foldN(context, countValue, kernelValue, source, mask, channels) {
   const n = source.length;
   if (n === 0 || countValue === 0n) return source;
   const k = readKernel(kernelValue);
-  const facts = kernelFacts(k);
   const operations = [...source.operations];
-  for (const name of facts.operations) if (!operations.includes(name)) operations.push(name);
   const extras = source.extras.slice(1);
-  const lanes = {
-    ...source,
-    operations,
-    registers: Math.max(source.registers, facts.registers),
-    args: Math.max(source.args, facts.args),
-    replies: Math.max(source.replies, facts.replies),
-    plain: false,
+  const lanes = { ...source, operations, plain: false };
+  // The facts of the blocks loaded so far, the lanes' bounds widened to them.
+  let facts;
+  const learn = () => {
+    facts = kernelFacts(k);
+    for (const name of facts.operations) if (!operations.includes(name)) operations.push(name);
+    lanes.registers = Math.max(lanes.registers, facts.registers);
+    lanes.args = Math.max(lanes.args, facts.args);
+    lanes.replies = Math.max(lanes.replies, facts.replies);
   };
   const active = maskOver(mask, n);
-  // Lane memory, when a lane can have any: laid out as arenas for the sweeps (memory.mjs), read back after them.
-  const hasMemory = facts.memory || k.statics.count > 0 || extras.some((e) => items(e.memory).length > 0);
+  // Lane memory, once a lane can have any: laid out as arenas for the sweeps (memory.mjs), read back after them.
   let layout = null;
-  if (hasMemory) {
+  const layOut = () => {
+    if (layout || !(facts.memory || k.statics.count > 0 || extras.some((e) => items(e.memory).length > 0))) return;
     const extra = lanes.columns.get("extra");
     const at = extra ? columnValues(extra.type, extra.bytes) : new Array(n).fill(0n);
     layout = layMemory(at.map((x) => source.extras[Number(x)]?.memory ?? null), { capacity: k.statics.largest });
     lanes.columns = new Map(lanes.columns);
     for (const name of ["allocs", "used"]) lanes.columns.set(name, layout[name]);
-  }
+  };
+  learn();
+  layOut();
   // A sweep runs one block of each lane, so a call deepens a stack by one frame at most: a sweep lays out one level
   // more than the deepest stack before it, and reads the deepest after it.
   let deepest = lanes.frames;
@@ -257,7 +261,7 @@ async function foldN(context, countValue, kernelValue, source, mask, channels) {
     const p = new Program(context);
     const given = readCell(p, lanes);
     for (const [name, bits] of narrow) if (given.has(name)) given.set(name, wrap(given.get(name), bits));
-    const { cell, running, memory } = compileSweep(p, k, given, maskTerm(p, active), {
+    const { cell, running, memory, unloaded } = compileSweep(p, k, given, maskTerm(p, active), {
       length: n,
       channels,
       registers: lanes.registers,
@@ -268,7 +272,7 @@ async function foldN(context, countValue, kernelValue, source, mask, channels) {
     if (p.empty) break;
     const most = (name, term, length) => (isConstant(term) ? { constant: term.value } : p.keep(p.reduce("max", term.type, term, length), 1));
     const flag = isConstant(running) ? running : p.reduce("or", FLAG, running, n);
-    const kept = { running: p.keep(flag, 1), depth: most("depth", field(cell, "depth"), n) };
+    const kept = { running: p.keep(flag, 1), depth: most("depth", field(cell, "depth"), n), unloaded: most("unloaded", unloaded, n) };
     grows.length = 0;
     for (const [name, term] of cell) {
       const before = lanes.columns.get(name);
@@ -292,6 +296,14 @@ async function foldN(context, countValue, kernelValue, source, mask, channels) {
       for (const [name, k] of grows) largest.set(name, value(k));
       if (tables) out = Object.fromEntries(Object.entries(tables).map(([part, m]) => [part, new Map([...m].map(([f, k]) => [f, read(k)]).filter(([, c]) => c))]));
     });
+    if (values.unloaded > 0n) {
+      // A lane stands at a block not loaded: load its function and run the sweep again from the same lanes.
+      k.reach(values.unloaded - 1n);
+      learn();
+      layOut();
+      sweep -= 1n;
+      continue;
+    }
     if (layout && (values.allocs > BigInt(layout.slots) || values.used > BigInt(layout.capacity))) {
       // An arena overflowed: lay it out larger and run the sweep again from the same lanes.
       layout = await grow(context, layout, n, powerAtLeast(Number(values.allocs)), powerAtLeast(Number(values.used)));
