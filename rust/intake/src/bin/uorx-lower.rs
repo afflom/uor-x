@@ -1,6 +1,11 @@
-//! `uorx-lower INTAKE.json OUT.json`: an intake (written by `uorx-intake`) lowered to lane rules.
+//! `uorx-lower INTAKE.json OUT.json` or `uorx-lower INTAKE.json --functions OUT.ndjson`: an intake (written by
+//! `uorx-intake`) lowered to lane rules.
 //!
-//! OUT holds the package's kernel and rule in canonical JSON (app/host/lanes/value.mjs), with what a host needs to
+//! With `--functions`, OUT is the kernel as lines (`Kernel::write_lines`), the form a host stores as a graph of κ
+//! objects (app/host/lanes/kernel-store.mjs): one line per function, then one per static, then the root line, which
+//! holds the kernel's `entry` and the `entries`, `host` and `coverage` below. Nothing is held as one JSON value.
+//!
+//! Otherwise OUT holds the package's kernel and rule in canonical JSON (app/host/lanes/value.mjs), with what a host needs to
 //! run them and what the lowering reached:
 //!
 //! * `kernel`: the `Rule::Kernel`; `rule`: `Rule::Rule.start kernel [0]`;
@@ -17,11 +22,18 @@ use serde_json::{Value as Json, json};
 use uorx_intake::intake::{EntryKind, Intake};
 use uorx_intake::lower::{self, Reach};
 
+/// The flag that asks for the kernel as lines.
+const FUNCTIONS: &str = "--functions";
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let [input, output] = args.as_slice() else {
-        eprintln!("usage: uorx-lower INTAKE.json OUT.json");
-        exit(2);
+    let (input, output, lines) = match args.as_slice() {
+        [input, output] => (input, output, false),
+        [input, flag, output] if flag == FUNCTIONS => (input, output, true),
+        _ => {
+            eprintln!("usage: uorx-lower INTAKE.json OUT.json | uorx-lower INTAKE.json {FUNCTIONS} OUT.ndjson");
+            exit(2);
+        }
     };
     let intake: Intake = match std::fs::read(input).map_err(|e| e.to_string()).and_then(|b| serde_json::from_slice(&b).map_err(|e| e.to_string())) {
         Ok(i) => i,
@@ -54,15 +66,25 @@ fn main() {
             (path.clone(), how)
         })
         .collect();
-    // The output's keys in serde_json's order (sorted), the kernel and the rule streamed rather than built as JSON
-    // trees: a package such as Boa lowers to hundreds of thousands of blocks.
+    let host = lower::imports::describe(&intake, &lowered);
     let written = std::fs::File::create(output).map(std::io::BufWriter::new).and_then(|mut w| {
+        if lines {
+            let root = serde_json::Map::from_iter([
+                ("coverage".to_string(), Json::Object(coverage)),
+                ("entries".to_string(), Json::Array(entries)),
+                ("host".to_string(), host),
+            ]);
+            lowered.kernel.write_lines(&mut w, &root)?;
+            return w.flush();
+        }
+        // The output's keys in serde_json's order (sorted), the kernel and the rule streamed rather than built as JSON
+        // trees: a package such as Boa lowers to hundreds of thousands of blocks.
         w.write_all(br#"{"coverage":"#)?;
         serde_json::to_writer(&mut w, &coverage)?;
         w.write_all(br#","entries":"#)?;
         serde_json::to_writer(&mut w, &entries)?;
         w.write_all(br#","host":"#)?;
-        serde_json::to_writer(&mut w, &lower::imports::describe(&intake, &lowered))?;
+        serde_json::to_writer(&mut w, &host)?;
         w.write_all(br#","kernel":"#)?;
         lowered.kernel.write_json(&mut w)?;
         w.write_all(br#","rule":"#)?;

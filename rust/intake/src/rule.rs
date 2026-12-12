@@ -403,6 +403,57 @@ impl ToJson for Kernel {
     }
 }
 
+/// The tag of a function's line in [`Kernel::write_lines`] (a line's tag is the key of its one field).
+pub const LINE_FUNCTION: &str = "function";
+/// The tag of a static's line in [`Kernel::write_lines`].
+pub const LINE_STATIC: &str = "static";
+/// The tag of the root line, the last, in [`Kernel::write_lines`].
+pub const LINE_ROOT: &str = "root";
+
+impl Function {
+    /// The function's canonical JSON (`Rule::Function`), written block by block.
+    pub fn write_json(&self, w: &mut impl Write) -> io::Result<()> {
+        w.write_all(br#"{"fields":{"blocks":["#)?;
+        for (i, b) in self.blocks.iter().enumerate() {
+            if i > 0 {
+                w.write_all(b",")?;
+            }
+            w.write_all(br#"{"fields":{"statements":["#)?;
+            for (j, s) in b.statements.iter().enumerate() {
+                if j > 0 {
+                    w.write_all(b",")?;
+                }
+                serde_json::to_writer(&mut *w, &s.to_json())?;
+            }
+            w.write_all(br#"],"terminator":"#)?;
+            serde_json::to_writer(&mut *w, &b.terminator.to_json())?;
+            w.write_all(b"}}")?;
+        }
+        w.write_all(b"]}}")
+    }
+}
+
+impl Static {
+    /// The static's canonical JSON (`Rule::Static`).
+    pub fn write_json(&self, w: &mut impl Write) -> io::Result<()> {
+        w.write_all(br#"{"fields":{"align":"#)?;
+        serde_json::to_writer(&mut *w, &nat(self.align))?;
+        w.write_all(br#","bytes":"#)?;
+        serde_json::to_writer(&mut *w, &list(&self.bytes, ToJson::to_json))?;
+        w.write_all(b"}}")
+    }
+}
+
+/// One line of [`Kernel::write_lines`]: `{"<tag>":<value>}` and a newline. Compact JSON holds no newline (one in a
+/// string is escaped), so a line is exactly one value.
+fn write_line<W: Write>(w: &mut W, tag: &str, value: impl FnOnce(&mut W) -> io::Result<()>) -> io::Result<()> {
+    w.write_all(b"{")?;
+    serde_json::to_writer(&mut *w, tag)?;
+    w.write_all(b":")?;
+    value(&mut *w)?;
+    w.write_all(b"}\n")
+}
+
 impl Kernel {
     /// The kernel's canonical JSON (the bytes `serde_json::to_writer(w, &self.to_json())` writes), written block by
     /// block and static by static, so a package's kernel is never held as one JSON tree.
@@ -414,36 +465,33 @@ impl Kernel {
             if k > 0 {
                 w.write_all(b",")?;
             }
-            w.write_all(br#"{"fields":{"blocks":["#)?;
-            for (i, b) in f.blocks.iter().enumerate() {
-                if i > 0 {
-                    w.write_all(b",")?;
-                }
-                w.write_all(br#"{"fields":{"statements":["#)?;
-                for (j, s) in b.statements.iter().enumerate() {
-                    if j > 0 {
-                        w.write_all(b",")?;
-                    }
-                    serde_json::to_writer(&mut *w, &s.to_json())?;
-                }
-                w.write_all(br#"],"terminator":"#)?;
-                serde_json::to_writer(&mut *w, &b.terminator.to_json())?;
-                w.write_all(b"}}")?;
-            }
-            w.write_all(b"]}}")?;
+            f.write_json(w)?;
         }
         w.write_all(br#"],"statics":["#)?;
         for (i, s) in self.statics.iter().enumerate() {
             if i > 0 {
                 w.write_all(b",")?;
             }
-            w.write_all(br#"{"fields":{"align":"#)?;
-            serde_json::to_writer(&mut *w, &nat(s.align))?;
-            w.write_all(br#","bytes":"#)?;
-            serde_json::to_writer(&mut *w, &list(&s.bytes, ToJson::to_json))?;
-            w.write_all(b"}}")?;
+            s.write_json(w)?;
         }
         w.write_all(b"]}}")
+    }
+
+    /// The kernel as lines (newline-delimited JSON), the form a host stores as a graph of κ objects
+    /// (app/host/lanes/kernel-store.mjs) without ever holding the kernel as one value: each function in table order as
+    /// `{"function": <Rule::Function>}`, then each static in table order as `{"static": <Rule::Static>}`, each value
+    /// in canonical JSON, then `{"root": <root with "entry" added>}`, the kernel's entry function as a natural
+    /// number's canonical JSON beside what the caller gives in `root` (an object).
+    pub fn write_lines(&self, w: &mut impl Write, root: &serde_json::Map<String, Json>) -> io::Result<()> {
+        for f in &self.functions {
+            write_line(w, LINE_FUNCTION, |w| f.write_json(w))?;
+        }
+        for s in &self.statics {
+            write_line(w, LINE_STATIC, |w| s.write_json(w))?;
+        }
+        let mut root = root.clone();
+        root.insert("entry".into(), nat(self.entry));
+        write_line(w, LINE_ROOT, |w| serde_json::to_writer(&mut *w, &root).map_err(io::Error::from))
     }
 }
 
